@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -35,5 +35,13 @@ describe("text on a phone (D-1328)", () => {
   it("takes nothing off a box somebody types into, whatever size it forces", () => {
     const css = readFileSync(path.join(WEB, "src/app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ");
     expect(css).toContain('select, textarea { font-size: max(16px, 1rem); --type-trim: 0px; }');
+  });
+
+  // Padding round a line of text was 44px until the line itself became shorter.
+  it("holds a public page's links to 44px by name, not by the height of their words", () => {
+    const short = globSync("src/{components/marketing,lib/legal,app/(public)}/**/*.tsx", { cwd: WEB }).flatMap((file) =>
+      (readFileSync(path.join(WEB, file), "utf8").match(/["`][^"`]*\binline-block\b[^"`]*touch:py-(?:2\.5|3)\b[^"`]*["`]/g) ?? []).filter((classes) => !classes.includes("touch:min-h-11")).map(() => file),
+    );
+    expect(short).toEqual([]);
   });
 });

@@ -59,7 +59,7 @@ function typeRow(type: BusinessTypeCopy): Detail {
         {type.note ? <p>{type.note}</p> : null}
         {trade ? (
           <p>
-            <Link href={`/industries/${trade.slug}`} className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
+            <Link href={`/industries/${trade.slug}`} className={`${INLINE_LINK} touch:inline-block touch:min-h-11 touch:py-3`}>
               {trade.heading}
             </Link>
           </p>

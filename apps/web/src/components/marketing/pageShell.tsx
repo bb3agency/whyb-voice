@@ -144,7 +144,7 @@ function FooterLinks({
           <li key={item.href}>
             <Link
               href={item.href}
-              className="inline-block rounded-sm py-1 text-pretty wrap-anywhere text-ink-muted underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
+              className="inline-block rounded-sm py-1 text-pretty wrap-anywhere text-ink-muted underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3 touch:min-h-11"
             >
               {item.label}
             </Link>
@@ -181,7 +181,7 @@ export function MarketingFooter() {
             </p>
             <EmailLink
               address={SUPPORT_EMAIL}
-              className="mt-1 inline-block rounded-sm py-1 text-[length:min(0.875rem,6vw)] leading-5 wrap-anywhere text-ink underline underline-offset-4 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
+              className="mt-1 inline-block rounded-sm py-1 text-[length:min(0.875rem,6vw)] leading-5 wrap-anywhere text-ink underline underline-offset-4 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3 touch:min-h-11"
             />
           </div>
           <div className="grid grid-cols-1 gap-x-6 gap-y-8 min-[22.5rem]:grid-cols-2 md:grid-cols-4">
@@ -195,7 +195,7 @@ export function MarketingFooter() {
                   <li key={doc.slug}>
                     <Link
                       href={`/legal/${doc.slug}`}
-                      className="inline-block rounded-sm py-1 text-pretty wrap-anywhere text-ink-muted underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
+                      className="inline-block rounded-sm py-1 text-pretty wrap-anywhere text-ink-muted underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3 touch:min-h-11"
                     >
                       {doc.title}
                     </Link>

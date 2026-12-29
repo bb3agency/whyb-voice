@@ -54,7 +54,7 @@ export function StartingFields({ vertical }: { vertical: string }) {
         ))}
       </ul>
       <p className="mt-5 text-base text-ink-muted">
-        <Link href="/business-types" className={`${INLINE_LINK} touch:inline-block touch:py-3`}>
+        <Link href="/business-types" className={`${INLINE_LINK} touch:inline-block touch:min-h-11 touch:py-3`}>
           See every business type
         </Link>
       </p>

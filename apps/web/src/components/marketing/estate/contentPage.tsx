@@ -296,7 +296,7 @@ export function Breadcrumb({
           <li key={step.href} className="flex items-center gap-x-2">
             <Link
               href={step.href}
-              className="-mx-2 inline-block rounded-sm px-2 py-1 underline-offset-4 hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:outline-none touch:py-2.5"
+              className="-mx-2 inline-block rounded-sm px-2 py-1 underline-offset-4 hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:outline-none touch:min-h-11 touch:py-2.5"
             >
               {step.label}
             </Link>
