@@ -4788,7 +4788,12 @@ LIMIT 1
 _HAS_CARRIER_DOCUMENT_SQL: Final = "SELECT 1 FROM carrier_compliance_applications LIMIT 1"
 
 #: And for the messages its campaigns played (D-1335): the business's own words and voice.
-_HAS_CAMPAIGN_MESSAGE_SQL: Final = "SELECT 1 FROM campaign_messages LIMIT 1"
+#: By the audit entry of making one as well: a campaign deleted took its message rows with it, and
+#: left their sound.
+_HAS_CAMPAIGN_MESSAGE_SQL: Final = """
+SELECT 1 FROM campaign_messages UNION ALL
+SELECT 1 FROM audit_log WHERE tenant_id = :tid AND action = 'campaign.message_made' LIMIT 1
+"""
 
 #: And for the KYC documents a client uploaded (D-692).
 _HAS_KYC_DOCUMENT_SQL: Final = "SELECT 1 FROM kyc_documents LIMIT 1"
@@ -5144,7 +5149,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             if filed:
                 await storage.delete_objects(filed)
                 counts["uploaded_files_destroyed"] += len(filed)
-        if (await session.execute(text(_HAS_CAMPAIGN_MESSAGE_SQL))).first() is not None:
+        made_messages = await session.scalar(text(_HAS_CAMPAIGN_MESSAGE_SQL), {"tid": tenant_id})
+        if made_messages is not None:
             messages = await storage.keys_under(
                 storage.campaign_message_tenant_prefix(tenant_id=tenant_id)
             )
