@@ -69,7 +69,7 @@ def client_email(*, event: str, found: Commitment, business: str, slug: str) -> 
     )
     return product_email(
         look="agreement",
-        subject="Your offer from WHYB Voice is ready" if offered else "Your commitment has ended",
+        subject=f"Your offer from {PRODUCT} is ready" if offered else "Your commitment has ended",
         preheader=lines[0],
         heading="Your offer is ready" if offered else "Your commitment has ended",
         lines=lines,

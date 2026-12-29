@@ -17,7 +17,7 @@ from sqlalchemy import text
 
 from apps.api.billing import call_costs
 from apps.api.billing.call_costs import Part, Rise
-from apps.api.billing.plans import ist_month_window
+from apps.api.billing.plans import billing_month_of_ist_date, ist_month_window
 from apps.api.billing.rates import ROUNDING, voice_tier_label
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
@@ -58,7 +58,7 @@ async def _since() -> datetime:
         return _BEGINNING
     today = call_costs.ist_today(datetime.now(UTC))
     last_month = today.replace(day=1) - timedelta(days=1)
-    return ist_month_window(f"{last_month:%Y-%m}")[0]
+    return ist_month_window(billing_month_of_ist_date(last_month))[0]
 
 
 async def refresh_call_costs(ctx: dict[str, Any]) -> str:

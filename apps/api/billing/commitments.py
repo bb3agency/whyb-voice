@@ -275,6 +275,20 @@ async def _write(
     return row_id
 
 
+async def _is_theirs(session: AsyncSession, tenant_id: UUID, commitment_id: UUID) -> bool:
+    """Whether this client was ever offered it: a neighbour's id is not found, not "moved on"."""
+    return (
+        await session.scalar(
+            text(
+                "SELECT 1 FROM commitment_events "
+                "WHERE tenant_id = :tenant AND commitment_id = :id LIMIT 1"
+            ),
+            {"tenant": tenant_id, "id": commitment_id},
+        )
+        is not None
+    )
+
+
 def _moved_on() -> ProblemError:
     return ProblemError.conflict(
         "commitment_moved_on",
@@ -337,6 +351,8 @@ async def _waiting(
         or found is None
         or (commitment_id is not None and found.commitment_id != commitment_id)
     ):
+        if commitment_id is not None and not await _is_theirs(session, tenant_id, commitment_id):
+            raise ProblemError.not_found("offer")
         raise _moved_on()
     return found
 

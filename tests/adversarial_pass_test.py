@@ -760,6 +760,25 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
             ),
             {"i": uuid.UUID(ids["request_id"]), "t": tenant_id},
         )
+        # D-1326: an offer accepted for a neighbour would put them on a price they never agreed.
+        # The request reuses `{request_id}` as the two above do.
+        commitment_id = uuid.uuid4()
+        await s.execute(
+            text(
+                "INSERT INTO client_requests (id, tenant_id, requested_by, kind, note, created_at, "
+                "updated_at) VALUES (:i, :t, :u, 'commitment', 'Adversarial ask', now(), now())"
+            ),
+            {"i": uuid.UUID(ids["request_id"]), "t": tenant_id, "u": user_id},
+        )
+        await s.execute(
+            text(
+                "INSERT INTO commitment_events (id, tenant_id, commitment_id, event, monthly_inr, "
+                "clear_inr_per_min, studio_inr_per_min, open_until, at) VALUES (:i, :t, :c, "
+                "'offered', 150000, 4.25, 5.50, current_date + 14, now())"
+            ),
+            {"i": uuid.uuid4(), "t": tenant_id, "c": commitment_id},
+        )
+        ids["commitment_id"] = str(commitment_id)
         ids["version"] = "1"
         # A test's key inside a run: the run id is what a neighbour must not reach.
         ids["key"] = "k1"
@@ -1587,6 +1606,10 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("GET", "/v1/follow-ups/{follow_up_id}/results", {}, {}),
     # D-943: stretching a neighbour's form consent from seven days to three months.
     ("PUT", "/v1/lead-sources/{webhook_id}/consent-basis", {"consent_basis": "application"}, {}),
+    # D-1326: a neighbour's offer answered, and their request to talk taken back.
+    ("POST", "/v1/billing/commitment/{commitment_id}/accept", {}, {}),
+    ("POST", "/v1/billing/commitment/{commitment_id}/decline", {}, {}),
+    ("POST", "/v1/client-requests/{request_id}/withdraw", {}, {}),
     # D-944: answering a neighbour's data-rights request would close their legal clock.
     (
         "POST",

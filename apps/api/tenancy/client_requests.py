@@ -404,6 +404,12 @@ async def approve(
 
 async def take_back(session: AsyncSession, *, tenant_id: UUID, request_id: UUID) -> ClientAsk:
     """The client no longer wants it: it leaves our list, and may be asked again at once."""
+    held = await session.scalar(
+        text("SELECT 1 FROM client_requests WHERE id = :rid AND tenant_id = :tid"),
+        {"rid": request_id, "tid": tenant_id},
+    )
+    if held is None:
+        raise ProblemError.not_found("request")
     return await _close(
         session,
         tenant_id=tenant_id,
