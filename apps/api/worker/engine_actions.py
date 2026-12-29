@@ -669,6 +669,9 @@ async def engine_action(
                     return _body("caller_not_matched", NOT_MATCHED_SAY)
                 async with tenant_session(route.tenant_id) as session:
                     located = await locate(session)
+                if located.caller_hidden:
+                    # The number shown is the business's own, and a booking under it is not theirs.
+                    return _body("caller_not_matched", NOT_MATCHED_SAY)
                 told = await answer_booking(
                     route.tenant_id,
                     agent_id=route.agent_id,

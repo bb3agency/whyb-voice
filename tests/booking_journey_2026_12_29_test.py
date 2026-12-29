@@ -71,3 +71,30 @@ async def test_nobody_is_booked_on_a_day_callers_are_told_the_business_is_shut(
     # Only the outgoing calls stop on a day the business has not said it is shut.
     await _put(owner, holidays=[f"{shut:%Y-%m-%d}"], tell_callers_closed=False)
     assert await _agent_books(tenant_id, account, agent_id, shut) == "booked"
+
+
+async def test_a_caller_whose_number_is_hidden_is_told_of_nobodys_booking(
+    place: Place, loop: httpx.AsyncClient
+) -> None:
+    """A forwarded call shows the shop's own number, and the desk books walk-ins under it."""
+    shop = normalize_phone("9876500011")
+    assert shop is not None
+    row = await book(place.tenant, soon(), phone=shop)
+    async with tenant_session(place.tenant) as session:
+        await session.execute(
+            text(
+                "INSERT INTO forwarded_lines (id, tenant_id, e164, line_kind, carrier, mode, "
+                "ring_seconds, attested_at) VALUES (gen_random_uuid(), :t, :e, 'mobile', "
+                "'airtel', 'conditional', 20, now())"
+            ),
+            {"t": place.tenant, "e": shop},
+        )
+    opened = await rings(loop, place.e164, caller=shop)
+    answer = await loop.post(
+        "/v1/worker/engine-actions/pipecat/booking",
+        params={"agent": place.ref},
+        json={"answer": "cancel"},
+        headers={SECRET_HEADER: SECRET, CALL_ID_HEADER: opened["engine_call_id"]},
+    )
+    assert answer.json()["status"] == "caller_not_matched"
+    assert (await held(place.tenant, row.id)).state == "booked"
