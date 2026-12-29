@@ -98,6 +98,7 @@ export const PAGE_READS: Readonly<Record<string, readonly string[]>> = {
   "/campaigns/{id}": [
     "/v1/campaigns/{id}",
     "/v1/campaigns/{id}/launch-check",
+    "/v1/campaigns/{id}/message",
     "/v1/compliance/dlt-registration",
   ],
   "/follow-ups": [

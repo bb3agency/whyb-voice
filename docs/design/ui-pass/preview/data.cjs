@@ -294,8 +294,8 @@ let loud = 11;
 const BARS = many(90, () => { loud = (loud * 7 + 5) % 23; return 25 + loud * 3; });
 const isPlaying = (scenario) => /^playing/.test(scenario);
 function messageOf(scenario, origin) {
-  const typed = { id: uuid("message", 0), source: "typed", text: WORDS_TYPED, voice_id: "engine:clear-1", voice_name: "Clear 1", file_name: null, status: "ready", problem: null, seconds: 24, bars: BARS, audio_url: `${origin}/sample-message.wav`, created_at: ago(2) };
-  const own = { ...typed, id: uuid("message", 1), source: "recording", text: null, voice_id: null, voice_name: null, file_name: "new-year-holiday.mp3" };
+  const typed = { id: uuid("message", 0), source: "typed", words: WORDS_TYPED, voice_id: "engine:clear-1", voice_name: "Clear 1", file_name: null, status: "ready", problem: null, seconds: 24, bars: BARS, audio_url: `${origin}/sample-message.wav`, created_at: ago(2) };
+  const own = { ...typed, id: uuid("message", 1), source: "recording", words: "What was heard in it.", voice_id: null, voice_name: null, file_name: "new-year-holiday.mp3" };
   const next = { ...typed, id: uuid("message", 2), seconds: null, bars: [], audio_url: null, status: "making" };
   return {
     plays_message: isPlaying(scenario),
@@ -312,7 +312,7 @@ function asPlayed(url, body, origin) {
     const running = body.status === "running";
     return { ...body, plays_message: true, total: 240, to_call: 240, concurrency: 2, effective_concurrency: 2, speed: { ...body.speed, now: 2, up_to: 2, floor: 2, limited_by: "campaign_setting" }, contacts: running ? { pending: 92, dialing: 2, connected: 109, no_answer: 37 } : body.contacts };
   }
-  if (/\/results$/.test(p)) return { ...body, contacts: 240, tried: 148, pickup_rate: 0.74, outcomes: { ...body.outcomes, connected: 109, no_answer: 37 }, interested_leads: 0, played: { answered: 109, heard_all: 88, hung_up_early: 21, average_s: 21, spent_inr: "82.00" } };
+  if (/\/results$/.test(p)) return { ...body, contacts: 240, tried: 148, pickup_rate: 0.74, outcomes: { ...body.outcomes, connected: 109, no_answer: 37 }, interested_leads: 0, played: { answered: 109, heard_all: 88, hung_up_early: 21, average_s: 21 }, credits_spent_inr: "82.00" };
   if (/\/cost-estimate$/.test(p)) return { ...body, unknown: null, low_inr: "180.00", high_inr: "180.00" };
   const silent = { outcome_tag: null, business_outcome: null, business_outcome_label: null, business_outcome_lead_status: null, summary: null, headline: null, captured_preview: [], callback: null, follow_up_state: null, sentiment: null };
   if (p === "/v1/calls") return body.map((c, i) => (c.direction === "outbound" && c.status === "completed" ? { ...c, ...silent, duration_s: played(i).heard_all ? 24 : 9, played: played(i) } : c));

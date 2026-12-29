@@ -145,7 +145,7 @@ export function PlayedFigures({ results }: { results: ResultsRead }) {
       <Metric label="Heard it all" place="rose" value={formatCount(played?.heard_all ?? 0)} />
       <Metric label="Hung up early" place="festival" value={formatCount(played?.hung_up_early ?? 0)} />
       <Metric label="Average" place="evening" value={formatDuration(played?.average_s ?? null)} />
-      <Metric label="Spent" place="garden" value={played?.spent_inr ? formatWholeINR(played.spent_inr) : "—"} />
+      <Metric label="Spent" place="garden" value={r.credits_spent_inr === null ? "—" : formatWholeINR(r.credits_spent_inr)} />
     </section>
   );
 }

@@ -72,6 +72,7 @@ export function progressFixture(over: Partial<CampaignProgress> = {}): CampaignP
     holiday_today: false,
     holidays_ahead: [],
     call_backs_waiting: 0,
+    plays_message: false,
     ...over,
   };
 }

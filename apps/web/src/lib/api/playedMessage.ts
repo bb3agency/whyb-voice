@@ -2,11 +2,7 @@
 
 /**
  * THE MESSAGE A CAMPAIGN PLAYS (D-1335, `docs/PLAY-A-MESSAGE.md`): the choice between the agent
- * talking and a message playing, the message itself, and what a call that played one says of it.
- *
- * The shapes are written out here until the server's own are in `schema.d.ts`; each then becomes
- * one alias (`Schemas["CampaignMessageOut"]`), and what `client.ts` and `campaigns.ts` add to the
- * generated types from here goes.
+ * talking and a message playing, and the message itself.
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
@@ -14,62 +10,15 @@ import { useEffect, useRef } from "react";
 
 import { apiRequest, apiUpload, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
+import type { components } from "./schema";
+
+type Schemas = components["schemas"];
 
 /** One message made for a campaign. */
-export type PlayedMessage = {
-  id: string;
-  source: "typed" | "recording";
-  /** The typed words; of a recording, what was heard in it, which no screen shows. */
-  text: string | null;
-  /** The voice list's own id. */
-  voice_id: string | null;
-  voice_name: string | null;
-  file_name: string | null;
-  status: "making" | "ready" | "failed";
-  problem: string | null;
-  seconds: number | null;
-  /** Its loudness along its length, 0 to 100. */
-  bars: number[];
-  /** Short-lived: read again when it no longer plays. */
-  audio_url: string | null;
-  created_at: string;
-};
+export type PlayedMessage = Schemas["PlayedMessageOut"];
 
 /** `GET /v1/campaigns/{id}/message`, and what every write here answers with. */
-export type CampaignMessage = {
-  plays_message: boolean;
-  /** What calls play now. */
-  message: PlayedMessage | null;
-  /** The newest one while it is being made, or when it failed. */
-  making: PlayedMessage | null;
-  can_change: boolean;
-  max_chars: number;
-  max_seconds: number;
-  max_upload_bytes: number;
-  step_seconds: number;
-  step_inr: string;
-  /** The sentence every typed message starts with, while the account says so. */
-  begins_with: string | null;
-};
-
-/** On a campaign's results: what its played messages came to. */
-export type PlayedResults = {
-  answered: number;
-  heard_all: number;
-  hung_up_early: number;
-  average_s: number | null;
-  spent_inr: string | null;
-};
-
-/** On a call: it played a message of this length. */
-export type PlayedCall = {
-  seconds: number | null;
-  /** Null when nobody answered. */
-  heard_all: boolean | null;
-  /** On the call's own page only. */
-  audio_url?: string | null;
-  bars?: number[];
-};
+export type CampaignMessage = Schemas["CampaignPlaysOut"];
 
 /** While one is being made, as while Pip writes. */
 const MAKING_POLL_MS = 5_000;
@@ -141,7 +90,7 @@ function useMade(session: Session, campaignId: string) {
 export function useMakeMessage(session: Session, campaignId: string) {
   const onSuccess = useMade(session, campaignId);
   return useMutation({
-    mutationFn: (typed: { text: string; voice_id: string }) =>
+    mutationFn: (typed: Schemas["TypedMessageIn"]) =>
       apiRequest<CampaignMessage>(session, `${base(campaignId)}/message`, { method: "POST", body: typed }),
     onSuccess,
   });

@@ -137,7 +137,7 @@ describe("the message", () => {
     fireEvent.change(box, { target: { value: " We are closed on 1 January. " } });
     await waitFor(() => expect(make.disabled).toBe(false));
     fireEvent.click(make);
-    await waitFor(() => expect(made).toEqual([{ text: "We are closed on 1 January.", voice_id: "engine:anjali" }]));
+    await waitFor(() => expect(made).toEqual([{ words: "We are closed on 1 January.", voice_id: "engine:anjali" }]));
     expect(await within(section).findByText("Being made")).toBeTruthy();
   });
 
@@ -159,7 +159,7 @@ describe("the message", () => {
       routes(
         messageView({
           plays_message: true,
-          message: playedMessage({ source: "recording", text: null, voice_id: null, voice_name: null, file_name: "new-year.mp3" }),
+          message: playedMessage({ source: "recording", words: null, voice_id: null, voice_name: null, file_name: "new-year.mp3" }),
         }),
       ),
     );
@@ -233,9 +233,10 @@ describe("while it runs", () => {
   const results = resultsFixture({
     tried: 148,
     pickup_rate: 0.74,
+    credits_spent_inr: "82.00",
     interested_leads: 0,
     outcomes: { ...resultsFixture().outcomes, connected: 109, no_answer: 39 },
-    played: { answered: 109, heard_all: 88, hung_up_early: 21, average_s: 21, spent_inr: "82.00" },
+    played: { answered: 109, heard_all: 88, hung_up_early: 21, average_s: 21 },
   });
   const view = messageView({ plays_message: true, message: playedMessage() });
 

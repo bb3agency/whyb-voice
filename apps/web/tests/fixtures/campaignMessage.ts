@@ -22,7 +22,7 @@ export function playedMessage(over: Partial<PlayedMessage> = {}): PlayedMessage 
   return {
     id: "0192f0aa-7777-7000-8000-000000000001",
     source: "typed",
-    text: "We are closed on 1 January.",
+    words: "We are closed on 1 January.",
     voice_id: "voice-1",
     voice_name: "Clear 1",
     file_name: null,

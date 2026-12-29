@@ -16,7 +16,6 @@ import { AUTH_MODE_ENV, IS_PRODUCTION_BUILD } from "@/lib/authn/mode";
 import { createSseParser, type SseEvent } from "@/lib/copilot/sse";
 
 import { takeEarly } from "./early";
-import type { PlayedCall } from "./playedMessage";
 import type { components } from "./schema";
 import { noteServerTime } from "@/lib/serverClock";
 
@@ -1373,8 +1372,8 @@ export async function readBody(response: Response): Promise<unknown> {
 type Schemas = components["schemas"];
 
 export type Dashboard = Schemas["DashboardOut"];
-export type CallSummary = Schemas["CallSummaryOut"] & { played?: PlayedCall | null };
-export type CallDetail = Schemas["CallDetailOut"] & { played?: PlayedCall | null };
+export type CallSummary = Schemas["CallSummaryOut"];
+export type CallDetail = Schemas["CallDetailOut"];
 export type LeadList = Schemas["LeadListOut"];
 export type Lead = Schemas["LeadOut"];
 export type LeadColumn = Schemas["ExtractionField"];

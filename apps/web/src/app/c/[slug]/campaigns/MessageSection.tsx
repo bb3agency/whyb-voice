@@ -182,7 +182,7 @@ function TypeIt({ campaignId, view, held, refusal, agentId }: OwnProps & { agent
   const make = useMakeMessage(session, campaignId);
   const feedback = useActionFeedback(make, { errorDisplay: "inline" });
   const saved = [view.making, view.message].find((one) => one?.source === "typed") ?? null;
-  const savedText = saved?.text ?? "";
+  const savedText = saved?.words ?? "";
   // Words nobody has touched follow what is saved; ones being typed are left alone.
   const [opened, setOpened] = useState(savedText);
   const [text, setText] = useState(savedText);
@@ -266,7 +266,7 @@ function TypeIt({ campaignId, view, held, refusal, agentId }: OwnProps & { agent
           pendingLabel="Sending…"
           disabled={held || making || count === 0 || over || voiceId === null}
           title={refusal}
-          onClick={() => voiceId !== null && make.mutate({ text: words, voice_id: voiceId })}
+          onClick={() => voiceId !== null && make.mutate({ words, voice_id: voiceId })}
         >
           {saved ? <RotateCw aria-hidden className="size-3.75" /> : null}
           {saved ? "Make it again" : "Make it"}

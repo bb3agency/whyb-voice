@@ -24,7 +24,6 @@ import { attentionKey } from "./attention";
 import { apiRequest, type Session } from "./client";
 import { useHeldKeys } from "./heldKeys";
 import { goneIsDone } from "./gone";
-import type { PlayedResults } from "./playedMessage";
 import { untilRefused } from "./queryRetry";
 import { lensBody, rereadMovedLeads, type LeadLens } from "./leads";
 import type { components, paths } from "./schema";
@@ -33,7 +32,7 @@ type Schemas = components["schemas"];
 
 export type LaunchCheck = Schemas["LaunchCheckOut"];
 export type LaunchResult = Schemas["LaunchOut"];
-export type CampaignProgress = Schemas["ProgressOut"] & { plays_message?: boolean };
+export type CampaignProgress = Schemas["ProgressOut"];
 export type AddContactsResult = Schemas["AddContactsOut"];
 export type AddLeadsResult = Schemas["AddLeadsOut"];
 
@@ -473,7 +472,7 @@ export type CampaignStatus = NonNullable<
 export type ContactResults = Schemas["ContactResultsOut"];
 export type ContactResult = Schemas["ContactResultOut"];
 export type ContactOutcome = ContactResult["outcome"];
-export type CampaignResults = Schemas["CampaignResultsOut"] & { played?: PlayedResults | null };
+export type CampaignResults = Schemas["CampaignResultsOut"];
 export type OptOut = Schemas["OptOutOut"];
 export type CampaignEdit = Schemas["UpdateCampaignIn"];
 export type RetryPolicy = Schemas["RetryPolicyIn"];
@@ -490,10 +489,7 @@ export const DEFAULT_CAMPAIGN_LIMITS: CampaignLimits = {
   max_retry_attempts: 3,
   retry_gap_choices: [15, 30, 60, 120, 240, 1440],
 };
-export type CostEstimate = Omit<Schemas["CostEstimateOut"], "unknown"> & {
-  /** `no_message`: it plays a message (D-1335) and has none yet. */
-  unknown: Schemas["CostEstimateOut"]["unknown"] | "no_message";
-};
+export type CostEstimate = Schemas["CostEstimateOut"];
 
 /** About what this list will cost (W9.4), from this account's own calls; read when shown. */
 export function useCostEstimate(session: Session, campaignId: string, enabled = true): UseQueryResult<CostEstimate> {

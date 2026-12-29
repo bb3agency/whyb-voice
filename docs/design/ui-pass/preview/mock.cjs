@@ -16,7 +16,7 @@ const READS = /^\/v1\/(leads\/(search|facets)|find|dnc\/check|compliance\/messag
 // Nothing is kept: the next read answers as before.
 function handle(method, url, asked, sent) {
   const saves = asked.endsWith("+saves"), scenario = asked.replace(/\+saves$/, "");
-  // Answered by hand until openapi.json has them (D-1335).
+  // One made-up message of any state, by scenario (D-1335).
   const own = /^\/v1\/campaigns\/[^/]+\/(message|message\/recording|plays)$/.exec(url.pathname);
   if (own) {
     const as = own[1] === "plays" ? (sent?.plays_message ? "playing" : "paying") : method === "POST" ? "playing-making" : scenario;

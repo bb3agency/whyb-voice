@@ -82,9 +82,9 @@ const RULE_SOURCES = [
 
 /** Every shape `compliance` names a rule with. See the header on why this over-matches.
  * `SCRIPT_NEEDS_FIX` (`agents/script_gate.py`) is a named constant without the `_RULE` suffix,
- * passed to `LaunchBlocker` by name. */
+ * passed to `LaunchBlocker` by name, as `MESSAGE_MISSING` and its like (`campaigns/played_message.py`) are. */
 const RULE_PATTERN =
-  /(?:LaunchBlocker\(|DispatchDecision\(|return \(|\.append\(\(|rule=|(?:_RULE|SCRIPT_NEEDS_FIX)(?::\s*Final(?:\[str\])?)?\s*=)\s*"([a-z0-9_]+)"/g;
+  /(?:LaunchBlocker\(|DispatchDecision\(|return \(|\.append\(\(|rule=|(?:_RULE|SCRIPT_NEEDS_FIX|\bMESSAGE_[A-Z_]+)(?::\s*Final(?:\[str\])?)?\s*=)\s*"([a-z0-9_]+)"/g;
 
 function pythonFiles(directory: string): string[] {
   const found: string[] = [];
