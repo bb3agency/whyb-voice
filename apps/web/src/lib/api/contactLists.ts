@@ -216,13 +216,15 @@ export async function everybodyShown(session: Session, campaignId: string, shown
 export function useIncludePeople(session: Session, campaignId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ contactIds, included }: { contactIds: string[]; included: boolean }) =>
-      inTurns(contactIds, (some) =>
+    mutationFn: async ({ contactIds, included }: { contactIds: string[]; included: boolean }) => {
+      const turns = await inTurns(contactIds, (some) =>
         apiRequest<Schemas["IncludeContactsOut"]>(session, `/v1/campaigns/${campaignId}/contacts/include`, {
           method: "POST",
           body: { all: false, contact_ids: some, included },
         }),
-      ),
+      );
+      return { changed: sum(turns.map((turn) => turn.changed)) };
+    },
     onSettled: () => refreshCampaigns(client, session.orgSlug),
   });
 }

@@ -165,6 +165,25 @@ describe("checking a list", () => {
     await waitFor(() => expect(bodyOf(calls.find((call) => call.method === "PATCH"))).toEqual({ roles: ["detail", "phone"] }));
   });
 
+  it("lets the phone column be chosen again when the one chosen left nobody ready", async () => {
+    const { calls } = await show({
+      [at("ready")]: page([], {
+        about: list({ ready: 0, fix: 0, left_out: 5 }),
+        columns: [
+          { name: "Mobile", role: "detail" },
+          { name: "Bill no", role: "phone" },
+        ],
+      }),
+      [LISTS]: { lists: [list({ ready: 0, fix: 0, left_out: 5 }), list({ id: "l2", name: "Other.xlsx" })] },
+      [`PATCH ${LISTS}/l1`]: list(),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "More for Expo visitors.xlsx" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Open list" }));
+    expect(await screen.findByText("Nobody is ready yet.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("What Mobile holds"), { target: { value: "phone" } });
+    await waitFor(() => expect(bodyOf(calls.find((call) => call.method === "PATCH"))).toEqual({ roles: ["phone", "detail"] }));
+  });
+
   it("puts each problem right with its own answer", async () => {
     const { calls } = await show({
       [at("ready")]: page([person()]),
@@ -255,6 +274,21 @@ describe("the people on the campaign", () => {
       expect(bodyOf(calls.find((call) => call.path === `${PEOPLE}/move`))).toEqual({ contact_ids: ["p1", "p2"], to_campaign_id: OTHER }),
     );
     expect(await screen.findByText(/1 person moved. 1 already called/)).toBeTruthy();
+  });
+
+  it("says how many were put back, and not those left out by number", async () => {
+    await everyone({
+      [`${PEOPLE}?limit=50&offset=0`]: contactsFixture({
+        items: [{ ...row("p1", "Ravi"), included: false }, { ...row("p2", "Padma"), included: false }] as never,
+        total: 2,
+        everyone: 2,
+      }),
+      [`POST ${PEOPLE}/include`]: { changed: 1 },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Pick everyone on this page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put back" }));
+    expect(await screen.findByText(/^1 person put back/)).toBeTruthy();
+    expect(screen.queryByText(/2 people put back/)).toBeNull();
   });
 
   it("corrects a person, and never the number of somebody already called", async () => {

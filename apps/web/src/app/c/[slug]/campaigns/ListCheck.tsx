@@ -221,7 +221,13 @@ export function ListCheck({
             clearLabel="Show everyone"
           />
         ) : (
-          <p className="text-body text-ink-muted">{place === "fix" ? "Nothing to fix." : place === "ready" ? "Nobody is ready yet." : "Nobody is left out."}</p>
+          <>
+            <p className="text-body text-ink-muted">{place === "fix" ? "Nothing to fix." : place === "ready" ? "Nobody is ready yet." : "Nobody is left out."}</p>
+            {/* The wrong phone column leaves nobody ready, and is put right here. */}
+            {place === "ready" && about.fix + about.left_out > 0 && (
+              <Rows campaignId={campaignId} listId={listId} data={data} canWrite={canWrite} refusal={refusal} place={place} />
+            )}
+          </>
         )
       ) : place === "fix" ? (
         <ToFix campaignId={campaignId} listId={listId} data={data} canWrite={canWrite} refusal={refusal} />
@@ -378,12 +384,13 @@ function Rows({ campaignId, listId, data, canWrite, refusal, place }: RowsProps 
       onCancel={() => setEditing(null)}
     />
   );
+  const none = data.items.length === 0;
   return (
     <>
       {/* A phone has no room for a table: the columns, then the people. */}
-      <div className="space-y-3 md:hidden">
+      <div className={none ? undefined : "space-y-3 md:hidden"}>
         {place === "ready" && (
-          <details className="rounded-card border border-line bg-app">
+          <details open={none} className="rounded-card border border-line bg-app">
             <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-body font-emphasis text-ink touch:min-h-12">
               <span>Columns</span>
               <span className="truncate text-meta font-normal text-ink-muted">
@@ -400,7 +407,7 @@ function Rows({ campaignId, listId, data, canWrite, refusal, place }: RowsProps 
             </ul>
           </details>
         )}
-        <ul aria-label="People on this list" className="divide-y divide-line overflow-hidden rounded-card border border-line">
+        <ul hidden={none} aria-label="People on this list" className="divide-y divide-line overflow-hidden rounded-card border border-line">
           {data.items.map((person) => (
             <li key={person.id} className="px-4 py-3">
               {editing === person.id ? (
@@ -421,54 +428,56 @@ function Rows({ campaignId, listId, data, canWrite, refusal, place }: RowsProps 
           ))}
         </ul>
       </div>
-      <ScrollRegion label="People on this list" className="hidden rounded-card border border-line md:block">
-        <table className="w-full text-left text-body">
-          <caption className="sr-only">People on this list</caption>
-          <thead>
-            <tr className="border-b border-line bg-surface-muted align-top">
-              {order.map((index) => (
-                <th key={data.columns[index].name} scope="col" className="px-2.5 py-2.5 text-meta font-normal text-ink-muted">
-                  <span className="block max-w-48 truncate" title={data.columns[index].name}>
-                    {data.columns[index].name}
-                  </span>
-                  {place === "ready" && chooser(index, "mt-1 w-full min-w-28 px-2! text-meta! font-emphasis")}
+      {!none && (
+        <ScrollRegion label="People on this list" className="hidden rounded-card border border-line md:block">
+          <table className="w-full text-left text-body">
+            <caption className="sr-only">People on this list</caption>
+            <thead>
+              <tr className="border-b border-line bg-surface-muted align-top">
+                {order.map((index) => (
+                  <th key={data.columns[index].name} scope="col" className="px-2.5 py-2.5 text-meta font-normal text-ink-muted">
+                    <span className="block max-w-48 truncate" title={data.columns[index].name}>
+                      {data.columns[index].name}
+                    </span>
+                    {place === "ready" && chooser(index, "mt-1 w-full min-w-28 px-2! text-meta! font-emphasis")}
+                  </th>
+                ))}
+                <th scope="col" className="w-12 px-2">
+                  <span className="sr-only">Edit</span>
                 </th>
-              ))}
-              <th scope="col" className="w-12 px-2">
-                <span className="sr-only">Edit</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {data.items.map((person) =>
-              editing === person.id ? (
-                <tr key={person.id}>
-                  <td colSpan={order.length + 1} className="px-3 py-3">
-                    {edit(person)}
-                  </td>
-                </tr>
-              ) : (
-                <tr key={person.id} className="align-top">
-                  {order.map((index) => (
-                    <td key={index} className="max-w-64 px-2.5 py-2.5 text-ink [overflow-wrap:anywhere]">
-                      {roles[index] === "phone" ? (
-                        <Number person={person} />
-                      ) : roles[index] === "name" ? (
-                        <span className="font-emphasis">{person.name ?? ""}</span>
-                      ) : roles[index] === "detail" ? (
-                        (person.details[data.columns[index].name] ?? "")
-                      ) : (
-                        <span className="text-ink-faint">{person.skipped[data.columns[index].name] ?? ""}</span>
-                      )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {data.items.map((person) =>
+                editing === person.id ? (
+                  <tr key={person.id}>
+                    <td colSpan={order.length + 1} className="px-3 py-3">
+                      {edit(person)}
                     </td>
-                  ))}
-                  <td className="px-2 py-1 text-right">{act(person)}</td>
-                </tr>
-              ),
-            )}
-          </tbody>
-        </table>
-      </ScrollRegion>
+                  </tr>
+                ) : (
+                  <tr key={person.id} className="align-top">
+                    {order.map((index) => (
+                      <td key={index} className="max-w-64 px-2.5 py-2.5 text-ink [overflow-wrap:anywhere]">
+                        {roles[index] === "phone" ? (
+                          <Number person={person} />
+                        ) : roles[index] === "name" ? (
+                          <span className="font-emphasis">{person.name ?? ""}</span>
+                        ) : roles[index] === "detail" ? (
+                          (person.details[data.columns[index].name] ?? "")
+                        ) : (
+                          <span className="text-ink-faint">{person.skipped[data.columns[index].name] ?? ""}</span>
+                        )}
+                      </td>
+                    ))}
+                    <td className="px-2 py-1 text-right">{act(person)}</td>
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
+        </ScrollRegion>
+      )}
     </>
   );
 }

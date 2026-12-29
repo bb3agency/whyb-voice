@@ -42,10 +42,16 @@ export function ChosenPeople({
 }) {
   const { session } = useClientRealm();
   const ids = people.map((person) => person.id);
+  const out = people.filter((person) => person.included === false).length;
   const include = useIncludePeople(session, campaignId);
   const including = useActionFeedback(include, {
     errorTitle: "Could not change who is called",
-    successToast: (_, asked) => (asked.included ? `${some(ids.length)} put back` : `${some(ids.length)} left out`),
+    // Somebody left out by number is put back only where their number was given.
+    successToast: ({ changed }, asked) => {
+      if (!asked.included) return `${some(changed)} left out`;
+      const kept = out - changed;
+      return kept > 0 ? `${some(changed)} put back. ${formatCount(kept)} left out by number, under Leave out` : `${some(changed)} put back`;
+    },
   });
   const remove = useRemovePeople(session, campaignId);
   const removing = useActionFeedback(remove, {
@@ -73,8 +79,6 @@ export function ChosenPeople({
   const others = (useCampaigns(session, asking === "move").data ?? []).filter(
     (campaign) => campaign.id !== campaignId && OPEN.has(campaign.status),
   );
-  const out = people.filter((person) => person.included === false).length;
-
   return (
     <div role="group" aria-label="The people you picked" className="flex flex-wrap items-center gap-2 rounded-card bg-brand-soft px-4 py-2.5">
       <p aria-live="polite" className="mr-auto text-body font-emphasis text-ink">
