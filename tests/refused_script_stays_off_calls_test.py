@@ -15,12 +15,13 @@ from apps.api.agents.lifecycle import create_agent, update_agent
 from apps.api.agents.live_apply import converge_agent
 from apps.api.agents.script_on_calls import kept_on_calls
 from apps.api.campaigns import controls, workspace
-from apps.api.campaigns.engine_agent import campaign_test_dial
+from apps.api.campaigns.engine_agent import campaign_test_dial, hold_for_direct_call
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
 from apps.api.inbound import lines
 from apps.api.inbound.publish import line_test_dial
+from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine
 from tests.campaign_engine_agents_test import _campaign, _publish
 from tests.campaign_engine_agents_test import _live_agent as _calling_agent
@@ -142,6 +143,32 @@ async def test_a_running_campaign_goes_on_with_the_script_it_started_with() -> N
     await save(CORRECTED)
     await converge_agent(tenant_id=tenant_id, agent_id=agent_id)
     assert await _heard(engine, ref) == (False, True)
+
+
+async def test_a_campaign_that_ended_calls_back_with_the_last_script_that_passed() -> None:
+    """Its engine agent was given back, so it is lent one for the call back it owes."""
+    engine = _fresh_engine()
+    tenant_id, agent_id = await _calling_agent()
+    campaign_id = await _campaign(tenant_id, agent_id, script=None, status="running")
+    for script in (SOUND, REFUSED):
+        async with tenant_session(tenant_id) as session:
+            await workspace.save_script(session, campaign_id, script, author="owner")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE campaigns SET status = 'completed' WHERE id = :c"), {"c": campaign_id}
+        )
+    ref = await hold_for_direct_call(tenant_id=tenant_id, campaign_id=campaign_id)
+    assert await _heard(engine, ref) == (False, False)
+    assert f"this is {NAME}" in _greeting(engine, ref)
+    async with tenant_session(tenant_id) as session:
+        said = await agents_service.campaign_agent_row(
+            session, tenant_id=tenant_id, campaign_id=campaign_id
+        )
+        lent = await session.scalar(
+            text("SELECT engine_agent_at > now() - interval '1 minute' FROM campaigns")
+        )
+    assert "[from the clinic]" not in str(said["structured_script"])
+    assert lent, "nothing gives it back before its call is placed"
 
 
 async def test_a_script_no_check_refuses_goes_on_calls_with_whatever_is_put_live_next() -> None:

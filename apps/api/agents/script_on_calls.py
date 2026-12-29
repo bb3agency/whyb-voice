@@ -10,10 +10,15 @@ So they send the last version that went live instead, for as long as the newer o
 that one is not. The holder's own stamp of when it last went live (`inbound_lines.published_at`,
 `campaigns.engine_agent_at`) stays as it was then: it is what tells the two versions apart, and what
 the line's "Last change not live" is read from.
+
+A campaign that has ended gives its engine agent back and is lent one again for a call back it owes
+(`campaigns/engine_agent.hold_for_direct_call`), so it has no such stamp: it says the newest version
+that is not refused.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from typing import Final
 from uuid import UUID
@@ -39,11 +44,45 @@ _CAMPAIGN_SQL: Final = (
     "(SELECT v.script FROM script_versions v WHERE v.campaign_id = c.id "
     "AND v.created_at <= c.engine_agent_at ORDER BY v.created_at DESC, v.id DESC LIMIT 1) AS live "
     "FROM campaigns c WHERE c.id = :h AND c.engine_agent_ref IS NOT NULL "
-    # As `service.CAMPAIGN_HOLDING_STATUSES`: any other campaign's engine agent rings its owner.
+    # As `service.CAMPAIGN_HOLDING_STATUSES`: a draft's engine agent rings its owner.
     "AND c.status IN ('running', 'paused') "
     "AND EXISTS (SELECT 1 FROM script_versions n WHERE n.campaign_id = c.id "
     "AND n.created_at > c.engine_agent_at)"
 )
+
+
+_ENDED_SQL: Final = (
+    "SELECT agent_id, script FROM campaigns WHERE id = :h AND script IS NOT NULL "
+    "AND status IN ('completed', 'cancelled')"
+)
+#: Bounded by `script_history.KEEP`.
+_VERSIONS_SQL: Final = (
+    "SELECT script, created_at FROM script_versions WHERE campaign_id = :h "
+    "ORDER BY created_at DESC, id DESC"
+)
+
+
+async def _refused_by(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID, agent_id: object
+) -> Callable[[CallScript], bool]:
+    lint = await holder_lint_context(session, kind, holder_id, UUID(str(agent_id)))
+    return lambda script: bool(script_checks.blocking(script_checks.run(script, lint)))
+
+
+async def _of_an_ended_campaign(
+    session: AsyncSession, campaign_id: UUID
+) -> tuple[CallScript, datetime] | None:
+    row = (await session.execute(text(_ENDED_SQL), {"h": campaign_id})).first()
+    if row is None:
+        return None
+    refused = await _refused_by(session, "campaign", campaign_id, row.agent_id)
+    if not refused(CallScript.model_validate(row.script)):
+        return None
+    for version in (await session.execute(text(_VERSIONS_SQL), {"h": campaign_id})).all():
+        earlier = CallScript.model_validate(version.script)
+        if not refused(earlier):
+            return earlier, version.created_at
+    return None
 
 
 async def _kept(
@@ -51,13 +90,11 @@ async def _kept(
 ) -> tuple[CallScript, datetime] | None:
     sql = _CAMPAIGN_SQL if kind == "campaign" else _LINE_SQL
     row = (await session.execute(text(sql), {"h": holder_id})).first()
-    if row is None or not row.script or not row.live:
+    if row is None:
+        return await _of_an_ended_campaign(session, holder_id) if kind == "campaign" else None
+    if not row.script or not row.live:
         return None
-    lint = await holder_lint_context(session, kind, holder_id, UUID(str(row.agent_id)))
-
-    def refused(script: CallScript) -> bool:
-        return bool(script_checks.blocking(script_checks.run(script, lint)))
-
+    refused = await _refused_by(session, kind, holder_id, row.agent_id)
     live = CallScript.model_validate(row.live)
     if not refused(CallScript.model_validate(row.script)) or refused(live):
         return None
