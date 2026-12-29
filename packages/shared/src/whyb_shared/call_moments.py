@@ -10,6 +10,7 @@ agent does, staying silent or dropping its question, is the loop's either way (`
 from __future__ import annotations
 
 import re
+from os.path import commonprefix
 from typing import Any, Final, Literal, get_args
 
 from whyb_shared import call_words
@@ -257,14 +258,38 @@ def leaving(said: str, *, previous: str, replies: int) -> Leaving | None:
     return "goodbye" if said_it else None
 
 
+#: "Is", "are" and the like, which end a goodbye and most questions alike in Hindi.
+_SMALL_WORDS: Final[call_words.Live[frozenset[str]]] = call_words.Live(
+    lambda: frozenset(
+        word
+        for listed in call_words.table("query_terms.FILLER").values()
+        for small in listed
+        for word in checks._words(small)
+    )
+)
+#: A verb of Hindi is short and its ending changes ("will go", "let us go", "I go").
+_VERB_LETTERS: Final = 2
+
+
+def _one_verb(a: str, b: str) -> bool:
+    """Two forms of one verb in letters of India: they begin with the same letters, the vowel signs
+    between them the same too."""
+    same = commonprefix([a, b])
+    return sum(ch.isalpha() and not ch.isascii() for ch in same) >= _VERB_LETTERS
+
+
 def _answers_with_it(said: str, previous: str) -> bool:
     """The word for goodbye is the verb of the agent's question said back: "will you be at home?",
-    "I will be"."""
+    "I will be"; "will you come to see the site?", "let us go"."""
     questions = [part for part in checks.sentences(previous) if checks.is_question(part)]
-    asked = checks.content_words(" ".join(questions))
-    listed = (phrase for held in _GOODBYES().values() for phrase, _ in held)
-    byes = {word for phrase in listed for word in phrase} & checks.content_words(said)
-    return any(checks._same_stem(bye, word) for bye in byes for word in asked)
+    asked = checks.content_words(" ".join(questions)) - _SMALL_WORDS()
+    theirs = checks.content_words(said) - _SMALL_WORDS()
+    for phrase in (phrase for held in _GOODBYES().values() for phrase, _ in held):
+        words = set(phrase) - _SMALL_WORDS()
+        alike = _one_verb if len(words) == 1 else checks._same_stem
+        if any(checks._same_stem(bye, w) or alike(bye, w) for bye in words & theirs for w in asked):
+            return True
+    return False
 
 
 #: What the agent's last words are for: a goodbye or "cut it", "I will call you", and a line on
