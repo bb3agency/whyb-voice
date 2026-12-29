@@ -205,3 +205,20 @@ async def test_google_not_reached_at_all_is_tried_again(
         )
     with pytest.raises(calendar_sync.CalendarUnavailableError):
         await calendar_sync.pull(tenant_id, await _channel(tenant_id))
+
+
+async def test_an_erased_person_is_taken_out_of_the_desks_notes_too(google: Calendar) -> None:
+    """FAILS IF: a note naming them, or a change made there since, keeps them in the event."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    row, event_id = await _in_google(tenant_id, google)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE appointments SET state = 'arrived', arrived_at = now() WHERE id = :id"),
+            {"id": row.id},
+        )
+        await _erase_appointments(session, tenant_id=tenant_id, phone=RAVI)
+    google.by_hand(event_id, description=f"{RAVI}\nRavi's brother will collect the report")
+    google.events[event_id]["updated"] = (datetime.now(UTC) + timedelta(seconds=5)).isoformat()
+    assert await _push(tenant_id, row.id) == "written"
+    assert "Ravi" not in str(google.events[event_id])
+    assert RAVI not in str(google.events[event_id])

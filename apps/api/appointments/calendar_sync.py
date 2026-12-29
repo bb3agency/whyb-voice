@@ -27,7 +27,7 @@ from apps.api.actions import calendar as gcal
 from apps.api.actions import execution
 from apps.api.actions.credentials import CredentialUnusableError, resolve_credential
 from apps.api.actions.schema import PreparedRequest
-from apps.api.appointments import events, service
+from apps.api.appointments import events, rules, service
 from apps.api.appointments import settings as own
 from apps.api.appointments.settings import CalendarRef
 from apps.api.core.logging import get_logger
@@ -213,14 +213,17 @@ async def _write(
         if theirs is None and response.status_code not in (404, 410):
             await _problem(session, row.id, _problem_of(response))
             return "refused"
-        if theirs is not None and _changed_there_since(row, theirs):
+        # An erased person is taken out of the event whatever was changed there since, and out of
+        # the notes on it, which may name them.
+        erased = _was_erased(row)
+        if theirs is not None and not erased and _changed_there_since(row, theirs):
             await _apply(session, row, theirs, tenant_id=tenant_id)
             return "theirs"
         if theirs is not None and not theirs.cancelled:
             response = await _ask(
                 gcal.build_patch_event(
                     event_id=row.event_id,
-                    event=events.body_for(row, title=title, there=there),
+                    event=events.body_for(row, title=title, there=None if erased else there),
                     etag=theirs.etag or None,
                     **where,
                 ),
@@ -483,15 +486,17 @@ async def _meet(
     return await _apply(session, row, event, tenant_id=tenant_id)
 
 
-def _forgotten(row: service.Row) -> bool:
-    """Emptied by an erasure, which the event it came from may not undo."""
-    return row.state == "cancelled" and row.phone_e164 is None and row.name is None
+def _was_erased(row: service.Row) -> bool:
+    """Emptied because its person asked to be erased (`retention._erase_appointments`), which
+    leaves it over. Their name and number may still stand in the client's own event, and a change
+    to it must not book and ring them again."""
+    return row.state in rules.OVER and row.name is None and row.phone_e164 is None
 
 
 async def _apply(
     session: AsyncSession, row: service.Row, event: events.Event, *, tenant_id: UUID
 ) -> int:
-    if row.state == "arrived" or _forgotten(row):
+    if row.state == "arrived" or _was_erased(row):
         return 0
     if event.cancelled:
         if row.state == "cancelled":

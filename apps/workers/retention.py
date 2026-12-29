@@ -116,7 +116,7 @@ from apps.api.compliance.processor_erasure import (
     retired_erasure_refs,
 )
 from apps.api.compliance.rights_desk import answer_with_completed_erasure
-from apps.api.compliance.subject_calls import SUBJECT_CALLS_SQL
+from apps.api.compliance.subject_calls import LIST_ROW_OF_PERSON_SQL, SUBJECT_CALLS_SQL
 from apps.api.compliance.tenant_erasure import REQUIRED_STATUS, withdraw_open_erasure
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
@@ -2882,18 +2882,10 @@ async def _erase_campaign_contacts(session: AsyncSession, *, phone: str | None =
 
 
 async def _erase_contact_list_rows(session: AsyncSession, *, phone: str) -> int:
-    """This subject's rows on raw lists nobody has added yet (D-1313).
-
-    By the digits in the cells as well as the number we read, because a row whose phone is still to
-    be put right holds it only as the file wrote it, beside a second number or in another column."""
+    """This subject's rows on raw lists nobody has added yet (D-1313)."""
     erased = await session.execute(
-        text(
-            "DELETE FROM contact_list_rows WHERE phone_e164 = :phone OR :phone = ANY(may_be) "
-            "OR position(:national IN regexp_replace(cells::text, '[^0-9]', '', 'g')) > 0 "
-            "OR position(:national IN "
-            "regexp_replace(coalesce(fixes::text, ''), '[^0-9]', '', 'g')) > 0"
-        ),
-        {"phone": phone, "national": phone[-10:]},
+        text(f"DELETE FROM contact_list_rows WHERE {LIST_ROW_OF_PERSON_SQL}"),
+        {"phone": phone},
     )
     return int(rowcount_of(erased) or 0)
 
@@ -3948,7 +3940,10 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # there is no call to find them by and no lead either — which is exactly the row
         # that would have been dialled AFTER the certificate was issued.
         #
-        # Held first, in a statement of its own: a copy of the campaign being made holds them
+        # The rows of raw lists first: a list being added holds its rows and then writes the
+        # campaign's (`campaigns/lists.add_people`), so the statements after this see those.
+        listed_erased = await _erase_contact_list_rows(session, phone=phone)
+        # Held next, in a statement of its own: a copy of the campaign being made holds them
         # (`campaigns/controls.duplicate_campaign`), and only a statement that begins after
         # it is committed sees the copies.
         await session.execute(
@@ -3958,7 +3953,6 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             {"phone": phone},
         )
         contacts_erased = await _erase_campaign_contacts(session, phone=phone)
-        listed_erased = await _erase_contact_list_rows(session, phone=phone)
 
         # AND THE SAME REACH FOR A PROMISE NOBODY HAS KEPT YET (D-514). Keyed on the number
         # for the identical reason: a call-back has no lead (the extraction has not run when
@@ -3983,6 +3977,13 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         await session.execute(
             text("DELETE FROM save_number_messages WHERE caller_ref = :ref"),
             {"ref": caller_ref(tenant_id, phone)},
+        )
+        # That this phone was proved for test calls (D-1304), keyed on a keyed hash of it too.
+        from apps.api.agents.trial_calls import own_number_ref
+
+        await session.execute(
+            text("DELETE FROM phone_proofs WHERE phone_ref = :ref"),
+            {"ref": own_number_ref(tenant_id, phone)},
         )
         # Their WhatsApp id, matched to this number (D-1246).
         await session.execute(
@@ -4789,7 +4790,12 @@ LIMIT 1
 _HAS_CARRIER_DOCUMENT_SQL: Final = "SELECT 1 FROM carrier_compliance_applications LIMIT 1"
 
 #: And for the messages its campaigns played (D-1335): the business's own words and voice.
-_HAS_CAMPAIGN_MESSAGE_SQL: Final = "SELECT 1 FROM campaign_messages LIMIT 1"
+#: By the audit entry of making one as well: a campaign deleted took its message rows with it, and
+#: left their sound.
+_HAS_CAMPAIGN_MESSAGE_SQL: Final = """
+SELECT 1 FROM campaign_messages UNION ALL
+SELECT 1 FROM audit_log WHERE tenant_id = :tid AND action = 'campaign.message_made' LIMIT 1
+"""
 
 #: And for the KYC documents a client uploaded (D-692).
 _HAS_KYC_DOCUMENT_SQL: Final = "SELECT 1 FROM kyc_documents LIMIT 1"
@@ -5013,6 +5019,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             text("DELETE FROM forwarding_test_legs WHERE tenant_id = :tid"), {"tid": tenant_id}
         )
         await session.execute(text("DELETE FROM save_number_messages"))
+        # The phones it proved were its own for test calls: a keyed hash of each number.
+        await session.execute(text("DELETE FROM phone_proofs"))
         await session.execute(text("DELETE FROM caller_message_providers"))
         await session.execute(text("DELETE FROM whatsapp_people"))
         stopped = await session.scalars(text("DELETE FROM blocked_callers RETURNING phone_e164"))
@@ -5143,7 +5151,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             if filed:
                 await storage.delete_objects(filed)
                 counts["uploaded_files_destroyed"] += len(filed)
-        if (await session.execute(text(_HAS_CAMPAIGN_MESSAGE_SQL))).first() is not None:
+        made_messages = await session.scalar(text(_HAS_CAMPAIGN_MESSAGE_SQL), {"tid": tenant_id})
+        if made_messages is not None:
             messages = await storage.keys_under(
                 storage.campaign_message_tenant_prefix(tenant_id=tenant_id)
             )

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 
+from apps.api.agents.trial_calls import own_number_ref
 from apps.api.compliance.deletion import request_erasure
 from apps.api.db.session import tenant_session
 from apps.workers.retention import execute_deletion_request
@@ -79,3 +80,25 @@ async def test_another_accounts_saved_number_is_untouched() -> None:
 
     assert await _test_numbers(tenant_id) == []
     assert await _test_numbers(neighbour_id) == [phone]
+
+
+async def test_an_erased_persons_proved_phone_is_forgotten() -> None:
+    """The proof is a keyed hash of their number, so it is still that person's."""
+    tenant_id = await _tenant()
+    erased, kept = _phone(), _phone()
+    async with tenant_session(tenant_id) as session:
+        for phone in (erased, kept):
+            await session.execute(
+                text(
+                    "INSERT INTO phone_proofs (id, tenant_id, phone_ref, proved_at) "
+                    "VALUES (:id, :tid, :ref, now())"
+                ),
+                {"id": uuid.uuid4(), "tid": tenant_id, "ref": own_number_ref(tenant_id, phone)},
+            )
+        record = await request_erasure(session, tenant_id=tenant_id, phone_e164=erased)
+
+    await execute_deletion_request({}, {"tenant_id": str(tenant_id), "request_id": str(record.id)})
+
+    async with tenant_session(tenant_id) as session:
+        left = (await session.scalars(text("SELECT phone_ref FROM phone_proofs"))).all()
+    assert left == [own_number_ref(tenant_id, kept)]

@@ -276,3 +276,83 @@ async def test_an_erasure_calls_it_off_and_empties_the_event(google: Calendar) -
     assert google.events["typed"]["status"] == "confirmed"
     pulled = await calendar_sync.pull(tenant_id, channel)
     assert (pulled.added, pulled.changed) == (0, 0)
+
+
+async def test_an_event_still_in_their_calendar_does_not_bring_an_erased_person_back(
+    google: Calendar,
+) -> None:
+    """FAILS IF: the client touching their own event books, and rings, the person who was
+    erased."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    google.by_hand("typed", summary="Ravi 98765 43210", **times(soon(4)))
+    channel = await _channel(tenant_id)
+    assert (await calendar_sync.pull(tenant_id, channel)).added == 1
+    async with tenant_session(tenant_id) as session:
+        (row,) = await service.of_day(session, soon(4).date())
+        assert await _erase_appointments(session, tenant_id=tenant_id, phone=RAVI) == 1
+    google.by_hand("typed", summary="Ravi 98765 43210, first visit", **times(soon(5)))
+    pulled = await calendar_sync.pull(tenant_id, channel)
+    assert (pulled.added, pulled.changed) == (0, 0)
+    after = await held(tenant_id, row.id)
+    assert (after.state, after.phone_e164, after.name, after.next_call_at) == (
+        "cancelled",
+        None,
+        None,
+        None,
+    )
+
+
+async def test_an_event_put_back_in_the_calendar_is_booked_again(google: Calendar) -> None:
+    tenant_id, _, _ = await clinic(calendar=True)
+    google.by_hand("typed", summary="Ravi 98765 43210", **times(soon(4)))
+    channel = await _channel(tenant_id)
+    await calendar_sync.pull(tenant_id, channel)
+    async with tenant_session(tenant_id) as session:
+        (row,) = await service.of_day(session, soon(4).date())
+    google.by_hand("typed", status="cancelled")
+    await calendar_sync.pull(tenant_id, channel)
+    assert (await held(tenant_id, row.id)).state == "cancelled"
+    google.by_hand("typed", status="confirmed")
+    await calendar_sync.pull(tenant_id, channel)
+    assert (await held(tenant_id, row.id)).state == "booked"
+
+
+async def test_an_erased_persons_event_is_emptied_once_google_answers_again(
+    google: Calendar,
+) -> None:
+    """FAILS IF: Google was away when somebody was erased, their booking is over, and their name
+    and number stay in the event for good."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    row, event_id = await _in_google(tenant_id, google)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE appointments SET state = 'arrived', arrived_at = now(), "
+                "starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' "
+                "WHERE id = :id"
+            ),
+            {"id": row.id},
+        )
+        await _erase_appointments(session, tenant_id=tenant_id, phone=RAVI)
+    google.fails = 503
+    with pytest.raises(calendar_sync.CalendarUnavailableError):
+        await _push(tenant_id, row.id)
+    google.fails = None
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE appointments SET updated_at = now() - interval '1 hour'")
+        )
+        await session.execute(text("DELETE FROM outbox_messages WHERE job = 'push_appointment'"))
+    await _tenant_calendars(tenant_id, datetime.now(UTC))
+    async with tenant_session(tenant_id) as session:
+        queued = await session.scalar(
+            text(
+                "SELECT count(*) FROM outbox_messages WHERE job = 'push_appointment' "
+                "AND payload->>'appointment_id' = :id"
+            ),
+            {"id": str(row.id)},
+        )
+    assert queued == 1
+    assert await _push(tenant_id, row.id) == "written"
+    assert "Ravi" not in str(google.events[event_id])
+    assert RAVI not in str(google.events[event_id])
