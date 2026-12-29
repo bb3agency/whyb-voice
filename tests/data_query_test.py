@@ -42,8 +42,9 @@ from apps.api.crm.schemas import LeadLensIn
 from apps.api.db.session import tenant_session
 from apps.workers import chat
 from sqlalchemy import text
-from tests.analytics_test import _today_ist
-from tests.data_query_account import Account, make_account
+from tests.analytics_test import _agent, _ist, _today_ist
+from tests.api_security_test import _make_tenant
+from tests.data_query_account import Account, make_account, put
 
 pytestmark = [pytest.mark.rls]
 
@@ -711,6 +712,39 @@ async def test_a_card_whose_question_cannot_be_read_says_so(shop: Account) -> No
         with pytest.raises(charts.ChartRefusedError, match="can no longer be read"):
             async with tenant_session(shop.id) as session:
                 await charts.build_in(session, _context(shop, "owner"), DATA_CHART, raw, "client")
+
+
+@pytest.mark.parametrize("said", ["all", "All"])
+async def test_all_time_starts_with_the_first_of_what_is_counted(said: str) -> None:
+    """People are put on the list, and credit is spent on a number, before the first call."""
+    tenant, _slug, _token = await _make_tenant()
+    today = _today_ist()
+    added, spent, called = (_ist(today - timedelta(days=d), 12) for d in (40, 30, 3))
+    async with tenant_session(tenant) as session:
+        agent = await _agent(session)
+        await put(
+            session, tenant, "leads", agent_id=agent, phone_e164="+919800000001", name="A person",
+            source="manual", status="new", created_at=added, data={},
+        )  # fmt: skip
+        await put(
+            session, tenant, "calls", agent_id=agent, status="no_answer", direction="outbound",
+            engine_call_id=f"dq-{uuid.uuid4().hex}", to_e164="+919800000001", started_at=called,
+            created_at=called,
+        )  # fmt: skip
+        await put(
+            session, tenant, "credit_ledger", delta=Decimal("-250"), reason="usage",
+            balance_after=Decimal("750"), occurred_at=spent, meta={},
+        )  # fmt: skip
+
+        async def total(measure: str) -> tuple[Decimal | None, date]:
+            query = ask_data.read_query({"measures": [measure], "dates": said})
+            found = await answer(session, tenant_id=tenant, query=query)
+            return found.cell(query.measures[0]).value, found.window.start
+
+        # And the one every new account starts with.
+        assert await total("contacts") == (Decimal(2), today - timedelta(days=40))
+        assert await total("spent") == (Decimal("250.00"), today - timedelta(days=30))
+        assert await total("calls") == (Decimal(1), today - timedelta(days=3))
 
 
 # --- what people ask ----------------------------------------------------------------------------
