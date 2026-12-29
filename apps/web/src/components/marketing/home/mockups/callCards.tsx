@@ -1,27 +1,4 @@
-import demoCall from "./demoCall.json";
 import { Avatar, StatusPill, type LeadStatus } from "./kit";
-
-/**
- * One whole call, for one illustrative caller: Kavya, ringing a coaching centre in Guntur about a
- * long-term entrance-exam batch. The language pages show it, beside words that name its trade. The
- * home page's calls, one for each of several trades, are `heroCalls.json`.
- *
- * Telugu because an agent starts as a Telugu agent (`language_primary` defaults to
- * `te-IN`). The agent's first line carries both opening sentences every agent has on file
- * — the AI disclosure and the recording notice — as an agent whose owner switched both on
- * (D-163; a new agent volunteers neither, D-669).
- * The Telugu runs carry `lang="te"` so a screen reader switches voice; each has its English
- * underneath so a reader who does not speak Telugu can follow.
- *
- * The spoken lines are the founder's, in `demoCall.json` beside this file: no Indian-language
- * words are hand-written in code. This module only lays them out.
- *
- * Speakers are labelled "Agent" and "Caller", as the console's transcript labels them.
- */
-
-export type CallTurn = { who: "Agent" | "Caller"; te: string; en: string };
-
-export const CALL_TURNS: readonly CallTurn[] = demoCall.turns as readonly CallTurn[];
 
 /** The clinic of the home page's console screens. */
 export const SAMPLE_CLINIC = "Sri Clinic";

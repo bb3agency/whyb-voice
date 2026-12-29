@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactElement } from "react";
 
 import { ContentPage, contentMetadata } from "@/components/marketing/estate/contentPage";
+import { CLINIC_IN_TELUGU, RESTAURANT_IN_ENGLISH } from "@/components/marketing/home/mockups/exampleCalls";
 import {
   AnswerScene,
   LeadScene,
@@ -21,10 +22,15 @@ const SCENES: Readonly<Record<string, (() => ReactElement) | undefined>> = {
   "is-call-recording-legal-in-india": RulesScene,
   "how-to-check-dnd-numbers": ListScene,
   "ai-telecaller-vs-hiring-a-telecaller": SortScene,
-  "ivr-vs-ai-phone-agent": () => <TalkScene />,
+  "ivr-vs-ai-phone-agent": () => (
+    <TalkScene
+      turns={RESTAURANT_IN_ENGLISH}
+      label="A caller asks a restaurant for a table for six tonight. The AI agent notes it for 8 pm and asks the name."
+    />
+  ),
   "auto-dialer-vs-ai-calling-agent": ListScene,
   "ai-receptionist-for-small-business": () => <AnswerScene />,
-  "choosing-a-telugu-ai-voice-agent": () => <TalkScene />,
+  "choosing-a-telugu-ai-voice-agent": () => <TalkScene turns={CLINIC_IN_TELUGU} label="A caller asks a clinic in Telugu for the doctor tomorrow. The AI agent offers 10:30 in the morning and asks the name." />,
   "forward-your-number-to-an-ai-agent": () => <AnswerScene />,
   "how-fast-to-call-a-new-lead": () => <LeadScene />,
   "appointment-reminder-call-script": ReminderScene,

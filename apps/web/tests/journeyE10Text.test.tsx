@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 
 import { decodeTextFile, normalizePhone, parseCsv, rowsToEntries } from "@/app/c/[slug]/campaigns/contactList";
-import demoCall from "@/components/marketing/home/mockups/demoCall.json";
+import { PROPERTY_IN_TELUGU } from "@/components/marketing/home/mockups/exampleCalls";
 import { normaliseMobileNumber } from "@/lib/authn/mobileNumber";
 import { asciiDigits } from "@/lib/phoneNumber";
 
@@ -16,7 +16,7 @@ const inScript = (zero: number, ascii: string) =>
   [...ascii].map((d) => String.fromCodePoint(zero + Number(d))).join("");
 const TELUGU_ZERO = 0x0c66;
 const DEVANAGARI_ZERO = 0x0966;
-const teluguName = demoCall.turns[0].te.split(",")[0];
+const teluguName = PROPERTY_IN_TELUGU[1]!.says.split(".")[0]!;
 
 describe("a number typed in Telugu or Devanagari digits", () => {
   it("is the same number the server reads (ingest.normalize_phone folds any script's digits)", () => {
