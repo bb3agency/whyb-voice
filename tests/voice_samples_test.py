@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from apps.api.agents.hosted_voices import record_preview, record_sample
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import admin_session, untenanted_session
 from apps.api.engine.catalogue import PreviewAudio
@@ -212,3 +213,54 @@ async def test_adding_and_enabling_a_voice_ask_for_its_samples_at_once(
             )
     assert (on.status_code, off.status_code) == (200, 200), on.text
     assert await owed() == 2
+
+
+async def test_a_client_hears_the_operators_upload_in_the_voices_own_language(
+    speaks: _Speaks, hosted_rows: CatalogueRows
+) -> None:
+    _tenant_id, _agent_id, headers = await _tenant()
+    voice = await hosted_rows.add("byok", vendor_id="vs-own-clip", preview=True)
+    await storage.store_voice_preview(
+        key=(await _held(voice))[1] or "", data=b"uploaded", content_type="audio/mpeg"
+    )
+    await voice_samples.make_voice_samples({}, {"voice_id": voice})
+    async with _http() as client:
+        heard = {
+            language: (
+                await client.get(
+                    "/v1/agents/engine-catalogue/preview",
+                    headers=headers,
+                    params={"voice_id": voice, "language": language},
+                )
+            ).content
+            for language in ("hi-IN", "te-IN")
+        }
+    assert heard == {"hi-IN": b"uploaded", "te-IN": b"vs-own-clip in te-IN"}
+
+
+async def test_a_clip_an_operator_gives_while_ours_is_being_made_is_kept(
+    speaks: _Speaks, hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    voice = await hosted_rows.add("byok", vendor_id="vs-race")
+    speak = speaks.preview_own_key_voice
+
+    async def slowly(**asked: Any) -> PreviewAudio:
+        audio = await speak(**asked)
+        async with admin_session() as session:
+            given = {"voice_id": voice, "object_key": "given", "content_type": "audio/mpeg"}
+            await record_sample(session, language="hi-IN", **given)
+            await record_preview(session, source="upload", **given)
+        return audio
+
+    monkeypatch.setattr(speaks, "preview_own_key_voice", slowly)
+    await voice_samples.make_voice_samples({}, {"voice_id": voice})
+    assert (await _held(voice))[1] == "given"
+    async with admin_session() as session:
+        key = await session.scalar(
+            text(
+                "SELECT object_key FROM platform_voice_samples "
+                "WHERE voice_id = :v AND language = 'hi-IN'"
+            ),
+            {"v": voice},
+        )
+    assert key == "given"

@@ -87,12 +87,15 @@ async def _make(engine: HostsVoices, voice_id: str, language: str) -> bool:
         key=voice_sample_key(voice_id, language), data=audio.data, content_type=audio.content_type
     )
     async with admin_session() as session:
+        # Read again, and held: an operator may have given a clip while this one was made.
+        voice = await read_hosted_voice(session, voice_id, for_update=True)
         await record_sample(
             session,
             voice_id=voice_id,
             language=language,
             object_key=key,
             content_type=audio.content_type,
+            replaces=False,
         )
         if audio.speech_level_db is not None:
             await record_level(session, voice_id=voice_id, level_db=audio.speech_level_db)

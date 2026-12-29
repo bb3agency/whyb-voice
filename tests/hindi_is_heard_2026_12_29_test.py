@@ -1702,3 +1702,82 @@ def test_a_recording_of_the_phone_company(said: str) -> None:
 
 def test_a_person_who_is_out_is_no_recording() -> None:
     assert not is_announcement("मैं बाहर हूँ, थोड़ी देर बाद कॉल कीजिए")
+
+
+#: "By road" and "by mistake" are written with the letters of "bye", and "bike" begins with them.
+BY_AND_NOT_BYE = [
+    "बाय रोड आएंगे",
+    "बाय ट्रेन आऊंगा",
+    "बाय मिस्टेक दबा दिया",
+    "बायोडाटा भेज दिया",
+    "బై మిస్టేక్ చేశాను",
+    "బై ట్రైన్ వస్తాను",
+    "నా బైక్ పంచర్ అయింది",
+    "బైపాస్ దగ్గర ఉన్నాను",
+]
+BYE = ["बाय", "ओके बाय जी", "बाय कार्तिक", "బై", "ఓకే బై అండి", "బై బై"]
+
+
+def test_by_road_is_no_goodbye() -> None:
+    def ends(said: str) -> bool:
+        return (
+            turn_checks.caller_signs_off(said)
+            or turn_checks.says_goodbye(said)
+            or call_moments.leaving(said, previous="आप कैसे आएंगे?", replies=4) is not None
+        )
+
+    assert _wrong(BY_AND_NOT_BYE, ends, False) == []
+    assert _wrong(BYE, ends, True) == []
+
+
+def test_there_is_none_here_is_no_wrong_number() -> None:
+    here = [
+        "यहाँ कोई दिक्कत नहीं है",
+        "यहाँ पार्किंग का कोई ऑप्शन नहीं है",
+        "यहाँ पास में कोई अस्पताल नहीं है",
+    ]
+    assert _wrong(here, turn_checks.may_end_on, False) == []
+    wrong = ["यहाँ इस नाम का कोई नहीं है", "यहाँ कोई रमेश नहीं रहता", "यहाँ राम नाम का कोई नहीं रहता"]
+    assert _wrong(wrong, turn_checks.may_end_on, True) == []
+
+
+def test_be_quick_is_not_be_slow() -> None:
+    assert _wrong(["थोड़ा जल्दी बताइए", "थोड़ा तेज़ बोलिए"], turn_checks.asks_to_repeat, False) == []
+    fast = ["थोड़ा जल्दी बोल रहे हैं आप", "बहुत तेज़ बोल रहे हो", "धीरे बोलिए"]
+    assert _wrong(fast, turn_checks.asks_to_repeat, True) == []
+
+
+def test_so_that_means_is_no_puzzle() -> None:
+    assert not call_moments.is_confused("इसका मतलब कल आना है")
+    assert _wrong(["इसका मतलब क्या है", "आपका मतलब?"], call_moments.is_confused, True) == []
+
+
+@pytest.mark.parametrize(
+    ("asked", "said", "ends"),
+    [
+        # "Will you come?" "Yes, let us go" is the answer, and the call goes on.
+        ("साइट देखने चलेंगे?", "हाँ चलते हैं", False),
+        ("क्या आप कल मिलेंगे?", "हाँ मिलते हैं", False),
+        ("आप फाइल साथ रखेंगे?", "हाँ रखता हूँ", False),
+        # The "are" of both lines is no answer.
+        ("और कुछ पूछना चाहते हैं?", "ठीक है रखते हैं", True),
+        ("और कुछ पूछना चाहते हैं?", "चलते हैं", True),
+        ("क्या आप बुकिंग करना चाहेंगे?", "फिर बात करेंगे", True),
+        ("ఇంట్లో ఉంటారా?", "ఉంటాను", False),
+        ("ఇంకేమైనా కావాలా?", "ఉంటాను అండి", True),
+    ],
+)
+def test_a_goodbye_is_told_from_the_answer_with_its_verb(asked: str, said: str, ends: bool) -> None:
+    how = call_moments.leaving(said, previous=asked, replies=4)
+    assert (how == "goodbye") is ends
+
+
+def test_on_the_line_answers_are_you_on_the_line() -> None:
+    def line(said: str) -> str:
+        watch = SpeechWatch(SpeechRules(), language="hi-IN")
+        spoken = [Spoken("agent", OPENING), Spoken("caller", "हाँ"), Spoken("agent", POINT)]
+        spoken += [Spoken("caller", "अच्छा"), Spoken("agent", "आप लाइन पर हैं जी?")]
+        return watch.line_answer([*spoken, Spoken("caller", said)], "hi-IN")
+
+    assert line("जी लाइन पर हैं") == ""
+    assert line("आप लाइन पर हैं?") == "जी, लाइन पर हूँ।"

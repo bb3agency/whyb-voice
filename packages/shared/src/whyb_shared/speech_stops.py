@@ -598,6 +598,20 @@ def _is_deaf(said: str, previous: str) -> bool:
     )
 
 
+def _moment_of(said: str, previous: str) -> Moment | None:
+    """`moment_of`, but for the agent's own check of the line said back as its answer ("are you on
+    the line?", "on the line"): in Hindi a statement has the words of the question."""
+    moment = moment_of(said)
+    if (
+        moment in LINE_CHECKS
+        and moment != "hello"
+        and any(moment_of(part) == moment for part in _split(previous))
+        and not (checks.asks_question(said) or checks.asks_yes_or_no(said))
+    ):
+        return None
+    return moment
+
+
 def _wants_our_call(said: str) -> bool:
     return checks.asks_our_call(in_letters(said))
 
@@ -624,7 +638,7 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
                 asked, last = " ".join(said), talk.previous
                 talk.lines.append(text)
                 talk.turns += [("caller", asked), ("agent", text)]
-                before = moment_of(asked)
+                before = _moment_of(asked, last)
                 deaf = opened and _is_deaf(asked, last)
                 # The first answer to somebody we rang may be the reason for the call, which is a
                 # point and no answer about the line.
@@ -659,7 +673,7 @@ def _talk(spoken: Sequence[Spoken]) -> _Talk:
         talk.left_before = gone is not None and not _wants_our_call(asked)
     talk.said, talk.pieces, talk.tool_answered = " ".join(said), said, tool
     talk.turns.append(("caller", talk.said))
-    talk.moment = moment_of(talk.said)
+    talk.moment = _moment_of(talk.said, talk.previous)
     if opened:
         talk.deaf = talk.deaf or _is_deaf(talk.said, talk.previous)
         last = talk.previous or talk.opening

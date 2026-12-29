@@ -116,8 +116,8 @@ def _domain(tenant_id: UUID, ref: str) -> str:
 
 
 async def send_code(*, tenant_id: UUID, phone_e164: str, ref: str) -> None:
-    """A fresh code to this number. A code that never left is forgotten, so asking again does not
-    have to wait it out."""
+    """A fresh code to this number. One that never left is forgotten, so asking again does not have
+    to wait it out, and the code before it, which they may still have, works again."""
     from apps.api.ops.admin_warnings import send_whatsapp
     from apps.workers.whatsapp import Destination
 
@@ -129,7 +129,17 @@ async def send_code(*, tenant_id: UUID, phone_e164: str, ref: str) -> None:
         )
     code = codes.new_otp_code()
     where = {"tid": tenant_id, "ref": ref}
+    fingerprint = codes.code_fingerprint(code, domain=_domain(tenant_id, ref))
     async with tenant_session(tenant_id) as session:
+        before = (
+            await session.execute(
+                text(
+                    "SELECT code_hash, code_expires_at, code_sent_at, code_attempts "
+                    "FROM phone_proofs WHERE tenant_id = :tid AND phone_ref = :ref FOR UPDATE"
+                ),
+                where,
+            )
+        ).first()
         claimed = await session.scalar(
             text(
                 "INSERT INTO phone_proofs AS p (id, tenant_id, phone_ref, code_hash, "
@@ -143,7 +153,7 @@ async def send_code(*, tenant_id: UUID, phone_e164: str, ref: str) -> None:
             {
                 **where,
                 "id": uuid7(),
-                "hash": codes.code_fingerprint(code, domain=_domain(tenant_id, ref)),
+                "hash": fingerprint,
                 "expires": datetime.now(UTC) + CODE_TTL,
                 "wait": RESEND_WAIT.total_seconds(),
             },
@@ -164,11 +174,20 @@ async def send_code(*, tenant_id: UUID, phone_e164: str, ref: str) -> None:
             async with tenant_session(tenant_id) as session:
                 await session.execute(
                     text(
-                        "UPDATE phone_proofs SET code_hash = NULL, code_expires_at = NULL, "
-                        "code_sent_at = NULL, updated_at = now() "
-                        "WHERE tenant_id = :tid AND phone_ref = :ref"
+                        "UPDATE phone_proofs SET code_hash = CAST(:hash AS bytea), "
+                        "code_expires_at = CAST(:expires AS timestamptz), "
+                        "code_sent_at = CAST(:sent AS timestamptz), code_attempts = :attempts, "
+                        "updated_at = now() "
+                        "WHERE tenant_id = :tid AND phone_ref = :ref AND code_hash = :ours"
                     ),
-                    where,
+                    {
+                        **where,
+                        "hash": before[0] if before else None,
+                        "expires": before[1] if before else None,
+                        "sent": before[2] if before else None,
+                        "attempts": before[3] if before else 0,
+                        "ours": fingerprint,
+                    },
                 )
     if not sent:
         raise ProblemError(

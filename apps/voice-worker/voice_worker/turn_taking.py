@@ -26,6 +26,7 @@ from pipecat.frames.frames import (
     TranscriptionFrame,
 )
 from pipecat.turns.user_stop import BaseUserTurnStopStrategy, NormalizedMatch
+from whyb_shared.devanagari import one_spelling
 from whyb_shared.indian_mobile import MOBILE_LEADING_DIGITS
 from whyb_shared.turn_checks import (
     asks_question,
@@ -56,10 +57,11 @@ Check = Callable[[str, str], Awaitable[bool]]
 
 
 def plain_words(text: str) -> list[str]:
-    """Casefolded words with the punctuation around them gone. Split on spaces, because `\\w`
-    does not match an Indian vowel sign and would cut the words apart."""
+    """Casefolded words with the punctuation around them gone, a Hindi one in one spelling
+    whichever way the recogniser wrote it. Split on spaces, because `\\w` does not match an Indian
+    vowel sign and would cut the words apart."""
     words = []
-    for raw in text.split():
+    for raw in one_spelling(text).split():
         word = raw.strip("".join(ch for ch in raw if unicodedata.category(ch)[0] in "PS"))
         if word:
             words.append(word.casefold())
@@ -106,7 +108,9 @@ class CallerWords:
         self._stop = _Phrases(cfg.stop)
         self._more = _Phrases(cfg.more_to_come)
         self._digits = {_squeezed(word) for phrase in cfg.digits for word in plain_words(phrase)}
-        self._pairs = {_squeezed(word.casefold()): two for word, two in cfg.digit_pairs.items()}
+        self._pairs = {
+            _squeezed("".join(plain_words(word))): two for word, two in cfg.digit_pairs.items()
+        }
         self._times = {
             _squeezed(word): times
             for times, phrases in ((2, cfg.twice), (3, cfg.thrice))

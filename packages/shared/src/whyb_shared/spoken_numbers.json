@@ -64,7 +64,7 @@
     "square yard": ["sq. yard", "sq.yard", "sq yard", "sq.yd", "sq yd"]
   },
   "code_labels": ["OTP", "PIN", "PIN code", "pincode", "code", "ID", "order number", "booking number", "reference number", "token number", "ticket number", "complaint number", "ఆర్డర్ నంబర్", "బుకింగ్ నంబర్", "టోకెన్ నంబర్", "ऑर्डर नंबर", "बुकिंग नंबर", "टोकन नंबर"],
-  "not_a_range_after": ["no", "nos", "number", "flat", "plot", "door", "house", "block", "ward", "sector", "road", "street", "survey", "room", "section", "version", "score"],
+  "not_a_range_after": ["no", "nos", "number", "flat", "plot", "door", "house", "block", "ward", "sector", "road", "street", "survey", "room", "section", "version", "score", "नंबर", "नम्बर", "नं", "फ्लैट", "फ़्लैट", "प्लॉट", "मकान", "ब्लॉक", "वार्ड", "सेक्टर", "गली", "सर्वे", "रूम", "कमरा", "నంబర్", "నెంబర్", "ఫ్లాట్", "ప్లాట్", "డోర్", "బ్లాక్", "వార్డ్", "సెక్టార్", "సర్వే", "రూమ్"],
   "money_words_left_alone": ["రూపా", "లక్ష", "కోట్", "కోటి", "వేల", "వంద", "रुप", "रूप", "लाख", "करोड", "हज़ार", "हजार"],
   "sentence_goes_on_after": ["sq."],
   "am_pm": ["AM", "PM"],

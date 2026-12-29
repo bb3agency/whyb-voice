@@ -17,6 +17,8 @@ export const COMPACT_BUTTON = "h-9 w-9 shrink-0 rounded-full! px-0! py-0! touch:
  * two voices talking over each other is not a comparison anybody can make.
  */
 let playing: HTMLAudioElement | null = null;
+/** The one whose play was pressed last: a clip that arrives after another was pressed stays quiet. */
+let pressed: HTMLAudioElement | null = null;
 
 /**
  * One voice's preview clip, for whatever draws the play control (`VoicePreviewButton`, `VoiceDisc`).
@@ -38,7 +40,11 @@ export function useVoiceClip(session: Session, path: string, voiceId: string, la
     if (!clip.data) return;
     const url = URL.createObjectURL(clip.data);
     setSrc(url);
+    const element = audio.current;
     return () => {
+      // A new source silences the element without a "pause", so the button would go on saying it plays.
+      if (element && playing === element) element.pause();
+      setIsPlaying(false);
       URL.revokeObjectURL(url);
       setSrc(null);
     };
@@ -49,7 +55,7 @@ export function useVoiceClip(session: Session, path: string, voiceId: string, la
   useEffect(() => {
     if (src && wantsPlay.current) {
       wantsPlay.current = false;
-      start();
+      if (pressed === audio.current) start();
     }
   }, [src]);
 
@@ -81,6 +87,7 @@ export function useVoiceClip(session: Session, path: string, voiceId: string, la
   function toggle() {
     setRefused(false);
     const element = audio.current;
+    pressed = element;
     if (isPlaying && element) {
       element.pause();
       return;
