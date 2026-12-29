@@ -382,6 +382,21 @@ describe("the calls", () => {
     expect(await within(drawer).findByText("Google asks you to sign in again.")).toBeTruthy();
     expect(within(drawer).getByRole("link", { name: "Fix it" }).getAttribute("href")).toBe("/c/acme/integrations");
   });
+
+  it("offers no calendar only where one was chosen here", async () => {
+    const using = { ...BOOKINGS_SETTINGS, calendar: { ...BOOKINGS_SETTINGS.calendar, credential_id: "cred-1", calendar_id: "primary" } };
+    const offered = async (own: string[]) => {
+      const { unmount } = await show(dayOf([ravi]), { [`${ROOT}/settings`]: { ...using, own } });
+      await press("The calls");
+      const box = await within(await screen.findByRole("dialog", { name: "Calls" })).findByLabelText("Which calendar");
+      const labels = within(box).getAllByRole("option").map((option) => option.textContent);
+      unmount();
+      return labels;
+    };
+    // The agents book in it: put to none it would be back at once.
+    expect(await offered([])).toEqual(["Front desk"]);
+    expect(await offered(["calendar_id", "credential_id"])).toEqual(["None", "Front desk"]);
+  });
 });
 
 describe("who may do what", () => {
