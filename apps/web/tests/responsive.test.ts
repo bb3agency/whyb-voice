@@ -206,6 +206,8 @@ describe("tap targets", () => {
       ["components/callSentence.tsx", /\[data-chip\]\]:after:-inset-y-2\.5 /],
       ["components/noticePill.tsx", /aria-label=\{dismissLabel\}[\s\S]{0,400}touch:size-11/],
       ["components/passwordInput.tsx", /touch:min-h-11 touch:min-w-11/],
+      ["components/ui.tsx", /touch:has-\[>\[data-words\]>span>\.sr-only:first-child:not\(\[role=status\]\)\]:px-1/],
+      ["app/signup/business/NameOnTheDoor.tsx", /TEXT_ACTION_SM\} -my-1\.5 touch:-my-3`/],
       ["components/arc/money-input.tsx", /touch:min-h-11 touch:min-w-11/],
       ["app/c/[slug]/campaigns/OnTheCall.tsx", /touch:min-h-11 sm:px-3\.5/],
       ["app/c/[slug]/campaigns/CampaignsListScreen.tsx", /aria-label=\{`\$\{fix\.label\}[\s\S]{0,200}touch:after:-inset-y-3/],

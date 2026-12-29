@@ -244,7 +244,7 @@ export function ToggleSwitch({
       <label
         ref={row}
         className={clsx(
-          "relative flex cursor-pointer items-start gap-3 touch:min-h-11 touch:py-2.5 has-[>[data-words]>span>.sr-only:first-child:not([role=status])]:gap-0",
+          "relative flex cursor-pointer items-start gap-3 touch:min-h-11 touch:py-2.5 has-[>[data-words]>span>.sr-only:first-child:not([role=status])]:gap-0 touch:has-[>[data-words]>span>.sr-only:first-child:not([role=status])]:-mx-1 touch:has-[>[data-words]>span>.sr-only:first-child:not([role=status])]:px-1",
           // What explains the switch stands at its name, over the foot of the touch target.
           children && "touch:-mb-2.5",
         )}
