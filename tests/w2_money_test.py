@@ -7,9 +7,11 @@ from uuid import UUID
 
 import pytest
 from apps.api.billing import payments, reconciliation
+from apps.api.billing.caps import apply_client_caps
 from apps.api.billing.first_payment import has_paid
 from apps.api.billing.razorpay_api import ProviderRefundRow
 from apps.api.billing.service import get_balance, record_entry
+from apps.api.billing.terms import CommercialTerms, record_terms
 from apps.api.billing.topup_band import topup_min_inr
 from apps.api.copilot import console_reads
 from apps.api.copilot.tools import ToolContext
@@ -132,3 +134,23 @@ async def test_pip_says_that_incoming_calls_stop_too_when_the_credit_is_gone() -
         async with tenant_session(tenant_id) as session:
             told = await console_reads._billing_overview(session, context, {})
         assert ("Incoming and outgoing calls are STOPPED" in told) is stopped, told
+
+
+@pytest.mark.parametrize(
+    ("own", "said"),
+    [
+        (0, "the account's own none and 0 minutes; the plan's none and 500 minutes"),
+        (None, "the account's own none and any number of minutes; the plan's none and 500"),
+    ],
+)
+async def test_pip_tells_a_limit_of_no_minutes_from_no_limit(own: int | None, said: str) -> None:
+    """Both read "none and no minutes", and the plan's minutes were not said at all, so an owner
+    whose calls a limit had stopped was told that there is none."""
+    tenant_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await record_terms(session, tenant_id=tenant_id, terms=CommercialTerms(hard_cap_min=500))
+        await apply_client_caps(session, tenant_id=tenant_id, cap_min=own, cap_spend=None)
+        told = await console_reads._billing_settings(
+            session, ToolContext(tenant_id=tenant_id, role="owner"), {}
+        )
+    assert said in told, told
