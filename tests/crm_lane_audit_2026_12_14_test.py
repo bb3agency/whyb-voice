@@ -802,7 +802,12 @@ async def test_a_call_back_reminder_names_whoever_is_still_to_be_called() -> Non
         mine = await _dial_after(session, tenant_id, agent_id, leads["Mine"], test=True)
         await _moved_to_hot(session, tenant_id, leads["Mine"], mine)
         shown = await bell.reminders(session, words=CallerWords())
+        await session.execute(
+            text("UPDATE leads SET name = NULL WHERE id = :l"), {"l": leads["Dropped"]}
+        )
+        unnamed = await bell.reminders(session, words=CallerWords(caller_noun="applicant"))
     assert sorted(item.title for item in shown) == ["Call Dropped back", "Call Waiting back"]
+    assert sorted(item.title for item in unnamed) == ["Call Waiting back", "Call an applicant back"]
 
 
 async def test_the_owners_own_test_call_is_not_the_first_goal_reached() -> None:

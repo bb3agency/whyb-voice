@@ -1452,9 +1452,10 @@ async def failed_calls(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> 
             {"window": FAILED_CALL_DAYS, "limit": limit},
         )
     ).all()
+    words = await caller_words_for(session, await session_tenant(session)) if rows else None
     items: list[AttentionItem] = []
     for call_id, direction, name, created_at, test_call, _matched in rows:
-        who = " ".join((name or "").split()) or "a caller"
+        who = " ".join((name or "").split()) or with_article((words or CallerWords()).caller)
         call = "A test call" if test_call else "A call"
         title = (
             f"{call} to {who} failed" if direction == "outbound" else f"{call} from {who} failed"
