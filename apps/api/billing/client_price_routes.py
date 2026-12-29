@@ -29,7 +29,7 @@ from apps.api.billing.client_price import (
     price_history,
     record_price,
 )
-from apps.api.billing.commitments import assert_price_is_free
+from apps.api.billing.commitments import assert_no_offer_waits, assert_price_is_free
 from apps.api.billing.credit_packs import card_margins, deployment_engine, one_price_card
 from apps.api.billing.display import exact_inr
 from apps.api.billing.floor_inputs import floor_inputs
@@ -379,6 +379,7 @@ async def set_client_price(
                 remediation="Change its terms under Money, Terms instead.",
             )
         await assert_price_is_free(scoped, tenant_id=tenant_id, at=at)
+        await assert_no_offer_waits(scoped, tenant_id=tenant_id, at=at)
         before = await client_price_at(scoped, tenant_id=tenant_id, at=at)
         _refuse_price(
             prices,

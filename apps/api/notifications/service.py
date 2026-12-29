@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.announcements import service as announcements
 from apps.api.announcements.models import Tone
+from apps.api.billing import commitments
 from apps.api.campaigns import improve
 from apps.api.core.schemas import Instant
 from apps.api.crm.attention import attention_queue
@@ -223,15 +224,21 @@ def _call_lines_notice(
 
 
 async def _client_request_notices(
-    session: AsyncSession, unread: Callable[[datetime], bool], *, limit: int
+    session: AsyncSession, unread: Callable[[datetime], bool], *, tenant_id: UUID, limit: int
 ) -> list[NotificationOut]:
     """Our answers to what the account asked for (D-1225), read from the requests."""
     items: list[NotificationOut] = []
+    offers = 0
     for answered in await client_requests.answered_recently(session, limit=limit):
         known = kind_of(answered.kind)
         if known is None or answered.resolved_at is None:
             continue
         spec, yes = known[1], answered.status == "done"
+        if yes and answered.kind == "commitment":
+            # Only the newest offer can wait: one taken back, run out or answered is ready no more.
+            offers += 1
+            if offers > 1 or not await commitments.offer_waits(session, tenant_id=tenant_id):
+                continue
         items.append(
             NotificationOut(
                 id=f"client_request:{answered.id}",
@@ -335,7 +342,7 @@ async def feed(
         _call_lines_notice(answered, unread)
         for answered in await call_line_requests.resolved_recently(session, limit=limit)
     ]
-    items += await _client_request_notices(session, unread, limit=limit)
+    items += await _client_request_notices(session, unread, tenant_id=tenant_id, limit=limit)
     # What a campaign changed on its own (`campaigns/improve.py`): a decided opening test,
     # hours Pip narrowed. Read from the campaigns themselves, as every source here is.
     items += [

@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.billing import commitments
+from apps.api.billing import commitment_routes, commitments, payments
 from apps.api.billing.client_price import client_price_at
 from apps.api.billing.client_price_routes import end_price_confirmation, set_price_confirmation
 from apps.api.billing.commitment_routes import end_confirmation, offer_confirmation
@@ -33,6 +33,8 @@ from sqlalchemy.exc import DBAPIError
 from tests.call_handling_test import _operator, _tenant
 from tests.call_line_requests_test import _admin_with_email, _Mailbox
 from tests.conftest import purge_platform_list_rates
+from tests.credit_expiry_test import _accepts_terms
+from tests.spend_attribution_test import _tenant as _never_accepted_terms
 from whyb_shared import commitment_prices
 
 pytestmark = [pytest.mark.rls]
@@ -199,7 +201,9 @@ async def test_what_the_owner_saw_is_kept_word_for_word_and_cannot_be_changed() 
         "Clear: ₹3.75 a minute",
         "Studio: ₹5.25 a minute",
     ]
-    assert shown[3:6] == list(commitments.offer_words())
+    async with tenant_session(tenant_id) as session:
+        words = await commitments.offer_words(session, tenant_id=tenant_id)
+    assert shown[3:6] == list(words)
     assert shown[6].startswith("I accept this commitment for ")
     for statement in (
         "UPDATE commitment_events SET monthly_inr = 1",
@@ -212,6 +216,20 @@ async def test_what_the_owner_saw_is_kept_word_for_word_and_cannot_be_changed() 
         seen = await other.scalar(text("SELECT count(*) FROM commitment_events"))
     assert seen == 0, "no client reads another's agreement"
     assert commitment_id
+
+
+async def test_the_offer_says_how_long_this_clients_own_credit_lasts() -> None:
+    """Credit has no end until the owner accepted the Terms that give it one (D-900)."""
+    tenant_id, _agent = await _never_accepted_terms()
+
+    async def said() -> str:
+        async with tenant_session(tenant_id) as session:
+            return (await commitments.offer_words(session, tenant_id=tenant_id))[0]
+
+    assert await said() == "The credit is yours and does not expire."
+    await _accepts_terms(tenant_id, "19")
+    months = get_settings().credit_pack_expiry_months
+    assert await said() == f"The credit is yours and lasts {months} months."
 
 
 async def test_only_the_owner_answers_and_only_once() -> None:
@@ -304,6 +322,53 @@ async def test_the_price_moves_only_through_the_commitment_while_it_runs() -> No
         )
     assert (_code(set_), _code(end)) == ("client_price_is_committed", "client_price_is_committed")
     assert await _price(tenant_id) == (CLEAR, STUDIO)
+
+
+async def test_a_yes_never_raises_what_a_client_pays() -> None:
+    """A lower price of their own, given while the offer waited, is not replaced by the offer's."""
+    operator = await _operator()
+    tenant_id, owner = await _prepaid()
+    offer = (await _offer(operator, tenant_id)).json()["current"]["id"]
+    clear, studio = Decimal("3.60"), Decimal("5.00")
+
+    async def lower() -> Any:
+        async with _client() as http:
+            return await http.post(
+                f"/v1/admin/tenants/{tenant_id}/client-price",
+                headers={
+                    **operator,
+                    "X-Confirm-Action": set_price_confirmation(tenant_id, clear, studio),
+                },
+                json={
+                    "clear_inr_per_min": str(clear),
+                    "studio_inr_per_min": str(studio),
+                    "reason": "agreed on the phone",
+                    "include_held_credit": False,
+                    "accept_below_cost": True,
+                },
+            )
+
+    assert _code(await lower()) == "client_price_offer_waiting"
+    assert (await _answer(owner, offer, "decline")).status_code == 200
+    assert (await lower()).status_code == 200
+    assert await _price(tenant_id) == (clear, studio)
+
+
+async def test_the_prices_kept_are_the_ones_on_the_screen(monkeypatch: pytest.MonkeyPatch) -> None:
+    operator = await _operator()
+    tenant_id, owner = await _prepaid()
+    offer = (await _offer(operator, tenant_id)).json()["current"]["id"]
+
+    async def fallen(*_a: Any, **_k: Any) -> dict[str, Decimal]:
+        return {"clear": Decimal("3.70"), "studio": Decimal("6.00")}
+
+    monkeypatch.setattr(commitment_routes, "standard_prices", fallen)
+    async with _client() as http:
+        seen = (await http.get(MINE, headers=owner)).json()["current"]["voices"]
+        await http.post(f"{MINE}/{offer}/accept", headers=owner)
+        steps = (await http.get(_path(tenant_id), headers=operator)).json()["steps"]
+    assert [Decimal(voice["price_inr_per_min"]) for voice in seen] == [Decimal("3.70"), STUDIO]
+    assert steps[0]["shown"].split("\n")[1:3] == ["Clear: ₹3.70 a minute", "Studio: ₹5.25 a minute"]
 
 
 # --- what an offer may say -----------------------------------------------------------------
@@ -401,6 +466,36 @@ async def test_only_credit_paid_for_in_the_month_counts() -> None:
         assert await commitments.added_in(session, tenant_id=tenant_id, month=month) == 1020
 
 
+async def test_money_given_back_does_not_count_as_added() -> None:
+    tenant_id, _owner = await _prepaid()
+    today = datetime.now(IST).date()
+    month = month_holding(today, today)
+    returned, kept = f"pay_{uuid.uuid4().hex[:14]}", f"pay_{uuid.uuid4().hex[:14]}"
+    async with tenant_session(tenant_id) as session:
+        for payment_id, amount in ((returned, "150000"), (kept, "5000")):
+            await payments.credit_captured_payment(
+                session,
+                payment=payments.CapturedPayment(
+                    payment_id=payment_id,
+                    tenant_id=tenant_id,
+                    amount_inr=Decimal(amount),
+                    currency="INR",
+                ),
+            )
+        assert await commitments.added_in(session, tenant_id=tenant_id, month=month) == 155000
+        await payments.credit_refund(
+            session,
+            refund=payments.RefundEvent(
+                refund_id=f"rfnd_{uuid.uuid4().hex[:14]}",
+                payment_id=returned,
+                tenant_id=tenant_id,
+                amount_inr=Decimal("149000"),
+                currency="INR",
+            ),
+        )
+        assert await commitments.added_in(session, tenant_id=tenant_id, month=month) == 6000
+
+
 async def _alarms(monkeypatch: pytest.MonkeyPatch, tenant_id: UUID) -> list[str]:
     raised: list[str] = []
 
@@ -439,6 +534,110 @@ async def test_a_month_that_ended_short_is_told_to_us_once(
     assert raised == ["commitment_month_short"] * expected
 
 
+def _at_noon(monkeypatch: pytest.MonkeyPatch, day: date) -> None:
+    class _Noon(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return datetime(day.year, day.month, day.day, 12, tzinfo=IST).astimezone(tz)
+
+    monkeypatch.setattr(worker, "datetime", _Noon)
+
+
+async def test_a_commitment_accepted_this_morning_has_no_short_month(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = (await _running())[0]
+    raised = await _alarms(monkeypatch, tenant_id)
+    _at_noon(monkeypatch, datetime.now(IST).date())
+    await worker.check_commitment_months({})
+    assert raised == []
+
+
+async def test_nobody_is_told_to_call_a_client_whose_account_is_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = (await _running())[0]
+    today = datetime.now(IST).date()
+    raised = await _alarms(monkeypatch, tenant_id)
+    _at_noon(monkeypatch, month_holding(today, today).last + timedelta(days=1))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET status = 'churned', closed_at = now() WHERE id = :t"),
+            {"t": tenant_id},
+        )
+    await worker.check_commitment_months({})
+    assert raised == []
+
+
+async def test_a_short_month_is_told_though_the_worker_was_down_that_day_and_only_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = (await _running())[0]
+    today = datetime.now(IST).date()
+    ends = month_holding(today, today).last
+    raised = await _alarms(monkeypatch, tenant_id)
+    for days in (4, 5):
+        _at_noon(monkeypatch, ends + timedelta(days=days))
+        await worker.check_commitment_months({})
+        assert raised == ["commitment_month_short"]
+    following = month_holding(today, ends + timedelta(days=1)).last
+    _at_noon(monkeypatch, following + timedelta(days=1))
+    await worker.check_commitment_months({})
+    assert raised == ["commitment_month_short"] * 2, "the next month is told by itself"
+
+
+async def test_one_client_that_cannot_be_read_does_not_hide_the_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    broken, tenant_id = [(await _running())[0] for _ in range(2)]
+    today = datetime.now(IST).date()
+    raised: list[tuple[str, str | None]] = []
+    monkeypatch.setattr(
+        worker, "alert", lambda _stage, code, **more: raised.append((code, more.get("tenant_id")))
+    )
+    real = commitments.in_force
+
+    async def in_force(session: Any, *, tenant_id: UUID, at: datetime) -> Any:
+        if tenant_id == broken:
+            raise RuntimeError("unreadable")
+        return await real(session, tenant_id=tenant_id, at=at)
+
+    monkeypatch.setattr(commitments, "in_force", in_force)
+    _at_noon(monkeypatch, month_holding(today, today).last + timedelta(days=1))
+    await worker.check_commitment_months({})
+    assert ("commitment_month_short", str(tenant_id)) in raised
+    assert ("commitment_months_incomplete", None) in raised
+    monkeypatch.setattr(commitments, "in_force", real)
+    await worker.check_commitment_months({})
+    assert raised.count(("commitment_month_short", str(broken))) == 1, "made up the next time"
+    assert raised.count(("commitment_month_short", str(tenant_id))) == 1
+
+
+async def test_the_bell_says_an_offer_is_ready_only_while_one_waits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    operator = await _operator()
+    tenant_id, owner = await _prepaid()
+
+    async def ready() -> int:
+        async with _client() as http:
+            feed = (await http.get("/v1/notifications", headers=owner)).json()
+        return [item["title"] for item in feed["items"]].count("Your offer is ready in Billing.")
+
+    await _offer(operator, tenant_id)
+    assert await ready() == 1
+    async with _client() as http:
+        await http.post(_path(tenant_id, "/withdraw"), headers=operator)
+    assert await ready() == 0
+    second = (await _offer(operator, tenant_id)).json()["current"]["id"]
+    assert await ready() == 1, "one notice for the offer that waits, none for the one before"
+    await _answer(owner, second, "decline")
+    assert await ready() == 0
+    monkeypatch.setattr(get_settings(), "commitment_offer_days", -1)
+    assert (await _offer(operator, tenant_id)).json()["state"] == "none", "run out yesterday"
+    assert await ready() == 0
+
+
 # --- the emails ----------------------------------------------------------------------------
 
 
@@ -473,6 +672,25 @@ async def test_the_owner_is_emailed_the_offer_and_operators_the_answer(
     assert await worker.tell_about_commitment({}, {**owed, "event": "ended"}) == "sent"
     gone = {**owed, "tenant_id": str(uuid.uuid4()), "event": "ended"}
     assert await worker.tell_about_commitment({}, gone) == "no_account"
+
+
+async def test_the_end_is_emailed_though_a_new_offer_was_made_before_the_mail_left(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    box = _Mailbox()
+    monkeypatch.setattr(worker, "get_transport", lambda _purpose=None: box)
+    tenant_id, _owner, operator, commitment_id = await _running()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET billing_email = 'owner@example.test' WHERE id = :t"),
+            {"t": tenant_id},
+        )
+    await _end(operator, tenant_id)
+    assert (await _offer(operator, tenant_id)).status_code == 200
+    owed = {"tenant_id": str(tenant_id), "commitment_id": commitment_id}
+    assert await worker.tell_about_commitment({}, {**owed, "event": "ended"}) == "sent"
+    assert box.sent[-1]["subject"] == "Your commitment has ended"
+    assert await worker.tell_about_commitment({}, {**owed, "event": "offered"}) == "moved_on"
 
 
 async def test_an_email_that_is_refused_is_tried_again_and_then_told_to_us(

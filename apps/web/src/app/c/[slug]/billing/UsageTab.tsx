@@ -226,6 +226,10 @@ export function MonthCharges({ session, slug }: { session: Session; slug: string
             />
           ) : null,
         )}
+        {/* Charged by the step and not the minute (D-1335), so no voice above holds it. */}
+        {hasNonZeroDigit(data.played_charges_inr) && (
+          <Row label="Calls that played a message" value={formatINR(data.played_charges_inr)} />
+        )}
         {/* THE MODEL UPGRADE (D-455), on the screen because it is on the statement.
             A client whose bill grew because they moved their agents onto a dearer
             AI model has to be able to see WHICH decision did it — the line names the

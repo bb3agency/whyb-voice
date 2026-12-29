@@ -8,6 +8,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
+import { creditPacksKey } from "./billing";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 
@@ -37,7 +38,11 @@ export function useAnswerCommitment(session: Session) {
   return useMutation({
     mutationFn: ({ id, answer }: { id: string; answer: "accept" | "decline" }) =>
       apiRequest<MyCommitment>(session, `${PATH}/${id}/${answer}`, { method: "POST" }),
-    onSuccess: (fresh) => client.setQueryData(myKey(session), fresh),
+    onSuccess: (fresh) => {
+      client.setQueryData(myKey(session), fresh);
+      // A yes changes what a minute costs, and Add credit says what an amount buys from this read.
+      void client.invalidateQueries({ queryKey: creditPacksKey(session.orgSlug) });
+    },
     // Answered in another tab, taken back or run out: show where it stands.
     onError: () => void client.invalidateQueries({ queryKey: myKey(session) }),
   });

@@ -21,8 +21,9 @@ the last three days of a calendar one. Falling short changes nothing by itself: 
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
@@ -32,6 +33,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import commitment_prices
 
+from apps.api.billing.credit_expiry import credit_expiry_months_for
 from apps.api.billing.display import exact_inr
 from apps.api.billing.models import PAID_CREDIT_REASONS
 from apps.api.billing.number_rental import add_months
@@ -43,6 +45,7 @@ from apps.api.billing.rates import (
     VoiceTier,
     voice_tier_label,
 )
+from apps.api.billing.service import PAYMENT_REF_SQL, payments_left_inr
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -124,13 +127,17 @@ _LATEST: Final = (
     "AND e.commitment_id = o.commitment_id AND e.event IN ('declined', 'withdrawn', 'ended')) "
     "FROM commitment_events o LEFT JOIN commitment_events a ON a.tenant_id = o.tenant_id "
     "AND a.commitment_id = o.commitment_id AND a.event = 'accepted' "
-    "WHERE o.tenant_id = :tid AND o.event = 'offered' ORDER BY o.at DESC, o.id DESC LIMIT 1"
+    "WHERE o.tenant_id = :tid AND o.event = 'offered' "
+    "AND o.commitment_id = COALESCE(CAST(:cid AS uuid), o.commitment_id) "
+    "ORDER BY o.at DESC, o.id DESC LIMIT 1"
 )
 
 
-async def latest(session: AsyncSession, *, tenant_id: UUID) -> Commitment | None:
-    """The newest agreement, whatever became of it. The tenant's own session."""
-    row = (await session.execute(text(_LATEST), {"tid": tenant_id})).first()
+async def latest(
+    session: AsyncSession, *, tenant_id: UUID, commitment_id: UUID | None = None
+) -> Commitment | None:
+    """The newest agreement, or the one named, whatever became of it. The tenant's own session."""
+    row = (await session.execute(text(_LATEST), {"tid": tenant_id, "cid": commitment_id})).first()
     if row is None:
         return None
     return Commitment(
@@ -156,6 +163,12 @@ async def in_force(
     found = await latest(session, tenant_id=tenant_id)
     state: State = "none" if found is None else found.state(at.astimezone(IST).date())
     return state, None if state == "none" else found
+
+
+async def offer_waits(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Is there an offer the client can answer now?"""
+    state, _ = await in_force(session, tenant_id=tenant_id, at=datetime.now(UTC))
+    return state == "offered"
 
 
 async def history(session: AsyncSession, *, tenant_id: UUID) -> list[Step]:
@@ -192,12 +205,26 @@ async def assert_price_is_free(session: AsyncSession, *, tenant_id: UUID, at: da
         )
 
 
+async def assert_no_offer_waits(session: AsyncSession, *, tenant_id: UUID, at: datetime) -> None:
+    """Refuse a new price of the client's own while an offer waits: a yes to it would put the
+    offered price in place of a lower one given since, and so raise what they pay."""
+    state, _ = await in_force(session, tenant_id=tenant_id, at=at)
+    if state == "offered":
+        raise ProblemError.business_rule(
+            "client_price_offer_waiting",
+            "This client has an offer waiting, with prices of its own.",
+            remediation="Take that offer back first, under Committed usage.",
+        )
+
+
 # --- the words -----------------------------------------------------------------------------
 
 
-def offer_words() -> tuple[str, ...]:
-    """What the offer says besides its figures. Founder-approved, 29 Dec 2026."""
-    months = get_settings().credit_pack_expiry_months
+async def offer_words(session: AsyncSession, *, tenant_id: UUID) -> tuple[str, ...]:
+    """What the offer says besides its figures. Founder-approved, 29 Dec 2026. How long the credit
+    lasts is this client's own term, as Add credit says it: one that has not accepted the Terms
+    stating an expiry has none."""
+    months = await credit_expiry_months_for(session, tenant_id=tenant_id)
     credit = (
         "The credit is yours and does not expire."
         if months is None
@@ -214,14 +241,17 @@ def accept_line(business: str) -> str:
     return f"I accept this commitment for {business}."
 
 
-def shown_text(found: Commitment, *, business: str) -> str:
-    """The offer as the owner saw it, kept with their yes."""
+def shown_text(
+    found: Commitment, *, words: Sequence[str], business: str, standard: Mapping[VoiceTier, Decimal]
+) -> str:
+    """The offer as the owner saw it, kept with their yes: where the standard price has fallen below
+    an offered one since, the screen says the standard."""
     figures = [f"You add every month: {exact_inr(found.monthly_inr)}"]
     figures += [
-        f"{voice_tier_label(voice)}: {exact_inr(price)} a minute"
+        f"{voice_tier_label(voice)}: {exact_inr(min(price, standard[voice]))} a minute"
         for voice, price in found.prices.items()
     ]
-    return "\n".join([*figures, *offer_words(), accept_line(business)])
+    return "\n".join([*figures, *words, accept_line(business)])
 
 
 # --- the steps -----------------------------------------------------------------------------
@@ -363,6 +393,7 @@ async def accept(
     tenant_id: UUID,
     commitment_id: UUID,
     business: str,
+    standard: Mapping[VoiceTier, Decimal],
     at: datetime,
     by_user: UUID,
 ) -> Commitment:
@@ -374,7 +405,12 @@ async def accept(
         commitment_id=commitment_id,
         event="accepted",
         at=at,
-        shown=shown_text(found, business=business),
+        shown=shown_text(
+            found,
+            words=await offer_words(session, tenant_id=tenant_id),
+            business=business,
+            standard=standard,
+        ),
         by_user=by_user,
     )
     await owe_notice(session, tenant_id=tenant_id, commitment_id=commitment_id, event="accepted")
@@ -471,13 +507,15 @@ def month_holding(accepted_on: date, day: date) -> Month:
 
 
 async def added_in(session: AsyncSession, *, tenant_id: UUID, month: Month) -> Decimal:
-    """Credit the client paid for in that month. A gift is not theirs, so it does not count."""
-    total = await session.scalar(
+    """Credit the client paid for in that month and we still hold. A gift is not theirs, and money
+    given back to them, disputed or typed in by mistake was not added (`payments_left_inr`)."""
+    rows = await session.execute(
         text(
-            "SELECT COALESCE(SUM(delta), 0) FROM credit_ledger WHERE tenant_id = :tid "
+            f"SELECT {PAYMENT_REF_SQL}, SUM(delta) FROM credit_ledger WHERE tenant_id = :tid "
             "AND reason = ANY(CAST(:paid AS text[])) AND delta > 0 "
             "AND occurred_at >= CAST(:first AS date)::timestamp AT TIME ZONE 'Asia/Kolkata' "
-            "AND occurred_at < (CAST(:last AS date) + 1)::timestamp AT TIME ZONE 'Asia/Kolkata'"
+            "AND occurred_at < (CAST(:last AS date) + 1)::timestamp AT TIME ZONE 'Asia/Kolkata' "
+            "GROUP BY 1"
         ),
         {
             "tid": tenant_id,
@@ -486,7 +524,18 @@ async def added_in(session: AsyncSession, *, tenant_id: UUID, month: Month) -> D
             "last": month.last,
         },
     )
-    return Decimal(str(total))
+    landed = {row[0]: Decimal(str(row[1])) for row in rows}
+    left = await payments_left_inr(
+        session, tenant_id=tenant_id, payment_refs=[ref for ref in landed if ref is not None]
+    )
+    # A payment corrected upwards in a later month holds more than landed in this one.
+    return sum(
+        (
+            amount if ref is None else min(amount, max(left[ref], Decimal(0)))
+            for ref, amount in landed.items()
+        ),
+        Decimal(0),
+    )
 
 
 __all__ = [
@@ -500,6 +549,7 @@ __all__ = [
     "accept",
     "accept_line",
     "added_in",
+    "assert_no_offer_waits",
     "assert_none",
     "assert_price_is_free",
     "decline",
@@ -509,6 +559,7 @@ __all__ = [
     "latest",
     "month_holding",
     "offer",
+    "offer_waits",
     "offer_words",
     "owe_notice",
     "price_steps",

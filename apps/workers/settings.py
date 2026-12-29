@@ -1930,7 +1930,7 @@ CRON_JOBS = [
         second={10},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # D-1326: a commitment whose month ended yesterday short of its amount.
+    # D-1326: a commitment whose last month ended short of its amount.
     _cron(
         traced_job(check_commitment_months),
         walk=fleet_wide("one tenant_session per organization, two small reads"),

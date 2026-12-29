@@ -51631,6 +51631,8 @@ export interface components {
             overage_rate_value_inr: string | null;
             /** Plan Tier */
             plan_tier: string;
+            /** Played Charges Inr */
+            played_charges_inr: string;
             /** Spend Used Inr */
             spend_used_inr: string;
             /** Studio Charges Inr */

@@ -19,6 +19,7 @@ from uuid import UUID
 import carrier_routes
 import httpx
 import pytest
+from apps.api.billing.service import usage_summary
 from apps.api.campaigns import message_routes, played_message
 from apps.api.campaigns import service as campaigns
 from apps.api.core.errors import ProblemError
@@ -239,6 +240,16 @@ async def test_the_client_pays_for_started_steps_and_never_past_the_message(
 ) -> None:
     left = await _over(await _plays(place, seconds=message), lasted)
     assert [d.delta for d in left["debits"]] == [-steps * STEP]
+
+
+async def test_the_months_charges_name_what_message_calls_cost(
+    line_priced: None, our_engine: None, place: Place
+) -> None:
+    left = await _over(await _plays(place, seconds="45.0"), 47)
+    async with tenant_session(left["tenant"]) as session:
+        usage = await usage_summary(session, tenant_id=left["tenant"])
+    assert usage["month_charges_inr"] == usage["played_charges_inr"] == 2 * STEP
+    assert (usage["calls"], usage["minutes_used"]) == (1, 0)
 
 
 async def test_a_person_who_heard_nothing_is_a_failed_call_nobody_pays_for(

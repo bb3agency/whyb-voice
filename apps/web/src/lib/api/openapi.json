@@ -90176,6 +90176,10 @@
             "title": "Plan Tier",
             "type": "string"
           },
+          "played_charges_inr": {
+            "title": "Played Charges Inr",
+            "type": "string"
+          },
           "spend_used_inr": {
             "title": "Spend Used Inr",
             "type": "string"
@@ -90233,7 +90237,8 @@
           "clear_label",
           "studio_minutes",
           "studio_charges_inr",
-          "studio_label"
+          "studio_label",
+          "played_charges_inr"
         ],
         "title": "UsagePanelOut",
         "type": "object"
