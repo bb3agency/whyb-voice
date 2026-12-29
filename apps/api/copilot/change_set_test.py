@@ -37,6 +37,7 @@ from apps.api.copilot.write_tools_test import (
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.ingest import lead_policy
+from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 
 CONFIRM_SET = "/v1/copilot/confirm-set"
 
@@ -118,6 +119,23 @@ async def test_one_that_fails_stops_only_what_depends_on_it() -> None:
     assert made["status"] == "done"
     assert await _lead_name(tenant_id, lead_id) == "Sita"
     assert await _campaign_status(tenant_id, campaign_id) == "completed"
+
+
+async def test_a_failed_account_setting_does_not_stop_another_one() -> None:
+    """Both name the account as their record; that does not make them the same thing."""
+    tenant_id, slug, token = await _make_tenant()
+    facts = [{"question": "Do you have parking?", "answer": "Yes, in front."}]
+    stale = await _plan(tenant_id, token, "business_profile_set", faqs=facts)
+    async with tenant_session(tenant_id) as session:
+        await save_profile(
+            session,
+            tenant_id=tenant_id,
+            patch=ProfilePatch.model_validate({"faqs": [{**facts[0], "answer": "No."}]}),
+            user_id=_user_of(token),
+        )
+    limit = await _plan(tenant_id, token, "spend_caps_set", cap_spend_inr="900", cap_minutes=None)
+    made = await _press(token, slug, stale, limit)
+    assert [result["status"] for result in made] == ["failed", "done"], made
 
 
 async def test_pressing_twice_makes_nothing_twice() -> None:
