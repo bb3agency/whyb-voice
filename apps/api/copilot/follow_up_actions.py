@@ -774,7 +774,7 @@ async def _plan_resume(session: AsyncSession, actor: ToolActor, args: Mapping[st
         summary = (
             f"Resume “{row.name}”: new people start again and "
             f"{counted(going, 'person in it carries on', 'people in it carry on')}, "
-            "with their calls booked again at once."
+            "with their calls booked again."
         )
     else:
         summary = (

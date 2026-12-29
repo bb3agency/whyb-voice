@@ -86,7 +86,12 @@ from apps.api.copilot.screens import match_route, screens_closed_to, where_is
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import ROLE_PERMISSIONS
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, LEAD_BAND, REAL_CALL_SQL
+from apps.api.crm.lead_definition import (
+    BECAME_LEADS_SQL,
+    BOOKED_BY_THE_BUSINESS_SQL,
+    LEAD_BAND,
+    REAL_CALL_SQL,
+)
 from apps.api.crm.performance import IST_TODAY_SQL, IST_WEEK_START_SQL, IST_ZONE
 from apps.api.crm.schemas import LeadStatus
 from apps.api.db.session import tenant_session
@@ -168,8 +173,11 @@ _COUNTS_SQL: Final = (
     f"  count(*) FILTER (WHERE created_at >= {IST_WEEK_START_SQL}) AS week "
     "  FROM leads WHERE deleted_at IS NULL GROUP BY status), "
     "became AS MATERIALIZED (SELECT bl.status, count(*) AS total, "
-    f"  count(*) FILTER (WHERE bl.became_lead_at >= {IST_WEEK_START_SQL}) AS week "
-    f"  FROM {BECAME_LEADS_SQL} AS bl GROUP BY bl.status) "
+    f"  count(*) FILTER (WHERE bl.became_lead_at >= {IST_WEEK_START_SQL}) AS week, "
+    # As `lead_definition.WAITING_FOR_US_SQL` counts them, in this one read of who became a lead.
+    f"  count(*) FILTER (WHERE bl.status <> 'hot' OR NOT {BOOKED_BY_THE_BUSINESS_SQL}) AS waiting "
+    f"  FROM {BECAME_LEADS_SQL} AS bl LEFT JOIN leads l ON l.id = bl.id AND bl.status = 'hot' "
+    "  GROUP BY bl.status) "
     "SELECT 'calls' AS kind, 'today' AS key, today AS n FROM recent_calls "
     "UNION ALL SELECT 'calls', 'week', week FROM recent_calls "
     "UNION ALL SELECT 'people', 'total', sum(total) FROM people "
@@ -178,7 +186,7 @@ _COUNTS_SQL: Final = (
     "UNION ALL SELECT 'leads', 'week', sum(week) FROM became "
     # A stage that makes somebody a lead counts leads, as the home screen's "waiting" does: not
     # one whom only the owner's own test call brought there.
-    "UNION ALL SELECT 'leads', status, total FROM became WHERE status = ANY(:waiting) "
+    "UNION ALL SELECT 'leads', status, waiting FROM became WHERE status = ANY(:waiting) "
     "UNION ALL SELECT 'leads', status, total FROM people WHERE status = ANY(:contacts) "
     "UNION ALL "
     "SELECT 'campaigns', status, count(*) FROM campaigns "

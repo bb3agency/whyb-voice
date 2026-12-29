@@ -326,6 +326,31 @@ async def test_calling_everybody_not_reached_again_rings_them_now() -> None:
         assert await pacing.recently_called_waiting(session, campaign_id=again, days=7) == 0
 
 
+@pytest.mark.parametrize(
+    ("seconds", "played_s", "held"), [(None, None, 0), (0, None, 0), (40, None, 1), (9, 24, 0)]
+)
+async def test_a_dial_the_network_dropped_holds_nobody_when_they_are_called_again(
+    seconds: int | None, played_s: int | None, held: int
+) -> None:
+    """`failed` is a dial a network dropped, an ending we do not know with somebody on the line,
+    and a message that broke off."""
+    made = await _cut(attempts=3)
+    ended = await made.ended(
+        made.call, "failed", outcome_tag=None, ending=None, duration_s=seconds, played_s=played_s
+    )
+    assert ended == "failed"
+    async with tenant_session(made.tenant) as session:
+        again, people = await controls.duplicate_campaign(
+            session,
+            tenant_id=made.tenant,
+            source_id=made.campaign,
+            name=None,
+            with_unreached=True,
+        )
+        assert people == 1
+        assert await pacing.recently_called_waiting(session, campaign_id=again, days=7) == held
+
+
 @pytest.mark.parametrize("goes", [_no_need, _do_not_call, _stopped, _archived, _too_old])
 async def test_a_person_leaves_the_list(goes: Any) -> None:
     made = await _waiting()

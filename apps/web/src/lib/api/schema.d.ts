@@ -37157,6 +37157,11 @@ export interface components {
              * @default true
              */
             test_calls: boolean;
+            /**
+             * Waiting
+             * @default false
+             */
+            waiting: boolean;
         };
         /**
          * LeadListOut
@@ -37360,6 +37365,11 @@ export interface components {
              * @default true
              */
             test_calls: boolean;
+            /**
+             * Waiting
+             * @default false
+             */
+            waiting: boolean;
         };
         /**
          * LeadSourceCallerOut
@@ -45785,6 +45795,8 @@ export interface components {
             assigned_to_me: boolean;
             /** Callback Open */
             callback_open?: boolean | null;
+            /** Campaign Id */
+            campaign_id?: string | null;
             /** Captured */
             captured?: components["schemas"]["CapturedFieldFilterIn"][];
             created?: components["schemas"]["ViewDaysIn"] | null;
@@ -45799,6 +45811,11 @@ export interface components {
             last_call?: components["schemas"]["ViewDaysIn"] | null;
             /** Last Outcome */
             last_outcome?: ("call_back_booked" | "needs_you" | "answered" | "transferred" | "hung_up_early" | "missed") | null;
+            /**
+             * Leads Only
+             * @default false
+             */
+            leads_only: boolean;
             /** Status */
             status?: ("new" | "contacted" | "interested" | "hot" | "won" | "lost") | null;
             /**
@@ -45806,6 +45823,11 @@ export interface components {
              * @default true
              */
             test_calls: boolean;
+            /**
+             * Waiting
+             * @default false
+             */
+            waiting: boolean;
         };
         /** SavedViewIn */
         SavedViewIn: {

@@ -39,12 +39,14 @@ from apps.api.compliance.service import (
     PERSON_ON_A_CALL_RULE,
     DispatchDecision,
     check_dispatch,
+    rings_past_closing,
 )
 from apps.api.compliance.trial_access import TRIAL_CALLBACK_REASON, TRIAL_DIAL_REFUSALS
 from apps.api.core.alerting import record_compliance_block
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine.dial_lines import LINES_BUSY_RULE
 from apps.api.engine.outage import ENGINE_DOWN_CODES
@@ -201,11 +203,15 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 step_call is not None and step_call.attempt > 0
             )
             if retry:
+                since = callback.booked_at
+                if step_call is not None:
+                    tried = await follow_up_runner.last_tried_at(session, step_call)
+                    since = min(filter(None, (since, tried)), default=None)
                 verdict = await retry_still_wanted(
                     session,
                     lead_id=callback.lead_id,
                     phone_e164=callback.phone_e164,
-                    booked_at=callback.booked_at,
+                    booked_at=since,
                 )
                 if verdict == "answered":
                     await callbacks.settle(
@@ -227,6 +233,15 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             if await callbacks.defer_to_window(
                 session, callback, rule=CALLING_HOURS_RULE, reason=CALLING_HOURS_REASON
             ):
+                blocked += 1
+                continue
+            # Too late in the evening to ring out before nine. A ring's length and no more, so one
+            # asked for at 20:59 is made by the tick of that minute.
+            ringing = timedelta(seconds=get_settings().own_loop_ring_seconds)
+            if rings_past_closing(ringing):
+                await callbacks.defer(
+                    session, callback.id, rule=CALLING_HOURS_RULE, reason=CALLING_HOURS_REASON
+                )
                 blocked += 1
                 continue
             # THE GATE (hard rule 5), per callback, at the moment of dialling. This is the

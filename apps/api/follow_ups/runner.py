@@ -956,6 +956,19 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
     return "dial"
 
 
+async def last_tried_at(session: AsyncSession, ref: CallbackRef) -> datetime | None:
+    """When the run's last call was placed. The next try may have been booked long after it, once a
+    pause was lifted, and the person may have talked with us in between."""
+    at = await session.scalar(
+        text(
+            "SELECT k.created_at FROM follow_up_runs r JOIN calls k ON k.id = r.last_call_id "
+            "WHERE r.id = :rid"
+        ),
+        {"rid": ref.run_id},
+    )
+    return at if isinstance(at, datetime) else None
+
+
 async def _spoken_since_missed(session: AsyncSession, run_id: UUID) -> bool:
     """Has somebody talked with this person since the missed call that started the run, when
     the run has not called them yet? A call missed at night falls due in the morning, and by
@@ -1132,12 +1145,14 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
         in_its_place = (
             silent and attempt >= step.retries and await _one_call_of_ours_failed(session, run.id)
         )
-        if (attempt < step.retries or in_its_place) and await _paused(session, run.follow_up_id):
-            # The pause called the booked next try off; the run keeps its tries rather than
-            # leaving the step as if every try was spent. Due now, so it books that try the
-            # moment the Follow-up is live again: the claim and the tick skip a paused one,
-            # and `resume`'s own wake would miss it while this try's call-back still reads
-            # `dialing`.
+        if (attempt < step.retries or in_its_place) and (
+            await _paused(session, run.follow_up_id)
+            or await _called_off_by_a_pause(session, callback_key(run.id, step.id, attempt + 1))
+        ):
+            # The pause called the booked next try off, and a resume before this call ended had
+            # nothing to wake: the run keeps its tries rather than leaving the step as if every
+            # one was spent. Due now, so that try is booked the moment the Follow-up is live
+            # (the claim and the tick skip a paused one).
             await session.execute(
                 text(
                     "UPDATE follow_up_runs SET attempt = :attempt, waiting_call_id = NULL, "
@@ -1209,6 +1224,18 @@ async def _paused(session: AsyncSession, follow_up_id: UUID) -> bool:
     return status == "paused"
 
 
+async def _called_off_by_a_pause(session: AsyncSession, key: str) -> bool:
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM scheduled_callbacks WHERE status = 'cancelled' "
+                "AND source_execution_id LIKE :key AND last_refusal_reason = :paused)"
+            ),
+            {"key": key + "%", "paused": PAUSED_SENTENCE},
+        )
+    )
+
+
 async def _tell_nobody_calls(session: AsyncSession, run: Run, now: datetime) -> None:
     """One bell item a day per Follow-up while the people in it are not called because no agent
     can: its page goes on saying it is on, and each of them ends there without a word."""
@@ -1240,10 +1267,13 @@ async def _book_call_step(
         return StepResult.finish("refused:agent_not_published", result="blocked:agent")
     hours = await hours_plan(session)
     key = callback_key(run.id, step.id, run.attempt)
-    # A step booked before and called off (a pause) books again at once under a fresh key:
-    # a settled call-back is never re-opened (`callbacks.service._UPSERT`).
+    # A step booked before and called off (a pause) books again under a fresh key, for when it was
+    # to ring or at once if that has passed: a settled call-back is never re-opened
+    # (`callbacks.service._UPSERT`).
     rebook = await _ever_booked(session, key)
-    due = lead_policy.align(hours, now if rebook else now + timedelta(seconds=step.wait_s))
+    held_for = await _last_booked_for(session, key) if rebook else None
+    after_its_wait = now + timedelta(seconds=step.wait_s)
+    due = lead_policy.align(hours, max(now, held_for or now) if rebook else after_its_wait)
     if not rebook and await _is_new_lead_first_call(session, run, step):
         # The new lead's first call, reached through a worker (a step before it, or its turn
         # under the hourly cap): the account's after-hours choice decides it exactly as it
@@ -1316,6 +1346,17 @@ async def _first_booked_for(session: AsyncSession, key: str) -> datetime | None:
     at = await session.scalar(
         text(
             "SELECT min(requested_at) FROM scheduled_callbacks WHERE source_execution_id LIKE :key"
+        ),
+        {"key": key + "%"},
+    )
+    return at if isinstance(at, datetime) else None
+
+
+async def _last_booked_for(session: AsyncSession, key: str) -> datetime | None:
+    """The time this try was last to ring at, moves on the Call-backs screen included."""
+    at = await session.scalar(
+        text(
+            "SELECT max(requested_at) FROM scheduled_callbacks WHERE source_execution_id LIKE :key"
         ),
         {"key": key + "%"},
     )
@@ -2190,6 +2231,7 @@ __all__ = [
     "execute_in_session",
     "held_run",
     "hours_plan",
+    "last_tried_at",
     "link_run_to_call",
     "live_follow_ups",
     "load_run",

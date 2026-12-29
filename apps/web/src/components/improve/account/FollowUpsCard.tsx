@@ -30,7 +30,7 @@ export function FollowUpsCard({ slug }: AccountCardProps) {
               <Count
                 value={f.hot_leads}
                 words="reached the goal"
-                href={href(`/c/${slug}/leads?status=hot&test_calls=false`)}
+                href={href(`/c/${slug}/leads?status=hot&waiting=true`)}
                 action={`Open these ${own.people}`}
               />
               <Count

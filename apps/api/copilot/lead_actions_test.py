@@ -356,13 +356,21 @@ async def test_saving_over_a_view_updates_it_and_undo_puts_its_filters_back() ->
     assert status == "new"
 
 
+async def test_a_view_keeps_the_one_campaign_it_was_saved_under() -> None:
+    tenant_id, _slug, token = await _make_tenant()
+    campaign = str(uuid.uuid4())
+    lens = {"status": "hot", "campaign_id": campaign}
+    await _run(tenant_id, token, "lead_view_save", {"name": "Diwali", "lens": lens})
+    kept = (await _one(tenant_id, "SELECT filters ->> 'campaign_id' FROM lead_saved_views"))[0]
+    assert kept == campaign
+
+
 @pytest.mark.parametrize(
     ("lens", "why"),
     [
         ({"search": "98765"}, "search"),
         ({"assigned_to": str(uuid.uuid4())}, "assigned to me"),
-        ({"status": "hot", "campaign_id": str(uuid.uuid4())}, "one campaign or line"),
-        ({"inbound_line_id": str(uuid.uuid4())}, "one campaign or line"),
+        ({"inbound_line_id": str(uuid.uuid4())}, "one inbound line"),
     ],
 )
 async def test_a_view_refuses_what_it_cannot_keep(lens: dict[str, Any], why: str) -> None:

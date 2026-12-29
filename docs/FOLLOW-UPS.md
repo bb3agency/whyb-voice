@@ -344,7 +344,9 @@ schemas.py` and the OpenAPI snapshot are the exact shapes.
 * **A step the run cannot reach** inside `max_days` is the problem `never_reached`.
 * **A try unanswered while paused** keeps the step's remaining tries: the run is due again
   at that try and books it once the Follow-up is live.
-* **Pause** calls off the run's booked call-backs; **resume** books them again at once.
+* **Pause** calls off the run's booked call-backs; **resume** books them again, for when they
+  were to ring or at once if that has passed. A next try is not made to somebody who has talked
+  with the business since the last one.
 * **Who calls a new lead.** The new-lead Follow-up is the one place that says it; a lead
   source has no agent setting (no picker, no `agent_id` on `POST /v1/lead-sources`, no
   `PATCH /v1/lead-sources/{id}`, no Pip `lead_source_edit`). `ingest.service.new_lead_caller`

@@ -25,10 +25,10 @@ so it is not counted by either, as the daily test-call caps do not count one. In
 never counted. For the campaign skip, an attempt nobody answered (`no_answer`, `busy`,
 `voicemail`) is not "reached": otherwise a "call the people we did not reach" duplicate of a
 campaign would wait a week to call anyone, and unanswered rings are bounded by the 24-hour
-cap already. Nor is one a fault of ours cut short (`crm/cut_short`): its person is not reached
-either, and that copy is how the owner has them called. Test calls are not counted for the skip
-either: an owner who rang their own number to hear the agent is not then skipped by their own
-campaign.
+cap already. Nor is one that failed with nobody on it, nor one a fault of ours cut short
+(`crm/cut_short`): its person is not reached either, and that copy is how the owner has them
+called. Test calls are not counted for the skip either: an owner who rang their own number to
+hear the agent is not then skipped by their own campaign.
 
 Not a limit but asked beside them: whether a call with the person is on now
 (`person_on_a_call`), on every path, because one person can be due from two at once.
@@ -74,10 +74,13 @@ _PERSON_CALLS: Final = (
 )
 
 #: A call that reached (or may have reached) the person: placed, and not one of the endings
-#: that say nobody picked up.
+#: that say nobody picked up. `failed` is a dial a network dropped on its way, and also an ending
+#: we do not know, with somebody on the line: the seconds on it tell them apart. A played message
+#: that failed was not heard (`workers/voice_calls`).
 _REACHED: Final = (
     "c.direction = 'outbound' AND c.not_placed_reason IS NULL "
     "AND c.status NOT IN ('no_answer', 'busy', 'voicemail') "
+    "AND (c.status <> 'failed' OR (c.played_s IS NULL AND COALESCE(c.duration_s, 0) > 0)) "
     "AND NOT c.trial_call AND NOT c.paid_test_call "
     "AND c.campaign_id IS DISTINCT FROM :cid "
     "AND c.created_at > now() - make_interval(days => :days)"

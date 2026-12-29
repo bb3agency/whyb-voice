@@ -403,6 +403,8 @@ export interface LeadLens {
   campaign_id?: string;
   /** Only the people who became a lead: everybody called has a row. */
   leads_only?: boolean;
+  /** Only the people at the goal who still wait for the business, as the home screen counts them. */
+  waiting?: boolean;
 }
 
 export type CapturedFilter = Schemas["CapturedFieldFilterIn"];
@@ -458,6 +460,7 @@ export function lensBody(
   if (lens.callback_open !== undefined) body.callback_open = lens.callback_open;
   if (lens.test_calls === false) body.test_calls = false;
   if (lens.leads_only) body.leads_only = true;
+  if (lens.waiting) body.waiting = true;
   if (lens.captured?.length) body.captured = lens.captured;
   if (lens.columns?.length) body.columns = lens.columns.join(",");
   const f: string[] = [];

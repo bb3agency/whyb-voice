@@ -867,8 +867,8 @@ async def pause(session: AsyncSession, follow_up_id: UUID, *, reason: str | None
 
 
 async def resume(session: AsyncSession, follow_up_id: UUID, *, tenant_id: UUID) -> Row:
-    """Back on (from paused or off). A run whose call was called off by the pause is booked
-    again at once (`runner._book_call_step` books a fresh key for a step booked before)."""
+    """Back on (from paused or off). A run whose call was called off by the pause is booked again,
+    for when it was to ring or at once if that has passed (`runner._book_call_step`)."""
     await _lock_tenant(session, tenant_id)
     row = await get(session, follow_up_id, lock=True)
     if row.status not in ("paused", "off"):
@@ -892,7 +892,11 @@ async def resume(session: AsyncSession, follow_up_id: UUID, *, tenant_id: UUID) 
             "AND r.waiting_call_id IS NULL AND NOT EXISTS (SELECT 1 FROM scheduled_callbacks c "
             "WHERE c.status IN ('scheduled', 'dialing') AND "
             "left(c.source_execution_id, 10) = 'follow-up:' AND "
-            "split_part(c.source_execution_id, ':', 2) = r.id::text) "
+            "split_part(c.source_execution_id, ':', 2) = r.id::text "
+            # A call the run has already read the end of reads `dialing` until the next tick.
+            "AND NOT (c.status = 'dialing' AND EXISTS (SELECT 1 FROM calls k "
+            "WHERE k.id = c.last_call_id AND k.id = r.last_call_id AND k.not_placed_reason IS NULL "
+            "AND k.status NOT IN ('queued', 'ringing', 'in_progress')))) "
             # A lead still waiting in the release queue stays where it is; one the client
             # already released had its booked call called off by the pause and is booked
             # again like any other run.

@@ -521,7 +521,21 @@ describe("a campaign's results link narrows the table to the leads it reached (D
 });
 
 describe("the home screen's link to those who reached the goal", () => {
-  it("lists the people it counted, without the owner's own test calls", async () => {
+  it("lists the people it counted as waiting, and the chip lifts it", async () => {
+    window.history.replaceState(null, "", "/?status=hot&waiting=true");
+    try {
+      const { calls } = await renderClientPage(<LeadsPage />, routes());
+      await waitFor(() => expect(lastSearchLens(calls)).toMatchObject({ status: "hot", waiting: true }));
+      const chip = await screen.findByRole("button", { name: "Remove the filter: Waiting for you" });
+      await act(async () => {
+        fireEvent.click(chip);
+      });
+      await waitFor(() => expect(lastSearchLens(calls).waiting).toBeUndefined());
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+  it("lists those of a chart, without the owner's own test calls", async () => {
     window.history.replaceState(null, "", "/?status=hot&test_calls=false");
     try {
       const { calls } = await renderClientPage(<LeadsPage />, routes());
@@ -557,6 +571,7 @@ describe("the derivation is exhaustive over the lens, not over the filters we re
         "search",
         "status",
         "test_calls",
+        "waiting",
       ].sort(),
     );
   });
@@ -609,7 +624,14 @@ describe("a saved view holds the whole lens", () => {
     id: "v1",
     name: "Hot",
     columns: null,
-    filters: { status: "hot", assigned_to_me: true, fields: {}, test_calls: true },
+    filters: {
+      status: "hot",
+      assigned_to_me: true,
+      fields: {},
+      test_calls: true,
+      leads_only: false,
+      waiting: false,
+    },
     stale_column_keys: [],
     stale_filter_keys: [],
     created_at: "2026-10-27T00:00:00Z",
@@ -661,6 +683,17 @@ describe("a saved view holds the whole lens", () => {
       callback_open: false,
       captured: [{ key: "city", op: "contains", value: "Hyd" }],
     });
+  });
+
+  it("keeps the campaign a link brought, and puts it back", () => {
+    const { result } = renderHook(() => useLeadsLens("need", { campaignId: "camp-1" }));
+    act(() => result.current.setLeadsOnly(true));
+    const filters = result.current.viewFilters(false);
+    expect(filters).toMatchObject({ campaign_id: "camp-1", leads_only: true });
+    act(() => result.current.applyView(undefined, "u1"));
+    expect(filtersInForce(result.current.lens)).toEqual([]);
+    act(() => result.current.applyView({ ...base, filters }, "u1"));
+    expect(result.current.lens).toMatchObject({ campaign_id: "camp-1", leads_only: true });
   });
 
   it("saves what it applies: a range ending today as the last N days, others as days", () => {

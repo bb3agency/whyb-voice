@@ -131,6 +131,13 @@ BECAME_LEADS_SQL: Final = (
     f"l.status IN {_BAND_SQL} AND r.lead_id IS NULL)))"
 )
 
+#: The people at the goal stage who wait for the business: what Home, Improve and Pip count, and
+#: the list their links open (`crm/lens`, `waiting`).
+WAITING_FOR_US_SQL: Final = (
+    f"(SELECT l.id FROM {BECAME_LEADS_SQL} AS bl JOIN leads l ON l.id = bl.id "
+    f"WHERE l.status = 'hot' AND NOT {BOOKED_BY_THE_BUSINESS_SQL})"
+)
+
 __all__ = [
     "BECAME_LEADS_SQL",
     "BOOKED_BY_THE_BUSINESS_SQL",
@@ -141,6 +148,7 @@ __all__ = [
     "REAL_CALL_SQL",
     "STAGE_KEYS",
     "STAGE_LABEL_MAX_CHARS",
+    "WAITING_FOR_US_SQL",
     "clean_stage_labels",
     "default_stage_name",
     "goal_reached_words",

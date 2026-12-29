@@ -86,7 +86,12 @@ from apps.api.crm.corrections import (
 )
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
 from apps.api.crm.find import spelled_like
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL, stage_name
+from apps.api.crm.lead_definition import (
+    BECAME_LEADS_SQL,
+    REAL_CALL_SQL,
+    WAITING_FOR_US_SQL,
+    stage_name,
+)
 from apps.api.crm.lens import (
     CALL_AT,
     CallFilters,
@@ -3767,7 +3772,7 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
         await session.execute(
             text(
                 "SELECT count(*) FILTER (WHERE bl.became_lead_at >= :since) AS new_leads, "
-                "count(*) FILTER (WHERE bl.status = 'hot') AS hot_open, "
+                f"(SELECT count(*) FROM {WAITING_FOR_US_SQL} AS waiting) AS hot_open, "
                 "count(*) FILTER (WHERE bl.became_lead_at >= :prev "
                 "AND bl.became_lead_at < :since) AS prev "
                 f"FROM {BECAME_LEADS_SQL} AS bl"

@@ -63,6 +63,7 @@ const IN_FORCE: Record<LeadFilterKey, (lens: LeadLens) => boolean> = {
   captured: (lens) => (lens.captured?.length ?? 0) > 0,
   campaign_id: (lens) => Boolean(lens.campaign_id),
   leads_only: (lens) => Boolean(lens.leads_only),
+  waiting: (lens) => Boolean(lens.waiting),
 };
 
 /** Every key that narrows the rows, in one place — the screen's clear-all iterates it. */

@@ -199,6 +199,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
     status: params.get("status") || undefined,
     // As the call log's links spell it: the people behind a count that leaves test calls out.
     testCalls: params.get("test_calls") === "false" ? false : undefined,
+    waiting: params.get("waiting") === "true" || undefined,
     memoryKey: campaign ? undefined : `${session.orgSlug}:leads`,
   });
   // Table first on every render the server makes; the remembered view arrives after mount,
@@ -206,7 +207,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
   const [view, setView] = useState<LeadsView>("table");
   // A link to one stage, or to tick people for a Follow-up, is about the table: the desk shows every
   // stage and has nothing to tick.
-  const [forTable] = useState(() => campaign !== undefined || params.has(START_FOLLOW_UP_PARAM) || Boolean(params.get("status")));
+  const [forTable] = useState(() => campaign !== undefined || params.has(START_FOLLOW_UP_PARAM) || Boolean(params.get("status") || params.get("waiting")));
   useEffect(() => {
     if (!forTable) setView(readView(session.orgSlug));
   }, [forTable, session.orgSlug]);
@@ -511,6 +512,8 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
   const narrowedBeyondStage = campaign !== undefined && narrowedBeyondStatus(unheld(lens));
   const active: ActiveFilter[] = [
     ...(f.campaignId && !campaign ? [{ id: "campaign", label: say("One campaign's {people}", { people: own.people }), onRemove: () => f.setCampaignId(undefined) }] : []),
+    ...(f.leadsOnly && !campaign ? [{ id: "interested", label: capitalised(interested.leads), onRemove: () => f.setLeadsOnly(false) }] : []),
+    ...(f.waiting ? [{ id: "waiting", label: say("Waiting for you"), onRemove: () => f.setWaiting(false) }] : []),
     ...(f.assignedTo ? [{ id: "mine", label: say("Assigned to me"), onRemove: () => f.setAssignedTo(undefined) }] : []),
     ...(f.created ? [{ id: "created", label: say("Came in {start}", { start: formatDateRange(f.created.start, f.created.end) }), onRemove: () => f.setCreated(null) }] : []),
     ...(f.lastCall ? [{ id: "last-call", label: say("Last called {start}", { start: formatDateRange(f.lastCall.start, f.lastCall.end) }), onRemove: () => f.setLastCall(null) }] : []),

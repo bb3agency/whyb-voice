@@ -61,7 +61,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID
 
@@ -380,6 +380,14 @@ def within_calling_hours(
     current = (now_ist or ist_now()).time()
     start, end = window
     return start <= current < end
+
+
+def rings_past_closing(ringing: timedelta) -> bool:
+    """Would a phone rung now, inside the calling hours, still be ringing when they end? 21:00 is a
+    promise to the person, whose phone goes on ringing after the dial: asked by everything that
+    rings people by itself, beside the gate."""
+    now = ist_now()
+    return within_calling_hours(now) and not within_calling_hours(now + ringing)
 
 
 # The client-facing wording of the two lifecycle refusals. Shared with the campaign

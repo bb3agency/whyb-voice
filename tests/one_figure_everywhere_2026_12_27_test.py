@@ -23,7 +23,9 @@ from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
 from apps.api.copilot import charts, console_reads, context, notes, tools
 from apps.api.copilot.chart_spec import ChartArgs, ChartSpec
 from apps.api.core.shares import percent_tenths, percent_words, rounded_seconds
+from apps.api.crm import attention
 from apps.api.crm import service as crm
+from apps.api.crm.lens import LeadRowFilters
 from apps.api.crm.performance import performance
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session
@@ -487,6 +489,51 @@ async def test_pip_waits_for_the_people_the_home_screen_counts() -> None:
             session, now=now, thresholds=notes.Thresholds.from_settings()
         )
     assert note.payload["count"] == 1
+
+
+async def test_nobody_the_business_booked_itself_waits_for_it() -> None:
+    """Home, Improve, Pip and the bell count the same people, and their links list just those."""
+    tenant_id, _slug, _token = await _make_tenant()
+    since = datetime.now(UTC) - timedelta(days=2)
+    async with tenant_session(tenant_id) as session:
+        people = {}
+        for n, booked in enumerate((None, "call", "typed")):
+            call = await _call(session, since - timedelta(minutes=5))
+            lead = people[booked] = await _put(
+                session,
+                "leads",
+                agent_id=await _agent(session),
+                phone_e164=f"+9198481{n:05d}",
+                source="inbound_call",
+                status="hot",
+                status_set_at=since,
+            )
+            moved = {"status": "hot", "by": "after_call_rules", "call_id": str(call)}
+            await _put(
+                session,
+                "lead_events",
+                lead_id=lead,
+                type="status_change",
+                payload=json.dumps(moved),
+                created_at=since,
+            )
+            if booked:
+                await _put(
+                    session,
+                    "appointments",
+                    lead_id=lead,
+                    phone_e164=f"+9198481{n:05d}",
+                    source=booked,
+                    starts_at=since + timedelta(days=9),
+                    ends_at=since + timedelta(days=9, hours=1),
+                )
+        waiting = {people[None], people["call"]}
+        listed = await crm.lead_ids_matching(session, more=LeadRowFilters(waiting=True))
+        assert set(listed) == waiting
+        assert (await crm.dashboard(session)).hot_leads_open == 2
+        assert (await account_improve.follow_up_counts(session)).hot_leads == 2
+        assert (await context._read_counts(session)).leads_waiting["hot"] == 2
+        assert (await attention.hot_leads(session)).total == 2
 
 
 # --- a lakh, and an erased person ---------------------------------------------------------------

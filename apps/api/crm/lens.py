@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, stage_name
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, WAITING_FOR_US_SQL, stage_name
 from apps.api.crm.note_language import in_callers_words
 from apps.api.crm.schemas import CallLensIn, CapturedFieldFilterIn, LeadLensIn
 from apps.api.db.like import contains_pattern
@@ -227,6 +227,7 @@ LEAD_ROW_FILTER_FIELDS: Final = frozenset(
         "campaign_id",
         "inbound_line_id",
         "leads_only",
+        "waiting",
     }
 )
 
@@ -249,6 +250,7 @@ class LeadRowFilters:
     campaign_id: UUID | None = None
     inbound_line_id: UUID | None = None
     leads_only: bool = False
+    waiting: bool = False
 
     @classmethod
     def of(cls, lens: LeadLensIn) -> LeadRowFilters:
@@ -268,6 +270,7 @@ class LeadRowFilters:
             campaign_id=lens.campaign_id,
             inbound_line_id=lens.inbound_line_id,
             leads_only=lens.leads_only,
+            waiting=lens.waiting,
         )
 
 
@@ -329,6 +332,8 @@ def lead_row_clauses(filters: LeadRowFilters, params: dict[str, Any]) -> list[st
         params["lens_inbound_line_id"] = filters.inbound_line_id
     if filters.leads_only:
         out.append(f"l.id IN (SELECT bl.id FROM {BECAME_LEADS_SQL} AS bl)")
+    if filters.waiting:
+        out.append(f"l.id IN {WAITING_FOR_US_SQL}")
     for index, wanted in enumerate(filters.captured):
         params[f"lens_ck{index}"] = wanted.key
         if wanted.op == "equals":
@@ -463,6 +468,10 @@ def describe_lead_lens(lens: LeadLensIn, stages: Mapping[str, str] | None = None
         parts.append("reached by one campaign")
     if lens.inbound_line_id:
         parts.append("reached by one Inbound line")
+    if lens.leads_only:
+        parts.append("who showed interest")
+    if lens.waiting:
+        parts.append("waiting for you")
     parts += [f"{c.key.replace('_', ' ')} {c.op} “{c.value}”" for c in lens.captured]
     parts += [f"{entry.partition(':')[0].replace('_', ' ')} filter" for entry in lens.f]
     return "everybody" if not parts else "people " + ", ".join(parts)
