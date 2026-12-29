@@ -11,7 +11,7 @@ import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { firstCallCost } from "@/lib/sampleCall";
 import WhyWhybPage from "@/app/why-whyb-voice/page";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
-import { WHERE_IT_RUNS } from "@/lib/marketing/compliance";
+import { WHERE_IT_RUNS, SHOWN_RULES } from "@/lib/marketing/compliance";
 import { INDUSTRIES } from "@/lib/marketing/industries";
 
 import { headlineVoice, minuteRate, packMinutes, RATE_CARD_TIMEOUT_MS, VOICE_TIERS, voiceNotOffered } from "@/lib/api/rateCard";
@@ -984,8 +984,8 @@ describe("the solutions page's calling rules", () => {
     for (const words of rules.querySelectorAll("details > :not(summary)")) words.remove();
     expect(rules.textContent).toMatch(/Outgoing calls, 9am to 9pm/);
     expect(rules.textContent).toMatch(/Do-not-call checked first/);
-    // Each rule leads to the legal page that states it, matched by its title.
-    expect(container.querySelectorAll('#rules a[href^="/legal/"]')).toHaveLength(4);
+    // Each rule shown leads to the legal page that states it, matched by its title.
+    expect(container.querySelectorAll('#rules a[href^="/legal/"]')).toHaveLength(SHOWN_RULES.length);
     expect(container.querySelector("#follow-up")?.textContent).toContain("It does not call outside 9am–9pm");
   });
 
