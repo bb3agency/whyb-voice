@@ -136,6 +136,7 @@ async def on_payment_credited(
     amount_inr: Decimal,
     via: PaymentVia,
     at: datetime | None = None,
+    returned_inr: Decimal = Decimal("0"),
 ) -> bool:
     """Record that money reached this wallet. True only for the account's FIRST payment.
 
@@ -145,6 +146,7 @@ async def on_payment_credited(
 
     Payments count TOGETHER (D-1214): one of the minimum, or several that reach it, less any
     money refunded, disputed or taken back as a wrong entry (`service.payments_kept_inr`).
+    `returned_inr` is what of this payment has gone back and is not on the ledger yet.
     """
     # Two payments credited at once take turns here, so the second counts the first.
     await lock_tenant_credits(session, tenant_id)
@@ -153,7 +155,7 @@ async def on_payment_credited(
     )
     if paid_via is not None and paid_via not in (COMPLIMENTARY, OPERATOR_CONVERSION):
         return False
-    counted = max(amount_inr, await payments_kept_inr(session, tenant_id=tenant_id))
+    counted = max(amount_inr, await payments_kept_inr(session, tenant_id=tenant_id)) - returned_inr
     if counted < _minimum_top_up():
         return False
     now = at or datetime.now(UTC)

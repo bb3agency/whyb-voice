@@ -702,9 +702,9 @@ async def _billing_overview(
     else:
         lines.append("This account is invoiced; it has no prepaid credit balance.")
     lines.append(
-        "Outbound calling is STOPPED for lack of credit."
+        "Incoming and outgoing calls are STOPPED for lack of credit, until credit is added."
         if wallet.outbound_stopped
-        else "Outbound calling is not stopped by credit."
+        else "Calls are not stopped for lack of credit."
     )
     if context.role is not None and role_has(context.role, "billing:read"):
         from apps.api.billing.history import statement_page
@@ -1292,6 +1292,9 @@ async def _billing_settings(
     def inr(value: Any) -> str:
         return "none" if value is None else display_inr(value)
 
+    def minutes(most: int | None) -> str:
+        return "any number of minutes" if most is None else f"{most} minutes"
+
     caps = await read_caps(session, tenant_id=tenant_id)
     counters = await read_spend_counters(session, tenant_id=tenant_id)
     auto = await read_auto_recharge(session, tenant_id=tenant_id)
@@ -1299,7 +1302,8 @@ async def _billing_settings(
     quota = await read_ai_quota(session, tenant_id=tenant_id)
     lines = [
         f"Spending limit this month: the account's own {inr(caps.client_cap_spend)} and "
-        f"{caps.client_cap_min or 'no'} minutes; the plan's {inr(caps.admin_cap_spend)}. "
+        f"{minutes(caps.client_cap_min)}; the plan's {inr(caps.admin_cap_spend)} and "
+        f"{minutes(caps.admin_cap_min)}. "
         f"Used {inr(counters.billed_inr)} and {display_decimal(counters.minutes_used)} minutes"
         + ("; outgoing calls are stopped by the limit." if counters.capped else "."),
         (

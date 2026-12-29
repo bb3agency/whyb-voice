@@ -223,7 +223,8 @@ async def apply_captured(
                 payment_id=payment.payment_id,
                 captured=True,
             )
-        if result.recorded and (route is None or route.purpose == TOPUP):
+        told = result.recorded and not payment.all_returned
+        if told and (route is None or route.purpose == TOPUP):
             # An automatic top-up sends an email of its own (`auto_recharge.settle_charge`).
             await owe_payment_received_notice(
                 session,
@@ -231,7 +232,7 @@ async def apply_captured(
                 amount_inr=payment.amount_inr,
                 paid_at=payment.paid_at,
             )
-        if result.recorded:
+        if told:
             await owe_client_paid(session, payment=payment, paid_for="credit")
         if payment.international and result.recorded:
             # Credited: the money is real. Alarmed: international cards should be off on

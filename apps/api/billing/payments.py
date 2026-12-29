@@ -503,6 +503,14 @@ class CapturedPayment:
     paid_at: datetime | None = None
     #: How it was paid, in the provider's own code (`upi`, `card`), or None when not said.
     method: str | None = None
+    #: What of it had already gone back, or was on its way back, when we came to credit it: a
+    #: payment found late can have been refunded meanwhile. Its refunds are entries of their own;
+    #: this only keeps money we no longer hold from counting as the account's first payment.
+    returned_inr: Decimal = Decimal("0")
+
+    @property
+    def all_returned(self) -> bool:
+        return self.returned_inr >= self.amount_inr
 
 
 @dataclass(frozen=True, slots=True)
@@ -1395,9 +1403,13 @@ async def credit_captured_payment(
     # THE ONE PAYMENT-CREDITED HOOK (D-697): the first payment ends a trial and refreshes the
     # account's agents, in this transaction.
     await on_payment_credited(
-        session, tenant_id=payment.tenant_id, amount_inr=payment.amount_inr, via="wallet_topup"
+        session,
+        tenant_id=payment.tenant_id,
+        amount_inr=payment.amount_inr,
+        via="wallet_topup",
+        returned_inr=payment.returned_inr,
     )
-    if not await account_is_open(session, payment.tenant_id):
+    if not payment.all_returned and not await account_is_open(session, payment.tenant_id):
         # The payment window opened before the account closed. The money buys nothing: nobody can
         # sign in or call, and the credit goes with the account. Whether it goes back to the
         # client or the account reopens is a person's decision, and only this line asks for it.
@@ -1412,7 +1424,9 @@ async def credit_captured_payment(
             tenant_id=str(payment.tenant_id),
             payment_id=payment.payment_id,
         )
-    if await _paid_the_same_just_before(session, payment=payment, entry_id=written.entry_id):
+    if not payment.all_returned and await _paid_the_same_just_before(
+        session, payment=payment, entry_id=written.entry_id
+    ):
         # Our Refund Policy says we look for a duplicate payment and return it unasked. Whether two
         # equal top-ups were meant is the client's to say, so a person asks; the credit stands.
         alert(
