@@ -449,7 +449,7 @@ function AnswerForm({
           value={text}
           disabled={busy}
           onChange={(event) => setText(event.target.value)}
-          placeholder={question.question_kept ? "The facts, in your own words" : "Like: We have a dentist for children"}
+          placeholder={question.question_kept ? "The facts, in your own words" : "Like: We are open till nine on Sundays"}
           aria-describedby={`${inputId}-how`}
           // Grows with its words, so a drafted answer is read whole before it is kept.
           className={`${FIELD} field-sizing-content min-h-20 mt-0 bg-surface`}
