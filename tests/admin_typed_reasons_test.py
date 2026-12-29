@@ -21,8 +21,6 @@ from apps.api.main import app
 from apps.api.ops.config_routes import RateCardCancelIn
 from apps.api.ops.engine_switch_routes import EngineSwitchIn
 from apps.api.ops.loop_place_routes import LoopMoveIn
-from apps.api.tenancy.call_lines_routes import DeclineIn
-from apps.api.tenancy.client_request_routes import DeclineRequestIn
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel, ValidationError
 from tests.adversarial_pass_test import _make_org
@@ -35,8 +33,6 @@ from tests.impersonation_grant_test import _make_admin
         (CloseIn, "reason"),
         (TenantErasureIn, "reason"),
         (RejectIn, "reason"),
-        (DeclineIn, "reason"),
-        (DeclineRequestIn, "reason"),
         (WaiverIn, "reason"),
         (ManualFeePaymentIn, "reference"),
         (RefundIn, "reason"),

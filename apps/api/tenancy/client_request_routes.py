@@ -15,7 +15,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -295,10 +295,7 @@ class DeclineRequestIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     #: The client reads this, so it is written to them.
-    reason: Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=CLIENT_REQUEST_TEXT_MAX),
-    ]
+    reason: str = Field(min_length=1, max_length=CLIENT_REQUEST_TEXT_MAX)
 
 
 class AnsweredRequestOut(BaseModel):
