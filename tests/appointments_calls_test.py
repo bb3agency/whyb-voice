@@ -10,6 +10,7 @@ import pytest
 from apps.api.appointments import calls, in_call, service
 from apps.api.appointments import settings as own
 from apps.api.compliance import dnc
+from apps.api.crm import attention
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.workers.appointments import appointment_tick
@@ -316,3 +317,25 @@ def test_a_key_reads_back() -> None:
     assert calls.parse_key(calls.key_of(ref)) == ref
     for other in (None, "exec_1", "appointment:x:1:late:0", "appointment:1:2"):
         assert calls.parse_key(other) is None
+
+
+async def test_one_the_owner_must_settle_is_in_needs_attention_until_it_is() -> None:
+    tenant_id, _, _ = await clinic()
+    row = await book(tenant_id, soon())
+    async with tenant_session(tenant_id) as session:
+        assert (await attention.bookings_waiting(session)).total == 0
+        asked = await service.wants_time(
+            session, row, wanted_at=soon(3), words=None, tenant_id=tenant_id, by=PERSON
+        )
+        (item,) = (await attention.bookings_waiting(session)).items
+        assert item.title == "Ravi wants another time" and "4:30" in item.detail
+        assert RAVI not in item.title + item.detail
+        await service.move(
+            session,
+            asked,
+            starts_at=soon(3),
+            ends_at=soon(3) + timedelta(minutes=30),
+            tenant_id=tenant_id,
+            by=PERSON,
+        )
+        assert (await attention.bookings_waiting(session)).total == 0

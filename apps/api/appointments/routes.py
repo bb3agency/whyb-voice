@@ -518,7 +518,7 @@ async def read_list(
     )
     return s.ListReadOut(
         headers=list(found.headers),
-        columns=s.ListColumnsOut(**found.columns),
+        columns=s.ListColumnsOut.model_validate(found.columns),
         rows=[
             s.ListRowOut(
                 row=one.row,

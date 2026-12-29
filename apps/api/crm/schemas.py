@@ -1836,6 +1836,8 @@ AttentionKind = Literal[
     "whatsapp_stopped",
     # The business papers we turned down, until new ones are sent (a LIVE state, owners only).
     "papers_refused",
+    # D-1332: a booking whose person wants another time or did not answer (a LIVE state).
+    "booking_needs_you",
 ]
 
 

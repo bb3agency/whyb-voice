@@ -33,6 +33,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import clock_words
 from whyb_shared.extraction import owner_step
 
 from apps.api.agents.call_outcomes import CALL_OUTCOMES_SQL, outcome_lead_move
@@ -1625,6 +1626,49 @@ async def rights_requests_due(
     )
 
 
+_BOOKINGS_WAITING_SQL: Final = (
+    "SELECT id, name, state, starts_at, wanted_at, updated_at, count(*) OVER () AS matching "
+    "FROM appointments WHERE state = ANY(:needs) AND starts_at > now() "
+    "ORDER BY starts_at, id LIMIT :limit"
+)
+
+
+async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> AttentionSource:
+    """Bookings still ahead that only the owner can settle: somebody asked for another time, or
+    did not pick up (a LIVE state, D-1332). Named as `hot_leads` is, never by the number."""
+    from apps.api.appointments.rules import NEEDS_OWNER
+
+    rows = (
+        await session.execute(
+            text(_BOOKINGS_WAITING_SQL), {"needs": sorted(NEEDS_OWNER), "limit": limit}
+        )
+    ).all()
+    words = await caller_words_for(session, await session_tenant(session)) if rows else None
+    items = []
+    for row in rows:
+        who = " ".join((row[1] or "").split()) or f"A {words.caller if words else 'caller'}"
+        wanted = f" They asked for {_day_and_time(row[4])}." if row[4] is not None else ""
+        items.append(
+            AttentionItem(
+                kind="booking_needs_you",
+                id=str(row[0]),
+                title=f"{who} wants another time"
+                if row[2] == "wants_time"
+                else f"{who} did not answer the reminder",
+                detail=f"Booked for {_day_and_time(row[3])}.{wanted}",
+                rule=None,
+                occurred_at=row[5],
+                href="/appointments",
+            )
+        )
+    return AttentionSource(kind="booking_needs_you", items=items, total=_matching(rows))
+
+
+def _day_and_time(at: datetime) -> str:
+    local = at.astimezone(IST)
+    return f"{local:%a} {local.day} {local:%b}, {clock_words(local)}"
+
+
 async def save_number_message(session: AsyncSession) -> AttentionSource:
     """The "save our number" message of an account that has it on: that it is not going out, or
     that Meta charges the owner for it now (D-1159, `whatsapp/save_number_notice`)."""
@@ -1800,6 +1844,7 @@ async def attention_queue(
         await inbound_stopped(session, limit=limit),
         await broken_actions(session, limit=limit),
         await hot_leads(session, limit=limit),
+        await bookings_waiting(session, limit=limit),
         await calls_needing_you(session, limit=limit),
         await calls_cut_short(session, limit=limit),
         await failed_calls(session, limit=limit),
@@ -1852,6 +1897,7 @@ __all__ = [
     "AttentionSource",
     "attention_queue",
     "blocked_leads",
+    "bookings_waiting",
     "caller_memory_paused",
     "calls_cut_short",
     "calls_needing_you",

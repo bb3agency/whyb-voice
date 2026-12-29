@@ -9315,7 +9315,8 @@
               "save_number_stopped",
               "save_number_charged",
               "whatsapp_stopped",
-              "papers_refused"
+              "papers_refused",
+              "booking_needs_you"
             ],
             "title": "Kind",
             "type": "string"

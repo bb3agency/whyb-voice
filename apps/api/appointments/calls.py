@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Final, Literal, cast
+from typing import Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -61,7 +61,7 @@ def parse_key(key: str | None) -> CallRef | None:
     if len(parts) != 4 or parts[2] not in CALL_KINDS:
         return None
     try:
-        return CallRef(UUID(parts[0]), int(parts[1]), cast("CallKind", parts[2]), int(parts[3]))
+        return CallRef(UUID(parts[0]), int(parts[1]), parts[2], int(parts[3]))
     except ValueError:
         return None
 
