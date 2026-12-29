@@ -61,6 +61,13 @@ async def test_a_call_that_came_to_nothing_leaves_the_try_to_be_made(more: dict[
     assert await _is_rung(made)
 
 
+async def test_somebody_not_tried_yet_is_called_though_they_rang_us() -> None:
+    made = await _missed()
+    await made.run("UPDATE campaign_contacts SET attempts = 0 WHERE id = :c", c=made.contact)
+    await _another_call(made, direction="inbound")
+    assert await _is_rung(made)
+
+
 async def test_the_write_up_ends_while_the_tick_holds_the_person(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

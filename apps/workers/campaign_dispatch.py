@@ -1513,7 +1513,8 @@ async def _dispatch_for_campaign(
             # through has none, so a call they were just on is over by this read.
             spoken = (
                 await cut_short.spoken_before_dial(session, contact_id, prior_at=prior.attempt_at)
-                if prior.call_id is not None
+                # This claim is counted already: only somebody tried before.
+                if attempts > 1
                 else None
             )
             if spoken is not None:
