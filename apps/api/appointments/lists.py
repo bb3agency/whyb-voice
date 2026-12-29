@@ -41,6 +41,12 @@ _CLOCK_IN: Final = re.compile(
     r"(?<![\d/.\-])(\d{1,2})(?:[:.]([0-5]\d))?(?::[0-5]\d)?\s*([ap]\.?\s?m\.?)?(?![\d/])", re.I
 )
 _NUMERIC_DAY: Final = re.compile(r"(?<!\d)(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{2,4}))?(?!\d)")
+#: The same with its year, which no clock has: "05.01.2027" is not one minute past five.
+_WHOLE_DAY: Final = re.compile(
+    r"(?<!\d)(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}([/.\-])\d{1,2}\1(?:\d{4}|\d{2}))(?!\d)"
+)
+#: "1.5" beside a booking is a fee or a dose more often than the first of May.
+_SMALL_FIGURE: Final = re.compile(r"(?<![\d.])(?:\d\.\d{1,2}|\d{1,2}\.\d)(?![\d.])")
 _ISO_DAY: Final = re.compile(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
 _NAMED_DAY: Final = re.compile(
     r"(?<!\d)(\d{1,2})(?:st|nd|rd|th)?[\s\-]+([a-z]{3,9})\.?(?:[\s,\-]+(\d{4}))?", re.I
@@ -125,16 +131,42 @@ def _coming(day: int, month: int, year: str | None, today: date) -> date | None:
     return None
 
 
-def time_in(text: str) -> time | None:
-    """A clock time written in `text`: "4:30 pm", "16:30", "4 pm", "4.30"."""
-    for found in _CLOCK_IN.finditer(text):
+def _blank(text: str, start: int, end: int) -> str:
+    return text[:start] + " " * (end - start) + text[end:]
+
+
+def _clocks_in(text: str) -> list[tuple[time, tuple[int, int], bool]]:
+    """Every clock time in `text`, where it stands, and whether it can be nothing else: "4.30" may
+    also be a day of a month."""
+    plain = _WHOLE_DAY.sub(lambda day: " " * len(day[0]), text)
+    out = []
+    for found in _CLOCK_IN.finditer(plain):
         if found[2] is None and found[3] is None:
             continue
         half = f" {found[3]}" if found[3] else ""
         clock = parse_clock(f"{found[1]}:{found[2] or '00'}{half}")
         if clock is not None:
-            return clock
-    return None
+            out.append((clock, found.span(), found[3] is not None or ":" in found[0]))
+    return out
+
+
+def _time_and_rest(text: str, *, known: time | None = None) -> tuple[time | None, str]:
+    """The clock time in `text`, and `text` without its times, for the day in it: read twice,
+    "4.10 pm" is ten past four and the fourth of October. `known`: the row's time was found in
+    another cell, so what may be a day is one."""
+    clocks = [one for one in _clocks_in(text) if one[2] or known is None]
+    if not clocks:
+        return known, text
+    said = next((one for one in clocks if one[2]), clocks[0])
+    for clock in clocks:
+        if clock[2] or clock is said:
+            text = _blank(text, *clock[1])
+    return known or said[0], text
+
+
+def time_in(text: str) -> time | None:
+    """A clock time written in `text`: "4:30 pm", "16:30", "4 pm", "4.30"."""
+    return _time_and_rest(text)[0]
 
 
 def _guess(table: PeopleTable, *, person: str | None) -> dict[Part, int | None]:
@@ -189,11 +221,16 @@ def read(
         phones = whole_numbers(cell(row, "phone")) or next(
             (n for value in row if (n := whole_numbers(value))), []
         )
-        phone_cell = where.get("phone")
+        clock, dated = _time_and_rest(cell(row, "time"))
+        if where.get("day") == where.get("time"):
+            own_day = dated
+        else:
+            clock, own_day = _time_and_rest(cell(row, "day"), known=clock)
+        apart = {where.get("phone"), where.get("time"), where.get("day")}
         # A row's own words beside its number, for a list with no column of its own for them.
-        rest = " ".join(value for i, value in enumerate(row) if i != phone_cell)
-        clock = time_in(cell(row, "time")) or time_in(cell(row, "day")) or time_in(rest)
-        on = day_in(cell(row, "day") or rest, today=today)
+        others = " ".join(value for i, value in enumerate(row) if i not in apart)
+        clock, rest = _time_and_rest(f"{dated} {others}", known=clock)
+        on = day_in(own_day.strip() or _SMALL_FIGURE.sub(" ", rest), today=today)
         if on is None and day is not None and not _names_another(cell(row, "day"), day):
             on = day
         why: LeftOut | None = (

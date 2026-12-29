@@ -96,6 +96,31 @@ def test_a_day_without_its_year_across_new_year(said: str, today: date, day: dat
     assert lists.day_in(said, today=today) == day
 
 
+@pytest.mark.parametrize(
+    ("head", "row", "when"),
+    [
+        ("Name,Phone,Time", "Asha,9876500201,4.10 pm", "30 Dec 16:10"),
+        ("Name,Phone,Time", "Asha,9876500201,16.10", "30 Dec 16:10"),
+        ("Name,Phone,Time,Fee", "Asha,9876500201,5 pm,1.5", "30 Dec 17:00"),
+        ("Name,Phone,Time", "Asha,9876500201,31.12 4.10 pm", "31 Dec 16:10"),
+        ("Name,Phone,Date", "Asha,9876500201,05.01.2027 4:30 pm", "05 Jan 16:30"),
+        ("Name,Phone,Date", "Asha,9876500201,31.12 4.30 pm", "31 Dec 16:30"),
+        ("Name,Phone,Date,Time", "Asha,9876500201,2.1,4.10 pm", "02 Jan 16:10"),
+        ("Name,Phone,Date and time", "Asha,9876500201,4.30 31/12", "31 Dec 16:30"),
+        ("Name,Phone,Note", "Asha,9876500201,31/12 at 11.05 am", "31 Dec 11:05"),
+    ],
+)
+def test_a_time_written_with_a_dot_is_not_also_the_day(head: str, row: str, when: str) -> None:
+    """FAILS IF: "4.10 pm" on a list for tomorrow is booked for the fourth of October."""
+    read = lists.read(
+        from_text(f"{head}\n{row}\n"),
+        now=datetime(2026, 12, 29, 9, 0, tzinfo=IST),
+        day=date(2026, 12, 30),
+        person=None,
+    )
+    assert _local(read) == [("Asha", "+919876500201", when)]
+
+
 def test_yesterday_s_booking_is_not_booked_for_next_december() -> None:
     read = lists.read(
         from_text("Name,Phone,Date,Time\nAsha,9876500201,31/12,4:30 pm\n"),
