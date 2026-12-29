@@ -20,7 +20,7 @@ and Call again follows the call that broke. It was no try of the campaign's, so 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Final, Literal
 from uuid import UUID
 
@@ -96,12 +96,29 @@ _WAITING_SPOKEN_SQL: Final = text(
     "WHERE k.id = :call AND cc.tenant_id = k.tenant_id AND cc.status IN ('pending', 'failed') "
     f"AND {_SETTLES_THEIR_TRY}"
 )
+_SINCE_THEIR_TRY: Final = (
+    "FROM calls was JOIN calls k ON k.tenant_id = was.tenant_id "
+    "WHERE (k.to_e164 = cc.phone_e164 OR k.from_e164 = cc.phone_e164 OR k.caller_id_hidden) "
+    f"AND {_SETTLES_THEIR_TRY}"
+)
 _SPOKEN_SINCE_SQL: Final = text(
     "UPDATE campaign_contacts cc SET status = 'connected', next_attempt_at = NULL, "
-    "updated_at = now() WHERE cc.id = :contact AND cc.status = 'dialing' AND EXISTS ("
-    "SELECT 1 FROM calls was JOIN calls k ON k.tenant_id = was.tenant_id "
-    "WHERE (k.to_e164 = cc.phone_e164 OR k.from_e164 = cc.phone_e164 OR k.caller_id_hidden) "
-    f"AND {_SETTLES_THEIR_TRY})"
+    "updated_at = now() WHERE cc.id = :contact AND cc.status = 'dialing' "
+    f"AND EXISTS (SELECT 1 {_SINCE_THEIR_TRY})"
+)
+#: How long a call that is over may take to be written up. Past it, nobody will say that the person
+#: hung up at once, and it stands as a conversation.
+_WRITTEN_UP_WITHIN: Final = timedelta(minutes=30)
+#: NULL: no such call. False: there is one, and what it came to is not written yet.
+_SPOKEN_BEFORE_DIAL_SQL: Final = text(
+    "SELECT (SELECT bool_or(k.outcome_tag IS NOT NULL OR k.played_s IS NOT NULL "
+    f"OR k.updated_at < now() - make_interval(secs => :late)) {_SINCE_THEIR_TRY}) "
+    "FROM campaign_contacts cc WHERE cc.id = :contact AND cc.status = 'dialing'"
+)
+_UNCLAIM_SPOKEN_SQL: Final = text(
+    "UPDATE campaign_contacts SET status = 'connected', attempts = greatest(attempts - 1, 0), "
+    "last_attempt_at = :prior_at, next_attempt_at = NULL, updated_at = now() "
+    "WHERE id = :contact AND status = 'dialing'"
 )
 
 #: The try's time is the call's, so a claim that made a call never reads as one that made none
@@ -244,6 +261,27 @@ async def spoken_since(session: AsyncSession, contact_id: UUID) -> bool:
     return bool(rowcount_of(await session.execute(_SPOKEN_SINCE_SQL, {"contact": contact_id})))
 
 
+async def spoken_before_dial(
+    session: AsyncSession, contact_id: UUID, *, prior_at: datetime | None
+) -> Literal["spoken", "being_written"] | None:
+    """Asked of a contact claimed for its next try and not dialled yet, whose last call is still
+    the try before (`prior_at` its time): somebody has spoken with them since, so the claim is
+    undone and they are reached; or a call with them is over and not written up yet, so wait.
+
+    `settle_spoken` runs at the end of a call's write-up, minutes after it when a step of that is
+    tried again, and finds nobody waiting once this claim is made."""
+    written = await session.scalar(
+        _SPOKEN_BEFORE_DIAL_SQL,
+        {"contact": contact_id, "late": _WRITTEN_UP_WITHIN.total_seconds()},
+    )
+    if written is None:
+        return None
+    if not written:
+        return "being_written"
+    await session.execute(_UNCLAIM_SPOKEN_SQL, {"contact": contact_id, "prior_at": prior_at})
+    return "spoken"
+
+
 async def claim_for_call(session: AsyncSession, *, cut: UUID, call_id: UUID) -> UUID | None:
     """Call again's call `call_id` is being placed: its person is on it from here, and it is their
     campaign's. None when `cut` is not a call a person waits on."""
@@ -274,5 +312,6 @@ __all__ = [
     "put_back",
     "settle_answered",
     "settle_spoken",
+    "spoken_before_dial",
     "spoken_since",
 ]

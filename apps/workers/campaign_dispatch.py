@@ -302,6 +302,9 @@ _STILL_WAITING = "status = 'pending'"
 #: A claimed contact the owner switched off before its dial. Refunded like any refusal
 #: about us; switched off, it is not claimed again until it is put back.
 CONTACT_LEFT_OUT_RULE: Final = "contact_left_out"
+#: They are off a call with the account that is not written up yet: whether it was a conversation,
+#: which ends their tries, is known within the wait.
+JUST_SPOKEN_RULE: Final = "just_spoken"
 _STILL_INCLUDED_SQL = text("SELECT included FROM campaign_contacts WHERE id = :id")
 
 
@@ -1502,6 +1505,20 @@ async def _dispatch_for_campaign(
                     blocked += 1
                     passed_over += 1
                     continue
+
+            # After the gate, which refuses somebody whose call with us is still on: one it lets
+            # through has none, so a call they were just on is over by this read.
+            spoken = (
+                await cut_short.spoken_before_dial(session, contact_id, prior_at=prior.attempt_at)
+                if prior.call_id is not None
+                else None
+            )
+            if spoken is not None:
+                if spoken == "being_written":
+                    await _refuse_contact(session, contact_id, rule=JUST_SPOKEN_RULE, prior=prior)
+                blocked += 1
+                passed_over += 1
+                continue
 
             try:
                 # THE LINK IS WRITTEN BEFORE THE PHONE CAN RING, in `dispatch_call`'s
