@@ -328,9 +328,11 @@ def _joined(grids: list[list[list[str]]]) -> PeopleTable:
 
 
 async def _sheet_people(spreadsheet_id: str, token: str) -> tuple[PeopleTable, str | None]:
-    """The people on a spreadsheet's tabs, and what of it was not read."""
+    """The people on the tabs its owner sees, and what of them was not read. A hidden tab is left
+    out, as a hidden sheet of an Excel file is (`document_text.workbook_grids`)."""
     tabs = gsheets.tabs_of(
-        await ask_sheets(gsheets.read_tabs(spreadsheet_id=spreadsheet_id, token=token))
+        await ask_sheets(gsheets.read_tabs(spreadsheet_id=spreadsheet_id, token=token)),
+        shown_only=True,
     )
     if not tabs:
         return PeopleTable(), None

@@ -304,6 +304,36 @@ async def test_a_google_sheet_is_asked_for_past_its_title_and_says_which_tabs_we
     assert note is not None and "20 tabs of 23" in note
 
 
+async def test_a_hidden_tab_is_left_out_as_a_hidden_sheet_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    async def answers(request: Any) -> Any:
+        asked.append(request.url)
+        if len(asked) == 1:
+            return {
+                "sheets": [
+                    {"properties": {"title": "Shown"}},
+                    {"properties": {"title": "Put away", "hidden": True}},
+                ]
+            }
+        return {"valueRanges": [{"values": [["Name", "Mobile"], ["Ravi", "9900000001"]]}]}
+
+    monkeypatch.setattr(list_routes, "ask_sheets", answers)
+    table, _ = await list_routes._sheet_people("a" * 20, "token")
+    assert "hidden" in asked[0] and "Shown" in asked[1] and "Put" not in asked[1]
+
+    book = openpyxl.load_workbook(
+        io.BytesIO(_workbook(table_rows := [["Name", "Mobile"], ["Ravi", 9900000001]], table_rows))
+    )
+    book.worksheets[1].sheet_state = "hidden"
+    out = io.BytesIO()
+    book.save(out)
+    read, _, _ = contact_lists.read_people(out.getvalue(), "xlsx")
+    assert (read.columns, len(read.rows)) == (table.columns, len(table.rows))
+
+
 async def test_word_text_and_a_misnamed_workbook_are_read(
     api: AsyncClient, bucket: dict[str, bytes]
 ) -> None:

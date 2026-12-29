@@ -157,18 +157,24 @@ def new_spreadsheet(*, title: str, worksheet: str, token: str) -> PreparedReques
 def read_tabs(*, spreadsheet_id: str, token: str) -> PreparedRequest:
     return PreparedRequest(
         method="GET",
-        url=f"{SHEETS_BASE}/{quote(spreadsheet_id, safe='')}?fields=sheets.properties.title",
+        url=(
+            f"{SHEETS_BASE}/{quote(spreadsheet_id, safe='')}?fields=sheets.properties(title,hidden)"
+        ),
         headers={"Authorization": f"Bearer {token}"},
     )
 
 
-def tabs_of(body: object) -> list[str]:
-    """The tab names of a `read_tabs` answer, in the order the file shows them."""
+def tabs_of(body: object, *, shown_only: bool = False) -> list[str]:
+    """The tab names of a `read_tabs` answer, in the order the file shows them. `shown_only`: not
+    the ones its owner hid (`SheetProperties.hidden`, the Sheets v4 discovery document, read 29 Dec
+    2026)."""
     held = body.get("sheets") if isinstance(body, dict) else None
     names: list[str] = []
     for sheet in held if isinstance(held, list) else []:
         properties = sheet.get("properties") if isinstance(sheet, dict) else None
-        title = properties.get("title") if isinstance(properties, dict) else None
+        if not isinstance(properties, dict) or (shown_only and properties.get("hidden") is True):
+            continue
+        title = properties.get("title")
         if isinstance(title, str) and title:
             names.append(title)
     return names
