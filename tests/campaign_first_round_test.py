@@ -141,6 +141,35 @@ async def test_the_owner_is_told_once_when_the_last_first_call_has_ended() -> No
     assert len(await _promises(tenant_id, "notify_campaign_finished")) == 1
 
 
+async def test_somebody_held_as_called_lately_does_not_hold_the_news_for_a_week() -> None:
+    tenant_id, campaign_id = await _started()
+    await dispatch_campaign_tick({})
+    await _set(tenant_id, campaign_id, PHONES[0], "status = 'connected'")
+    await _set(
+        tenant_id,
+        campaign_id,
+        PHONES[1],
+        "status = 'pending', next_attempt_at = now() + interval '1 hour'",
+    )
+    await _set(
+        tenant_id,
+        campaign_id,
+        PHONES[2],
+        "status = 'pending', attempts = 0, waiting_rule = 'recently_called', "
+        "next_attempt_at = now() + interval '6 days'",
+    )
+    await dispatch_campaign_tick({})
+    (told,) = await _rounds(tenant_id)
+    assert told["over"] is False
+    async with tenant_session(tenant_id) as session:
+        read = await worker._read(session, campaign_id)
+    assert read is not None and (read.round.again, read.round.held) == (1, 1)
+    assert campaign_round.lines(read.name, read.round)[1:] == [
+        "1 person did not answer. We are calling them again, up to 3 calls each.",
+        "1 person was called lately, so we call them later.",
+    ]
+
+
 async def test_a_campaign_that_ends_with_its_first_round_is_told_once_by_email(
     mail: _Mail, monkeypatch: pytest.MonkeyPatch
 ) -> None:

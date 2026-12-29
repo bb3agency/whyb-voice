@@ -47,7 +47,10 @@ async def _read(session: AsyncSession, campaign_id: UUID) -> _Read | None:
             text(
                 "SELECT c.name, c.retry_policy, (SELECT count(*) FROM campaign_contacts cc "
                 "WHERE cc.campaign_id = c.id AND cc.included AND cc.attempts > 0 "
-                "AND cc.status IN ('pending', 'dialing')) FROM campaigns c WHERE c.id = :cid"
+                "AND cc.status IN ('pending', 'dialing')), "
+                "(SELECT count(*) FROM campaign_contacts cc WHERE cc.campaign_id = c.id "
+                f"AND cc.attempts = 0 AND {campaign_round.HELD_SQL}) "
+                "FROM campaigns c WHERE c.id = :cid"
             ),
             {"cid": campaign_id},
         )
@@ -56,7 +59,8 @@ async def _read(session: AsyncSession, campaign_id: UUID) -> _Read | None:
         return None
     result = await results.summary(session, campaign_id=campaign_id, include_spend=False)
     tries = int(retry_policy_view(row[1])["max_attempts"])
-    return _Read(str(row[0]), campaign_round.figures(result, again=int(row[2]), tries=tries))
+    said = campaign_round.figures(result, again=int(row[2]), tries=tries, held=int(row[3]))
+    return _Read(str(row[0]), said)
 
 
 async def notify_campaign_first_round(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
