@@ -430,6 +430,14 @@ def _fit(line: str, room: int) -> list[str]:
     return [p for p in out if p]
 
 
+async def hold_name(session: AsyncSession, *, tenant_id: UUID, name: str) -> None:
+    """No other version of this source is written until this transaction ends."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"kb:submit:{tenant_id}:{name}"},
+    )
+
+
 async def insert_source_version(
     session: AsyncSession,
     *,
@@ -480,10 +488,7 @@ async def insert_source_version(
     # Same primitive and key shape as `ops/secret_service.install` (BACKEND-PATTERNS §5).
     # Deliberately distinct from `publish_lock_key`: submitting a draft and publishing a
     # live version share no state and must not block each other.
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": f"kb:submit:{tenant_id}:{name}"},
-    )
+    await hold_name(session, tenant_id=tenant_id, name=name)
     current = (
         await session.execute(
             text(

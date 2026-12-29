@@ -230,6 +230,16 @@ async def _correction_name(session: AsyncSession, corrected: str) -> str:
     return name
 
 
+async def _assert_newest(session: AsyncSession, source_id: UUID) -> None:
+    """A card replaces the note it showed. Saved again since, the note holds words nobody
+    agreed to lose."""
+    if (await store.read_note(session, source_id)).id != source_id:
+        raise WriteRefusedError(
+            "that note was changed since this was proposed; read it again and propose anew",
+            plain="That note was changed since this was shown. Ask again to see it as it is.",
+        )
+
+
 async def _note_plan_args(
     session: AsyncSession, actor: ToolActor, parsed: _NoteArgs
 ) -> tuple[str, str, str, str | None]:
@@ -266,6 +276,13 @@ async def _note_plan_args(
 
 async def _plan_note(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
     parsed = parse_args(_NoteArgs, args)
+    kind, source_id, _upload, _existing = await _source_of(session, parsed.item)
+    if kind == "note" and parsed.name is None:
+        newest = (await store.read_note(session, source_id)).id
+        parsed = parsed.model_copy(update={"item": store.item_ref("note", newest)})
+    elif kind == "note":
+        # Planned again to be approved: about the note as it was shown.
+        await _assert_newest(session, source_id)
     name, body, title, current = await _note_plan_args(session, actor, parsed)
     live = goes_live_without_review(realm=actor_realm(actor), impersonating=actor.impersonating)
     return Plan(
@@ -288,7 +305,11 @@ async def _execute_note(
 ) -> Executed:
     """`kb.service.submit_source`: a new version of the name."""
     parsed = parse_args(_NoteArgs, args)
-    kind, _source_id, _upload, existing = await _source_of(session, parsed.item)
+    kind, source_id, _upload, existing = await _source_of(session, parsed.item)
+    if kind == "note":
+        # Held as `submit_source` holds it, so no version comes between the question and ours.
+        await kb_service.hold_name(session, tenant_id=actor.tenant_id, name=existing)
+        await _assert_newest(session, source_id)
     if kind != "note":
         # Named now: another correction may have been saved since this card was drawn.
         name = await _correction_name(session, existing)
