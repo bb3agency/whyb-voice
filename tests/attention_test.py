@@ -19,14 +19,17 @@ import inspect
 import json
 import re
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from apps.api.compliance import rights_desk
 from apps.api.compliance import service as gate
 from apps.api.compliance.service import PERSON_CONTACT_PACING_RULE
 from apps.api.crm.attention import BLOCK_REMEDIES, _webhook_failure_detail, attention_queue
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.ingest.service import WINDOW_REFUSALS
+from apps.api.notifications import service as notifications
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
@@ -327,6 +330,61 @@ async def test_the_page_is_the_newest_rows_even_when_one_source_fills_it() -> No
     assert kinds == {"lead_blocked"}, "a 3-day-old rejection is not one of the 28 newest"
     assert len(queue["items"]) == 28
     assert queue["counts"] == {"lead_blocked": 30, "kb_rejected": 1}
+
+
+async def test_a_line_that_still_does_not_answer_is_never_pushed_off_the_page() -> None:
+    """It is counted either way, and choosing its count on the screen showed an empty list."""
+    tenant_id, agent_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE agents SET status = 'live', inbound_silence_reason = 'credits', "
+                "inbound_silenced_at = now() - interval '3 days' WHERE id = :a"
+            ),
+            {"a": agent_id},
+        )
+    await _blocked_leads_bulk(tenant_id, agent_id, 12)
+
+    async with tenant_session(tenant_id) as session:
+        queue = await attention_queue(session, limit=10)
+
+    assert queue["counts"]["inbound_stopped"] == 1
+    kinds = [item["kind"] for item in queue["items"]]
+    assert kinds == ["lead_blocked"] * 9 + ["inbound_stopped"], "newest first on the page itself"
+
+
+async def test_a_data_request_that_was_looked_at_is_no_longer_new() -> None:
+    """Its deadline is still to come, and the bell counted it by that."""
+    tenant_id, _agent = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        user_id = uuid7()
+        await session.execute(
+            text(
+                "INSERT INTO users (id, email, created_at, updated_at) "
+                "VALUES (:u, :e, now(), now())"
+            ),
+            {"u": user_id, "e": f"{user_id}@example.com"},
+        )
+        await rights_desk.log_request(
+            session,
+            tenant_id=tenant_id,
+            kind="access",
+            channel="email",
+            phone_e164="+919000000000",
+            received_at=datetime.now(UTC) - timedelta(days=80),
+            created_by=None,
+        )
+
+    async def unread() -> int:
+        async with tenant_session(tenant_id) as session:
+            feed = await notifications.feed(session, tenant_id=tenant_id, user_id=user_id, limit=30)
+        assert [i.kind for i in feed.items] == ["rights_request_due"]
+        return feed.unread
+
+    assert await unread() == 1
+    async with tenant_session(tenant_id) as session:
+        await notifications.mark_seen(session, tenant_id=tenant_id, user_id=user_id, through=None)
+    assert await unread() == 0
 
 
 async def test_a_healthy_campaign_neither_counts_nor_takes_a_slot_on_the_page() -> None:

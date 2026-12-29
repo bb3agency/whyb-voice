@@ -1611,7 +1611,8 @@ def rights_request_title(kind: str, due_at: datetime) -> str:
 
 
 _RIGHTS_DUE_SQL = (
-    "SELECT id, kind, due_at, count(*) OVER () AS matching FROM data_rights_requests "
+    "SELECT id, kind, due_at, greatest(created_at, due_at - make_interval(days => :days)), "
+    "count(*) OVER () AS matching FROM data_rights_requests "
     "WHERE status = 'open' AND due_at <= now() + make_interval(days => :days) "
     "ORDER BY due_at, id LIMIT :limit"
 )
@@ -1621,7 +1622,9 @@ async def rights_requests_due(
     session: AsyncSession, *, limit: int = DEFAULT_LIMIT
 ) -> AttentionSource:
     """Open customer data requests within `RIGHTS_REMINDER_DAYS` of their 90-day deadline,
-    or past it (a LIVE state, like `forwarded_line_quiet`): answering one clears it."""
+    or past it (a LIVE state, like `forwarded_line_quiet`): answering one clears it. Dated by when
+    it came onto this list, not by its deadline: a date still to come is newer than every mark
+    a person can make, so the bell counted it as unread however often they looked."""
     rows = (
         await session.execute(text(_RIGHTS_DUE_SQL), {"days": RIGHTS_REMINDER_DAYS, "limit": limit})
     ).all()
@@ -1634,7 +1637,7 @@ async def rights_requests_due(
                 title=rights_request_title(str(row[1]), row[2]),
                 detail=RIGHTS_REQUEST_DUE_DETAIL,
                 rule=None,
-                occurred_at=row[2],
+                occurred_at=row[3],
                 href="/data-rights",
             )
             for row in rows
@@ -1800,6 +1803,25 @@ async def papers_refused(session: AsyncSession) -> AttentionSource:
     return AttentionSource(kind="papers_refused", items=[item], total=1)
 
 
+#: Kinds that say how something stands now, dated by when it began. They keep their place on the
+#: page whatever came after: a line that stopped answering on Monday is still not answering on
+#: Thursday, behind fifty calls that need a look.
+STANDING_KINDS: Final[frozenset[AttentionKind]] = frozenset(
+    {
+        "inbound_stopped",
+        "credit_low",
+        "action_broken",
+        "whatsapp_stopped",
+        "forwarded_line_quiet",
+        "papers_refused",
+        "rights_request_due",
+        "caller_memory_paused",
+        "save_number_stopped",
+        "save_number_charged",
+    }
+)
+
+
 async def attention_queue(
     session: AsyncSession, *, limit: int = DEFAULT_LIMIT, sends_papers: bool = False
 ) -> dict[str, Any]:
@@ -1851,7 +1873,8 @@ async def attention_queue(
     **Each source is fetched to the MERGED limit**, not to a smaller per-source one: the
     newest `limit` rows of a merge can all come from a single source, so a source capped
     lower would make "the N most recent" false while the sentence on the screen kept
-    claiming it.
+    claiming it. `STANDING_KINDS` come first when there are more rows than places: they were
+    counted and then left off, so choosing one on the screen showed an empty list.
     """
     sources = [
         await blocked_leads(session, limit=limit),
@@ -1875,11 +1898,13 @@ async def attention_queue(
     # `sends_papers`: only an owner may (`org:manage`), so nobody else is given it to do.
     if sends_papers:
         sources.append(await papers_refused(session))
-    items = sorted(
+    newest = sorted(
         (item for source in sources for item in source.items),
         key=lambda item: item.occurred_at,
         reverse=True,
-    )[:limit]
+    )
+    page = sorted(newest, key=lambda item: item.kind not in STANDING_KINDS)[:limit]
+    items = sorted(page, key=lambda item: item.occurred_at, reverse=True)
     # Kinds with nothing in them stay OUT of the map rather than answering 0 — the
     # documented contract (`AttentionOut.counts`) that the screen reads as "absent means
     # zero" when it decides which chips to draw.

@@ -1899,8 +1899,7 @@ class AttentionOut(Strict):
     # kind → count, for the summary chips. Only the kinds present appear: absent means
     # genuinely zero, which is what lets the screen skip a chip rather than draw "0".
     counts: dict[str, int]
-    # The newest `limit` across all four sources. Truly the newest: each source is
-    # fetched to the merged limit, so nothing older is shown above something newer.
+    # What still stands (`attention.STANDING_KINDS`), then the newest of the rest, up to `limit`.
     items: list[AttentionItemOut]
 
 
