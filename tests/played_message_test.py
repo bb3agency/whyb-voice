@@ -437,6 +437,49 @@ async def test_a_message_taken_away_after_the_batch_was_claimed_rings_nobody(
     assert tuple(contact) == ("pending", 0, "message_missing")
 
 
+async def test_what_replaces_the_message_while_a_batch_is_dialled_is_checked_before_it_is_said(
+    engine: _Remembers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant, campaign = await _running("9876690013", "9876690014")
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            text("UPDATE campaigns SET classification = 'service' WHERE id = :c"), {"c": campaign}
+        )
+    message = await _message(tenant, campaign)
+    ring = campaign_dispatch.dispatch_call
+
+    async def then_an_offer_is_ready(*args: Any, **kwargs: Any) -> Any:
+        handle = await ring(*args, **kwargs)
+        await _message(tenant, campaign, body="Flat 50% discount this week. Buy now.")
+        return handle
+
+    monkeypatch.setattr(campaign_dispatch, "dispatch_call", then_an_offer_is_ready)
+    result = await _tick(tenant, campaign)
+    assert (result["dialled"], result["blocked"]) == (1, 1)
+    assert [played.message_id for played in engine.played] == [message]
+    waiting = await _all(
+        tenant, "SELECT attempts, waiting_rule FROM campaign_contacts WHERE status = 'pending'"
+    )
+    assert [tuple(row) for row in waiting] == [(0, "message_promotional")]
+
+
+async def test_a_message_as_good_as_the_last_one_plays_from_the_next_dial(
+    engine: _Remembers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant, campaign = await _running("9876690015", "9876690016")
+    made = [await _message(tenant, campaign)]
+    ring = campaign_dispatch.dispatch_call
+
+    async def then_another_is_ready(*args: Any, **kwargs: Any) -> Any:
+        handle = await ring(*args, **kwargs)
+        made.append(await _message(tenant, campaign))
+        return handle
+
+    monkeypatch.setattr(campaign_dispatch, "dispatch_call", then_another_is_ready)
+    assert (await _tick(tenant, campaign))["dialled"] == 2
+    assert [played.message_id for played in engine.played] == made[:2]
+
+
 async def _says_it_is_ai(account: Account) -> None:
     async with tenant_session(account.tenant_id) as session:
         await session.execute(text("UPDATE organizations SET notice_ai_enabled = true"))

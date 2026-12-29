@@ -1284,6 +1284,9 @@ async def _dispatch_for_campaign(
             )
         ).one()
         reason = campaign_call_reason(purpose, goal)
+        # What `dispatch_blockers` passed above: the message this campaign plays, or that its agent
+        # talks. The dials below ask again only of something else.
+        passed = await played_message.to_play(session, campaign_id)
 
         # The voice platform's hold-off on the engine this campaign dials through (the tick
         # asks once whether every engine is held). Every contact claimed into it would be
@@ -1515,6 +1518,23 @@ async def _dispatch_for_campaign(
                     )
                     blocked += 1
                     continue
+                if (plays, message) != passed:
+                    # Switched, or a new message made, since the batch was claimed: nobody hears
+                    # it before it has passed the gate the last one did.
+                    standing = await dispatch_blockers(
+                        session, tenant_id=tenant_id, campaign_id=campaign_id
+                    )
+                    if standing:
+                        await _refuse_contact(
+                            session,
+                            contact_id,
+                            rule=standing[0].rule,
+                            reason=standing[0].reason,
+                            prior=prior,
+                        )
+                        blocked += 1
+                        continue
+                    passed = (plays, message)
                 variant = None if plays else opening_variant(contact_id, opening_b)
                 await dispatch_call(
                     session,

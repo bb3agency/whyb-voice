@@ -613,7 +613,8 @@ async def _close_played(
             "played_message_not_heard",
             detail="somebody picked up a call that plays a message and the phone company ended it "
             "before the message was over: they heard nothing, or only part. Check that "
-            "voice-runtime answers and that the phone company can fetch the sound from our storage.",
+            "voice-runtime answers and that the phone company can fetch the sound from our "
+            "storage.",
             episode="played_message_not_heard",
             tenant_id=str(row.tenant_id),
             call_id=str(row.id),
