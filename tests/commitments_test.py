@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.billing import commitments
+from apps.api.billing import commitments, payments
 from apps.api.billing.client_price import client_price_at
 from apps.api.billing.client_price_routes import end_price_confirmation, set_price_confirmation
 from apps.api.billing.commitment_routes import end_confirmation, offer_confirmation
@@ -399,6 +399,36 @@ async def test_only_credit_paid_for_in_the_month_counts() -> None:
     await _paid(tenant_id, "4000", datetime(2026, 12, 5, tzinfo=UTC), reason="grant")
     async with tenant_session(tenant_id) as session:
         assert await commitments.added_in(session, tenant_id=tenant_id, month=month) == 1020
+
+
+async def test_money_given_back_does_not_count_as_added() -> None:
+    tenant_id, _owner = await _prepaid()
+    today = datetime.now(IST).date()
+    month = month_holding(today, today)
+    returned, kept = f"pay_{uuid.uuid4().hex[:14]}", f"pay_{uuid.uuid4().hex[:14]}"
+    async with tenant_session(tenant_id) as session:
+        for payment_id, amount in ((returned, "150000"), (kept, "5000")):
+            await payments.credit_captured_payment(
+                session,
+                payment=payments.CapturedPayment(
+                    payment_id=payment_id,
+                    tenant_id=tenant_id,
+                    amount_inr=Decimal(amount),
+                    currency="INR",
+                ),
+            )
+        assert await commitments.added_in(session, tenant_id=tenant_id, month=month) == 155000
+        await payments.credit_refund(
+            session,
+            refund=payments.RefundEvent(
+                refund_id=f"rfnd_{uuid.uuid4().hex[:14]}",
+                payment_id=returned,
+                tenant_id=tenant_id,
+                amount_inr=Decimal("149000"),
+                currency="INR",
+            ),
+        )
+        assert await commitments.added_in(session, tenant_id=tenant_id, month=month) == 6000
 
 
 async def _alarms(monkeypatch: pytest.MonkeyPatch, tenant_id: UUID) -> list[str]:

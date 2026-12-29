@@ -43,6 +43,7 @@ from apps.api.billing.rates import (
     VoiceTier,
     voice_tier_label,
 )
+from apps.api.billing.service import PAYMENT_REF_SQL, payments_left_inr
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -475,13 +476,15 @@ def month_holding(accepted_on: date, day: date) -> Month:
 
 
 async def added_in(session: AsyncSession, *, tenant_id: UUID, month: Month) -> Decimal:
-    """Credit the client paid for in that month. A gift is not theirs, so it does not count."""
-    total = await session.scalar(
+    """Credit the client paid for in that month and we still hold. A gift is not theirs, and money
+    given back to them, disputed or typed in by mistake was not added (`payments_left_inr`)."""
+    rows = await session.execute(
         text(
-            "SELECT COALESCE(SUM(delta), 0) FROM credit_ledger WHERE tenant_id = :tid "
+            f"SELECT {PAYMENT_REF_SQL}, SUM(delta) FROM credit_ledger WHERE tenant_id = :tid "
             "AND reason = ANY(CAST(:paid AS text[])) AND delta > 0 "
             "AND occurred_at >= CAST(:first AS date)::timestamp AT TIME ZONE 'Asia/Kolkata' "
-            "AND occurred_at < (CAST(:last AS date) + 1)::timestamp AT TIME ZONE 'Asia/Kolkata'"
+            "AND occurred_at < (CAST(:last AS date) + 1)::timestamp AT TIME ZONE 'Asia/Kolkata' "
+            "GROUP BY 1"
         ),
         {
             "tid": tenant_id,
@@ -490,7 +493,18 @@ async def added_in(session: AsyncSession, *, tenant_id: UUID, month: Month) -> D
             "last": month.last,
         },
     )
-    return Decimal(str(total))
+    landed = {row[0]: Decimal(str(row[1])) for row in rows}
+    left = await payments_left_inr(
+        session, tenant_id=tenant_id, payment_refs=[ref for ref in landed if ref is not None]
+    )
+    # A payment corrected upwards in a later month holds more than landed in this one.
+    return sum(
+        (
+            amount if ref is None else min(amount, max(left[ref], Decimal(0)))
+            for ref, amount in landed.items()
+        ),
+        Decimal(0),
+    )
 
 
 __all__ = [
