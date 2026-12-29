@@ -212,6 +212,19 @@ FROM due WHERE d.id = due.id
 """
 
 
+async def still_paused(session: AsyncSession, *, endpoint_id: UUID) -> bool:
+    """Whether what would be sent there is to be held, asked in the transaction that holds it.
+    `resume_endpoint` waits for that transaction, so what it holds is let go with the rest."""
+    return (
+        await session.scalar(
+            text(
+                "SELECT 1 FROM outbound_webhooks WHERE id = :id AND paused_at IS NOT NULL FOR SHARE"
+            ),
+            {"id": endpoint_id},
+        )
+    ) is not None
+
+
 @dataclass(frozen=True, slots=True)
 class Resumed:
     resumed: bool
@@ -275,4 +288,5 @@ __all__ = [
     "pause_made_by",
     "pause_tripped",
     "resume_endpoint",
+    "still_paused",
 ]

@@ -110,13 +110,14 @@ async def push_event(
     event: str,
     data: dict[str, Any],
     delivery_id: UUID | None = None,
-    attempt: int = 1,
+    waited: bool = False,
     client: httpx.AsyncClient | None = None,
 ) -> service.DeliveryResult:
     """One event → one Lead.Capture. Raises nothing; the caller owns the ladder.
 
     Lead.Capture is an upsert matched on the phone, so a retried attempt updates the lead
     the first one wrote; no read-back probe is needed the way a sheet append needs one.
+    `waited` is every delivery but the first run of a new one: something newer may be there.
     """
     mapping = endpoint.get("mapping") or {}
     host = lsq.host_of(mapping.get("api_host"))
@@ -144,7 +145,7 @@ async def push_event(
             channel=lsq.CHANNEL,
             transient=False,
         )
-    if attempt > 1 and delivery_id is not None:
+    if waited and delivery_id is not None:
         written = await _written_since(
             tenant_id=tenant_id,
             endpoint=endpoint,

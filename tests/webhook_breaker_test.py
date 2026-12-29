@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -20,7 +21,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.integrations import breaker, events, service
 from apps.api.integrations.routes import list_deliveries
 from apps.api.reliability.service import enqueue_outbox
-from apps.workers import webhooks_breaker
+from apps.workers import outbound_webhooks, webhooks_breaker
 from apps.workers.outbound_webhooks import deliver_outbound_webhook
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
@@ -242,6 +243,79 @@ async def test_a_paused_endpoint_holds_and_resume_replays_oldest_first(
             ).all()
         ]
     assert order[0] == streak and order[-1] == held
+
+
+async def _status(delivery_id: uuid.UUID) -> tuple[str, bool, str | None]:
+    async with untenanted_session() as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT status, next_attempt_at <= now(), reason FROM webhook_deliveries "
+                    "WHERE id = :id"
+                ),
+                {"id": delivery_id},
+            )
+        ).one()
+    return str(row[0]), bool(row[1]), row[2]
+
+
+async def test_resume_pressed_as_a_delivery_is_put_aside_does_not_leave_it_behind(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The worker had read "paused"; Resume then let go everything held. This one came after."""
+    tenant_id, _, _ = await _make_tenant()
+    endpoint_id = await _endpoint(tenant_id)
+    await _delivery(tenant_id, endpoint_id, status="failed", hours_ago=80)
+    await _delivery(tenant_id, endpoint_id, status="failed", hours_ago=20, last_hours_ago=1)
+    await _pause(tenant_id)
+    asked = breaker.still_paused
+
+    async def _resumed_first(session: Any, *, endpoint_id: uuid.UUID) -> bool:
+        async with tenant_session(tenant_id) as other:
+            await breaker.resume_endpoint(other, endpoint_id=endpoint_id)
+        return await asked(session, endpoint_id=endpoint_id)
+
+    monkeypatch.setattr(outbound_webhooks, "still_paused", _resumed_first)
+    late = uuid7()
+    payload = {
+        "tenant_id": str(tenant_id),
+        "endpoint_id": str(endpoint_id),
+        "event": "lead.created",
+        "data": {"lead_id": str(uuid7())},
+        "delivery_id": str(late),
+    }
+    await deliver_outbound_webhook({"job_try": 1}, payload)
+    assert await _status(late) == ("retrying", True, None)
+
+
+async def test_resume_waits_for_a_delivery_being_put_aside_and_lets_it_go_too() -> None:
+    tenant_id, _, _ = await _make_tenant()
+    endpoint_id = await _endpoint(tenant_id)
+    await _delivery(tenant_id, endpoint_id, status="failed", hours_ago=80)
+    await _delivery(tenant_id, endpoint_id, status="failed", hours_ago=20, last_hours_ago=1)
+    await _pause(tenant_id)
+    held = uuid7()
+
+    async def _resume() -> breaker.Resumed:
+        async with tenant_session(tenant_id) as session:
+            return await breaker.resume_endpoint(session, endpoint_id=endpoint_id)
+
+    async with tenant_session(tenant_id) as session:
+        assert await breaker.still_paused(session, endpoint_id=endpoint_id)
+        pressed = asyncio.create_task(_resume())
+        await asyncio.sleep(0.3)
+        assert not pressed.done()
+        await service.record_delivery(
+            session,
+            delivery_id=held,
+            endpoint_id=endpoint_id,
+            event="lead.created",
+            status=breaker.HELD,
+            attempts=0,
+            status_code=None,
+        )
+    assert (await pressed).replayed == 3
+    assert (await _status(held))[0] == "retrying"
 
 
 async def test_resume_refuses_a_deactivated_endpoint() -> None:

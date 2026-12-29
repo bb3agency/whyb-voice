@@ -832,6 +832,21 @@ async def test_a_leadsquared_outage_is_waited_out_and_a_late_retry_takes_nothing
     await send(uuid.uuid4(), status="won")
     assert await send(only_old, 2, status="new") == f"skipped {lsq.NEWER_SENT_REASON}"
 
+    # Held while the destination was paused: it was never sent, so this is still its first try.
+    was_held = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        await integrations_service.record_delivery(
+            session,
+            delivery_id=was_held,
+            endpoint_id=endpoint_id,
+            event="lead.updated",
+            status="held",
+            attempts=0,
+            status_code=None,
+        )
+    await send(uuid.uuid4(), status="won")
+    assert await send(was_held, 1, status="new") == f"skipped {lsq.NEWER_SENT_REASON}"
+
 
 async def test_no_keys_or_an_unlisted_host_sends_nothing() -> None:
     tenant_id, endpoint, lead_id = await _lsq_context()
