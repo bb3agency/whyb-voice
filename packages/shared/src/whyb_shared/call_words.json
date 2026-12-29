@@ -3,6 +3,7 @@
   "review": "needs_native_review",
   "missing": {
     "mailbox.announcements": "The recordings Indian phone companies play, in Telugu, Hindi, Tamil, Kannada, Malayalam and Marathi: 'switched off', 'not reachable', 'busy on another call', 'does not exist', 'leave a message after the beep'. Only one has been heard on a call of ours, in English; the Hindi ones here were written from how such recordings are worded and not from a call, so correct them from the first one heard. Where a language has none, the agent's model alone tells them from a person.",
+    "opening_notices.ASKS_WHAT_WE_ARE": "In every call language but Telugu, Hindi and English: the words a caller uses to ask whether they are talking to a robot, a machine or a real person, and 'recording'. Words heard here go to the agent itself, which must answer them truthfully. Until a language has them, such a question is heard only by the word AI or by how it is asked.",
     "opening_notices.AI_DENIALS": "An agent DENYING that it is an AI, in Telugu letters: 'I am not an AI', 'I am a human', 'I am a real person'. English and Hindi are heard today, so a Telugu practice run in which the agent uses the word AI to deny being one still passes the 'are you an AI?' test.",
     "turn_checks.question_words": "Telugu question words with an ending joined on, as callers say them (the Telugu for 'how much for', 'to where', 'from when', 'by when'). Only whole bare question words are heard as a question today, so such a question without a '?' is missed (5 Nov 2026, L5-05). Add each form to this list.",
     "detection.dont_know": "'I don't know', 'I can't say', 'no idea' in Telugu letters. Only the romanised forms are listed (Hindi has both), so an agent turn written in Telugu letters saying it does not know is not seen.",
@@ -1009,6 +1010,7 @@
     },
     "opening_notices.AI_WORDS": "ఏఐ|ఏ\\s?ఐ|కృత్రిమ|एआई|ए\\.?\\s?आई|कृत्रिम|आर्टिफिशियल\\s+इंटेलिजेंस",
     "opening_notices.AI_DENIALS": "(?:एआई|ए\\s?आई|\\bAI|रोबोट|मशीन|कंप्यूटर)\\s+(?:असिस्टेंट\\s+|बॉट\\s+)?(?:नहीं|नही)\\s*(?:हूँ|हैं|है|बोल)|(?:मैं|हम)\\s+(?:तो\\s+)?(?:एक\\s+)?(?:असली\\s+|सच\\s+में\\s+)?(?:इंसान|आदमी|व्यक्ति)\\s+(?:ही\\s+)?(?:हूँ|हैं)",
+    "opening_notices.ASKS_WHAT_WE_ARE": "రోబో|రోబాట్|మెషీన|మెషిన|మిషన|మనిష|మనుష|కంప్యూటర|రికార్డి|रोबोट|रोबो|मशीन|कंप्यूटर|कम्प्यूटर|इंसान|इन्सान",
     "opening_notices.RECORDING_WORDS": "రికార్డ్|రికార్డు|रिकॉर्ड|रेकॉर्ड",
     "script_lint._NEGATED": "కుదరదు|లేరు|లేదు|చేయలేను|చెయ్యలేను|नहीं|कोई नहीं|\\b\\w+(?:lemu|lenu|ledu)\\b|\\bkudaradu\\b|\\bnahi?n?\\b|\\bmat\\s+k(?:ar|ij)|नहीं\\s+(?:कर|भेज|दे)\\s*(?:सक|पा)",
     "script_lint._CLAUSE_BREAK": "kani|ani|lekapothe|par|lekin|aur|toh",

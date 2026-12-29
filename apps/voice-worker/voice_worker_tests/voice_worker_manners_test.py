@@ -77,7 +77,7 @@ async def test_one_word_over_the_agent_does_not_stop_it(stand: Stand) -> None:
     assert len(call.asked) == 1
 
 
-@pytest.mark.parametrize("said", ["వద్దండి", "ఎంత", "no"])
+@pytest.mark.parametrize("said", ["వద్దండి", "ఎంత", "no", "రోబోనా"])
 async def test_one_word_that_says_no_or_asks_is_answered_when_the_agent_is_done(
     stand: Stand, said: str
 ) -> None:
