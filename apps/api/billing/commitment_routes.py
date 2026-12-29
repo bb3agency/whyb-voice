@@ -323,7 +323,9 @@ async def _client_out(
         if found is None
         else await _commitment_out(session, found, tenant_id=tenant_id, at=at),
         from_inr=get_settings().commitment_from_inr,
-        words=list(commitments.offer_words()) if found is not None else [],
+        words=[]
+        if found is None
+        else list(await commitments.offer_words(session, tenant_id=tenant_id)),
         accept_line=commitments.accept_line(business) if state == "offered" else None,
     )
 

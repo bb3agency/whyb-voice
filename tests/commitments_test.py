@@ -33,6 +33,8 @@ from sqlalchemy.exc import DBAPIError
 from tests.call_handling_test import _operator, _tenant
 from tests.call_line_requests_test import _admin_with_email, _Mailbox
 from tests.conftest import purge_platform_list_rates
+from tests.credit_expiry_test import _accepts_terms
+from tests.spend_attribution_test import _tenant as _never_accepted_terms
 from whyb_shared import commitment_prices
 
 pytestmark = [pytest.mark.rls]
@@ -199,7 +201,9 @@ async def test_what_the_owner_saw_is_kept_word_for_word_and_cannot_be_changed() 
         "Clear: ₹3.75 a minute",
         "Studio: ₹5.25 a minute",
     ]
-    assert shown[3:6] == list(commitments.offer_words())
+    async with tenant_session(tenant_id) as session:
+        words = await commitments.offer_words(session, tenant_id=tenant_id)
+    assert shown[3:6] == list(words)
     assert shown[6].startswith("I accept this commitment for ")
     for statement in (
         "UPDATE commitment_events SET monthly_inr = 1",
@@ -212,6 +216,20 @@ async def test_what_the_owner_saw_is_kept_word_for_word_and_cannot_be_changed() 
         seen = await other.scalar(text("SELECT count(*) FROM commitment_events"))
     assert seen == 0, "no client reads another's agreement"
     assert commitment_id
+
+
+async def test_the_offer_says_how_long_this_clients_own_credit_lasts() -> None:
+    """Credit has no end until the owner accepted the Terms that give it one (D-900)."""
+    tenant_id, _agent = await _never_accepted_terms()
+
+    async def said() -> str:
+        async with tenant_session(tenant_id) as session:
+            return (await commitments.offer_words(session, tenant_id=tenant_id))[0]
+
+    assert await said() == "The credit is yours and does not expire."
+    await _accepts_terms(tenant_id, "19")
+    months = get_settings().credit_pack_expiry_months
+    assert await said() == f"The credit is yours and lasts {months} months."
 
 
 async def test_only_the_owner_answers_and_only_once() -> None:

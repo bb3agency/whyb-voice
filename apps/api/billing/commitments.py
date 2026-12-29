@@ -21,7 +21,7 @@ the last three days of a calendar one. Falling short changes nothing by itself: 
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -33,6 +33,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import commitment_prices
 
+from apps.api.billing.credit_expiry import credit_expiry_months_for
 from apps.api.billing.display import exact_inr
 from apps.api.billing.models import PAID_CREDIT_REASONS
 from apps.api.billing.number_rental import add_months
@@ -213,9 +214,11 @@ async def assert_no_offer_waits(session: AsyncSession, *, tenant_id: UUID, at: d
 # --- the words -----------------------------------------------------------------------------
 
 
-def offer_words() -> tuple[str, ...]:
-    """What the offer says besides its figures. Founder-approved, 29 Dec 2026."""
-    months = get_settings().credit_pack_expiry_months
+async def offer_words(session: AsyncSession, *, tenant_id: UUID) -> tuple[str, ...]:
+    """What the offer says besides its figures. Founder-approved, 29 Dec 2026. How long the credit
+    lasts is this client's own term, as Add credit says it: one that has not accepted the Terms
+    stating an expiry has none."""
+    months = await credit_expiry_months_for(session, tenant_id=tenant_id)
     credit = (
         "The credit is yours and does not expire."
         if months is None
@@ -232,7 +235,9 @@ def accept_line(business: str) -> str:
     return f"I accept this commitment for {business}."
 
 
-def shown_text(found: Commitment, *, business: str, standard: Mapping[VoiceTier, Decimal]) -> str:
+def shown_text(
+    found: Commitment, *, words: Sequence[str], business: str, standard: Mapping[VoiceTier, Decimal]
+) -> str:
     """The offer as the owner saw it, kept with their yes: where the standard price has fallen below
     an offered one since, the screen says the standard."""
     figures = [f"You add every month: {exact_inr(found.monthly_inr)}"]
@@ -240,7 +245,7 @@ def shown_text(found: Commitment, *, business: str, standard: Mapping[VoiceTier,
         f"{voice_tier_label(voice)}: {exact_inr(min(price, standard[voice]))} a minute"
         for voice, price in found.prices.items()
     ]
-    return "\n".join([*figures, *offer_words(), accept_line(business)])
+    return "\n".join([*figures, *words, accept_line(business)])
 
 
 # --- the steps -----------------------------------------------------------------------------
@@ -394,7 +399,12 @@ async def accept(
         commitment_id=commitment_id,
         event="accepted",
         at=at,
-        shown=shown_text(found, business=business, standard=standard),
+        shown=shown_text(
+            found,
+            words=await offer_words(session, tenant_id=tenant_id),
+            business=business,
+            standard=standard,
+        ),
         by_user=by_user,
     )
     await owe_notice(session, tenant_id=tenant_id, commitment_id=commitment_id, event="accepted")
