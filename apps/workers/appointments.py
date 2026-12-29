@@ -184,7 +184,7 @@ async def _tenant_calendars(tenant_id: UUID, now: datetime) -> int:
                 text(
                     "SELECT id FROM appointments WHERE credential_id IS NOT NULL "
                     "AND event_synced_version IS DISTINCT FROM version AND (starts_at > now() "
-                    "OR (coalesce(phone_e164, name) IS NULL AND event_id IS NOT NULL "
+                    "OR (coalesce(phone_e164, name) IS NULL "
                     "AND updated_at > now() - interval '7 days')) "
                     "AND updated_at < now() - interval '10 minutes' ORDER BY starts_at LIMIT 50"
                 )

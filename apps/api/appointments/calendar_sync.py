@@ -194,13 +194,11 @@ async def _write(
 ) -> str:
     assert row.calendar_id is not None
     where = {"calendar_id": row.calendar_id, "access_token": token}
-    if row.state == "cancelled":
-        if row.event_id is None:
-            await _in_step(session, row, event_id=None, etag=None)
-            return "never_there"
-        response = await _ask(
-            gcal.build_delete_event(event_id=row.event_id, **where), client=client
-        )
+    if row.state == "cancelled" or (row.event_id is None and _was_erased(row)):
+        # With no event known it is asked for by the id it would have: Google may have made it and
+        # its answer been lost.
+        event_id = row.event_id or events.id_for(row)
+        response = await _ask(gcal.build_delete_event(event_id=event_id, **where), client=client)
         if response.status_code not in (200, 204, 404, 410):
             await _problem(session, row.id, _problem_of(response))
             return "refused"
@@ -479,6 +477,10 @@ async def _meet(
 ) -> int:
     """One event we hold a booking for. Ours is left alone while it has a later word to send."""
     if event.etag and event.etag == row.event_etag:
+        return 0
+    if row.state == "cancelled" and row.event_id is None and not event.cancelled:
+        # Ours, and made after we had taken it for never made: it goes, and they stay cancelled.
+        await _write_again(session, row, tenant_id=tenant_id)
         return 0
     unsent = row.event_synced_version != row.version
     if unsent and row.updated_at >= event.updated:
