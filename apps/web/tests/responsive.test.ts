@@ -216,6 +216,7 @@ describe("tap targets", () => {
       ["app/c/[slug]/inbound/InboundLineScreen.tsx", /data\.agent_id\}`\)\}[^>]*touch:after:-inset-y-4/],
       ["components/authPage.tsx", /FOOT_LINK =[^;]*touch:min-w-11/],
       ["components/authn/setupFrame.tsx", /LEGAL_LINK =[^;]*touch:min-w-11/],
+      ["components/arc/calendar.tsx", /max-w-10 touch:max-w-12 [^"]*touch:h-11/],
       ["components/arc/money-input.tsx", /touch:min-h-11 touch:min-w-11/],
       ["app/c/[slug]/campaigns/OnTheCall.tsx", /touch:min-h-11 sm:px-3\.5/],
       ["app/c/[slug]/campaigns/CampaignsListScreen.tsx", /aria-label=\{`\$\{fix\.label\}[\s\S]{0,200}touch:after:-inset-y-4/],
