@@ -279,6 +279,15 @@ async def delete_credential(session: AsyncSession, *, credential_id: UUID) -> bo
     (`no_credential` at execution) rather than blocking the delete — the client can see
     which tools need a new credential attached.
     """
+    # Its row goes with the connection it names, and with it every other choice in it: reminders
+    # switched off would begin again.
+    await session.execute(
+        text(
+            "UPDATE appointment_settings SET credential_id = NULL, calendar_id = NULL, "
+            "updated_at = now() WHERE credential_id = :id"
+        ),
+        {"id": credential_id},
+    )
     result = await session.execute(
         text("DELETE FROM integration_credentials WHERE id = :id"), {"id": credential_id}
     )
