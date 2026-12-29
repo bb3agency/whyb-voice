@@ -47,7 +47,7 @@ function logPath(slug: string, lineId: string, day: string, status: "completed" 
 }
 
 const COUNT_LINK =
-  "relative z-raised rounded-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+  "relative z-raised rounded-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:after:absolute touch:after:-inset-y-3 touch:after:inset-x-0 touch:after:content-['']";
 
 /** On the list, in few words: "7 answered, 1 missed". Every count is a link; one of nothing is left out. */
 export function TodayCounts({
