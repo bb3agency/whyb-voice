@@ -1071,7 +1071,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "against one of the agent's schemas (each at most `MAX_EXTRACTION_FIELDS`) writes."
         )
     ),
-    "PUT /v1/leads/{lead_id}/captured/{key}": BoundedByConstruction(
+    "PUT /v1/leads/{lead_id}/captured/{key:path}": BoundedByConstruction(
         by="the same list as `GET /v1/leads/{lead_id}/captured`, answered after one correction."
     ),
     # --- D-701 the auto-healer --------------------------------------------------------------
