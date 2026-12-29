@@ -190,7 +190,7 @@ async def test_a_trial_does_not_let_a_dnc_number_be_dialled(
     day and assert nothing after 21:00 IST. Pinning the one gate that depends on when the
     suite happens to run is what makes the assertion about DNC.
     """
-    monkeypatch.setattr(compliance_service, "within_calling_hours", lambda: True)
+    monkeypatch.setattr(compliance_service, "within_calling_hours", lambda *a, **k: True)
     tenant_id, agent_id = await _org()
     async with tenant_session(tenant_id) as session:
         await arm_agent_for_outbound(tenant_id, agent_id)

@@ -16,7 +16,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import ist_wall_clock, next_window_opening, within_window
+from whyb_shared.calling_window import ist_wall_clock
 
 from apps.api.actions.execution import agent_language
 from apps.api.appointments import calendar_sync, calls, lists, rules, service
@@ -24,6 +24,7 @@ from apps.api.appointments import schemas as s
 from apps.api.appointments import settings as own
 from apps.api.appointments.models import CALL_KINDS, State
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.service import may_ring, next_ring_opening
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
@@ -910,10 +911,10 @@ async def call_now(
             remediation="Wait until that call has ended.",
         )
     local = ist_wall_clock(now)
-    if not within_window(local):
+    if not may_ring(local):
         raise ProblemError.conflict(
             "appointment_outside_calling_hours",
-            calling_hours_reason(next_window_opening(local), now=now, verb="call"),
+            calling_hours_reason(next_ring_opening(local), now=now, verb="call"),
             remediation="Press Call now again then.",
         )
     called = await service.call_at(session, row, now=now)

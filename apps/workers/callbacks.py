@@ -13,6 +13,7 @@ post-call pipeline. Both write through `apps/api/callbacks/service.book`.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Final
 from uuid import UUID
@@ -20,7 +21,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import ist_wall_clock
 
-from apps.api.agents.dial_through import campaign_through, dial_through, hold_for_dial
+from apps.api.agents.dial_through import calls_now, campaign_through, dial_through, hold_for_dial
 from apps.api.agents.service import DialUnconfirmedError, dispatch_call
 from apps.api.appointments import calls as appointment_calls
 from apps.api.callbacks import service as callbacks
@@ -39,14 +40,13 @@ from apps.api.compliance.service import (
     PERSON_ON_A_CALL_RULE,
     DispatchDecision,
     check_dispatch,
-    rings_past_closing,
+    next_ring_opening,
 )
 from apps.api.compliance.trial_access import TRIAL_CALLBACK_REASON, TRIAL_DIAL_REFUSALS
 from apps.api.core.alerting import record_compliance_block
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine.dial_lines import LINES_BUSY_RULE
 from apps.api.engine.outage import ENGINE_DOWN_CODES
@@ -119,6 +119,9 @@ _WAIT_REFUSALS = {
 
 #: ...and when a new lead's retry stood down because they answered (or rang in) since.
 RETRY_NOT_NEEDED_REASON = "They answered an earlier call, so this retry was not needed."
+
+#: ...and when a Follow-up's agent was deleted: its step then chooses who calls.
+AGENT_DELETED_REASON = "The agent for this call was deleted."
 
 #: What the caller hears about, in the ledger sense, when they call their own callback off.
 CANCELLED_BY_CALLER_REASON = "The caller asked us not to ring them back."
@@ -235,15 +238,6 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             ):
                 blocked += 1
                 continue
-            # Too late in the evening to ring out before nine. A ring's length and no more, so one
-            # asked for at 20:59 is made by the tick of that minute.
-            ringing = timedelta(seconds=get_settings().own_loop_ring_seconds)
-            if rings_past_closing(ringing):
-                await callbacks.defer(
-                    session, callback.id, rule=CALLING_HOURS_RULE, reason=CALLING_HOURS_REASON
-                )
-                blocked += 1
-                continue
             # THE GATE (hard rule 5), per callback, at the moment of dialling. This is the
             # dispatch tick DNC additions must precede, and its DNC read is uncached — so a
             # number suppressed between the promise and its time is refused here, on this
@@ -260,6 +254,22 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             # person hears the campaign that promised it; else the line the call came in on, a
             # live line in the agent's voice, the agent's own (D-1019), or the campaign again
             # if it has ended, held for this call below. The gate asks that holder.
+            speaks = await calls_now(
+                session,
+                agent_id=callback.agent_id,
+                origin_call_id=callback.source_call_id,
+                lead_id=callback.lead_id,
+            )
+            if speaks != callback.agent_id and booking is None:
+                if step_call is not None:
+                    await callbacks.settle(
+                        session, callback.id, status="cancelled", reason=AGENT_DELETED_REASON
+                    )
+                    await follow_up_runner.call_again_from_the_step(session, step_call)
+                    continue
+                if speaks is not None:
+                    await callbacks.give_to(session, callback.id, agent_id=speaks)
+                    callback = replace(callback, agent_id=speaks)
             origin = await call_origin(
                 session,
                 source_call_id=callback.source_call_id,
@@ -360,6 +370,19 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     )
                     if step_call is not None:
                         await follow_up_runner.call_refused(session, step_call, rule=rule)
+                elif (
+                    rule == CALLING_HOURS_RULE
+                    and step_call is not None
+                    and (
+                        opens := await follow_up_runner.when_open_again(
+                            session, step_call, opens=next_ring_opening()
+                        )
+                    )
+                    is not None
+                ):
+                    await callbacks.wait_until_open(
+                        session, callback.id, at=opens, rule=rule, reason=decision.reason
+                    )
                 else:
                     await callbacks.defer(session, callback.id, rule=rule, reason=decision.reason)
                 blocked += 1

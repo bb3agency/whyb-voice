@@ -994,6 +994,27 @@ async def defer_to_window(
     opens = first_dial_not_before(moment, callback.campaign_calling_hours)
     if opens <= moment:
         return None
+    await wait_until_open(session, callback.id, at=opens, rule=rule, reason=reason)
+    return opens
+
+
+async def give_to(session: AsyncSession, callback_id: UUID, *, agent_id: UUID) -> None:
+    """A claimed call-back is made by another agent than the one it was booked with, and its
+    screens name that one."""
+    await session.execute(
+        text(
+            "UPDATE scheduled_callbacks SET agent_id = :aid, updated_at = now() "
+            "WHERE id = :id AND status = 'dialing'"
+        ),
+        {"id": callback_id, "aid": agent_id},
+    )
+
+
+async def wait_until_open(
+    session: AsyncSession, callback_id: UUID, *, at: datetime, rule: str, reason: str | None
+) -> None:
+    """Put a claimed call-back back to wait for `at`, the next opening of the hours it may be
+    made in. Its grace counts from there, so the night between is not held against it."""
     await session.execute(
         text(
             "UPDATE scheduled_callbacks SET status = 'scheduled', attempts = attempts - 1, "
@@ -1001,9 +1022,8 @@ async def defer_to_window(
             "  last_refusal_reason = :reason, updated_at = now() "
             "WHERE id = :id AND status = 'dialing'"
         ),
-        {"id": callback.id, "at": opens, "rule": rule, "reason": reason},
+        {"id": callback_id, "at": at, "rule": rule, "reason": reason},
     )
-    return opens
 
 
 async def hold_if_campaign_paused(session: AsyncSession, callback_id: UUID) -> bool:
@@ -1421,6 +1441,7 @@ __all__ = [
     "defer_to_window",
     "expire_stale",
     "get_callback",
+    "give_to",
     "hold_for_paused_campaigns",
     "hold_if_campaign_paused",
     "link_callback_to_call",
@@ -1431,5 +1452,6 @@ __all__ = [
     "settle",
     "settle_dialled",
     "time_from",
+    "wait_until_open",
     "why_we_ring",
 ]

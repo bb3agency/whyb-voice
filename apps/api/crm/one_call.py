@@ -27,17 +27,13 @@ from uuid import UUID
 from pydantic import Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import (
-    CALLING_HOURS_RULE,
-    ist_wall_clock,
-    next_window_opening,
-)
+from whyb_shared.calling_window import CALLING_HOURS_RULE, ist_wall_clock
 
 from apps.api.agents.dial_through import dial_through
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import played_message
 from apps.api.compliance.audit import write_audit
-from apps.api.compliance.service import DispatchDecision, check_dispatch
+from apps.api.compliance.service import DispatchDecision, check_dispatch, next_ring_opening
 from apps.api.compliance.worklist import register_planned_work
 from apps.api.core.alerting import record_compliance_block
 from apps.api.core.context import Principal
@@ -134,7 +130,7 @@ def _blocked(decision_rule: str | None, reason: str | None) -> OneCallOut:
     """A refusal, with the next allowed time when it is the calling hours."""
     if decision_rule == CALLING_HOURS_RULE:
         now = datetime.now(UTC)
-        opens = next_window_opening(ist_wall_clock(now))
+        opens = next_ring_opening(ist_wall_clock(now))
         return OneCallOut(
             status="blocked",
             blocked_rule=decision_rule,

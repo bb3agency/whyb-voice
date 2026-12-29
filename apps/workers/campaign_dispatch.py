@@ -1406,7 +1406,7 @@ async def _dispatch_for_campaign(
             stopped = await campaign_dialable_now(
                 session, campaign_id=campaign_id, now_ist=compliance_service.ist_now()
             )
-            if stopped is None and compliance_service.rings_past_closing(RINGS_OUT_WITHIN):
+            if stopped is None and compliance_service.rings_past_closing(ringing=RINGS_OUT_WITHIN):
                 stopped = CALLING_HOURS_RULE
             if stopped is not None:
                 await _refuse_contact(session, contact_id, rule=stopped, prior=prior)

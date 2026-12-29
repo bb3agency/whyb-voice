@@ -411,6 +411,9 @@ async def change_callback(
     refusals with the row's own agent and number, as booking does; hours, credit and the
     halt stay the gate's to apply when it rings. `at` must already have passed
     `check_schedule_time`: a bulk change checks it once for every row."""
+    from apps.api.follow_ups import runner
+
+    step_call = await runner.hold_for_callback(session, callback_id) if change == "cancel" else None
     row = (await session.execute(text(_WAITING_ROW), {"id": callback_id})).first()
     if row is None:
         return CallbackChangeOut(callback_id=callback_id, status="not_found")
@@ -418,6 +421,8 @@ async def change_callback(
         return CallbackChangeOut(callback_id=callback_id, status="not_waiting", reason=_NOT_WAITING)
     if change == "cancel":
         await callbacks.cancel_one(session, callback_id, reason=CANCELLED_BY_CLIENT)
+        if step_call is not None:
+            await runner.call_called_off(session, step_call)
         return CallbackChangeOut(callback_id=callback_id, status="cancelled")
     if at is None:
         raise _bad_time("Say when to move it to.")

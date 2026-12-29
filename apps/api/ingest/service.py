@@ -42,10 +42,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import (
-    ist_wall_clock,
-    next_window_opening,
-)
+from whyb_shared.calling_window import ist_wall_clock
 from whyb_shared.indian_mobile import INDIA_E164_PREFIX, MOBILE_LEADING_DIGITS
 
 from apps.api.agents.dial_through import dial_through, hold_for_dial, holder_resolves_sql
@@ -69,6 +66,7 @@ from apps.api.compliance.service import (
     PERSON_CONTACT_PACING_RULE,
     PERSON_ON_A_CALL_RULE,
     check_dispatch,
+    next_ring_opening,
 )
 from apps.api.core.alerting import alert, record_speed_to_lead
 from apps.api.core.errors import ProblemError
@@ -976,7 +974,7 @@ async def ingest_lead(
                 )
             else:
                 assert paced_until is not None
-                due = next_window_opening(ist_wall_clock(paced_until)).astimezone(UTC)
+                due = next_ring_opening(ist_wall_clock(paced_until)).astimezone(UTC)
             if timing.at is not None and timing.at > due:
                 due = timing.at
             due = align(plan, due) or due
@@ -1166,7 +1164,7 @@ async def next_allowed_dial(rule: str, *, now: datetime) -> datetime:
         earliest = ends_at if ends_at is not None and ends_at > now else now + RETRY_AFTER
     elif rule in (BIG_RED_SWITCH_RULE, PERSON_ON_A_CALL_RULE):
         earliest = now + RETRY_AFTER
-    return next_window_opening(ist_wall_clock(earliest)).astimezone(UTC)
+    return next_ring_opening(ist_wall_clock(earliest)).astimezone(UTC)
 
 
 async def _defer_to_callback(

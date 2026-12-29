@@ -19,12 +19,12 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import ist_wall_clock, next_window_opening
+from whyb_shared.calling_window import ist_wall_clock
 from whyb_shared.engine import ExecutionSnapshot
 
 from apps.api.callbacks import service as callbacks
 from apps.api.compliance.call_backs import call_backs_off
-from apps.api.compliance.service import number_never_dialled
+from apps.api.compliance.service import next_ring_opening, number_never_dialled
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.workers.after_call_callbacks import number_to_ring
@@ -155,10 +155,10 @@ async def _book_callback_for(
     from now. A promise a person heard beats one this system inferred, every time, so an
     existing row for this conversation is left exactly as it is.
 
-    THE TIME IS THE SOONEST ONE THAT IS LAWFUL, never simply "now": `next_window_opening`
-    is the same walk the in-call booking tool refuses outside, so a handover that fails at
-    21:30 books for 09:00 rather than ringing somebody at half past nine at night. The
-    number is the OTHER party, chosen by direction exactly as the callback job chooses it —
+    THE TIME IS THE SOONEST ONE THAT IS LAWFUL, never simply "now": `next_ring_opening`
+    keeps to the hours every dial is refused outside, so a handover that fails at 21:30
+    books for 09:00 rather than ringing somebody at half past nine at night. The number is
+    the OTHER party, chosen by direction exactly as the callback job chooses it —
     getting that backwards would ring our own header. A forwarded call that showed the
     business's own number (D-746, marked by the pipeline's STEP 1e, which runs first) books
     none: the shown number would ring the business, and the number the caller gave is not
@@ -188,7 +188,7 @@ async def _book_callback_for(
     if existing is not None:
         return False
     now = datetime.now(UTC)
-    when = next_window_opening(ist_wall_clock(now)).astimezone(UTC)
+    when = next_ring_opening(ist_wall_clock(now)).astimezone(UTC)
     agent_row = (
         await session.execute(
             text("SELECT agent_id FROM handoff_attempts WHERE id = :id"), {"id": attempt_id}
