@@ -7,9 +7,11 @@ import math
 import struct
 from collections.abc import Iterator
 from decimal import Decimal
+from typing import Any
 
 import httpx
 import pytest
+from apps.api.agents.hosted_voices import record_preview
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session
@@ -222,7 +224,12 @@ async def test_a_voice_on_offer_is_measured_once_and_its_sample_replaced(
     speaks.dumb = {"lv-refused"}
     assert await voice_levels.measure_voice_levels({}) == 2
     assert sorted(speaks.previews) == ["lv-chosen", "lv-made", "lv-silent"]
-    assert await _held(made) == (-33.14, True, storage.voice_preview_key(made), "vendor")
+    assert await _held(made) == (
+        -33.14,
+        True,
+        storage.voice_sample_key(made, "hi-IN"),
+        "vendor",
+    )
     assert await _held(chosen) == (-20.0, True, before, "upload"), "a clip an operator chose stays"
     # One with no speech in its sample is not paid for again; one whose provider refused is.
     assert await _held(silent) == (None, True, None, None)
@@ -230,6 +237,39 @@ async def test_a_voice_on_offer_is_measured_once_and_its_sample_replaced(
     speaks.dumb, speaks.previews = set(), []
     await voice_levels.measure_voice_levels({})
     assert speaks.previews == ["lv-refused"]
+
+
+async def test_a_clip_an_operator_gives_while_the_voice_is_measured_is_kept(
+    speaks: _Speaks, hosted_rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Neither the row nor the sound under the upload's own name is written over."""
+    await _nothing_else_waits()
+    voice = await hosted_rows.add("byok", vendor_id="lv-race")
+    upload = storage.voice_preview_key(voice)
+    speaks.levels = {"lv-race": -30.0}
+    speak, stored = speaks.preview_own_key_voice, []
+
+    async def slowly(**asked: Any) -> PreviewAudio:
+        audio = await speak(**asked)
+        async with admin_session() as session:
+            await record_preview(
+                session,
+                voice_id=voice,
+                object_key=upload,
+                content_type="audio/mpeg",
+                source="upload",
+            )
+        return audio
+
+    async def store(*, key: str, data: bytes, content_type: str) -> str:
+        stored.append(key)
+        return key
+
+    monkeypatch.setattr(speaks, "preview_own_key_voice", slowly)
+    monkeypatch.setattr(voice_levels, "store_voice_preview", store)
+    assert await voice_levels.measure_voice_levels({}) == 1
+    assert await _held(voice) == (-30.0, True, upload, "upload")
+    assert upload not in stored
 
 
 async def test_none_is_measured_where_our_loop_does_not_speak(

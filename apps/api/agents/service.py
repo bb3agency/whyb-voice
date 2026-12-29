@@ -1386,6 +1386,8 @@ class InboundRouting:
     failed: int
     #: Numbers not attempted because this engine cannot route them at all.
     unsupported: int
+    #: Those of `failed` about which nobody answered, so that asking again can still do it.
+    unanswered: int = 0
 
 
 def agent_answers_inbound(direction: AgentDirection) -> bool:
@@ -1480,6 +1482,7 @@ async def route_inbound_numbers(
             released=totals.released + done.released,
             failed=totals.failed + done.failed,
             unsupported=totals.unsupported + done.unsupported,
+            unanswered=totals.unanswered + done.unanswered,
         )
     return totals
 
@@ -1512,6 +1515,9 @@ async def _apply_inbound_bindings(
     that is not an agent would send an operator to the wrong screen.
     """
     subject = str(agent_id) if agent_id is not None else "none"
+    # Imported here: `workers.engine_outage` reads an adapter's errors.
+    from apps.workers.engine_outage import engine_unavailable
+
     # ASKED ONCE, not per number. An engine that cannot route numbers at all is a
     # deployment fact, not an incident: it refuses at the console through the same
     # capability, and one alarm per number per publish would page about a platform
@@ -1540,7 +1546,7 @@ async def _apply_inbound_bindings(
         ).scalars()
     )
     agent_answers = answers
-    bound = released = failed = 0
+    bound = released = failed = unanswered = 0
     for number_id, e164, series, provider, engine_number_ref in rows:
         # A stopped client's held number answers nobody until the hold ends (D-860).
         answers = agent_answers and number_id not in held
@@ -1600,6 +1606,7 @@ async def _apply_inbound_bindings(
                 released += 1
         except ProblemError as exc:
             failed += 1
+            unanswered += engine_unavailable(exc)
             alert(
                 "CORE_LOGIC",
                 "engine_inbound_binding_failed",
@@ -1622,7 +1629,13 @@ async def _apply_inbound_bindings(
             "failed": failed,
         },
     )
-    return InboundRouting(bound=bound, released=released, failed=failed, unsupported=unsupported)
+    return InboundRouting(
+        bound=bound,
+        released=released,
+        failed=failed,
+        unsupported=unsupported,
+        unanswered=unanswered,
+    )
 
 
 async def _bind_on_its_own_engine(
@@ -4273,6 +4286,8 @@ async def _line_script_row(
 async def line_speaker(session: AsyncSession, *, line_id: UUID, agent: AgentRow) -> AgentRow:
     """Who speaks a call placed through an inbound line: the agent with the line's script, whose
     placed-call opening it opens with (D-1019 D2). The agent itself for a line with none."""
+    from apps.api.agents.script_on_calls import kept_on_calls
+
     script = (
         await session.execute(
             text("SELECT script FROM inbound_lines WHERE id = :lid"), {"lid": line_id}
@@ -4280,9 +4295,8 @@ async def line_speaker(session: AsyncSession, *, line_id: UUID, agent: AgentRow)
     ).scalar_one_or_none()
     if not script:
         return agent
-    row, _script = await _line_script_row(
-        session, line_id=line_id, agent=agent, script=CallScript.model_validate(script)
-    )
+    said = await kept_on_calls(session, "line", line_id) or CallScript.model_validate(script)
+    row, _script = await _line_script_row(session, line_id=line_id, agent=agent, script=said)
     return row
 
 
@@ -4299,9 +4313,12 @@ async def line_config(
     the agent's actions the line switches off left out. What `publish_line` writes, and what
     the length measure reads (`script_builder.job_size`).
 
-    `script` stands in for the saved one, for a script measured before it is stored."""
+    `script` stands in for the saved one, for a script measured before it is stored. Without it,
+    a live line whose saved script was refused is read with the one its calls go on saying
+    (`agents/script_on_calls`)."""
     from apps.api.actions import jobs as action_jobs
     from apps.api.agents.give_callers_time import holder_row
+    from apps.api.agents.script_on_calls import kept_on_calls
 
     line = (
         await session.execute(
@@ -4325,7 +4342,9 @@ async def line_config(
         agent = await _load_agent(session, tenant_id, agent_id)
     engine = get_engine()
     if script is None:
-        script = CallScript.model_validate(line.script)
+        script = await kept_on_calls(session, "line", line_id) or CallScript.model_validate(
+            line.script
+        )
     speaker, script = await _line_script_row(session, line_id=line_id, agent=agent, script=script)
     handoff, _duty = await handoff_module.spec_for(session, dict(agent))
     tools = await action_jobs.declare(session, agent_id=agent_id, job=Job("line", line_id))
@@ -4387,6 +4406,7 @@ async def publish_line(
     # publish reads the agent archived below and refuses. Without it both read the other's
     # state from before, and a line went live in a deleted agent's voice. Imported here:
     # `kb.service` imports `agents.t0`, which imports this module.
+    from apps.api.agents.script_on_calls import kept_on_calls
     from apps.api.kb.service import lock_tenant_knowledge
 
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
@@ -4416,7 +4436,10 @@ async def publish_line(
         )
     engine = get_engine()
     refuse_unoffered_language(str(agent["language_primary"]), tenant_id=tenant_id)
-    config = await line_config(session, tenant_id=tenant_id, line_id=line_id, agent=agent)
+    kept = await kept_on_calls(session, "line", line_id)
+    config = await line_config(
+        session, tenant_id=tenant_id, line_id=line_id, agent=agent, script=kept
+    )
     composed = config
     refuse_over_engine_limits(engine, config)
     await refuse_unpriced_engine(session, engine)
@@ -4484,7 +4507,16 @@ async def publish_line(
                 # script and puts it live in one transaction, and a script saved after
                 # `published_at` reads "Last change not live" (`inbound/lines`). The row is locked
                 # since the script was read, so no other save can fall between.
-                + ("engine_agent_at = now(), " if test else "published_at = clock_timestamp(), ")
+                #
+                # Left as it was where the saved script was refused and the one before it went out
+                # again (`agents/script_on_calls`).
+                + (
+                    "engine_agent_at = now(), "
+                    if test
+                    else ""
+                    if kept is not None
+                    else "published_at = clock_timestamp(), "
+                )
                 + "updated_at = now() WHERE id = :lid"
             ),
             {"ref": ref, "lid": line_id},
@@ -4775,9 +4807,12 @@ async def campaign_agent_row(
 
     A campaign with no script of its own (made before D-992) speaks the agent's script,
     asking for the campaign's own list. `script` stands in for the saved one, for a script
-    measured before it is stored (`script_builder.job_size`)."""
+    measured before it is stored (`script_builder.job_size`); without it, a campaign on calls
+    whose saved script was refused is read with the one its calls go on saying
+    (`agents/script_on_calls`)."""
     from apps.api.agents.give_callers_time import holder_row
     from apps.api.agents.script_builder import asking_only_noted, campaign_collect_fields
+    from apps.api.agents.script_on_calls import kept_on_calls
     from apps.api.campaigns.settings import apply_overrides
 
     camp = (
@@ -4798,6 +4833,8 @@ async def campaign_agent_row(
     # A campaign made before D-992 has no script of its own and speaks its agent's, compiled
     # here with the campaign's list: the agent's own compile asks for nothing (D-1028).
     own = camp.script or agent.get("structured_script")
+    if script is None and camp.script:
+        script = await kept_on_calls(session, "campaign", campaign_id)
     if script is None and own:
         script = CallScript.model_validate(own)
     if script is not None:
@@ -4992,6 +5029,7 @@ async def publish_campaign_agent(
     if not test:
         await _refuse_during_maintenance(session)
     # Imported here: `kb.service` imports `agents.t0`, which imports this module.
+    from apps.api.agents.script_on_calls import kept_on_calls
     from apps.api.kb.service import lock_tenant_knowledge
 
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
@@ -5005,6 +5043,7 @@ async def publish_campaign_agent(
         return None
     agent, engine, config = await _campaign_publishable(session, tenant_id=tenant_id, holder=holder)
     composed = config
+    kept = await kept_on_calls(session, "campaign", campaign_id)
     if test:
         # A test holder rings the owner, so the agreements are asked as for a test copy.
         await assert_agreements_accepted(session, tenant_id=tenant_id)
@@ -5071,10 +5110,12 @@ async def publish_campaign_agent(
     try:
         await session.execute(
             text(
-                "UPDATE campaigns SET engine_agent_ref = :ref, engine_agent_at = now() "
-                "WHERE id = :cid"
+                "UPDATE campaigns SET engine_agent_ref = :ref, "
+                # As a line's `published_at`: a script saved after it is not on calls yet.
+                "engine_agent_at = CASE WHEN :kept THEN engine_agent_at "
+                "ELSE clock_timestamp() END WHERE id = :cid"
             ),
-            {"ref": ref, "cid": campaign_id},
+            {"ref": ref, "cid": campaign_id, "kept": kept is not None},
         )
         await session.execute(
             text(

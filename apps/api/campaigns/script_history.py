@@ -184,10 +184,12 @@ async def record(
     reason: str | None = None,
     restored_from: UUID | None = None,
     owner_made: bool | None = None,
+    at: datetime | None = None,
 ) -> UUID:
     """Keep this save as a version and prune the holder's history to `KEEP`. Called by every
     writer of a holder's script, inside the transaction that writes it. `owner_made` defaults
-    from the author; a restore takes it from the version it brings back."""
+    from the author; a restore takes it from the version it brings back. `at` files it at an
+    earlier moment than now (`agents/script_on_calls.names_follow`)."""
     column = _holder_column(kind)
     if owner_made is None:
         if author == "restored" and restored_from is not None:
@@ -206,7 +208,7 @@ async def record(
         text(
             f"INSERT INTO script_versions (id, tenant_id, {column}, script, author, owner_made, "
             "reason, made_by, restored_from, created_at) VALUES (:id, :t, :h, CAST(:s AS jsonb), "
-            ":a, :o, :r, :by, :from, clock_timestamp())"
+            ":a, :o, :r, :by, :from, COALESCE(CAST(:at AS timestamptz), clock_timestamp()))"
         ),
         {
             "id": version_id,
@@ -218,6 +220,7 @@ async def record(
             "r": (reason or _REASONS[author])[:REASON_MAX],
             "by": made_by,
             "from": restored_from,
+            "at": at,
         },
     )
     await session.execute(

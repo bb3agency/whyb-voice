@@ -36,7 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
 
 from apps.api.actions.jobs import follow_agent
-from apps.api.agents import caller_help
+from apps.api.agents import caller_help, script_on_calls
 from apps.api.agents.lifecycle import assert_assignable
 from apps.api.agents.opening_notices import queue_holder_opening_notices
 from apps.api.callbacks.service import call_off_for_ended_campaigns
@@ -189,6 +189,8 @@ async def _agent_move(session: AsyncSession, campaign_id: UUID, agent_id: UUID) 
         new_language=row.language or new.language,
         noun="campaign",
     )
+    reason = agent_move.moved_reason(new.name)
+    await _script_on_calls_follows(session, campaign_id, was=was, new=new, reason=reason)
     return _Move(
         script=agent_move.follow_agent_name(
             script, old_name=was.name, new_name=new.name, business=was.business
@@ -200,8 +202,43 @@ async def _agent_move(session: AsyncSession, campaign_id: UUID, agent_id: UUID) 
             new=new.name.strip(),
             keep=(was.business.strip(),),
         ),
-        reason=agent_move.moved_reason(new.name),
+        reason=reason,
     )
+
+
+async def _script_on_calls_follows(
+    session: AsyncSession,
+    campaign_id: UUID,
+    *,
+    was: agent_move.Voice,
+    new: agent_move.Voice,
+    reason: str,
+) -> None:
+    tenant_id = (
+        await session.execute(
+            text("SELECT tenant_id FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
+        )
+    ).scalar_one()
+    await script_on_calls.names_follow(
+        session,
+        "campaign",
+        campaign_id,
+        tenant_id=UUID(str(tenant_id)),
+        old_name=was.name,
+        new_name=new.name,
+        business=was.business,
+        reason=reason,
+    )
+
+
+async def script_on_calls_goes_back(
+    session: AsyncSession, *, campaign_id: UUID, refused_agent: UUID, agent_id: UUID, reason: str
+) -> None:
+    """The move to `refused_agent` did not go through, so what the calls go on saying gives the
+    name of `agent_id`, which kept the campaign."""
+    was = await agent_move.read_voice(session, refused_agent)
+    new = await agent_move.read_voice(session, agent_id)
+    await _script_on_calls_follows(session, campaign_id, was=was, new=new, reason=reason)
 
 
 async def editable_values(
@@ -1024,6 +1061,7 @@ __all__ = [
     "put_back_values",
     "remove_contacts",
     "resume_campaigns_after_credit",
+    "script_on_calls_goes_back",
     "stop_campaign",
     "update_draft",
 ]

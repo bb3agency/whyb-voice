@@ -18,7 +18,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.session import admin_session
 from apps.api.engine import get_engine
 from apps.api.engine.catalogue import HostsVoices
-from apps.workers.storage import store_voice_preview, voice_preview_key
+from apps.workers.storage import store_voice_preview, voice_sample_key
 
 log = get_logger(__name__)
 
@@ -58,13 +58,19 @@ async def _measure(engine: HostsVoices, voice_id: str) -> bool:
         return False
     key = None
     if voice.preview_source != "upload" and audio.speech_level_db is not None:
-        # The clip an operator chose stays. One we had made is this one, at the common level.
+        # One we had made is this one, at the common level. Under a name of its own, never the
+        # one an operator's upload is kept under.
         key = await store_voice_preview(
-            key=voice_preview_key(voice_id), data=audio.data, content_type=audio.content_type
+            key=voice_sample_key(voice_id, voice.own_language or ""),
+            data=audio.data,
+            content_type=audio.content_type,
         )
     async with admin_session() as session:
+        # Read again, and held: an operator may have given a clip while this one was made, and the
+        # clip an operator chose stays.
+        voice = await read_hosted_voice(session, voice_id, for_update=True)
         await record_level(session, voice_id=voice_id, level_db=audio.speech_level_db)
-        if key is not None:
+        if key is not None and voice.preview_source != "upload":
             await record_preview(
                 session,
                 voice_id=voice_id,

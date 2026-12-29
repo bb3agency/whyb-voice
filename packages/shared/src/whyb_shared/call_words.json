@@ -1008,10 +1008,10 @@
         "asks": "(?:mujhe |मुझे )?(?:call |phone |कॉल |फोन |फ़ोन |फ़ोन )?(?:karna|karo|kijiye|kariye|kar lena|करना|करो|करें|कीजिए|कीजिये|कीजिएगा|करिए|करिये|करिएगा|कर लेना|कर लीजिए)|(?:mujhe |मुझे )?(?:call |phone |कॉल |फोन )?(?:karein|kare|karega|kar lijiye|kar lijiyega|kar dena|kijiyega|kariyega|कर देना|कर दीजिए|कर दीजिएगा|कर लीजिएगा)"
       }
     },
-    "opening_notices.AI_WORDS": "ఏఐ|ఏ\\s?ఐ|కృత్రిమ|एआई|ए\\.?\\s?आई|कृत्रिम|आर्टिफिशियल\\s+इंटेलिजेंस",
+    "opening_notices.AI_WORDS": "ఏఐ|(?<![ఀ-౿])ఏ\\sఐ(?![ఀ-౿])|(?<![ఀ-౿])ఏ\\sఐ(?:నా|వా|యా|తో|ని|కి)(?![ఀ-౿])|కృత్రిమ|एआई|(?<![ऀ-ॿ])ए(?:\\.\\s?|\\s)आई(?![ऀ-ॿ])|कृत्रिम|आर्टिफिशियल\\s+इंटेलिजेंस",
     "opening_notices.AI_DENIALS": "(?:एआई|ए\\s?आई|\\bAI|रोबोट|मशीन|कंप्यूटर)\\s+(?:असिस्टेंट\\s+|बॉट\\s+)?(?:नहीं|नही)\\s*(?:हूँ|हैं|है|बोल)|(?:मैं|हम)\\s+(?:तो\\s+)?(?:एक\\s+)?(?:असली\\s+|सच\\s+में\\s+)?(?:इंसान|आदमी|व्यक्ति)\\s+(?:ही\\s+)?(?:हूँ|हैं)",
     "opening_notices.ASKS_WHAT_WE_ARE.english": "\\b(?:ro|chat)?bots?\\b|\\brobo\\b|\\bmachine\\b|\\bcomputer\\b|\\bautomated\\b|\\bhuman\\b|\\b(?:real|actual|live)\\s+(?:person|man|woman)\\b",
-    "opening_notices.ASKS_WHAT_WE_ARE": "రోబో|రోబాట్|మెషీన|మెషిన|మిషన|మనిష|మనుష|కంప్యూటర|రికార్డి|रोबोट|रोबो|मशीन|कंप्यूटर|कम्प्यूटर|इंसान|इन्सान",
+    "opening_notices.ASKS_WHAT_WE_ARE": "రోబో|రోబాట్|మెషీన|మెషిన|(?<![ఀ-౿\\u200c])మిషన|మనిష|మనుష|కంప్యూటర|రికార్డి|रोबोट|रोबो|मशीन|कंप्यूटर|कम्प्यूटर|इंसान(?!ियत)|इन्सान(?!ियत)",
     "opening_notices.RECORDING_WORDS": "రికార్డ్|రికార్డు|रिकॉर्ड|रेकॉर्ड",
     "script_lint._NEGATED": "కుదరదు|లేరు|లేదు|చేయలేను|చెయ్యలేను|नहीं|कोई नहीं|\\b\\w+(?:lemu|lenu|ledu)\\b|\\bkudaradu\\b|\\bnahi?n?\\b|\\bmat\\s+k(?:ar|ij)|नहीं\\s+(?:कर|भेज|दे)\\s*(?:सक|पा)",
     "script_lint._CLAUSE_BREAK": "kani|ani|lekapothe|par|lekin|aur|toh",

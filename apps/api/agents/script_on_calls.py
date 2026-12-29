@@ -1,0 +1,111 @@
+"""The script a live line or a going campaign says while its newest one was refused.
+
+A Save is kept whatever the script checks find, and Put it live refuses a `block` finding
+(`agents/script_gate`), so a holder on calls may hold a newer script that must not be on them. Its
+engine agent is still written again by everything else that changes: its agent's voice, name or
+settings, a notice, a deploy (`agents/live_apply`), the owner's test call. Each of those took the
+saved script with it, and put on calls what the owner had just been told was not.
+
+So they send the last version that went live instead, for as long as the newer one is refused and
+that one is not. The holder's own stamp of when it last went live (`inbound_lines.published_at`,
+`campaigns.engine_agent_at`) stays as it was then: it is what tells the two versions apart, and what
+the line's "Last change not live" is read from.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Final
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import CallScript
+
+from apps.api.agents import script_checks
+from apps.api.agents.script_heal import HolderKind, holder_lint_context
+
+#: One read for the common answer: nothing was saved since it went live.
+_LINE_SQL: Final = (
+    "SELECT l.agent_id, l.script, l.published_at AS since, "
+    "(SELECT v.script FROM script_versions v WHERE v.inbound_line_id = l.id "
+    "AND v.created_at <= l.published_at ORDER BY v.created_at DESC, v.id DESC LIMIT 1) AS live "
+    "FROM inbound_lines l WHERE l.id = :h AND l.engine_agent_ref IS NOT NULL "
+    "AND EXISTS (SELECT 1 FROM script_versions n WHERE n.inbound_line_id = l.id "
+    "AND n.created_at > l.published_at)"
+)
+_CAMPAIGN_SQL: Final = (
+    "SELECT c.agent_id, c.script, c.engine_agent_at AS since, "
+    "(SELECT v.script FROM script_versions v WHERE v.campaign_id = c.id "
+    "AND v.created_at <= c.engine_agent_at ORDER BY v.created_at DESC, v.id DESC LIMIT 1) AS live "
+    "FROM campaigns c WHERE c.id = :h AND c.engine_agent_ref IS NOT NULL "
+    # As `service.CAMPAIGN_HOLDING_STATUSES`: any other campaign's engine agent rings its owner.
+    "AND c.status IN ('running', 'paused') "
+    "AND EXISTS (SELECT 1 FROM script_versions n WHERE n.campaign_id = c.id "
+    "AND n.created_at > c.engine_agent_at)"
+)
+
+
+async def _kept(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID
+) -> tuple[CallScript, datetime] | None:
+    sql = _CAMPAIGN_SQL if kind == "campaign" else _LINE_SQL
+    row = (await session.execute(text(sql), {"h": holder_id})).first()
+    if row is None or not row.script or not row.live:
+        return None
+    lint = await holder_lint_context(session, kind, holder_id, UUID(str(row.agent_id)))
+
+    def refused(script: CallScript) -> bool:
+        return bool(script_checks.blocking(script_checks.run(script, lint)))
+
+    live = CallScript.model_validate(row.live)
+    if not refused(CallScript.model_validate(row.script)) or refused(live):
+        return None
+    return live, row.since
+
+
+async def kept_on_calls(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID
+) -> CallScript | None:
+    """The script to go on saying on calls, or None when the saved one is it."""
+    kept = await _kept(session, kind, holder_id)
+    return None if kept is None else kept[0]
+
+
+async def names_follow(
+    session: AsyncSession,
+    kind: HolderKind,
+    holder_id: UUID,
+    *,
+    tenant_id: UUID,
+    old_name: str,
+    new_name: str,
+    business: str,
+    reason: str,
+) -> None:
+    """Its agent's new name, or a new agent's, in the script kept on calls, as a version of its
+    own: the calls say the name in the notices and in this script's opening. Before the saved
+    script follows, whose own version is the newer one."""
+    from apps.api.campaigns import agent_move, script_history
+
+    kept = await _kept(session, kind, holder_id)
+    if kept is None:
+        return
+    script, since = kept
+    fresh = agent_move.follow_agent_name(
+        script, old_name=old_name, new_name=new_name, business=business
+    )
+    if fresh is not None:
+        await script_history.record(
+            session,
+            tenant_id=tenant_id,
+            kind=kind,
+            holder_id=holder_id,
+            script=fresh,
+            author="system",
+            reason=reason,
+            at=since,
+        )
+
+
+__all__ = ["kept_on_calls", "names_follow"]

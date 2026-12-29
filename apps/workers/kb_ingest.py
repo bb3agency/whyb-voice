@@ -597,12 +597,31 @@ async def _has_words(session: AsyncSession, source_id: UUID) -> bool:
 INGEST_RETRY_BACKOFF_S: Final[tuple[float, ...]] = (30.0, 120.0)
 
 
+class BeingReadError(Exception):
+    """Another job is reading this file now. Tried again as any other fault is."""
+
+
+async def _say_converting(tenant_id: UUID, source_id: UUID) -> None:
+    """The row says it is being read, in a transaction of its own: a reading takes up to minutes,
+    and one that held the row for as long kept its owner from removing the file."""
+    async with tenant_session(tenant_id) as session:
+        row = (await session.execute(text(_ROW_SQL), {"sid": source_id})).first()
+        if row is None or str(row[1]) in READ_COPY_KINDS:
+            return
+        if not text_is_read(kind=str(row[1]), status=str(row[4]), provenance=row[7]):
+            await _mark(session, UUID(str(row[0])), UPLOAD_CONVERTING)
+
+
 async def _ingest_kb_source(payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     source_id = UUID(str(payload["source_id"]))
     may_self_approve = bool(payload.get("may_self_approve"))
+    from apps.workers.kb_read import one_reader, read_saved_copy, still_there
 
+    await _say_converting(tenant_id, source_id)
     async with tenant_session(tenant_id) as session:
+        if not await one_reader(session, source_id):
+            raise BeingReadError
         row = (await session.execute(text(_ROW_SQL), {"sid": source_id})).first()
         if row is None:
             # Deleted between the enqueue and now — a client can withdraw an upload. Not a
@@ -621,7 +640,6 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
         if kind not in READ_COPY_KINDS and not text_is_read(
             kind=kind, status=status, provenance=row[7]
         ):
-            await _mark(session, upload_id, UPLOAD_CONVERTING)
             extracted = await _extract(
                 session,
                 tenant_id=tenant_id,
@@ -633,6 +651,9 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
             )
             if extracted is None:
                 return "refused"
+            if await still_there(session, upload_id) is None:
+                log.info("kb_ingest_source_gone", extra={"source_id": str(source_id)})
+                return "gone"
             # A number copied from a phone's contacts carries marks nobody can see, and refusing
             # a whole price list for one gives its owner nothing to act on. Out they come, as
             # from a PDF or a page: what the owner is shown is what is stored.
@@ -706,11 +727,10 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
             # failed reading must not undo what this run already wrote; its row says why
             # (`read_detail`). A link's failed reading is tried again when its job is, since
             # opening a page costs nothing.
-            from apps.workers.kb_read import read_saved_copy
-
+            copied = ""
             try:
                 async with session.begin_nested():
-                    await read_saved_copy(
+                    copied = await read_saved_copy(
                         session,
                         tenant_id=tenant_id,
                         source_id=source_id,
@@ -718,6 +738,9 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
                     )
             except Exception:
                 log.exception("kb_read_copy_failed", extra={"source_id": str(source_id)})
+            if copied == "gone":
+                log.info("kb_ingest_source_gone", extra={"source_id": str(source_id)})
+                return "gone"
 
         if review_state not in ("approved", "archived"):
             # Waiting for a human (or rejected). Not an error and not a retry: the row sits
