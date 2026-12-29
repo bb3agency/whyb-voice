@@ -96,6 +96,19 @@ async def test_one_clients_many_documents_do_not_fill_the_slow_queue(
     assert await _tick() == files[share : share + 1]
 
 
+async def test_one_clients_photographed_lists_leave_the_everyday_worker_free(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.campaigns.lists import READ_JOB
+    from apps.api.core.queue import DEFAULT_QUEUE, queue_for
+
+    assert queue_for(READ_JOB) == DEFAULT_QUEUE, "its owner is waiting on the screen"
+    assert READ_JOB in rel._SLOW_AT_TIMES
+    monkeypatch.setattr(rel, "_SLOW_AT_TIMES", frozenset({CRM}))
+    lists = await _queue(CRM, BUSY, count=30, ago_s=60)
+    assert set(await _tick()) == set(lists[: rel.OUTBOX_CLIENT_SLOW_SHARE])
+
+
 async def test_runs_that_failed_for_good_do_not_hold_the_client_back_for_long() -> None:
     bulk = await _queue(CRM, BUSY, count=40, ago_s=60)
     await _tick()

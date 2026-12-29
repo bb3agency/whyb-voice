@@ -64,6 +64,10 @@ OUTBOX_CLIENT_SHARE = 20
 #: a time. A document may take over a minute to read, so twenty of one client's would hold every
 #: other client's for half an hour, and twenty more go out before those are done.
 OUTBOX_CLIENT_SLOW_SHARE = 3
+#: Held to it on the everyday queue too. A list of people is waited for on its screen, and most are
+#: read in a second, so it is no job for the slow queue; but one made of photos takes minutes, and
+#: ten of them were every place the everyday worker has: no call was dialled, no code was sent.
+_SLOW_AT_TIMES = frozenset({"read_contact_list"})
 #: How long a published message counts as being with the worker. A run that failed for good leaves
 #: its row unconsumed until `OUTBOX_CONSUME_DEADLINE`, and must not hold its client's others back.
 OUTBOX_WITH_WORKER = timedelta(minutes=10)
@@ -754,7 +758,7 @@ async def claim_outbox_batch(
                 {
                     "limit": limit,
                     "share": OUTBOX_CLIENT_SHARE,
-                    "slow": sorted(BULK_JOBS),
+                    "slow": sorted(BULK_JOBS | _SLOW_AT_TIMES),
                     "slow_share": OUTBOX_CLIENT_SLOW_SHARE,
                     **WITH_WORKER_PARAMS,
                     "lease": OUTBOX_CLAIM_LEASE,
