@@ -5,7 +5,7 @@ takes the question, however it is asked and whatever is said in the same breath.
 from __future__ import annotations
 
 import pytest
-from whyb_shared.opening_notices import may_ask_about_us
+from whyb_shared.opening_notices import may_ask_about_us, says_ai
 from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken
 
 #: Written as the recogniser writes them, with no question mark.
@@ -69,3 +69,95 @@ def test_the_agent_is_asked_whatever_else_is_said(asked: str, language: str) -> 
 )
 def test_other_words_are_not_taken_for_it(said: str) -> None:
     assert not may_ask_about_us(said)
+
+
+#: What callers say every day that only looks like the question: "admission", "permission",
+#: "which item", "I came for ...".
+EVERYDAY = (
+    "I want admission for my son",
+    "please send your live location",
+    "there are two persons in my family",
+    "email me the brochure",
+    "the air conditioner is not cooling",
+    "he said he will come tomorrow",
+    "I am in a meeting call me later",
+    "said bye to him",
+    "which item is cheaper",
+    "I will ask my husband and tell you",
+    "what is the fee for ICU",
+    "is the doctor a real good one",
+    "मैं एडमिशन के लिए आई थी",
+    "बेटी के लिए आईफोन लेना है",
+    "दो लोग आएंगे",
+    "परमिशन मिल गई क्या",
+    "मैं कल इसलिए आई नहीं",
+    "कमीशन कितना लगेगा",
+    "पापा गए आई नहीं मम्मी",
+    "सीए आईटीआर भरते हैं क्या",
+    "इंसानियत के नाते बता दीजिए",
+    "हमारे यहाँ तीन आदमी हैं",
+    "मुझे रिपोर्ट चाहिए",
+    "ब्लड रिपोर्ट कब मिलेगी",
+    "दुकान कब तक खुली है",
+    "डॉक्टर साहब हैं क्या",
+    "आप कब आएंगे",
+    "అడ్మిషన్ కావాలి",
+    "మా అబ్బాయికి అడ్మిషన్ ఎప్పుడు",
+    "పర్మిషన్ తీసుకోవాలి",
+    "కమిషన్ ఎంత తీసుకుంటారు",
+    "ఏ ఐటమ్ బాగుంటుంది",
+    "ఏ ఐడీ ప్రూఫ్ కావాలి",
+    "రిపోర్ట్ ఎప్పుడు వస్తుంది",
+    "డాక్టర్ గారు ఉన్నారా",
+    "ఎంత అవుతుంది",
+    "ట్రాన్స్‌మిషన్ ప్రాబ్లం ఉంది కారులో",
+    "రేపు పొద్దున్న రమ్మంటారా",
+)
+#: Everyday lines about somebody else or a machine of their own. They may be taken for the question,
+#: which costs them nothing: they are answered by the model as any other words.
+OF_SOMETHING_ELSE = (
+    "my washing machine is not working",
+    "the computer course fees please",
+    "do you do human resources training",
+    "my mail id is on your records",
+    "do you have a computer science branch",
+    "I came for the machine repair",
+    "the lift machine is broken",
+    "I need a sewing machine service",
+    "वॉशिंग मशीन खराब है",
+    "कंप्यूटर कोर्स की फीस कितनी है",
+    "एक्सरे मशीन है क्या आपके पास",
+    "सिलाई मशीन ठीक करते हैं",
+    "वो अच्छे इंसान हैं",
+    "ఇద్దరు మనుషులు వస్తారు",
+    "మా మనిషిని పంపిస్తాను",
+    "వాషింగ్ మిషన్ పని చేయట్లేదు",
+    "కంప్యూటర్ కోర్సు ఫీజు ఎంత",
+    "కుట్టు మిషన్ రిపేర్ చేస్తారా",
+    "రేపు ఒక మనిషి వస్తాడు",
+    "మనిషికి ఎంత పడుతుంది",
+    "మెడికల్ రికార్డులు తీసుకురావాలా",
+    "భూమి రికార్డులు ఉన్నాయి",
+)
+
+
+@pytest.mark.parametrize("said", EVERYDAY)
+def test_everyday_words_are_not_the_question(said: str) -> None:
+    assert not may_ask_about_us(said)
+
+
+@pytest.mark.parametrize("language", ["te-IN", "hi-IN", "en-IN"])
+@pytest.mark.parametrize("said", OF_SOMETHING_ELSE)
+def test_words_about_something_else_are_answered_as_any_other(said: str, language: str) -> None:
+    for before in BEFORE:
+        spoken = [*before, Spoken("caller", said)]
+        watch = SpeechWatch(SpeechRules(), language=language, can_listen=True)
+        assert watch.ending(spoken) is None
+        assert not watch.line_answer(spoken, language)
+
+
+@pytest.mark.parametrize(
+    "said", ["मैं एआई हूँ", "ए आई हो क्या", "ए.आई. है", "एआईसे बात", "మీరు ఏఐనా", "ఏ ఐ నా", "ఇది ఏ ఐ"]
+)
+def test_ai_is_still_heard_however_it_is_written(said: str) -> None:
+    assert says_ai(said)
