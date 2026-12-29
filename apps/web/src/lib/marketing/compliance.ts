@@ -129,6 +129,11 @@ export const WHERE_IT_RUNS =
  */
 export const DATA_PROMISES: readonly { term: string; detail: string }[] = [
   {
+    // The founder's own words (29 Dec 2026); the privacy policy and the DPA promise the same.
+    term: "Your data is never sold",
+    detail: "We never sell your data or use it for anyone’s marketing.",
+  },
+  {
     term: "One business cannot see another",
     detail:
       "Separation is enforced by the database on every query, not by application code " +
