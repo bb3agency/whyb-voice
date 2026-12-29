@@ -1,0 +1,73 @@
+"""A booking walked from the call that makes it to the call that reminds of it."""
+
+from __future__ import annotations
+
+from typing import Any
+from uuid import UUID
+
+import httpx
+import pytest
+from apps.api.appointments import service
+from apps.api.copilot.appointment_actions import APPOINTMENTS_LIST
+from apps.api.copilot.tools import ToolContext
+from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
+from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
+from apps.api.ingest.service import normalize_phone
+from sqlalchemy import text
+from tests.appointments_calls_test import PERSON, _ring, _says
+from tests.appointments_support import (
+    RAVI,
+    Calendar,
+    book,
+    clinic,
+    google,
+    held,
+    soon,
+)
+from tests.bookings_on_a_call_test import _agent_books
+from tests.business_profile_test import _owner
+from tests.callback_dispatch_test import _daytime
+from tests.closed_days_test import _put
+from tests.own_call_loop_test import SECRET, Place, carrier, loop, place, rings
+from whyb_shared.engine import CallContext
+
+__all__ = ["_daytime", "carrier", "google", "loop", "place"]
+
+LAKSHMI = "+919876543211"
+
+
+async def _dials(monkeypatch: pytest.MonkeyPatch, tenant_id: UUID, booking: UUID) -> CallContext:
+    seen: list[CallContext] = []
+    engine = get_engine()
+    original = engine.start_outbound_call
+
+    async def spy(ref: str, to: str, ctx: CallContext) -> str:
+        seen.append(ctx)
+        return await original(ref, to, ctx)
+
+    monkeypatch.setattr(engine, "start_outbound_call", spy)
+    assert (await _ring(tenant_id, booking))["dialled"] == 1
+    return seen[0]
+
+
+async def test_nobody_is_booked_on_a_day_callers_are_told_the_business_is_shut(
+    google: Calendar,
+) -> None:
+    tenant_id, agent_id, account = await clinic(calendar=True)
+    assert account is not None
+    row = await book(tenant_id, soon(), phone=LAKSHMI)
+    owner = await _owner(tenant_id)
+    shut, open_again = soon(5, "11:00"), soon(6, "11:00")
+    await _put(owner, holidays=[f"{shut:%Y-%m-%d}"], tell_callers_closed=True)
+
+    assert await _agent_books(tenant_id, account, agent_id, shut) == "outside_hours"
+    wants: dict[str, Any] = {"answer": "new_time", "time": "11:00 am", "confirmed": "yes"}
+    said = await _says(tenant_id, agent_id, LAKSHMI, **wants, day=f"{shut:%Y-%m-%d}")
+    assert said.status == "taken"
+    assert (await held(tenant_id, row.id)).starts_at == soon()
+
+    assert await _agent_books(tenant_id, account, agent_id, open_again) == "booked"
+    # Only the outgoing calls stop on a day the business has not said it is shut.
+    await _put(owner, holidays=[f"{shut:%Y-%m-%d}"], tell_callers_closed=False)
+    assert await _agent_books(tenant_id, account, agent_id, shut) == "booked"
