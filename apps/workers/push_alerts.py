@@ -109,9 +109,10 @@ def _due_at(item: AttentionItem, *, now: datetime) -> datetime:
     """When the item became news. Low credit is dated by the last ledger entry, which stands
     still once calls stop, while the state is news again at each day's `CREDIT_LOW_AGAIN_AT`.
     A phone added in the middle of a day hears from the next morning, like any backlog."""
+    since: datetime = item.occurred_at
     if item.kind != "credit_low":
-        return item.occurred_at
-    return max(item.occurred_at, datetime.combine(_credit_day(now), CREDIT_LOW_AGAIN_AT, IST))
+        return since
+    return max(since, datetime.combine(_credit_day(now), CREDIT_LOW_AGAIN_AT, IST))
 
 
 def dedupe_key(item: AttentionItem, *, now: datetime) -> str:
