@@ -243,3 +243,54 @@ async def test_a_sound_the_store_would_not_delete_is_asked_for_again() -> None:
     for recording_id, status in ((waiting, "queued"), (being_heard, "hearing")):
         assert (await _row(tenant_id, "first_run_recordings", recording_id))[0] == status
         assert await _sound_dropped(tenant_id, recording_id) == (0, True)
+
+
+async def test_a_list_whose_job_was_lost_is_ended_and_its_file_deleted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: the file a client gave a campaign, with everybody's number in it, is kept after
+    the job that reads and deletes it was lost."""
+    from apps.api.campaigns import lists
+    from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB
+    from tests.campaign_controls_test import _account, _campaign
+
+    account = await _account()
+    campaign = await _campaign(account)
+    async with tenant_session(account.tenant_id) as session:
+        lost, waiting = [
+            await lists.begin(
+                session,
+                tenant_id=account.tenant_id,
+                campaign_id=campaign,
+                name="people.xlsx",
+                source="file",
+            )
+            for _ in range(2)
+        ]
+        await session.execute(
+            text("UPDATE contact_lists SET updated_at = :at WHERE id = :id"),
+            {"at": datetime.now(UTC) - timedelta(hours=2), "id": lost},
+        )
+        await lists.queue_reading(
+            session, tenant_id=account.tenant_id, list_id=lost, files=[("key", "xlsx")]
+        )
+    assert account.tenant_id in await interrupted_work.tenants_with_recent_work(datetime.now(UTC))
+
+    async def _only(_now: datetime) -> list[UUID]:
+        return [account.tenant_id]
+
+    monkeypatch.setattr(interrupted_work, "tenants_with_recent_work", _only)
+    assert "lists=1" in await interrupted_work.end_interrupted_work({})
+    async with tenant_session(account.tenant_id) as session:
+        states = dict((await session.execute(text("SELECT id, state FROM contact_lists"))).all())
+        dropped = (
+            await session.scalars(
+                text(
+                    "SELECT payload->>'upload_id' FROM outbox_messages WHERE job = :job "
+                    "AND payload->>'tenant_id' = :tid"
+                ),
+                {"job": DELETE_KB_UPLOAD_OBJECTS_JOB, "tid": str(account.tenant_id)},
+            )
+        ).all()
+    assert states == {lost: "failed", waiting: "reading"}
+    assert dropped == [str(lost)]

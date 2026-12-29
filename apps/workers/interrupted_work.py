@@ -1,6 +1,6 @@
-"""Ends Pip background jobs, teach-box teachings, spoken pieces of the first run's brief and
-knowledge readings ("Read it again", `kb_uploads.read_state = 'reading'`) that a worker abandoned
-mid-run.
+"""Ends Pip background jobs, teach-box teachings, spoken pieces of the first run's brief, a
+campaign's lists still being read (with their files) and knowledge readings ("Read it again",
+`kb_uploads.read_state = 'reading'`) that a worker abandoned mid-run.
 
 Both workers claim a row by moving it out of `queued` (`copilot/jobs.claim_job`,
 `kb_teach.run_kb_teaching`). A redeploy cancels the attempt and arq retries it, and the
@@ -37,6 +37,8 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from apps.api.campaigns.lists import GIVEN_UP_DETAIL
+from apps.api.campaigns.lists import READ_JOB as READ_LIST_JOB
 from apps.api.copilot.identity import ASSISTANT_NAME
 from apps.api.copilot.jobs import COPILOT_JOB
 from apps.api.core.logging import get_logger
@@ -64,6 +66,10 @@ STALE_AFTER: Final = timedelta(minutes=15)
 #: How long a row may wait to be claimed. A message normally runs within seconds; this is
 #: longer than any backlog after an outage of the queue, whose work still runs late.
 UNCLAIMED_AFTER: Final = timedelta(hours=6)
+
+#: How long a list may say "Reading". Past the 20 minutes its screen gives it, so a job that waited
+#: behind a backlog still finds its list.
+UNREAD_LIST_AFTER: Final = timedelta(hours=1)
 
 #: How far back the outbox is read for tenants. Far longer than the gap between a message
 #: and its run, and far shorter than the outbox's 90-day prune floor.
@@ -127,6 +133,15 @@ RETURNING r.id, old.object_key IS NOT NULL, old.status IN ('queued', 'hearing')
 """
 
 
+#: A list whose job was lost. Its owner reads so already (`lists.READING_GIVEN_UP`); what is left
+#: is the file, somebody's whole customer list, which only the job that is gone would delete.
+_END_LISTS_SQL: Final = """
+UPDATE contact_lists SET state = 'failed', detail = :detail, updated_at = now()
+WHERE state = 'reading' AND updated_at < :unread
+RETURNING id
+"""
+
+
 async def tenants_with_recent_work(now: datetime) -> list[UUID]:
     """Accounts that queued such work inside `TENANT_LOOKBACK`.
 
@@ -138,7 +153,7 @@ async def tenants_with_recent_work(now: datetime) -> list[UUID]:
             await session.execute(
                 text(_TENANTS_SQL),
                 {
-                    "jobs": [COPILOT_JOB, TEACH_JOB, READ_KB_UPLOAD_JOB, HEAR_JOB],
+                    "jobs": [COPILOT_JOB, TEACH_JOB, READ_KB_UPLOAD_JOB, HEAR_JOB, READ_LIST_JOB],
                     "since": now - TENANT_LOOKBACK,
                     "limit": MAX_TENANTS_PER_TICK,
                 },
@@ -153,8 +168,9 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
     now = datetime.now(UTC)
     cutoff = now - STALE_AFTER
     unclaimed = now - UNCLAIMED_AFTER
+    unread = now - UNREAD_LIST_AFTER
     tenants = await tenants_with_recent_work(now)
-    jobs_ended = teachings_ended = readings_ended = recordings_ended = failed = 0
+    jobs_ended = teachings_ended = readings_ended = recordings_ended = lists_ended = failed = 0
     for tenant_id in tenants:
         # One account's lock timeout must not leave every account after it stuck; the
         # failed account is tried again on the next tick.
@@ -196,6 +212,14 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
                         await drop_stored_files(
                             session, tenant_id=tenant_id, upload_id=recording_id
                         )
+                unread_lists = (
+                    await session.scalars(
+                        text(_END_LISTS_SQL), {"detail": GIVEN_UP_DETAIL, "unread": unread}
+                    )
+                ).all()
+                lists_ended += len(unread_lists)
+                for list_id in unread_lists:
+                    await drop_stored_files(session, tenant_id=tenant_id, upload_id=list_id)
                 readings_ended += rowcount_of(
                     await session.execute(text(SETTLE_STALE_READS_SQL), {"cutoff": cutoff})
                 )
@@ -205,7 +229,7 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
                 "copilot_work_interrupted_sweep_failed",
                 extra={"tenant_id": str(tenant_id), "error": type(failure).__name__},
             )
-    if jobs_ended or teachings_ended or readings_ended or recordings_ended:
+    if jobs_ended or teachings_ended or readings_ended or recordings_ended or lists_ended:
         # An operator signal, not a page: each row is one person's request that a hung
         # provider or database call swallowed, and the person has been told on the row.
         log.warning(
@@ -215,11 +239,13 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
                 "teachings": teachings_ended,
                 "readings": readings_ended,
                 "recordings": recordings_ended,
+                "lists": lists_ended,
             },
         )
     return (
         f"tenants={len(tenants)} jobs={jobs_ended} teachings={teachings_ended} "
-        f"failed={failed} readings={readings_ended} recordings={recordings_ended}"
+        f"failed={failed} readings={readings_ended} recordings={recordings_ended} "
+        f"lists={lists_ended}"
     )
 
 
