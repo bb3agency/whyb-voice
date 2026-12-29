@@ -7,6 +7,7 @@ Cartesia overage where the meter uses the attested price, and at a model reading
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -24,6 +25,7 @@ from apps.api.billing.rates import (
 )
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
+from sqlalchemy import text
 
 NOW = datetime(2026, 12, 29, tzinfo=UTC)
 
@@ -131,8 +133,26 @@ async def test_the_inputs_are_read_from_what_is_recorded(monkeypatch: pytest.Mon
     monkeypatch.setattr(floor_inputs, "attested_minute_prices", prices)
     monkeypatch.setattr(floor_inputs, "floor_prompt_basis", basis)
     async with untenanted_session() as session:
+        # The table is append-only, so what this test records is taken back with the transaction.
+        operator = uuid.uuid4()
+        await session.execute(
+            text(
+                "INSERT INTO admin_users (id, name, role, created_at, updated_at) "
+                "VALUES (:id, 'Costs', 'operator', now(), now())"
+            ),
+            {"id": operator},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO platform_tts_prices (provider, inr_per_1k_chars, effective_from, "
+                "attested_by, source_note) VALUES ('cartesia', 4.84, :at, :by, 'test')"
+            ),
+            {"at": NOW, "by": operator},
+        )
         read = await floor_inputs.floor_inputs(session, engine="pipecat", at=NOW)
         none = await floor_inputs.floor_inputs(session, engine="fake", at=NOW)
+        await session.rollback()
     assert (read.clear_minute_inr, read.studio_minute_inr) == (Decimal("3.15"), Decimal("1.98"))
     assert read.own_model_inr_per_min == Decimal("0.5432")
+    assert read.studio_voice_inr_per_kchar == Decimal("4.84")
     assert (none.clear_minute_inr, none.studio_minute_inr) == (None, None)
