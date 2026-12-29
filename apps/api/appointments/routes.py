@@ -106,10 +106,13 @@ async def _shaped(
 ) -> list[s.AppointmentOut]:
     found = await session.execute(_LAST_CALLS, {"ids": [row.id for row in rows]})
     last = {UUID(str(r[0])): (str(r[1]), r[2]) for r in found}
-    return [_out(row, last.get(row.id), now) for row in rows]
+    never = await service.never_rung(session, rows)
+    return [_out(row, last.get(row.id), now, never=row.id in never) for row in rows]
 
 
-def _out(row: service.Row, last: tuple[str, datetime] | None, now: datetime) -> s.AppointmentOut:
+def _out(
+    row: service.Row, last: tuple[str, datetime] | None, now: datetime, *, never: bool
+) -> s.AppointmentOut:
     called = None
     if last is not None:
         kind, _, ended = last[0].partition("_")
@@ -134,9 +137,9 @@ def _out(row: service.Row, last: tuple[str, datetime] | None, now: datetime) -> 
         wanted_at=row.wanted_at,
         wanted_words=row.wanted_words,
         next_call=s.NextCallOut(kind=row.call_kind, at=row.next_call_at)
-        if row.call_kind is not None and row.next_call_at is not None
+        if row.call_kind is not None and row.next_call_at is not None and not never
         else None,
-        no_call_reason=cast(Any, row.no_call_reason),
+        no_call_reason="refused" if never else cast(Any, row.no_call_reason),
         last_call=called,
         calls_made=row.calls_made,
         answered_at=row.answered_at,
@@ -692,6 +695,12 @@ async def add_one(
     )
     if new:
         await _audit(session, request, principal, "added", object_id=row.id)
+    elif service.of_another(row, body.name):
+        raise ProblemError.conflict(
+            "appointment_number_taken",
+            f"This number is booked for that time already, for {row.name}.",
+            remediation="To add them too, choose a time a few minutes later.",
+        )
     return await _one(session, row)
 
 
@@ -908,6 +917,12 @@ async def call_now(
             "appointment_being_called",
             "They are being called already.",
             remediation="Wait until that call has ended.",
+        )
+    if await service.on_do_not_call(session, [row.phone_e164]):
+        raise ProblemError.conflict(
+            "appointment_cannot_be_called",
+            "This number is on your do-not-call list.",
+            remediation="Take it off the list first, if they have agreed to be called.",
         )
     local = ist_wall_clock(now)
     if not within_window(local):

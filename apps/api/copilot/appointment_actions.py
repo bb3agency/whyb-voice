@@ -33,7 +33,7 @@ from apps.api.copilot.actions import (
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean
 from apps.api.core.errors import ProblemError
 from apps.api.crm.one_call import normalised_phone
-from apps.api.tenancy.own_words import words_for
+from apps.api.tenancy.own_words import with_article, words_for
 
 _WHERE: Final = "on the bookings page"
 _PERMISSION: Final = "leads:dispatch"
@@ -89,7 +89,10 @@ async def _appointments_list(
     rows = await service.of_day(session, day)
     if not rows:
         return f"Nobody is booked on {day:%a} {day.day} {day:%b}."
-    counts = await service.counts_of(session, day)
+    counts, never = (
+        await service.counts_of(session, day),
+        await service.never_rung(session, rows[:_SHOWN]),
+    )
     needs = sum(counts.get(state, 0) for state in rules.NEEDS_OWNER)
     off, booked = counts.get("cancelled", 0), sum(counts.values())
     lines = [
@@ -102,7 +105,13 @@ async def _appointments_list(
                 f"{_STATE_WORDS[row.state]}"
                 + (f" · wants {_when(row.wanted_at)}" if row.wanted_at else "")
                 + (f" · with {row.with_whom}" if row.with_whom else "")
-                + (f" · call due {_when(row.next_call_at)}" if row.next_call_at else "")
+                + (
+                    " · will not be called, on the do-not-call list"
+                    if row.id in never
+                    else f" · call due {_when(row.next_call_at)}"
+                    if row.next_call_at
+                    else ""
+                )
             )
             + f" [appointment_id {row.id}]"
             + (f" [lead_id {row.lead_id}]" if row.lead_id else "")
@@ -156,9 +165,11 @@ async def _plan_add(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
     return Plan(
         object_id=str(actor.tenant_id),
         title=f"Add this {booking}",
-        summary=f"Add a {booking} for {_when(at)}{whom}.",
+        summary=f"Add {with_article(booking)} for {_when(at)}{whom}.",
         current=None,
-        proposed=f"{on_card(parsed.name, phone)}, {_when(at)}{whom}",
+        # The number whole, as every card about one typed in the chat: a digit read wrong would
+        # have a stranger rung about somebody's booking.
+        proposed=f"{' on '.join(part for part in (parsed.name, phone) if part)}, {_when(at)}{whom}",
         cost=_BILLED,
         reversal=f"You can move or cancel the {booking} at any time.",
         args={
@@ -194,6 +205,8 @@ async def _execute_add(
         applied=new,
         detail=f"Added for {_when(row.starts_at)}."
         if new
+        else f"This number is already booked for {_when(row.starts_at)}, for {row.name}."
+        if service.of_another(row, parsed.name)
         else f"They were already booked for {_when(row.starts_at)}.",
         audit_summary={"appointment_id": str(row.id)},
     )

@@ -169,7 +169,7 @@ _FIND_LEAD: Final = (
 _MAKE_LEAD: Final = (
     "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, data, "
     "created_at, updated_at) VALUES (:id, :tid, :aid, :phone, "
-    f"COALESCE(:name, {NAME_ON_FILE_SQL}), 'manual', 'new', "
+    f"COALESCE(:name, {NAME_ON_FILE_SQL}), :source, 'new', "
     "'{}'::jsonb, now(), now()) "
     "ON CONFLICT (tenant_id, phone_e164, agent_id) DO UPDATE SET "
     "name = COALESCE(NULLIF(btrim(leads.name), ''), EXCLUDED.name), updated_at = now() "
@@ -194,14 +194,28 @@ async def _make_lead(tenant_id: UUID, *, phone: str, agent_id: UUID, name: str |
 
 
 async def make_lead(
-    session: AsyncSession, *, tenant_id: UUID, phone: str, agent_id: UUID, name: str | None
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    phone: str,
+    agent_id: UUID,
+    name: str | None,
+    source: str = "manual",
 ) -> tuple[UUID, bool]:
-    """A lead a person of the account typed in, and whether it is new."""
+    """A lead of somebody not on file, and whether it is new. `source`: how a new one came
+    (`crm/models.LEAD_SOURCES`), typed in by a person of the account when left out."""
     lead_id = uuid7()
     row = (
         await session.execute(
             text(_MAKE_LEAD),
-            {"id": lead_id, "tid": tenant_id, "aid": agent_id, "phone": phone, "name": name},
+            {
+                "id": lead_id,
+                "tid": tenant_id,
+                "aid": agent_id,
+                "phone": phone,
+                "name": name,
+                "source": source,
+            },
         )
     ).scalar_one_or_none()
     if row is None:

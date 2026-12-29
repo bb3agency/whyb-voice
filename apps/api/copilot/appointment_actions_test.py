@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import text
 from tests.appointments_support import RAVI, book, held, soon
 from tests.lead_columns_test import _tenant
 
@@ -29,8 +30,6 @@ async def _keeps() -> UUID:
 
 async def _does(tenant_id: UUID, tool: Any, **args: Any) -> Executed:
     """Proposed, then pressed: what runs is the plan's own arguments."""
-    from sqlalchemy import text
-
     async with tenant_session(tenant_id) as session:
         user_id = await session.scalar(text("SELECT user_id FROM memberships LIMIT 1"))
         actor = ToolActor(tenant_id, UUID(str(user_id)), "owner", False)
@@ -83,3 +82,20 @@ async def test_pip_asks_again_for_what_cannot_be() -> None:
         await _does(
             tenant_id, APPOINTMENT_CHANGE, appointment_id=str(row.id), change="move", at=None
         )
+
+
+async def test_the_card_shows_the_whole_number_it_will_have_rung() -> None:
+    """FAILS IF: Pip reads one digit wrong and the owner agrees to "number ending 10"."""
+    tenant_id = await _keeps()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET own_words = CAST(:words AS jsonb)"),
+            {"words": '{"booking": "appointment"}'},
+        )
+        actor = ToolActor(tenant_id, uuid4(), "owner", False)
+        asked = {"phone": "98765 43210", "name": "Ravi", "with_whom": "Dr Rao"}
+        plan = await APPOINTMENT_ADD.plan(
+            session, actor, {**asked, "at": f"{soon():%Y-%m-%dT%H:%M}"}
+        )
+    assert plan.proposed.startswith(f"Ravi on {RAVI}, ") and RAVI not in plan.summary
+    assert plan.summary.startswith("Add an appointment for ")

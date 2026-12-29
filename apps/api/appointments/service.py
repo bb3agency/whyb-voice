@@ -26,6 +26,7 @@ from apps.api.appointments import settings as own
 from apps.api.appointments.models import By, CallKind, Source, State
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.crm.lead_definition import lead_source_of_call
 from apps.api.crm.one_call import make_lead
 from apps.api.crm.service import emit_lead_updated, set_lead_status
 from apps.api.db.base import uuid7
@@ -207,6 +208,24 @@ async def ahead_for_phone(session: AsyncSession, phone_e164: str, *, now: dateti
         )
     ).mappings()
     return [_row(row) for row in rows]
+
+
+async def on_do_not_call(session: AsyncSession, phones: Sequence[str]) -> set[str]:
+    if not phones:
+        return set()
+    held = await session.execute(
+        text("SELECT phone_e164 FROM dnc_list WHERE phone_e164 = ANY(:phones)"),
+        {"phones": list(phones)},
+    )
+    return {str(phone) for phone in held.scalars()}
+
+
+async def never_rung(session: AsyncSession, rows: Sequence[Row]) -> frozenset[UUID]:
+    """Those of `rows` with a call planned to a number on the do-not-call list, which the gate
+    will refuse. Asked when they are shown: numbers join and leave that list by many doors."""
+    planned = {row.id: row.phone_e164 for row in rows if row.next_call_at and row.phone_e164}
+    held = await on_do_not_call(session, list(planned.values()))
+    return frozenset(row_id for row_id, phone in planned.items() if phone in held)
 
 
 # --- the history ---------------------------------------------------------------------------
@@ -490,9 +509,10 @@ async def create(
     lead_id = await _lead_for(
         session,
         new.phone_e164,
-        name=new.name,
+        name=new.name if new.source in rules.NAMED_BY_A_PERSON else None,
         tenant_id=tenant_id,
         agent_id=new.agent_id or settings.agent_id,
+        call_id=new.source_call_id,
     )
     appointment_id = uuid7()
     # An event made on a call is written over once with our marks, the name and the number, so it is
@@ -535,6 +555,13 @@ async def create(
     return await get(session, appointment_id), True
 
 
+def of_another(held: Row, name: str | None) -> bool:
+    """Whether `name` is somebody else than the one this booking is for: a second child put down
+    at the same time under the family's one number. "Ravi" and "Ravi Kumar" are one person."""
+    one, other = (frozenset(said.casefold().split()) for said in (held.name or "", name or ""))
+    return bool(one and other) and not (one <= other or other <= one)
+
+
 async def _lead_for(
     session: AsyncSession,
     phone_e164: str | None,
@@ -542,9 +569,10 @@ async def _lead_for(
     name: str | None,
     tenant_id: UUID,
     agent_id: UUID | None,
+    call_id: UUID | None = None,
 ) -> UUID | None:
     """The person's own record, made when they have none; None without a number, or for somebody
-    whose record was deleted, who is not brought back."""
+    whose record was deleted, who is not brought back. `call_id`: the call they booked on."""
     if phone_e164 is None:
         return None
     found = await session.scalar(
@@ -560,11 +588,32 @@ async def _lead_for(
         return None
     try:
         made, _ = await make_lead(
-            session, tenant_id=tenant_id, phone=phone_e164, agent_id=agent_id, name=name
+            session,
+            tenant_id=tenant_id,
+            phone=phone_e164,
+            agent_id=agent_id,
+            name=name,
+            source=await _source_of(session, call_id),
         )
     except ProblemError:
         return None
     return made
+
+
+async def _source_of(session: AsyncSession, call_id: UUID | None) -> str:
+    """How somebody who booked came to us, as the call itself will say when it is written up."""
+    call = (
+        await session.execute(
+            text(
+                "SELECT direction, trial_call OR paid_test_call, campaign_id IS NOT NULL "
+                "FROM calls WHERE id = :id"
+            ),
+            {"id": call_id},
+        )
+    ).first()
+    if call is None:
+        return "manual"
+    return lead_source_of_call(direction=str(call[0]), trial=bool(call[1]), campaign=bool(call[2]))
 
 
 async def tell_calendar(session: AsyncSession, row: Row, *, tenant_id: UUID) -> None:
@@ -608,9 +657,9 @@ async def _move_lead(
         await emit_lead_updated(session, [lead_id])
 
 
-async def _take_arrival_back(session: AsyncSession, lead_id: UUID | None) -> None:
-    """An arrival pressed by mistake: the stage it gave the person goes back to what it was, while
-    nothing has moved them since."""
+async def _take_stage_back(session: AsyncSession, lead_id: UUID | None, stage: str) -> None:
+    """The stage a booking gave somebody by mistake (an arrival pressed wrongly, a number that was
+    another person's) goes back to what it was, while nothing has moved them since."""
     if lead_id is None:
         return
     latest = (
@@ -618,19 +667,31 @@ async def _take_arrival_back(session: AsyncSession, lead_id: UUID | None) -> Non
             text(
                 "SELECT e.actor, e.payload->>'status', e.payload->'before'->>'status', "
                 "e.payload->'undone' IS NOT NULL FROM lead_events e "
-                "JOIN leads l ON l.id = e.lead_id AND l.deleted_at IS NULL AND l.status = 'won' "
+                "JOIN leads l ON l.id = e.lead_id AND l.deleted_at IS NULL AND l.status = :stage "
                 "WHERE e.lead_id = :id AND e.type = 'status_change' "
                 "ORDER BY e.created_at DESC, e.id DESC LIMIT 1"
             ),
-            {"id": lead_id},
+            {"id": lead_id, "stage": stage},
         )
     ).first()
-    if latest is None or latest[2] is None or latest[3] or latest[:2] != ("appointments", "won"):
+    if latest is None or latest[2] is None or latest[3] or latest[:2] != ("appointments", stage):
         return
     if await set_lead_status(
-        session, lead_id, status=str(latest[2]), expected_status="won", actor="appointments"
+        session, lead_id, status=str(latest[2]), expected_status=stage, actor="appointments"
     ):
         await emit_lead_updated(session, [lead_id])
+
+
+async def _has_a_booking(session: AsyncSession, lead_id: UUID | None) -> bool:
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM appointments WHERE lead_id = :id "
+                "AND state <> 'cancelled')"
+            ),
+            {"id": lead_id},
+        )
+    )
 
 
 #: What a call is about: a change of any of these is a new version, and a new question.
@@ -665,7 +726,7 @@ async def _changed(
             "lead_id": await _lead_for(
                 session,
                 sets["phone_e164"],
-                name=sets.get("name", row.name),
+                name=sets.get("name", row.name) if row.source in rules.NAMED_BY_A_PERSON else None,
                 tenant_id=tenant_id,
                 agent_id=row.agent_id or resolved.agent_id,
             ),
@@ -700,6 +761,8 @@ async def _changed(
         await replan(session, fresh, resolved, now=now)
     if renumbered and fresh.state not in rules.OVER:
         await _move_lead(session, fresh.lead_id, "booked", tenant_id=tenant_id)
+    if row.lead_id != fresh.lead_id and not await _has_a_booking(session, row.lead_id):
+        await _take_stage_back(session, row.lead_id, "hot")
     if etag is None:
         await tell_calendar(session, fresh, tenant_id=tenant_id)
     return await get(session, row.id)
@@ -815,7 +878,7 @@ async def mark_arrived(
     if arrived:
         await _move_lead(session, row.lead_id, "arrived", tenant_id=tenant_id)
     else:
-        await _take_arrival_back(session, row.lead_id)
+        await _take_stage_back(session, row.lead_id, "won")
     return done
 
 
@@ -980,10 +1043,13 @@ __all__ = [
     "mark_arrived",
     "move",
     "names_with",
+    "never_rung",
     "next_version",
     "not_found",
     "note",
+    "of_another",
     "of_day",
+    "on_do_not_call",
     "per_day",
     "replan",
     "replan_all",

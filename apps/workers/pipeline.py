@@ -195,6 +195,7 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.caller_lookup import NAME_ON_FILE_SQL
 from apps.api.crm.corrections import CORRECTED_KEYS_SQL, CORRECTED_VALUES_SQL
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
+from apps.api.crm.lead_definition import lead_source_of_call
 from apps.api.crm.note_language import ENGLISH, read_language, said_after
 from apps.api.crm.outcomes import CallFacts, derive_outcome, hint_of, talked_through
 from apps.api.crm.service import emit_lead_created, emit_lead_updated
@@ -4872,7 +4873,7 @@ async def _upsert_lead(
             if call_row is not None and call_row[1] is not None
             else None
         )
-        source = _lead_source(
+        source = lead_source_of_call(
             direction=direction,
             trial=trial,
             campaign=call_row is not None and call_row[1] is not None,
@@ -5032,20 +5033,6 @@ async def _upsert_lead(
                 # stands at the end of the call that brought it (D-841).
                 await emit_lead_created(session, [resolved_id])
     return resolved_id
-
-
-def _lead_source(*, direction: str, trial: bool, campaign: bool) -> str:
-    """How a lead came to us, from the call that created it (`crm/models.LEAD_SOURCES`).
-
-    `test_call` for a test call, a free trial's or a paying owner's own (founder decision 7,
-    D-859), `campaign` only for a
-    campaign dial, `outbound_call` for any other call we placed (a call back, the "call
-    this lead" button). It used to be `campaign` for every outbound call (F-7)."""
-    if trial:
-        return "test_call"
-    if direction == "inbound":
-        return "inbound_call"
-    return "campaign" if campaign else "outbound_call"
 
 
 #: The quantum `usage_events.qty` stores at, read off the column.

@@ -420,6 +420,10 @@ async def save_profile(
         from apps.api.teach.pinned_after_profile import follow_profile
 
         await follow_profile(session, tenant_id=tenant_id, was=stored, now=saved)
+    if "hours" in changed:
+        from apps.api.actions.hours_follow import follow_opening_hours
+
+        await follow_opening_hours(session, was=stored.hours, now=saved.hours)
     updated = await apply_to_agents(session, tenant_id=tenant_id, changed=changed)
     if changed:
         # What the business sells may no longer match its agents' lead details (D-889).
