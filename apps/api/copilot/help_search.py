@@ -62,6 +62,9 @@ _SAME: Final = 12.0
 #: A word reached through the word list says less than one the person typed.
 _LISTED: Final = 0.8
 _CORRECTED: Final = 0.7
+#: The most words one question has its spelling looked up for. Each is compared with every word of
+#: the articles on the server's one thread, and a long pasted text would hold up everybody else.
+_CORRECTIONS: Final = 30
 #: A listed word this long also matches longer forms of itself.
 _LATIN_PREFIX: Final = 5
 _NATIVE_PREFIX: Final = 3
@@ -327,7 +330,7 @@ def _asked(question: str) -> tuple[dict[str, float], float]:
     tokens = [_words_file()["_instead"].get(w, [w])[0] for w in words(question.replace("-", " "))]
     keys = [_key(token) for token in tokens]
     asked: dict[str, float] = dict.fromkeys(_joined(question), 1.0)
-    placed = lost = 0
+    placed = lost = corrected = 0
 
     def add(word: str, worth: float) -> None:
         asked[word] = max(asked.get(word, 0.0), worth)
@@ -358,11 +361,10 @@ def _asked(question: str) -> tuple[dict[str, float], float]:
         if known or means:
             placed += bool(({stem} & idf.keys() | set(means or ())) - _ASKING)
             continue
-        close = (
-            difflib.get_close_matches(stem, idf, n=1, cutoff=0.82)
-            if token.isascii() and len(token) >= 5
-            else ()
-        )
+        close: list[str] = []
+        if token.isascii() and len(token) >= 5 and corrected < _CORRECTIONS:
+            corrected += 1
+            close = difflib.get_close_matches(stem, idf, n=1, cutoff=0.82)
         for word in close:
             add(word, _CORRECTED)
         lost += not close
