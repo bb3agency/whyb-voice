@@ -148,6 +148,9 @@ async def test_a_phone_is_sent_few_codes_whoever_asks(whatsapp: _WhatsApp) -> No
     refused = await _asks(headers, "/code", number=phone)
     assert _code(refused) == "phone_code_limit"
     assert len(whatsapp.sent) == phone_proof.CODES_PER_NUMBER_A_DAY
+    # The refusal says to use the code they have, so that one still works.
+    held = whatsapp.sent[0][1]
+    assert (await _asks(headers, "/confirm", number=phone, code=held)).status_code == 204
 
 
 async def test_a_code_that_never_left_can_be_asked_for_again_at_once(whatsapp: _WhatsApp) -> None:
