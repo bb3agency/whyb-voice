@@ -376,7 +376,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/warnings": _ADMIN_WARNINGS,
     "PUT /v1/ops/warnings": _ADMIN_WARNINGS,
     "POST /v1/ops/warnings/number": _ADMIN_WARNINGS,
-    "POST /v1/ops/warnings/number/confirm": _ADMIN_WARNINGS,
     "DELETE /v1/ops/warnings/number": _ADMIN_WARNINGS,
     "POST /v1/ops/warnings/templates": _ADMIN_WARNINGS,
     "GET /v1/ops/balances": BoundedByConstruction(

@@ -2,8 +2,7 @@
 
     GET    /v1/ops/warnings                  my switches, my number (masked), our WhatsApp at Meta
     PUT    /v1/ops/warnings                  switch email and WhatsApp on or off, for me
-    POST   /v1/ops/warnings/number           add or change my number, and send it a code
-    POST   /v1/ops/warnings/number/confirm   the code
+    POST   /v1/ops/warnings/number           add or change my number
     DELETE /v1/ops/warnings/number           forget my number
     POST   /v1/ops/warnings/test             send me one by every way I have on
     POST   /v1/ops/warnings/templates        send Meta our three messages for approval
@@ -91,9 +90,6 @@ class AdminWarningsOut(BaseModel):
     whatsapp_on: bool
     #: The number with its middle hidden, or null when none was added.
     number_masked: str | None
-    number_confirmed: bool
-    #: A code is on its way and can still be entered.
-    code_waiting: bool
     #: How many admin accounts are told by each way now, this one included.
     told_by_email: int
     told_by_whatsapp: int
@@ -113,12 +109,6 @@ class NumberIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     number: str = Field(min_length=3, max_length=32)
-
-
-class CodeIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    code: str = Field(min_length=4, max_length=12)
 
 
 class TestSentOut(BaseModel):
@@ -187,8 +177,6 @@ async def _out(me: UUID, own: warnings.OwnWhatsApp) -> AdminWarningsOut:
         email_on=mine.email_on,
         whatsapp_on=mine.whatsapp_on,
         number_masked=mine.masked,
-        number_confirmed=mine.verified_at is not None,
-        code_waiting=mine.code_waiting,
         told_by_email=sum(1 for a in everybody if a.email and a.email_on),
         told_by_whatsapp=sum(1 for a in everybody if a.whatsapp_to) if ready else 0,
         last_email=_last_out(last.get("email")),
@@ -234,30 +222,14 @@ async def set_my_warnings(
 @router.post(
     "/number",
     response_model=AdminWarningsOut,
-    summary="Add or change your WhatsApp number, and send it a code",
+    summary="Add or change your WhatsApp number",
     openapi_extra=permission_meta("admin:tenants"),
 )
-async def add_my_number(payload: NumberIn, request: Request, principal: Writer) -> AdminWarningsOut:
-    me = _me(principal)
-    await warnings.start_number(principal, me, payload.number, ip=client_request_ip(request))
-    return await _out(me, await warnings.own_whatsapp())
-
-
-@router.post(
-    "/number/confirm",
-    response_model=AdminWarningsOut,
-    summary="Confirm your WhatsApp number with the code",
-    openapi_extra=permission_meta("admin:tenants"),
-)
-async def confirm_my_number(
-    payload: CodeIn, request: Request, principal: Writer
+async def save_my_number(
+    payload: NumberIn, request: Request, principal: Writer
 ) -> AdminWarningsOut:
     me = _me(principal)
-    verdict = await warnings.confirm_number(
-        principal, me, payload.code, ip=client_request_ip(request)
-    )
-    if verdict != "right":
-        raise warnings.refuse_code(verdict)
+    await warnings.save_number(principal, me, payload.number, ip=client_request_ip(request))
     return await _out(me, await warnings.own_whatsapp())
 
 

@@ -161,6 +161,8 @@
   --button-primary-shadow: 0 0 #0000;
   --type-body: 0.875rem;
   --type-meta: 0.8125rem;
+  /* How much smaller every text is on a phone: `postcss-phone-type.cjs` takes it off each size. */
+  --type-trim: 0px;
   /* A field's label, its help and its error. */
   --field-note: var(--text-xs);
   --field-note-line: var(--text-xs--line-height);
@@ -1191,6 +1193,15 @@ body {
   background: var(--app);
   color: var(--text);
   font-family: var(--font-sans);
+  /* Written, so that text with no size of its own is smaller on a phone too. */
+  font-size: 1rem;
+}
+
+/* Every screen under 640px, public and signed in (founder, 29 Dec 2026). */
+@media (max-width: 39.9375rem) {
+  :root {
+    --type-trim: 2px;
+  }
 }
 
 
@@ -1224,6 +1235,11 @@ body {
   select,
   textarea {
     font-size: max(16px, 1rem);
+  }
+
+  /* The words in an empty box may be smaller: only the box's own size makes the page zoom. */
+  ::placeholder {
+    font-size: 1rem;
   }
 
   /*

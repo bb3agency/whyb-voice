@@ -2431,10 +2431,6 @@
       "AdminWarningsOut": {
         "additionalProperties": false,
         "properties": {
-          "code_waiting": {
-            "title": "Code Waiting",
-            "type": "boolean"
-          },
           "email": {
             "anyOf": [
               {
@@ -2470,10 +2466,6 @@
               }
             ]
           },
-          "number_confirmed": {
-            "title": "Number Confirmed",
-            "type": "boolean"
-          },
           "number_masked": {
             "anyOf": [
               {
@@ -2506,8 +2498,6 @@
           "email_on",
           "whatsapp_on",
           "number_masked",
-          "number_confirmed",
-          "code_waiting",
           "told_by_email",
           "told_by_whatsapp",
           "last_email",
@@ -22296,22 +22286,6 @@
           "forfeited_credit_inr"
         ],
         "title": "ClosureOut",
-        "type": "object"
-      },
-      "CodeIn": {
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "maxLength": 12,
-            "minLength": 4,
-            "title": "Code",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code"
-        ],
-        "title": "CodeIn",
         "type": "object"
       },
       "CodeOut": {
@@ -144714,7 +144688,7 @@
         "x-whyb-permission": "admin:tenants"
       },
       "post": {
-        "operationId": "add_my_number_v1_ops_warnings_number_post",
+        "operationId": "save_my_number_v1_ops_warnings_number_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -144743,45 +144717,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Add or change your WhatsApp number, and send it a code",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "admin:tenants"
-      }
-    },
-    "/v1/ops/warnings/number/confirm": {
-      "post": {
-        "operationId": "confirm_my_number_v1_ops_warnings_number_confirm_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CodeIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminWarningsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Confirm your WhatsApp number with the code",
+        "summary": "Add or change your WhatsApp number",
         "tags": [
           "ops"
         ],

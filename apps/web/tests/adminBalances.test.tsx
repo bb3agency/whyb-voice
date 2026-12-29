@@ -246,29 +246,31 @@ describe("how I am warned", () => {
     expect(await screen.findByText("You are not warned")).toBeTruthy();
   });
 
-  it("adds a number and confirms it with the code", async () => {
+  it("saves a number and warns it from then on, with no code, before Meta has answered too", async () => {
     const number_masked = "+91 ••••• ••345";
+    const messages = MESSAGES.map((m) => ({ ...m, status: "waiting" as const }));
+    const waiting = { state: "waiting" as const, messages };
     const { calls } = await renderAdminRoute(
       <BalancesPage />,
       routes(balances([]), {
-        [`POST ${WARNINGS_PATH}/number`]: warnings({ number_masked, code_waiting: true }),
-        [`POST ${WARNINGS_PATH}/number/confirm`]: warnings({ number_masked, number_confirmed: true, whatsapp_on: true }),
+        [WARNINGS_PATH]: warnings({}, waiting),
+        [`POST ${WARNINGS_PATH}/number`]: warnings({ number_masked, whatsapp_on: true }, waiting),
       }),
     );
     await openRow(WARNED);
     fireEvent.change(await screen.findByLabelText("Your WhatsApp number"), { target: { value: "9000012345" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
-    fireEvent.change(await screen.findByLabelText("Code from WhatsApp"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const on = await screen.findByRole("switch", { name: "Warn me by WhatsApp" });
     expect((on as HTMLInputElement).checked).toBe(true);
-    expect(JSON.parse(calls.find((c) => c.path.endsWith("/number/confirm"))!.body!)).toEqual({ code: "123456" });
+    expect(screen.getByRole("button", { name: "Change number" })).toBeTruthy();
+    expect(JSON.parse(calls.find((c) => c.path.endsWith("/number"))!.body!)).toEqual({ number: "9000012345" });
   });
 
-  it("asks before it removes a number, which only a new code brings back", async () => {
+  it("asks before it removes a number", async () => {
     const { calls } = await renderAdminRoute(
       <BalancesPage />,
       routes(balances([]), {
-        [WARNINGS_PATH]: warnings({ number_masked: "+91 ••••• ••345", number_confirmed: true, whatsapp_on: true }),
+        [WARNINGS_PATH]: warnings({ number_masked: "+91 ••••• ••345", whatsapp_on: true }),
         [`DELETE ${WARNINGS_PATH}/number`]: warnings(),
       }),
     );
@@ -289,14 +291,13 @@ describe("how I am warned", () => {
     expect(await screen.findAllByText(/does not have permission/)).toHaveLength(1);
   });
 
-  it("says WhatsApp is waiting for Meta, and asks for no number until then", async () => {
+  it("says WhatsApp is waiting for Meta", async () => {
     const messages = MESSAGES.map((m) => ({ ...m, status: "waiting" as const }));
     await renderAdminRoute(
       <BalancesPage />,
       routes(balances([]), { [WARNINGS_PATH]: warnings({}, { state: "waiting", messages }) }),
     );
     expect((await screen.findAllByText("Waiting for Meta")).length).toBeGreaterThan(0);
-    expect(screen.queryByLabelText("Your WhatsApp number")).toBeNull();
     expect(screen.queryByRole("button", { name: "Send to Meta" })).toBeNull();
   });
 

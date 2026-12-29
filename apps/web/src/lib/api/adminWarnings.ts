@@ -42,15 +42,9 @@ export function useSetWarnings() {
   );
 }
 
-export function useAddNumber() {
+export function useSaveNumber() {
   return useWarningsWrite((number: string) =>
     apiRequest<AdminWarnings>(adminSession(), `${WARNINGS_PATH}/number`, { method: "POST", body: { number } }),
-  );
-}
-
-export function useConfirmNumber() {
-  return useWarningsWrite((code: string) =>
-    apiRequest<AdminWarnings>(adminSession(), `${WARNINGS_PATH}/number/confirm`, { method: "POST", body: { code } }),
   );
 }
 

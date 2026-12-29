@@ -18702,27 +18702,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add or change your WhatsApp number, and send it a code */
-        post: operations["add_my_number_v1_ops_warnings_number_post"];
+        /** Add or change your WhatsApp number */
+        post: operations["save_my_number_v1_ops_warnings_number_post"];
         /** Forget your WhatsApp number */
         delete: operations["remove_my_number_v1_ops_warnings_number_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ops/warnings/number/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirm your WhatsApp number with the code */
-        post: operations["confirm_my_number_v1_ops_warnings_number_confirm_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -20616,16 +20599,12 @@ export interface components {
         };
         /** AdminWarningsOut */
         AdminWarningsOut: {
-            /** Code Waiting */
-            code_waiting: boolean;
             /** Email */
             email: string | null;
             /** Email On */
             email_on: boolean;
             last_email: components["schemas"]["LastToldOut"] | null;
             last_whatsapp: components["schemas"]["LastToldOut"] | null;
-            /** Number Confirmed */
-            number_confirmed: boolean;
             /** Number Masked */
             number_masked: string | null;
             /** Told By Email */
@@ -27251,11 +27230,6 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
-        };
-        /** CodeIn */
-        CodeIn: {
-            /** Code */
-            code: string;
         };
         /** CodeOut */
         CodeOut: {
@@ -87665,7 +87639,7 @@ export interface operations {
             };
         };
     };
-    add_my_number_v1_ops_warnings_number_post: {
+    save_my_number_v1_ops_warnings_number_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -87706,39 +87680,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminWarningsOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    confirm_my_number_v1_ops_warnings_number_confirm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CodeIn"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {

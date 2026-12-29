@@ -89,8 +89,6 @@ export function warnings(over: Partial<AdminWarnings> = {}, whatsapp: Partial<Ad
     email_on: true,
     whatsapp_on: false,
     number_masked: null,
-    number_confirmed: false,
-    code_waiting: false,
     told_by_email: 2,
     told_by_whatsapp: 0,
     last_email: null,

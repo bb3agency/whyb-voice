@@ -9,7 +9,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -711,7 +711,9 @@ def meta(
         ({}, "PENDING", "number_waiting"),
         ({"service_fine": None}, "CONNECTED", "not_sent"),
         ({"service_fine": "PENDING"}, "CONNECTED", "waiting"),
-        ({"admin_code": "REJECTED"}, "CONNECTED", "refused"),
+        ({"client_paid": "REJECTED"}, "CONNECTED", "refused"),
+        # Meta withholding the code message stops no warning.
+        ({"admin_code": None}, "CONNECTED", "ready"),
     ],
 )
 async def test_what_meta_says_becomes_one_state(
@@ -855,7 +857,7 @@ async def test_metas_reason_for_refusing_the_messages_reaches_the_operator(
         status = 500
         down = await http.post("/v1/ops/warnings/templates", headers=_headers(token))
     assert refused.json()["type"].endswith("/own_whatsapp_templates_refused")
-    assert "The code for your number: No access (Meta code 10)." in refused.text
+    assert "The code for a client's phone: No access (Meta code 10)." in refused.text
     # The one after the refused one went all the same; Meta being down stops the rest.
     assert asked == ["AUTHENTICATION", "UTILITY", "AUTHENTICATION"]
     assert down.json()["type"].endswith("/own_whatsapp_unread")
@@ -874,9 +876,7 @@ async def test_a_normal_admin_sets_their_own_warnings_end_to_end(
     caplog.set_level(logging.DEBUG)
     me = await _make_operator()
     head = _headers(f"dev:admin:{me}")
-    mine, number, confirm, test = (
-        f"/v1/ops/warnings{tail}" for tail in ("", "/number", "/number/confirm", "/test")
-    )
+    mine, number, test = (f"/v1/ops/warnings{tail}" for tail in ("", "/number", "/test"))
     async with client() as http:
         start = (await http.get(mine, headers=head)).json()
         assert (start["email_on"], start["whatsapp_on"], start["number_masked"]) == (
@@ -886,26 +886,16 @@ async def test_a_normal_admin_sets_their_own_warnings_end_to_end(
         )
         on = {"email_on": True, "whatsapp_on": True}
         early = await http.put(mine, headers=head, json=on)
-        assert early.json()["type"].endswith("/admin_whatsapp_not_confirmed")
+        assert early.json()["type"].endswith("/admin_whatsapp_no_number")
 
         bad = await http.post(number, headers=head, json={"number": "123"})
         assert bad.json()["type"].endswith("/admin_whatsapp_number")
-        added = await http.post(number, headers=head, json={"number": "90000 12345"})
+        # Saved is done: no code goes, and it is told from now on.
+        added = await http.post(number, headers=head, json={"number": "90000 54321"})
         assert added.status_code == 200, added.text
-        assert added.json()["code_waiting"] is True
-        assert added.json()["number_masked"] == "+91 ••••• ••345"
-        soon = await http.post(number, headers=head, json={"number": "90000 12345"})
-        assert soon.json()["type"].endswith("/admin_code_just_sent")
-
-        [sent] = post.whatsapps
-        code = sent.variables[0]
-        wrong = "000000" if code != "000000" else "111111"
-        refused = await http.post(confirm, headers=head, json={"code": wrong})
-        assert refused.json()["type"].endswith("/admin_code_wrong")
-        done = (await http.post(confirm, headers=head, json={"code": code})).json()
-        assert (done["number_confirmed"], done["whatsapp_on"]) == (True, True)
-        again = await http.post(confirm, headers=head, json={"code": code})
-        assert again.status_code == 200
+        changed = (await http.post(number, headers=head, json={"number": "90000 12345"})).json()
+        assert (changed["number_masked"], changed["whatsapp_on"]) == ("+91 ••••• ••345", True)
+        assert post.whatsapps == []
 
         tested = await http.post(test, headers=head)
         assert tested.json() == {"email": "sent", "whatsapp": "sent"}
@@ -921,9 +911,8 @@ async def test_a_normal_admin_sets_their_own_warnings_end_to_end(
         assert nothing.json() == {"email": "off", "whatsapp": "off"}
 
         gone = (await http.delete(number, headers=head)).json()
-        assert (gone["number_masked"], gone["number_confirmed"]) == (None, False)
+        assert (gone["number_masked"], gone["whatsapp_on"]) == (None, False)
     assert "9000012345" not in caplog.text
-    assert code not in caplog.text
     async with untenanted_session() as session:
         rows = await session.execute(
             text(
@@ -937,66 +926,24 @@ async def test_a_normal_admin_sets_their_own_warnings_end_to_end(
     assert "90000" not in "".join(written)
 
 
-async def test_a_new_number_is_not_believed_on_the_old_ones_proof(post: Post) -> None:
-    me = await _make_operator()
-    await prove(me)
-    async with client() as http:
-        changed = await http.post(
-            "/v1/ops/warnings/number",
-            headers=_headers(f"dev:admin:{me}"),
-            json={"number": "9000054321"},
-        )
-    assert (changed.json()["number_confirmed"], changed.json()["whatsapp_on"]) == (False, False)
-
-
 def actor(me: UUID | None) -> Principal:
     return Principal(realm="admin", user_id=me, tenant_id=None, role="operator")
 
 
-async def test_a_code_is_used_up_after_five_wrong_tries_and_expires(post: Post) -> None:
-    me = await _make_operator()
-    by = actor(me)
-    assert await warnings.confirm_number(by, me, "1", ip=None) == "expired"
-    await warnings.start_number(by, me, NUMBER, ip=None)
-    for _ in range(warnings.CODE_MAX_ATTEMPTS):
-        assert await warnings.confirm_number(by, me, "wrong", ip=None) == "wrong"
-    right = post.whatsapps[0].variables[0]
-    assert await warnings.confirm_number(by, me, right, ip=None) == "used_up"
-    assert warnings.refuse_code("used_up").code == "admin_code_over"
-    async with untenanted_session() as session:
-        await session.execute(
-            text(
-                "UPDATE admin_warning_channels SET code_attempts = 0, code_expires_at = :past "
-                "WHERE admin_user_id = :id"
-            ),
-            {"id": me, "past": datetime.now(UTC) - timedelta(minutes=1)},
-        )
-    assert await warnings.confirm_number(by, me, right, ip=None) == "expired"
-
-
-async def test_a_code_that_did_not_go_can_be_asked_for_again_at_once(post: Post) -> None:
-    me = await _make_operator()
-    post.whatsapp_result = SendResult(SendStatus.REJECTED, reason="recipient_unreachable")
-    with pytest.raises(ProblemError) as refused:
-        await warnings.start_number(actor(me), me, NUMBER, ip=None)
-    assert refused.value.code == "admin_code_not_sent"
-    post.whatsapp_result = SendResult(SendStatus.DELIVERED)
-    assert (await warnings.start_number(actor(me), me, NUMBER, ip=None)).code_waiting
-
-
-async def test_no_number_is_taken_while_meta_has_not_approved_the_code(
+async def test_a_number_is_saved_while_meta_is_still_deciding(
     post: Post, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    meta(monkeypatch, {"admin_code": "PENDING"})
+    meta(monkeypatch, {"admin_code": None, "service_low": "PENDING"})
     me = await _make_operator()
-    head = _headers(f"dev:admin:{me}")
     async with client() as http:
-        refused = await http.post("/v1/ops/warnings/number", headers=head, json={"number": NUMBER})
-        screen = await http.get("/v1/ops/warnings", headers=head)
-    assert refused.json()["type"].endswith("/own_whatsapp_not_ready")
-    shown = screen.json()["whatsapp"]
-    assert shown["state"] == "waiting"
-    assert {m["key"]: m["status"] for m in shown["messages"]}["admin_code"] == "waiting"
+        saved = await http.post(
+            "/v1/ops/warnings/number",
+            headers=_headers(f"dev:admin:{me}"),
+            json={"number": NUMBER},
+        )
+    assert saved.json()["whatsapp_on"] is True
+    assert saved.json()["whatsapp"]["state"] == "waiting"
+    assert saved.json()["told_by_whatsapp"] == 0
 
 
 async def test_the_test_says_whatsapp_is_waiting_for_meta(

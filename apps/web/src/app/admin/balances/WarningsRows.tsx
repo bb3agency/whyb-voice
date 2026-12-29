@@ -21,7 +21,6 @@ import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { StatusPill } from "@/components/console/statusPill";
 import { Why } from "@/components/why";
-import { OtpInput } from "@/components/interior/otp-input";
 import {
   FIELD_INLINE,
   ProblemNotice,
@@ -34,10 +33,9 @@ import {
   type NoticeTone,
 } from "@/components/ui";
 import {
-  useAddNumber,
-  useConfirmNumber,
   useMyWarnings,
   useRemoveNumber,
+  useSaveNumber,
   useSendTest,
   useSetWarnings,
   useSubmitMessages,
@@ -88,7 +86,7 @@ export function WarningsRows({ lowDays }: { lowDays: number | null }) {
             )}
           </RowBody>
         </FoldSection>
-        {own && own.state !== "ready" ? (
+        {own && (own.state !== "ready" || own.messages.some((m) => m.status !== "approved")) ? (
           <FoldSection
             id="whatsapp-set-up"
             title="WhatsApp set-up"
@@ -113,7 +111,7 @@ export function WarningsRows({ lowDays }: { lowDays: number | null }) {
 
 /** "You, by email, at 7 days", and whether the last warning ever got there. */
 function WarnedNow({ data, lowDays }: { data: AdminWarnings; lowDays: number | null }) {
-  const ways = [data.email_on ? "email" : null, data.whatsapp_on && data.number_confirmed ? "WhatsApp" : null].filter(Boolean);
+  const ways = [data.email_on ? "email" : null, data.whatsapp_on && data.number_masked ? "WhatsApp" : null].filter(Boolean);
   const lost = data.last_email?.state === "failed" || data.last_whatsapp?.state === "failed";
   if (ways.length === 0) return <RowValue chip="You are not warned" />;
   return (
@@ -132,7 +130,6 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
   // One save covers both switches, so while it is out the other waits; the pressed one says it.
   const [pressed, setPressed] = useState<"email" | "whatsapp">("email");
   const saving = setting.isPending;
-  const codeReady = data.whatsapp.messages.some((m) => m.key === "admin_code" && m.status === "approved") && data.whatsapp.number_connected;
   return (
     <>
       <SettingRows className="[&>*:first-child]:pt-0">
@@ -156,28 +153,17 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
         />
         <SettingRow
           label="WhatsApp"
-          hint={
-            <Reached
-              to={
-                data.number_confirmed && data.number_masked
-                  ? data.number_masked
-                  : data.number_masked
-                    ? `${data.number_masked}, not confirmed`
-                    : "No number yet"
-              }
-              last={data.last_whatsapp}
-            />
-          }
+          hint={<Reached to={data.number_masked ?? "No number yet"} last={data.last_whatsapp} />}
           // At the right at every width, where Email has its switch.
           action={
-            data.whatsapp.state === "ready" && !data.number_confirmed ? undefined : (
+            data.whatsapp.state === "ready" && !data.number_masked ? undefined : (
               <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                 {data.whatsapp.state === "ready" ? null : (
                   <StatusPill tone={lookup(WHATSAPP_STATE, data.whatsapp.state)?.tone ?? "neutral"}>
                     {lookup(WHATSAPP_STATE, data.whatsapp.state)?.word ?? "Not known"}
                   </StatusPill>
                 )}
-                {data.number_confirmed ? (
+                {data.number_masked ? (
                   <ToggleSwitch
                     className={BARE_SWITCH}
                     label={<span className="sr-only">Warn me by WhatsApp</span>}
@@ -195,7 +181,7 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
             )
           }
         />
-        {write.allowed && codeReady ? <Number data={data} /> : null}
+        {write.allowed ? <Number data={data} /> : null}
       </SettingRows>
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <ActionButton
@@ -247,30 +233,25 @@ function testWords(sent: WarningTest): string {
   return `${email} ${whatsapp}`;
 }
 
-/** Add, prove, change or forget the number. One step is on screen at a time. */
+/** Add, change or forget the number. Saved is done: no code is asked for. */
 function Number({ data }: { data: AdminWarnings }) {
-  const adding = useAddNumber();
-  const add = useActionFeedback(adding, { errorDisplay: "inline" });
-  const confirming = useConfirmNumber();
-  const confirm = useActionFeedback(confirming, { errorDisplay: "inline" });
+  const saving = useSaveNumber();
+  const save = useActionFeedback(saving, { errorDisplay: "inline", successToast: "Number saved" });
   const removing = useRemoveNumber();
   const remove = useActionFeedback(removing, { errorDisplay: "inline", successToast: "Number removed" });
   const [asking, setAsking] = useState(false);
   const [changing, setChanging] = useState(false);
   const [number, setNumber] = useState("");
-  const [code, setCode] = useState("");
-  const [wrong, setWrong] = useState(0);
-  const codeBox = useRef<HTMLInputElement>(null);
   const numberBox = useRef<HTMLInputElement>(null);
   const changeButton = useRef<HTMLButtonElement>(null);
   // Each step replaces the one before, with the control that was pressed. Focus goes on to the
   // next thing to do, and never on the first look at the page.
-  const step = changing || (!data.number_confirmed && !data.code_waiting) ? "number" : data.number_confirmed ? "done" : "code";
+  const step = changing || !data.number_masked ? "number" : "done";
   const lastStep = useRef(step);
   useEffect(() => {
     if (lastStep.current === step) return;
     lastStep.current = step;
-    (step === "number" ? numberBox : step === "code" ? codeBox : changeButton).current?.focus();
+    (step === "number" ? numberBox : changeButton).current?.focus();
   }, [step]);
 
   if (step === "number") {
@@ -280,16 +261,15 @@ function Number({ data }: { data: AdminWarnings }) {
         className="space-y-3 py-3.5"
         onSubmit={(event) => {
           event.preventDefault();
-          adding.mutate(number, {
+          saving.mutate(number, {
             onSuccess: () => {
               setChanging(false);
               setNumber("");
-              setCode("");
             },
           });
         }}
       >
-        <Field label="Your WhatsApp number" hint="We send it a code.">
+        <Field label="Your WhatsApp number">
           {(control) => (
             <input
               {...control}
@@ -302,57 +282,27 @@ function Number({ data }: { data: AdminWarnings }) {
             />
           )}
         </Field>
-        <FormEnd error={add.error}>
-        <div className="flex flex-wrap items-center gap-2">
-          <ActionButton
-            type="submit"
-            variant="secondary"
-            status={add.status}
-            disabled={number.replace(/\D/g, "").length < 10}
-            pendingLabel="Sending…"
-            successLabel="Sent"
-            retryable={add.retryable}
-          >
-            Send code
-          </ActionButton>
-          {changing ? (
-            <button type="button" className={TEXT_ACTION} onClick={() => setChanging(false)}>
-              Cancel
-            </button>
-          ) : null}
-        </div>
+        <FormEnd error={save.error}>
+          <div className="flex flex-wrap items-center gap-2">
+            <ActionButton
+              type="submit"
+              variant="secondary"
+              status={save.status}
+              disabled={number.replace(/\D/g, "").length < 10}
+              pendingLabel="Saving…"
+              successLabel="Saved"
+              retryable={save.retryable}
+            >
+              Save
+            </ActionButton>
+            {changing ? (
+              <button type="button" className={TEXT_ACTION} onClick={() => setChanging(false)}>
+                Cancel
+              </button>
+            ) : null}
+          </div>
         </FormEnd>
       </form>
-    );
-  }
-
-  if (!data.number_confirmed) {
-    const send = (full: string) =>
-      confirming.mutate(full, {
-        onSuccess: () => setCode(""),
-        onError: () => {
-          setCode("");
-          setWrong((was) => was + 1);
-          codeBox.current?.focus();
-        },
-      });
-    return (
-      <div className="space-y-3 py-3.5">
-        <OtpInput
-          label="Code from WhatsApp"
-          value={code}
-          onChange={setCode}
-          onComplete={send}
-          readOnly={confirming.isPending}
-          status={confirm.error ? "error" : "idle"}
-          shakeKey={wrong}
-          inputRef={codeBox}
-        />
-        {confirm.error ? <ProblemNotice error={confirm.error} /> : null}
-        <button type="button" className={TEXT_ACTION} onClick={() => setChanging(true)}>
-          Change number or send again
-        </button>
-      </div>
     );
   }
 
@@ -378,7 +328,7 @@ function Number({ data }: { data: AdminWarnings }) {
           }}
           onConfirm={() => removing.mutate(undefined, { onSuccess: () => setAsking(false) })}
         >
-          <p>WhatsApp warnings stop. To have them again you add the number and type a new code.</p>
+          <p>WhatsApp warnings stop. To have them again, add the number.</p>
         </ConfirmDialog>
       ) : null}
     </div>
@@ -388,7 +338,7 @@ function Number({ data }: { data: AdminWarnings }) {
 const MESSAGE_NAME: Record<WarningMessage["key"], string> = {
   service_low: "A service is running out",
   service_fine: "A service is fine again",
-  admin_code: "The code for your number",
+  admin_code: "The code for a client's phone",
   client_paid: "A client has paid",
   payment_received: "Payment received, to the client",
   campaign_round: "Everyone called once, to the client",

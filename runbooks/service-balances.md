@@ -41,10 +41,11 @@ Balances > **WhatsApp set-up** lists what is missing and disappears when nothing
    the account is done.
 3. **Payment method** on our WhatsApp account in Meta. Meta charges for each delivered message.
 4. Press **Send to Meta** on Balances. That submits five messages: a service needs attention, it
-   is fine again, the code for an admin's number, a client has paid, and payment received (to the
-   client). Only those Meta does not hold yet are sent. Review "can take up to 24 hours" (Meta).
-5. Nothing more: sending starts by itself when Meta approves. Then add your number under Warn me
-   and type the code.
+   is fine again, the code for a client's own phone, a client has paid, and payment received (to
+   the client). Meta may refuse the code message (code 10) until our account sends more; the others
+   go all the same and no warning waits for it. Only those Meta does not hold yet are sent. Review "can take up to 24 hours" (Meta).
+5. Type your number under Who is warned and press Save, now or later: no code is asked for.
+   Sending starts by itself when Meta approves.
 
 App Review is not needed for this: "if you are using the API for yourself as a Direct Developer,
 you do not need Advanced access or app review" (developers.facebook.com/documentation/

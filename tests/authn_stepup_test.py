@@ -683,22 +683,16 @@ _OPS_WRITES_WITHOUT_STEP_UP = {
         "`loop_places_test.test_a_move_is_confirmed_checked_and_never_half_made` drives it."
     ),
     ("apps/api/ops/admin_warning_routes.py", "set_my_warnings"): (
-        "the admin's own warnings and own number, proved by a code sent to it (D-1169). Another "
+        "the admin's own warnings and own number (D-1169). Another "
         "admin's are out of reach, a service out of credit is mailed to the alarm address "
         "whatever is switched here, and it is audited."
     ),
-    ("apps/api/ops/admin_warning_routes.py", "add_my_number"): (
-        "the admin's own warnings and own number, proved by a code sent to it (D-1169). Another "
-        "admin's are out of reach, a service out of credit is mailed to the alarm address "
-        "whatever is switched here, and it is audited."
-    ),
-    ("apps/api/ops/admin_warning_routes.py", "confirm_my_number"): (
-        "the admin's own warnings and own number, proved by a code sent to it (D-1169). Another "
-        "admin's are out of reach, a service out of credit is mailed to the alarm address "
-        "whatever is switched here, and it is audited."
+    ("apps/api/ops/admin_warning_routes.py", "save_my_number"): (
+        "the caller's own number for the caller's own warnings; the founder asked for no "
+        "confirmation (29 Dec 2026), and the change is audited"
     ),
     ("apps/api/ops/admin_warning_routes.py", "remove_my_number"): (
-        "the admin's own warnings and own number, proved by a code sent to it (D-1169). Another "
+        "the admin's own warnings and own number (D-1169). Another "
         "admin's are out of reach, a service out of credit is mailed to the alarm address "
         "whatever is switched here, and it is audited."
     ),

@@ -17,11 +17,10 @@ Numbers are never logged and never answered in full (hard rule 6).
 
 from __future__ import annotations
 
-import hmac
 import json
 import time
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -30,7 +29,6 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.authn import codes
 from apps.api.compliance.audit import write_audit
 from apps.api.core.console_links import ADMIN_CONSOLE_BASE, CONSOLE_BASE
 from apps.api.core.context import Principal
@@ -50,10 +48,6 @@ from apps.workers.whatsapp import (
 )
 
 log = get_logger(__name__)
-
-CODE_TTL: Final = timedelta(minutes=10)
-CODE_MAX_ATTEMPTS: Final = 5
-RESEND_WAIT: Final = timedelta(seconds=60)
 
 TemplateKey = Literal[
     "service_low", "service_fine", "admin_code", "client_paid", "payment_received", "campaign_round"
@@ -123,7 +117,9 @@ class OwnWhatsApp:
 
     @property
     def state(self) -> WhatsAppState:
-        words = [self.status(key) for key in TEMPLATE_KEYS]
+        # The code message proves a client's own phone (`agents/phone_proof`), no admin's: while
+        # Meta withholds it, the warnings themselves go.
+        words = [self.status(key) for key in TEMPLATE_KEYS if key != "admin_code"]
         if self.missing:
             return "not_set_up"
         if any(word in REFUSED_WORDS for word in words):
@@ -330,7 +326,7 @@ def _is_refusal(exc: graph.GraphError) -> bool:
 _CALLED: Final[dict[TemplateKey, str]] = {
     "service_low": "A service is running out",
     "service_fine": "A service is fine again",
-    "admin_code": "The code for your number",
+    "admin_code": "The code for a client's phone",
     "client_paid": "A client has paid",
     "payment_received": "Payment received",
     "campaign_round": "Everyone called once",
@@ -379,8 +375,6 @@ class Channels:
     #: Never leaves the server whole: `masked`.
     number: str | None = None
     verified_at: datetime | None = None
-    code_sent_at: datetime | None = None
-    code_waiting: bool = False
 
     @property
     def masked(self) -> str | None:
@@ -388,14 +382,13 @@ class Channels:
 
     @property
     def whatsapp_to(self) -> str | None:
-        """The number to message, or None when they have not proved one or switched it off."""
+        """The number to message, or None when they gave none or switched it off."""
         return self.number if self.whatsapp_on and self.verified_at is not None else None
 
 
 _CHANNELS: Final = (
     "SELECT u.id, u.email, COALESCE(c.email_on, true), COALESCE(c.whatsapp_on, false), "
-    "c.whatsapp_e164, c.whatsapp_verified_at, c.code_sent_at, "
-    "COALESCE(c.code_hash IS NOT NULL AND c.code_expires_at > now(), false) "
+    "c.whatsapp_e164, c.whatsapp_verified_at "
     "FROM admin_users u LEFT JOIN admin_warning_channels c ON c.admin_user_id = u.id "
     "WHERE u.deactivated_at IS NULL "
 )
@@ -409,8 +402,6 @@ def _channels(row: Any) -> Channels:
         whatsapp_on=bool(row[3]),
         number=row[4],
         verified_at=row[5],
-        code_sent_at=row[6],
-        code_waiting=bool(row[7]),
     )
 
 
@@ -474,9 +465,9 @@ async def set_switches(
 ) -> Channels:
     if whatsapp_on and (await mine(session, admin_id)).verified_at is None:
         raise ProblemError.business_rule(
-            "admin_whatsapp_not_confirmed",
-            "Confirm your WhatsApp number first.",
-            remediation="Add your number, then enter the code we send to it.",
+            "admin_whatsapp_no_number",
+            "Add your WhatsApp number first.",
+            remediation="Type it on the Balances page and press Save.",
         )
     # Two statements: an upsert would check "WhatsApp on needs a proved number" against the new
     # row, which holds no number, and refuse before it ever reached the one that does.
@@ -497,13 +488,10 @@ async def set_switches(
     return await mine(session, admin_id)
 
 
-def _domain(admin_id: UUID) -> str:
-    return f"admin-warning-number:{admin_id}"
-
-
-async def start_number(actor: Principal, admin_id: UUID, raw: str, *, ip: str | None) -> Channels:
-    """Keep a new number, unproved, and send it a code. The old number stops at once: a changed
-    number is a different phone, and nothing goes to one nobody has proved."""
+async def save_number(actor: Principal, admin_id: UUID, raw: str, *, ip: str | None) -> Channels:
+    """Keep this admin's own number and tell it from now on, with no code (founder, 29 Dec 2026:
+    "Just enter/update the number and done"). The admin's word stands where a code would, so
+    `whatsapp_verified_at` is the moment they gave it."""
     number = normalize_phone(raw)
     if number is None:
         raise ProblemError(
@@ -513,68 +501,18 @@ async def start_number(actor: Principal, admin_id: UUID, raw: str, *, ip: str | 
             detail="Enter a 10-digit mobile number, or the full number starting with +.",
             fields=[{"field": "number", "rule": "format", "message": "Not a mobile number."}],
         )
-    if not (await own_whatsapp()).can_send("admin_code"):
-        raise ProblemError.business_rule(
-            "own_whatsapp_not_ready",
-            "Our WhatsApp cannot send yet: we are waiting for Meta.",
-            remediation="Try again once the Balances page says WhatsApp is ready.",
-        )
-    code = codes.new_otp_code()
     async with untenanted_session() as session:
-        claimed = (
-            await session.execute(
-                text(
-                    "INSERT INTO admin_warning_channels AS c (admin_user_id, whatsapp_e164, "
-                    "code_hash, code_expires_at, code_sent_at, code_attempts) VALUES (:id, "
-                    ":number, :hash, :expires, now(), 0) ON CONFLICT (admin_user_id) DO UPDATE "
-                    "SET whatsapp_e164 = EXCLUDED.whatsapp_e164, whatsapp_on = false, "
-                    "whatsapp_verified_at = NULL, code_hash = EXCLUDED.code_hash, "
-                    "code_expires_at = EXCLUDED.code_expires_at, code_sent_at = now(), "
-                    "code_attempts = 0, updated_at = now() WHERE c.code_sent_at IS NULL "
-                    "OR c.code_sent_at < now() - make_interval(secs => :wait) "
-                    "RETURNING admin_user_id"
-                ),
-                {
-                    "id": admin_id,
-                    "number": number,
-                    "hash": codes.code_fingerprint(code, domain=_domain(admin_id)),
-                    "expires": datetime.now(UTC) + CODE_TTL,
-                    "wait": RESEND_WAIT.total_seconds(),
-                },
-            )
-        ).first()
-        if claimed is None:
-            raise ProblemError.conflict(
-                "admin_code_just_sent",
-                "A code was sent a moment ago.",
-                remediation="Wait a minute, then ask for another.",
-            )
-        await _audit(session, actor, ip=ip, change="number_added")
-    if not await _send_code(number, code):
-        async with untenanted_session() as session:
-            # So another try does not have to wait out a code that never left.
-            await session.execute(
-                text(
-                    "UPDATE admin_warning_channels SET code_hash = NULL, code_expires_at = NULL, "
-                    "code_sent_at = NULL, updated_at = now() WHERE admin_user_id = :id"
-                ),
-                {"id": admin_id},
-            )
-        raise ProblemError(
-            kind="dependency",
-            code="admin_code_not_sent",
-            title="The code did not go",
-            detail="WhatsApp did not take the message for this number.",
-            remediation="Check that the number is on WhatsApp, then try again.",
+        await session.execute(
+            text(
+                "INSERT INTO admin_warning_channels (admin_user_id, whatsapp_e164, whatsapp_on, "
+                "whatsapp_verified_at) VALUES (:id, :number, true, now()) "
+                "ON CONFLICT (admin_user_id) DO UPDATE SET whatsapp_e164 = EXCLUDED.whatsapp_e164, "
+                "whatsapp_on = true, whatsapp_verified_at = now(), updated_at = now()"
+            ),
+            {"id": admin_id, "number": number},
         )
-    async with untenanted_session() as session:
+        await _audit(session, actor, ip=ip, change="number_saved")
         return await mine(session, admin_id)
-
-
-async def _send_code(number: str, code: str) -> bool:
-    """The one message a number gets before it is proved: the code its owner just asked for."""
-    asked = Destination(to_e164=number, opt_in_at=datetime.now(UTC))
-    return (await send_whatsapp(asked, "admin_code", (code,))).delivered
 
 
 async def send_whatsapp(
@@ -602,79 +540,13 @@ async def send_whatsapp(
     return result
 
 
-Verdict = Literal["right", "wrong", "expired", "used_up"]
-
-
-async def confirm_number(actor: Principal, admin_id: UUID, code: str, *, ip: str | None) -> Verdict:
-    """Check the code in its own committed transaction, so a wrong guess is counted although the
-    request then answers with a refusal. The right code proves the number and switches WhatsApp
-    on: it is what the admin asked for by adding it."""
-    async with untenanted_session() as session:
-        row = (
-            await session.execute(
-                text(
-                    "SELECT whatsapp_verified_at, code_hash, code_expires_at, code_attempts "
-                    "FROM admin_warning_channels WHERE admin_user_id = :id FOR UPDATE"
-                ),
-                {"id": admin_id},
-            )
-        ).first()
-        if row is None or (row[1] is None and row[0] is None):
-            return "expired"
-        if row[1] is None:
-            return "right"
-        if int(row[3]) >= CODE_MAX_ATTEMPTS:
-            return "used_up"
-        if row[2] <= datetime.now(UTC):
-            return "expired"
-        held = bytes(row[1])
-        tried = codes.code_fingerprints(code.strip(), domain=_domain(admin_id))
-        if not any(hmac.compare_digest(held, candidate) for candidate in tried):
-            await session.execute(
-                text(
-                    "UPDATE admin_warning_channels SET code_attempts = code_attempts + 1, "
-                    "updated_at = now() WHERE admin_user_id = :id"
-                ),
-                {"id": admin_id},
-            )
-            return "wrong"
-        await session.execute(
-            text(
-                "UPDATE admin_warning_channels SET whatsapp_verified_at = now(), "
-                "whatsapp_on = true, code_hash = NULL, code_expires_at = NULL, "
-                "code_sent_at = NULL, code_attempts = 0, updated_at = now() "
-                "WHERE admin_user_id = :id"
-            ),
-            {"id": admin_id},
-        )
-        await _audit(session, actor, ip=ip, change="number_confirmed")
-        return "right"
-
-
-def refuse_code(verdict: Verdict) -> ProblemError:
-    if verdict == "wrong":
-        return ProblemError(
-            kind="validation",
-            code="admin_code_wrong",
-            title="That code is not right",
-            detail="Enter the six digits from the latest WhatsApp message.",
-            fields=[{"field": "code", "rule": "match", "message": "Not the code we sent."}],
-        )
-    return ProblemError.business_rule(
-        "admin_code_over",
-        "That code can no longer be used.",
-        remediation="Ask for a new one.",
-    )
-
-
 async def remove_number(
     session: AsyncSession, actor: Principal, admin_id: UUID, *, ip: str | None
 ) -> Channels:
     await session.execute(
         text(
             "UPDATE admin_warning_channels SET whatsapp_on = false, whatsapp_e164 = NULL, "
-            "whatsapp_verified_at = NULL, code_hash = NULL, code_expires_at = NULL, "
-            "code_sent_at = NULL, code_attempts = 0, updated_at = now() WHERE admin_user_id = :id"
+            "whatsapp_verified_at = NULL, updated_at = now() WHERE admin_user_id = :id"
         ),
         {"id": admin_id},
     )
@@ -683,24 +555,21 @@ async def remove_number(
 
 
 __all__ = [
-    "CODE_MAX_ATTEMPTS",
     "REFUSED_WORDS",
     "TEMPLATE_KEYS",
     "Channels",
     "LastTold",
     "OwnWhatsApp",
     "TemplateKey",
-    "confirm_number",
     "everybody",
     "forget_own_whatsapp",
     "last_told",
     "mine",
     "own_whatsapp",
-    "refuse_code",
     "remove_number",
+    "save_number",
     "send_whatsapp",
     "set_switches",
-    "start_number",
     "submit_templates",
     "template_name",
     "templates",

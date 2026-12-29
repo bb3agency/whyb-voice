@@ -614,7 +614,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "carrier_balance_critical": "page",
     "carrier_balance_unread": "attention",
     "service_warning_undelivered": "attention",
-    "admin_code_not_sent": "record",
     "phone_code_not_sent": "record",
     "phone_code_limit": "record",
     "own_whatsapp_unread": "record",
