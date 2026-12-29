@@ -106,6 +106,7 @@ async def test_call_back_outside_calling_hours_says_when_it_can_ring(
 
     monkeypatch.setattr(lead_dial.played_message, "plays_again", an_agent_talks)
     monkeypatch.setattr(lead_dial.played_message, "again", no_message)
+    monkeypatch.setattr(lead_dial, "_refuse_when_called_back", no_message)
 
     out = await lead_dial.call_back_check(
         object(),  # type: ignore[arg-type]
