@@ -622,7 +622,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             }
             summary={
               <>
-                <Link href={href(`/c/${slug}/agents/${data.agent_id}`)} className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:relative touch:after:absolute touch:after:-inset-y-3 touch:after:inset-x-0 touch:after:content-['']">
+                <Link href={href(`/c/${slug}/agents/${data.agent_id}`)} className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:relative touch:after:absolute touch:after:-inset-y-4 touch:after:inset-x-0 touch:after:content-['']">
                   <AgentName id={data.agent_id} name={data.agent_name} />
                 </Link>
               </>
