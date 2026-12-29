@@ -30,10 +30,10 @@ A played call has no transcript, no summary, no outcome, no lead, no follow-up a
    address in Redis under the call's handle, and dials with `/plivo/play` as the answer address.
    Our loop is not asked: nothing of it is used.
 3. `voice-runtime` answers `/plivo/play` with `<Play>`, and nothing after it, so the phone company
-   ends the call when the sound ends.
+   ends the call when the sound ends. The dial's fallback address is the same one.
 4. The hang-up callback settles it (`workers/voice_calls._close_unopened`): completed, with the
-   phone company's seconds. A call that ended by itself long before the message could have been heard
-   is ours: failed, not charged, alarmed.
+   phone company's seconds. A call that ended by itself long before the message could have been heard,
+   or for which the phone company got no answer from us, is ours: failed, not charged, alarmed.
 5. The pipeline files the call row as for any call, then `workers/played_calls` alone runs: our cost,
    the client's charge, the person on the campaign's list.
 
