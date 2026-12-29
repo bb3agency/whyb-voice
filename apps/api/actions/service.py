@@ -40,6 +40,7 @@ from apps.api.core.errors import ProblemError, validation_fields
 from apps.api.db.base import uuid7
 from apps.api.db.ownership import assert_visible
 from apps.api.db.result import rowcount_of
+from apps.api.db.session import session_tenant
 from apps.api.engine.in_call_actions import MIN_DESCRIPTION_CHARS
 from apps.api.integrations.egress_guard import assert_public_http_url
 
@@ -1150,7 +1151,8 @@ class Reconnected:
 
 
 async def reconnect_lost(session: AsyncSession, *, kind: str, credential_id: UUID) -> Reconnected:
-    """Give a new connection to everything of its kind whose own was disconnected.
+    """Give a new connection to everything of its kind whose own was disconnected, the
+    calendar the bookings were kept in among them.
 
     A lapsed account is mended by disconnecting it and connecting it again, which is what the
     Needs attention queue tells the owner to do. The new connection is a new row, so without
@@ -1186,6 +1188,13 @@ async def reconnect_lost(session: AsyncSession, *, kind: str, credential_id: UUI
         if kind == "google_sheets"
         else 0
     )
+    if kind == "google_calendar":
+        # Imported here: bookings reach this module through the actions their agents carry.
+        from apps.api.appointments.settings import take_up_calendar
+
+        await take_up_calendar(
+            session, tenant_id=await session_tenant(session), credential_id=credential_id
+        )
     return Reconnected(tuple(sorted(agents, key=str)), sheets)
 
 

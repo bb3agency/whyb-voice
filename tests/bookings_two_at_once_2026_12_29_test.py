@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -11,7 +12,10 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.actions import credentials as creds
+from apps.api.actions import execution
+from apps.api.actions import service as actions
 from apps.api.appointments import calendar_sync, routes, service
+from apps.api.appointments import settings as own
 from apps.api.compliance import service as compliance
 from apps.api.copilot.appointment_actions import APPOINTMENTS_LIST
 from apps.api.copilot.tools import ToolContext
@@ -416,3 +420,41 @@ async def test_a_new_time_is_for_the_booking_they_named() -> None:
     assert (await _says(tenant_id, agent_id, call_id=call, **wants)).status == "asked"
     assert (await held(tenant_id, second.id)).wanted_at == soon(5, "11:00")
     assert (await held(tenant_id, first.id)).state == "booked"
+
+
+async def test_google_disconnected_and_connected_again_keeps_the_bookings_as_before(
+    google: Calendar,
+) -> None:
+    """What we tell an owner to do when Google stops letting us in. FAILS IF: their bookings then
+    quietly stop reaching the calendar they had chosen."""
+    tenant_id, _, account = await clinic(calendar=True, reminder_minutes=60)
+    assert account is not None
+    row, event_id = await _in_google(tenant_id, google)
+    async with tenant_session(tenant_id) as session:
+        assert await creds.delete_credential(session, credential_id=account)
+        again = await creds.create_credential(
+            session,
+            tenant_id=tenant_id,
+            kind="google_calendar",
+            label="desk@example.in",
+            secret="refresh",
+        )
+        await actions.reconnect_lost(session, kind="google_calendar", credential_id=again.id)
+        now = await own.resolve(session, tenant_id=tenant_id)
+    assert now.calendar == own.CalendarRef(again.id, "primary")
+    assert now.figures.reminder_minutes == 60
+    execution._ACCESS[(str(again.id), again.version)] = ("at", time.monotonic() + 3000, {})
+    await _tenant_calendars(tenant_id, datetime.now(UTC))
+    assert await _push(tenant_id, row.id) == "written"
+    assert list(google.events) == [event_id], "the same event, not a second one"
+
+
+async def test_a_first_calendar_connected_is_not_chosen_for_them(google: Calendar) -> None:
+    tenant_id, _, _ = await clinic()
+    await book(tenant_id, soon())
+    async with tenant_session(tenant_id) as session:
+        made = await creds.create_credential(
+            session, tenant_id=tenant_id, kind="google_calendar", label="Mine", secret="refresh"
+        )
+        await actions.reconnect_lost(session, kind="google_calendar", credential_id=made.id)
+        assert (await own.resolve(session, tenant_id=tenant_id)).calendar is None

@@ -165,4 +165,24 @@ async def save(session: AsyncSession, *, tenant_id: UUID, changes: Mapping[str, 
     )
 
 
-__all__ = ["COLUMNS", "CalendarRef", "Resolved", "choices", "resolve", "save"]
+async def take_up_calendar(session: AsyncSession, *, tenant_id: UUID, credential_id: UUID) -> None:
+    """A Google account connected again keeps the bookings the one before it kept: disconnecting
+    took the choice of calendar with it. Only for bookings no calendar keeps now."""
+    if await _booking_calendar(session) is not None or (await _row(session))["credential_id"]:
+        return
+    calendar_id = await session.scalar(
+        text(
+            "SELECT calendar_id FROM appointments WHERE credential_id IS NULL "
+            "AND calendar_id IS NOT NULL AND starts_at > now() - interval '30 days' "
+            "ORDER BY updated_at DESC, id LIMIT 1"
+        )
+    )
+    if calendar_id is not None:
+        await save(
+            session,
+            tenant_id=tenant_id,
+            changes={"credential_id": credential_id, "calendar_id": str(calendar_id)},
+        )
+
+
+__all__ = ["COLUMNS", "CalendarRef", "Resolved", "choices", "resolve", "save", "take_up_calendar"]
