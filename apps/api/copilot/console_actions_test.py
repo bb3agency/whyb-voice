@@ -973,6 +973,38 @@ async def test_business_hours_are_proposed_for_the_whole_week_and_saved() -> Non
     assert stored["sun"] is None and stored["mon"]["opens"] == "09:00"
 
 
+async def test_hours_changed_since_the_card_was_drawn_are_not_put_back() -> None:
+    from apps.api.tenancy.profile_service import ProfilePatch, save_profile
+
+    tenant_id, _slug, token = await _make_tenant()
+    days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+    def week(**closed: bool) -> list[dict[str, Any]]:
+        return [
+            {
+                "day": d,
+                "opens": None if closed.get(d) else "09:00",
+                "closes": None if closed.get(d) else "18:00",
+                "closed": bool(closed.get(d)),
+            }
+            for d in days
+        ]
+
+    shown = await _propose(tenant_id, token, "business_hours_set", {"hours": week(sun=True)})
+    async with tenant_session(tenant_id) as session:
+        await save_profile(
+            session,
+            tenant_id=tenant_id,
+            patch=ProfilePatch.model_validate({"hours": week(sun=True, wed=True)}),
+            user_id=_user_of(token),
+        )
+    with pytest.raises(ProblemError) as moved:
+        await _confirm(tenant_id, _user_of(token), shown.token)
+    assert moved.value.detail == "Your business hours were changed since this was shown."
+    stored = (await _one(tenant_id, "SELECT hours FROM business_profiles"))[0]
+    assert stored["wed"] is None
+
+
 async def test_knowledge_actions_refuse_what_they_cannot_name() -> None:
     tenant_id, _slug, token = await _make_tenant()
     with pytest.raises(write_tools.WriteRefusedError):

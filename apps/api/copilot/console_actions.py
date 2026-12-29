@@ -2653,7 +2653,8 @@ async def _plan_business_hours(
     from apps.api.tenancy.business_profile import hours_line, hours_map, load_profile
     from apps.api.tenancy.profile_service import ProfilePatch
 
-    parsed = parse_args(_HoursArgs, args)
+    # An approval's own arguments come back with what the week held when it was staged.
+    parsed = parse_args(_HoursArgs, {key: value for key, value in args.items() if key != "was"})
     try:
         patch = ProfilePatch.model_validate({"hours": [day.model_dump() for day in parsed.hours]})
     except ValidationError as exc:
@@ -2676,7 +2677,10 @@ async def _plan_business_hours(
         proposed=hours_line(proposed) or "",
         cost=None,
         reversal="Change them again on the Business details screen.",
-        args={"hours": [day.model_dump() for day in patch.hours]},
+        args={
+            "hours": [day.model_dump() for day in patch.hours],
+            "was": _profile_digest(profile, ["hours"]),
+        },
     )
 
 
@@ -2685,8 +2689,19 @@ async def _execute_business_hours(
 ) -> Executed:
     """`profile_service.save_profile` — `PATCH /v1/business-profile`'s call (D-695), which
     brings every agent up to date in the same transaction."""
+    from apps.api.kb.service import lock_tenant_knowledge
+    from apps.api.tenancy.business_profile import load_profile
     from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 
+    # As `_execute_business_profile`: the card replaces the whole week, so a day somebody
+    # changed since it was drawn would silently go back.
+    await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
+    now = await load_profile(session, tenant_id=actor.tenant_id)
+    if args.get("was") != _profile_digest(now, ["hours"]):
+        raise WriteRefusedError(
+            "the business hours changed since this was proposed",
+            plain="Your business hours were changed since this was shown.",
+        )
     patch = ProfilePatch.model_validate({"hours": list(args["hours"])})
     steps, updated = await save_profile(
         session, tenant_id=actor.tenant_id, patch=patch, user_id=actor.user_id
