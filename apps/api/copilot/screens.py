@@ -292,7 +292,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
             "Who is coming and when, by day: who said yes, who has arrived, who needs you, the "
             "calls before and after their time, and adding one person or a list."
         ),
-        aliases=("appointments", "site visits", "who is coming", "visits", "arrivals"),
+        aliases=("appointments", "who is coming", "visits", "arrivals"),
     ),
     Screen(
         route="/c/{slug}/calls",

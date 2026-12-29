@@ -427,4 +427,4 @@ async def test_a_finished_campaign_an_operator_deletes_is_not_called_a_draft_to_
     assert await notice.notify_campaign_archived({"job_try": 1}, queued) == "sent"
     said = mail.sent[0]["subject"] + mail.sent[0]["body"]
     assert "draft" not in said and "had not called anyone" not in said
-    assert "calls, leads and charges are all kept" in said
+    assert "calls, people and charges are all kept" in said

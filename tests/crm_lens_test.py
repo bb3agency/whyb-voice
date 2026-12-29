@@ -349,7 +349,7 @@ def test_the_lens_names_itself_for_a_plan_card() -> None:
         {"hot": "Visit booked"},
     )
     assert named == "people at “Visit booked”, created from 1 Dec 2026, last call incoming"
-    assert lens.describe_lead_lens(LeadLensIn()) == "every lead"
+    assert lens.describe_lead_lens(LeadLensIn()) == "everybody"
 
 
 def test_india_day_bounds() -> None:
