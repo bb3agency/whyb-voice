@@ -440,10 +440,10 @@ export function YourLists({
               : "Nobody from it is on the campaign."}
           </p>
           {asking.list.added > 0 && (
-            <label className="mt-3 flex items-start gap-2 text-body text-ink">
+            <label className="mt-3 flex items-start gap-2 text-body text-ink touch:mt-1 touch:min-h-11 touch:items-center">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 accent-brand-strong"
+                className="mt-1 h-4 w-4 accent-brand-strong touch:mt-0"
                 checked={asking.people}
                 onChange={(event) => setAsking({ ...asking, people: event.target.checked })}
               />

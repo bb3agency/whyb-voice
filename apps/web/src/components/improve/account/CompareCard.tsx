@@ -90,7 +90,7 @@ function CompareBody({ slug, data }: { slug: string; data: AccountImprove }) {
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Link
             href={href(holderImproveHref(slug, holderOf(h)))}
-            className="font-emphasis underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+            className="font-emphasis underline-offset-2 hover:underline [overflow-wrap:anywhere] touch:relative touch:after:absolute touch:after:-inset-y-4 touch:after:inset-x-0 touch:after:content-['']"
           >
             {h.name}
           </Link>
