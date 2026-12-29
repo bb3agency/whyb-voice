@@ -128,6 +128,7 @@ from apps.api.billing.refund_hold import (
     settle_refund_hold,
 )
 from apps.api.billing.service import (
+    PAID_AT_META_KEY,
     Balance,
     LotRates,
     apply_credit_to_lots,
@@ -1320,6 +1321,9 @@ async def credit_captured_payment(
     # that one answer drives the paid row's stamp, the lot's rates and the bonus below.
     pack = pack_paid_for(payment.pack_id, payment.amount_inr)
     paid_meta: dict[str, Any] = {"source": PROVIDER, "currency": payment.currency}
+    if payment.paid_at is not None:
+        # The row is dated when we credit it, which a late report can put in the next month.
+        paid_meta[PAID_AT_META_KEY] = payment.paid_at.isoformat()
     if pack is not None:
         # Stamped on the PAID row too, so the pack a payment bought is recoverable even from
         # the topup entry alone — the ledger stamp survives the catalogue changing later.

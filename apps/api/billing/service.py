@@ -1119,6 +1119,12 @@ async def read_correctable_entry(
 # able to bring them back into step once they did not.
 PAYMENT_REF_SQL: Final = "CASE WHEN reason = 'topup' THEN COALESCE(meta->>'payment_ref', ref) END"
 
+#: `credit_ledger.meta`: when the client paid, on an online payment's row.
+PAID_AT_META_KEY: Final = "paid_at"
+#: When the money of a credit-adding row was paid: `occurred_at` is when we credited it, which a
+#: late report can put in the next day or month.
+PAID_AT_SQL: Final = f"COALESCE(CAST(meta->>'{PAID_AT_META_KEY}' AS timestamptz), occurred_at)"
+
 RESTATEMENT_REF_PREFIX: Final = "restated"
 
 # The `meta.kind` every restating entry carries, for the reason `ADJUSTMENT_META_KIND`
@@ -4647,6 +4653,8 @@ __all__ = [
     "MAX_GRANT_INR",
     "MAX_WALLET_INR",
     "MIN_GRANT_INR",
+    "PAID_AT_META_KEY",
+    "PAID_AT_SQL",
     "PAISE",
     "PAYMENT_REF_SQL",
     "RESTATEMENT_META_KIND",
