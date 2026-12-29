@@ -28,7 +28,9 @@ from tests.lead_dial_routes_test import _daytime  # noqa: F401  (autouse: 11:00 
 from apps.api.billing.plans import IST
 from apps.api.compliance.deletion import request_erasure
 from apps.api.copilot import write_tools
+from apps.api.copilot.schemas import CopilotConfirmOut
 from apps.api.copilot.write_tools_test import _actor, _confirm, _principal, _user_of
+from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -185,6 +187,31 @@ async def test_booking_again_moves_the_waiting_one_and_undo_moves_it_back() -> N
         tenant_id, "SELECT requested_at FROM scheduled_callbacks WHERE lead_id = :l", l=lead_id
     )
     assert when[0].astimezone(IST).hour == 11
+
+
+async def test_staff_may_book_move_and_cancel_one_call_back_when_the_owner_lets_them_call() -> None:
+    """The three buttons ask for `calls:place` (`/v1/one-calls`, `/v1/callbacks/{id}`), which an
+    owner can switch on for staff; Pip asks for the same and no more."""
+    tenant_id, _slug, token = await _make_tenant()
+    lead_id, agent_id = await _ids(tenant_id)
+    book = {"lead_id": str(lead_id), "agent_id": str(agent_id), "at": _at(1, 11), "note": None}
+    plain = _principal(tenant_id, _user_of(token), role="staff")
+    allowed = dataclasses.replace(plain, granted=frozenset({"calls:place"}))
+
+    async def does(principal: Principal, tool: str, args: dict[str, Any]) -> CopilotConfirmOut:
+        card = await write_tools.plan_write(
+            tool, json.dumps(args), actor=write_tools.actor_for(principal)
+        )
+        async with tenant_session(tenant_id) as session:
+            return await write_tools.confirm(session, card.token, principal=principal, ip=None)
+
+    with pytest.raises(write_tools.WriteRefusedError, match="role may not"):
+        await does(plain, "callback_book", book)
+    assert (await does(allowed, "callback_book", book)).applied
+    callback = await _one(tenant_id, "SELECT id FROM scheduled_callbacks")
+    waiting = {"callback_id": str(callback[0])}
+    assert (await does(allowed, "callback_reschedule", {**waiting, "at": _at(2, 15)})).applied
+    assert (await does(allowed, "callback_cancel", waiting)).applied
 
 
 async def test_moving_a_callback_keeps_the_window_and_its_undo_moves_it_back() -> None:
