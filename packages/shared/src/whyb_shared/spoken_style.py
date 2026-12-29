@@ -93,7 +93,9 @@ NAME_CHECK_KEY: Final = "outbound_name_check"
 #: an enquiry. Said before the opening's question (`engine.with_why`), so one saved opening serves
 #: every call placed through it and claims nothing about the person itself. Empty until a native
 #: speaker writes it; the opening then says only who is calling, and the model says why.
-CallWhy = Literal["asked", "missed", "cut_short", "follow_up", "new_lead"]
+CallWhy = Literal[
+    "asked", "missed", "cut_short", "follow_up", "new_lead", "booking_reminder", "booking_late"
+]
 WHY_PREFIX: Final = "why_"
 
 #: Bounds on what an edit may hold, so a typo cannot blow the prompt budget.

@@ -308,10 +308,12 @@ async def _send(
     return capped.response
 
 
-async def send_prepared(request: PreparedRequest, *, client: httpx.AsyncClient) -> httpx.Response:
+async def send_prepared(
+    request: PreparedRequest, *, client: httpx.AsyncClient, max_bytes: int = MAX_RESPONSE_BYTES
+) -> httpx.Response:
     """`_send` for a caller outside this module (the leads screen's WhatsApp follow-up,
     `crm/swipe.py`), so there is one way a prepared vendor request reaches the wire."""
-    return await _send(request, client=client)
+    return await _send(request, client=client, max_bytes=max_bytes)
 
 
 def _with_query(url: str, query: dict[str, str]) -> str:
@@ -1239,7 +1241,7 @@ async def _run_calendar(
         # Not defaulted to the start: a window from a time to itself contains nothing, so
         # no calendar is busy in it and the answer would be "available" for a taken slot.
         return _refused("no_end_time")
-    minutes = config.duration_min or 30
+    minutes = config.duration_min or get_settings().appointment_duration_minutes
     start_at = _rfc3339(raw_start)
     try:
         end_at = (
@@ -1299,7 +1301,7 @@ async def _run_calendar(
                 language=language,
             )
 
-    busy = await _read_busy(config, client=client, token=token, start_at=start_at, end_at=end_at)
+    busy = await read_busy(config, client=client, token=token, start_at=start_at, end_at=end_at)
     if isinstance(busy, ExecutionResult):
         return busy
     slots = free_slots(
@@ -1323,7 +1325,7 @@ async def _run_calendar(
     )
 
 
-async def _read_busy(
+async def read_busy(
     config: CalendarConfig,
     *,
     client: httpx.AsyncClient,
@@ -1385,11 +1387,13 @@ async def _book(
         payload={
             "status": "booked",
             "event_id": event_id or "",
+            "starts_at": start_at.isoformat(),
+            "ends_at": end_at.isoformat(),
             "say": spoken_time(start_at, language),
         },
         status="booked",
     )
-    busy = await _read_busy(config, client=client, token=token, start_at=start_at, end_at=end_at)
+    busy = await read_busy(config, client=client, token=token, start_at=start_at, end_at=end_at)
     if isinstance(busy, ExecutionResult):
         return busy
     if any(start_at < end and end_at > start for start, end in busy):

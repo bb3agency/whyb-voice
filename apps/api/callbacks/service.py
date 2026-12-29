@@ -326,11 +326,15 @@ async def why_we_ring(session: AsyncSession, callback: DueCallback) -> WhyWeRing
     reads as one: until then a missed caller, a Follow-up and a new lead's next try were all
     told to the agent as "the call-back they asked for"."""
     # Imported here: all three reach this package.
+    from apps.api.appointments import calls as appointment_calls
     from apps.api.crm.why_call import followed_call
     from apps.api.follow_ups import runner
     from apps.api.ingest.lead_policy import new_lead_attempt
 
     source = callback.source_execution_id
+    of_booking = appointment_calls.parse_key(source)
+    if of_booking is not None:
+        return WhyWeRing(*await appointment_calls.why_we_ring(session, of_booking))
     if source is not None and source.startswith(CLIENT_SCHEDULE_PREFIX):
         return WhyWeRing(None, context_note(callback.requested_at, callback.note, source=source))
     if new_lead_attempt(source) is not None:
@@ -1330,10 +1334,12 @@ async def list_callbacks(
     `booked_by_person` keeps the calls a person booked for a time (Make a call, a lead's
     "Call later"), which is what the Make a call screen lists as waiting.
     """
-    clauses = (["s.status = 'scheduled'"] if open_only else []) + (
+    # An appointment's own calls are on the appointment, which is where they are moved or stopped.
+    clauses = ["left(s.source_execution_id, 12) <> 'appointment:'"]
+    clauses += (["s.status = 'scheduled'"] if open_only else []) + (
         ["s.source_execution_id LIKE :person"] if booked_by_person else []
     )
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    where = f" WHERE {' AND '.join(clauses)}"
     order = "ASC" if open_only else "DESC"
     rows = (
         await session.execute(

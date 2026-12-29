@@ -43,6 +43,7 @@ from apps.api.actions.execution import (
 from apps.api.actions.jobs import in_call_tool
 from apps.api.actions.schema import SheetsConfig
 from apps.api.actions.service import LoadedTool
+from apps.api.appointments.from_call import keep as keep_booking
 from apps.api.actions.whatsapp import SPOKEN_CONSENT_ARGS, spoken_consent_from_args
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.logging import get_logger
@@ -368,6 +369,10 @@ async def _tell_the_team(
     return InCallAnswer(outcome, TEAM_SAY[outcome])
 
 
+#: Kept for our own records: the agent says the time from `say`.
+_NOT_FOR_THE_AGENT: Final = frozenset({"error", "starts_at", "ends_at"})
+
+
 async def _run_in_call_action(
     *,
     tenant_id: UUID,
@@ -422,6 +427,8 @@ async def _run_in_call_action(
             call=call,
             budget_s=LOOKUP_BUDGET_S if tool.kind == "caller_lookup" else IN_CALL_BUDGET_S,
         )
+        if result.status == "booked":
+            await keep_booking(session, tool=tool, payload=result.payload, args=args, call=call)
     if not result.ok and result.status in NOTHING_SENT:
         await _give_back_limit(tool, call)
     if result.status in CONNECTION_BROKEN:
@@ -433,7 +440,7 @@ async def _run_in_call_action(
         "client_action_answered",
         extra={**ids, "tool_id": str(tool.id), "kind": tool.kind, "status": result.status},
     )
-    data = {k: v for k, v in result.payload.items() if k != "error"}
+    data = {k: v for k, v in result.payload.items() if k not in _NOT_FOR_THE_AGENT}
     said = UNCONFIRMED_SAY if may_have_acted(tool, result.status) else say_for(result)
     return InCallAnswer(result.status, said, data, asks_again=_asks_again(tool, result))
 

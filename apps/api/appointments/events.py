@@ -1,0 +1,125 @@
+"""An event of Google's as one of our bookings, and one of our bookings as an event.
+
+Pure: no reads and no requests. The one place that says what in a calendar is a booking: our own
+event, or a timed one with a phone number written in it. Everything else in a client's calendar
+is read past and never kept.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final
+from uuid import UUID
+
+from apps.api.actions import calendar as gcal
+from apps.api.appointments.service import Row
+from apps.api.ingest.service import normalize_phone
+
+#: A run of digits long enough to be a number somebody typed, with the marks people put in one.
+_NUMBER: Final = re.compile(r"\+?\d(?:[\s\-().]*\d){9,14}")
+#: What is left around a name once the number is taken out.
+_EDGES: Final = " \t\r\n-–,;:|()/"
+NAME_MAX: Final = 120
+
+
+@dataclass(frozen=True, slots=True)
+class Event:
+    id: str
+    etag: str
+    updated: datetime
+    cancelled: bool
+    #: None for a cancelled event Google sends without its times, and for one lasting whole days.
+    starts_at: datetime | None
+    ends_at: datetime | None
+    name: str | None
+    phone_e164: str | None
+    #: The booking it was made for, on an event of ours.
+    booking_id: UUID | None
+
+
+def _moment(raw: Any) -> datetime | None:
+    value = raw.get("dateTime") if isinstance(raw, dict) else None
+    if not isinstance(value, str):
+        return None
+    try:
+        at = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return at.astimezone(UTC) if at.tzinfo is not None else None
+
+
+def _number_in(text: str) -> tuple[str | None, str]:
+    """The first phone number in `text`, and `text` without it."""
+    for found in _NUMBER.finditer(text):
+        phone = normalize_phone(found.group(0))
+        if phone is not None:
+            return phone, text[: found.start()] + text[found.end() :]
+    return None, text
+
+
+def read(raw: Any) -> Event | None:
+    """One item of `events.list` or the answer of `events.get`; None for what is not an event."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("id"), str):
+        return None
+    title = str(raw.get("summary") or "")
+    phone, left = _number_in(title)
+    if phone is None:
+        for field in ("description", "location"):
+            phone, _ = _number_in(re.sub(r"<[^>]+>", " ", str(raw.get(field) or "")))
+            if phone is not None:
+                break
+    marks = (raw.get("extendedProperties") or {}).get("private") or {}
+    try:
+        booking = UUID(str(marks.get(gcal.BOOKING_MARK) or ""))
+    except ValueError:
+        booking = None
+    name = " ".join(left.split()).strip(_EDGES)[:NAME_MAX]
+    try:
+        updated = datetime.fromisoformat(str(raw.get("updated") or ""))
+    except ValueError:
+        updated = datetime.now(UTC)
+    starts_at, ends_at = _moment(raw.get("start")), _moment(raw.get("end"))
+    if starts_at is not None and (ends_at is None or ends_at <= starts_at):
+        ends_at = starts_at + timedelta(minutes=1)
+    return Event(
+        id=str(raw["id"]),
+        etag=str(raw.get("etag") or ""),
+        updated=updated if updated.tzinfo else updated.replace(tzinfo=UTC),
+        cancelled=raw.get("status") == "cancelled",
+        starts_at=starts_at,
+        ends_at=ends_at,
+        name=name or None,
+        phone_e164=phone,
+        booking_id=booking,
+    )
+
+
+def is_booking(event: Event) -> bool:
+    """Whether an event nobody here made is somebody's booking: it has a time and a number."""
+    return not event.cancelled and event.starts_at is not None and event.phone_e164 is not None
+
+
+def id_for(row: Row, *, again: bool = False) -> str:
+    """The id our event is made under: letters a to v and digits only, the same every time it is
+    asked for, so a repeat finds the event it already made. `again`: the first was deleted in the
+    calendar, and Google never gives a deleted id back."""
+    base = f"ap{row.id.hex}"
+    return f"{base}v{row.version}" if again else base
+
+
+def body_for(row: Row, *, title: str) -> dict[str, object]:
+    """What our event says: who and when, with the number for the desk. Never what it is for."""
+    who = row.name or row.phone_e164 or title
+    lines = [row.phone_e164 or "", row.with_whom or ""]
+    return {
+        "summary": who,
+        "description": "\n".join(line for line in lines if line),
+        "start": {"dateTime": row.starts_at.isoformat(), "timeZone": gcal.CALENDAR_TIME_ZONE},
+        "end": {"dateTime": row.ends_at.isoformat(), "timeZone": gcal.CALENDAR_TIME_ZONE},
+        "extendedProperties": {"private": {gcal.MARK: "1", gcal.BOOKING_MARK: str(row.id)}},
+    }
+
+
+__all__ = ["Event", "body_for", "id_for", "is_booking", "read"]

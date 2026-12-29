@@ -635,6 +635,17 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "script_outline_repair_rounds": AppliesRule(LIVE),
     # D-1088: read through `get_settings()` on each call-back tool request.
     "callback_offer_round_minutes": AppliesRule(LIVE),
+    "appointment_reminder_on": AppliesRule(LIVE),
+    "appointment_reminder_minutes": AppliesRule(LIVE),
+    "appointment_evening_hour": AppliesRule(LIVE),
+    "appointment_tries": AppliesRule(LIVE),
+    "appointment_retry_minutes": AppliesRule(LIVE),
+    "appointment_late_on": AppliesRule(LIVE),
+    "appointment_late_minutes": AppliesRule(LIVE),
+    "appointment_duration_minutes": AppliesRule(LIVE),
+    "appointment_calendar_days": AppliesRule(LIVE),
+    "appointment_calendar_poll_minutes": AppliesRule(LIVE),
+    "appointment_calendar_new_events": AppliesRule(LIVE),
     # D-1163: the same, and on each after-call reading.
     "callback_wait_round_minutes": AppliesRule(LIVE),
     # D-1244: read through `get_settings()` on each after-call reading.

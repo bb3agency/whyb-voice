@@ -101,10 +101,12 @@ from apps.api.engine.in_call_client import InCallClient, in_call_client
 from apps.api.forwarding.service import published_numbers
 from apps.api.forwarding.testing import classify_caller
 from apps.api.ingest.service import normalize_phone
+from apps.api.appointments.in_call import answer as answer_booking
 from apps.api.public_lookup.lookup import look_up_public
 from apps.api.reliability.engine_actions import (
     ACTION_ENGINES,
     ACTIONS_PATH,
+    BOOKING,
     CALLBACK,
     CALLBACK_CANCEL,
     CLIENT_LEAF,
@@ -132,7 +134,9 @@ router = APIRouter(prefix=ACTIONS_PATH, tags=["engine-actions"])
 _REF_MAX: Final = 128
 #: The largest body an action of ours can produce: six bounded strings in a JSON object.
 _BODY_MAX: Final = 8 * 1024
-_TOOLS: Final = frozenset({OPT_OUT, CALLBACK, CALLBACK_CANCEL, HANDOFF, KNOWLEDGE, PUBLIC_FACTS})
+_TOOLS: Final = frozenset(
+    {OPT_OUT, CALLBACK, CALLBACK_CANCEL, HANDOFF, KNOWLEDGE, PUBLIC_FACTS, BOOKING}
+)
 #: A secret no route holds, compared against when there is nothing to compare, so an
 #: unknown agent costs the same comparison as a known one.
 _DECOY: Final = secrets.token_urlsafe(32)
@@ -478,6 +482,7 @@ MEANINGFUL_ARGUMENTS: Final[dict[str, tuple[str, ...]]] = {
     ),
     CALLBACK_CANCEL: (),
     HANDOFF: (),
+    BOOKING: ("answer", "day", "time", "confirmed"),
 }
 
 #: A backup model runs a turn again within seconds; a caller who repeats a wait does so later.
@@ -651,6 +656,19 @@ async def engine_action(
                     locate=locate,
                 )
                 return _body(opted.status, opted.say)
+            if tool == BOOKING:
+                if phone is None:
+                    return _body("caller_not_matched", NOT_MATCHED_SAY)
+                async with tenant_session(route.tenant_id) as session:
+                    located = await locate(session)
+                told = await answer_booking(
+                    route.tenant_id,
+                    agent_id=route.agent_id,
+                    call_id=located.id,
+                    phone_e164=phone,
+                    args={key: _clip(value, MAX_TOOL_TEXT) or "" for key, value in args.items()},
+                )
+                return _body(told.status, told.say)
             if tool == CALLBACK:
                 wanted = _callback_request(args, caller)
                 if wanted.language is None:

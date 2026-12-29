@@ -1,0 +1,200 @@
+"""A list of bookings as somebody has it, read into rows to check (docs/APPOINTMENTS.md §5).
+
+The people half is the campaign list's reader (`campaigns/list_table`), so a phone number and a
+name are found the same way everywhere. This adds the day and the time: from a column headed so,
+else from whatever the row says beside the number. Nothing is saved here.
+
+Pure. The words that head columns are data (`list_headers.json`).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
+from typing import Final, Literal
+
+from whyb_shared.calling_window import IST, ist_wall_clock, parse_clock
+
+from apps.api.campaigns.list_numbers import whole_numbers
+from apps.api.campaigns.list_table import PeopleTable, guess_roles
+from apps.api.crm.import_columns import fold
+
+#: What a column of a list of bookings may be.
+Part = Literal["name", "phone", "day", "time", "with_whom"]
+PARTS: Final[tuple[Part, ...]] = ("name", "phone", "day", "time", "with_whom")
+#: Why a row is left out: a code, worded on the page.
+LeftOut = Literal["no_phone", "no_time", "no_day", "past", "twice"]
+#: The most bookings one list may add: weeks of a busy desk.
+MAX_BOOKINGS: Final = 1000
+
+_HEADS: Final[Mapping[str, frozenset[str]]] = {
+    part: frozenset(fold(word) for word in words)
+    for part, words in json.loads(
+        Path(__file__).with_name("list_headers.json").read_text(encoding="utf-8")
+    ).items()
+}
+_CLOCK_IN: Final = re.compile(
+    r"(?<![\d/.\-])(\d{1,2})(?:[:.]([0-5]\d))?(?::[0-5]\d)?\s*([ap]\.?\s?m\.?)?(?![\d/])", re.I
+)
+_NUMERIC_DAY: Final = re.compile(r"(?<!\d)(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{2,4}))?(?!\d)")
+_ISO_DAY: Final = re.compile(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
+_NAMED_DAY: Final = re.compile(r"(?<!\d)(\d{1,2})(?:st|nd|rd|th)?[\s\-]+([a-z]{3,9})\.?(?:[\s,\-]+(\d{4}))?", re.I)
+_MONTHS: Final = (
+    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+)  # fmt: skip
+
+
+@dataclass(frozen=True, slots=True)
+class Booking:
+    row: int
+    name: str | None
+    phone_e164: str
+    starts_at: datetime
+    with_whom: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class Skipped:
+    row: int
+    why: LeftOut
+    #: What the row says, for the person to find it in their own file.
+    said: str
+
+
+@dataclass(frozen=True, slots=True)
+class Read:
+    headers: tuple[str, ...]
+    columns: Mapping[Part, int | None]
+    bookings: tuple[Booking, ...]
+    left_out: tuple[Skipped, ...]
+
+
+def day_in(text: str, *, today: date) -> date | None:
+    """A day as an Indian desk writes one: 30/12, 30-12-2026, 30 Dec, 2026-12-30, tomorrow."""
+    said = " ".join(text.lower().split())
+    for word, ahead in (("day after tomorrow", 2), ("tomorrow", 1), ("today", 0)):
+        if word in said:
+            return today + timedelta(days=ahead)
+    if (iso := _ISO_DAY.search(said)) is not None:
+        return _day(int(iso[1]), int(iso[2]), int(iso[3]))
+    if (named := _NAMED_DAY.search(said)) is not None and named[2][:3] in _MONTHS:
+        month = _MONTHS.index(named[2][:3]) + 1
+        return _coming(int(named[1]), month, named[3], today)
+    if (numeric := _NUMERIC_DAY.search(said)) is not None:
+        return _coming(int(numeric[1]), int(numeric[2]), numeric[3], today)
+    return None
+
+
+def _day(year: int, month: int, day: int) -> date | None:
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def _coming(day: int, month: int, year: str | None, today: date) -> date | None:
+    """Without a year, the next time that day comes: "2/1" written in December is January's."""
+    if year is not None:
+        return _day(int(year) + (2000 if len(year) == 2 else 0), month, day)
+    this_year = _day(today.year, month, day)
+    if this_year is not None and this_year < today - timedelta(days=31):
+        return _day(today.year + 1, month, day)
+    return this_year
+
+
+def time_in(text: str) -> time | None:
+    """A clock time written in `text`: "4:30 pm", "16:30", "4 pm", "4.30"."""
+    for found in _CLOCK_IN.finditer(text):
+        if found[2] is None and found[3] is None:
+            continue
+        half = f" {found[3]}" if found[3] else ""
+        clock = parse_clock(f"{found[1]}:{found[2] or '00'}{half}")
+        if clock is not None:
+            return clock
+    return None
+
+
+def _guess(table: PeopleTable, *, person: str | None) -> dict[Part, int | None]:
+    roles = guess_roles(table, caller_noun=person)
+    found: dict[Part, int | None] = {
+        "phone": next((i for i, role in enumerate(roles) if role == "phone"), None),
+        "name": next((i for i, role in enumerate(roles) if role == "name"), None),
+    }
+    taken = {index for index in found.values() if index is not None}
+    for part in ("day", "time", "with_whom"):
+        exact = _HEADS[part]
+        words = [fold(column) for column in table.columns]
+        at = next((i for i, w in enumerate(words) if i not in taken and w in exact), None)
+        if at is None:
+            at = next(
+                (
+                    i
+                    for i, w in enumerate(words)
+                    if i not in taken and any(re.search(rf"\b{re.escape(h)}\b", w) for h in exact)
+                ),
+                None,
+            )
+        found[part] = at
+        if at is not None and part != "day":
+            taken.add(at)
+    return found
+
+
+def read(
+    table: PeopleTable,
+    *,
+    now: datetime,
+    day: date | None,
+    person: str | None,
+    columns: Mapping[Part, int | None] | None = None,
+) -> Read:
+    """`day`: the day the list is for, when its rows name none. `columns`: as the person set them."""
+    where = dict(columns) if columns is not None else _guess(table, person=person)
+    today = ist_wall_clock(now).date()
+    bookings: list[Booking] = []
+    left: list[Skipped] = []
+    seen: set[tuple[str, datetime]] = set()
+
+    def cell(row: Sequence[str], part: Part) -> str:
+        index = where.get(part)
+        return row[index].strip() if index is not None and index < len(row) else ""
+
+    for number, row in enumerate(table.rows, start=1):
+        if not any(value.strip() for value in row):
+            continue
+        said = " ".join(value for value in row if value.strip())[:80]
+        phones = whole_numbers(cell(row, "phone")) or next(
+            (n for value in row if (n := whole_numbers(value))), []
+        )
+        phone_cell = where.get("phone")
+        # A row's own words beside its number, for a list with no column of its own for them.
+        rest = " ".join(value for i, value in enumerate(row) if i != phone_cell)
+        clock = time_in(cell(row, "time")) or time_in(cell(row, "day")) or time_in(rest)
+        on = day_in(cell(row, "day") or rest, today=today) or day
+        why: LeftOut | None = (
+            "no_phone" if not phones else "no_time" if clock is None else "no_day" if on is None
+            else None
+        )
+        if why is not None or clock is None or on is None:
+            left.append(Skipped(number, why or "no_time", said))
+            continue
+        starts_at = datetime.combine(on, clock, IST).astimezone(UTC)
+        phone = str(phones[0])
+        if starts_at <= now:
+            left.append(Skipped(number, "past", said))
+            continue
+        if (phone, starts_at) in seen:
+            left.append(Skipped(number, "twice", said))
+            continue
+        seen.add((phone, starts_at))
+        bookings.append(
+            Booking(number, cell(row, "name") or None, phone, starts_at, cell(row, "with_whom") or None)
+        )
+    return Read(tuple(table.columns), where, tuple(bookings), tuple(left))
+
+
+__all__ = ["MAX_BOOKINGS", "PARTS", "Booking", "LeftOut", "Part", "Read", "Skipped", "day_in", "read", "time_in"]

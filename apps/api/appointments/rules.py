@@ -1,0 +1,156 @@
+"""When an appointment places its next call: arithmetic only, no reads (docs/APPOINTMENTS.md §3).
+
+Everything here takes the figures it uses (`Figures`), so a client's own settings and the
+platform's go through one path and a test names the ones it means.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta
+from typing import Final, Literal
+
+from whyb_shared.calling_window import DEFAULT_WINDOW, IST, ist_wall_clock, within_window
+
+from apps.api.appointments.models import CallKind, State
+
+#: States in which a reminder still has a question to ask, and a late call somebody to ask about.
+_ASKABLE: Final[frozenset[State]] = frozenset({"booked"})
+_AWAITED: Final[frozenset[State]] = frozenset({"booked", "coming", "no_answer"})
+#: States the owner has to do something about.
+NEEDS_OWNER: Final[frozenset[State]] = frozenset({"wants_time", "no_answer"})
+#: States that end an appointment.
+OVER: Final[frozenset[State]] = frozenset({"arrived", "cancelled"})
+
+#: Why no call is planned: a code, worded on the page.
+NoCall = Literal[
+    "off", "too_late", "no_number", "answered", "over", "no_agent", "refused", "account"
+]
+
+
+@dataclass(frozen=True, slots=True)
+class Figures:
+    """The settings in force for one account."""
+
+    reminder_on: bool
+    reminder_minutes: int
+    evening_at: time
+    tries: int
+    retry_minutes: int
+    late_on: bool
+    late_minutes: int
+
+
+@dataclass(frozen=True, slots=True)
+class Planned:
+    kind: CallKind
+    at: datetime
+    attempt: int = 0
+
+
+def _evening_before(starts_at: datetime, evening_at: time) -> datetime:
+    day = ist_wall_clock(starts_at).date() - timedelta(days=1)
+    return datetime.combine(day, evening_at, IST)
+
+
+def _next_open(at: datetime) -> datetime:
+    """`at`, or the next minute calls may be placed."""
+    local = ist_wall_clock(at)
+    if within_window(local):
+        return at
+    opens = datetime.combine(local.date(), DEFAULT_WINDOW[0], IST)
+    return opens if local < opens else opens + timedelta(days=1)
+
+
+def reminder_at(starts_at: datetime, figures: Figures, *, now: datetime) -> datetime | None:
+    """When the reminder goes out, or None when it can no longer come before the time.
+
+    Its own minute first; the evening before when that minute is outside calling hours. One added
+    after its minute has passed goes out at once, as long as the person is told in time to
+    matter: with less than half the usual notice left, a "reminder" is only noise.
+    """
+    wanted = starts_at - timedelta(minutes=figures.reminder_minutes)
+    if not within_window(ist_wall_clock(wanted)):
+        wanted = _evening_before(starts_at, figures.evening_at)
+    if wanted >= now:
+        return wanted
+    soonest = _next_open(now)
+    left = starts_at - soonest
+    return soonest if left >= timedelta(minutes=figures.reminder_minutes) / 2 else None
+
+
+def late_at(starts_at: datetime, figures: Figures, *, now: datetime) -> datetime | None:
+    """When the late call goes out; None outside calling hours or once its moment is well past."""
+    wanted = starts_at + timedelta(minutes=figures.late_minutes)
+    if not within_window(ist_wall_clock(wanted)):
+        return None
+    if wanted >= now:
+        return wanted
+    grace = timedelta(minutes=figures.late_minutes)
+    return now if now - wanted <= grace and within_window(ist_wall_clock(now)) else None
+
+
+def plan(
+    *,
+    state: State,
+    starts_at: datetime,
+    figures: Figures,
+    now: datetime,
+    has_number: bool,
+    reminded: bool,
+    called_late: bool,
+) -> Planned | NoCall:
+    """The next call of an appointment as it stands now, or why there is none.
+
+    `reminded`: this version's reminder has been made, however it ended; `called_late` the same
+    of the late call."""
+    if state in OVER:
+        return "over"
+    if not has_number:
+        return "no_number"
+    why: NoCall = "answered"
+    if state in _ASKABLE and not reminded and starts_at > now:
+        if not figures.reminder_on:
+            why = "off"
+        else:
+            at = reminder_at(starts_at, figures, now=now)
+            if at is not None:
+                return Planned("reminder", at)
+            why = "too_late"
+    if figures.late_on and state in _AWAITED and not called_late:
+        at = late_at(starts_at, figures, now=now)
+        if at is not None:
+            return Planned("late", at)
+    return why
+
+
+def next_try(
+    planned: Planned, *, starts_at: datetime, figures: Figures, now: datetime
+) -> Planned | None:
+    """The try after one nobody answered, or None when they are used up or the time is near.
+
+    Only a reminder is tried again: a second late call rings somebody who is not coming."""
+    if planned.kind != "reminder" or planned.attempt >= figures.tries:
+        return None
+    at = now + timedelta(minutes=figures.retry_minutes)
+    if at >= starts_at or not within_window(ist_wall_clock(at)):
+        return None
+    return Planned("reminder", at, planned.attempt + 1)
+
+
+def is_late(state: State, starts_at: datetime, *, now: datetime) -> bool:
+    return state not in OVER and now >= starts_at
+
+
+__all__ = [
+    "NEEDS_OWNER",
+    "OVER",
+    "Figures",
+    "NoCall",
+    "Planned",
+    "is_late",
+    "late_at",
+    "next_try",
+    "plan",
+    "reminder_at",
+]

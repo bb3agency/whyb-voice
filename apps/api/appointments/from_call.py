@@ -1,0 +1,90 @@
+"""A booking an agent made in the client's calendar on a call, kept here as well (D-1332).
+
+The calendar action has already written the event and told the caller, so nothing here may fail
+the call: what cannot be kept is logged, and the calendar's own read brings it in later.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.actions.execution import CallFacts
+from apps.api.actions.schema import CalendarConfig
+from apps.api.actions.service import LoadedTool
+from apps.api.appointments import service
+from apps.api.appointments.settings import CalendarRef
+from apps.api.core.logging import get_logger
+from apps.api.ingest.service import normalize_phone
+
+log = get_logger(__name__)
+
+
+async def keep(
+    session: AsyncSession,
+    *,
+    tool: LoadedTool,
+    payload: dict[str, Any],
+    args: dict[str, Any],
+    call: CallFacts,
+) -> UUID | None:
+    try:
+        async with session.begin_nested():
+            return await _keep(session, tool=tool, payload=payload, args=args, call=call)
+    except Exception as exc:
+        log.warning(
+            "booking_not_kept", extra={"tool_id": str(tool.id), "error": type(exc).__name__}
+        )
+        return None
+
+
+async def _name_of(session: AsyncSession, phone: str | None) -> str | None:
+    """The name held for this person, which is surer than the title the agent wrote."""
+    name = await session.scalar(
+        text(
+            "SELECT btrim(name) FROM leads WHERE phone_e164 = :phone AND deleted_at IS NULL "
+            "AND btrim(coalesce(name, '')) <> '' ORDER BY updated_at DESC LIMIT 1"
+        ),
+        {"phone": phone},
+    )
+    return str(name) if name else None
+
+
+async def _keep(
+    session: AsyncSession,
+    *,
+    tool: LoadedTool,
+    payload: dict[str, Any],
+    args: dict[str, Any],
+    call: CallFacts,
+) -> UUID | None:
+    starts, ends = payload.get("starts_at"), payload.get("ends_at")
+    if tool.credential_id is None or not isinstance(starts, str) or not isinstance(ends, str):
+        return None
+    config = CalendarConfig.model_validate(tool.config)
+    title = args.get(config.summary_param) if config.summary_param else None
+    phone = normalize_phone(call.caller_e164) if call.caller_e164 else None
+    row, _ = await service.create(
+        session,
+        service.New(
+            name=await _name_of(session, phone) or (str(title).strip()[:120] if title else None),
+            phone_e164=phone,
+            starts_at=datetime.fromisoformat(starts),
+            ends_at=datetime.fromisoformat(ends),
+            source="call",
+            agent_id=tool.agent_id,
+            source_call_id=call.call_id,
+            calendar=CalendarRef(tool.credential_id, config.calendar_id),
+            event_id=str(payload.get("event_id") or "") or None,
+        ),
+        tenant_id=tool.tenant_id,
+        by=service.Actor("agent", call_id=call.call_id),
+    )
+    return row.id
+
+
+__all__ = ["keep"]

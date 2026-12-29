@@ -38,7 +38,7 @@ import base64
 import hashlib
 from datetime import datetime
 from typing import Final
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from uuid import UUID
 
 from apps.api.actions import oauth
@@ -136,12 +136,125 @@ def build_get_event(*, calendar_id: str, event_id: str, access_token: str) -> Pr
     )
 
 
+#: The private marks on every event we make (`extendedProperties.private`, at most 44 characters
+#: a key and 1,024 a value: …/api/guides/extended-properties, read 29 Dec 2026). The first is what
+#: `events.list` is filtered by, the second names the booking.
+MARK: Final = "whyb"
+BOOKING_MARK: Final = "whyb_booking"
+#: The most events one page of `events.list` may hold (…/v3/reference/events/list).
+EVENTS_PER_PAGE: Final = 2500
+
+
+def build_list_events(
+    *,
+    calendar_id: str,
+    time_min: str,
+    time_max: str,
+    access_token: str,
+    ours_only: bool,
+    page_token: str | None = None,
+) -> PreparedRequest:
+    """The events of a window, each repeat of a repeating one on its own, in time order. Asked
+    with our mark, Google sends nothing but the events we made. No `syncToken`: it cannot be
+    combined with the mark (…/v3/reference/events/list, read 29 Dec 2026)."""
+    query = {
+        "timeMin": time_min,
+        "timeMax": time_max,
+        "singleEvents": "true",
+        "orderBy": "startTime",
+        "maxResults": str(EVENTS_PER_PAGE),
+        "timeZone": CALENDAR_TIME_ZONE,
+        **({"privateExtendedProperty": f"{MARK}=1"} if ours_only else {}),
+        **({"pageToken": page_token} if page_token else {}),
+    }
+    return PreparedRequest(
+        method="GET",
+        url=f"{_API_BASE}/calendars/{quote(calendar_id, safe='')}/events?{urlencode(query)}",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+
+def build_insert_event(
+    *, calendar_id: str, event: dict[str, object], access_token: str
+) -> PreparedRequest:
+    return PreparedRequest(
+        method="POST",
+        url=f"{_API_BASE}/calendars/{quote(calendar_id, safe='')}/events?sendUpdates=none",
+        headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+        json_body=event,
+    )
+
+
+def build_patch_event(
+    *,
+    calendar_id: str,
+    event_id: str,
+    event: dict[str, object],
+    access_token: str,
+    etag: str | None,
+) -> PreparedRequest:
+    """Change only what `event` names. `etag`: refused 412 when somebody changed it since
+    (…/api/guides/errors, `conditionNotMet`, read 29 Dec 2026)."""
+    headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
+    return PreparedRequest(
+        method="PATCH",
+        url=(
+            f"{_API_BASE}/calendars/{quote(calendar_id, safe='')}/events/{quote(event_id, safe='')}"
+            "?sendUpdates=none"
+        ),
+        headers={**headers, "If-Match": etag} if etag else headers,
+        json_body=event,
+    )
+
+
+def build_delete_event(*, calendar_id: str, event_id: str, access_token: str) -> PreparedRequest:
+    return PreparedRequest(
+        method="DELETE",
+        url=(
+            f"{_API_BASE}/calendars/{quote(calendar_id, safe='')}/events/{quote(event_id, safe='')}"
+            "?sendUpdates=none"
+        ),
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+
+
+def build_watch(
+    *, calendar_id: str, channel_id: str, address: str, token: str, access_token: str
+) -> PreparedRequest:
+    """Ask Google to tell `address` whenever an event of this calendar changes. The channel lasts
+    as long as Google says in its answer's `expiration`, seven days unless it says otherwise, and
+    is never renewed: a new one is made before it ends (…/api/guides/push, read 29 Dec 2026)."""
+    return PreparedRequest(
+        method="POST",
+        url=f"{_API_BASE}/calendars/{quote(calendar_id, safe='')}/events/watch",
+        headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+        json_body={"id": channel_id, "type": "web_hook", "address": address, "token": token},
+    )
+
+
+def build_stop(*, channel_id: str, resource_id: str, access_token: str) -> PreparedRequest:
+    return PreparedRequest(
+        method="POST",
+        url=f"{_API_BASE}/channels/stop",
+        headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+        json_body={"id": channel_id, "resourceId": resource_id},
+    )
+
+
 __all__ = [
+    "BOOKING_MARK",
     "CALENDAR_SCOPES",
     "CALENDAR_TIME_ZONE",
+    "MARK",
     "booking_event_id",
     "build_book",
+    "build_delete_event",
     "build_freebusy",
     "build_get_event",
+    "build_insert_event",
+    "build_list_events",
+    "build_patch_event",
+    "build_stop",
+    "build_watch",
     "calendar_configured",
 ]

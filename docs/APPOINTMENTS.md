@@ -108,7 +108,7 @@ inserts, patches (with `If-Match`) or deletes the event. The event's id is chose
 description says it was booked with WHYB Voice and carries the number, as bookings made on calls
 always have.
 
-**From Google to us.** Google posts to `POST /v1/hooks/google-calendar` with no body
+**From Google to us.** Google posts to `POST /hooks/v1/google/calendar` with no body
 (`X-Goog-Channel-ID`, `X-Goog-Channel-Token`, `X-Goog-Resource-State`). The token is ours, held as
 a hash; a wrong one is 404. The answer is 204 at once and a job reads the calendar. A channel ends
 by itself, so a worker renews it before `expires_at`; Google says some notifications are lost, so
@@ -116,10 +116,10 @@ the same read also runs on a timer (`appointment_calendar_poll_minutes`).
 
 **What is read.** `events.list` from today to `appointment_calendar_days` ahead, asked only for
 events carrying our own mark, so nothing else in the calendar is read. An event of ours that is no longer
-listed is asked for by id before it is taken as cancelled. With `take_new_events`, and only while the
-platform allows it (`appointment_calendar_new_events`, off until Google's review and the
-privacy notice cover it), events with a phone number in them are brought in as well; the rest are
-read past and never stored.
+listed is asked for by id before it is taken as cancelled. Unless the client
+turns it off (`take_new_events`) or an operator does for everyone
+(`appointment_calendar_new_events`), the whole window is read instead and events with a phone number
+in them are brought in as well (founder, 29 Dec 2026); the rest are read past and never stored.
 
 **Which side wins.** The later change. Our own write comes back with the `etag` we stored and is
 ignored. A patch refused 412 reads the event and compares `updated` with ours. A calendar nobody

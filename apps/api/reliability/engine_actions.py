@@ -55,6 +55,8 @@ from whyb_shared.voice_session import ARRANGE_CALL, LOOK_UP_PUBLIC
 from apps.api.actions.jobs import in_call_tools
 from apps.api.actions.schema import CALLER_AGREED_ARG, CALLER_WORDS_ARG, ParamSpec
 from apps.api.actions.service import LoadedTool
+from apps.api.appointments.in_call import TOOL_NAME as BOOKING_ACTION_NAME
+from apps.api.appointments.in_call import offered_on as keeps_bookings
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.alerting import alert
 from apps.api.core.console_links import DOMAIN
@@ -93,6 +95,7 @@ CALLBACK_CANCEL: Final = "callback-cancel"
 HANDOFF: Final = "handoff"
 KNOWLEDGE: Final = "knowledge"
 PUBLIC_FACTS: Final = "public-facts"
+BOOKING: Final = "booking"
 ACTION_NAMES: Final[dict[str, str]] = {
     OPT_OUT: "add_number_to_do_not_call",
     CALLBACK: ARRANGE_CALL,
@@ -206,6 +209,37 @@ def public_facts_definition(engine: str, engine_agent_ref: str) -> ActionDefinit
                 "place",
                 "The town or district it is for, in English letters. Weather needs it.",
                 False,
+            ),
+        ),
+    )
+
+
+_BOOKING_DESCRIPTION = (
+    "This person's own booking with the business. Call it when they say whether they are coming, "
+    "ask for another time, want to cancel, or ask when it is. It finds the booking by the number "
+    "they are on: never read one out or change one without it. For a new time call it first with "
+    "confirmed no; only when they agree to the time it gives you, call it again with confirmed "
+    "yes. Never say anything is moved or cancelled unless its answer says so."
+)
+
+
+def booking_definition(engine: str, engine_agent_ref: str) -> ActionDefinition:
+    """The caller's booking (D-1332), for an account that keeps its bookings with us."""
+    return ActionDefinition(
+        name=BOOKING_ACTION_NAME,
+        description=_BOOKING_DESCRIPTION,
+        url=_url(engine, engine_agent_ref, BOOKING),
+        parameters=(
+            ActionParam(
+                "answer",
+                "One of: coming, new_time, cancel, ask (they want to know when it is).",
+                True,
+            ),
+            ActionParam("day", "For new_time: today, tomorrow, or YYYY-MM-DD.", False),
+            ActionParam("time", "For new_time: the time in India, like 4:10 PM.", False),
+            ActionParam("said_when", "Their own words for the time, exactly as said.", False),
+            ActionParam(
+                "confirmed", "yes ONLY after they agreed to the time the answer gave you.", False
             ),
         ),
     )
@@ -649,7 +683,7 @@ def _platform_names(engine: str) -> frozenset[str]:
     if hosted_agent_limits(engine).knowledge_is_ours:
         names |= {KNOWLEDGE_ACTION_NAME}
     # On every engine, so one that held it loses it when the agent moves to another.
-    return names | {LOOK_UP_PUBLIC}
+    return names | {LOOK_UP_PUBLIC, BOOKING_ACTION_NAME}
 
 
 async def _looks_up_public(session: AsyncSession, engine: str, agent_id: UUID | None) -> bool:
@@ -662,6 +696,15 @@ async def _looks_up_public(session: AsyncSession, engine: str, agent_id: UUID | 
             )
         ).scalar()
     )
+
+
+async def _keeps_bookings(session: AsyncSession, agent_id: UUID | None) -> bool:
+    if agent_id is None:
+        return False
+    tenant_id = await session.scalar(
+        text("SELECT tenant_id FROM agents WHERE id = :a"), {"a": agent_id}
+    )
+    return tenant_id is not None and await keeps_bookings(session, UUID(str(tenant_id)))
 
 
 async def _searchable(session: AsyncSession) -> bool:
@@ -748,6 +791,8 @@ async def ensure_agent_actions(
         ours.append(knowledge_definition(engine, engine_agent_ref))
     if await _looks_up_public(session, engine, agent_id):
         ours.append(public_facts_definition(engine, engine_agent_ref))
+    if await _keeps_bookings(session, agent_id):
+        ours.append(booking_definition(engine, engine_agent_ref))
     wanted_names = {d.name for d in (*ours, *clients)}
     # A client action we registered that is no longer live on the agent: switched off,
     # deleted, its connection removed, or the master switch turned off. Or one of ours under a

@@ -451,7 +451,7 @@ CallerChoice = Literal["follow_up", "source", "account"]
 #: An agent a new lead's call can be placed through (D-1019): not deleted, and either holding
 #: its own engine agent or ready with a live inbound line in its voice
 #: (`dial_through.holder_resolves_sql`). A new lead has no campaign yet, so those are the two.
-_PUBLISHED_AGENT: Final = (
+PUBLISHED_AGENT: Final = (
     f"deleted_at IS NULL AND archived_at IS NULL AND {holder_resolves_sql('agents')}"
 )
 
@@ -477,7 +477,7 @@ async def account_calling_agent(session: AsyncSession) -> UUID | None:
     value = (
         await session.execute(
             text(
-                f"SELECT id FROM agents WHERE {_PUBLISHED_AGENT} AND direction <> 'inbound' "
+                f"SELECT id FROM agents WHERE {PUBLISHED_AGENT} AND direction <> 'inbound' "
                 "ORDER BY created_at, id LIMIT 1"
             )
         )
@@ -511,7 +511,7 @@ async def new_lead_caller(
         named.append((source_agent_id, "source"))
     if named:
         rows = await session.execute(
-            text(f"SELECT id FROM agents WHERE id = ANY(:ids) AND {_PUBLISHED_AGENT}"),
+            text(f"SELECT id FROM agents WHERE id = ANY(:ids) AND {PUBLISHED_AGENT}"),
             {"ids": [agent for agent, _ in named]},
         )
         published = {UUID(str(row[0])) for row in rows.all()}
@@ -720,7 +720,7 @@ async def ingest_lead(
     # resolution must not need the admin role (hard rule 1). `publish_agent` writes that
     # route in the same transaction as `agents.engine_agent_ref`, and `publish_line` writes
     # a live line's route in the same transaction as `inbound_lines.engine_agent_ref`, so
-    # the two arms checked here (`_PUBLISHED_AGENT`) and the rows the sweep reads are one
+    # the two arms checked here (`PUBLISHED_AGENT`) and the rows the sweep reads are one
     # fact. A tenant with neither is therefore in no worklist, and a lead it kept ages
     # forever — personal data outliving its `lead` TTL, which is a DPDP obligation and not
     # a preference.
