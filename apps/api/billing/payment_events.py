@@ -17,7 +17,7 @@ it, and lands on the same ledger `ref`.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final, Literal
@@ -573,6 +573,7 @@ async def apply_dispute(envelope: Any, *, event: str, event_id: str | None) -> E
                 extra={"dispute_id": dispute.dispute_id, "order_id": route.object_id},
             )
         tenant_id: UUID | None = route.tenant_id
+        dispute = replace(dispute, for_platform_fee=route.purpose == PLATFORM_FEE)
     else:
         tenant_id = notes_tenant
     if tenant_id is None:

@@ -571,3 +571,94 @@ async def test_a_disputed_fee_payment_takes_nothing_from_the_calling_credit(
     assert balance == Decimal("1000")
     assert paused is True
     assert raised == ["platform_fee_payment_disputed"]
+
+
+async def test_a_disputed_fee_payment_nobody_reported_takes_no_calling_credit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The report of the payment was lost, so no row says what it paid: its order does. The
+    outcome, and our own decision, arrive without an order and must not take it either."""
+    from apps.api.billing import disputes
+    from apps.api.billing.payment_events import apply_dispute
+    from apps.api.billing.payment_objects import PLATFORM_FEE, record_route
+    from apps.api.billing.payments import NOTES_TENANT_KEY
+    from apps.api.billing.razorpay_api import ProviderPayment
+    from apps.api.billing.reconciliation import ReconciliationReport, _check_dispute
+    from apps.api.billing.service import get_balance, record_entry
+
+    raised: list[str] = []
+    monkeypatch.setattr(disputes, "alert", lambda _stage, code, **_kw: raised.append(code))
+    tenant_id = await _tenant()
+    await _issue(tenant_id, at=datetime.now(UTC))
+    order_id = f"order_{uuid.uuid4().hex[:14]}"
+    payment_id = f"pay_{uuid.uuid4().hex[:14]}"
+    dispute_id = f"disp_{uuid.uuid4().hex[:14]}"
+    async with tenant_session(tenant_id) as session:
+        await record_entry(session, tenant_id=tenant_id, delta=Decimal("1000"), reason="grant")
+        await record_route(
+            session,
+            tenant_id=tenant_id,
+            object_id=order_id,
+            kind="order",
+            purpose=PLATFORM_FEE,
+            amount_inr=FEE,
+        )
+
+    def told(status: str, *, order: str | None) -> dict[str, Any]:
+        return {
+            "payload": {
+                "payment": {
+                    "entity": {
+                        "id": payment_id,
+                        "order_id": order,
+                        "notes": {NOTES_TENANT_KEY: str(tenant_id)},
+                    }
+                },
+                "dispute": {
+                    "entity": {
+                        "id": dispute_id,
+                        "payment_id": payment_id,
+                        "amount": int(FEE * 100),
+                        "currency": "INR",
+                        "status": status,
+                        "phase": "chargeback",
+                    }
+                },
+            }
+        }
+
+    async def balance() -> Decimal:
+        async with tenant_session(tenant_id) as session:
+            return (await get_balance(session, tenant_id=tenant_id)).amount_inr
+
+    await apply_dispute(
+        told("open", order=order_id), event="payment.dispute.created", event_id=None
+    )
+    assert await balance() == Decimal("1000")
+    assert raised == ["platform_fee_payment_disputed"]
+    await apply_dispute(told("lost", order=None), event="payment.dispute.lost", event_id=None)
+    assert await balance() == Decimal("1000"), "lost: still not calling credit"
+
+    class _Api:
+        async def fetch_payment(self, asked: str) -> ProviderPayment:
+            return ProviderPayment(
+                payment_id=asked,
+                order_id=order_id,
+                amount_paise=int(FEE * 100),
+                currency="INR",
+                status="captured",
+                method="upi",
+                international=False,
+                token_id=None,
+                customer_id=None,
+                notes={},
+                error_code=None,
+                created_at=0,
+            )
+
+    found_late = {**told("open", order=None)["payload"]["dispute"]["entity"]}
+    found_late |= {"id": f"disp_{uuid.uuid4().hex[:14]}", "payment_id": f"pay_{uuid.uuid4().hex}"}
+    report = ReconciliationReport(window_days=2)
+    await _check_dispute(found_late, report, api=_Api(), recent=0)  # type: ignore[arg-type]
+    assert report.disputes_recorded_late == [found_late["id"]]
+    assert await balance() == Decimal("1000"), "found by the daily check: the same"

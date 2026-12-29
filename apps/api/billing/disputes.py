@@ -156,6 +156,9 @@ class DisputeFacts:
     phase: str | None
     reason_code: str | None
     respond_by: datetime | None
+    #: The disputed payment paid a platform fee, known from its order (`ObjectRoute.purpose`).
+    #: The payment's own row says so only once its capture was reported to us.
+    for_platform_fee: bool = False
 
 
 def extract_dispute(envelope: Any) -> DisputeFacts:
@@ -217,6 +220,10 @@ async def apply_dispute_event(
     action_required = event == "payment.dispute.action_required"
     if existing is not None and dispute.phase is None:
         dispute = replace(dispute, phase=existing.phase)
+    if existing is not None and not existing.hold_inr and existing.status in (*OPEN_STATES, "lost"):
+        # Every top-up dispute in these states holds its amount, so this one was let through as
+        # a platform fee's. A later event, or our own decision, may carry no order to say it.
+        dispute = replace(dispute, for_platform_fee=True)
     if existing is not None and (
         # A report of an EARLIER challenge than the row's. Applied, its opening would hold the
         # money a second time, and its win would give back what the later challenge holds.
@@ -467,7 +474,9 @@ async def _hold(session: AsyncSession, *, tenant_id: UUID, dispute: DisputeFacts
         return False
     ref = f"{DISPUTE_HOLD_KIND}:{dispute.dispute_id}{rounds[-1][0]}"
     paid = await find_topup(session, tenant_id=tenant_id, ref=dispute.payment_id)
-    if paid is None and await _is_fee_payment(session, payment_id=dispute.payment_id):
+    if paid is None and (
+        dispute.for_platform_fee or await _is_fee_payment(session, payment_id=dispute.payment_id)
+    ):
         # A platform-fee payment never reached the wallet (D-707), so a chargeback on it is
         # not calling credit to take back: drawing it FIFO off the wallet would make the
         # client's calls pay for a fee dispute. The dispute row still pauses outbound while

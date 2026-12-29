@@ -34,7 +34,7 @@ session, found through `razorpay_object_routes` or the payment's notes.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
@@ -209,9 +209,15 @@ async def _check_dispute(
     tenant_id = await dispute_tenant(dispute.dispute_id)
     if tenant_id is None:
         try:
-            tenant_id = await _tenant_of(await api.fetch_payment(dispute.payment_id))
+            payment = await api.fetch_payment(dispute.payment_id)
         except ProblemError:
-            tenant_id = None
+            payment = None
+        if payment is not None:
+            route = await route_for(payment.order_id)
+            tenant_id = await _tenant_of(payment)
+            dispute = replace(
+                dispute, for_platform_fee=route is not None and route.purpose == PLATFORM_FEE
+            )
     if tenant_id is None:
         if is_new:
             report.unexplained.append(f"dispute:{dispute.dispute_id}")
