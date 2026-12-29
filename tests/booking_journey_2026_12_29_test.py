@@ -124,3 +124,14 @@ async def test_a_number_put_right_is_the_right_persons_booking(
             {"id": row.id},
         )
     assert whose == RAVI
+
+
+async def test_the_agent_asks_for_the_person_the_booking_is_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One phone in a family: the record says Lakshmi, and this booking is Ravi's."""
+    tenant_id, _, _ = await clinic()
+    await book(tenant_id, soon(3), phone=LAKSHMI, name="Lakshmi")
+    row = await book(tenant_id, soon(), phone=LAKSHMI, name="Ravi")
+    context = await _dials(monkeypatch, tenant_id, row.id)
+    assert context.lead_name == "Ravi"

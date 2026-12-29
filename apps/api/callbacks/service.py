@@ -309,6 +309,8 @@ class WhyWeRing:
 
     why: CallWhy | None
     note: str
+    #: Whom to ask for, where the reason names somebody else than the person's own record.
+    name: str | None = None
 
 
 #: What the agent is told of a call that no caller asked for, by why it is placed.
@@ -335,10 +337,10 @@ async def why_we_ring(session: AsyncSession, callback: DueCallback) -> WhyWeRing
     of_booking = appointment_calls.parse_key(source)
     if of_booking is not None:
         # Whoever picks up may not be the person, so its reason is never among the first words.
-        return WhyWeRing(
-            None,
-            await appointment_calls.what_for(session, of_booking, agent_id=callback.agent_id),
+        told_of_it, name = await appointment_calls.what_for(
+            session, of_booking, agent_id=callback.agent_id
         )
+        return WhyWeRing(None, told_of_it, name)
     if source is not None and source.startswith(CLIENT_SCHEDULE_PREFIX):
         return WhyWeRing(None, context_note(callback.requested_at, callback.note, source=source))
     if new_lead_attempt(source) is not None:
