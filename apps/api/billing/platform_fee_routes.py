@@ -21,7 +21,7 @@ from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
-from pydantic import Field
+from pydantic import StringConstraints
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -131,7 +131,7 @@ class FeeOrderOut(Strict):
 
 
 class WaiverIn(Strict):
-    reason: str = Field(min_length=3, max_length=280)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=280)]
 
 
 class WaiverOut(Strict):
@@ -149,7 +149,9 @@ class AdminPlatformFeeOut(PlatformFeeOut):
 
 class ManualFeePaymentIn(Strict):
     #: The bank transfer's reference (UTR) or any reference the operator can trace.
-    reference: str = Field(min_length=3, max_length=120)
+    reference: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)
+    ]
 
 
 class FeePaymentOut(Strict):

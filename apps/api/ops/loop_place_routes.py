@@ -18,7 +18,7 @@ from decimal import Decimal
 from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import Settings
@@ -141,7 +141,7 @@ class LoopCheckOut(_Out):
 
 
 class LoopMoveIn(LoopCheckIn):
-    reason: str = Field(min_length=3, max_length=500)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
     #: Move though the loop there is another version. Each side ignores what it does not know of the
     #: other, so calls run; nothing else that fails can be passed over.
     despite_version: bool = False

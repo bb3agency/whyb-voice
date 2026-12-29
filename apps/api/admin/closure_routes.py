@@ -74,7 +74,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from apps.api.agents.lifecycle import restore_account_numbers
 from apps.api.agents.live_apply import queue_live_apply
@@ -188,7 +188,7 @@ class CloseIn(BaseModel):
     #: closed account with no recorded reason is the support ticket nobody can close, and
     #: here it is also the only answer the client's email can give to the only question it
     #: raises.
-    reason: str = Field(min_length=3, max_length=500)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
     #: Days before the erasure becomes due. Defaults to `closure.GRACE_DAYS`.
     #:
     #: BOUNDED AT BOTH ENDS, and the upper bound is the load-bearing one. A window longer
