@@ -11,6 +11,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { NoticeBox, PRIMARY_BUTTON, type NoticeTone } from "@/components/ui";
 import { needsAction, type LegalReadiness, type ReadinessBlocker } from "@/lib/api/agreements";
 import { useClientRealm } from "@/lib/api/session";
+import { useShellWallet } from "@/lib/api/wallet";
 import type { Place } from "@/lib/places";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
@@ -63,6 +64,8 @@ type NextAction = { href: string; label: string };
  */
 export function Readiness({ readiness }: { readiness: LegalReadiness }) {
   const { href, session } = useClientRealm();
+  // A free trial has no number of its own for anybody to ring.
+  const onTrial = useShellWallet(session)?.trial?.test_calls_only === true;
   const blocking = readiness.documents.filter((doc) => doc.blocking);
   const readable = readiness.documents.filter((doc) => !doc.blocking);
   const agreements = readiness.blockers.find((row) => row.rule === AGREEMENTS_RULE);
@@ -138,7 +141,7 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
             bare
             label={COPY.todoHeading}
             foot={
-              readiness.may_operate ? null : (
+              readiness.may_operate || onTrial ? null : (
                 <p className="border-t border-line py-3 text-meta text-ink-muted">{COPY.inboundFine}</p>
               )
             }
