@@ -25,7 +25,7 @@ export const ROW_LINK =
  */
 export function useCallAgain(callId: string, who: string): { buttons: ReactNode; answer: ReactNode } {
   const { session, href } = useClientRealm();
-  const dial = useWriteAccess(session, "leads:dispatch", say("place calls"));
+  const dial = useWriteAccess(session, "calls:place", say("place calls"));
   const mark = useWriteAccess(session, "leads:write", say("mark calls"));
   const place = usePlaceCallAgain(session);
   const placing = useActionFeedback(place, {
