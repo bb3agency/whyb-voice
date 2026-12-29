@@ -61,10 +61,13 @@ async def withdraw_closed_account_papers(tenant_id: UUID) -> Withdrawal:
     as withdrawn. A refusal alarms and is tried again on the hold job's next pass."""
     try:
         async with tenant_session(tenant_id) as session:
+            # The account before its papers, the order the erasure takes them in
+            # (`retention.execute_tenant_erasure`): the other way round, an account closed with no
+            # wait has both at once, and Postgres ends one of them as a deadlock.
+            closure = await read_closure(session, tenant_id=tenant_id, for_update=True)
             row = (await session.execute(text(_LIVE_PAPERS))).first()
             if row is None:
                 return "nothing"
-            closure = await read_closure(session, tenant_id=tenant_id, for_update=True)
             if not (closure.is_closed or closure.is_erased):
                 return "open"
             if await session.scalar(text(_LIVE_NUMBERS)):
