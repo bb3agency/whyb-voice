@@ -835,6 +835,26 @@ async def test_send_to_meta_is_refused_until_set_up_and_while_meta_is_down(
     assert down.json()["type"].endswith("/own_whatsapp_unread")
 
 
+async def test_metas_reason_for_refusing_the_messages_reaches_the_operator(
+    post: Post, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    meta(monkeypatch, {"service_low": None})
+
+    async def call(step: str, *_: Any, **__: Any) -> Any:
+        raise graph.GraphError(step, status=status, meta_code=200, user_message="No access.")
+
+    monkeypatch.setattr(graph, "_call", call)
+    token = await _make_admin()
+    async with client() as http:
+        status = 403
+        refused = await http.post("/v1/ops/warnings/templates", headers=_headers(token))
+        status = 500
+        down = await http.post("/v1/ops/warnings/templates", headers=_headers(token))
+    assert refused.json()["type"].endswith("/own_whatsapp_templates_refused")
+    assert "(Meta code 200). Meta says: No access." in refused.text
+    assert down.json()["type"].endswith("/own_whatsapp_unread")
+
+
 # --- the routes -----------------------------------------------------------------------
 
 

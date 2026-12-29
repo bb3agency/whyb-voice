@@ -288,6 +288,8 @@ async def submit_templates(actor: Principal, *, ip: str | None) -> OwnWhatsApp:
                     ),
                 )
             sent.append(key)
+    except graph.GraphError as exc:
+        raise _templates_refused(exc) from exc
     finally:
         # What did reach Meta is recorded even when a later one was refused.
         if sent:
@@ -302,6 +304,23 @@ async def submit_templates(actor: Principal, *, ip: str | None) -> OwnWhatsApp:
                     summary={"templates": sent},
                 )
     return await own_whatsapp(fresh=True)
+
+
+def _templates_refused(exc: graph.GraphError) -> ProblemError:
+    """Meta's own reason, for the operator who can act on it: these words are ours, so what Meta
+    quotes back holds nobody's details."""
+    if not 400 <= exc.meta_status < 500 or exc.meta_status == 429:
+        return _meta_unreachable()
+    said = f" Meta says: {exc.user_message}" if exc.user_message else ""
+    code = f" (Meta code {exc.meta_code})" if exc.meta_code is not None else ""
+    return ProblemError.business_rule(
+        "own_whatsapp_templates_refused",
+        f"Meta did not take the messages{code}.{said}",
+        remediation=(
+            "Fix what Meta names and send again. If it is about access, open System users in "
+            "Meta Business Settings and give ours full access to our WhatsApp account."
+        ),
+    )
 
 
 def _meta_unreachable() -> ProblemError:
