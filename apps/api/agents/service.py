@@ -1386,6 +1386,8 @@ class InboundRouting:
     failed: int
     #: Numbers not attempted because this engine cannot route them at all.
     unsupported: int
+    #: Those of `failed` about which nobody answered, so that asking again can still do it.
+    unanswered: int = 0
 
 
 def agent_answers_inbound(direction: AgentDirection) -> bool:
@@ -1480,6 +1482,7 @@ async def route_inbound_numbers(
             released=totals.released + done.released,
             failed=totals.failed + done.failed,
             unsupported=totals.unsupported + done.unsupported,
+            unanswered=totals.unanswered + done.unanswered,
         )
     return totals
 
@@ -1512,6 +1515,9 @@ async def _apply_inbound_bindings(
     that is not an agent would send an operator to the wrong screen.
     """
     subject = str(agent_id) if agent_id is not None else "none"
+    # Imported here: `workers.engine_outage` reads an adapter's errors.
+    from apps.workers.engine_outage import engine_unavailable
+
     # ASKED ONCE, not per number. An engine that cannot route numbers at all is a
     # deployment fact, not an incident: it refuses at the console through the same
     # capability, and one alarm per number per publish would page about a platform
@@ -1540,7 +1546,7 @@ async def _apply_inbound_bindings(
         ).scalars()
     )
     agent_answers = answers
-    bound = released = failed = 0
+    bound = released = failed = unanswered = 0
     for number_id, e164, series, provider, engine_number_ref in rows:
         # A stopped client's held number answers nobody until the hold ends (D-860).
         answers = agent_answers and number_id not in held
@@ -1600,6 +1606,7 @@ async def _apply_inbound_bindings(
                 released += 1
         except ProblemError as exc:
             failed += 1
+            unanswered += engine_unavailable(exc)
             alert(
                 "CORE_LOGIC",
                 "engine_inbound_binding_failed",
@@ -1622,7 +1629,13 @@ async def _apply_inbound_bindings(
             "failed": failed,
         },
     )
-    return InboundRouting(bound=bound, released=released, failed=failed, unsupported=unsupported)
+    return InboundRouting(
+        bound=bound,
+        released=released,
+        failed=failed,
+        unsupported=unsupported,
+        unanswered=unanswered,
+    )
 
 
 async def _bind_on_its_own_engine(
