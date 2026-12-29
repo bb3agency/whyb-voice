@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from apps.api.announcements import service as announcements
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
@@ -330,7 +331,7 @@ async def test_resume_refuses_a_deactivated_endpoint() -> None:
 
 
 def test_the_notice_names_the_host_never_the_address() -> None:
-    words = webhooks_breaker.destination_words("webhook", "https://crm.example/in?key=SECRET")
+    words = breaker.destination_words("webhook", "https://crm.example/in?key=SECRET")
     email = webhooks_breaker.compose(
         business="Ravi Motors",
         destination=words,
@@ -341,9 +342,9 @@ def test_the_notice_names_the_host_never_the_address() -> None:
     assert "SECRET" not in email.subject + email.text + email.html
     assert "since 7 Nov 2026" in email.text, "the IST day"
     assert "Resume" in email.text and "/c/ravi/integrations" in email.text
-    assert webhooks_breaker.destination_words("google_sheets", None) == "your Google Sheet"
+    assert breaker.destination_words("google_sheets", None) == "your Google Sheet"
     # A business can have one for each campaign (D-1178), so the notice says which.
-    named = webhooks_breaker.destination_words("google_sheets", None, name="Diwali calls")
+    named = breaker.destination_words("google_sheets", None, {"spreadsheet_name": "Diwali calls"})
     assert named == "your Google Sheet “Diwali calls”"
 
 
@@ -414,6 +415,40 @@ async def test_the_owner_of_a_paused_destination_is_told_by_the_job_it_queued(
     mail.sent.clear()
     assert await webhooks_breaker.notify_endpoint_paused({"job_try": 1}, payload) == "not_paused"
     assert mail.sent == [] and len(await _told_in_app(tenant_id)) == 1
+
+
+@pytest.mark.parametrize("done", ["resumed", "removed"])
+async def test_the_bell_stops_saying_paused_once_it_is_resumed_or_removed(
+    monkeypatch: pytest.MonkeyPatch, done: str
+) -> None:
+    tenant_id, _slug, _ = await _make_tenant()
+    twin, endpoint_id = await _endpoint(tenant_id), await _endpoint(tenant_id)
+    monkeypatch.setattr(webhooks_breaker, "get_transport", lambda _purpose=None: _Mail())
+    for each in (twin, endpoint_id):
+        await _delivery(tenant_id, each, status="failed", hours_ago=80)
+        await _delivery(tenant_id, each, status="failed", hours_ago=2)
+    await _pause(tenant_id)
+    for each in (twin, endpoint_id):
+        await webhooks_breaker.notify_endpoint_paused(
+            {"job_try": 1}, {"tenant_id": str(tenant_id), "endpoint_id": str(each)}
+        )
+
+    async def _shown() -> int:
+        async with tenant_session(tenant_id) as session:
+            return len(await announcements.active_for(session, tenant_id=tenant_id, limit=10))
+
+    async def _over(each: uuid.UUID) -> None:
+        async with tenant_session(tenant_id) as session:
+            if done == "resumed":
+                await breaker.resume_endpoint(session, endpoint_id=each)
+            else:
+                await service.deactivate_endpoint(session, endpoint_id=each)
+
+    before = await _shown()
+    await _over(twin)
+    assert await _shown() == before, "the other one, at the same address, is still paused"
+    await _over(endpoint_id)
+    assert await _shown() == before - 2
 
 
 async def test_a_test_delivery_is_signed_marked_and_tried_once(

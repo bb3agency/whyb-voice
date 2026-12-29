@@ -26,17 +26,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Final
+from typing import Any, Final
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.announcements.models import MAX_MESSAGE_CHARS
 from apps.api.compliance.audit import write_audit
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.result import rowcount_of
-from apps.api.integrations.service import RETRYING
+from apps.api.integrations.service import RETRYING, sheet_name
 from apps.api.reliability.service import enqueue_outbox_once
 
 log = get_logger(__name__)
@@ -57,6 +59,9 @@ PAUSED_NOTICE_JOB: Final = "notify_endpoint_paused"
 
 ENDPOINT_PAUSED: Final = "integration_endpoint.paused"
 ENDPOINT_RESUMED: Final = "integration_endpoint.resumed"
+
+#: Where the bell's notice of a pause leads.
+PAUSED_NOTICE_LINK: Final = "/integrations"
 
 #: `webhook_deliveries.reason` of a delivery Resume put back and nobody has tried since. It is
 #: older than the streak rule asks and has not failed again, so until its attempt overwrites
@@ -212,6 +217,59 @@ FROM due WHERE d.id = due.id
 """
 
 
+def destination_words(kind: str, url: str | None, mapping: dict[str, Any] | None = None) -> str:
+    """How the client's notice names the destination. A business may have a spreadsheet for each
+    campaign and line (D-1178), so one is named by its own name."""
+    if kind == "google_sheets":
+        name = sheet_name(mapping or {})
+        return f"your Google Sheet “{name}”" if name else "your Google Sheet"
+    if kind == "leadsquared":
+        return "your LeadSquared"
+    host = urlsplit(url or "").hostname
+    return f"your address at {host}" if host else "your webhook address"
+
+
+def paused_notice(destination: str) -> str:
+    """The bell's words. A long spreadsheet or host name is cut, never what to do about it:
+    a message over the limit is refused, and the owner would then hear nothing at all."""
+    said = f"We paused sending to {destination}"
+    then = ". Nothing is lost: resume it on Integrations."
+    room = MAX_MESSAGE_CHARS - len(then)
+    return (said if len(said) <= room else f"{said[: room - 1]}…") + then
+
+
+async def put_away_notice(session: AsyncSession, *, endpoint_id: UUID) -> None:
+    """Take the bell's "we paused it, resume it" off this account once the destination is
+    resumed or removed. One that reads the same for another still paused stays."""
+    # Local: `announcements.service` reaches this module through `tenancy.members`.
+    from apps.api.announcements import service as announcements
+
+    rows = (
+        await session.execute(
+            text(
+                "SELECT id, tenant_id, kind, url, mapping FROM outbound_webhooks "
+                "WHERE id = :id OR (active AND paused_at IS NOT NULL)"
+            ),
+            {"id": endpoint_id},
+        )
+    ).all()
+    said = {row[0]: paused_notice(destination_words(str(row[2]), row[3], row[4])) for row in rows}
+    ours = said.pop(endpoint_id, None)
+    if ours is None or ours in said.values():
+        return
+    tenant_id = next(row[1] for row in rows if row[0] == endpoint_id)
+    notices = await session.execute(
+        text(
+            "SELECT id FROM platform_announcements WHERE target_tenant_id = :tid "
+            "AND created_by IS NULL AND link_url = :link AND message = :said "
+            "AND ended_at IS NULL AND ends_at > now()"
+        ),
+        {"tid": tenant_id, "link": PAUSED_NOTICE_LINK, "said": ours},
+    )
+    for notice_id in notices.scalars().all():
+        await announcements.dismiss(session, tenant_id=tenant_id, announcement_id=notice_id)
+
+
 async def still_paused(session: AsyncSession, *, endpoint_id: UUID) -> bool:
     """Whether what would be sent there is to be held, asked in the transaction that holds it.
     `resume_endpoint` waits for that transaction, so what it holds is let go with the rest."""
@@ -266,6 +324,7 @@ async def resume_endpoint(session: AsyncSession, *, endpoint_id: UUID) -> Resume
                 remediation="Add the destination again to start sending to it.",
             )
         return Resumed(resumed=False, replayed=0)
+    await put_away_notice(session, endpoint_id=endpoint_id)
     since = row[0] or row[1]
     replayed = rowcount_of(
         await session.execute(text(_REPLAY_SQL), {"eid": endpoint_id, "since": since})
@@ -280,13 +339,17 @@ __all__ = [
     "KEY_MAKER_LEFT",
     "MIN_SPAN",
     "PAUSED_NOTICE_JOB",
+    "PAUSED_NOTICE_LINK",
     "REPLAYED",
     "STILL_FAILING",
     "STREAK",
     "Paused",
     "Resumed",
+    "destination_words",
     "pause_made_by",
     "pause_tripped",
+    "paused_notice",
+    "put_away_notice",
     "resume_endpoint",
     "still_paused",
 ]
