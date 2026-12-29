@@ -559,6 +559,7 @@ async def test_a_press_after_the_call_back_ended_says_so_and_rings_nobody() -> N
         again = (await http.post(f"/v1/calls/{first['call_id']}/callback", headers=headers)).json()
 
     assert (asked["eligible"], asked["rule"]) == (False, "callback_already_placed"), asked
+    assert "Open that call" in asked["reason"]
     assert pressed.status_code == 422, pressed.text
     assert (again["status"], again["follow_up_number"]) == ("queued", 2), again
     await _settle_calls(tenant_id)

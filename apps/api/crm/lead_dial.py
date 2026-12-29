@@ -310,8 +310,9 @@ async def _refuse_when_called_back(session: AsyncSession, call_id: UUID) -> None
     if rung_at is not None:
         raise ProblemError.business_rule(
             "callback_already_placed",
-            f"We called them back about this call on {ist_moment(rung_at)}.",
-            remediation="Open that call to call them again.",
+            # The screen shows this sentence alone, so it says what to do as well.
+            f"We called them back about this call on {ist_moment(rung_at)}. "
+            "Open that call to call them again.",
         )
 
 
