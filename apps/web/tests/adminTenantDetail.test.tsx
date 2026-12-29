@@ -751,6 +751,26 @@ describe("the client's health summary", () => {
     expect(screen.getByText("On free trial: test calls only")).toBeTruthy();
   });
 
+  it("asks nobody to act on a trial's empty wallet, or on callers it has no number for", async () => {
+    const newcomer = (onTrial: boolean) => ({
+      [TENANT_PATH]: tenant({ holds: ["kyc_missing"] }),
+      [HEALTH_PATH]: { ...HEALTHY, on_trial: onTrial },
+      [`/v1/admin/tenants/${TENANT}/wallet`]: { ...prepaidWallet(), is_low: true },
+    });
+    const { unmount } = await render(newcomer(true));
+    expect(await screen.findByText("Outgoing calls are held")).toBeTruthy();
+    expect(await screen.findByText("On free trial: test calls only")).toBeTruthy();
+    expect(screen.queryByText("Credit is low")).toBeNull();
+    expect(screen.queryByText("Incoming calls are still answered.")).toBeNull();
+    // Its owner has not filed yet, so it is not our turn.
+    expect(screen.queryByText("Waiting on us")).toBeNull();
+    unmount();
+
+    await render(newcomer(false));
+    expect(await screen.findByText("Credit is low")).toBeTruthy();
+    expect(await screen.findByText("Incoming calls are still answered.")).toBeTruthy();
+  });
+
   it("refuses in words when the judgement could not be read", async () => {
     render({
       [HEALTH_PATH]: problem(503, {

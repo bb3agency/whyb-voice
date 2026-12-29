@@ -87,7 +87,8 @@ function useHealthSummary(tenant: TenantSummary) {
   const calls = useCalls(session, { limit: RECENT_CALLS });
 
   const prepaid = tenant.plan_tier !== "managed";
-  const lowCredit = prepaid && wallet.data?.is_low === true;
+  // A free trial spends no credit, so an empty wallet is nothing to act on there.
+  const lowCredit = prepaid && wallet.data?.is_low === true && health.data?.on_trial !== true;
   const outboundStopped = prepaid && wallet.data?.outbound_stopped === true;
   // Each count only from a read that ARRIVED (§52): an unanswered or failed read is not
   // "no incidents" and not "no failed calls", so it can never produce "nothing is wrong".
