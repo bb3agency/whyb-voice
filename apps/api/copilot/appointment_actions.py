@@ -33,7 +33,7 @@ from apps.api.copilot.actions import (
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean
 from apps.api.core.errors import ProblemError
 from apps.api.crm.one_call import normalised_phone
-from apps.api.tenancy.own_words import words_for
+from apps.api.tenancy.own_words import with_article, words_for
 
 _WHERE: Final = "on the bookings page"
 _PERMISSION: Final = "leads:dispatch"
@@ -165,9 +165,11 @@ async def _plan_add(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
     return Plan(
         object_id=str(actor.tenant_id),
         title=f"Add this {booking}",
-        summary=f"Add a {booking} for {_when(at)}{whom}.",
+        summary=f"Add {with_article(booking)} for {_when(at)}{whom}.",
         current=None,
-        proposed=f"{on_card(parsed.name, phone)}, {_when(at)}{whom}",
+        # The number whole, as every card about one typed in the chat: a digit read wrong would
+        # have a stranger rung about somebody's booking.
+        proposed=f"{' on '.join(part for part in (parsed.name, phone) if part)}, {_when(at)}{whom}",
         cost=_BILLED,
         reversal=f"You can move or cancel the {booking} at any time.",
         args={
