@@ -24,7 +24,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.tenancy.business_copy import Capabilities, copy_for
+from apps.api.tenancy.business_copy import SALES_NOUN, Capabilities, copy_for
 
 #: The noun for a business whose copy names none: neutral, true of every call.
 DEFAULT_CALLER: Final = "caller"
@@ -69,11 +69,11 @@ class CallerWords:
     def lead(self) -> str:
         """One lead, as a noun phrase: "lead" for a business judged to sell, else "interested
         caller" (a lead is a person who showed interest, `crm/lead_definition`)."""
-        return "lead" if self.sales_words else f"interested {self.caller}"
+        return SALES_NOUN if self.sales_words else f"interested {self.caller}"
 
     @property
     def leads(self) -> str:
-        return "leads" if self.sales_words else f"interested {self.callers}"
+        return plural(SALES_NOUN) if self.sales_words else f"interested {self.callers}"
 
     @property
     def new_lead(self) -> str:

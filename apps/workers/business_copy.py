@@ -76,6 +76,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for
 from apps.api.crm import assist as crm_assist
+from apps.api.crm.lead_definition import STAGE_LABEL_MAX_CHARS
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.reliability.service import enqueue_outbox_once
@@ -97,12 +98,14 @@ from apps.api.tenancy.business_copy import (
     MIN_CHIPS,
     MIN_QUESTIONS,
     MIN_STEPS,
+    OWN_WORD_DRAFT_KEYS,
     PLACEHOLDER_KEYS,
     PROSE_MAX,
     QUESTION_MAX,
     REFRESH_EVERY,
     SENSITIVE_KINDS,
     SHORT_MAX,
+    STAGE_NAME_KEYS,
     STARTER_WORD_KEYS,
     GeneratedCopy,
     Placeholders,
@@ -111,10 +114,12 @@ from apps.api.tenancy.business_copy import (
     copy_problems,
     health_allowed,
     missing_placeholders,
+    parse_stored,
     profile_problems,
     screen_guide_problems,
 )
 from apps.api.tenancy.models import BUSINESS_COPY_TRIGGERS
+from apps.api.tenancy.own_words import keep_suggested
 from apps.workers.campaign_script_ask import copied_in
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.lead_fields_draft import business_context
@@ -148,7 +153,10 @@ JOB_NAME: Final = "generate_business_copy"
 #: overview is read. Every stored profile is judged again once (ours, `_absorbed`).
 #: Version 10: the brief, the good call and the ending are written as the owner would say them;
 #: "A professional script to qualify home buyers" stood in the first card as the owner's words.
-PROMPT_VERSION: Final = 10
+#: Version 11: what the business calls its people and its bookings, a name for each stage, and
+#: whether coming to a booking is the whole aim (D-1334). Each is kept once per account
+#: (`tenancy/own_words.keep_suggested`).
+PROMPT_VERSION: Final = 11
 
 #: The description handed to the model, in characters.
 MAX_INPUT_CHARS: Final = 9000
@@ -249,6 +257,25 @@ def _object(properties: dict[str, object]) -> dict[str, object]:
     }
 
 
+#: The quote, then the reason, then the verdict: JSON is generated left to right, so the
+#: grounds are written before the verdict they decide. Null is an answer: Gemini's and
+#: Azure's strict schemas both take a type union with null (cited in the map,
+#: ai-accuracy-2026-11-29).
+_JUDGEMENT: Final = _object(
+    {"evidence": _STR, "reason": _STR, "applies": {"type": ["boolean", "null"]}}
+)
+
+#: What each stage holds, for the instruction. The keys are `crm.lead_definition.STAGE_KEYS`.
+STAGE_MEANINGS: Final[dict[str, str]] = {
+    "new": "nobody has spoken to them yet",
+    "contacted": "spoken to, and nothing more yet",
+    "interested": "they showed interest or asked for it",
+    "hot": "the call reached what this business calls for, such as a visit or a time booked",
+    "won": "done: they came, joined, bought or finished what the business wanted",
+    "lost": "they said no, or will not go ahead",
+}
+
+
 def answer_schema(starter_counts: dict[str, int]) -> dict[str, object]:
     """The strict response format: the closed key set of `GeneratedCopy`."""
     return {
@@ -271,22 +298,7 @@ def answer_schema(starter_counts: dict[str, int]) -> dict[str, object]:
                     "caller_details": _strings(MIN_CHIPS, MAX_CHIPS),
                     "example_questions": _strings(MIN_QUESTIONS, MAX_QUESTIONS),
                     "screen_guide": _object({"suggested": {"type": "boolean"}, "reason": _STR}),
-                    # The quote, then the reason, then the verdict: JSON is generated left
-                    # to right, so the grounds are written before the verdict they decide.
-                    # Null is an answer: Gemini's and Azure's strict schemas both take a
-                    # type union with null (cited in the map, ai-accuracy-2026-11-29).
-                    "capabilities": _object(
-                        dict.fromkeys(
-                            CAPABILITY_KEYS,
-                            _object(
-                                {
-                                    "evidence": _STR,
-                                    "reason": _STR,
-                                    "applies": {"type": ["boolean", "null"]},
-                                }
-                            ),
-                        )
-                    ),
+                    "capabilities": _object(dict.fromkeys(CAPABILITY_KEYS, _JUDGEMENT)),
                     "objections": {
                         "type": "array",
                         "items": _object({"caller_says": _STR, "how_to_answer": _STR}),
@@ -302,6 +314,9 @@ def answer_schema(starter_counts: dict[str, int]) -> dict[str, object]:
                         "minItems": 0,
                         "maxItems": len(SENSITIVE_KINDS),
                     },
+                    "own_words": _object(dict.fromkeys(OWN_WORD_DRAFT_KEYS, _STR)),
+                    "stage_names": _object(dict.fromkeys(STAGE_NAME_KEYS, _STR)),
+                    "arrived_is_won": _JUDGEMENT,
                 }
             ),
         },
@@ -439,6 +454,28 @@ def instruction_for(inputs: Inputs) -> str:
         "ask what the law allows them or what to do in a dispute; urgent_danger, a caller may "
         "be hurt, ill or in danger right now and need emergency help. An app, a shop or a "
         "service that only sells or supports has none. "
+        "own_words: the words this business's team uses every day, English, lower case, one to "
+        "three plain words. person is one of the people on its list of everyone it speaks to, "
+        "and people is the same word for many: the word the description itself uses where it "
+        "uses one; lead and leads only when sells is true and its calls work enquiries towards "
+        "a sale its team then closes; otherwise the everyday word for whom it serves. booking "
+        "is one time, visit, class or table it books people into, and bookings is many, named "
+        "for what they come for. Give both words of a pair or two empty strings; empty strings "
+        "when the description does not say enough to tell, and for booking when nothing shows "
+        "its callers book. "
+        "stage_names: what its team would call each stage a person passes through, 1 to 3 "
+        "everyday words each, under "
+        f"{STAGE_LABEL_MAX_CHARS} characters, first letter a capital, six different names that "
+        "say where the person stands and never what the business hopes for ("
+        + "; ".join(f"{key}: {meaning}" for key, meaning in STAGE_MEANINGS.items())
+        + "). "
+        "arrived_is_won: when a person comes to what they booked, has this business got what it "
+        "wanted from them, so that they stand at the won stage above. Judged like a capability: "
+        "evidence, words copied exactly from the description; reason, one short sentence; "
+        "applies, true when the service is given at the visit itself and false when they still "
+        "have to buy, join or decide after it. Null with an empty evidence and reason when "
+        "nothing in the description shows it. Never judge it from the business type line or "
+        "from sells. "
         f"Keep short values under {SHORT_MAX} characters, one-line values under {LINE_MAX}, "
         f"prose under {PROSE_MAX}, details under {CHIP_MAX} and questions under "
         f"{QUESTION_MAX}; each capability reason under {LINE_MAX}. Only end_call_rules has a "
@@ -514,29 +551,37 @@ def ground_capabilities(raw: dict[str, Any], evidence: str) -> tuple[dict[str, A
     reduce-hallucinations, "Verify with citations", read 29 Nov 2026). The quote is not
     stored; the reason is. An unknown carries no reason, so every unknown reads the same."""
     caps = raw.get("capabilities")
-    if not isinstance(caps, dict):
-        return raw, []
+    arrived = raw.get("arrived_is_won")
     # The type a person chose says what every business of that type does, which is health
     # care for a health type and nothing about bookings, orders, prices, premises or selling
     # (a restaurant may take no phone orders; a salon may quote no prices).
     without_type = "\n".join(
         line for line in evidence.splitlines() if not line.startswith(_TYPE_LINE)
     )
-    grounded: dict[str, Any] = {}
     unsupported: list[str] = []
-    for key, judged in caps.items():
+
+    def stands(path: str, judged: object, pool: str) -> object:
         if not isinstance(judged, dict):
-            grounded[key] = judged
-            continue
-        pool = evidence if key in _TYPE_GROUNDS else without_type
+            return judged
         kept = {k: v for k, v in judged.items() if k != "evidence"}
         if kept.get("applies") is None:
-            kept["reason"] = ""
-        elif not _grounded(judged.get("evidence"), pool):
-            kept = {"reason": "", "applies": None}
-            unsupported.append(f"capabilities.{key}.applies: {UNGROUNDED_RULE}")
-        grounded[key] = kept
-    return {**raw, "capabilities": grounded}, unsupported
+            return {**kept, "reason": ""}
+        if not _grounded(judged.get("evidence"), pool):
+            unsupported.append(f"{path}.applies: {UNGROUNDED_RULE}")
+            return {"reason": "", "applies": None}
+        return kept
+
+    out = dict(raw)
+    if isinstance(caps, dict):
+        out["capabilities"] = {
+            key: stands(
+                f"capabilities.{key}", judged, evidence if key in _TYPE_GROUNDS else without_type
+            )
+            for key, judged in caps.items()
+        }
+    if arrived is not None:
+        out["arrived_is_won"] = stands("arrived_is_won", arrived, without_type)
+    return out, unsupported
 
 
 def answer_problems(
@@ -546,7 +591,9 @@ def answer_problems(
     it breaks, as `path: rule`. `left_out` names the parts `salvage` removed, which are then
     not asked for again."""
     try:
-        copy = GeneratedCopy.model_validate(_tidy_caller_noun(_without_empty_booking_job(raw)))
+        copy = GeneratedCopy.model_validate(
+            _tidy_own_words(_tidy_caller_noun(_without_empty_booking_job(raw)))
+        )
     except ValidationError as invalid:
         return None, [
             f"{'.'.join(str(p) for p in error['loc'])}: {error['type']}"
@@ -586,7 +633,17 @@ _DROPPABLE_ITEMS: Final[dict[str, int]] = {
 #: (a copy from an earlier prompt has none of them). The caller noun is one: every screen
 #: and plan that uses it says "person" or "caller" without it, and holding the whole copy on
 #: it left a client's profile unjudged on every run (production, 9 Nov 2026).
-_DROPPABLE_PARTS: Final = frozenset({"starter_words", "screen_guide", "caller_noun", "sensitive"})
+_DROPPABLE_PARTS: Final = frozenset(
+    {
+        "starter_words",
+        "screen_guide",
+        "caller_noun",
+        "sensitive",
+        "own_words",
+        "stage_names",
+        "arrived_is_won",
+    }
+)
 #: The placeholders a stored copy may lack: the screens show their neutral example instead.
 #: The first eight are required of every copy, and the booking job must agree with the
 #: capabilities, so neither is ever left out.
@@ -676,6 +733,16 @@ def _tidy_caller_noun(raw: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(noun, str):
         return raw
     return {**raw, "caller_noun": _NOUN_EDGE.sub("", noun)}
+
+
+def _tidy_own_words(raw: dict[str, Any]) -> dict[str, Any]:
+    """The words without stray marks round them, and an empty one as absent: the strict schema
+    makes every key a string, so "nothing shows it" arrives as ""."""
+    words = raw.get("own_words")
+    if not isinstance(words, dict):
+        return raw
+    tidied = {k: _NOUN_EDGE.sub("", v) if isinstance(v, str) else v for k, v in words.items()}
+    return {**raw, "own_words": {key: word or None for key, word in tidied.items()}}
 
 
 def _without_empty_booking_job(raw: dict[str, Any]) -> dict[str, Any]:
@@ -1021,12 +1088,16 @@ async def _store(
         )
         # An operator's capability decisions are written over the fresh verdicts, so a
         # regeneration never reverts a correction (`admin/capability_overrides`).
-        overrides = (
+        before = (
             await session.execute(
-                text("SELECT capability_overrides FROM business_copies WHERE tenant_id = :tid"),
+                text(
+                    "SELECT capability_overrides, generated FROM business_copies "
+                    "WHERE tenant_id = :tid"
+                ),
                 {"tid": tenant_id},
             )
-        ).scalar_one_or_none()
+        ).first()
+        overrides = before[0] if before is not None else None
         generated, overrides = apply_overrides(answer.value.model_dump(mode="json"), overrides)
         stored = (
             await session.execute(
@@ -1055,6 +1126,13 @@ async def _store(
                 },
             )
         ).first()
+        if stored is not None:
+            await keep_suggested(
+                session,
+                tenant_id=tenant_id,
+                copy=GeneratedCopy.model_validate(generated),
+                earlier=parse_stored(before[1]) if before is not None else None,
+            )
     return stored is not None
 
 
@@ -1303,6 +1381,7 @@ __all__ = [
     "MEDICAL_WORDS_RULE",
     "PLACEHOLDER_MEANINGS",
     "PROMPT_VERSION",
+    "STAGE_MEANINGS",
     "UNGROUNDED_RULE",
     "UPGRADE_JOB",
     "Attempts",

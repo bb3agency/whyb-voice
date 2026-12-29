@@ -374,6 +374,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.tenancy.call_lines_routes import router as call_lines_router
     from apps.api.tenancy.client_request_routes import router as client_requests_router
     from apps.api.tenancy.closure_routes import router as account_closure_router
+    from apps.api.tenancy.own_words_routes import router as own_words_router
     from apps.api.tenancy.profile_routes import admin_router as business_profile_admin_router
     from apps.api.tenancy.profile_routes import router as business_profile_router
     from apps.api.tenancy.routes import router as tenancy_router
@@ -483,6 +484,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(go_live_router)
     # The account's AI-written examples (D-827): the screens' read, and the operator's view.
     application.include_router(business_copy_router)
+    application.include_router(own_words_router)
     application.include_router(business_copy_admin_router)
     application.include_router(agents_router)
     # The ACCOUNT-level model default (D-454). Its own paths (`/v1/organization/...`,

@@ -188,6 +188,7 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
             "UPDATE organizations SET intake = NULL, starter_plans = '{}'::jsonb, "
             "profile_wording = '{}'::jsonb, core_field_labels = '{}'::jsonb, "
             "lead_stage_labels = '{}'::jsonb, contact_import_columns = '[]'::jsonb, "
+            "suggested_words = '{}'::jsonb, own_words = '{}'::jsonb, "
             "default_nudge_phrase = NULL, default_filler_lines = NULL, "
             "test_numbers = '{}'::text[], suggested_business_type_reason = NULL "
             "WHERE id = :tid"

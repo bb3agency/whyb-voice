@@ -208,6 +208,7 @@ async def test_an_owner_names_the_stages_and_the_readers_follow() -> None:
         "label": "App installed",
         "default_label": "Goal reached",
         "named": True,
+        "suggested": False,
     }
     async with tenant_session(tenant_id) as session:
         assert await stage_labels(session) == APP

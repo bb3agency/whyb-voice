@@ -63,10 +63,11 @@ export function useSaveLeadStages(session: Session): UseMutationResult<LeadStage
   });
 }
 
-/** The business's own names, stage key to name; empty until read or when it has none. */
+/** The names this business reads its stages by, the owner's or the ones suggested for it, stage
+ *  key to name; empty until read or while every stage keeps the platform's. */
 export function stageLabelsOf(data: LeadStages | undefined): StageLabels {
   const out: Record<string, string> = {};
-  for (const stage of data?.stages ?? []) if (stage.named) out[stage.key] = stage.label;
+  for (const stage of data?.stages ?? []) if (stage.named || stage.suggested) out[stage.key] = stage.label;
   return out;
 }
 

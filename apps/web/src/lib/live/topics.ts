@@ -496,6 +496,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "test-numbers",
     // The business's own stage names and saved contact-file columns are on `organizations`.
     "lead-stages",
+    // So is what it calls its people and its bookings (D-1334).
+    "own-words",
     "contact-import-columns",
     // What the owner lets staff do is on `organizations`.
     "staff-switches",

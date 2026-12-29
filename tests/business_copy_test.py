@@ -137,6 +137,8 @@ def copy_dict() -> dict[str, Any]:
             "capture": "the oil they want, how much, and pickup or delivery",
             "caution": "Never promise stock without checking.",
         },
+        # Prompt version 11 (D-1334): its own words, its stages' names and the arrival verdict.
+        **copylib.deepcopy(V11_WORDS),
     }
 
 
@@ -162,6 +164,26 @@ V4_PROFILE: dict[str, Any] = {
     ],
     "caller_noun": "Customer",
     "pip_questions": ["Who asked for delivery this week?", "Which oil do callers ask about most?"],
+}
+
+
+#: The fields prompt version 11 added; a copy stored under version 10 has none of them.
+V11_WORDS: dict[str, Any] = {
+    "own_words": {
+        "person": "customer",
+        "people": "customers",
+        "booking": "pickup",
+        "bookings": "pickups",
+    },
+    "stage_names": {
+        "new": "New",
+        "contacted": "Spoken to",
+        "interested": "Wants oil",
+        "hot": "Ordered",
+        "won": "Collected",
+        "lost": "Not buying",
+    },
+    "arrived_is_won": {"reason": "They pay when they collect.", "applies": True},
 }
 
 
@@ -236,6 +258,8 @@ def answer_dict(raw: dict[str, Any] | None = None, *, quote: str = QUOTE) -> dic
     answer["capabilities"] = {
         key: {"evidence": quote, **judged} for key, judged in answer["capabilities"].items()
     }
+    if (arrived := answer.get("arrived_is_won")) is not None:
+        answer["arrived_is_won"] = {"evidence": quote, **arrived}
     return answer
 
 
