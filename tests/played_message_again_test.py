@@ -173,6 +173,26 @@ async def test_call_again_plays_the_message_of_now_once_however_often_it_is_pres
     assert not await _all(heard.tenant, "SELECT 1 FROM transcript_turns")
 
 
+async def test_who_heard_it_after_the_last_try_is_not_among_those_never_reached(
+    http: httpx.AsyncClient, heard: Heard
+) -> None:
+    await heard.run("UPDATE campaign_contacts SET status = 'failed', attempts = 3")
+    assert (await _press(http, heard)).json()["status"] == "queued"
+    [again] = await heard.calls()
+    # As the call's own report files it, before the pipeline runs.
+    await heard.run("UPDATE calls SET status = 'completed' WHERE id = :c", c=again.id)
+    await pipeline.run_post_call_pipeline(
+        {},
+        {
+            "tenant_id": str(heard.tenant),
+            "call_id": str(again.id),
+            "engine": "fake",
+            "execution_id": again.engine_call_id,
+        },
+    )
+    assert await heard.person() == ("connected", 3)
+
+
 async def test_the_agent_talks_once_the_campaign_lets_it(
     engine: _Remembers, http: httpx.AsyncClient, heard: Heard
 ) -> None:

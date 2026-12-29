@@ -77,8 +77,16 @@ async def test_what_leaves_them_to_be_tried_again(direction: str, more: dict[str
     assert await _is_rung(made)
 
 
+async def test_whoever_was_reached_after_the_last_try_is_not_among_those_never_reached() -> None:
+    made = await _cut(status="running", attempts=3)
+    assert await made.ended(made.call, "no_answer", outcome_tag="missed", ending=None) == "failed"
+    pressed = await made.press()
+    await made.ended(pressed["call_id"], outcome_tag="needs_you", campaign_id=made.campaign)
+    assert (await made.person())[0] == "connected"
+
+
 async def test_talking_does_not_play_them_a_message_they_did_not_hear() -> None:
     made = await _missed()
-    await made.run("UPDATE calls SET played_s = 24 WHERE id = :c", c=made.call)
+    await made.run("UPDATE campaigns SET plays_message = true")
     await made.ended(await _another_call(made, direction="inbound"))
     assert (await made.person())[0] == "pending"

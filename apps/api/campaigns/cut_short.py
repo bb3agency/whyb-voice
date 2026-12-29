@@ -77,21 +77,23 @@ _SPOKEN_SQL: Final = text(
     f"AND cut.created_at < k.created_at AND {_SPOKE}"
 )
 
-#: `k` was a conversation with the contact `cc` after its last try, the call `was`, that leaves its
-#: campaign nothing to ring them for: they rang us, or it was the campaign's own (a call back about
-#: that try among them). Somebody else's call to them is `campaigns.skip_recent_days`' to judge, and
-#: talking to an agent does not play them a message they have not heard.
+#: `k` reached the contact `cc` after its last try, the call `was`, and leaves its campaign nothing
+#: to ring them for. Where its agent talks, a conversation: they rang us, or it was the campaign's
+#: own (a call back about that try among them); somebody else's call to them is
+#: `campaigns.skip_recent_days`' to judge. Where it plays a message, hearing that message.
 _SETTLES_THEIR_TRY: Final = (
-    "cc.attempts > 0 AND was.id = cc.last_call_id AND was.played_s IS NULL "
-    "AND was.created_at < k.created_at "
-    "AND (k.direction = 'inbound' OR k.campaign_id = cc.campaign_id "
-    "  OR k.callback_of_call_id = was.id) "
-    f"AND cc.phone_e164 = {_PARTY} AND {_SPOKE}"
+    "cc.attempts > 0 AND was.id = cc.last_call_id AND was.created_at < k.created_at "
+    f"AND cc.phone_e164 = {_PARTY} AND CASE "
+    "WHEN (SELECT cm.plays_message FROM campaigns cm WHERE cm.id = cc.campaign_id) "
+    "THEN k.played_s IS NOT NULL AND k.campaign_id = cc.campaign_id AND k.status = 'completed' "
+    "ELSE (k.direction = 'inbound' OR k.campaign_id = cc.campaign_id "
+    f"  OR k.callback_of_call_id = was.id) AND {_SPOKE} END"
 )
 _WAITING_SPOKEN_SQL: Final = text(
     "UPDATE campaign_contacts cc SET status = 'connected', next_attempt_at = NULL, "
     "waiting_rule = NULL, waiting_reason = NULL, updated_at = now() FROM calls k, calls was "
-    "WHERE k.id = :call AND cc.tenant_id = k.tenant_id AND cc.status = 'pending' "
+    # `failed` too: out of tries, they would be called again among those never reached.
+    "WHERE k.id = :call AND cc.tenant_id = k.tenant_id AND cc.status IN ('pending', 'failed') "
     f"AND {_SETTLES_THEIR_TRY}"
 )
 _SPOKEN_SINCE_SQL: Final = text(
@@ -229,8 +231,8 @@ async def settle_answered(session: AsyncSession, call_id: UUID) -> str | None:
 
 async def settle_spoken(session: AsyncSession, call_id: UUID) -> int:
     """`call_id` was a conversation, in either direction: whoever it was with is reached, on
-    every campaign whose call to them we had cut short before it, and on one that was still to
-    try them again (`_SETTLES_THEIR_TRY`)."""
+    every campaign whose call to them we had cut short before it, and on one that had not
+    reached them (`_SETTLES_THEIR_TRY`)."""
     settled = rowcount_of(await session.execute(_SPOKEN_SQL, {"call": call_id}))
     return settled + rowcount_of(await session.execute(_WAITING_SPOKEN_SQL, {"call": call_id}))
 
