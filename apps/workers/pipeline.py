@@ -225,6 +225,7 @@ from apps.api.reliability.service import (
     mark_inbox_failed,
     mark_inbox_processed,
 )
+from apps.api.retrieval.call_chunks import REDACTED_MARK
 from apps.api.teach.pinned import list_pinned, pairs_of
 from apps.api.team_alerts import service as team_alerts
 from apps.api.tenancy.business_copy import capabilities_for
@@ -372,14 +373,20 @@ FOLLOW_UP_CALL_ENDED_JOB = "follow_up_call_ended"
 #: The pipeline of the completed call `c` never got to its last transaction. That one writes
 #: the feed's `call.completed` for every such call (kept 30 days, well past
 #: `OUTSTANDING_PROBE_HORIZON`), whether or not the account has a system to tell. Our own
-#: forwarding check is nobody's call and writes none; an erasure takes the event away, and
-#: running that call again would write its caller back.
+#: forwarding check is nobody's call and writes none.
+#:
+#: An erasure takes the event away, and running an emptied call again would write its caller back.
+#: One that still holds words was written up after its caller was erased, by a run that stopped
+#: before the step that has the erasure done again (`refile_erasure_for_late_records`).
 UNFINISHED_SQL: Final = (
     "(c.status = 'completed' AND c.forwarding_test_id IS NULL AND c.played_s IS NULL "
-    "AND c.erased_subject_ref IS NULL "
     "AND NOT EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id) "
-    "AND NOT EXISTS (SELECT 1 FROM integration_events f WHERE f.call_id = c.id "
-    "AND f.event_type = 'call.completed'))"
+    "AND CASE WHEN c.erased_subject_ref IS NULL THEN "
+    "NOT EXISTS (SELECT 1 FROM integration_events f WHERE f.call_id = c.id "
+    "AND f.event_type = 'call.completed') "
+    "ELSE c.recording_url IS NOT NULL OR c.summary IS NOT NULL OR EXISTS "
+    "(SELECT 1 FROM transcript_turns t WHERE t.call_id = c.id "
+    f"AND t.text <> '{REDACTED_MARK}') END)"
 )
 
 # --- stage spans --------------------------------------------------------------
