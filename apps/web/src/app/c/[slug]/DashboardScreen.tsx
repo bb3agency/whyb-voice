@@ -14,6 +14,7 @@ import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/compone
 import { useAgents } from "@/lib/api/agents";
 import { useAnalyticsStats } from "@/lib/api/analytics";
 import { useAttention } from "@/lib/api/attention";
+import { isPrepaid } from "@/lib/api/billing";
 import { setupHref, useBusinessProfile } from "@/lib/api/businessProfile";
 import { useCampaignNumbers, useCampaigns, type CampaignSummary } from "@/lib/api/campaigns";
 import { useFirstRun } from "@/lib/api/firstRun";
@@ -266,7 +267,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
         : []),
       ...(usage.data
         ? [
-            { key: "month_charges_inr", label: "Charges this month (INR)", value: usage.data.month_charges_inr },
+            { key: "month_charges_inr", label: isPrepaid(usage.data.plan_tier) ? "Spent on calls this month (INR)" : "Charges this month (INR)", value: usage.data.month_charges_inr },
             { key: "minutes_used", label: "Minutes used this month", value: usage.data.minutes_used },
             { key: "included_minutes", label: "Minutes included in the plan", value: String(usage.data.included_minutes) },
           ]

@@ -177,13 +177,10 @@ export function MonthCharges({ session, slug }: { session: Session; slug: string
     <Disclosure
       variant="inline"
       headingLevel={3}
-      title={say("This month's charges")}
-      // A prepaid month's total is the "Spent on calls" figure just above it.
-      subtitle={
-        isPrepaid(data.plan_tier)
-          ? say("What the month's spending is made of")
-          : say("Total so far {monthCharges}", { monthCharges: formatINR(data.month_charges_inr) })
-      }
+      // On credit this is the calls alone: a number's rent and extra AI help leave the same
+      // credit and are not in it, so "charges" would be less than the statement says.
+      title={isPrepaid(data.plan_tier) ? say("Spent on calls this month") : say("This month's charges")}
+      subtitle={say("Total so far {monthCharges}", { monthCharges: formatINR(data.month_charges_inr) })}
     >
       <dl className="-mt-2 divide-y divide-line text-body">
         {/* A plan fee and extra usage exist only on an invoiced plan; a prepaid wallet
