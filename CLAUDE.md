@@ -97,11 +97,13 @@ proves only what the code can (one spelling of the region, no endpoint built out
 Standard, not Global** is attested by a human in the portal (OPERATIONS §2 gates 20, 20c).
 Sarvam is an Indian company, which is not a residency claim: its privacy policy says
 personal data *"may be transferred to and processed in countries outside India"* (US cloud
-and analytics, EU model and security vendors), and **Sarvam ToS v2.0 (eff. 29 July 2026)
-s.17.5** permits training on Inputs/Outputs, displaceable only by a signed order form
-(s.6.2), which we do not have. So our "no vendor trains on your data" promise is narrowed and
-the vendor position is disclosed (`/legal/dpa` cl.2, `/legal/privacy` §6,
-`/legal/subprocessors`). Sarvam retention: content 30 days after last access by default,
+and analytics, EU model and security vendors), and its privacy
+policy lets it train on inputs and outputs unless the account switches it off. **Model training is
+switched off in our Sarvam and Cartesia accounts since 29 December 2026 (D-1323)**, Gemini's paid
+terms rule it out, and Plivo told the founder it does not train on customer data (its published AI
+addendum 7.5 still allows anonymised use; a written line is awaited). So the legal pages say "we do
+not let our providers train their AI on your personal data": never switch either setting back on, and
+check a new provider before it receives anything. Sarvam retention: content 30 days after last access by default,
 described as user-configurable — nobody has located that setting, so do not write that we
 changed it. **Evidence class: VENDOR-PUBLISHED** (founder-relayed, 27 Aug 2026);
 `sarvam.ai` and `docs.sarvam.ai` are egress-blocked from this container.

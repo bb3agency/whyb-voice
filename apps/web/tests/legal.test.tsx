@@ -576,7 +576,7 @@ describe("what each document must contain", () => {
     expect(register).toContain("{{DATA_PROTECTION_CONTACT_EMAIL}}");
   });
 
-  it("dates the cross-border clause and says section 16 is not yet in force", () => {
+  it("says section 16 is not yet in force in the cross-border clause", () => {
     /*
      * The clause used to read: "Section 16 of the DPDP Act permits transfer of personal
      * data outside India except to a country the Central Government notifies as
@@ -592,13 +592,13 @@ describe("what each document must contain", () => {
      * all ran one way, which is the shape this whole document set is written against.
      *
      * These are the load-bearing halves. A clause that states a permission without its
-     * commencement date is the defect coming back.
+     * commencement is the defect coming back.
      */
     const dpa = textOf(bySlug("dpa"));
-    expect(
-      dpa,
-      "the commencement date of the section the clause relies on",
-    ).toContain("13 May 2027");
+    expect(dpa, "when the section the clause relies on commences").toMatch(
+      /eighteen months after those Rules were published/,
+    );
+    expect(dpa).toMatch(/section 16 neither permits nor restricts these transfers today/);
     expect(
       dpa,
       "Rule 13(4) — the localisation power the clause used to omit",
@@ -606,33 +606,13 @@ describe("what each document must contain", () => {
     expect(dpa, "the regime that is actually in force today").toMatch(
       /Information Technology Act 2000/,
     );
-    // Dated, because two of the three instruments change on a known date and a reader in
-    // 2027 must be able to tell when this was written.
-    expect(dpa).toMatch(/as at \d{1,2} \w+ 202\d/);
   });
 
-  it("gives the DPDP commencement as a period, not a printed day, outside the one derivation", () => {
-    /*
-     * The gazette publication date of the DPDP Rules 2025 is unverified in this tree
-     * (13 or 14 November 2025 — docs/LEGAL-SURFACE.md §9 item 9), and the
-     * substantive-commencement date is DERIVED from it by rule 1's eighteen months, so
-     * the documents give it as "the middle of May 2027" rather than a day nobody has
-     * checked against the gazette. The DPA's clause 9 is the one place specific days may
-     * appear, because it SHOWS the derivation ("Published on 13 November 2025, that is
-     * 13 May 2027; published on 14 November, it is a day later") — a worked example, not
-     * a claim. Privacy §8 printed "13 May 2027" as a bare fact until this audit; this
-     * pins the correction so it cannot regress in any document but the derivation.
-     */
-    for (const doc of LEGAL_DOCUMENTS) {
-      if (doc.slug === "dpa") continue;
-      expect(
-        textOf(doc),
-        `/legal/${doc.slug} prints a commencement day the set deliberately gives as a period`,
-      ).not.toMatch(/\b1[0-9] May 2027\b/);
-    }
-    for (const slug of ["privacy", "grievance", "dpa"]) {
-      expect(textOf(bySlug(slug)), `/legal/${slug}`).toMatch(
-        /middle of May 2027/,
+  it("prints no date in the documents about personal data", () => {
+    // Founder, 29 Dec 2026: these pages say what is true now. The year in an Act's own name stays.
+    for (const slug of ["privacy", "dpa", "subprocessors", "cookies", "grievance"]) {
+      expect(textOf(bySlug(slug)), `/legal/${slug}`).not.toMatch(
+        /\b(?:January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d\b/,
       );
     }
   });
@@ -929,11 +909,9 @@ describe("what each document must contain", () => {
     // commitment at all, and a plausible one on this page is the expensive kind of wrong.
     expect(synthesis?.[3] ?? "").toMatch(/not verified/);
 
-    // The vendor's own published training and retention position, which is the reason the
-    // section exists — stated as the vendor's, never as our finding.
+    // Our promise about training (D-1323), and the vendor's own retention position.
     const prose = textOf(register).replace(/\s+/g, " ");
-    expect(prose).toMatch(/train and enhance the models behind its services/);
-    expect(prose).toMatch(/opt-out form whose effect is forward-only/);
+    expect(prose).toMatch(/We do not let our providers train their AI on your personal data/);
     expect(prose).toMatch(/available only on its enterprise plan/);
     expect(prose).toMatch(
       /designed for users in the United States only and are not intended for users located outside the United States/,
@@ -957,8 +935,8 @@ describe("what each document must contain", () => {
    * RELAYED — that vendor's pages are egress-blocked from this container and nobody here
    * has opened them):
    *
-   *  - what its own published policy permits it to do with what it gets (train, with a
-   *    forward-only opt-out) and the retention answer we do NOT have;
+   *  - our promise that no provider trains on personal data (D-1323), and the retention
+   *    answer we do NOT have;
    *  - what it actually receives, which is narrower than "voice" reads — the agent's
    *    words as text, never the caller's audio, transcript or recording;
    *  - that WHERE it processes is unestablished, and is not softened into a country.
@@ -975,15 +953,9 @@ describe("what each document must contain", () => {
       ["privacy", privacy],
       ["dpa", dpa],
     ] as const) {
-      // Its published training position, as the VENDOR'S and never as our finding.
-      expect(
-        prose,
-        `/legal/${slug} omits the vendor's training position`,
-      ).toMatch(/train and enhance the models behind its services/);
-      expect(
-        prose,
-        `/legal/${slug} omits that the opt-out is not retrospective`,
-      ).toMatch(/forward-only/);
+      expect(prose, `/legal/${slug} omits the training promise`).toMatch(
+        /We do not let our providers train their AI on your personal data/,
+      );
       // The retention gap. "Enterprise only" without "and we do not know what applies to
       // us instead" would read as though the answer were settled.
       expect(prose, `/legal/${slug} omits the enterprise-only limit`).toMatch(
@@ -1005,13 +977,8 @@ describe("what each document must contain", () => {
         prose,
         `/legal/${slug} does not exclude the caller's audio`,
       ).toMatch(/(?:Not|never) (?:your own|the caller's) audio/);
-      // The dearer quality's company has received agents' words since 11 October 2026
-      // (production usage; D-727 opened Studio to trials). A document saying nothing was
-      // sent to it is now false.
-      expect(
-        prose,
-        `/legal/${slug} omits that the vendor has received agents' words since 11 October 2026`,
-      ).toMatch(/since 11 October 2026/);
+      // The dearer quality's company receives agents' words (D-727 opened Studio to trials).
+      // A document saying nothing was sent to it is false.
       expect(
         prose,
         `/legal/${slug} still says nothing was sent to either synthesis company`,
@@ -1036,7 +1003,7 @@ describe("what each document must contain", () => {
     // property pinned here, because it is the one that cannot be softened back.
     for (const [slug, prose, cheaper] of [
       ["privacy", privacy, /The cheaper one is spoken by the Indian provider described above or, on some voices, by the phone carrier/],
-      ["dpa", dpa, /the cheaper is spoken by the same Indian company that reads the transcript, under the terms described above, or on some voices by the phone carrier/],
+      ["dpa", dpa, /the cheaper is spoken by the Indian company that reads the transcript, or on some voices by the phone carrier/],
     ] as const) {
       expect(
         prose,

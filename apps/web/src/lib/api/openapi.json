@@ -41398,6 +41398,10 @@
             "title": "Company",
             "type": "string"
           },
+          "company_owner": {
+            "title": "Company Owner",
+            "type": "string"
+          },
           "curated_at": {
             "anyOf": [
               {
@@ -41611,6 +41615,7 @@
           "preview_source",
           "used_by",
           "company",
+          "company_owner",
           "vendor_id",
           "vendor_label",
           "client_name",

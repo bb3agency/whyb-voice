@@ -255,6 +255,10 @@ _COMPANIES: Final[dict[str, str]] = {
     **{company.provider: company.name for company in COMPANIES.values()},
     STUDIO_PROVIDER: "Cartesia",
 }
+#: The same by who we have the account with: Koyal is Plivo's.
+_OWNERS: Final[dict[str, str]] = _COMPANIES | {
+    company.provider: company.owner for company in COMPANIES.values()
+}
 
 
 class HostedVoiceOut(Strict):
@@ -298,6 +302,8 @@ class HostedVoiceOut(Strict):
     used_by: VoiceUsageOut
     #: The company whose voice it is, as an operator reads it; never shown to a client.
     company: str
+    #: Who we have the account with for it ("Plivo" for a Koyal voice); never shown to a client.
+    company_owner: str
     #: The provider's own id for the voice, for an operator to copy; never shown to a client.
     vendor_id: str
     #: The provider's own name for the voice; never shown to a client.
@@ -335,6 +341,7 @@ class HostedVoiceOut(Strict):
         consent = row.consent
         return cls(
             company=_COMPANIES.get(row.provider, row.provider),
+            company_owner=_OWNERS.get(row.provider, row.provider),
             vendor_id=row.vendor_id,
             vendor_label=row.vendor_label,
             client_name=None if row.client_number is None else row.client_name,

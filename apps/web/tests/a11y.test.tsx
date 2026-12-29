@@ -4614,6 +4614,7 @@ function hostedVoice(over: Partial<HostedVoice> = {}): HostedVoice {
     voice_id: "engine:anjali",
     vendor_id: "anjali",
     company: "Sarvam",
+    company_owner: "Sarvam",
     label: "Anjali",
     vendor_label: "Anjali",
     client_name: "Clear 1",

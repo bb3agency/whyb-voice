@@ -33911,6 +33911,8 @@ export interface components {
             clone_consent: components["schemas"]["CloneConsentOut"] | null;
             /** Company */
             company: string;
+            /** Company Owner */
+            company_owner: string;
             /** Curated At */
             curated_at: string | null;
             /** Description */
