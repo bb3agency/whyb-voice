@@ -291,7 +291,7 @@ async def test_nobody_is_rung_for_a_booking_cancelled_while_the_gate_was_decidin
 ) -> None:
     tenant_id, _, _ = await clinic()
     row = await book(tenant_id, soon())
-    decide = dialler.check_dispatch
+    decide = compliance.check_dispatch
 
     async def slowly(*args: Any, **kwargs: Any) -> compliance.DispatchDecision:
         decision = await decide(*args, **kwargs)
@@ -373,7 +373,12 @@ async def test_one_slot_asked_for_by_several_callers_at_once_is_one_person_s(
     assert account is not None
     await book(tenant_id, soon())
     at = soon(3, "11:00")
-    wants = {"answer": "new_time", "day": f"{at:%Y-%m-%d}", "time": "11:00 am", "confirmed": "yes"}
+    wants: dict[str, Any] = {
+        "answer": "new_time",
+        "day": f"{at:%Y-%m-%d}",
+        "time": "11:00 am",
+        "confirmed": "yes",
+    }
     moved, *booked = await asyncio.gather(
         _says(tenant_id, agent_id, **wants),
         _agent_books(tenant_id, account, agent_id, at),

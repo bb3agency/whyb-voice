@@ -3035,7 +3035,8 @@ async def _erase_appointments(
     """Stop and forget this person's bookings, or every one in the tenant (D-1332).
 
     Keyed on the number for `_erase_scheduled_callbacks`' reason. With one person's go the events
-    we wrote in the client's calendar, one Google never said it made among them; a closed account's calendar is its owner's, and is left."""
+    we wrote in the client's calendar, one Google never said it made among them; a closed account's
+    calendar is its owner's, and is left."""
     predicate = "TRUE" if phone is None else "phone_e164 = :phone"
     rows = (
         await session.execute(
