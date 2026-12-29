@@ -2798,7 +2798,7 @@ async def _agent_self_names(
 
 
 async def _known_caller_names(tenant_id: UUID, call_id: UUID) -> tuple[str, ...]:
-    """The names we already hold for the person on this call: the lead it was placed for, the
+    """The names we already hold for the person on this call: the lead it was placed for, any
     agent's lead on the other party's number (what the caller lookup greets a repeat caller
     with) and the campaign row it dialled (`campaign_contacts.last_call_id` is that row's one
     link to the call). The agent is handed each as `lead_name`, so it says it first."""
@@ -2809,7 +2809,7 @@ async def _known_caller_names(tenant_id: UUID, call_id: UUID) -> tuple[str, ...]
                     "SELECT l.name FROM calls c JOIN leads l ON l.id = c.lead_id "
                     "WHERE c.id = :cid AND l.name IS NOT NULL "
                     "UNION ALL SELECT l.name FROM calls c JOIN leads l "
-                    "ON l.agent_id = c.agent_id AND l.deleted_at IS NULL AND l.phone_e164 = "
+                    "ON l.tenant_id = c.tenant_id AND l.deleted_at IS NULL AND l.phone_e164 = "
                     "CASE WHEN c.direction = 'outbound' THEN c.to_e164 ELSE c.from_e164 END "
                     "WHERE c.id = :cid AND l.name IS NOT NULL "
                     "UNION ALL SELECT cc.name FROM campaign_contacts cc "
@@ -4753,6 +4753,15 @@ _LEAD_CALL_FILED = (
 )
 
 
+#: The name this number's lead under another agent holds. The caller lookup greets them by it
+#: (`crm/caller_lookup._known_caller`), so the call never asks, and their own lead would have none.
+_NAMED_ELSEWHERE = (
+    "(SELECT known.name FROM leads known WHERE known.tenant_id = :tid "
+    "AND known.phone_e164 = :phone AND known.deleted_at IS NULL "
+    "AND NULLIF(btrim(known.name), '') IS NOT NULL ORDER BY known.updated_at DESC LIMIT 1)"
+)
+
+
 async def _campaign_contact_name(session: Any, *, campaign_id: Any, phone: str) -> str | None:
     """The name the client's campaign list gives this number, or None."""
     name = (
@@ -4876,7 +4885,8 @@ async def _upsert_lead(
                     "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, "
                     "status, data, data_said, schema_version, first_call_id, last_call_id, "
                     "call_count, is_repeat_caller, created_at, updated_at) "
-                    "VALUES (:id, :tid, :aid, :phone, :name, :source, 'new', "
+                    f"VALUES (:id, :tid, :aid, :phone, COALESCE(:name, {_NAMED_ELSEWHERE}), "
+                    ":source, 'new', "
                     "CAST(:data AS jsonb), CAST(:said AS jsonb), :ver, :cid, :cid, 1, false, "
                     "now(), now()) "
                     "ON CONFLICT (tenant_id, phone_e164, agent_id) DO UPDATE SET "

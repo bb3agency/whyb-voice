@@ -253,6 +253,7 @@ async def _known_caller(
         await session.execute(
             text(
                 "SELECT name FROM leads WHERE phone_e164 = :p AND deleted_at IS NULL "
+                "AND NULLIF(btrim(name), '') IS NOT NULL "
                 # The lead this agent holds first, then the newest of any other agent's.
                 "ORDER BY (agent_id = :aid) DESC, updated_at DESC LIMIT 1"
             ),

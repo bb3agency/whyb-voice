@@ -16,6 +16,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.session import tenant_session
 from apps.workers import pipeline
 from sqlalchemy import text
@@ -142,3 +143,40 @@ async def test_a_redrive_of_the_latest_call_is_still_not_a_second_call() -> None
     assert (count, repeat, first_call, last_call) == (1, False, call_id, call_id)
     # The re-run's extraction is the call's own latest answer, so it still applies.
     assert data == {"budget": "b"}
+
+
+async def test_a_person_known_by_name_keeps_it_when_another_agent_first_answers_them() -> None:
+    """A person is one lead per agent. The lookup greets them by the name another agent's lead
+    holds, so nobody asks them for it, and their own lead then held none: the next call
+    greeted a regular as a stranger, and the list showed a number for a person it names."""
+    tenant_id, agent_id = await _seed_tenant(f"known_{uuid.uuid4().hex[:10]}")
+    caller = f"+9198{uuid.uuid4().int % 100000000:08d}"
+    async with tenant_session(tenant_id) as session:
+        other = uuid.uuid4()
+        await session.execute(
+            text(
+                "INSERT INTO agents SELECT (jsonb_populate_record(a, jsonb_build_object("
+                "'id', CAST(:new AS text), 'name', 'Second', 'engine_agent_ref', NULL))).* "
+                "FROM agents a WHERE a.id = :a"
+            ),
+            {"new": str(other), "a": agent_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
+                "data, created_at, updated_at) VALUES (:i, :t, :a, :p, 'Ravi', 'customer_list', "
+                "'contacted', '{}'::jsonb, now() - interval '1 day', now() - interval '1 day')"
+            ),
+            {"i": uuid.uuid4(), "t": tenant_id, "a": other, "p": caller},
+        )
+        assert (await caller_variables(session, agent_id=agent_id, phone_e164=caller))["name"] == (
+            "Ravi"
+        )
+    call_id, snapshot = await _call(
+        tenant_id, agent_id, caller=caller, started_at=datetime.now(UTC)
+    )
+    lead_id = await _file(tenant_id, agent_id, call_id, snapshot, {"budget": "a"})
+    async with tenant_session(tenant_id) as session:
+        greeted = await caller_variables(session, agent_id=agent_id, phone_e164=caller)
+        name = await session.scalar(text("SELECT name FROM leads WHERE id = :i"), {"i": lead_id})
+    assert (greeted.get("name"), name) == ("Ravi", "Ravi")
