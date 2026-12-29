@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -16,6 +17,7 @@ from apps.api.copilot.tools import ToolContext
 from apps.api.db.session import tenant_session
 from apps.api.tenancy import own_words
 from apps.api.tenancy.own_words import OwnWords
+from apps.workers import appointments as calendar_jobs
 from apps.workers import callbacks as dialler
 from apps.workers.appointments import (
     _tenant_calendars,
@@ -41,6 +43,7 @@ from tests.appointments_support import (
     soon,
     times,
 )
+from tests.bookings_on_a_call_test import _agent_books
 from tests.business_profile_test import _owner
 from tests.callback_dispatch_test import _daytime
 from tests.lead_columns_test import _client
@@ -319,3 +322,56 @@ async def test_a_call_about_the_old_time_is_no_answer_to_the_new_one() -> None:
         )
         shown = await routes._one(session, moved)
     assert (shown.state, shown.last_call) == ("booked", None)
+
+
+async def test_bookings_a_calendar_refuses_do_not_keep_the_others_from_being_sent(
+    google: Calendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: an account Google no longer lets us in to holds many bookings, and one that
+    missed its turn in the account used now is never sent."""
+    monkeypatch.setattr(calendar_jobs, "SENT_AGAIN_AT_ONCE", 1)
+    tenant_id, _, _ = await clinic(calendar=True)
+    refused = await book(tenant_id, soon())
+    waiting = await book(tenant_id, soon(3))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE appointments SET updated_at = now() - interval '1 hour', "
+                "calendar_problem = CASE WHEN id = :id THEN 'reconnect' END"
+            ),
+            {"id": refused.id},
+        )
+    sent: list[str] = []
+
+    async def queued(_session: Any, *, job: str, payload: dict[str, str]) -> None:
+        sent.append(payload["appointment_id"])
+
+    monkeypatch.setattr(calendar_jobs, "enqueue_outbox", queued)
+    await _tenant_calendars(tenant_id, datetime.now(UTC))
+    assert sent == [str(waiting.id)]
+
+
+async def test_one_slot_asked_for_by_several_callers_at_once_is_one_person_s(
+    google: Calendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    answer = Calendar.__call__
+
+    def busy_with_its_events(self: Calendar, request: httpx.Request) -> httpx.Response:
+        self.busy = [
+            {"start": event["start"]["dateTime"], "end": event["end"]["dateTime"]}
+            for event in self.events.values()
+        ]
+        return answer(self, request)
+
+    monkeypatch.setattr(Calendar, "__call__", busy_with_its_events)
+    tenant_id, agent_id, account = await clinic(calendar=True)
+    assert account is not None
+    await book(tenant_id, soon())
+    at = soon(3, "11:00")
+    wants = {"answer": "new_time", "day": f"{at:%Y-%m-%d}", "time": "11:00 am", "confirmed": "yes"}
+    moved, *booked = await asyncio.gather(
+        _says(tenant_id, agent_id, **wants),
+        _agent_books(tenant_id, account, agent_id, at),
+        _agent_books(tenant_id, account, agent_id, at),
+    )
+    assert [moved.status, *booked].count("booked") + (moved.status == "moved") == 1

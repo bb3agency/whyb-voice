@@ -48,6 +48,8 @@ CALENDAR_TICK_SECOND: Final = 40
 #: How often bookings nobody could be called about are looked at again.
 CATCH_UP_MINUTES: Final = 10
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (30.0, 180.0)
+#: At most this many of one account's unsent bookings are sent again in one look.
+SENT_AGAIN_AT_ONCE: Final = 50
 
 assert PUSH_JOB == service.PUSH_JOB and PULL_JOB == calendar_sync.PULL_JOB
 
@@ -186,8 +188,11 @@ async def _tenant_calendars(tenant_id: UUID, now: datetime) -> int:
                     "AND event_synced_version IS DISTINCT FROM version AND (starts_at > now() "
                     "OR (coalesce(phone_e164, name) IS NULL "
                     "AND updated_at > now() - interval '7 days')) "
-                    "AND updated_at < now() - interval '10 minutes' ORDER BY starts_at LIMIT 50"
-                )
+                    "AND updated_at < now() - interval '10 minutes' "
+                    # One a calendar refuses is refused again: it must not keep the others back.
+                    "ORDER BY calendar_problem IS NOT NULL, starts_at, id LIMIT :n"
+                ),
+                {"n": SENT_AGAIN_AT_ONCE},
             )
         ).scalars()
         for appointment_id in unsent.all():
