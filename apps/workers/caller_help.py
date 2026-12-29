@@ -43,6 +43,7 @@ from apps.api.billing.trials import trial_billing_active
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.tenancy import business_copy
@@ -325,11 +326,12 @@ async def _run(tenant_id: UUID, agent_id: UUID, *, previous: str | None) -> str:
 
 async def judge_caller_help(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Claim the agent's queued pass, read, ask once, store the judgement."""
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     agent_id = UUID(str(payload["agent_id"]))
     async with tenant_session(tenant_id) as session:
-        claimed, previous = await agent_pass.claim(session, SLOT, row_id=agent_id)
+        claimed, previous = await agent_pass.claim(
+            session, SLOT, row_id=agent_id, retry=job_try(ctx) > 1
+        )
     if not claimed:
         outcome = "not_queued"
     else:

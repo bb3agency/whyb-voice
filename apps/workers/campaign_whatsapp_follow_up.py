@@ -40,6 +40,7 @@ from apps.api.agents.languages import LANGUAGE_LABELS
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
@@ -225,11 +226,12 @@ async def _finish(tenant_id: UUID, campaign_id: UUID, state: str, error: str | N
 
 
 async def write_campaign_whatsapp_follow_up(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     campaign_id = UUID(str(payload["campaign_id"]))
     async with tenant_session(tenant_id) as session:
-        claimed, _previous = await agent_pass.claim(session, cw.SLOT, row_id=campaign_id)
+        claimed, _previous = await agent_pass.claim(
+            session, cw.SLOT, row_id=campaign_id, retry=job_try(ctx) > 1
+        )
     if not claimed:
         return "not_queued"
     try:

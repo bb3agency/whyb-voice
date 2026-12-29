@@ -9,8 +9,9 @@ A job is a campaign or an Inbound line. Queued through the outbox by
 `agents/call_outcomes.queue_draft` (when its script is saved, or at the first call of one saved
 before D-1226), or by `request_draft` when the owner presses "Write
 them for me" after a draft that never ran, failed, was skipped or died running (D-841). A run
-killed mid-way leaves `running`; `call_outcomes.DRAFT_STALE_MINUTES` later the screen reports
-it failed and it may be asked for again. One run:
+killed mid-way leaves `running`, which arq's retry of the same job takes up again; with no retry,
+`call_outcomes.DRAFT_STALE_MINUTES` later the screen reports it failed and it may be asked for
+again. One run:
 
 1. **Claim** `business_outcomes_draft` from `queued` to `running` (compare-and-swap).
 2. **Kept own**: a job whose owner saved a list in the meantime is left alone, unspent.
@@ -63,6 +64,7 @@ from apps.api.billing.trials import trial_billing_active
 from apps.api.campaigns.job_ref import Job, JobKind, job_table
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import Capabilities, capabilities_for
@@ -434,7 +436,6 @@ async def _run(tenant_id: UUID, job: Job) -> str:
 
 async def draft_business_outcomes(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Claim the job's queued draft, ask the model once, store what came back."""
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     if "job_id" not in payload:
         # Queued by the release before D-1226, for an agent, whose jobs queue their own.
@@ -447,10 +448,11 @@ async def draft_business_outcomes(ctx: dict[str, Any], payload: dict[str, Any]) 
                 text(
                     f"UPDATE {job_table(job.kind)} SET business_outcomes_draft = 'running', "
                     "business_outcomes_draft_at = now() "
-                    "WHERE id = :jid AND business_outcomes_draft = 'queued' "
+                    "WHERE id = :jid AND (business_outcomes_draft = 'queued' "
+                    "OR (:retry AND business_outcomes_draft = 'running')) "
                     "AND archived_at IS NULL RETURNING business_outcomes"
                 ),
-                {"jid": job.id},
+                {"jid": job.id, "retry": job_try(ctx) > 1},
             )
         ).first()
     if claimed is None:

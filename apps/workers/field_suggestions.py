@@ -87,6 +87,7 @@ from apps.api.billing.trials import trial_billing_active
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.crm.columns import FIXED_KEYS
 from apps.api.db.session import tenant_session
@@ -1087,7 +1088,6 @@ async def _run(tenant_id: UUID, kind: JobKind, job_id: UUID, *, previous: str | 
 
 async def suggest_lead_details(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Claim the job's queued pass, read, ask once, store what can stand."""
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     job = job_of_payload(payload)
     if job is None:
@@ -1095,7 +1095,9 @@ async def suggest_lead_details(ctx: dict[str, Any], payload: dict[str, Any]) -> 
         return "no_job"
     kind, job_id = job
     async with tenant_session(tenant_id) as session:
-        claimed, previous = await agent_pass.claim(session, SLOTS[kind], row_id=job_id)
+        claimed, previous = await agent_pass.claim(
+            session, SLOTS[kind], row_id=job_id, retry=job_try(ctx) > 1
+        )
     if not claimed:
         outcome = "not_queued"
     else:

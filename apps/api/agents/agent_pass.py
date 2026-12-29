@@ -136,20 +136,26 @@ async def queue_first(
     return await queue(session, slot, tenant_id=tenant_id, row_id=row_id)
 
 
-async def claim(session: AsyncSession, slot: PassSlot, *, row_id: UUID) -> tuple[bool, str | None]:
+async def claim(
+    session: AsyncSession, slot: PassSlot, *, row_id: UUID, retry: bool
+) -> tuple[bool, str | None]:
     """Move a queued pass to `running`. Answers whether it was claimed, and the hash of the
-    inputs the last finished pass read."""
+    inputs the last finished pass read.
+
+    `retry` (arq is running this job again) also takes a pass already `running`: it is this
+    job's own, cut off when its worker stopped, and nothing else would finish it."""
     row = (
         await session.execute(
             text(
                 _on_slot(
                     slot,
                     "UPDATE {table} SET {state} = 'running', {at} = now(), "
-                    "updated_at = now() WHERE id = :rid AND {state} = 'queued' "
+                    "updated_at = now() WHERE id = :rid AND ({state} = 'queued' "
+                    "OR (:retry AND {state} = 'running')) "
                     "AND {gone} IS NULL RETURNING {inputs}",
                 )
             ),
-            {"rid": row_id},
+            {"rid": row_id, "retry": retry},
         )
     ).first()
     return (row is not None, row[0] if row is not None else None)

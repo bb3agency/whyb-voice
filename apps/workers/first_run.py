@@ -46,6 +46,7 @@ from apps.api.billing.models import ASSIST_FEATURE_FIRST_RUN
 from apps.api.compliance.audit import write_audit
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.first_run.documents import Document, document_words, read_documents
@@ -228,7 +229,6 @@ async def _discard_audio(key: object) -> bool:
 
 async def hear_first_run_recording(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Hear one spoken piece of the brief, keep its words, delete its audio."""
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     recording_id = UUID(str(payload["recording_id"]))
     async with tenant_session(tenant_id) as session:
@@ -236,10 +236,10 @@ async def hear_first_run_recording(ctx: dict[str, Any], payload: dict[str, Any])
             await session.execute(
                 text(
                     "UPDATE first_run_recordings SET status = 'hearing', updated_at = now() "
-                    "WHERE id = :id AND status = 'queued' "
+                    "WHERE id = :id AND (status = 'queued' OR (:retry AND status = 'hearing')) "
                     "RETURNING object_key, content_type, language"
                 ),
-                {"id": recording_id},
+                {"id": recording_id, "retry": job_try(ctx) > 1},
             )
         ).first()
     if claimed is None:
