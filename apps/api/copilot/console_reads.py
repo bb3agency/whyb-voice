@@ -46,6 +46,7 @@ from whyb_shared.lead_fields import core_fields
 
 from apps.api.agents import roster, voice_tuning
 from apps.api.agents.engine_catalogue_routes import EngineCatalogueVoiceOut
+from apps.api.agents.schemas import AgentOut
 from apps.api.agents.voice_names import client_voice_names
 from apps.api.billing.display import display_decimal, display_inr
 from apps.api.billing.rates import PREPAID_TIERS
@@ -167,6 +168,38 @@ async def _jobs_noting(session: AsyncSession, agent_id: UUID) -> list[str]:
     return out
 
 
+#: Whose first words are read for one answer; each is composed as its call would be.
+_FIRST_WORDS_MOST: Final = 5
+
+
+async def _said_first(session: AsyncSession, tenant_id: UUID | None, agent: AgentOut) -> list[str]:
+    """What callers hear first. The script, and so the opening, is each campaign's and line's own
+    (D-1019): an agent with one is asked there, as the first words on its page are, because its own
+    opening is heard by nobody."""
+    from apps.api.agents.service import _load_agent, held_greeting
+
+    jobs = (await session.execute(text(_JOBS_NOTING_SQL), {"aid": agent.id})).all()
+    if tenant_id is None or not jobs:
+        return [
+            "Its opening line (the greeting, from its script): "
+            + (agent.script_opening_line or "none written yet")
+            + ".",
+            f"Callers hear first: {agent.first_words or 'nothing yet'}",
+        ]
+    row = await _load_agent(session, tenant_id, agent.id)
+    out: list[str] = []
+    for kind, job_id, name, _fields in jobs[:_FIRST_WORDS_MOST]:
+        said = await held_greeting(
+            session,
+            tenant_id=tenant_id,
+            agent=row,
+            line_id=job_id if kind == "line" else None,
+            campaign_id=job_id if kind == "campaign" else None,
+        )
+        out.append(f"On {kind} {name} callers hear first: {said or 'nothing yet, no script'}")
+    return out
+
+
 async def _agent_detail(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
@@ -205,10 +238,7 @@ async def _agent_detail(
         "it is an AI or whether the call is recorded.",
         # The notices and the opening line are separate things (D-708): the switches above
         # decide only whether the opening says the notices (D-971).
-        "Its opening line (the greeting, from its script): "
-        + (agent.script_opening_line or "none written yet")
-        + ".",
-        f"Callers hear first: {agent.first_words or 'nothing yet'}",
+        *await _said_first(session, context.tenant_id, agent),
         (
             "What its jobs write down (change one with `notes_set`): " + "; ".join(jobs) + "."
             if jobs
