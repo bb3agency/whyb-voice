@@ -64,6 +64,15 @@ const read = (f: string): string => readFileSync(f, "utf8");
 // against forward-slash literals.
 const rel = (f: string): string => relPosix(process.cwd(), f);
 
+describe("a folded row on a narrow phone", () => {
+  it("lets the state beside its name wrap, so the arrow stays on the screen", () => {
+    const fold = read(join(SRC, "app/c/[slug]/campaigns/FoldSection.tsx"));
+    const state = /data-place="festival"[\s\S]*?className=\{`([^`]*)`/.exec(fold)?.[1] ?? "";
+    expect(state).toMatch(/max-sm:min-w-0/);
+    expect(state.split(/\s+/)).not.toContain("shrink-0");
+  });
+});
+
 describe("form controls do not trigger the iOS zoom", () => {
   /**
    * Mobile Safari zooms the viewport when a text control under 16px takes focus and does

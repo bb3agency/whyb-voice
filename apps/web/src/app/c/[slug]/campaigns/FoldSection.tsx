@@ -377,7 +377,8 @@ export function FoldSection({
           {aside ? (
             <span
               data-place="festival"
-              className={`pointer-events-none shrink-0 rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place) ${phoneAside ? "" : "max-sm:hidden"}`}
+              // On a phone the name gives way first; past that this wraps, or the arrow leaves the screen.
+              className={`pointer-events-none max-sm:min-w-0 max-sm:shrink-[0.01] sm:shrink-0 rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place) ${phoneAside ? "" : "max-sm:hidden"}`}
             >
               {aside}
             </span>
