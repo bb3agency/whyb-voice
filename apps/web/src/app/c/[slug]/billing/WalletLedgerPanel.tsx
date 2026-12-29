@@ -40,7 +40,7 @@ type LedgerKind = "all" | "topups" | "calls" | "corrections";
 /** The chips above the ledger, each the server reasons it shows. */
 const LEDGER_KINDS: Record<LedgerKind, { label: string; reasons: readonly string[] }> = {
   all: { get label() { return say("All"); }, reasons: [] },
-  topups: { get label() { return say("Credit added"); }, reasons: ["topup"] },
+  topups: { get label() { return say("Credit added"); }, reasons: ["topup", "bonus", "grant"] },
   calls: { get label() { return say("Calls and rentals"); }, reasons: ["usage"] },
   corrections: { get label() { return say("Corrections and refunds"); }, reasons: ["adjustment", "refund"] },
 };

@@ -168,3 +168,30 @@ async def test_every_surface_counts_the_same_calls() -> None:
     assert ours.json()["calls"] == ours.json()["cost_all_in"]["calls"] == 2
     assert mine.json()["calls"] == len(mine.json()["top_calls"]) == 2
     assert Decimal(mine.json()["itemised_charge_inr"]) == usage["month_charges_inr"]
+
+
+async def test_the_credit_history_calls_each_charge_what_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Extra AI help read "Calls" in the history and in the file downloaded from it."""
+    monkeypatch.setattr(ai_quota, "month_is_ending", lambda _month: False)
+    tenant_id, agent_id = await _tenant()
+    await _month(tenant_id, agent_id)
+    owner = await _make_member(tenant_id)
+    async with _client() as http:
+        page = await http.get(
+            "/v1/billing/wallet/ledger", headers={"Authorization": f"Bearer {owner}"}
+        )
+    assert page.status_code == 200, page.text
+    named = {
+        entry["delta_inr"]: entry["label"]
+        for entry in page.json()["entries"]
+        if entry["reason"] == "usage"
+    }
+    assert named[f"-{ai_quota.ai_overage_block_inr()}"] == "Extra AI help"
+    assert named[f"-{RENT}"] == "Phone number rental"
+    assert {label for label in named.values() if label} == {
+        "Extra AI help",
+        "Phone number rental",
+        "Message call",
+    }

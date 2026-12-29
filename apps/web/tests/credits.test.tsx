@@ -937,6 +937,29 @@ describe("the ledger and its receipts", () => {
     expect(within(rows[1]).getByText("-₹42.5")).toBeTruthy();
   });
 
+  it("shows credit we gave under Credit added, beside the credit they bought", async () => {
+    const given: WalletLedger["entries"][number] = {
+      id: "66666666-6666-4666-8666-666666666666",
+      delta_inr: "250.00",
+      reason: "grant",
+      label: null,
+      ref: "grant:sorry",
+      balance_after_inr: "3650.00",
+      lots: [],
+      occurred_at: "2026-08-31T09:00:00Z",
+      payment_ref: null,
+    };
+    await renderBillingHub(
+      routes({ [LEDGER]: { ...LEDGER_ROWS, entries: [given, ...LEDGER_ROWS.entries] } }),
+      "Payments",
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Credit added" }));
+    const history = screen.getByRole("table");
+    expect(within(history).getByText("Credit we gave you")).toBeTruthy();
+    expect(within(history).getByText("₹2,500")).toBeTruthy();
+    expect(within(history).queryByText("Calls")).toBeNull();
+  });
+
   it("expands a call charge into the purchases it was drawn from, at each one's rate", async () => {
     // ONE DEBIT, TWO PRICES. A wallet holds several purchases at several frozen rates and
     // a call is charged FIFO across them, so a single rupee figure on the row cannot show

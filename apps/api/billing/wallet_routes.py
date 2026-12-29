@@ -53,6 +53,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field, field_validator
 from sqlalchemy import text
 
+from apps.api.billing.ai_quota import EXTRA_AI_HELP_LABEL, OVERAGE_META_KIND
 from apps.api.billing.credit_expiry import CREDIT_EXPIRY_LABEL, CREDIT_EXPIRY_META_KIND
 from apps.api.billing.credit_packs import (
     PACK_BONUS_CLAWBACK_LABEL,
@@ -674,6 +675,8 @@ def _entry_label(*, reason: str, kind: object) -> str | None:
         return RENTAL_CHARGE_LABEL
     if reason == "usage" and kind == PLAYED_CALL_META_KIND:
         return PLAYED_CALL_LABEL
+    if reason == "usage" and kind == OVERAGE_META_KIND:
+        return EXTRA_AI_HELP_LABEL
     if reason == "bonus" and kind == PACK_BONUS_META_KIND:
         return PACK_BONUS_LABEL
     if reason == "bonus" and kind == PACK_BONUS_CLAWBACK_META_KIND:
