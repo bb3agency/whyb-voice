@@ -61,12 +61,19 @@ export function capitalised(word: string): string {
 /** A vowel letter said as a consonant ("a user"), and the reverse ("an hour"). */
 const SAID_YOU = /^(?:uni(?!n|m)|us[aeiu]|ut[ei]|eu|one\b|once)/i;
 const SILENT_H = /^(?:hour|heir|honou?r|honest)/i;
+/** Begun with letters said one by one ("NRI guest", "x-ray", "MBBS student"), and the letters whose
+ *  own names begin with a vowel. Longer capitals with a vowel ("NEET") are read as a word, but "UPSC"
+ *  is not. */
+const BY_LETTER = /^(?:(?:[A-Z]{2,3}|[B-DF-HJ-NP-TV-Z]{4,}|U[A-Z]+)(?![A-Za-z])|[A-Za-z](?=-))/;
+const SAID_WITH_A_VOWEL = /^[aefhilmnorsx]/i;
 
-/** "a patient", "an appointment", "a user"; the word alone in Telugu, which has no article. */
+/** "a patient", "an appointment", "a user", "an X-ray"; the word alone in Telugu, which has no article. */
 export function withArticle(word: string): string {
   if (wordsInForce()) return word;
-  const vowel = /^[aeiou]/i.test(word) && !SAID_YOU.test(word);
-  return `${vowel || SILENT_H.test(word) ? "an" : "a"} ${word}`;
+  const vowel = BY_LETTER.test(word)
+    ? SAID_WITH_A_VOWEL.test(word)
+    : (/^[aeiou]/i.test(word) && !SAID_YOU.test(word)) || SILENT_H.test(word);
+  return `${vowel ? "an" : "a"} ${word}`;
 }
 
 /** The words for a counted lead: a person who showed interest (`crm/lead_definition`), lower case. */

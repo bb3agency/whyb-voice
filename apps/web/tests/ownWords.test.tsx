@@ -20,6 +20,21 @@ describe("the forms of a business's own words (D-1334)", () => {
     ]);
   });
 
+  it("hears letters said one by one, as the server does", () => {
+    const said = ["x-ray", "MRI scan", "OPD visit", "NRI guest", "MBBS student", "walk-in guest", "NEET student", "UPSC aspirant", "CA student"];
+    expect(said.map(withArticle)).toEqual([
+      "an x-ray",
+      "an MRI scan",
+      "an OPD visit",
+      "an NRI guest",
+      "an MBBS student",
+      "a walk-in guest",
+      "a NEET student",
+      "a UPSC aspirant",
+      "a CA student",
+    ]);
+  });
+
   it("keeps a capital of its own and lowers the rest", () => {
     expect([inSentence("  Site   Visit "), inSentence("OPD Visit")]).toEqual(["site visit", "OPD visit"]);
     expect(capitalised("site visits")).toBe("Site visits");

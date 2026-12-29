@@ -85,12 +85,24 @@ def capitalised(word: str) -> str:
 #: A vowel letter said as a consonant ("a user", "a one-day visit"), and the reverse.
 _SAID_YOU: Final = re.compile(r"(?:uni(?!n|m)|us[aeiu]|ut[ei]|eu|one\b|once)", re.IGNORECASE)
 _SILENT_H: Final = re.compile(r"(?:hour|heir|honou?r|honest)", re.IGNORECASE)
+#: A word begun with letters said one by one ("NRI guest", "x-ray", "MBBS student"), and the
+#: letters whose own names begin with a vowel. Longer capitals with a vowel ("NEET") are read as
+#: a word, but "UPSC" is not.
+_BY_LETTER: Final = re.compile(
+    r"(?:[A-Z]{2,3}|[B-DF-HJ-NP-TV-Z]{4,}|U[A-Z]+)(?![A-Za-z])|[A-Za-z](?=-)"
+)
+_SAID_WITH_A_VOWEL: Final = frozenset("aefhilmnorsx")
 
 
 def with_article(word: str) -> str:
-    """ "a patient", "an appointment", "a user"."""
-    vowel = word[:1].lower() in tuple("aeiou") and not _SAID_YOU.match(word)
-    return f"{'an' if vowel or _SILENT_H.match(word) else 'a'} {word}"
+    """ "a patient", "an appointment", "a user", "an X-ray"."""
+    first = word[:1].lower()
+    if _BY_LETTER.match(word):
+        vowel = first in _SAID_WITH_A_VOWEL
+    else:
+        vowel = first in tuple("aeiou") and not _SAID_YOU.match(word)
+        vowel = vowel or bool(_SILENT_H.match(word))
+    return f"{'an' if vowel else 'a'} {word}"
 
 
 def in_sentence(word: str) -> str:
