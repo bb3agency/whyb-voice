@@ -244,6 +244,9 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
     ).all()
     tried = next(((int(n), last) for kind, n, last in made if kind == "reminder_tried"), None)
     ended = {str(kind) for kind, _, _ in made} - {"reminder_tried"}
+    if row.no_call_reason == "account":
+        # The account's calls were stopped, so nobody was rung: that question is still to be asked.
+        ended -= {"reminder_refused", "late_refused"}
 
     def plan(*, reminded: bool) -> rules.Planned | rules.NoCall:
         return rules.plan(
@@ -320,15 +323,29 @@ async def replan_all(session: AsyncSession, *, tenant_id: UUID, now: datetime) -
 _STOPPED_AT_ONCE: Final = 500
 
 
+async def _calls_allowed(session: AsyncSession, tenant_id: UUID) -> bool:
+    """Whether the account's own calls go out now: open, verified and paid for."""
+    from apps.api.compliance.service import account_dial_blockers, account_stopped_blocker
+
+    if await account_stopped_blocker(session, tenant_id=tenant_id) is not None:
+        return False
+    return not await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
+
+
 async def replan_stopped(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> int:
-    """Bookings ahead that no call was planned for because no agent could place one, or because
-    calls were off, where that is so no longer. How many now have a call."""
-    waiting = await session.scalar(
-        text(
-            "SELECT EXISTS (SELECT 1 FROM appointments WHERE starts_at > :now "
-            "AND no_call_reason IN ('no_agent', 'off'))"
-        ),
-        {"now": now},
+    """Bookings ahead that no call was planned for because no agent could place one, because calls
+    were off, or because the account's were stopped (its credit ran out), where that is so no
+    longer. How many now have a call."""
+    waiting = set(
+        (
+            await session.execute(
+                text(
+                    "SELECT DISTINCT no_call_reason FROM appointments WHERE starts_at > :now "
+                    "AND no_call_reason IN ('no_agent', 'off', 'account')"
+                ),
+                {"now": now},
+            )
+        ).scalars()
     )
     if not waiting:
         return 0
@@ -337,14 +354,16 @@ async def replan_stopped(session: AsyncSession, *, tenant_id: UUID, now: datetim
     calls_on = figures.reminder_on or figures.late_on
     if not (resolved.shown and calls_on) or resolved.agent_id is None:
         return 0
+    if "account" in waiting and not await _calls_allowed(session, tenant_id):
+        waiting.discard("account")
     rows = (
         await session.execute(
             text(
                 f"SELECT {_COLUMNS} FROM appointments WHERE starts_at > :now "
-                "AND no_call_reason IN ('no_agent', 'off') ORDER BY starts_at, id LIMIT :n "
+                "AND no_call_reason = ANY(:why) ORDER BY starts_at, id LIMIT :n "
                 "FOR UPDATE SKIP LOCKED"
             ),
-            {"now": now, "n": _STOPPED_AT_ONCE},
+            {"now": now, "why": sorted(waiting), "n": _STOPPED_AT_ONCE},
         )
     ).mappings()
     planned = 0

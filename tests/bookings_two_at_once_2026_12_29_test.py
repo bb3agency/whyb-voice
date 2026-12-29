@@ -10,13 +10,22 @@ import httpx
 import pytest
 from apps.api.actions import credentials as creds
 from apps.api.appointments import calendar_sync, service
+from apps.api.compliance import service as compliance
 from apps.api.db.session import tenant_session
 from apps.api.tenancy import own_words
 from apps.api.tenancy.own_words import OwnWords
-from apps.workers.appointments import _tenant_calendars
+from apps.workers.appointments import (
+    _tenant_calendars,
+    appointment_tick,
+    bookings_catch_up,
+    pull_calendar,
+)
+from apps.workers.callbacks import dispatch_due_callbacks
 from apps.workers.retention import _erase_appointments
+from arq import Retry
 from sqlalchemy import text
 from tests.appointments_calendar_test import PERSON, _channel, _in_google, _push
+from tests.appointments_calls_test import _ring
 from tests.appointments_support import (
     RAVI,
     Calendar,
@@ -28,8 +37,9 @@ from tests.appointments_support import (
     soon,
     times,
 )
+from tests.callback_dispatch_test import _daytime
 
-__all__ = ["google"]
+__all__ = ["_daytime", "google"]
 
 
 async def _cancel(tenant_id: UUID, row_id: UUID) -> None:
@@ -173,3 +183,61 @@ async def test_a_clients_crm_hears_every_stage_a_booking_gives_the_person_once(
         ("lead.updated", "won"),
         ("lead.updated", "hot"),
     ]
+
+
+async def test_a_change_made_there_while_we_were_reading_is_read_too(
+    google: Calendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: Google's notice of it finds the calendar being read, and is dropped: that list was
+    made before the change, and nobody asks again until the timer."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    row, event_id = await _in_google(tenant_id, google)
+    channel = await _channel(tenant_id)
+    listed = calendar_sync._listed
+
+    async def meanwhile(*args: Any, **kwargs: Any) -> Any:
+        found = await listed(*args, **kwargs)
+        google.by_hand(event_id, **times(soon(3)))
+        with pytest.raises(Retry):
+            await pull_calendar(
+                {"job_try": 1}, {"tenant_id": str(tenant_id), "channel_row_id": str(channel)}
+            )
+        return found
+
+    with monkeypatch.context() as patch:
+        patch.setattr(calendar_sync, "_listed", meanwhile)
+        await calendar_sync.pull(tenant_id, channel)
+    assert (await calendar_sync.pull(tenant_id, channel)).changed == 1
+    assert (await held(tenant_id, row.id)).starts_at == soon(3)
+    assert (await calendar_sync.pull(tenant_id, row.id)).changed == 0, "no such calendar"
+
+
+async def test_reminders_stopped_with_the_credit_go_out_once_it_is_topped_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: a day's notice, the credit out for an evening, and nobody booked for tomorrow is
+    ever rung, with the page still saying calls are stopped."""
+    tenant_id, _, _ = await clinic(reminder_minutes=1440, tries=0)
+    row = await book(tenant_id, soon(3))
+    stopped = True
+
+    async def blockers(*_: object, **__: object) -> list[tuple[str, str]]:
+        return [("no_credits", "No credit.")] if stopped else []
+
+    monkeypatch.setattr(compliance, "account_dial_blockers", blockers)
+    assert (await _ring(tenant_id, row.id))["dialled"] == 0
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE scheduled_callbacks SET requested_at = now() - interval '3 hours'")
+        )
+    await dispatch_due_callbacks(tenant_id, slots=5)
+    await appointment_tick({})
+    assert (await held(tenant_id, row.id)).no_call_reason == "account"
+    await bookings_catch_up({})
+    assert (await held(tenant_id, row.id)).no_call_reason == "account", "still out of credit"
+
+    stopped = False
+    await bookings_catch_up({})
+    again = await held(tenant_id, row.id)
+    assert (again.no_call_reason, again.next_call_at) == (None, row.next_call_at)
+    assert (await _ring(tenant_id, row.id))["dialled"] == 1

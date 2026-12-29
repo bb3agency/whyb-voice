@@ -61,7 +61,8 @@ calendar_id, channel_id, token_hash, resource_id, expires_at, last_pulled_at, la
    that marks nobody would have everyone in its waiting room rung.
 
 A booking made while no agent could call, or while calls were off, is planned within ten minutes of
-that changing (`bookings_catch_up`).
+that changing (`bookings_catch_up`). So is one nobody was rung about because the account's calls were
+stopped, such as for want of credit.
 
 The minute tick books a due call as a `scheduled_callbacks` row keyed
 `appointment:<id>:<version>:<kind>:<attempt>`, and the call-back tick dials it. There is no second
