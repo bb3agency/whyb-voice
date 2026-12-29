@@ -44,13 +44,14 @@ FILE_NAME_MAX: Final = 120
 _BYTES_A_SECOND: Final = 48_000
 
 State = Literal["making", "ready", "failed"]
-Problem = Literal["not_made", "too_long", "no_words", "unreadable"]
+Problem = Literal["not_made", "too_long", "no_words", "part_unheard", "unreadable"]
 
 #: Why a message could not be made, as its owner reads it.
 PROBLEMS: Final[Mapping[Problem, str]] = {
     "not_made": "We could not make this message. Try again.",
     "too_long": "This message is too long. Make it shorter.",
     "no_words": "We could not hear any words in this recording. Try another one.",
+    "part_unheard": ("We could not hear the words in part of this recording. Try a clearer one."),
     "unreadable": "We could not read this file. Try another one.",
 }
 

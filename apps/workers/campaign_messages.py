@@ -9,6 +9,7 @@ it has been.
 from __future__ import annotations
 
 import asyncio
+import math
 from collections.abc import Mapping
 from decimal import ROUND_UP, Decimal
 from typing import Any, Final
@@ -19,8 +20,15 @@ from arq import Retry
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.languages import built_language_tags
 from whyb_shared.letters import language_of
-from whyb_shared.loudness import levelled_wav
-from whyb_shared.phone_sound import NotSoundError, bars_of, message_file, parts_of, to_phone
+from whyb_shared.loudness import levelled_wav, samples_of, speech_level, wav_parts
+from whyb_shared.phone_sound import (
+    NotSoundError,
+    bars_of,
+    message_file,
+    parts_of,
+    seconds_of,
+    to_phone,
+)
 from whyb_shared.said_aloud import Wording
 
 from apps.api.agents.first_words_audio import spoken_parts
@@ -151,14 +159,29 @@ async def _heard(tenant_id: UUID, message_id: UUID) -> tuple[list[Any], str]:
     )
     if level is None:
         raise _CannotBeMadeError("no_words")
-    words = []
-    for part in parts_of(levelled, longest_s=CLIP_CEILING_S - 1):
-        words.append(await transcribe(part, "audio/wav"))
+    # In equal parts, so the last is not a moment too short to be made out.
+    whole = seconds_of(levelled) or 0.0
+    count = max(1, math.ceil(whole / (CLIP_CEILING_S - 1)))
+    # A thousandth over, or rounding down would leave a few samples as one part more.
+    parts = parts_of(levelled, longest_s=whole / count + 0.001)
+    words, unheard = [], False
+    for part in parts:
+        heard = await transcribe(part, "audio/wav")
         await meter_clip(tenant_id, feature=HEARING_FEATURE)
+        words.append(heard)
+        unheard = unheard or (not heard and await asyncio.to_thread(_has_speech, part))
     said = " ".join(filter(None, words))
     if not said:
         raise _CannotBeMadeError("no_words")
+    if unheard:
+        # An offer in it would have passed as if nothing had been said there.
+        raise _CannotBeMadeError("part_unheard")
     return [await asyncio.to_thread(_to_phone, levelled)], said
+
+
+def _has_speech(part: bytes) -> bool:
+    found = wav_parts(part)
+    return found is not None and speech_level(samples_of(found[1]), found[0]) is not None
 
 
 def _to_phone(clip: bytes) -> Any:

@@ -60,7 +60,7 @@ from tests.own_call_loop_test import (
 from tests.own_key_engine_money_test import _attest, clean_prices
 from tests.own_loop_fakes import FakeCarrier
 from whyb_shared.engine import CallContext
-from whyb_shared.loudness import bytes_of, wav_file
+from whyb_shared.loudness import bytes_of, wav_file, wav_parts
 
 __all__ = ["carrier", "clean_prices", "hooks", "place"]
 
@@ -696,13 +696,16 @@ async def test_a_recording_is_listened_to_before_it_is_used(
         return WORDS if len(parts) == 1 else "Thank you."
 
     monkeypatch.setattr(campaign_messages, "transcribe", hears)
-    asked = await _upload(client, account, base, _speech(40))
+    # One sample short of dividing evenly, and still two parts of one length.
+    asked = await _upload(client, account, base, _speech(40 - 1 / 16_000))
     assert asked.status_code == 202, asked.text
     making = asked.json()["making"]
     assert (making["source"], making["file_name"]) == ("recording", "new year holiday.mp3")
     assert await _work(account, making) == "ready"
     now = (await client.get(f"{base}/message", headers=account.headers)).json()["message"]
-    assert len(parts) == 2 and now["words"] == f"{WORDS} Thank you."
+    assert (
+        len(parts) == 2 and abs(parts[0] - parts[1]) < 100 and now["words"] == f"{WORDS} Thank you."
+    )
     assert now["seconds"] == pytest.approx(40.6)
     assert [key.rsplit("/", 1)[1] for key in store.objects] == ["message.wav"], "the upload is gone"
     [heard] = await _all(
@@ -726,6 +729,29 @@ async def test_a_recording_with_no_words_is_not_used(
         assert await _work(account, making) == "no_words"
     now = (await client.get(f"{base}/message", headers=account.headers)).json()
     assert now["message"] is None and "could not hear any words" in now["making"]["problem"]
+
+
+async def test_a_recording_with_a_part_nobody_could_make_out_is_not_used(
+    client: httpx.AsyncClient, store: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    heard = iter([WORDS, "", WORDS])
+
+    async def hears(*_a: Any) -> str:
+        return next(heard)
+
+    monkeypatch.setattr(campaign_messages, "transcribe", hears)
+    account = await _account()
+    base = f"/v1/campaigns/{await _campaign(account)}"
+    making = (await _upload(client, account, base, _speech(40))).json()["making"]
+    assert await _work(account, making) == "part_unheard"
+    now = (await client.get(f"{base}/message", headers=account.headers)).json()
+    assert now["message"] is None and "part of this recording" in now["making"]["problem"]
+
+    # Silence at the end is not somebody saying what we could not hear.
+    quiet = wav_file(16_000, wav_parts(_speech(5))[1] + bytes(2 * 16_000 * 30))
+    heard = iter([WORDS, ""])
+    making = (await _upload(client, account, base, quiet)).json()["making"]
+    assert await _work(account, making) == "ready"
 
 
 async def test_what_is_refused_at_once(client: httpx.AsyncClient, store: FakeS3) -> None:

@@ -13,7 +13,8 @@ A played call has no transcript, no summary, no outcome, no lead, no follow-up a
   message never changes a call already placed.
 - A new message takes over only once it is ready. One that fails leaves the old one in place.
 - Offers and selling are refused, as in a script (`compliance/promo_checks`): the typed words, or
-  what was heard in the recording. A recording that could not be listened to is not used.
+  what was heard in the recording. A recording that could not be listened to, or
+  with a voice nobody could make out in part of it, is not used.
 - With the account's AI notice switched on, a typed message begins with the agent's own AI sentence
   (hard rule 5). Nothing is recorded, so the recording notice is never said. A message made before
   the switch was turned on must be made again.
