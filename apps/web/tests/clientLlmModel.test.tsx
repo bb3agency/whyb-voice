@@ -719,7 +719,7 @@ describe("a client's screens never name a model", () => {
   for (const section of ["overview", "voice", "model", "calls", "advanced"]) {
     it(`renders none on the agent's ${section} section`, async () => {
       nav.section = section;
-      const { container } = await renderClientPage(
+      await renderClientPage(
         agentPage,
         agentRoutes({
           [ENGINE_CATALOGUE_PATH]: operatorEngineCatalogue(),
@@ -735,12 +735,16 @@ describe("a client's screens never name a model", () => {
         }),
       );
       await screen.findAllByText("Reception");
-      if (section === "voice") await screen.findByText("Anjali");
-      if (section === "voice") await screen.findByRole("heading", { name: "How it sounds" });
+      if (section === "voice") {
+        await screen.findByRole("heading", { name: "How it sounds" });
+        // The voices stand in a drawer, outside the page's own box.
+        fireEvent.click(screen.getByRole("button", { name: /^(Choose|Change) the voice$/ }));
+        await screen.findByText("Anjali");
+      }
       if (section === "model") await openModel();
       if (section === "model") await screen.findByRole("radio", { name: /^Same as my business/ });
-      expect(leaking(container.textContent ?? "")).toEqual([]);
-      expect(container.textContent ?? "").not.toMatch(VENDOR_WORDS);
+      expect(leaking(document.body.textContent ?? "")).toEqual([]);
+      expect(document.body.textContent ?? "").not.toMatch(VENDOR_WORDS);
     });
   }
 
