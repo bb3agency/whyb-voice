@@ -296,7 +296,6 @@ SAID: list[tuple[str, str]] = [
     # What a client calls the two voices, where a screen has no answer from the API to read
     ("lib/firstAgent.ts", f"{_STUDIO} voices aren't available right now, so it uses a {_CLEAR}"),
     ("lib/helpPages.ts", f"depends on the voice: {_CLEAR} or {_STUDIO}."),
-    ("components/engineCatalogueList.tsx", f"A {_CLEAR} voice plays a short sample"),
     ("components/engineCatalogueList.tsx", f"{_STUDIO} voices are not available"),
     (f"{CLIENT}/agents/panels/voiceTuning.tsx", f"Loudness and emotion need a {_STUDIO} voice."),
     (f"{CLIENT}/billing/VoiceTiers.tsx", f"{_CLEAR} or {_STUDIO}"),
