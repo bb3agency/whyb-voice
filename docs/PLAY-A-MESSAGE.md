@@ -1,0 +1,81 @@
+# A campaign can play a message (D-1335)
+
+Founder, 29 Dec 2026. On a campaign the owner picks what the call does: **Agent talks** (as today)
+or **Plays a message**: typed words our voice says, or the owner's own recording. Everything else of
+a campaign is the same: the list, hours, tries, pace, do-not-call, checks before start, test call.
+A played call has no transcript, no summary, no outcome, no lead, no follow-up and no recording.
+
+## Rules
+
+- The choice is the campaign's, changeable in draft, running and paused. Switching hides the goal,
+  files, script and notes; it deletes nothing, and switching back shows them as they were.
+- Each call keeps which message it played and how long that message was, so a switch or a new
+  message never changes a call already placed.
+- A new message takes over only once it is ready. One that fails leaves the old one in place.
+- Offers and selling are refused, as in a script (`compliance/promo_checks`): the typed words, or
+  what was heard in the recording. A recording that could not be listened to is not used.
+- With the account's AI notice switched on, a typed message begins with the agent's own AI sentence
+  (hard rule 5). Nothing is recorded, so the recording notice is never said. A message made before
+  the switch was turned on must be made again.
+- Our own call loop on Plivo only. On another engine or carrier the campaign does not start and says
+  so.
+- Price, seconds in a step, longest message and most characters are console settings.
+
+## The path of one call
+
+1. `workers/campaign_dispatch` claims a person and passes every gate, unchanged. It reads the
+   campaign's message for that dial (`campaigns/played_message.to_play`) and hands it to
+   `agents/service.dispatch_call(plays=...)`, the one outbound door.
+2. `engine/pipecat._dial` writes the call with the message in its sealed facts, puts the sound's
+   address in Redis under the call's handle, and dials with `/plivo/play` as the answer address.
+   Our loop is not asked: nothing of it is used.
+3. `voice-runtime` answers `/plivo/play` with `<Play>`, and nothing after it, so the phone company
+   ends the call when the sound ends.
+4. The hang-up callback settles it (`workers/voice_calls._close_unopened`): completed, with the
+   phone company's seconds. A call that ended by itself long before the message could have been heard
+   is ours: failed, not charged, alarmed.
+5. The pipeline files the call row as for any call, then `workers/played_calls` alone runs: our cost,
+   the client's charge, the person on the campaign's list.
+
+## Money
+
+A call is charged per started step (`played_message_step_seconds`) at `played_message_step_inr`,
+both fixed on the call when it is dialled, and never for more steps than the message itself needs.
+Prepaid accounts are debited; an invoiced account gets one statement line. Free on a trial.
+
+## HTTP
+
+All under `/v1/campaigns/{campaign_id}`; the client realm; writes need `leads:dispatch`.
+
+`GET /message` →
+```
+{ plays_message: bool,
+  message: Message | null,          // what calls play now
+  making: Message | null,           // the newest one while it is being made, or if it failed
+  can_change: bool,                 // false once stopped, completed or archived
+  max_chars: int, max_seconds: int, max_upload_bytes: int,
+  step_seconds: int, step_inr: "0.75",
+  begins_with: string | null }      // the AI sentence a typed message starts with
+Message = { id, source: "typed"|"recording", text: string|null, voice_id: uuid|null,
+  voice_name: string|null, file_name: string|null, status: "making"|"ready"|"failed",
+  problem: string|null, seconds: number|null, bars: number[] , audio_url: string|null,
+  created_at }
+```
+`bars`: 0..100 loudness, for drawing the waveform. `audio_url` is short-lived.
+`PUT /plays` `{plays_message: bool}` → the same view.
+`POST /message` `{text, voice_id}` → 202, the same view with `making`.
+`POST /message/recording` multipart `file` → 202, the same view. The browser turns whatever the
+owner picked into a 16-bit one-channel WAV at 16000 samples a second before sending it
+(`decodeAudioData` + `OfflineAudioContext`), with the original name in the form field `file_name`.
+
+Problems a client can meet (problem+json `code`): `message_too_long`, `message_empty`,
+`message_not_sound`, `message_voice_not_offered`, `campaign_message_closed`.
+Start's blockers: `message_missing`, `message_making`, `message_promotional`,
+`message_needs_notice`, `message_cannot_play`.
+
+Live topic: `campaign` (as every change of a campaign), sent when a message becomes ready or fails.
+
+`GET /{campaign_id}` (progress) gains `plays_message: bool`.
+`GET /results` gains `played: null | {answered, heard_all, hung_up_early, average_s, spent_inr}`.
+`GET /estimate` in this mode: one figure, `cost_low_inr = cost_high_inr`, the most it can come to.
+Calls list rows and a call's detail gain `played: null | {seconds, heard_all, audio_url (detail)}`.
