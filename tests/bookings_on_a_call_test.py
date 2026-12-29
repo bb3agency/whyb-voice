@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 import uuid
 from datetime import datetime
+from typing import Any
 
 import httpx
 from apps.api.actions import execution
@@ -144,7 +145,7 @@ async def test_two_people_are_not_given_the_same_new_time(google: Calendar) -> N
     other = "+919876543211"
     await book(tenant_id, soon())
     await book(tenant_id, soon(clock="17:30"), phone=other, name="Lakshmi")
-    wants = {"answer": "new_time", "day": f"{soon(3):%Y-%m-%d}", "time": "11:00 am"}
+    wants: dict[str, Any] = {"answer": "new_time", "day": f"{soon(3):%Y-%m-%d}", "time": "11:00 am"}
     first = await _says(tenant_id, agent_id, **wants, confirmed="yes")
     assert first.status == "moved"
     second = await _says(tenant_id, agent_id, other, **wants, confirmed="yes")
@@ -165,7 +166,7 @@ async def test_a_new_time_is_not_given_when_the_business_is_shut(google: Calenda
             ),
             {"t": tenant_id, "d": open_day},
         )
-    late = {"answer": "new_time", "day": f"{soon(3):%Y-%m-%d}", "time": "10:00 pm"}
+    late: dict[str, Any] = {"answer": "new_time", "day": f"{soon(3):%Y-%m-%d}", "time": "10:00 pm"}
     assert (await _says(tenant_id, agent_id, **late, confirmed="yes")).status == "taken"
     assert (await held(tenant_id, row.id)).starts_at == soon()
     inside = {**late, "time": "11:00 am"}

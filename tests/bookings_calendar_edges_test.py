@@ -9,6 +9,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.actions import credentials as creds
+from apps.api.actions import execution
 from apps.api.appointments import calendar_sync, routes, service
 from apps.api.appointments import settings as own
 from apps.api.db.session import tenant_session
@@ -197,7 +198,7 @@ async def test_google_not_reached_at_all_is_tried_again(
     async def down(*_: Any, **__: Any) -> httpx.Response:
         raise httpx.ConnectTimeout("no answer")
 
-    monkeypatch.setattr(calendar_sync.execution, "send_prepared", down)
+    monkeypatch.setattr(execution, "send_prepared", down)
     with pytest.raises(Retry):
         await push_appointment(
             {"job_try": 1}, {"tenant_id": str(tenant_id), "appointment_id": str(row.id)}
