@@ -308,7 +308,8 @@ function CalendarLine({ draft: { now, set, locked }, words }: { draft: Draft; wo
               value={credential && calendar ? keyOf({ credential_id: credential, calendar_id: calendar }) : ""}
               disabled={locked}
               options={[
-                { value: "", label: say("None") },
+                // One the agents book in is in use without being chosen here, and cannot be put to none.
+                ...(credential === null || now.own.includes("credential_id") ? [{ value: "", label: say("None") }] : []),
                 ...now.calendars.map((each) => ({ value: keyOf(each), label: each.label })),
               ]}
               onChange={(value) => {

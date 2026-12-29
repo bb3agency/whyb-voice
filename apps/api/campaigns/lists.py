@@ -731,6 +731,12 @@ async def add_people(
     Those already on the campaign are sent too, for the one thing a second list still says about
     them: `add_contacts` gives them the name it has."""
     await _columns_of(session, campaign_id=campaign_id, list_id=list_id, lock=True)
+    # Held before they are read, so somebody being erased is either gone from them already or is
+    # erased from the campaign after this (`retention.execute_deletion_request`).
+    await session.execute(
+        text("SELECT 1 FROM contact_list_rows WHERE list_id = :lid ORDER BY id FOR UPDATE"),
+        {"lid": list_id},
+    )
     rows = (
         await session.execute(
             text(

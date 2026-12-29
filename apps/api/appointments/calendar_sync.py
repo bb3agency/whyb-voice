@@ -26,14 +26,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.actions import calendar as gcal
 from apps.api.actions import execution
 from apps.api.actions.credentials import CredentialUnusableError, resolve_credential
-from apps.api.appointments import events, service
+from apps.api.actions.schema import PreparedRequest
+from apps.api.appointments import events, rules, service
 from apps.api.appointments import settings as own
 from apps.api.appointments.settings import CalendarRef
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, is_public_callback_base
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.integrations.egress_guard import egress_client
+from apps.api.integrations.egress_guard import EgressRefusedError, egress_client
 from apps.workers.google_sheets import asked_too_often
 
 log = get_logger(__name__)
@@ -74,9 +75,25 @@ async def _token(
         token = await execution.access_token_for(
             cred, credential_id=credential_id, client=client, raise_unavailable=True
         )
-    except execution.TokenRefreshUnavailableError as exc:
+    except (execution.TokenRefreshUnavailableError, *_NOT_REACHED) as exc:
         raise CalendarUnavailableError from exc
     return token or _Gone("reconnect")
+
+
+#: What a request that never got an answer raises.
+_NOT_REACHED: Final = (httpx.HTTPError, TimeoutError, EgressRefusedError)
+
+
+async def _ask(
+    request: PreparedRequest,
+    *,
+    client: httpx.AsyncClient,
+    max_bytes: int = execution.MAX_RESPONSE_BYTES,
+) -> httpx.Response:
+    try:
+        return await execution.send_prepared(request, client=client, max_bytes=max_bytes)
+    except _NOT_REACHED as exc:
+        raise CalendarUnavailableError from exc
 
 
 def _problem_of(response: httpx.Response) -> str:
@@ -181,7 +198,7 @@ async def _write(
         if row.event_id is None:
             await _in_step(session, row, event_id=None, etag=None)
             return "never_there"
-        response = await execution.send_prepared(
+        response = await _ask(
             gcal.build_delete_event(event_id=row.event_id, **where), client=client
         )
         if response.status_code not in (200, 204, 404, 410):
@@ -189,29 +206,55 @@ async def _write(
             return "refused"
         await _in_step(session, row, event_id=row.event_id, etag=row.event_etag)
         return "deleted"
-    body = events.body_for(row, title=title)
     if row.event_id is not None:
-        response = await execution.send_prepared(
-            gcal.build_patch_event(
-                event_id=row.event_id, event=body, etag=row.event_etag or None, **where
-            ),
-            client=client,
-        )
-        if response.status_code == 412:
-            return await _settle_both(session, row, token, client, tenant_id=tenant_id, body=body)
-        if response.status_code not in (404, 410):
-            return await _written(session, row, response, row.event_id)
+        response = await _ask(gcal.build_get_event(event_id=row.event_id, **where), client=client)
+        there = _body(response)
+        theirs = events.read(there) if response.status_code == 200 else None
+        if theirs is None and response.status_code not in (404, 410):
+            await _problem(session, row.id, _problem_of(response))
+            return "refused"
+        # An erased person is taken out of the event whatever was changed there since, and out of
+        # the notes on it, which may name them.
+        erased = _was_erased(row)
+        if theirs is not None and not erased and _changed_there_since(row, theirs):
+            await _apply(session, row, theirs, tenant_id=tenant_id)
+            return "theirs"
+        if theirs is not None and not theirs.cancelled:
+            response = await _ask(
+                gcal.build_patch_event(
+                    event_id=row.event_id,
+                    event=events.body_for(row, title=title, there=None if erased else there),
+                    etag=theirs.etag or None,
+                    **where,
+                ),
+                client=client,
+            )
+            if response.status_code == 412:
+                # Changed there in the moment between the two requests: read again.
+                raise CalendarUnavailableError
+            if response.status_code not in (404, 410):
+                return await _written(session, row, response, row.event_id)
         # Deleted in the calendar, and changed here since: ours is the later word.
+    body = events.body_for(row, title=title)
     event_id = events.id_for(row, again=row.event_id is not None)
-    response = await execution.send_prepared(
+    response = await _ask(
         gcal.build_insert_event(event={**body, "id": event_id}, **where), client=client
     )
     if response.status_code == 409:
         # Made by an earlier try whose answer was lost.
-        response = await execution.send_prepared(
+        response = await _ask(
             gcal.build_patch_event(event_id=event_id, event=body, etag=None, **where), client=client
         )
     return await _written(session, row, response, event_id)
+
+
+def _changed_there_since(row: service.Row, theirs: events.Event) -> bool:
+    """Changed on both sides since they were last the same, and there later."""
+    return (
+        row.event_etag is not None
+        and theirs.etag != row.event_etag
+        and theirs.updated > row.updated_at
+    )
 
 
 async def _written(
@@ -223,34 +266,6 @@ async def _written(
     event = events.read(_body(response))
     await _in_step(session, row, event_id=event_id, etag=event.etag if event else None)
     return "written"
-
-
-async def _settle_both(
-    session: AsyncSession,
-    row: service.Row,
-    token: str,
-    client: httpx.AsyncClient,
-    *,
-    tenant_id: UUID,
-    body: dict[str, object],
-) -> str:
-    """Changed on both sides since they were last the same: the later change stands."""
-    assert row.calendar_id is not None and row.event_id is not None
-    where = {"calendar_id": row.calendar_id, "access_token": token}
-    theirs = events.read(
-        _body(
-            await execution.send_prepared(
-                gcal.build_get_event(event_id=row.event_id, **where), client=client
-            )
-        )
-    )
-    if theirs is not None and theirs.updated > row.updated_at:
-        await _apply(session, row, theirs, tenant_id=tenant_id)
-        return "theirs"
-    response = await execution.send_prepared(
-        gcal.build_patch_event(event_id=row.event_id, event=body, etag=None, **where), client=client
-    )
-    return await _written(session, row, response, row.event_id)
 
 
 def _body(response: httpx.Response) -> Any:
@@ -318,6 +333,7 @@ async def pull(tenant_id: UUID, channel_row_id: UUID) -> Pulled:
         # The start of today, so a booking moved or called off this morning is still seen.
         first, _ = service.day_bounds(service.today())
         last = now + timedelta(days=get_settings().appointment_calendar_days)
+        etags = await _etags(session, calendar)
         listed = await _listed(
             calendar,
             token,
@@ -337,11 +353,30 @@ async def pull(tenant_id: UUID, channel_row_id: UUID) -> Pulled:
                 if events.is_booking(event) and resolved.take_new_events and resolved.shown:
                     added += await _add(session, calendar, event, tenant_id, resolved, now)
                 continue
-            changed += await _meet(session, row, event, tenant_id=tenant_id)
+            if etags.get(event.id, row.event_etag) == row.event_etag:
+                changed += await _meet(session, row, event, tenant_id=tenant_id)
         changed += await _missing(
             session, calendar, token, client, seen, first=first, last=last, tenant_id=tenant_id
         )
         return await _pulled(session, channel_row_id, Pulled(changed, added), now)
+
+
+async def _etags(session: AsyncSession, calendar: CalendarRef) -> dict[str, str | None]:
+    """The version of each event we hold before Google is asked. One we wrote while its list was
+    on the way is not judged by that list, which still says the old time: our own write brings a
+    notice, and the next read sees both."""
+    rows = await session.execute(
+        text(
+            "SELECT event_id, event_etag FROM appointments WHERE calendar_id = :cal "
+            "AND credential_id = :cred AND event_id IS NOT NULL AND starts_at >= :from"
+        ),
+        {
+            "cal": calendar.calendar_id,
+            "cred": calendar.credential_id,
+            "from": service.day_bounds(service.today())[0],
+        },
+    )
+    return {str(row[0]): row[1] for row in rows}
 
 
 async def _pulled(session: AsyncSession, row_id: UUID, out: Pulled, now: datetime) -> Pulled:
@@ -367,7 +402,7 @@ async def _listed(
     out: list[events.Event] = []
     page: str | None = None
     for _ in range(_MAX_PAGES):
-        response = await execution.send_prepared(
+        response = await _ask(
             gcal.build_list_events(
                 calendar_id=calendar.calendar_id,
                 time_min=first.isoformat(),
@@ -451,10 +486,17 @@ async def _meet(
     return await _apply(session, row, event, tenant_id=tenant_id)
 
 
+def _was_erased(row: service.Row) -> bool:
+    """Emptied because its person asked to be erased (`retention._erase_appointments`), which
+    leaves it over. Their name and number may still stand in the client's own event, and a change
+    to it must not book and ring them again."""
+    return row.state in rules.OVER and row.name is None and row.phone_e164 is None
+
+
 async def _apply(
     session: AsyncSession, row: service.Row, event: events.Event, *, tenant_id: UUID
 ) -> int:
-    if row.state == "arrived":
+    if row.state == "arrived" or _was_erased(row):
         return 0
     if event.cancelled:
         if row.state == "cancelled":
@@ -511,7 +553,7 @@ async def _missing(
     rows = (
         await session.execute(
             text(
-                "SELECT id, event_id FROM appointments WHERE calendar_id = :cal "
+                "SELECT id, event_id, event_etag FROM appointments WHERE calendar_id = :cal "
                 "AND credential_id = :cred AND event_id IS NOT NULL AND starts_at >= :first "
                 "AND starts_at < :last AND state NOT IN ('arrived', 'cancelled') "
                 "AND event_synced_version = version ORDER BY starts_at, id"
@@ -525,16 +567,18 @@ async def _missing(
         )
     ).all()
     changed = 0
-    for row_id, event_id in rows:
+    for row_id, event_id, event_etag in rows:
         if event_id in seen:
             continue
-        response = await execution.send_prepared(
+        response = await _ask(
             gcal.build_get_event(
                 calendar_id=calendar.calendar_id, event_id=event_id, access_token=token
             ),
             client=client,
         )
         row = await service.get(session, UUID(str(row_id)), lock=True)
+        if row.event_etag != event_etag:
+            continue
         if response.status_code in (404, 410):
             etag = row.event_etag or "gone"
             await service.cancel(session, row, tenant_id=tenant_id, by=service.CALENDAR, etag=etag)
@@ -617,7 +661,7 @@ async def keep_channel(tenant_id: UUID, channel_row_id: UUID) -> str:
         if isinstance(token, _Gone):
             return token.problem
         channel, secret = uuid4(), secrets.token_urlsafe(32)
-        response = await execution.send_prepared(
+        response = await _ask(
             gcal.build_watch(
                 calendar_id=str(row[1]),
                 channel_id=str(channel),
@@ -648,7 +692,7 @@ async def keep_channel(tenant_id: UUID, channel_row_id: UUID) -> str:
             },
         )
         if row[2] is not None and row[3]:
-            await execution.send_prepared(
+            await _ask(
                 gcal.build_stop(
                     channel_id=str(row[2]), resource_id=str(row[3]), access_token=token
                 ),

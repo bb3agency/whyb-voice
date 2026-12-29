@@ -34,4 +34,14 @@ SUBJECT_CALLS_SQL: Final = (
     "= right(:phone, 10))))"
 )
 
-__all__ = ["SUBJECT_CALLS_SQL"]
+#: The same for `contact_list_rows`, a raw list nobody has added yet (D-1313): by the digits in the
+#: cells as well as the number we read, because a row whose phone is still to be put right holds it
+#: only as the file wrote it, beside a second number or in another column.
+LIST_ROW_OF_PERSON_SQL: Final = (
+    "(phone_e164 = :phone OR :phone = ANY(may_be) "
+    "OR position(right(:phone, 10) IN regexp_replace(cells::text, '[^0-9]', '', 'g')) > 0 "
+    "OR position(right(:phone, 10) IN "
+    "regexp_replace(coalesce(fixes::text, ''), '[^0-9]', '', 'g')) > 0)"
+)
+
+__all__ = ["LIST_ROW_OF_PERSON_SQL", "SUBJECT_CALLS_SQL"]

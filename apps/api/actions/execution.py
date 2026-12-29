@@ -1047,16 +1047,27 @@ def inside_the_sittings(
         for day, window in held.items()
     }
     if not any(hours.values()):
-        hours = {
-            day: BookingWindow(
-                opens=f"{sittings[0][0]:%H:%M}",
-                closes=f"{sittings[-1][1]:%H:%M}",
-                shut_from=f"{shut[day][0]:%H:%M}" if day in shut else None,
-                opens_again=f"{shut[day][1]:%H:%M}" if day in shut else None,
-            )
-            for day, sittings in openings.items()
-            if sittings is not None
-        }
+        return within_the_week(config, business)
+    return config.model_copy(
+        update={"hours": hours, "opens": None, "closes": None, "open_days": None}
+    )
+
+
+def within_the_week(config: CalendarConfig, business: Mapping[str, Any] | None) -> CalendarConfig:
+    """`config` taking bookings whenever the business is open; unchanged when its week is not
+    known."""
+    hours = {
+        day: BookingWindow(
+            opens=f"{sittings[0][0]:%H:%M}",
+            closes=f"{sittings[-1][1]:%H:%M}",
+            shut_from=f"{sittings[0][1]:%H:%M}" if len(sittings) == 2 else None,
+            opens_again=f"{sittings[1][0]:%H:%M}" if len(sittings) == 2 else None,
+        )
+        for day in BOOKING_DAYS
+        if (sittings := day_sittings((business or {}).get(day))) is not None
+    }
+    if not hours:
+        return config
     return config.model_copy(
         update={"hours": hours, "opens": None, "closes": None, "open_days": None}
     )
@@ -1281,16 +1292,11 @@ async def _run_calendar(
     token = access[0]
 
     if config.operation == "book":
-        # One booking of a calendar at a time, across every call: two callers asking for the
-        # same slot at once would otherwise both read it free and both be booked into it.
-        async with _lease(
-            f"calendar:{tool.tenant_id}:{config.calendar_id}",
-            ttl_s=CALENDAR_LEASE_S,
-            wait_s=CALENDAR_LEASE_WAIT_S,
-        ) as held:
+        async with calendar_turn(tool.tenant_id, config.calendar_id) as held:
             if held is False:
                 return _refused("calendar_busy")
             return await _book(
+                session,
                 config,
                 tool=tool,
                 values=values,
@@ -1302,6 +1308,7 @@ async def _run_calendar(
                 language=language,
             )
 
+    kept = await _kept_for(session, tool, config, start_at, end_at)
     busy = await read_busy(config, client=client, token=token, start_at=start_at, end_at=end_at)
     if isinstance(busy, ExecutionResult):
         return busy
@@ -1309,7 +1316,7 @@ async def _run_calendar(
         window_start=start_at,
         window_end=end_at,
         minutes=minutes,
-        busy=busy,
+        busy=busy + kept,
         allowed=lambda start, end: within_booking_hours(config, start, end),
     )
     return ExecutionResult(
@@ -1352,6 +1359,69 @@ async def read_busy(
     return busy
 
 
+@asynccontextmanager
+async def calendar_turn(
+    tenant_id: UUID, calendar_id: str, *, wait_s: float | None = None
+) -> AsyncIterator[bool | None]:
+    """One booking of a calendar at a time, across every call: two callers asking for the same
+    slot at once would otherwise both read it free and both be given it. False when another held
+    it all through the wait."""
+    async with _lease(
+        f"calendar:{tenant_id}:{calendar_id}",
+        ttl_s=CALENDAR_LEASE_S,
+        wait_s=CALENDAR_LEASE_WAIT_S if wait_s is None else wait_s,
+    ) as held:
+        yield held
+
+
+async def kept_here(
+    session: AsyncSession,
+    *,
+    credential_id: UUID,
+    calendar_id: str,
+    start_at: datetime,
+    end_at: datetime,
+    but: UUID | None = None,
+) -> list[tuple[datetime, datetime]]:
+    """The bookings of this calendar that Google does not hold as they stand here: added or moved
+    a moment ago, or refused by it. Read BEFORE the calendar is asked, so one sent in between is
+    in one of the two. `but`: the booking being moved."""
+    rows = await session.execute(
+        text(
+            "SELECT starts_at, ends_at FROM appointments WHERE credential_id = :cred "
+            "AND calendar_id = :cal AND event_synced_version IS DISTINCT FROM version "
+            "AND state NOT IN ('arrived', 'cancelled') AND starts_at < :end AND ends_at > :start "
+            "AND id IS DISTINCT FROM CAST(:but AS uuid) ORDER BY starts_at LIMIT 500"
+        ),
+        {
+            "cred": credential_id,
+            "cal": calendar_id,
+            "start": start_at,
+            "end": end_at,
+            "but": but,
+        },
+    )
+    return [(row[0], row[1]) for row in rows]
+
+
+async def _kept_for(
+    session: AsyncSession,
+    tool: LoadedTool,
+    config: CalendarConfig,
+    start_at: datetime,
+    end_at: datetime,
+) -> list[tuple[datetime, datetime]]:
+    if tool.credential_id is None:
+        return []
+    return await kept_here(
+        session,
+        credential_id=tool.credential_id,
+        calendar_id=config.calendar_id,
+        start_at=start_at,
+        end_at=end_at,
+    )
+
+
 async def _booked_already(
     config: CalendarConfig, *, event_id: str, client: httpx.AsyncClient, token: str
 ) -> bool:
@@ -1365,6 +1435,7 @@ async def _booked_already(
 
 
 async def _book(
+    session: AsyncSession,
     config: CalendarConfig,
     *,
     tool: LoadedTool,
@@ -1394,10 +1465,11 @@ async def _book(
         },
         status="booked",
     )
+    kept = await _kept_for(session, tool, config, start_at, end_at)
     busy = await read_busy(config, client=client, token=token, start_at=start_at, end_at=end_at)
     if isinstance(busy, ExecutionResult):
         return busy
-    if any(start_at < end and end_at > start for start, end in busy):
+    if any(start_at < end and end_at > start for start, end in busy + kept):
         # The slot may be busy with this very booking, made by an earlier ask on this call.
         if event_id and await _booked_already(
             config, event_id=event_id, client=client, token=token
@@ -1411,7 +1483,7 @@ async def _book(
         if config.summary_param and values.get(config.summary_param)
         else "Booking"
     )
-    description = "Booked on a phone call by your WHYB Voice agent."
+    description = gcal.BOOKED_ON_A_CALL
     if call.caller_e164:
         description += f" Caller: {call.caller_e164}"
     response = await _send(

@@ -73,7 +73,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import ascii_digits
 
 from apps.api.compliance.caller_ref import caller_refs
-from apps.api.compliance.subject_calls import SUBJECT_CALLS_SQL
+from apps.api.compliance.subject_calls import LIST_ROW_OF_PERSON_SQL, SUBJECT_CALLS_SQL
 from apps.api.core.logging import get_logger
 from apps.api.crm.schemas import insights_out
 
@@ -498,7 +498,7 @@ async def build_subject_export(
                 "(r.details IS NOT NULL AND r.details <> '{}'::jsonb), r.created_at "
                 "FROM contact_list_rows r JOIN contact_lists l ON l.id = r.list_id "
                 "JOIN campaigns ca ON ca.id = l.campaign_id "
-                "WHERE r.phone_e164 = :phone OR :phone = ANY(r.may_be) "
+                f"WHERE r.id IN (SELECT id FROM contact_list_rows WHERE {LIST_ROW_OF_PERSON_SQL}) "
                 "ORDER BY 7 ASC, 1 ASC"
             ),
             {"phone": phone_e164},

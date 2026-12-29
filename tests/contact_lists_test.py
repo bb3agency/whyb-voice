@@ -3,6 +3,7 @@ routes and its job, against a second account too. Every number is made up."""
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import uuid
@@ -733,6 +734,27 @@ async def test_erasing_a_person_reaches_a_row_nobody_has_put_right(api: AsyncCli
     assert [p["name"] for p in page["items"]] == ["Padma"]
 
 
+async def test_a_persons_copy_of_their_data_names_the_row_an_erasure_would_take(
+    api: AsyncClient,
+) -> None:
+    """Their number may stand only in the words of the row, beside the one that was read."""
+    from apps.api.compliance.export import build_subject_export
+
+    account = await _account()
+    campaign = await _campaign(account)
+    await api.post(
+        f"/v1/campaigns/{campaign}/lists/paste",
+        headers=account.headers,
+        json={"text": "Name\tPhone\tWho sent them\nPadma\t9900000003\tSuresh 99000 00001"},
+    )
+    for phone, rows in (("+919900000001", 1), ("+919900000003", 1), ("+919900000009", 0)):
+        async with tenant_session(account.tenant_id) as session:
+            document = await build_subject_export(
+                session, tenant_id=account.tenant_id, phone_e164=phone
+            )
+        assert len(document["campaign_contacts"]) == rows, phone
+
+
 async def test_a_promotional_campaign_that_has_started_takes_no_list(api: AsyncClient) -> None:
     account = await _account()
     campaign = await _campaign(account, status="running")
@@ -794,3 +816,72 @@ async def test_a_row_nobody_added_goes_with_its_age(api: AsyncClient) -> None:
         assert (await session.scalars(text("SELECT name FROM contact_list_rows"))).all() == [
             "Padma"
         ]
+
+
+async def test_somebody_erased_while_their_list_is_added_is_not_called(api: AsyncClient) -> None:
+    """FAILS IF: an erasure that began before the list was added misses the person's new row on
+    the campaign, which would be rung after the certificate."""
+    from apps.api.compliance.deletion import request_erasure
+    from apps.workers.retention import execute_deletion_request
+
+    account = await _account()
+    campaign = await _campaign(account)
+    listed = (
+        await api.post(
+            f"/v1/campaigns/{campaign}/lists/paste",
+            headers=account.headers,
+            json={"text": "Suresh 9900000001\nPadma 9900000003"},
+        )
+    ).json()
+    async with tenant_session(account.tenant_id) as session:
+        record = await request_erasure(
+            session, tenant_id=account.tenant_id, phone_e164="+919900000001"
+        )
+    async with tenant_session(account.tenant_id) as session:
+        added = await lists.add_people(
+            session,
+            tenant_id=account.tenant_id,
+            campaign_id=campaign,
+            list_id=uuid.UUID(listed["id"]),
+        )
+        assert added["added"] == 2
+        erasure = asyncio.create_task(
+            execute_deletion_request(
+                {}, {"tenant_id": str(account.tenant_id), "request_id": str(record.id)}
+            )
+        )
+        await asyncio.wait({erasure}, timeout=2)
+        assert not erasure.done(), "it waits for the list being added"
+    await erasure
+    async with tenant_session(account.tenant_id) as session:
+        phones = (
+            await session.scalars(
+                text("SELECT phone_e164 FROM campaign_contacts WHERE campaign_id = :c"),
+                {"c": campaign},
+            )
+        ).all()
+    assert "+919900000001" not in phones
+    assert "+919900000003" in phones
+
+
+async def test_a_list_added_while_somebody_on_it_is_erased_leaves_them_out(
+    api: AsyncClient,
+) -> None:
+    from apps.workers.retention import _erase_contact_list_rows
+
+    account = await _account()
+    campaign = await _campaign(account)
+    listed = (
+        await api.post(
+            f"/v1/campaigns/{campaign}/lists/paste",
+            headers=account.headers,
+            json={"text": "Suresh 9900000001\nPadma 9900000003"},
+        )
+    ).json()
+    async with tenant_session(account.tenant_id) as session:
+        assert await _erase_contact_list_rows(session, phone="+919900000001") == 1
+        adding = asyncio.create_task(
+            api.post(f"/v1/campaigns/{campaign}/lists/{listed['id']}/add", headers=account.headers)
+        )
+        await asyncio.wait({adding}, timeout=2)
+    assert (await adding).json()["added"] == 1

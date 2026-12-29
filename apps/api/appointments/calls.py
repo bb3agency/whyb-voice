@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Final, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -24,6 +24,7 @@ from apps.api.appointments import rules, service
 from apps.api.appointments import settings as own
 from apps.api.appointments.models import CALL_KINDS, CallKind
 from apps.api.callbacks import service as callbacks
+from apps.api.compliance.models import CALLBACK_SUPPRESSED_REASON
 from apps.api.compliance.service import PERSON_LEVEL_REFUSALS
 from apps.api.core.logging import get_logger
 from apps.api.crm.outcomes import unserved_sql
@@ -107,24 +108,21 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         if kind == "late" and not (marks_arrivals or row.call_by_person):
             await _no_call(session, appointment_id, "off")
             continue
+        assert row.next_call_at is not None
+        if kind == "late" and now - row.next_call_at > LATE_CALL_LASTS:
+            await _no_call(session, appointment_id, "answered")
+            continue
+        if not (row.call_by_person or _switched_on(resolved, kind)):
+            await _no_call(session, appointment_id, "off")
+            continue
         if resolved.agent_id is None:
             await _no_call(session, appointment_id, "no_agent")
             continue
-        ref = CallRef(row.id, row.version, kind, row.call_attempt)
-        await callbacks.book(
-            session,
-            callback_id=uuid7(),
-            tenant_id=tenant_id,
-            agent_id=resolved.agent_id,
-            source_call_id=None,
-            source_execution_id=key_of(ref),
-            lead_id=row.lead_id,
-            phone_e164=row.phone_e164,
-            requested_at=now,
-            booked_at=now,
-            note=None,
-            language=None,
-        )
+        if not await _booked(
+            session, row, tenant_id=tenant_id, agent_id=resolved.agent_id, now=now
+        ):
+            row = await service.next_version(session, row)
+            await _booked(session, row, tenant_id=tenant_id, agent_id=resolved.agent_id, now=now)
         await session.execute(
             text(
                 "UPDATE appointments SET next_call_at = NULL, call_booked_at = :now, "
@@ -134,6 +132,34 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         )
         booked += 1
     return booked
+
+
+def _switched_on(resolved: own.Resolved, kind: CallKind) -> bool:
+    figures = resolved.figures
+    return resolved.shown and (figures.reminder_on if kind == "reminder" else figures.late_on)
+
+
+async def _booked(
+    session: AsyncSession, row: service.Row, *, tenant_id: UUID, agent_id: UUID, now: datetime
+) -> bool:
+    """Hand this call to the call-back tick; False when one of the same key has been before."""
+    assert row.call_kind is not None and row.phone_e164 is not None
+    ref = CallRef(row.id, row.version, row.call_kind, row.call_attempt)
+    done = await callbacks.book(
+        session,
+        callback_id=uuid7(),
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        source_call_id=None,
+        source_execution_id=key_of(ref),
+        lead_id=row.lead_id,
+        phone_e164=row.phone_e164,
+        requested_at=now,
+        booked_at=now,
+        note=None,
+        language=None,
+    )
+    return done is not None
 
 
 async def _no_call(session: AsyncSession, appointment_id: UUID, why: rules.NoCall) -> None:
@@ -151,18 +177,24 @@ async def _no_call(session: AsyncSession, appointment_id: UUID, why: rules.NoCal
 
 async def still_wanted(session: AsyncSession, ref: CallRef, *, now: datetime | None = None) -> bool:
     """Asked at the moment of dialling: the booking is as it was when this call was planned, its
-    question is still open, and a reminder still comes before the time."""
+    question is still open, a reminder still comes before the time, and calls of this kind have
+    not been switched off since."""
     moment = now or datetime.now(UTC)
     found = (
         await session.execute(
             text(
-                "SELECT version, state, starts_at, call_booked_at FROM appointments WHERE id = :id"
+                "SELECT version, state, starts_at, call_booked_at, call_by_person "
+                "FROM appointments WHERE id = :id"
             ),
             {"id": ref.appointment_id},
         )
     ).first()
     if found is None or found[0] != ref.version or found[1] in rules.OVER or found[3] is None:
         return False
+    if not found[4]:
+        resolved = await own.resolve(session, tenant_id=await _tenant(session))
+        if not _switched_on(resolved, ref.kind):
+            return False
     if ref.kind == "reminder":
         return bool(found[1] == "booked" and moment < found[2])
     return bool(found[1] != "wants_time" and moment - found[3] <= LATE_CALL_LASTS)
@@ -238,12 +270,14 @@ def brief(row: service.Row, kind: CallKind, *, booking: str, line: str, now: dat
 
 # --- after it ------------------------------------------------------------------------------
 
-Ended = Literal["answered", "missed", "refused", "failed"]
+#: `unplaced`: no phone rang. `unsure`: one may have, so it is not tried again.
+Ended = Literal["answered", "missed", "refused", "unplaced", "unsure"]
 
 _ENDED_SQL: Final = text(
-    "SELECT s.status, s.last_refusal_rule, c.id AS call_id, "
+    "SELECT s.status, s.last_refusal_rule, s.last_refusal_reason, c.id AS call_id, "
+    "c.status AS call_status, "
     f"(c.status = 'completed' AND coalesce(c.outcome_tag, '') <> 'missed' AND NOT "
-    f"{unserved_sql('c')}) AS spoke, c.ended_at IS NOT NULL AS over "
+    f"{unserved_sql('c')}) AS spoke "
     "FROM scheduled_callbacks s LEFT JOIN calls c ON c.id = s.last_call_id "
     "WHERE s.source_execution_id = :key"
 )
@@ -273,19 +307,18 @@ async def settle(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> in
         if found is not None and found.status in callbacks.LIVE_STATUSES:
             continue
         call_id = UUID(str(found.call_id)) if found is not None and found.call_id else None
-        ended: Ended
-        if found is None or found.status in ("failed", "missed"):
-            ended = "failed"
-        elif found.status == "refused":
-            ended = "refused"
-        elif found.status == "cancelled":
-            # Stood down before it was dialled: planned again as the booking stands now.
-            await _read_back(session, row, calls=-1)
-            fresh = await service.get(session, row.id)
-            await service.replan(session, fresh, resolved, now=now)
+        if found is not None and found.status == "cancelled":
+            await _called_off(
+                session,
+                row,
+                ref,
+                person=found.last_refusal_reason == CALLBACK_SUPPRESSED_REASON,
+                resolved=resolved,
+                tenant_id=tenant_id,
+                now=now,
+            )
             continue
-        else:
-            ended = "answered" if found.spoke else "missed"
+        ended = _ended(found)
         await _record(
             session,
             row,
@@ -299,6 +332,38 @@ async def settle(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> in
         )
         done += 1
     return done
+
+
+def _ended(found: Any) -> Ended:
+    if found is None or found.status == "missed":
+        return "unplaced"
+    if found.status == "refused":
+        return "refused"
+    if found.status == "failed" and found.call_status not in ("completed", "no_answer"):
+        return "unplaced" if found.call_status in (None, "failed") else "unsure"
+    return "answered" if found.spoke else "missed"
+
+
+async def _called_off(
+    session: AsyncSession,
+    row: service.Row,
+    ref: CallRef,
+    *,
+    person: bool,
+    resolved: own.Resolved,
+    tenant_id: UUID,
+    now: datetime,
+) -> None:
+    """Stopped before it was dialled. By what changed here: planned again as the booking stands
+    now. By a do-not-call entry: that person is not planned again."""
+    await _read_back(session, row, calls=-1)
+    if person:
+        await service.note(
+            session, row.id, f"{ref.kind}_refused", service.SYSTEM, tenant_id=tenant_id
+        )
+        await _no_call(session, row.id, "refused")
+        return
+    await service.replan(session, await service.get(session, row.id), resolved, now=now)
 
 
 async def _read_back(session: AsyncSession, row: service.Row, *, calls: int = 0) -> None:
@@ -324,17 +389,19 @@ async def _record(
     now: datetime,
 ) -> None:
     by = service.Actor("agent", call_id=call_id)
-    await _read_back(session, row)
+    rang = ended not in ("unplaced", "refused")
+    await _read_back(session, row, calls=0 if rang else -1)
     if ended == "answered":
         await session.execute(
             text("UPDATE appointments SET asked_at = :now WHERE id = :id"),
             {"id": row.id, "now": now},
         )
-    if ended in ("missed", "failed"):
+    if ended in ("missed", "unplaced"):
         planned = rules.Planned(ref.kind, row.call_booked_at or now, ref.attempt)
         again = rules.next_try(planned, starts_at=row.starts_at, figures=resolved.figures, now=now)
         if again is not None and row.state == "booked":
-            await service.note(session, row.id, f"{ref.kind}_tried", by, tenant_id=tenant_id)
+            if rang:
+                await service.note(session, row.id, f"{ref.kind}_tried", by, tenant_id=tenant_id)
             await session.execute(
                 text(
                     "UPDATE appointments SET call_kind = :kind, call_attempt = :attempt, "
@@ -348,17 +415,16 @@ async def _record(
                 },
             )
             return
-    kind = {"answered": "answered", "refused": "refused"}.get(ended, "missed")
+    kind = "answered" if ended == "answered" else "missed" if rang else "refused"
     await service.note(session, row.id, f"{ref.kind}_{kind}", by, tenant_id=tenant_id)
-    if ref.kind == "reminder" and ended in ("missed", "failed") and row.state == "booked":
+    if ref.kind == "reminder" and kind == "missed" and row.state == "booked":
         await session.execute(
             text("UPDATE appointments SET state = 'no_answer', updated_at = now() WHERE id = :id"),
             {"id": row.id},
         )
     fresh = await service.get(session, row.id)
     await service.replan(session, fresh, resolved, now=now)
-    if ended == "refused":
-        # A person who may not be called is not planned again; an account that cannot call is.
+    if kind == "refused":
         why: rules.NoCall = "refused" if rule in PERSON_LEVEL_REFUSALS else "account"
         await _no_call(session, row.id, why)
     log.info(

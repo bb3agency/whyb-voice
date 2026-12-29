@@ -43,7 +43,9 @@ from apps.api.actions import agent_tools, setups
 from apps.api.actions.credentials import create_credential
 from apps.api.admin import service as admin_service
 from apps.api.agents.company_training import TRAINING_DRAFT_JOB
+from apps.api.agents.trial_calls import own_number_ref
 from apps.api.compliance import tenant_erasure
+from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import account_stopped_blocker
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
@@ -1365,3 +1367,55 @@ async def test_files_no_upload_row_names_go_with_the_account(
     assert "tenant erased" in await _run_worker(tenant_id, filed.json()["request_id"])
 
     assert deleted == [f"{folder}x/file"]
+
+
+async def test_a_deleted_campaigns_message_goes_with_the_account(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A campaign deleted takes its message rows with it and leaves their sound, which may be the
+    owner's own voice."""
+    tenant_id, _agent_id, _slug = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await write_audit(
+            session,
+            action="campaign.message_made",
+            actor=None,
+            tenant_id=tenant_id,
+            object_type="campaign",
+            object_id=str(uuid.uuid4()),
+        )
+    folder = storage.campaign_message_tenant_prefix(tenant_id=tenant_id)
+    deleted: list[str] = []
+
+    async def _under(prefix: str) -> list[str]:
+        return [f"{prefix}x/message.wav"] if prefix == folder else []
+
+    async def _delete(keys: Sequence[str]) -> int:
+        deleted.extend(keys)
+        return len(keys)
+
+    monkeypatch.setattr(storage, "keys_under", _under)
+    monkeypatch.setattr(storage, "delete_objects", _delete)
+    await _churn(tenant_id)
+    filed = await _post(await _admin(), tenant_id, confirm=_confirm(tenant_id))
+    assert "tenant erased" in await _run_worker(tenant_id, filed.json()["request_id"])
+
+    assert deleted == [f"{folder}x/message.wav"]
+
+
+async def test_the_phones_an_account_proved_go_with_it() -> None:
+    tenant_id, _agent_id, _slug = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO phone_proofs (id, tenant_id, phone_ref, proved_at) "
+                "VALUES (:id, :tid, :ref, now())"
+            ),
+            {"id": uuid.uuid4(), "tid": tenant_id, "ref": own_number_ref(tenant_id, _phone())},
+        )
+    await _churn(tenant_id)
+    filed = await _post(await _admin(), tenant_id, confirm=_confirm(tenant_id))
+    assert "tenant erased" in await _run_worker(tenant_id, filed.json()["request_id"])
+
+    async with tenant_session(tenant_id) as session:
+        assert await session.scalar(text("SELECT count(*) FROM phone_proofs")) == 0

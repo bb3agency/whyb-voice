@@ -7,8 +7,11 @@ scan or voice note before the route that promises to take it was reached.
 from __future__ import annotations
 
 import uuid
+from types import SimpleNamespace
 
 import pytest
+from apps.api.appointments.routes import LIST_MAX_BYTES as BOOKING_LIST_MAX_BYTES
+from apps.api.campaigns import played_message
 from apps.api.campaigns.list_routes import LIST_MAX_BYTES
 from apps.api.campaigns.workspace_routes import CONTACT_SHEET_MAX_BYTES
 from apps.api.compliance.kyc_documents import KYC_MAX_DOCUMENT_BYTES
@@ -20,6 +23,7 @@ from apps.api.main import app
 from apps.api.teach.teaching import MAX_VOICE_BYTES
 from httpx import ASGITransport, AsyncClient
 from tests.api_security_test import _make_tenant
+from whyb_shared.config import Settings
 
 pytestmark = [pytest.mark.rls]
 
@@ -30,6 +34,7 @@ BOUNDED_UPLOADS = [
     ("/v1/kb/teach/upload", MAX_VOICE_BYTES),
     ("/v1/first-run/recordings", MAX_VOICE_BYTES),
     ("/v1/campaigns/contacts/from-excel", CONTACT_SHEET_MAX_BYTES),
+    ("/v1/appointments/list/read", BOOKING_LIST_MAX_BYTES),
 ]
 
 
@@ -64,6 +69,24 @@ def test_a_raw_list_of_people_may_be_as_large_as_its_route_takes() -> None:
     path = "/v1/campaigns/01a1e3c3-7ca6-7030/lists/files"
     wall = body_limit_for("POST", path)
     assert LIST_MAX_BYTES <= wall <= LIST_MAX_BYTES + 128 * 1024
+    assert profile_for(path, "POST").name == "upload"
+
+
+def test_a_campaigns_recording_may_be_as_long_as_the_console_can_allow(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The most a message may last is a setting, so the wall stands at the most it can be set to."""
+    (most,) = [
+        rule.le
+        for rule in Settings.model_fields["played_message_max_seconds"].metadata
+        if hasattr(rule, "le")
+    ]
+    monkeypatch.setattr(
+        played_message, "get_settings", lambda: SimpleNamespace(played_message_max_seconds=most)
+    )
+    path = "/v1/campaigns/01a1e3c3-7ca6-7030/message/recording"
+    assert played_message.most_upload_bytes() <= body_limit_for("POST", path)
+    assert body_limit_for("POST", path) <= played_message.most_upload_bytes() + 256 * 1024
     assert profile_for(path, "POST").name == "upload"
 
 

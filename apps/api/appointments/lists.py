@@ -45,6 +45,10 @@ _ISO_DAY: Final = re.compile(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
 _NAMED_DAY: Final = re.compile(
     r"(?<!\d)(\d{1,2})(?:st|nd|rd|th)?[\s\-]+([a-z]{3,9})\.?(?:[\s,\-]+(\d{4}))?", re.I
 )
+_MONTH_FIRST: Final = re.compile(
+    r"(?<![a-z])([a-z]{3,9})\.?[\s\-]+(\d{1,2})(?:st|nd|rd|th)?(?![\d:])(?:[\s,\-]+(\d{4})(?!\d))?",
+    re.I,
+)
 _MONTHS: Final = (
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 )  # fmt: skip
@@ -86,9 +90,20 @@ def day_in(text: str, *, today: date) -> date | None:
     if (named := _NAMED_DAY.search(said)) is not None and named[2][:3] in _MONTHS:
         month = _MONTHS.index(named[2][:3]) + 1
         return _coming(int(named[1]), month, named[3], today)
+    for first in _MONTH_FIRST.finditer(said):
+        if first[1][:3] in _MONTHS:
+            return _coming(int(first[2]), _MONTHS.index(first[1][:3]) + 1, first[3], today)
     if (numeric := _NUMERIC_DAY.search(said)) is not None:
         return _coming(int(numeric[1]), int(numeric[2]), numeric[3], today)
     return None
+
+
+def _names_another(cell: str, day: date) -> bool:
+    """Whether a day's own cell says something we could not read, and not merely the weekday of
+    the day the list is for. Taken as that day, the person would be rung on the wrong one."""
+    left = _CLOCK_IN.sub(" ", cell).lower()
+    words = re.findall(r"[^\W_]+", left)
+    return bool(words) and not all(f"{day:%A}".lower().startswith(word) for word in words)
 
 
 def _day(year: int, month: int, day: int) -> date | None:
@@ -176,7 +191,9 @@ def read(
         # A row's own words beside its number, for a list with no column of its own for them.
         rest = " ".join(value for i, value in enumerate(row) if i != phone_cell)
         clock = time_in(cell(row, "time")) or time_in(cell(row, "day")) or time_in(rest)
-        on = day_in(cell(row, "day") or rest, today=today) or day
+        on = day_in(cell(row, "day") or rest, today=today)
+        if on is None and day is not None and not _names_another(cell(row, "day"), day):
+            on = day
         why: LeftOut | None = (
             "no_phone"
             if not phones

@@ -111,6 +111,8 @@ ROUTE_BODY_LIMITS: dict[tuple[str, str], int] = {
     ("POST", "/hooks/v1/meta/whatsapp"): 3 * 1024 * 1024 + _MULTIPART_ROOM,
     # `campaigns/workspace_routes.CONTACT_SHEET_MAX_BYTES`: a contact list as an Excel file.
     ("POST", "/v1/campaigns/contacts/from-excel"): 4 * 1024 * 1024 + _MULTIPART_ROOM,
+    # `appointments/routes.LIST_MAX_BYTES`: a list of bookings as a file.
+    ("POST", "/v1/appointments/list/read"): 4 * 1024 * 1024 + _MULTIPART_ROOM,
 }
 #: The same, for a route whose path carries an id. Anchored patterns over one path segment,
 #: so no other route can match.
@@ -134,6 +136,12 @@ ROUTE_BODY_PATTERN_LIMITS: tuple[tuple[str, re.Pattern[str], int], ...] = (
         "POST",
         re.compile(r"/v1/campaigns/[^/]+/lists/files"),
         20 * 1024 * 1024 + _MULTIPART_ROOM,
+    ),
+    # `campaigns/played_message.most_upload_bytes` at the longest message the console can allow.
+    (
+        "POST",
+        re.compile(r"/v1/campaigns/[^/]+/message/recording"),
+        14 * 1024 * 1024 + _MULTIPART_ROOM,
     ),
     (
         "POST",

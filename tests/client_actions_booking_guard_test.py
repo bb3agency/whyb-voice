@@ -81,6 +81,11 @@ def connected(monkeypatch: pytest.MonkeyPatch) -> uuid.UUID:
         return None
 
     monkeypatch.setattr(execution, "opening_hours", _no_hours)
+
+    async def _none_waiting(session: Any, **_: Any) -> list[Any]:
+        return []
+
+    monkeypatch.setattr(execution, "kept_here", _none_waiting)
     execution.reset_access_cache()
     execution._ACCESS[(str(credential_id), 1)] = ("at", time.monotonic() + 3000, {})
     return credential_id

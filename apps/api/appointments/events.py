@@ -109,17 +109,45 @@ def id_for(row: Row, *, again: bool = False) -> str:
     return f"{base}v{row.version}" if again else base
 
 
-def body_for(row: Row, *, title: str) -> dict[str, object]:
-    """What our event says: who and when, with the number for the desk. Never what it is for."""
-    who = row.name or row.phone_e164 or title
-    lines = [row.phone_e164 or "", row.with_whom or ""]
-    return {
-        "summary": who,
-        "description": "\n".join(line for line in lines if line),
+def body_for(row: Row, *, title: str, there: Any = None) -> dict[str, object]:
+    """What our event says: who and when, with the number for the desk. Never what it is for.
+
+    `there`: the event as Google holds it, for a change of one. What the desk wrote on it stays:
+    on an event of its own only the time is changed, unless the name or number was put right here;
+    on one of ours, only the lines we wrote ourselves."""
+    said = "\n".join(line for line in (row.phone_e164, row.with_whom) if line)
+    marks = {gcal.MARK: "1", gcal.BOOKING_MARK: str(row.id)}
+    when: dict[str, object] = {
         "start": {"dateTime": row.starts_at.isoformat(), "timeZone": gcal.CALENDAR_TIME_ZONE},
         "end": {"dateTime": row.ends_at.isoformat(), "timeZone": gcal.CALENDAR_TIME_ZONE},
-        "extendedProperties": {"private": {gcal.MARK: "1", gcal.BOOKING_MARK: str(row.id)}},
     }
+    who = row.name or row.phone_e164 or title
+    held = read(there) if there is not None else None
+    if held is not None and row.source == "calendar":
+        same = (held.name, held.phone_e164) == (row.name, row.phone_e164)
+        named = " ".join(part for part in (row.name, row.phone_e164) if part)
+        return {
+            **when,
+            **({} if same else {"summary": named or title}),
+            "extendedProperties": {"private": marks},
+        }
+    return {
+        **when,
+        "summary": who,
+        "description": said if held is None else _with_notes(said, there),
+        "extendedProperties": {"private": {**marks, gcal.SAID_MARK: said}},
+    }
+
+
+def _with_notes(said: str, there: Any) -> str:
+    """Our lines, then whatever else the description holds."""
+    written = str(there.get("description") or "")
+    ours = str(((there.get("extendedProperties") or {}).get("private") or {}).get(gcal.SAID_MARK))
+    if written.startswith(gcal.BOOKED_ON_A_CALL):
+        written = ""
+    elif written.startswith(ours):
+        written = written.removeprefix(ours)
+    return "\n".join(part for part in (said, written.strip("\n")) if part)
 
 
 __all__ = ["Event", "body_for", "id_for", "is_booking", "read"]

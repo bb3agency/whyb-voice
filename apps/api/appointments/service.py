@@ -229,29 +229,49 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
     """Work the next call out again. A call already booked for this version is left to finish."""
     if row.call_booked_at is not None:
         return
-    made = set(
-        (
-            await session.execute(
-                text(
-                    "SELECT kind FROM appointment_steps WHERE appointment_id = :id "
-                    "AND kind IN ('reminder_answered', 'reminder_missed', 'reminder_refused', "
-                    "'late_answered', 'late_missed', 'late_refused') "
-                    "AND at >= coalesce((SELECT max(at) FROM appointment_steps "
-                    "WHERE appointment_id = :id AND kind IN ('booked', 'moved')), '-infinity')"
-                ),
-                {"id": row.id},
-            )
-        ).scalars()
-    )
-    planned = rules.plan(
-        state=row.state,
-        starts_at=row.starts_at,
-        figures=resolved.figures,
-        now=now,
-        has_number=row.phone_e164 is not None,
-        reminded=any(kind.startswith("reminder_") for kind in made),
-        called_late=any(kind.startswith("late_") for kind in made),
-    )
+    made = (
+        await session.execute(
+            text(
+                "SELECT kind, count(*), max(at) FROM appointment_steps WHERE appointment_id = :id "
+                "AND kind IN ('reminder_tried', 'reminder_answered', 'reminder_missed', "
+                "'reminder_refused', 'late_answered', 'late_missed', 'late_refused') "
+                "AND at >= coalesce((SELECT max(at) FROM appointment_steps "
+                "WHERE appointment_id = :id AND kind IN ('booked', 'moved', 'new_number')), "
+                "'-infinity') GROUP BY kind"
+            ),
+            {"id": row.id},
+        )
+    ).all()
+    tried = next(((int(n), last) for kind, n, last in made if kind == "reminder_tried"), None)
+    ended = {str(kind) for kind, _, _ in made} - {"reminder_tried"}
+
+    def plan(*, reminded: bool) -> rules.Planned | rules.NoCall:
+        return rules.plan(
+            state=row.state,
+            starts_at=row.starts_at,
+            figures=resolved.figures,
+            now=now,
+            has_number=row.phone_e164 is not None,
+            reminded=reminded,
+            called_late=any(kind.startswith("late_") for kind in ended),
+        )
+
+    planned = plan(reminded=any(kind.startswith("reminder_") for kind in ended))
+    if tried is not None and isinstance(planned, rules.Planned) and planned.kind == "reminder":
+        # Rung already and not reached: the wait and the count go on from there.
+        again = rules.next_try(
+            rules.Planned("reminder", tried[1], tried[0] - 1),
+            starts_at=row.starts_at,
+            figures=resolved.figures,
+            now=tried[1],
+        )
+        planned = (
+            plan(reminded=True)
+            if again is None
+            else rules.Planned("reminder", max(again.at, now), again.attempt)
+        )
+    if isinstance(planned, rules.Planned) and not resolved.shown:
+        planned = "off"
     if isinstance(planned, rules.Planned) and resolved.agent_id is None:
         planned = "no_agent"
     await _set_plan(session, row.id, planned)
@@ -289,7 +309,8 @@ async def replan_all(session: AsyncSession, *, tenant_id: UUID, now: datetime) -
             {"since": now - timedelta(minutes=2 * resolved.figures.late_minutes)},
         )
     ).mappings()
-    found = [_row(row) for row in rows]
+    # One a person asked for goes out whatever the settings now say.
+    found = [row for each in rows if not (row := _row(each)).call_by_person]
     for row in found:
         await replan(session, row, resolved, now=now)
     return len(found)
@@ -315,23 +336,49 @@ class New:
 
 
 async def _already(session: AsyncSession, new: New) -> Row | None:
-    """The same person at the same time, or the same calendar event, is one booking."""
+    """The same calendar event, or the same person at the same time, is one booking."""
     if new.event_id is not None and new.calendar is not None:
-        clause = "calendar_id = :calendar AND event_id = :event"
-    elif new.phone_e164 is not None:
-        clause = "phone_e164 = :phone AND starts_at = :at AND state <> 'cancelled'"
-    else:
+        held = await _held_as(
+            session,
+            "calendar_id = :calendar AND event_id = :event",
+            {"calendar": new.calendar.calendar_id, "event": new.event_id},
+        )
+        if held is not None:
+            return held
+    if new.phone_e164 is None:
         return None
+    held = await _held_as(
+        session,
+        "phone_e164 = :phone AND starts_at = :at AND state <> 'cancelled'",
+        {"phone": new.phone_e164, "at": new.starts_at},
+    )
+    if held is None or held.event_id is not None or new.event_id is None or new.calendar is None:
+        return held
+    # Written down in both places before either was told: the event there is this booking's.
+    await session.execute(
+        text(
+            "UPDATE appointments SET credential_id = :cred, calendar_id = :cal, event_id = :event, "
+            "event_etag = NULL, event_synced_version = NULL WHERE id = :id"
+        ),
+        {
+            "id": held.id,
+            "cred": new.calendar.credential_id,
+            "cal": new.calendar.calendar_id,
+            "event": new.event_id,
+        },
+    )
+    return await get(session, held.id)
+
+
+async def _held_as(session: AsyncSession, clause: str, params: dict[str, Any]) -> Row | None:
     found = (
         (
             await session.execute(
-                text(f"SELECT {_COLUMNS} FROM appointments WHERE {clause} LIMIT 1 FOR UPDATE"),
-                {
-                    "calendar": new.calendar.calendar_id if new.calendar else None,
-                    "event": new.event_id,
-                    "phone": new.phone_e164,
-                    "at": new.starts_at,
-                },
+                text(
+                    f"SELECT {_COLUMNS} FROM appointments WHERE {clause} "
+                    "ORDER BY id LIMIT 1 FOR UPDATE"
+                ),
+                params,
             )
         )
         .mappings()
@@ -359,6 +406,8 @@ async def create(
     )
     held = await _already(session, new)
     if held is not None:
+        if new.event_id is not None and held.event_id == new.event_id:
+            await _tell_calendar(session, held, tenant_id=tenant_id)
         return held, False
     calendar = new.calendar or settings.calendar
     lead_id = await _lead_for(session, new, tenant_id=tenant_id, agent_id=settings.agent_id)
@@ -468,6 +517,10 @@ async def _move_lead(
         await set_lead_status(session, lead_id, status=target, actor="appointments")
 
 
+#: What a call is about: a change of any of these is a new version, and a new question.
+_ASKED_ABOUT: Final = frozenset({"starts_at", "state", "phone_e164"})
+
+
 async def _changed(
     session: AsyncSession,
     row: Row,
@@ -481,16 +534,25 @@ async def _changed(
 ) -> Row:
     """Write `sets`, move the version on, note it, plan the calls again and tell the calendar.
 
-    `etag`: the change came FROM the calendar, which therefore holds this version already."""
+    `etag`: the change came FROM the calendar, which therefore holds this version already.
+
+    A change of the name, whom it is with or how long it takes leaves the version and the calls as
+    they are: a new version would stand down the call on the line now, or the wait for the next
+    try, and ring them again at once."""
+    asks_again = bool(_ASKED_ABOUT & sets.keys())
     moved = "starts_at" in sets and sets["starts_at"] != row.starts_at
     named = {**sets, **({"event_etag": etag, "calendar_problem": None} if etag else {})}
     columns = [_identifier(key, "column") for key in named]
     assignments = ", ".join(f"{column} = :{column}" for column in columns)
-    synced = ", event_synced_version = version + 1" if etag else ""
+    if asks_again:
+        follows = "version = version + 1, call_booked_at = NULL" + (
+            ", event_synced_version = version + 1" if etag else ""
+        )
+    else:
+        follows = f"event_synced_version = {'version' if etag else 'NULL'}"
     await session.execute(
         text(
-            f"UPDATE appointments SET {assignments}, version = version + 1, call_booked_at = NULL, "
-            f"updated_at = now(){synced} WHERE id = :id"
+            f"UPDATE appointments SET {assignments}, {follows}, updated_at = now() WHERE id = :id"
         ),
         {**named, "id": row.id},
     )
@@ -504,7 +566,8 @@ async def _changed(
         to_at=sets.get("starts_at") if moved else sets.get("wanted_at"),
     )
     fresh = await get(session, row.id)
-    await replan(session, fresh, await own.resolve(session, tenant_id=tenant_id), now=now)
+    if asks_again:
+        await replan(session, fresh, await own.resolve(session, tenant_id=tenant_id), now=now)
     if etag is None:
         await _tell_calendar(session, fresh, tenant_id=tenant_id)
     return await get(session, row.id)
@@ -523,7 +586,17 @@ async def move(
     also: dict[str, Any] | None = None,
 ) -> Row:
     """To another time. They have to be asked about the new one, unless they chose it themselves
-    just now for later the same day."""
+    just now for later the same day. The same time for longer is no move: what they said stands."""
+    if starts_at == row.starts_at and row.state != "cancelled":
+        return await edit(
+            session,
+            row,
+            tenant_id=tenant_id,
+            by=by,
+            sets={"ends_at": ends_at, **(also or {})},
+            now=now,
+            etag=etag,
+        )
     moment = now or datetime.now(UTC)
     chose = by.kind == "caller"
     settled = chose and ist_wall_clock(starts_at).date() == ist_wall_clock(moment).date()
@@ -559,12 +632,21 @@ async def edit(
     now: datetime | None = None,
     etag: str | None = None,
 ) -> Row:
-    """The name, number or whom it is with; the time goes through `move`."""
+    """The name, number or whom it is with; the time goes through `move`.
+
+    Another number is another phone to remind: the calls to the wrong one do not count."""
+    renumbered = "phone_e164" in sets and sets["phone_e164"] != row.phone_e164
+    if not renumbered:
+        sets = {key: value for key, value in sets.items() if key != "phone_e164"}
+    elif row.state == "no_answer":
+        sets = {**sets, "state": "booked"}
+    if not sets:
+        return row
     return await _changed(
         session,
         row,
         tenant_id=tenant_id,
-        kind="edited",
+        kind="new_number" if renumbered else "edited",
         by=by,
         now=now or datetime.now(UTC),
         sets=sets,
@@ -630,6 +712,20 @@ async def cancel(
             "wanted_words": None,
         },
     )
+
+
+async def next_version(session: AsyncSession, row: Row) -> Row:
+    """The same booking, to be called about again: a key names one call for good, so a second
+    needs a version of its own. The calendar holds what it held."""
+    await session.execute(
+        text(
+            "UPDATE appointments SET version = version + 1, event_synced_version = CASE WHEN "
+            "event_synced_version = version THEN version + 1 ELSE event_synced_version END "
+            "WHERE id = :id"
+        ),
+        {"id": row.id},
+    )
+    return await get(session, row.id)
 
 
 async def said_coming(session: AsyncSession, row: Row, *, tenant_id: UUID, by: Actor) -> Row:
@@ -749,6 +845,7 @@ __all__ = [
     "move",
     "names_with",
     "next_for_phone",
+    "next_version",
     "not_found",
     "note",
     "of_day",
