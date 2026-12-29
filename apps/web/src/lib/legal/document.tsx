@@ -417,6 +417,14 @@ export function PendingReviewBanner() {
 }
 
 /** A masthead label: sentence case and small, not a tracked capital eyebrow. */
+/** The documents whose header says since when they are in force. The ones about personal data
+ *  carry no date anywhere (founder, 29 Dec 2026): `versions.ts` still records it. */
+const DATED_SLUGS: ReadonlySet<string> = new Set([
+  "terms",
+  "acceptable-use",
+  "refunds",
+]);
+
 const META_TERM = "text-sm font-emphasis text-ink-faint";
 
 /**
@@ -475,8 +483,8 @@ export function LegalDocumentPage({ doc }: { doc: LegalDocument }) {
               {doc.summary}
             </p>
 
-            {/* What a reader checks before reading a word: who it binds, since when, and
-                which revision. One hairline row rather than three boxes, so it reads as
+            {/* What a reader checks before reading a word: who it binds, and on the contract
+                pages since when. One hairline row rather than three boxes, so it reads as
                 the document's masthead and not as a feature grid. */}
             <div className="mt-8 flex flex-col gap-6 border-t border-line pt-6 sm:mt-10 lg:flex-row lg:items-end lg:justify-between">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-10">
@@ -484,14 +492,17 @@ export function LegalDocumentPage({ doc }: { doc: LegalDocument }) {
                   <dt className={META_TERM}>Who it applies to</dt>
                   <dd className="mt-1 text-base leading-7 text-ink">{doc.appliesTo}</dd>
                 </div>
-                <div>
-                  <dt className={META_TERM}>In force from</dt>
-                  <dd className="mt-1 text-base leading-7 font-emphasis whitespace-nowrap text-ink">
-                    {/* The shell's own placeholder — declared in CHROME_TOKENS so the audit
-                        in tests/legal.test.tsx counts it as used rather than as a dead entry. */}
-                    <Prose text={CHROME_TOKENS.join(" ")} />
-                  </dd>
-                </div>              </dl>
+                {DATED_SLUGS.has(doc.slug) && (
+                  <div>
+                    <dt className={META_TERM}>In force from</dt>
+                    <dd className="mt-1 text-base leading-7 font-emphasis whitespace-nowrap text-ink">
+                      {/* The shell's own placeholder — declared in CHROME_TOKENS so the audit
+                          in tests/legal.test.tsx counts it as used rather than as a dead entry. */}
+                      <Prose text={CHROME_TOKENS.join(" ")} />
+                    </dd>
+                  </div>
+                )}
+              </dl>
               <div className="shrink-0 print:hidden">
                 <PrintButton className={PILL_LINK} />
               </div>

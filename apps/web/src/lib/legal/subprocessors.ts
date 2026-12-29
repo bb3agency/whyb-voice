@@ -84,8 +84,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "speech. The second carrier is an Indian company whose storage location has not " +
       "been verified.",
     status:
-      "Core: every call is carried by the carrier we have chosen. It has also heard " +
-      "callers and spoken for agents since 27 December 2026; section 3.4 says what " +
+      "Core: every call is carried by the carrier we have chosen. It also hears callers and " +
+      "speaks for agents; section 3.4 says what " +
       "its terms permit. The second carrier is " +
       "configured, not enabled. While the backup voice platform runs calls, it may rent " +
       "numbers itself.",
@@ -95,7 +95,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     category: "Voice platform",
     named: [],
     does:
-      "Runs the call. Since December 2026 calls are run by our own call program, which " +
+      "Runs the call. Calls are run by our own call program, which " +
       "answers, listens, thinks, speaks and records with services on our own accounts: " +
       "the phone carrier (the row above) turns what the caller says into text, a speech " +
       "company does so when the carrier cannot and speaks the cheaper of our two voice " +
@@ -143,8 +143,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     category: "Former voice platform",
     named: [],
     does:
-      "Ran the whole call from 7 October 2026 until calls moved to our own program in " +
-      "December 2026: it answered and placed the calls on numbers it rented to us, " +
+      "Ran the whole call until calls moved to our own program: it answered and placed the " +
+      "calls on numbers it rented to us, " +
       "recognised speech, ran the language model, spoke and recorded. It runs no calls " +
       "now and receives nothing new.",
     receives:
@@ -154,14 +154,14 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "our own staff made on it from a consenting speaker's recording — one of our staff " +
       "or someone we engage, never one of your callers.",
     location:
-      "Its published privacy policy, read on 6 October 2026, says it stores data with a " +
+      "Its published privacy policy says it stores data with a " +
       "cloud provider in India, and that its language-model step may be processed outside " +
-      "India by the model providers it uses; it told us in writing on 7 October 2026 that " +
+      "India by the model providers it uses; it told us in writing that " +
       "it processes and stores in India, which we report as its statement and not as a " +
       "commitment we hold.",
     status:
-      "Former. It may still hold the records of calls it ran before December 2026 until " +
-      "it deletes them. We set it to keep each client's calls for no longer than that " +
+      "Former. It may still hold the records of the calls it ran until it deletes them. We set " +
+      "it to keep each client's calls for no longer than that " +
       "client's own recording and transcript periods, capped by its plan, and asked it to " +
       "delete a call's content when our period for that call ended or an erasure reached " +
       "it, while it ran calls for us. We record its copy as deleted only once it confirms " +
@@ -233,8 +233,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "rather than where data is processed. Assume processing outside India.",
     status:
       "Core for the cheaper quality: the words of every agent on it go to the speech " +
-      "company, or to the phone carrier for an agent on one of its voices. Enabled for " +
-      "the dearer quality since 11 October 2026, on paid and trial accounts alike: " +
+      "company, or to the phone carrier for an agent on one of its voices. Enabled for the " +
+      "dearer quality, on paid and trial accounts alike: " +
       "whenever an agent on that quality speaks on a call, its words go to this " +
       "company. Section 3.6 is what a client should read before choosing the dearer " +
       "quality.",
@@ -256,7 +256,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "what it may do with what an API sends it, and an unread position is not a " +
       "permission. A third serves the assistant only while we hold a recorded " +
       "confirmation that our own account with it is on a plan under which it does not " +
-      "train on what is submitted. Since 9 October 2026 that third provider answers the " +
+      "train on what is submitted. That third provider answers the " +
       "in-app assistant first, while that confirmation holds, and the default provider " +
       "answers it when the third cannot. The post-call extraction company is the " +
       "assistant's standby if no other provider can answer; there it answers in prose " +
@@ -278,10 +278,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "row). The second provider is not used. Nothing from the in-app assistant " +
       "reaches it. None of them receives the recording.",
     location:
-      "Outside India for all three. The default provider: United States — its East US 2 " +
-      "region, by configuration. This has moved twice: until 19 August 2026 the language " +
-      "model ran in an Indian cloud region; from 19 August 2026 in a different Indian " +
-      "region, in South India; since 22 August 2026 in East US 2. Its endpoint does not " +
+      "Outside India for all three. The default provider: United States — its East US 2 region, " +
+      "by configuration. Its endpoint does not " +
       "name its own region, so this is a setting we make and check by hand rather than " +
       "one a build can prove (section 3.2). The second provider: United States, with no " +
       "Indian region to request. The third: global — its developer service names no " +
@@ -293,7 +291,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     status:
       "Core for the third provider, whose model answers every caller and the in-app " +
       "assistant while the condition above holds; for the assistant, the default " +
-      "provider is Core when the condition does not hold or the third cannot answer. Our account with the third " +
+      "provider is Core when the condition does not hold or the third cannot answer. Our " +
+      "account with the third " +
       "provider is a paid one, and its published terms for its paid service say it does " +
       "not use prompts, files or responses to improve its products, and keeps them for a " +
       "limited time only to detect misuse of its service. The second provider receives " +
@@ -311,7 +310,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "records, account data. Where our call program runs on it, each call while it " +
       "lasts.",
     location:
-      "{{PRIMARY_HOSTING_LOCATION}}. The server has run the service since 7 October 2026.",
+      "{{PRIMARY_HOSTING_LOCATION}}.",
     status: "Core.",
   },
   {
@@ -419,7 +418,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     named: [],
     does:
       "Stores and searches the knowledge content a client publishes for their agents, for " +
-      "the in-app assistant and the search over your own records in the dashboard. If it were selected, the look-ups an " +
+      "the in-app assistant and the search over your own records in the dashboard. If it were " +
+      "selected, the look-ups an " +
       "agent makes during a call would search it too; today they search our own database " +
       "(the hosting row). A second company is a contingency for " +
       "text embeddings, needed only if the store adopted does not bundle its own.",
@@ -427,7 +427,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "Every passage of the knowledge a client has published — the text of the FAQs, " +
       "price lists, staff names and contact numbers they uploaded — and the questions " +
       "asked of it: what a client's user types into the in-app assistant, what they " +
-      "search their own records for, and what an agent looks up for a caller. Never the call audio, never a transcript, and never " +
+      "search their own records for, and what an agent looks up for a caller. Never the call " +
+      "audio, never a transcript, and never " +
       "a recording.",
     location:
       "Not verified for the store. It is software we intend to run on our own server, in " +
@@ -480,7 +481,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "Services you connect to your own account, which act only on your instruction and " +
       "under your own terms with each company — they are your processors, not ours: Google " +
       "Sheets (writes each new lead, or a caller's answers, into a sheet you own, " +
-      "looks a caller up in it, and reads the list of people you choose from it), Google Calendar (reads free time on a calendar you own " +
+      "looks a caller up in it, and reads the list of people you choose from it), Google " +
+      "Calendar (reads free time on a calendar you own " +
       "and adds a booking to it as a calendar event), Zoho CRM and HubSpot (look a caller up by their " +
       "number and create or update their record), Razorpay (creates a payment link on " +
       "your own Razorpay account, paid to you, which your agent sends on your WhatsApp), " +
@@ -559,7 +561,7 @@ export const SUBPROCESSORS: LegalDocument = {
           tone: "warning",
           title: "What is running, and what is only configured",
           text:
-            "Since December 2026 the service runs its calls on our own call program, " +
+            "The service runs its calls on our own call program, " +
             "described in section 2. This page describes the system as built and " +
             "configured, including parts that are not in use, because a buyer needs the " +
             "whole picture before they sign. The Status column tells you which is which, " +
@@ -678,16 +680,13 @@ export const SUBPROCESSORS: LegalDocument = {
               text:
                 "The first-extraction work after every call, most voices of the cheaper " +
                 "quality and the hearing the phone carrier cannot do are with an Indian " +
-                "company. It does not follow that they stay in " +
-                "India, and until 27 August 2026 this paragraph let you read it that way. " +
+                "company. It does not follow that they stay in India. " +
                 "That company's own published privacy policy permits it to " +
                 "transfer personal data to and process it in countries outside India, " +
                 "including on United States cloud infrastructure and with European Union " +
                 "model and security vendors; section 3.4 sets that out with what its " +
-                "terms allow it to do with the data. What none of it sits alongside any " +
-                "more is a language model in India. Until 22 August 2026 this paragraph " +
-                "said the model inference itself did not leave the country; since that " +
-                "date the in-app assistant's default model is in the United States, and " +
+                "terms allow it to do with the data. The language model is not in India either: " +
+                "the in-app assistant's default model is in the United States, and " +
                 "the model that answers callers is with a provider that names no region. " +
                 "Section 3.2 says what " +
                 "moved and what we still promise about it. Our own copy of the recording " +
@@ -704,31 +703,24 @@ export const SUBPROCESSORS: LegalDocument = {
             {
               kind: "callout",
               tone: "warning",
-              title: "Two claims we have withdrawn, not narrowed",
+              title: "Two things we do not claim",
               text:
-                "Until 22 August 2026 this page told you that the language model ran in " +
-                "an Indian region, and that every model we offered ran with one vendor " +
-                "from one account resource. Neither is true any more and we are not " +
-                "going to keep the sentences alive with qualifiers: on that date the " +
-                "default model's region moved to East US 2, in the United States, " +
-                "withdrawing the claim that model inference happens in India; and the " +
-                "product now offers models from three providers, so a client's choice of " +
-                "model is also a choice of provider and place. What replaced both claims " +
-                "is set out below, and it is a promise about our code rather than about a " +
+                "The language model does not run in an Indian region, and the models we offer do " +
+                "not all run with one vendor from one account resource. The default model's " +
+                "region is East US 2, in the United States, and the product offers models from " +
+                "three providers, so a client's choice of model is also a choice of provider and " +
+                "place. What we do promise is set out below, and it is a promise about our code " +
+                "rather than about a " +
                 "country or a single vendor.",
             },
             {
               kind: "para",
               text:
-                "Until 19 August 2026 the language model ran on an endpoint whose own " +
-                "address contained the region it served, so a check in our build could " +
-                "read the region out of the code and fail the release if it were ever " +
-                "anything else. The provider we run by default now uses an address that " +
+                "The provider we run by default now uses an address that " +
                 "contains no region at all: the region is a property of the account " +
-                "resource the address points at, not of the address. That is a " +
-                "genuinely weaker guarantee than the one we could make in July, and it " +
-                "was weaker before the region moved — the two changes are separate and " +
-                "we would rather you read both here than infer either later.",
+                "resource the address points at, not of the address. That is a weaker guarantee " +
+                "than an address that names its region, and we would rather you read it here " +
+                "than infer it later.",
             },
             {
               kind: "para",
@@ -740,10 +732,7 @@ export const SUBPROCESSORS: LegalDocument = {
                 "provider it does not name. So no change to our software can send the " +
                 "language leg to a provider or a place the source does not declare; " +
                 "only a reviewed change to that declaration can, and the build refuses " +
-                "that change until every other file in the tree agrees with it. What " +
-                "moved on 22 August 2026 is which region the default provider names, and " +
-                "what changed since is that there is now more than one provider to " +
-                "choose between — not whether the set of them is pinned in code.",
+                "that change until every other file in the tree agrees with it.",
             },
             {
               kind: "para",
@@ -826,9 +815,8 @@ export const SUBPROCESSORS: LegalDocument = {
               title: "Your calls and their transcripts may be processed outside India",
               text:
                 "We chose an Indian company for post-call extraction, to speak most voices of the " +
-                "cheaper quality and to hear callers when the phone carrier cannot. It heard " +
-                "every caller until 27 December 2026, and it is still an Indian company. Its " +
-                "privacy policy says personal data may be transferred to and processed in countries " +
+                "cheaper quality and to hear callers when the phone carrier cannot. Its privacy " +
+                "policy says personal data may be transferred to and processed in countries " +
                 "outside India, and names United States cloud infrastructure and analytics " +
                 "providers, European Union model and security vendors, and other jurisdictions as " +
                 "necessary to provide the service; the safeguards it names are EU Standard " +
@@ -842,7 +830,7 @@ export const SUBPROCESSORS: LegalDocument = {
               kind: "para",
               text:
                 "The phone carrier's own terms for its speech work. Its published addendum for " +
-                "its artificial-intelligence features (last updated 15 September 2025), which " +
+                "its artificial-intelligence features, which " +
                 "counts speech recognition and synthesis among them, lets it use what it is sent, " +
                 "and what it makes from it, to develop and improve those features once it has " +
                 "been anonymised and combined with others'. It does not say how long it keeps the " +
@@ -852,7 +840,7 @@ export const SUBPROCESSORS: LegalDocument = {
             {
               kind: "para",
               text:
-                "Since December 2026 this company receives much more than it did. It hears callers, live, when the phone carrier cannot, and reads the words of " +
+                "It hears callers, live, when the phone carrier cannot, and reads the words of " +
                 "most agents on the cheaper voice quality, as well as reading every transcript " +
                 "after the call. A live voice cannot be masked on its way to it.",
             },
@@ -890,20 +878,17 @@ export const SUBPROCESSORS: LegalDocument = {
             {
               kind: "para",
               text:
-                "Section 3 was headed “four things” until 1 September 2026 and " +
-                "this is the fifth, added because the assistant inside a client's " +
-                "dashboard changed shape and no page a client reads said so. It used to " +
-                "do two things: answer questions about the screen in front of it, and " +
-                "fill in that screen's fields. It now also looks things up in the " +
+                "The assistant inside a client's dashboard answers questions about the screen in " +
+                "front of it and fills in that screen's fields. It also looks things up in the " +
                 "client's own account — their leads, their recent calls, their " +
                 "campaigns, their agents, counts describing how the business is doing, " +
                 "and their own knowledge content — and it can propose a small set of " +
-                "changes for a person to confirm. Since 9 October 2026 it can also make " +
+                "changes for a person to confirm. It can also make " +
                 "the changes a person asks for: one that can be taken back and reaches " +
                 "nobody is made at once with an Undo, and anything that calls someone, " +
                 "spends money, publishes, deletes or changes the do-not-call list still " +
-                "waits for a person to confirm it. Since 15 October 2026 it is off for " +
-                "every client account until that account's owner turns it on, once, by " +
+                "waits for a person to confirm it. It is off for every client account until " +
+                "that account's owner turns it on, once, by " +
                 "ticking a box in the assistant's panel after reading a short statement " +
                 "of what it sends; we record who ticked it, when, and which version of " +
                 "the statement they saw, and ask again if the statement changes " +
@@ -925,7 +910,8 @@ export const SUBPROCESSORS: LegalDocument = {
                 "identity numbers replaced by markers, never a file and never anything " +
                 "the assistant read — a property of the code rather than an " +
                 "instruction in a prompt, which matters because a prompt is not an " +
-                "access control. As for the assistant, a provider serves it only where somebody here has read " +
+                "access control. As for the assistant, a provider serves it only where somebody " +
+                "here has read " +
                 "that provider's " +
                 "own published position on training with what it receives, and, where " +
                 "the answer depends on which plan our account is on, recorded that " +
@@ -945,14 +931,15 @@ export const SUBPROCESSORS: LegalDocument = {
                 "notes about the business, and the instructions of routines a user " +
                 "saves are kept too. Identifiers are stripped before those notes and " +
                 "instructions are written; that pass catches numbers, not names. The " +
-                "notes are deleted after 180 days and entirely when an account closes. Section 3.2 of the Privacy Policy describes them, " +
+                "notes are deleted after 180 days and entirely when an account closes. Section " +
+                "3.2 of the Privacy Policy describes them, " +
                 "section 9 carries the period, and section 12.4 states the one thing an " +
                 "erasure request does not do with them.",
             },
             {
               kind: "para",
               text:
-                "Since 15 October 2026 a client's user can attach up to five files to a " +
+                "A client's user can attach up to five files to a " +
                 "question: pictures, PDFs, and text, CSV, Word, Excel and PowerPoint files. " +
                 "The user's own browser prepares each one — a picture is re-drawn without " +
                 "its location and camera details, an Office file is reduced to its text, " +
@@ -988,7 +975,8 @@ export const SUBPROCESSORS: LegalDocument = {
                 "company's own published documents say before they do. Our program sends " +
                 "the agent's words for the dearer quality to that company, on our own " +
                 "account with it. We do not let our providers train their AI on your personal data " +
-                "or your callers'. What follows is quoted from its documents. Its zero-retention option, under which " +
+                "or your callers'. What follows is quoted from its documents. Its " +
+                "zero-retention option, under which " +
                 "submitted text and generated audio are not kept at all, is available " +
                 "only on its enterprise plan; on the plans we could buy, what it keeps is " +
                 "governed by its published data-processing agreement instead, and that " +
@@ -1019,8 +1007,8 @@ export const SUBPROCESSORS: LegalDocument = {
               kind: "para",
               text:
                 "Two limits on all of the above. First, it receives anything only for agents a " +
-                "client has put on the dearer quality: it has received their words since 11 " +
-                "October 2026. Second, it receives only the words your agent speaks — never the " +
+                "client has put on the dearer quality. Second, it receives only the words your " +
+                "agent speaks — never the " +
                 "caller's audio, the transcript, the recording, or anything from your dashboard — " +
                 "so the material above bears on what your agent says, which can include personal " +
                 "data a caller gave, such as a name or the details of an order, where the agent " +
@@ -1039,7 +1027,7 @@ export const SUBPROCESSORS: LegalDocument = {
               tone: "warning",
               title: "No company runs your calls for us, and the ones that receive part of a call are listed here",
               text:
-                "Since December 2026 our own program runs every call. The companies that receive " +
+                "Our own program runs every call. The companies that receive " +
                 "something from a call are the phone carrier, the speech company, the " +
                 "language-model provider, the voice-synthesis company where an agent is on the " +
                 "dearer quality, and the cloud service that runs our call program. None of " +
@@ -1068,8 +1056,8 @@ export const SUBPROCESSORS: LegalDocument = {
             {
               kind: "para",
               text:
-                "The platform we used before. From 7 October 2026 until December 2026 a " +
-                "hosted voice platform ran the whole call: it answered on numbers it " +
+                "The platform we used before. Before our own program, a hosted voice platform " +
+                "ran the whole call: it answered on numbers it " +
                 "rented to us, heard the caller, ran the model, spoke and recorded. It " +
                 "runs no calls now, but it may still hold the recordings, transcripts and " +
                 "details of the calls it ran until it deletes them, which is why it is " +
@@ -1078,7 +1066,7 @@ export const SUBPROCESSORS: LegalDocument = {
                 "transcript periods, capped by its plan, and asked it to delete a call's " +
                 "content when our period for that call ended and for every call of a " +
                 "person who asked to be erased or a client whose account was closed. Its " +
-                "founder told us in writing on 7 October 2026 that it would sign a data " +
+                "founder told us in writing that it would sign a data " +
                 "processing agreement and how it treats recordings on each of its plans; " +
                 "we hold no signed agreement with it, so those are its statements and not " +
                 "terms we hold. We record its copy of anything as deleted only once it confirms the " +
@@ -1123,8 +1111,8 @@ export const SUBPROCESSORS: LegalDocument = {
         {
           kind: "para",
           text:
-            "The move of the language model from South India to East US 2 on 22 August " +
-            "2026 is exactly the event that sentence describes: an existing " +
+            "The move of the language model from South India to East US 2 is exactly the event " +
+            "that sentence describes: an existing " +
             "sub-processor moving to a materially different location. It cost nothing, " +
             "and the only reason it cost nothing is that no client account was live, so " +
             "there was nobody owed 30 days' notice and nobody with a right to object. " +

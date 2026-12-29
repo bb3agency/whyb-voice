@@ -368,7 +368,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                     "calls process this information for us, only to run your calls and bookings, " +
                     "and may not train AI on it. It is encrypted. We delete your Google " +
                     "connection when you disconnect, and anything else when you ask us. You can " +
-                    "disconnect Google at any time from Integrations, or remove WHYB Voice in your Google account " +
+                    "disconnect Google at any time from Integrations, or remove WHYB Voice in " +
+                    "your Google account " +
                     "settings.",
                 },
                 {
@@ -491,7 +492,7 @@ export const PRIVACY_POLICY: LegalDocument = {
                 {
                   term: "Files you attach to the in-app assistant",
                   detail:
-                    "Since 15 October 2026 you can attach up to five files to a question: " +
+                    "You can attach up to five files to a question: " +
                     "pictures, PDFs, and text, CSV, Word, Excel and PowerPoint files. Your " +
                     "browser prepares each one before it leaves your device: a picture is " +
                     "re-drawn without its location and camera details, an Office file is " +
@@ -796,7 +797,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             "commercial voice call to announce that it is AI-generated, but TRAI has a " +
             "draft third amendment to the commercial-communications regulations out for " +
             "consultation, and the EU AI Act's transparency duty for AI systems that " +
-            "interact with people applies from 2 August 2026 to systems in scope there. " +
+            "interact with people applies to systems in scope there. " +
             "If a rule changes what the product must say, the product changes.",
         },
       ],
@@ -894,7 +895,8 @@ export const PRIVACY_POLICY: LegalDocument = {
             "makes from it, to develop and improve those features once it has been anonymised " +
             "and combined with others'. We have not established how long it keeps it. The " +
             "Indian company whose terms are quoted above hears you when the carrier cannot " +
-            "and speaks for the other agents on the cheaper quality, and a live voice cannot be masked on its way to either. The model that answers you is " +
+            "and speaks for the other agents on the cheaper quality, and a live voice cannot be " +
+            "masked on its way to either. The model that answers you is " +
             "run on our paid account with a language-model provider, whose terms for paid " +
             "accounts say it does not use what is sent to improve its products. The dearer " +
             "quality is synthesised by a separate company, on our own account with it, to " +
@@ -912,8 +914,8 @@ export const PRIVACY_POLICY: LegalDocument = {
             "them, which can include personal data you have given, such as your name or the " +
             "details of an order, where the agent says it back. Not your own audio, not the " +
             "transcript of what you said, not the recording, and nothing from a client's " +
-            "dashboard. Since 11 October 2026 the company that synthesises the dearer quality " +
-            "receives those words on every call answered or made by an agent a client has put " +
+            "dashboard. The company that synthesises the dearer quality receives those words on " +
+            "every call answered or made by an agent a client has put " +
             "on that quality. An agent on the cheaper quality is spoken by the Indian company " +
             "described above or by the phone carrier. Section 3.6 of the sub-processor page " +
             "describes that company and carries the rest, including what nobody has " +
@@ -972,9 +974,8 @@ export const PRIVACY_POLICY: LegalDocument = {
             "This section is written narrowly on purpose, and so is what it says about " +
             "the law. Section 16 of the DPDP Act permits transfer outside India except " +
             "to countries the Central Government notifies as restricted, and no such " +
-            "list has been notified — but that section does not commence until the " +
-            "middle of May 2027 (section 12.1 explains why we give that as a period " +
-            "rather than a day), so it is the absence of a restriction rather than a " +
+            "list has been notified — but that section is not in force yet (section 12.1), so it " +
+            "is the absence of a restriction rather than a " +
             "permission you can point at today. Until then the Information Technology Act 2000 and the " +
             "2011 sensitive-personal-data rules govern, and they do carry a transfer " +
             "test: comparable protection at the destination, plus either consent or " +
@@ -1025,8 +1026,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "transcript and pulls the fields out of it. The dearer voice quality is spoken by " +
                 "a separate company with an entry of its own below, because we cannot tell you " +
                 "where it processes. Calling the provider Indian names the company, not the " +
-                "country the processing happens in, and until 27 August 2026 this notice let you " +
-                "read it as both. That provider's published privacy policy says personal data may " +
+                "country the processing happens in. That provider's published privacy policy " +
+                "says personal data may " +
                 "be transferred to and processed in countries outside India, and names United " +
                 "States cloud infrastructure and European Union model and security vendors, under " +
                 "Standard Contractual Clauses, adequacy decisions and data-processing agreements; " +
@@ -1043,8 +1044,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "only on a provider whose published position on training with what it receives " +
                 "someone here has actually read and, where the answer turns on which plan our own " +
                 "account is on, recorded against that account. The second of those is not one of " +
-                "them today, so it receives nothing. Since 9 October 2026 the in-app assistant " +
-                "runs first on the third provider — so what you type into the assistant, what you " +
+                "them today, so it receives nothing. The in-app assistant runs first on the " +
+                "third provider — so what you type into the assistant, what you " +
                 "attach, and what it looks up in your account to answer, unmasked, may be " +
                 "processed anywhere that provider operates — and only while we hold a recorded " +
                 "confirmation that our own account with it is on a plan under which it does not " +
@@ -1057,9 +1058,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "extraction company described above stands in, and it is sent only the " +
                 "conversation's text, with phone numbers, email addresses and identity numbers " +
                 "replaced by markers: never a file and never anything the assistant looked up. " +
-                "Until 22 August 2026 the default service was configured for the South India " +
-                "region and this notice said so; the claim that the language model runs in India " +
-                "is withdrawn, not reworded. What the build enforces: the set of providers our " +
+                "We do not claim that the language model runs in India. What the build " +
+                "enforces: the set of providers our " +
                 "code may reach for the language model is fixed in the source, it appears there " +
                 "once, no setting anyone can edit may carry a region, an endpoint or a provider, " +
                 "and the release fails if any of that stops being true — so no code we ship can " +
@@ -1085,7 +1085,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "The dearer voice quality is spoken by a company we cannot place, and we " +
                 "would rather say so than name a country",
               detail:
-                "An agent speaks in one of two voice qualities. The cheaper one is spoken by the Indian provider described above or, on some " +
+                "An agent speaks in one of two voice qualities. The cheaper one is spoken by " +
+                "the Indian provider described above or, on some " +
                 "voices, by the phone carrier, whose documentation does not say where it turns " +
                 "text into speech. The dearer one is " +
                 "synthesised by a different company, and " +
@@ -1101,8 +1102,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "processing happens, which is why it is quoted here rather than " +
                 "summarised into a location. What reaches it is the words the agent " +
                 "speaks, as text, and section 6 sets out both that and what its terms " +
-                "permit it to do with them. It has received them since 11 October 2026, " +
-                "for agents a client has put on that quality. Section 3.6 of the sub-processor page describes the dearer " +
+                "permit it to do with them. It receives them only for agents a client has put on " +
+                "that quality. Section 3.6 of the sub-processor page describes the dearer " +
                 "quality's company and lists what nobody here has established about it.",
             },
             {
@@ -1132,8 +1133,7 @@ export const PRIVACY_POLICY: LegalDocument = {
               detail:
                 "Run on a single virtual server at {{PRIMARY_HOSTING_LOCATION}}, with " +
                 "PostgreSQL on the same host. This is the store that holds phone numbers, " +
-                "transcripts, summaries and lead records, and it has run the service " +
-                "since 7 October 2026. Our own call program runs in the cloud service " +
+                "transcripts, summaries and lead records. Our own call program runs in the cloud service " +
                 "described in the entry on the call itself, and on this server if we move " +
                 "it here.",
             },
@@ -1162,8 +1162,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "record the call into our own storage, and our own copies are the system of " +
                 "record, held as described above. If a backup voice platform runs calls, they are " +
                 "processed in the United States: it documents that calls using our own speech and " +
-                "language accounts run on its servers there. From 7 October 2026 until December " +
-                "2026 calls ran on a different hosted voice platform, which may still hold " +
+                "language accounts run on its servers there. Before that, calls ran on a " +
+                "different hosted voice platform, which may still hold " +
                 "records of those calls until it deletes them; it told us in writing that it " +
                 "processes and stores in India, which we report as its statement and not as a " +
                 "term we hold. The sub-processor page carries the detail.",
@@ -1187,10 +1187,9 @@ export const PRIVACY_POLICY: LegalDocument = {
           text:
             "If any WHYB Voice page, deck or proposal tells you that all data stays in " +
             "India, it is stating an intention rather than the enforced position, and " +
-            "this section overrides it. That now includes anything of ours written " +
-            "before 22 August 2026 which said the language model runs in an Indian " +
-            "region: it did, it does not any more, and the sentence is withdrawn rather " +
-            "than qualified. What is enforced today is the model-endpoint pinning " +
+            "this section overrides it. That includes anything of ours which says the language " +
+            "model runs in an Indian region: it does not. What is enforced today is the " +
+            "model-endpoint pinning " +
             "described above — one declared region, moved only by a reviewed code " +
             "change — and that region is in the United States.",
         },
@@ -1230,8 +1229,8 @@ export const PRIVACY_POLICY: LegalDocument = {
             "and the sub-processor page). A backup voice platform, while it runs calls, keeps " +
             "the recording and transcript in its own record of each call; it publishes no " +
             "period for this and gives us no way to delete one call ourselves, so a deletion " +
-            "is asked of it in writing. The voice platform calls ran on until December 2026 " +
-            "was set to keep both for no longer than the shorter of the client's recording " +
+            "is asked of it in writing. The voice platform we used before was set to keep both " +
+            "for no longer than the shorter of the client's recording " +
             "and transcript periods, capped by its plan, and may hold them until it deletes " +
             "them. Clients in regulated sectors — banking, insurance, securities — may be " +
             "subject to longer minimums set by their own regulator, and are responsible for " +
@@ -1310,7 +1309,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "detectable.",
                 "Transcripts are redacted by default on every screen, export and " +
                   "notification. Besides the account owner's audited read (section 4.2), two " +
-                  "processes read the full text, and sections 3.2 and 8 say where it goes: the first pass after each call, and the in-app " +
+                  "processes read the full text, and sections 3.2 and 8 say where it goes: the " +
+                  "first pass after each call, and the in-app " +
                   "assistant once the account owner has turned it on. The redaction " +
                   "pair also backs the log formatter, the error-reporting hook and every " +
                   "operator alert. Traces are redacted at the exporter rather than at each " +
@@ -1429,14 +1429,10 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "days: the Data Protection Board framework on publication, the Consent " +
                 "Manager provisions twelve months after it, and the substantive " +
                 "obligations — notice, consent, data principal rights and grievance " +
-                "redressal — eighteen months after it. Eighteen months lands in the " +
-                "middle of May 2027, and we are not going to print a day we have not " +
-                "checked: we have not read the gazette copy ourselves, the sources we " +
-                "have read give the publication date as either 13 or 14 November 2025, " +
-                "and the derived date moves with it. Nothing on this page turns on which " +
-                "of the two it is. Until that point the Information Technology Act 2000 " +
-                "and the 2011 sensitive-personal-data rules remain the operative law. We " +
-                "are not waiting for 2027: the rights below are already implemented and " +
+                "redressal — eighteen months after it. Until that point the Information " +
+                "Technology Act 2000 " +
+                "and the 2011 sensitive-personal-data rules remain the operative law. We are not " +
+                "waiting for it: the rights below are already implemented and " +
                 "already honoured. We describe the timetable so that you can tell what is " +
                 "a legal entitlement today from what is a commitment we have chosen to " +
                 "make early.",
@@ -1479,7 +1475,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "call-backs promised to you, the notes an agent wrote when it passed " +
                   "your call to a person, anything an agent remembers about you " +
                   "between calls, the details each call captured and the objections you " +
-                  "raised on it, and the automated follow-ups your number is in. Recordings are reported as present or absent " +
+                  "raised on it, and the automated follow-ups your number is in. Recordings are " +
+                  "reported as present or absent " +
                   "rather than as a link, because a link in an emailed document is a " +
                   "working key to the audio. Other people's numbers appearing inside a " +
                   "summary are masked: honouring your right must not disclose somebody " +
@@ -1539,7 +1536,7 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "is destroyed automatically on that date without a second request. The " +
                   "certificate states the date.",
                 "Copies of the calls held by a voice platform the calls ran on: the backup " +
-                  "platform, for calls it ran, and the platform calls ran on until December 2026. " +
+                  "platform, for calls it ran, and the platform we used before. " +
                   "We ask it in writing to delete what it holds of your calls, and we report its " +
                   "copy as deleted only once it confirms the deletion in writing. A person's " +
                   "erasure is not passed to the phone carrier, the speech company or the " +

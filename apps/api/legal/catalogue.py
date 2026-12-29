@@ -873,8 +873,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1239: clause 6.1 says credit bought lasts at least 12 months and lapses on the "
                 "date shown for it. NOT MATERIAL: the term promised stays the least a client gets.",
             ),
+            Revision(
+                "29",
+                False,
+                "D-1322: the summary of the Data Processing Addendum says that our providers do "
+                "not train their AI on personal data. NOT MATERIAL: nobody receives anything new.",
+            ),
         ),
-        effective_date="2026-12-26",
+        effective_date="2026-12-29",
     ),
     LegalDocumentSpec(
         slug="acceptable-use",
@@ -1215,8 +1221,9 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
             Revision(
                 "26",
                 False,
-                "D-1322: we do not let our providers train their AI on personal data. "
-                "NOT MATERIAL: a client is promised more, and nobody receives anything new.",
+                "D-1322: we do not let our providers train their AI on personal data, and no "
+                "date is printed. NOT MATERIAL: a client is promised more, and nobody receives "
+                "anything new.",
             ),
         ),
         effective_date="2026-12-29",
@@ -1549,8 +1556,9 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
             Revision(
                 "33",
                 False,
-                "D-1322: we do not let our providers train their AI on personal data. "
-                "NOT MATERIAL: a client is promised more, and nobody receives anything new.",
+                "D-1322: we do not let our providers train their AI on personal data, and no "
+                "date is printed. NOT MATERIAL: a client is promised more, and nobody receives "
+                "anything new.",
             ),
         ),
         effective_date="2026-12-29",
@@ -1667,8 +1675,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "mailbox on the new domain. NOT MATERIAL: the same officer answers, at a new "
                 "address.",
             ),
+            Revision(
+                "5",
+                False,
+                "D-1322: no date is printed. NOT MATERIAL: nobody receives anything new.",
+            ),
         ),
-        effective_date="2026-12-18",
+        effective_date="2026-12-29",
     ),
     LegalDocumentSpec(
         slug="cookies",
