@@ -98,3 +98,29 @@ async def test_a_caller_whose_number_is_hidden_is_told_of_nobodys_booking(
     )
     assert answer.json()["status"] == "caller_not_matched"
     assert (await held(place.tenant, row.id)).state == "booked"
+
+
+async def test_a_number_put_right_is_the_right_persons_booking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Typed with somebody else's number first: that person's record keeps nothing of it."""
+    tenant_id, _, _ = await clinic()
+    other = await book(tenant_id, soon(), phone=LAKSHMI, name="Lakshmi")
+    row = await book(tenant_id, soon(clock="17:30"), phone=LAKSHMI, name="Ravi")
+    assert row.lead_id == other.lead_id
+    async with tenant_session(tenant_id) as session:
+        await service.edit(
+            session,
+            await service.get(session, row.id, lock=True),
+            tenant_id=tenant_id,
+            by=PERSON,
+            sets={"phone_e164": RAVI},
+        )
+        whose = await session.scalar(
+            text(
+                "SELECT l.phone_e164 FROM appointments a JOIN leads l ON l.id = a.lead_id "
+                "WHERE a.id = :id"
+            ),
+            {"id": row.id},
+        )
+    assert whose == RAVI
