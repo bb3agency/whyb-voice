@@ -201,11 +201,15 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 step_call is not None and step_call.attempt > 0
             )
             if retry:
+                since = callback.booked_at
+                if step_call is not None:
+                    tried = await follow_up_runner.last_tried_at(session, step_call)
+                    since = min(filter(None, (since, tried)), default=None)
                 verdict = await retry_still_wanted(
                     session,
                     lead_id=callback.lead_id,
                     phone_e164=callback.phone_e164,
-                    booked_at=callback.booked_at,
+                    booked_at=since,
                 )
                 if verdict == "answered":
                     await callbacks.settle(
