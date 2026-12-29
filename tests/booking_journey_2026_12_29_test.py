@@ -165,6 +165,15 @@ async def test_bookings_made_before_an_agent_could_call_are_reminded_once_one_ca
     after = await held(tenant_id, row.id)
     assert (after.no_call_reason, after.next_call_at) == (None, soon() - timedelta(minutes=120))
 
+    # The agent is gone again: the page says so now, and not two hours before the booking.
+    await can_call(False)
+    await bookings_catch_up({})
+    gone = await held(tenant_id, row.id)
+    assert (gone.no_call_reason, gone.next_call_at, gone.call_kind) == ("no_agent", None, None)
+    await can_call(True)
+    await bookings_catch_up({})
+    assert (await held(tenant_id, row.id)).next_call_at == after.next_call_at
+
 
 async def test_bookings_kept_while_the_page_was_off_are_reminded_once_it_is_on() -> None:
     """The page follows what the business is judged to do, which no save of its settings tells."""
