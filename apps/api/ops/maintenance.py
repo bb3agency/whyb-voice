@@ -398,6 +398,25 @@ def _validate_span(*, starts_at: datetime, ends_at: datetime, now: datetime) -> 
         )
 
 
+def _already_planned(existing: MaintenanceWindow | None) -> ProblemError:
+    """`existing` is None only when the window in the way has closed since it was met."""
+    if existing is None:
+        detail = "There can be only one planned at a time."
+    else:
+        since = "scheduled for" if existing.state == "scheduled" else "under way since"
+        detail = (
+            f"One is {since} {ist_moment(existing.starts_at)}, and there can be only one at a time."
+        )
+    return ProblemError(
+        kind="business_rule",
+        code="maintenance_window_exists",
+        title="Maintenance is already planned",
+        detail=detail,
+        status=409,
+        remediation="Call that one off, or end it, then plan the new one.",
+    )
+
+
 async def schedule_window(
     session: AsyncSession,
     *,
@@ -419,17 +438,7 @@ async def schedule_window(
     _validate_span(starts_at=starts_at, ends_at=ends_at, now=now)
     existing = await read_open_window(session)
     if existing is not None:
-        raise ProblemError(
-            kind="business_rule",
-            code="maintenance_window_exists",
-            title="Maintenance is already planned",
-            detail=(
-                f"One is {'scheduled for' if existing.state == 'scheduled' else 'under way since'} "
-                f"{ist_moment(existing.starts_at)}, and there can be only one at a time."
-            ),
-            status=409,
-            remediation="Call that one off, or end it, then plan the new one.",
-        )
+        raise _already_planned(existing)
     row = (
         await session.execute(
             text(
@@ -437,7 +446,7 @@ async def schedule_window(
                 "(id, reason, starts_at, ends_at, max_drain_minutes, created_by) "
                 "VALUES (gen_random_uuid(), :reason, :starts_at, :ends_at, :drain, "
                 "CAST(NULLIF(:actor, '') AS uuid)) "
-                f"RETURNING {_COLUMNS}"
+                f"ON CONFLICT DO NOTHING RETURNING {_COLUMNS}"
             ),
             {
                 "reason": reason,
@@ -447,7 +456,10 @@ async def schedule_window(
                 "actor": str(actor_id) if actor_id else "",
             },
         )
-    ).one()
+    ).one_or_none()
+    if row is None:
+        # Another operator's window was committed after the read above.
+        raise _already_planned(await read_open_window(session))
     window = _row_to_window(row)
     log.info(
         "maintenance_window_scheduled",
