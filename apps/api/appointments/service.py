@@ -27,7 +27,7 @@ from apps.api.appointments.models import By, CallKind, Source, State
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm.one_call import make_lead
-from apps.api.crm.service import set_lead_status
+from apps.api.crm.service import emit_lead_updated, set_lead_status
 from apps.api.db.base import uuid7
 from apps.api.db.transition import _identifier
 from apps.api.reliability.service import enqueue_outbox
@@ -562,8 +562,36 @@ async def _move_lead(
         target = "won"
     else:
         return
-    if current != target:
-        await set_lead_status(session, lead_id, status=target, actor="appointments")
+    if current != target and await set_lead_status(
+        session, lead_id, status=target, actor="appointments"
+    ):
+        # Left to its callers by `set_lead_status`: the client's CRM hears the move.
+        await emit_lead_updated(session, [lead_id])
+
+
+async def _take_arrival_back(session: AsyncSession, lead_id: UUID | None) -> None:
+    """An arrival pressed by mistake: the stage it gave the person goes back to what it was, while
+    nothing has moved them since."""
+    if lead_id is None:
+        return
+    latest = (
+        await session.execute(
+            text(
+                "SELECT e.actor, e.payload->>'status', e.payload->'before'->>'status', "
+                "e.payload->'undone' IS NOT NULL FROM lead_events e "
+                "JOIN leads l ON l.id = e.lead_id AND l.deleted_at IS NULL AND l.status = 'won' "
+                "WHERE e.lead_id = :id AND e.type = 'status_change' "
+                "ORDER BY e.created_at DESC, e.id DESC LIMIT 1"
+            ),
+            {"id": lead_id},
+        )
+    ).first()
+    if latest is None or latest[2] is None or latest[3] or latest[:2] != ("appointments", "won"):
+        return
+    if await set_lead_status(
+        session, lead_id, status=str(latest[2]), expected_status="won", actor="appointments"
+    ):
+        await emit_lead_updated(session, [lead_id])
 
 
 #: What a call is about: a change of any of these is a new version, and a new question.
@@ -747,6 +775,8 @@ async def mark_arrived(
     )
     if arrived:
         await _move_lead(session, row.lead_id, "arrived", tenant_id=tenant_id)
+    else:
+        await _take_arrival_back(session, row.lead_id)
     return done
 
 

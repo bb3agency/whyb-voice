@@ -1,0 +1,175 @@
+"""Bookings when two things happen at once, or one stops half-way."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID
+
+import httpx
+import pytest
+from apps.api.actions import credentials as creds
+from apps.api.appointments import calendar_sync, service
+from apps.api.db.session import tenant_session
+from apps.api.tenancy import own_words
+from apps.api.tenancy.own_words import OwnWords
+from apps.workers.appointments import _tenant_calendars
+from apps.workers.retention import _erase_appointments
+from sqlalchemy import text
+from tests.appointments_calendar_test import PERSON, _channel, _in_google, _push
+from tests.appointments_support import (
+    RAVI,
+    Calendar,
+    book,
+    clinic,
+    clinic_calendar,
+    google,
+    held,
+    soon,
+    times,
+)
+
+__all__ = ["google"]
+
+
+async def _cancel(tenant_id: UUID, row_id: UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await service.cancel(
+            session,
+            await service.get(session, row_id, lock=True),
+            tenant_id=tenant_id,
+            by=PERSON,
+        )
+
+
+async def _saved_and_not_told(tenant_id: UUID, google: Calendar, row_id: UUID) -> None:
+    """Google makes the event and its answer never reaches us."""
+    answer = google._insert
+
+    def lost(sent: dict[str, Any]) -> httpx.Response:
+        answer(sent)
+        raise httpx.ReadTimeout("no answer")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(google, "_insert", lost)
+        with pytest.raises(calendar_sync.CalendarUnavailableError):
+            await _push(tenant_id, row_id)
+    assert (await held(tenant_id, row_id)).event_id is None
+
+
+async def test_one_cancelled_before_google_told_us_it_was_made_is_taken_out_of_the_calendar(
+    google: Calendar,
+) -> None:
+    """FAILS IF: the event stays in the calendar, and the next read of it books, and rings, the
+    person who cancelled."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    row = await book(tenant_id, soon())
+    await _saved_and_not_told(tenant_id, google, row.id)
+    await _cancel(tenant_id, row.id)
+    await _push(tenant_id, row.id)
+    (event,) = google.events.values()
+    await calendar_sync.pull(tenant_id, await _channel(tenant_id))
+    after = await held(tenant_id, row.id)
+    assert (event["status"], after.state, after.next_call_at) == ("cancelled", "cancelled", None)
+
+
+async def test_one_erased_before_google_told_us_it_was_made_is_taken_out_of_the_calendar(
+    google: Calendar,
+) -> None:
+    tenant_id, _, _ = await clinic(calendar=True)
+    row = await book(tenant_id, soon())
+    await _saved_and_not_told(tenant_id, google, row.id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("DELETE FROM outbox_messages"))
+        assert await _erase_appointments(session, tenant_id=tenant_id, phone=RAVI) == 1
+        told = await session.scalar(
+            text("SELECT count(*) FROM outbox_messages WHERE job = 'push_appointment'")
+        )
+    assert told == 1
+    await _push(tenant_id, row.id)
+    (event,) = google.events.values()
+    assert event["status"] == "cancelled"
+
+
+@pytest.mark.parametrize("deleted", [False, True])
+async def test_what_the_desk_changed_while_google_was_disconnected_stands(
+    google: Calendar, deleted: bool
+) -> None:
+    """FAILS IF: connecting the same account again writes our older time over the desk's later
+    one, or puts back a booking the desk took out, and the person is rung for it."""
+    tenant_id, _, account = await clinic(calendar=True)
+    assert account is not None
+    row, event_id = await _in_google(tenant_id, google)
+    async with tenant_session(tenant_id) as session:
+        assert await creds.delete_credential(session, credential_id=account)
+    google.by_hand(event_id, **({"status": "cancelled"} if deleted else times(soon(3))))
+    await clinic_calendar(tenant_id)
+    await _tenant_calendars(tenant_id, datetime.now(UTC))
+    await _push(tenant_id, row.id)
+    await calendar_sync.pull(tenant_id, await _channel(tenant_id))
+    after = await held(tenant_id, row.id)
+    if deleted:
+        assert after.state == "cancelled"
+        assert [e["status"] for e in google.events.values()] == ["cancelled"]
+    else:
+        assert after.starts_at == soon(3)
+        assert datetime.fromisoformat(google.events[event_id]["start"]["dateTime"]) == soon(3)
+
+
+async def test_an_event_google_makes_after_all_does_not_book_them_again(google: Calendar) -> None:
+    """FAILS IF: a request given up on lands after the cancelling was sent, and the next read of
+    the calendar books, and rings, the person who cancelled."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    row = await book(tenant_id, soon())
+    await _saved_and_not_told(tenant_id, google, row.id)
+    late, google.events = google.events, {}
+    await _cancel(tenant_id, row.id)
+    assert await _push(tenant_id, row.id) == "never_there"
+    google.events = late
+    channel = await _channel(tenant_id)
+    assert (await calendar_sync.pull(tenant_id, channel)).changed == 0
+    assert await _push(tenant_id, row.id) == "deleted"
+    assert (await held(tenant_id, row.id)).state == "cancelled"
+
+
+async def _told(tenant_id: UUID, lead_id: UUID | None) -> list[tuple[str, str]]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text(
+                "SELECT event_type, data->>'status' FROM integration_events "
+                "WHERE data->>'lead_id' = :l ORDER BY created_at, id"
+            ),
+            {"l": str(lead_id)},
+        )
+        return [(str(r[0]), str(r[1])) for r in rows]
+
+
+async def test_a_clients_crm_hears_every_stage_a_booking_gives_the_person_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def words(*_: object) -> OwnWords:
+        return OwnWords(arrived_is_won=True)
+
+    monkeypatch.setattr(own_words, "words_for", words)
+    tenant_id, _, _ = await clinic()
+    row = await book(tenant_id, soon())
+    made = [("lead.created", "new"), ("lead.updated", "hot")]
+    assert await _told(tenant_id, row.lead_id) == made
+    await book(tenant_id, soon(3))
+    assert await _told(tenant_id, row.lead_id) == made, "the same stage is no news"
+
+    # Pressed by mistake and taken back: they are not left as somebody who came.
+    for arrived in (True, False):
+        async with tenant_session(tenant_id) as session:
+            await service.mark_arrived(
+                session,
+                await service.get(session, row.id, lock=True),
+                arrived=arrived,
+                tenant_id=tenant_id,
+                by=PERSON,
+            )
+    assert await _told(tenant_id, row.lead_id) == [
+        *made,
+        ("lead.updated", "won"),
+        ("lead.updated", "hot"),
+    ]
