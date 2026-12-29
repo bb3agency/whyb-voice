@@ -630,6 +630,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "ops/trial-number",
     "ops/tts-plan-fees",
     "admin/tts-speaking-rate",
+    // Made again every hour from the ledger (D-1325).
+    "admin/cost-per-minute",
     "client/maintenance",
     "engine-catalogue",
     // The operators' pinned charts (D-934).

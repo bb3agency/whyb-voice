@@ -96,6 +96,13 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "/admin/spend", "Money board", "Money", "Which client is costing what.", "billing:read"
     ),
     AdminScreen(
+        "/admin/spend/cost-per-minute",
+        "Cost per minute",
+        "Money",
+        "What a minute of call cost us by week and month, by voice and part, and why it moved.",
+        "billing:read",
+    ),
+    AdminScreen(
         "/admin/balances",
         "Balances",
         "Money",

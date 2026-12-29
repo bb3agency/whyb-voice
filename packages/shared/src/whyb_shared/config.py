@@ -1161,6 +1161,10 @@ class Settings(BaseSettings):
     #: agent or measured call gives one (`billing/own_model_prompt`, source 3). Neither engine
     #: caps a prompt, so this is an operator's figure; it errs high, raising a floor.
     rate_floor_assumed_prompt_chars: int = Field(default=20_000, ge=1_000, le=200_000)
+    #: How much more than usual, in percent, a minute may cost us before an operator is told, and
+    #: the fewest minutes a voice needs in both of the stretches compared (`workers/call_costs`).
+    call_cost_rise_pct: int = Field(default=10, ge=1, le=200)
+    call_cost_rise_min_minutes: int = Field(default=30, ge=1, le=100_000)
     #: The name of the agent a new account starts with: the free trial's agent and the paid
     #: tiers' starter agent (founder, 16 Nov 2026; `agents/default_agent`). No full stop or
     #: line break, so `first_run/names.identity_with_name` can find it again in the script.

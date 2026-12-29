@@ -2376,6 +2376,23 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Characters of agent instructions assumed before any agent is live. Once agents "
         "are live or calls are measured, those figures replace it.",
     ),
+    "call_cost_rise_pct": _m(
+        "billing",
+        "prices",
+        "Warn when a minute costs more than usual",
+        "How much more than the last four weeks, before we are told.",
+        details="Checked each morning: the last seven days beside the four weeks before them, for "
+        "each voice and each part of a call. It raises an alert and an email, at most one email a "
+        "week. The figures are on Money, Cost per minute.",
+    ),
+    "call_cost_rise_min_minutes": _m(
+        "billing",
+        "prices",
+        "Fewest minutes before that warning",
+        "A voice with fewer minutes than this is not judged.",
+        details="Needed in the last seven days and in the four weeks before them. In a few minutes "
+        "one odd call decides what a minute cost.",
+    ),
     "self_serve_inr_per_min": _m(
         "billing",
         "prices",
@@ -3658,6 +3675,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "campaign_consent_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
     "engine_recording_keep_days": ControlHint(unit="days"),
     "rate_floor_assumed_prompt_chars": ControlHint(unit="characters"),
+    "call_cost_rise_pct": ControlHint(unit="percent"),
+    "call_cost_rise_min_minutes": ControlHint(unit="minutes"),
     "pe_verification_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
     "ucc_proof_warn_hours": ControlHint(unit="hours", help="4 to 96."),
     "ucc_complainants_alarm": ControlHint(unit="people", help="1 to 5."),

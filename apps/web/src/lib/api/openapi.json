@@ -27305,6 +27305,66 @@
         "title": "CostEstimateOut",
         "type": "object"
       },
+      "CostPerMinuteOut": {
+        "additionalProperties": false,
+        "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodOut"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "rise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rise_min_minutes": {
+            "title": "Rise Min Minutes",
+            "type": "integer"
+          },
+          "rise_pct": {
+            "title": "Rise Pct",
+            "type": "integer"
+          },
+          "unit": {
+            "enum": [
+              "week",
+              "month"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "periods",
+          "rise",
+          "computed_at",
+          "rise_pct",
+          "rise_min_minutes"
+        ],
+        "title": "CostPerMinuteOut",
+        "type": "object"
+      },
       "CostPerResultOut": {
         "additionalProperties": false,
         "properties": {
@@ -30183,6 +30243,77 @@
           "held_for_bulk_worker"
         ],
         "title": "DeadLetterQueueOut",
+        "type": "object"
+      },
+      "DearCallOut": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "client": {
+            "title": "Client",
+            "type": "string"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "inr": {
+            "title": "Inr",
+            "type": "string"
+          },
+          "inr_per_min": {
+            "title": "Inr Per Min",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "string"
+          },
+          "tenant_id": {
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "voice": {
+            "enum": [
+              "clear",
+              "studio"
+            ],
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "tenant_id",
+          "client",
+          "ended_at",
+          "voice",
+          "minutes",
+          "inr",
+          "inr_per_min"
+        ],
+        "title": "DearCallOut",
+        "type": "object"
+      },
+      "DearCallsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/DearCallOut"
+            },
+            "title": "Calls",
+            "type": "array"
+          }
+        },
+        "required": [
+          "calls"
+        ],
+        "title": "DearCallsOut",
         "type": "object"
       },
       "DecideStep": {
@@ -52621,6 +52752,140 @@
         "title": "MetricOut",
         "type": "object"
       },
+      "MinuteOut": {
+        "additionalProperties": false,
+        "description": "What a minute cost over some calls. `inr_per_min` is null where no minute was sold.",
+        "properties": {
+          "because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "price",
+                  "use",
+                  "mix"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Because"
+          },
+          "before_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Inr Per Min"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Pct"
+          },
+          "inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inr Per Min"
+          },
+          "keeps_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keeps Inr Per Min"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "string"
+          },
+          "moved": {
+            "anyOf": [
+              {
+                "enum": [
+                  "voice",
+                  "service",
+                  "thinking",
+                  "hearing",
+                  "after"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartOut"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "same": {
+            "title": "Same",
+            "type": "boolean"
+          },
+          "sells_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sells Inr Per Min"
+          },
+          "unpriced_calls": {
+            "title": "Unpriced Calls",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "minutes",
+          "inr_per_min",
+          "before_inr_per_min",
+          "change_pct",
+          "same",
+          "because",
+          "moved",
+          "parts",
+          "sells_inr_per_min",
+          "keeps_inr_per_min",
+          "unpriced_calls"
+        ],
+        "title": "MinuteOut",
+        "type": "object"
+      },
       "MinutePartOut": {
         "additionalProperties": false,
         "description": "One vendor's published part of a minute on an engine that runs on our own keys.",
@@ -57166,6 +57431,86 @@
         "title": "ParamIn",
         "type": "object"
       },
+      "PartOut": {
+        "additionalProperties": false,
+        "description": "One part of a minute, now and in the days it is judged beside. Rupees as exact strings.",
+        "properties": {
+          "because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "price",
+                  "use",
+                  "mix"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Because"
+          },
+          "before_inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Inr Per Min"
+          },
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Pct"
+          },
+          "inr_per_min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inr Per Min"
+          },
+          "part": {
+            "enum": [
+              "voice",
+              "service",
+              "thinking",
+              "hearing",
+              "after"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "same": {
+            "title": "Same",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "part",
+          "inr_per_min",
+          "before_inr_per_min",
+          "change_pct",
+          "same",
+          "because"
+        ],
+        "title": "PartOut",
+        "type": "object"
+      },
       "PartnerLinkOut": {
         "additionalProperties": false,
         "properties": {
@@ -58194,6 +58539,50 @@
           "calls"
         ],
         "title": "PerformanceOutcomeOut",
+        "type": "object"
+      },
+      "PeriodOut": {
+        "additionalProperties": false,
+        "description": "One IST week or month, both days counted. `running` while it is not over.",
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/MinuteOut"
+          },
+          "clear": {
+            "$ref": "#/components/schemas/MinuteOut"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "fixed_inr": {
+            "title": "Fixed Inr",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "studio": {
+            "$ref": "#/components/schemas/MinuteOut"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "running",
+          "all",
+          "clear",
+          "studio",
+          "fixed_inr"
+        ],
+        "title": "PeriodOut",
         "type": "object"
       },
       "PhoneServiceOut": {
@@ -70777,6 +71166,88 @@
           }
         },
         "title": "RingsFromOut",
+        "type": "object"
+      },
+      "RiseOut": {
+        "additionalProperties": false,
+        "description": "What costs more than usual: the last seven whole days beside the four weeks before.",
+        "properties": {
+          "because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "price",
+                  "use",
+                  "mix"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Because"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "inr_per_min": {
+            "title": "Inr Per Min",
+            "type": "string"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "enum": [
+                  "voice",
+                  "service",
+                  "thinking",
+                  "hearing",
+                  "after"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part"
+          },
+          "rise_pct": {
+            "title": "Rise Pct",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "usual_inr_per_min": {
+            "title": "Usual Inr Per Min",
+            "type": "string"
+          },
+          "voice": {
+            "enum": [
+              "clear",
+              "studio"
+            ],
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice",
+          "part",
+          "inr_per_min",
+          "usual_inr_per_min",
+          "rise_pct",
+          "because",
+          "start",
+          "end"
+        ],
+        "title": "RiseOut",
         "type": "object"
       },
       "RollbackIn": {
@@ -99851,6 +100322,120 @@
           }
         },
         "summary": "Every live client's month \u2014 revenue, our cost, margin \u2014 worst margin first",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "billing:read"
+      }
+    },
+    "/v1/admin/spend/cost-per-minute": {
+      "get": {
+        "operationId": "cost_per_minute_v1_admin_spend_cost_per_minute_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unit",
+            "required": false,
+            "schema": {
+              "default": "month",
+              "enum": [
+                "week",
+                "month"
+              ],
+              "title": "Unit",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostPerMinuteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What a minute of call cost us in each of the last twelve weeks or months",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "billing:read"
+      }
+    },
+    "/v1/admin/spend/cost-per-minute/calls": {
+      "get": {
+        "operationId": "dearest_calls_v1_admin_spend_cost_per_minute_calls_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "End",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "voice",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "clear",
+                    "studio"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Voice"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DearCallsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The calls that cost us most for each minute between two days",
         "tags": [
           "admin"
         ],

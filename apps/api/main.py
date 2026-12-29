@@ -209,6 +209,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.authn.waiting_invitations import router as waiting_invitations_router
     from apps.api.billing.ai_quota_routes import router as ai_quota_router
     from apps.api.billing.auto_recharge_routes import router as auto_recharge_router
+    from apps.api.billing.call_cost_routes import router as call_cost_router
     from apps.api.billing.cap_routes import router as caps_router
     from apps.api.billing.client_price_routes import router as client_price_router
     from apps.api.billing.comp_routes import router as comp_admin_router
@@ -727,6 +728,7 @@ def _mount_routers(application: FastAPI) -> None:
     # and `/v1/billing/spend/daily`, with the other `/v1/billing/*` routers for their reason.
     application.include_router(billing_history_router)
     application.include_router(spend_admin_router)
+    application.include_router(call_cost_router)
     # THE CLIENT'S OWN WALLET (2 Sep 2026): balance, how long it lasts, where it went,
     # the ledger with a receipt per payment, and the payments that failed. Literal
     # `/v1/billing/wallet`, declared with the other `/v1/billing/*` routers for the
