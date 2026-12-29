@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
@@ -163,6 +163,12 @@ async def in_force(
     found = await latest(session, tenant_id=tenant_id)
     state: State = "none" if found is None else found.state(at.astimezone(IST).date())
     return state, None if state == "none" else found
+
+
+async def offer_waits(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Is there an offer the client can answer now?"""
+    state, _ = await in_force(session, tenant_id=tenant_id, at=datetime.now(UTC))
+    return state == "offered"
 
 
 async def history(session: AsyncSession, *, tenant_id: UUID) -> list[Step]:
@@ -553,6 +559,7 @@ __all__ = [
     "latest",
     "month_holding",
     "offer",
+    "offer_waits",
     "offer_words",
     "owe_notice",
     "price_steps",

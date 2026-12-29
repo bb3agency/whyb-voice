@@ -613,6 +613,31 @@ async def test_one_client_that_cannot_be_read_does_not_hide_the_others(
     assert raised.count(("commitment_month_short", str(tenant_id))) == 1
 
 
+async def test_the_bell_says_an_offer_is_ready_only_while_one_waits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    operator = await _operator()
+    tenant_id, owner = await _prepaid()
+
+    async def ready() -> int:
+        async with _client() as http:
+            feed = (await http.get("/v1/notifications", headers=owner)).json()
+        return [item["title"] for item in feed["items"]].count("Your offer is ready in Billing.")
+
+    await _offer(operator, tenant_id)
+    assert await ready() == 1
+    async with _client() as http:
+        await http.post(_path(tenant_id, "/withdraw"), headers=operator)
+    assert await ready() == 0
+    second = (await _offer(operator, tenant_id)).json()["current"]["id"]
+    assert await ready() == 1, "one notice for the offer that waits, none for the one before"
+    await _answer(owner, second, "decline")
+    assert await ready() == 0
+    monkeypatch.setattr(get_settings(), "commitment_offer_days", -1)
+    assert (await _offer(operator, tenant_id)).json()["state"] == "none", "run out yesterday"
+    assert await ready() == 0
+
+
 # --- the emails ----------------------------------------------------------------------------
 
 
