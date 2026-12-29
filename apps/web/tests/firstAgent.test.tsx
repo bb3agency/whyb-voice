@@ -1229,6 +1229,26 @@ describe("meet your agent", () => {
     expect(within(card).getByRole("link", { name: "Write one" }).getAttribute("href")).toContain(`/inbound/${LINE_ID}`);
   });
 
+  it("waits for the phone's code, and not for a tick, once every box is ticked", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/first-run": built(),
+        "/v1/agents": [agent()],
+        [`/v1/calls?agent_id=${AGENT_ID}&limit=1`]: [],
+        "/v1/trial": TRIAL,
+        "/v1/legal/readiness": { ...READINESS, documents: [], outstanding_documents: 0 },
+        "/v1/compliance/outbound-pledge": { ...PLEDGE, is_current: true },
+        "POST /v1/trial/own-number": { attested: false, needs_code: true },
+      }),
+    );
+    fireEvent.change(await screen.findByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43210" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /This number is my own/ }));
+    expect(await screen.findByRole("button", { name: "Send the code" })).toBeTruthy();
+    expect(screen.queryByText("Tick each box above.")).toBeNull();
+    expect(screen.getByText("Enter the code from WhatsApp first.")).toBeTruthy();
+  });
+
   it("holds the call until every outstanding tick is ticked, then accepts each and rings", async () => {
     const { calls } = await renderClientPage(
       page,
