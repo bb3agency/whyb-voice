@@ -82,6 +82,11 @@ def connected(monkeypatch: pytest.MonkeyPatch) -> uuid.UUID:
 
     monkeypatch.setattr(execution, "opening_hours", _no_hours)
 
+    async def _open_every_day(session: Any) -> frozenset[Any]:
+        return frozenset()
+
+    monkeypatch.setattr(execution, "_closed_on", _open_every_day)
+
     async def _none_waiting(session: Any, **_: Any) -> list[Any]:
         return []
 
