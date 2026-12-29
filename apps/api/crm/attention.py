@@ -1241,6 +1241,8 @@ FAILED_CALL_DAYS = 2
 #: What a goal-reached row asks of the owner. Neutral on purpose: what the goal was is the
 #: business's own outcome label, in the title.
 GOAL_REACHED_DETAIL = "Follow up while it is fresh."
+#: In its place for somebody who may not be rung: what they reached is still news.
+GOAL_REACHED_NEVER_RING_DETAIL = "This number is on your do-not-call list."
 
 
 def _who(name: str | None, words: CallerWords | None) -> str:
@@ -1305,7 +1307,8 @@ async def hot_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> Att
         await session.execute(
             text(
                 "SELECT l.id, l.name, COALESCE(l.status_set_at, l.updated_at) AS reached_at, "
-                "count(*) OVER () AS matching "
+                "count(*) OVER () AS matching, EXISTS (SELECT 1 FROM dnc_list d "
+                "  WHERE d.phone_e164 = l.phone_e164) AS never_ring "
                 f"FROM leads l JOIN {BECAME_LEADS_SQL} AS bl ON bl.id = l.id "
                 "WHERE l.status = 'hot' AND l.deleted_at IS NULL "
                 f"  AND NOT {BOOKED_BY_THE_BUSINESS_SQL} "
@@ -1326,7 +1329,7 @@ async def hot_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> Att
                 kind="lead_hot",
                 id=str(row[0]),
                 title=goal_title(row[1], labels.get(row[0]), words or CallerWords(), stages),
-                detail=GOAL_REACHED_DETAIL,
+                detail=GOAL_REACHED_NEVER_RING_DETAIL if row.never_ring else GOAL_REACHED_DETAIL,
                 rule=None,
                 occurred_at=row[2],
                 href=f"/leads/{row[0]}",

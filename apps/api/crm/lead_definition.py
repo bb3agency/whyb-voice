@@ -138,6 +138,20 @@ WAITING_FOR_US_SQL: Final = (
     f"WHERE l.status = 'hot' AND NOT {BOOKED_BY_THE_BUSINESS_SQL})"
 )
 
+
+def lead_source_of_call(*, direction: str, trial: bool, campaign: bool) -> str:
+    """How a lead came to us, from the call that created it (`crm/models.LEAD_SOURCES`).
+
+    `test_call` for a test call, a free trial's or a paying owner's own (founder decision 7,
+    D-859), `campaign` only for a campaign dial, `outbound_call` for any other call we placed (a
+    call back, the "call this lead" button)."""
+    if trial:
+        return "test_call"
+    if direction == "inbound":
+        return "inbound_call"
+    return "campaign" if campaign else "outbound_call"
+
+
 __all__ = [
     "BECAME_LEADS_SQL",
     "BOOKED_BY_THE_BUSINESS_SQL",
@@ -152,6 +166,7 @@ __all__ = [
     "clean_stage_labels",
     "default_stage_name",
     "goal_reached_words",
+    "lead_source_of_call",
     "stage_name",
 ]
 

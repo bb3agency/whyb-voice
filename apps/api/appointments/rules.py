@@ -12,7 +12,7 @@ from typing import Final, Literal
 
 from whyb_shared.calling_window import DEFAULT_WINDOW, IST, ist_wall_clock, within_window
 
-from apps.api.appointments.models import CallKind, State
+from apps.api.appointments.models import CallKind, Source, State
 
 #: States in which a reminder still has a question to ask, and a late call somebody to ask about.
 _ASKABLE: Final[frozenset[State]] = frozenset({"booked"})
@@ -21,6 +21,10 @@ _AWAITED: Final[frozenset[State]] = frozenset({"booked", "coming", "no_answer"})
 NEEDS_OWNER: Final[frozenset[State]] = frozenset({"wants_time", "no_answer"})
 #: States that end an appointment.
 OVER: Final[frozenset[State]] = frozenset({"arrived", "cancelled"})
+
+#: Bookings whose name a person typed as one. A calendar's title and an agent's words may say what
+#: the visit is for, so neither is ever said on a call nor kept as somebody's name.
+NAMED_BY_A_PERSON: Final[frozenset[Source]] = frozenset({"typed", "list"})
 
 #: Why no call is planned: a code, worded on the page.
 NoCall = Literal[
@@ -143,6 +147,7 @@ def is_late(state: State, starts_at: datetime, *, now: datetime) -> bool:
 
 
 __all__ = [
+    "NAMED_BY_A_PERSON",
     "NEEDS_OWNER",
     "OVER",
     "Figures",

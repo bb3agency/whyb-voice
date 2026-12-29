@@ -106,10 +106,13 @@ async def _shaped(
 ) -> list[s.AppointmentOut]:
     found = await session.execute(_LAST_CALLS, {"ids": [row.id for row in rows]})
     last = {UUID(str(r[0])): (str(r[1]), r[2]) for r in found}
-    return [_out(row, last.get(row.id), now) for row in rows]
+    never = await service.never_rung(session, rows)
+    return [_out(row, last.get(row.id), now, never=row.id in never) for row in rows]
 
 
-def _out(row: service.Row, last: tuple[str, datetime] | None, now: datetime) -> s.AppointmentOut:
+def _out(
+    row: service.Row, last: tuple[str, datetime] | None, now: datetime, *, never: bool
+) -> s.AppointmentOut:
     called = None
     if last is not None:
         kind, _, ended = last[0].partition("_")
@@ -134,9 +137,9 @@ def _out(row: service.Row, last: tuple[str, datetime] | None, now: datetime) -> 
         wanted_at=row.wanted_at,
         wanted_words=row.wanted_words,
         next_call=s.NextCallOut(kind=row.call_kind, at=row.next_call_at)
-        if row.call_kind is not None and row.next_call_at is not None
+        if row.call_kind is not None and row.next_call_at is not None and not never
         else None,
-        no_call_reason=cast(Any, row.no_call_reason),
+        no_call_reason="refused" if never else cast(Any, row.no_call_reason),
         last_call=called,
         calls_made=row.calls_made,
         answered_at=row.answered_at,

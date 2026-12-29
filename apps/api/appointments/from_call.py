@@ -6,6 +6,7 @@ the call: what cannot be kept is logged, and the calendar's own read brings it i
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -17,6 +18,7 @@ from apps.api.actions.execution import CallFacts
 from apps.api.actions.schema import CalendarConfig
 from apps.api.actions.service import LoadedTool
 from apps.api.appointments import service
+from apps.api.appointments.events import NAME_MAX
 from apps.api.appointments.settings import CalendarRef
 from apps.api.core.logging import get_logger
 from apps.api.ingest.service import normalize_phone
@@ -42,8 +44,8 @@ async def keep(
         return None
 
 
-async def _name_of(session: AsyncSession, phone: str | None) -> str | None:
-    """The name held for this person, which is surer than the title the agent wrote."""
+async def _name_held(session: AsyncSession, phone: str | None) -> str | None:
+    """The name on this person's record."""
     name = await session.scalar(
         text(
             "SELECT btrim(name) FROM leads WHERE phone_e164 = :phone AND deleted_at IS NULL "
@@ -52,6 +54,15 @@ async def _name_of(session: AsyncSession, phone: str | None) -> str | None:
         {"phone": phone},
     )
     return str(name) if name else None
+
+
+def _whose(held: str | None, title: str | None) -> str | None:
+    """Whom the booking is for. The name held for the caller is surer than the title the agent
+    wrote, unless that title names somebody else: a mother booking for each of her children."""
+    if held is None or title is None:
+        return held or title
+    words = re.findall(r"\w+", title.casefold())
+    return held if held.casefold().split()[0].strip(".,") in words else title
 
 
 async def _keep(
@@ -66,12 +77,12 @@ async def _keep(
     if tool.credential_id is None or not isinstance(starts, str) or not isinstance(ends, str):
         return None
     config = CalendarConfig.model_validate(tool.config)
-    title = args.get(config.summary_param) if config.summary_param else None
+    title = str(args.get(config.summary_param) or "").strip() if config.summary_param else ""
     phone = normalize_phone(call.caller_e164) if call.caller_e164 else None
     row, _ = await service.create(
         session,
         service.New(
-            name=await _name_of(session, phone) or (str(title).strip()[:120] if title else None),
+            name=_whose(await _name_held(session, phone), title[:NAME_MAX] or None),
             phone_e164=phone,
             starts_at=datetime.fromisoformat(starts),
             ends_at=datetime.fromisoformat(ends),

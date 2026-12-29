@@ -26,6 +26,7 @@ from apps.api.appointments import settings as own
 from apps.api.appointments.models import By, CallKind, Source, State
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.crm.lead_definition import lead_source_of_call
 from apps.api.crm.one_call import make_lead
 from apps.api.crm.service import emit_lead_updated, set_lead_status
 from apps.api.db.base import uuid7
@@ -207,6 +208,23 @@ async def ahead_for_phone(session: AsyncSession, phone_e164: str, *, now: dateti
         )
     ).mappings()
     return [_row(row) for row in rows]
+
+
+async def never_rung(session: AsyncSession, rows: Sequence[Row]) -> frozenset[UUID]:
+    """Those of `rows` with a call planned to a number on the do-not-call list, which the gate
+    will refuse. Asked when they are shown: numbers join and leave that list by many doors."""
+    phones = [row.phone_e164 for row in rows if row.next_call_at is not None]
+    if not phones:
+        return frozenset()
+    held = set(
+        (
+            await session.execute(
+                text("SELECT phone_e164 FROM dnc_list WHERE phone_e164 = ANY(:phones)"),
+                {"phones": phones},
+            )
+        ).scalars()
+    )
+    return frozenset(row.id for row in rows if row.next_call_at and row.phone_e164 in held)
 
 
 # --- the history ---------------------------------------------------------------------------
@@ -490,9 +508,10 @@ async def create(
     lead_id = await _lead_for(
         session,
         new.phone_e164,
-        name=new.name,
+        name=new.name if new.source in rules.NAMED_BY_A_PERSON else None,
         tenant_id=tenant_id,
         agent_id=new.agent_id or settings.agent_id,
+        call_id=new.source_call_id,
     )
     appointment_id = uuid7()
     # An event made on a call is written over once with our marks, the name and the number, so it is
@@ -542,9 +561,10 @@ async def _lead_for(
     name: str | None,
     tenant_id: UUID,
     agent_id: UUID | None,
+    call_id: UUID | None = None,
 ) -> UUID | None:
     """The person's own record, made when they have none; None without a number, or for somebody
-    whose record was deleted, who is not brought back."""
+    whose record was deleted, who is not brought back. `call_id`: the call they booked on."""
     if phone_e164 is None:
         return None
     found = await session.scalar(
@@ -560,11 +580,32 @@ async def _lead_for(
         return None
     try:
         made, _ = await make_lead(
-            session, tenant_id=tenant_id, phone=phone_e164, agent_id=agent_id, name=name
+            session,
+            tenant_id=tenant_id,
+            phone=phone_e164,
+            agent_id=agent_id,
+            name=name,
+            source=await _source_of(session, call_id),
         )
     except ProblemError:
         return None
     return made
+
+
+async def _source_of(session: AsyncSession, call_id: UUID | None) -> str:
+    """How somebody who booked came to us, as the call itself will say when it is written up."""
+    call = (
+        await session.execute(
+            text(
+                "SELECT direction, trial_call OR paid_test_call, campaign_id IS NOT NULL "
+                "FROM calls WHERE id = :id"
+            ),
+            {"id": call_id},
+        )
+    ).first()
+    if call is None:
+        return "manual"
+    return lead_source_of_call(direction=str(call[0]), trial=bool(call[1]), campaign=bool(call[2]))
 
 
 async def tell_calendar(session: AsyncSession, row: Row, *, tenant_id: UUID) -> None:
@@ -677,7 +718,7 @@ async def _changed(
             "lead_id": await _lead_for(
                 session,
                 sets["phone_e164"],
-                name=sets.get("name", row.name),
+                name=sets.get("name", row.name) if row.source in rules.NAMED_BY_A_PERSON else None,
                 tenant_id=tenant_id,
                 agent_id=row.agent_id or resolved.agent_id,
             ),
@@ -994,6 +1035,7 @@ __all__ = [
     "mark_arrived",
     "move",
     "names_with",
+    "never_rung",
     "next_version",
     "not_found",
     "note",

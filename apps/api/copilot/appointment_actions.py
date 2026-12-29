@@ -89,7 +89,10 @@ async def _appointments_list(
     rows = await service.of_day(session, day)
     if not rows:
         return f"Nobody is booked on {day:%a} {day.day} {day:%b}."
-    counts = await service.counts_of(session, day)
+    counts, never = (
+        await service.counts_of(session, day),
+        await service.never_rung(session, rows[:_SHOWN]),
+    )
     needs = sum(counts.get(state, 0) for state in rules.NEEDS_OWNER)
     off, booked = counts.get("cancelled", 0), sum(counts.values())
     lines = [
@@ -102,7 +105,13 @@ async def _appointments_list(
                 f"{_STATE_WORDS[row.state]}"
                 + (f" · wants {_when(row.wanted_at)}" if row.wanted_at else "")
                 + (f" · with {row.with_whom}" if row.with_whom else "")
-                + (f" · call due {_when(row.next_call_at)}" if row.next_call_at else "")
+                + (
+                    " · will not be called, on the do-not-call list"
+                    if row.id in never
+                    else f" · call due {_when(row.next_call_at)}"
+                    if row.next_call_at
+                    else ""
+                )
             )
             + f" [appointment_id {row.id}]"
             + (f" [lead_id {row.lead_id}]" if row.lead_id else "")

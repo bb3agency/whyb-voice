@@ -655,7 +655,7 @@ export function bookingTools(
       pre_call_message: "One moment while I book that.",
       params: [
         { name: "start", source: "ai", value: null, lead_var: null, type: "string", required: true, description: `The agreed start time, ${TIME_FORMAT}.` },
-        { name: "summary", source: "ai", value: null, lead_var: null, type: "string", required: false, description: "The caller's name and what the booking is for." },
+        { name: "summary", source: "ai", value: null, lead_var: null, type: "string", required: false, description: "The name of the person the booking is for, and what it is for." },
       ],
       config: { operation: "book", start_param: "start", end_param: null, summary_param: "summary", ...rules },
     },

@@ -228,8 +228,7 @@ async def what_for(
         session, ref.kind, row.starts_at, tenant_id=tenant_id, language=language, now=now
     )
     booking = (await words_for(session, tenant_id)).booking
-    # A name from a calendar's title or an agent's words may say what the visit is for.
-    name = row.name if row.source in ("typed", "list") else None
+    name = row.name if row.source in rules.NAMED_BY_A_PERSON else None
     return brief(row, ref.kind, booking=booking, line=line, now=now), name
 
 
