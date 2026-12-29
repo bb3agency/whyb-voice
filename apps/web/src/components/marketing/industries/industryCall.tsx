@@ -14,8 +14,8 @@ import { founderLine } from "@/lib/founderLines";
  * yes/no field as "Yes"/"No", `Budget (lakhs)` as a bare number because the unit is in the
  * label.
  *
- * Every agent's first line carries the AI disclosure and the recording notice, because
- * both are volunteered by default (D-163, hard rule 5). The four calls are in the three
+ * Every agent opens with its greeting alone: the AI and recording notices are the client's to switch
+ * on, and start off (D-669). The four calls are in the three
  * languages the product offers; a non-English turn carries its `lang` so a screen reader
  * switches voice, with the English under it. A call-derived lead arrives as `new`: the pipeline
  * moves a lead to Hot only for a call whose business outcome does
@@ -47,7 +47,7 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
       {
         who: "Agent",
         said: founderLine("marketing.industry_call.0"),
-        en: "Namaskaram, Sunrise Dental. I am an AI assistant, and this call is recorded. How can I help?",
+        en: "Hello, Sunrise Dental. How can I help?",
       },
       {
         who: "Caller",
@@ -85,7 +85,7 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
       {
         who: "Agent",
         said: founderLine("marketing.industry_call.5"),
-        en: "Namaskaram, Gachibowli Homes. I am an AI assistant, and this call is recorded. What kind of home are you looking for?",
+        en: "Hello, Gachibowli Homes. What kind of home are you looking for?",
       },
       {
         who: "Caller",
@@ -127,7 +127,7 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
     turns: [
       {
         who: "Agent",
-        said: "Hello, Suraksha Advisors. I am an AI assistant, and this call is recorded. How can I help?",
+        said: "Good morning, Suraksha Advisors. How can I help?",
       },
       {
         who: "Caller",
@@ -161,7 +161,7 @@ export const INDUSTRY_CALLS: Record<string, IndustryCall> = {
       {
         who: "Agent",
         said: founderLine("marketing.industry_call.11"),
-        en: "Namaste, Vision Academy. I am an AI assistant, and this call is recorded. How can I help?",
+        en: "Hello, Vision Academy. How can I help?",
       },
       {
         who: "Caller",

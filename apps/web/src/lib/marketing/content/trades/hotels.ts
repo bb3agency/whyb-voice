@@ -37,9 +37,7 @@ export const page: TradePageCopy = {
           lines: [
             { who: "Caller", says: "Hello, Godavari Residency? Do you have rooms on the 14th?" },
             { who: "Agent", says: "I can take your request for the 14th and the front desk will confirm it. How many nights, and how many of you?" },
-            { who: "Caller", says: "One night. Three adults, two children. Wait, am I talking to a computer?" },
-            { who: "Agent", says: "Yes, I'm an AI assistant for the hotel. I can take this down, or the desk can call you in the morning." },
-            { who: "Caller", says: "It's fine, go on. What is the rate?" },
+            { who: "Caller", says: "One night. Three adults, two children. What is the rate?" },
             { who: "Agent", says: "The family room is 2,800 rupees a night with breakfast, and an extra bed is 500." },
             { who: "Caller", says: "Good. So is it booked?" },
             { who: "Agent", says: "Not yet. The desk will confirm by 9 tomorrow morning. Please wait for that before you travel." },

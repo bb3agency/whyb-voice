@@ -71,9 +71,8 @@ const solutions = (cost: string | null): readonly Solution[] => [
     scene: <AnswerScene />,
     more: { href: "/jobs/receptionist", label: "More on answering calls" },
     does: [
-      // ai_disclosure_enabled DEFAULT false (D-669); the line itself is NOT NULL and
-      // non-blank, and the truthful answer is appended to every prompt (hard rule 5).
-      "It opens with your greeting. If a caller asks, it says it is an AI.",
+      // Both opening notices start off (D-669), so a call opens with the greeting alone.
+      "It opens with your greeting, in your words.",
       // apps/api/agents/models.py:215 server_default 'te-IN'.
       "It speaks Telugu, Hindi or English. A new agent starts in Telugu.",
       // apps/api/crm/service.py:27 count_after_hours_calls -> after_hours_captured_7d.
@@ -87,7 +86,7 @@ const solutions = (cost: string | null): readonly Solution[] => [
     ],
     yours: [
       "Your opening hours.",
-      "Its greeting, and whether the greeting says it is an AI.",
+      "Its greeting.",
       "The questions it asks.",
       "Who takes a call that needs a person, in what order and at what hours.",
     ],
@@ -236,7 +235,6 @@ const solutions = (cost: string | null): readonly Solution[] => [
       // apps/api/agents/service.py:1193 publish_agent; compose_engine_prompt appends the
       // truthful-answer promise above the client's script (hard rule 5).
       "A change to the script or the questions reaches live calls when you publish it.",
-      "Asked whether it is an AI or whether the call is recorded, it answers truthfully. No script can change that.",
     ],
     yours: [
       "The facts, in your words.",

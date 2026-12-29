@@ -93,14 +93,12 @@ describe("each trade's opened call", () => {
   );
 
   it.each(Object.entries(INDUSTRY_CALLS))(
-    "%s opens with the AI disclosure and the recording notice",
+    "%s opens as a person picks up the phone, with no notice said unasked (D-1322)",
     (_id, call) => {
       const first = call.turns[0];
       expect(first?.who).toBe("Agent");
       // The English line is what a reader of the page can check, whatever was spoken.
-      const english = first?.en ?? first?.said ?? "";
-      expect(english).toMatch(/\bAI assistant\b/);
-      expect(english).toMatch(/\brecorded\b/);
+      expect(first?.en ?? first?.said ?? "").not.toMatch(/\bAI\b|\brecorded\b/);
     },
   );
 });

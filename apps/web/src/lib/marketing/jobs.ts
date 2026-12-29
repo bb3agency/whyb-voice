@@ -54,8 +54,7 @@ export const JOBS: readonly JobCopy[] = [
       {
         title: "It speaks from your facts",
         body:
-          "It uses the facts and documents you gave it, and all your agents share them. " +
-          "Asked whether it is an AI, it says so.",
+          "It uses the facts and documents you gave it, and all your agents share them.",
       },
       {
         title: "You get the lead",

@@ -25,7 +25,7 @@ export const CLINIC_TURNS: readonly CallTurn[] = [
   {
     who: "Agent",
     te: founderLine("marketing.feature_mockups.0"),
-    en: "Namaskaram, Sunrise Dental. I am an AI assistant, and this call is recorded. How can I help?" },
+    en: "Hello, Sunrise Dental. How can I help?" },
   {
     who: "Caller",
     te: founderLine("marketing.feature_mockups.1"),
