@@ -692,6 +692,23 @@ describe("the result is the server's answer, and a partial failure reads as one"
   });
 });
 
+describe("staff who may call one person (D-1305)", () => {
+  it("are told campaigns are the owner's, not that they cannot call", async () => {
+    await renderClientPage(
+      <LeadsPage />,
+      routes({
+        "/v1/me": { ...ME, role: "staff", permissions: ["leads:read", "leads:write", "calls:place"] },
+        "/v1/campaigns": [{ id: "c-1", name: "Diwali offers", status: "draft", classification: "service", contacts: 0, connected: 0, created_at: "2026-10-27T05:00:00Z" }],
+      }),
+    );
+    await tick("Ramesh Kumar");
+    fireEvent.change(await screen.findByLabelText("Bulk action"), { target: { value: "campaign" } });
+    const add = (await screen.findByRole("button", { name: "Add 1 person" })) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    expect(add.title).toBe("Only an account owner can start or run campaigns.");
+  });
+});
+
 describe("inline edit says so on the row when it fails", () => {
   it("puts the server's sentence in the row rather than reverting in silence", async () => {
     await renderClientPage(<LeadsPage />, {

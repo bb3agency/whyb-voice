@@ -45,6 +45,7 @@ import { useClientSession } from "@/lib/api/session";
 import { useAgents } from "@/lib/api/agents";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
 import { useOwnWords } from "@/lib/api/ownWords";
+import { leadWords } from "@/lib/ownWords";
 import { endingLabel } from "@/lib/callReview";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
@@ -453,12 +454,12 @@ export function PerformanceScreen() {
               title={COPY.busyTitle}
               hideTitle
               description={rangeWords}
-              unit={heatmapMetric === "calls" ? "calls" : leadsLabel.toLowerCase()}
+              unit={heatmapMetric === "calls" ? "calls" : leadWords(own).newLeads}
               // The server numbers weekdays 1 (Monday) to 7; the chart counts from 0.
               cells={heatmap.data ? heatmap.data.cells.map((cell) => ({ weekday: cell.weekday - 1, hour: cell.hour, count: cell.count })) : []}
               loading={!heatmap.data && !heatmap.error}
               error={chartError(heatmap.error, COPY.busyError, () => void heatmap.refetch())}
-              empty={heatmapMetric === "calls" ? "No calls in this period." : `No ${leadsLabel.toLowerCase()} in this period.`}
+              empty={heatmapMetric === "calls" ? "No calls in this period." : `No ${leadWords(own).newLeads} in this period.`}
             />
           </FoldSection>
 

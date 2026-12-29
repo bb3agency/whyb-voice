@@ -12,7 +12,7 @@ import type { Performance } from "@/lib/api/performance";
 import { useClientSession } from "@/lib/api/session";
 
 import { REPLY_SPEED_FIXTURE } from "./fixtures/proof";
-import { problem, renderClientPage, stillLoading } from "./harness";
+import { ownWordsRead, problem, renderClientPage, stillLoading } from "./harness";
 import { everyRowOpen } from "./rows";
 
 /**
@@ -422,6 +422,11 @@ describe("the period table and who called (D-893 L7)", () => {
     expect(screen.getByText(/16 calls, 13 answered, 4 new leads, ₹1,550.5 spent/)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("radio", { name: "Month" })));
     await waitFor(() => expect(calls.some((call) => call.path === monthPath)).toBe(true));
+  });
+
+  it("keeps the capitals of a business's own word inside a sentence (D-1334)", async () => {
+    await renderClientPage(page, routes({ "/v1/own-words": ownWordsRead({ person: "NRI guest", people: "NRI guests" }) }));
+    expect(await screen.findByText(/16 calls, 13 answered, 4 interested NRI guests/)).toBeTruthy();
   });
 
   it("says spend is for people who can see billing when the server withholds it", async () => {
