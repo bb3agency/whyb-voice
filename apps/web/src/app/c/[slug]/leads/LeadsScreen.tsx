@@ -248,7 +248,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
   // The batch's answer is the summary the bar keeps; a refused request shows in the dialog.
   const bulkRun = useActionFeedback(bulk, { errorDisplay: "inline" });
   const mayEditLead = useWriteAccess(session, "leads:write", say("edit a person"));
-  const mayDispatch = useWriteAccess(session, "leads:dispatch", say("call somebody from this table"));
+  const mayDispatch = useWriteAccess(session, "leads:dispatch", say("start or run campaigns"));
   const mayCall = useWriteAccess(session, "calls:place", say("call somebody from this table"));
   const me = useMe(session);
   /**

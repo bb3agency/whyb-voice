@@ -25,7 +25,7 @@ SOURCE_WORDS: Final[dict[str, str]] = {
     "test_call": "Test call",
     "campaign": "Campaign",
     "webhook": "Website form",
-    "manual": "Import",
+    "manual": "Added by your team",
 }
 
 OUTCOME_WORDS: Final[dict[str, str]] = {

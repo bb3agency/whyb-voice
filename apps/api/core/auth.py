@@ -367,14 +367,15 @@ def _account_closed(
     asks them to hurry and states no day.
     """
     if erased:
-        detail = "This account was closed, and its calls and leads have been deleted."
+        detail = "This account was closed. Its calls and people's details have been deleted."
         todo = "If you have a question about it, contact us."
     elif erase_after is None or erase_after <= (now or datetime.now(UTC)):
-        detail = "This account is closed, and its calls and leads are about to be deleted."
+        detail = "This account is closed. Its calls and people's details are about to be deleted."
         todo = "To have it opened again, or to get a copy of your data, contact us now."
     else:
         detail = (
-            f"This account is closed. We delete its calls and leads on {ist_day(erase_after)}. "
+            f"This account is closed. We delete its calls and "
+            f"people's details on {ist_day(erase_after)}. "
             "Until then it can be opened again."
         )
         todo = "To have it opened again, or to get a copy of your data, contact us before that day."

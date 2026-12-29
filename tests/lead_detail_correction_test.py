@@ -223,6 +223,19 @@ async def test_what_was_typed_is_read_by_the_details_own_type() -> None:
     assert (await lead.correct("no_such_detail", "x", expected=None)).status_code == 404
 
 
+async def test_a_detail_a_form_named_with_a_slash_can_be_corrected() -> None:
+    lead = await _lead()
+    await lead.rang({"budget": 100}, at=datetime.now(UTC))
+    async with tenant_session(lead.tenant_id) as session:
+        await session.execute(
+            text("""UPDATE leads SET data = data || '{"Area/City": "Miyapur"}' WHERE id = :lid"""),
+            {"lid": lead.id},
+        )
+    answer = await lead.correct("Area%2FCity", "Kukatpally", expected="Miyapur")
+    assert answer.status_code == 200, answer.text
+    assert (await lead.detail("Area/City"))["value"] == "Kukatpally"
+
+
 async def test_a_change_made_meanwhile_is_not_written_over_unseen() -> None:
     lead = await _lead()
     await lead.rang({"budget": 100}, at=datetime.now(UTC))

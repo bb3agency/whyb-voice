@@ -685,7 +685,7 @@ def _shed_problem(status: PlatformStatus) -> ProblemError:
     # an end time, without one there is the fallback below.
     if status.maintenance == "active" or status.mode == "maintenance":
         detail = status.maintenance_reason or (
-            "WHYB Voice is closed for planned maintenance. Your agents' recordings, leads "
+            "WHYB Voice is closed for planned maintenance. Your agents, calls, people "
             "and settings are untouched and will be here when we reopen."
         )
         return ProblemError(

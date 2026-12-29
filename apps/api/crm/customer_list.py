@@ -9,11 +9,13 @@ own CRM, which most often is where the file came from, is not sent them as new l
 called and no Follow-up starts.
 
 Somebody on file already, under any agent, stays as they are; one without a name is given the
-file's. Somebody whose record was deleted is not brought back.
+file's. Somebody whose details were deleted is not brought back: the file is older than their
+request, and it would put back the name and number their certificate says are gone.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Final
 from uuid import UUID
 
@@ -21,6 +23,7 @@ from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.compliance.deletion import subject_ref
 from apps.api.compliance.worklist import register_planned_work
 from apps.api.core.errors import ProblemError
 from apps.api.core.schemas import Strict
@@ -51,10 +54,23 @@ class CustomersOut(Strict):
     named: int
     #: On file already with a name, or the same number twice in the file.
     already: int
+    #: Deleted from here before, so left out.
+    deleted: int
     #: No phone number we can read.
     unreadable: int
 
 
+#: Of the file's numbers: which are on file, and which were deleted. An erasure empties the lead
+#: of its number and leaves the hash of it on the request (`compliance/deletion.subject_ref`).
+_KNOWN: Final = text(
+    "SELECT given.phone, EXISTS (SELECT 1 FROM leads l WHERE l.tenant_id = :tid "
+    "AND l.phone_e164 = given.phone AND l.deleted_at IS NULL), "
+    "EXISTS (SELECT 1 FROM leads l WHERE l.tenant_id = :tid "
+    "AND l.phone_e164 = given.phone AND l.deleted_at IS NOT NULL) "
+    "OR EXISTS (SELECT 1 FROM deletion_requests d WHERE d.tenant_id = :tid "
+    "AND d.subject_ref = given.ref) "
+    "FROM unnest(CAST(:phones AS text[]), CAST(:refs AS text[])) AS given(phone, ref)"
+)
 _ADD: Final = text(
     "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, data, "
     "created_at, updated_at) "
@@ -64,12 +80,14 @@ _ADD: Final = text(
     "WHERE NOT EXISTS (SELECT 1 FROM leads held WHERE held.tenant_id = :tid "
     "AND held.phone_e164 = given.phone) ON CONFLICT DO NOTHING"
 )
+#: Counts people: one spoken to by two agents has a lead under each.
 _NAME: Final = text(
-    "UPDATE leads SET name = given.name, updated_at = now() "
+    "WITH named AS (UPDATE leads SET name = given.name, updated_at = now() "
     "FROM unnest(CAST(:phones AS text[]), CAST(:names AS text[])) AS given(phone, name) "
     "WHERE leads.tenant_id = :tid AND leads.phone_e164 = given.phone "
     "AND leads.deleted_at IS NULL AND NULLIF(btrim(leads.name), '') IS NULL "
-    "AND given.name IS NOT NULL"
+    "AND given.name IS NOT NULL RETURNING leads.phone_e164) "
+    "SELECT count(DISTINCT phone_e164) FROM named"
 )
 
 
@@ -77,6 +95,7 @@ async def add_customers(
     session: AsyncSession, *, tenant_id: UUID, customers: list[CustomerIn]
 ) -> CustomersOut:
     people: dict[str, str | None] = {}
+    rows: Counter[str] = Counter()
     unreadable = 0
     for customer in customers:
         phone = normalize_phone(customer.phone)
@@ -85,37 +104,66 @@ async def add_customers(
             continue
         name = " ".join((customer.name or "").split()) or None
         people[phone] = people.get(phone) or name
+        rows[phone] += 1
     if not people:
-        return CustomersOut(added=0, named=0, already=0, unreadable=unreadable)
+        return CustomersOut(added=0, named=0, already=0, deleted=0, unreadable=unreadable)
     # Two files at once would each count the same people as room that is left.
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended('customer-list:' || :tid, 0))"),
         {"tid": str(tenant_id)},
     )
-    held = await session.scalar(
-        text("SELECT count(*) FROM leads WHERE tenant_id = :tid AND source = :source"),
+    known = await session.execute(
+        _KNOWN,
+        {"tid": tenant_id, "phones": list(people), "refs": [subject_ref(p) for p in people]},
+    )
+    on_file: dict[str, str | None] = {}
+    new: dict[str, str | None] = {}
+    for phone, held, gone in known:
+        if held:
+            on_file[phone] = people[phone]
+        elif not gone:
+            new[phone] = people[phone]
+    brought = await session.scalar(
+        text(
+            "SELECT count(*) FROM leads WHERE tenant_id = :tid AND source = :source "
+            "AND deleted_at IS NULL"
+        ),
         {"tid": tenant_id, "source": SOURCE},
     )
-    if int(held or 0) + len(people) > MAX_CUSTOMERS:
+    if new and int(brought or 0) + len(new) > MAX_CUSTOMERS:
         raise ProblemError.business_rule(
             "customer_list_full",
             f"You can bring in {MAX_CUSTOMERS:,} customers, and this file goes past that.",
             remediation="Bring in the people who call most, or ask us for more room.",
         )
-    agent_id = await lead_agent(session)
-    given = {"tid": tenant_id, "phones": list(people), "names": list(people.values())}
-    # Named first: whoever the next statement adds has the file's name already.
-    named = rowcount_of(await session.execute(_NAME, given))
-    added = rowcount_of(
-        await session.execute(
-            _ADD, {**given, "aid": agent_id, "source": SOURCE, "ids": [uuid7() for _ in people]}
+    named = int(
+        await session.scalar(
+            _NAME, {"tid": tenant_id, "phones": list(on_file), "names": list(on_file.values())}
         )
+        or 0
     )
+    added = 0
+    if new:
+        added = rowcount_of(
+            await session.execute(
+                _ADD,
+                {
+                    "tid": tenant_id,
+                    "aid": await lead_agent(session),
+                    "source": SOURCE,
+                    "ids": [uuid7() for _ in new],
+                    "phones": list(new),
+                    "names": list(new.values()),
+                },
+            )
+        )
+    deleted = sum(rows[phone] for phone in people if phone not in on_file and phone not in new)
     await register_planned_work(session, tenant_id=tenant_id)
     return CustomersOut(
         added=added,
         named=named,
-        already=max(0, len(customers) - unreadable - added - named),
+        already=max(0, len(customers) - unreadable - added - named - deleted),
+        deleted=deleted,
         unreadable=unreadable,
     )
 

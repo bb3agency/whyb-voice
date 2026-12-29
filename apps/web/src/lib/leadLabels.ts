@@ -17,7 +17,7 @@ const SOURCE_LABELS: Record<Lead["source"], string> = {
   get test_call() { return say("Test call"); },
   get campaign() { return say("Campaign"); },
   get webhook() { return say("Website form"); },
-  get manual() { return say("Import"); },
+  get manual() { return say("Added by your team"); },
   customer_list: "Your customer list",
 };
 

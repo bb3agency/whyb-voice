@@ -94,6 +94,18 @@ describe("the campaign's own page", () => {
     expect(await screen.findByText("Calls we cut short did not load.")).toBeTruthy();
   });
 
+  it("lets staff ring them only where their owner said they may call (D-1305)", async () => {
+    const staff: Me = { ...ME, role: "staff", permissions: ["leads:read", "leads:write", "calls:read"] };
+    const refused = await show({ [PATH]: list(person()) }, staff);
+    const no = (await screen.findByRole("button", { name: "Call again: Priya" })) as HTMLButtonElement;
+    await waitFor(() => expect((screen.getByRole("button", { name: /No need/ }) as HTMLButtonElement).disabled).toBe(false));
+    expect(no.disabled).toBe(true);
+    refused.unmount();
+    await show({ [PATH]: list(person()) }, { ...staff, permissions: [...staff.permissions, "calls:place"] });
+    const yes = (await screen.findByRole("button", { name: "Call again: Priya" })) as HTMLButtonElement;
+    await waitFor(() => expect(yes.disabled).toBe(false));
+  });
+
   it("rings them through the call-back door, and they leave the list", async () => {
     let waiting = list(person());
     const posted: string[] = [];

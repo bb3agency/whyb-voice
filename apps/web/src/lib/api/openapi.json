@@ -30739,6 +30739,10 @@
             "title": "Already",
             "type": "integer"
           },
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          },
           "named": {
             "title": "Named",
             "type": "integer"
@@ -30752,6 +30756,7 @@
           "added",
           "named",
           "already",
+          "deleted",
           "unreadable"
         ],
         "title": "CustomersOut",
@@ -79371,6 +79376,36 @@
           "may_play_recordings"
         ],
         "title": "StaffSwitches",
+        "type": "object"
+      },
+      "StaffSwitchesIn": {
+        "additionalProperties": false,
+        "description": "The switches to change. One left out stays as it is, so a screen that has not yet seen\nanother change cannot undo it.",
+        "properties": {
+          "may_place_calls": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "May Place Calls"
+          },
+          "may_play_recordings": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "May Play Recordings"
+          }
+        },
+        "title": "StaffSwitchesIn",
         "type": "object"
       },
       "StageBranch": {
@@ -148670,7 +148705,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StaffSwitches"
+                "$ref": "#/components/schemas/StaffSwitchesIn"
               }
             }
           },
@@ -148694,7 +148729,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Let staff call one person, or play recordings",
+        "summary": "Let staff call one person, or play recordings; a switch left out stays as it is",
         "tags": [
           "tenancy"
         ],

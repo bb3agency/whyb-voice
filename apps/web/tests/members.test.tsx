@@ -718,7 +718,11 @@ describe("what staff may also do (D-1305)", () => {
     fireEvent.click(screen.getByRole("switch", { name: /Make calls/ }));
     await waitFor(() => expect((screen.getByRole("switch", { name: /Make calls/ }) as HTMLInputElement).checked).toBe(true));
     const saved = calls.find((call) => call.method === "PUT" && call.path === PATH);
-    expect(JSON.parse(saved!.body!)).toEqual({ may_place_calls: true, may_play_recordings: true });
+    // Only the switch pressed is sent, so one changed a moment before is never put back.
+    expect(JSON.parse(saved!.body!)).toEqual({ may_place_calls: true });
+    fireEvent.click(screen.getByRole("switch", { name: /Play recordings/ }));
+    await waitFor(() => expect(calls.filter((call) => call.method === "PUT")).toHaveLength(2));
+    expect(JSON.parse(calls.filter((call) => call.method === "PUT")[1].body!)).toEqual({ may_play_recordings: false });
   });
 
   it("shows staff what they may do, and lets them change nothing", async () => {

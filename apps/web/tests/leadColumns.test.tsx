@@ -514,7 +514,7 @@ describe("a person added by hand", () => {
       routes({
         "/v1/me": { ...ME, role: "owner", permissions: ["leads:read", "leads:write", "leads:dispatch", "calls:place"] },
         "/v1/contact-import/columns": { columns: [] },
-        "POST /v1/leads/customer-list": { added: 1, named: 1, already: 0, unreadable: 0 },
+        "POST /v1/leads/customer-list": { added: 1, named: 1, already: 0, deleted: 2, unreadable: 0 },
       }),
     );
     fireEvent.click(await pageMenuItem("Bring in your leads"));
@@ -529,7 +529,7 @@ describe("a person added by hand", () => {
     fireEvent.click(await within(sheet).findByRole("button", { name: "Add 2 rows" }));
     const go = await within(sheet).findByRole("button", { name: "Bring in 2 leads" });
     fireEvent.click(go);
-    expect(await within(sheet).findByText("1 lead brought in. 1 on file got a name.")).toBeTruthy();
+    expect(await within(sheet).findByText("1 lead brought in. 1 on file got a name. 2 deleted from here before, so left out.")).toBeTruthy();
     const sent = calls.find((call) => call.method === "POST" && call.path === "/v1/leads/customer-list");
     expect(JSON.parse(sent!.body!)).toEqual({
       customers: [

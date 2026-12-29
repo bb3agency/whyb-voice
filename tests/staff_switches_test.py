@@ -68,6 +68,35 @@ async def test_each_switch_opens_its_one_act_to_staff_and_nothing_else() -> None
                 assert refused.status_code == 403, path
 
 
+async def test_changing_one_switch_leaves_the_other_as_it_is() -> None:
+    _tenant, _agent, _slug, owner = await _dialable_tenant()
+    async with _client() as client:
+        for body, now in (
+            ({"may_place_calls": True}, (True, False)),
+            ({"may_play_recordings": True}, (True, True)),
+            ({"may_place_calls": False}, (False, True)),
+            ({}, (False, True)),
+        ):
+            saved = await client.put(SWITCHES, headers=owner, json=body)
+            assert saved.status_code == 200, saved.text
+            assert tuple(saved.json().values()) == now
+            assert (await client.get(SWITCHES, headers=owner)).json() == saved.json()
+
+
+async def test_the_search_box_shows_staff_the_call_page_only_while_they_may_call() -> None:
+    tenant_id, _agent, slug, owner = await _dialable_tenant()
+    _user, token = await _make_member(tenant_id, "staff")
+    async with _client() as client:
+        for may in (False, True):
+            await client.put(SWITCHES, headers=owner, json={"may_place_calls": may})
+            found = await client.post(
+                "/v1/find", headers=_h(token, slug), json={"q": "make a call"}
+            )
+            assert found.status_code == 200, found.text
+            routes = [screen["route"] for screen in found.json()["screens"]]
+            assert ("/c/{slug}/make-a-call" in routes) is may
+
+
 async def test_the_switches_of_one_account_open_nothing_in_another() -> None:
     _tenant, _agent, _slug, owner = await _dialable_tenant()
     theirs, _agent2, their_slug, _owner2 = await _dialable_tenant()

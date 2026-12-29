@@ -144,7 +144,7 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
             <p className="text-meta text-ink-muted">
               {formatCount(data.calls)} {data.calls === 1 ? "call" : "calls"}, {formatCount(data.answered)} answered,{" "}
               {formatCount(data.leads)}{" "}
-              {data.leads === 1 ? leadWords(own).newLead : leadsLabel.toLowerCase()}
+              {data.leads === 1 ? leadWords(own).newLead : leadWords(own).newLeads}
               {data.spent_inr !== null ? `, ${formatINR(data.spent_inr)} spent` : ""}.
             </p>
             <button
@@ -160,7 +160,7 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
             rows={[...data.rows].reverse()}
             columns={columns}
             getRowId={(row) => row.from_date}
-            label={`Calls, answered calls and ${leadsLabel.toLowerCase()} by ${bucket}, newest first`}
+            label={`Calls, answered calls and ${leadWords(own).newLeads} by ${bucket}, newest first`}
           />
           {data.spend_withheld === "no_billing_access" ? (
             <p className="text-meta text-ink-muted">{COPY.spendNoAccess}</p>

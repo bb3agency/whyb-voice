@@ -137,6 +137,32 @@ def test_a_word_takes_its_article_its_capital_and_its_count() -> None:
     assert (words.person_count(1), words.person_count(12)) == ("1 patient", "12 patients")
 
 
+def test_letters_said_one_by_one_take_the_article_they_are_heard_with() -> None:
+    said = ("x-ray", "MRI scan", "OPD visit", "NRI guest", "MBBS student", "walk-in guest")
+    assert [with_article(w) for w in said] == [
+        "an x-ray",
+        "an MRI scan",
+        "an OPD visit",
+        "an NRI guest",
+        "an MBBS student",
+        "a walk-in guest",
+    ]
+    assert [with_article(w) for w in ("NEET student", "UPSC aspirant", "CA student")] == [
+        "a NEET student",
+        "a UPSC aspirant",
+        "a CA student",
+    ]
+
+
+def test_somebody_with_no_name_needs_attention_under_the_businesss_word() -> None:
+    from apps.api.crm.attention import _who
+    from apps.api.tenancy.caller_words import CallerWords
+
+    assert _who(None, CallerWords(caller_noun="applicant")) == "An applicant"
+    assert _who(" ", CallerWords(caller_noun="patient")) == "A patient"
+    assert (_who(None, None), _who(" Ravi  K", None)) == ("A caller", "Ravi K")
+
+
 @pytest.mark.parametrize(
     "word", ["9876543210", "guest 2", "*guest*", "a" * 40, "ring 98765 43210", "ravi@x.com"]
 )

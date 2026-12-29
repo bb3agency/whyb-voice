@@ -54,7 +54,7 @@ describe("somebody this account is not open to", () => {
         ? problem(403, { type: "https://whybvoice.com/problems/forbidden" })
         : problem(403, {
             type: "https://whybvoice.com/problems/account_closed",
-            detail: "This account was closed, and its calls and leads have been deleted.",
+            detail: "This account was closed. Its calls and people's details have been deleted.",
           }),
     );
     expect(await screen.findByRole("heading", { name: "This account is closed" })).toBeTruthy();

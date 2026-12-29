@@ -967,14 +967,14 @@ class LeadSourceDryRunStepOut(BaseModel):
 #: What the dry run says about each pushed-lead refusal (`ingest/portals.py`).
 _PORTAL_RULE_DETAIL: Final[dict[str, str]] = {
     portals.CRM_DO_NOT_CALL_RULE: (
-        "Your CRM marks this person do-not-call — they would be saved but never called."
+        "Your CRM marks this person do-not-call. They would be saved but never called."
     ),
     portals.NOT_AN_ENQUIRY_RULE: (
-        "This is not an enquiry sent to you (a bought contact or a catalogue view) — the lead "
-        "would be saved but never dialled."
+        "This is not an enquiry sent to you (a bought contact or a catalogue view). They "
+        "would be saved but never called."
     ),
     portals.ENQUIRY_WINDOW_RULE: (
-        "This enquiry is more than seven days old — they would be saved but not called."
+        "This enquiry is more than seven days old. They would be saved but not called."
     ),
 }
 
@@ -1616,8 +1616,8 @@ async def test_webhook(
                 step="form_consent",
                 ok=False,
                 detail=(
-                    "This source has no consent question configured — the lead would be "
-                    "saved but never dialled."
+                    "This source has no consent question configured. They would be "
+                    "saved but never called."
                 ),
             )
         )
@@ -1636,8 +1636,8 @@ async def test_webhook(
                 detail=(
                     f"The '{consent_field}' field confirms permission to call."
                     if affirmed
-                    else f"The '{consent_field}' field does not confirm permission — the lead "
-                    "would be saved but never dialled."
+                    else f"The '{consent_field}' field does not confirm permission. They "
+                    "would be saved but never called."
                 ),
             )
         )
@@ -1676,8 +1676,8 @@ async def test_webhook(
                 step="compliance_gate",
                 ok=False,
                 detail=(
-                    "This sample was submitted too long ago to call about — the lead would "
-                    "be saved but not dialled."
+                    "This sample was submitted too long ago to call about. They would "
+                    "be saved but not called."
                 ),
                 rule=STALE_SUBMISSION_RULE,
             )
@@ -1692,8 +1692,8 @@ async def test_webhook(
                 step="agent",
                 ok=False,
                 detail=(
-                    "No live Follow-up calls new people from this source — the lead would be "
-                    "saved but not dialled."
+                    "No live Follow-up calls new people from this source. They would be "
+                    "saved but not called."
                     if off
                     else "Your Follow-up for new people does not start with a call, so nobody is "
                     "dialled at once."

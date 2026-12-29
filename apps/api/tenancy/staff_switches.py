@@ -34,12 +34,20 @@ class StaffSwitches(Strict):
     may_play_recordings: bool
 
 
-async def _read(session: AsyncSession, tenant_id: UUID) -> StaffSwitches:
+class StaffSwitchesIn(Strict):
+    """The switches to change. One left out stays as it is, so a screen that has not yet seen
+    another change cannot undo it."""
+
+    may_place_calls: bool | None = None
+    may_play_recordings: bool | None = None
+
+
+async def _read(session: AsyncSession, tenant_id: UUID, *, held: bool = False) -> StaffSwitches:
     row = (
         await session.execute(
             text(
                 "SELECT staff_may_place_calls, staff_may_play_recordings FROM organizations "
-                "WHERE id = :tid"
+                "WHERE id = :tid" + (" FOR NO KEY UPDATE" if held else "")
             ),
             {"tid": tenant_id},
         )
@@ -64,10 +72,10 @@ async def read_staff_switches(
     "",
     response_model=StaffSwitches,
     openapi_extra=permission_meta("org:manage"),
-    summary="Let staff call one person, or play recordings",
+    summary="Let staff call one person, or play recordings; a switch left out stays as it is",
 )
 async def set_staff_switches(
-    payload: StaffSwitches,
+    payload: StaffSwitchesIn,
     session: Session,
     request: Request,
     principal: Annotated[Principal, Depends(requires("org:manage"))],
@@ -75,8 +83,9 @@ async def set_staff_switches(
     # Who may do what in the account is the owner's to say, as its members are.
     assert_view_as_may(principal, "org.membership")
     assert principal.tenant_id is not None
-    before = await _read(session, principal.tenant_id)
-    if before != payload:
+    before = await _read(session, principal.tenant_id, held=True)
+    after = before.model_copy(update=payload.model_dump(exclude_none=True))
+    if after != before:
         await session.execute(
             text(
                 "UPDATE organizations SET staff_may_place_calls = :calls, "
@@ -84,8 +93,8 @@ async def set_staff_switches(
             ),
             {
                 "tid": principal.tenant_id,
-                "calls": payload.may_place_calls,
-                "recordings": payload.may_play_recordings,
+                "calls": after.may_place_calls,
+                "recordings": after.may_play_recordings,
             },
         )
         await write_audit(
@@ -96,9 +105,9 @@ async def set_staff_switches(
             object_type="organization",
             object_id=str(principal.tenant_id),
             ip=client_request_ip(request),
-            summary={"from": before.model_dump(), "to": payload.model_dump()},
+            summary={"from": before.model_dump(), "to": after.model_dump()},
         )
-    return payload
+    return after
 
 
 __all__ = ["StaffSwitches", "router"]

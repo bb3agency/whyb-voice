@@ -1231,6 +1231,13 @@ FAILED_CALL_DAYS = 2
 GOAL_REACHED_DETAIL = "Follow up while it is fresh."
 
 
+def _who(name: str | None, words: CallerWords | None) -> str:
+    """A row's person: their name, else "A patient" in the business's own word."""
+    return " ".join((name or "").split()) or capitalised(
+        with_article((words or CallerWords()).caller)
+    )
+
+
 def goal_title(
     name: str | None,
     outcome_label: str | None,
@@ -1241,7 +1248,7 @@ def goal_title(
     the call on ("Ravi: App installed successfully"), else the business's own name for the
     goal stage, else the neutral "reached a goal". Never "hot lead": `hot` is the platform's
     key, and a business that sells nothing has none."""
-    who = " ".join((name or "").split()) or capitalised(with_article(words.caller))
+    who = _who(name, words)
     label = " ".join((outcome_label or "").split()) or (stages or {}).get("hot", "")
     if label:
         return f"{who}: {label}"
@@ -1358,7 +1365,7 @@ async def calls_needing_you(
     words = await caller_words_for(session, await session_tenant(session)) if rows else None
     items: list[AttentionItem] = []
     for call_id, name, next_step, created_at, never_ring, _matched in rows:
-        who = " ".join((name or "").split()) or f"A {(words or CallerWords()).caller}"
+        who = _who(name, words)
         step = owner_step(" ".join(redact(next_step).text.split())) if next_step else ""
         items.append(
             AttentionItem(
@@ -1445,9 +1452,10 @@ async def failed_calls(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> 
             {"window": FAILED_CALL_DAYS, "limit": limit},
         )
     ).all()
+    words = await caller_words_for(session, await session_tenant(session)) if rows else None
     items: list[AttentionItem] = []
     for call_id, direction, name, created_at, test_call, _matched in rows:
-        who = " ".join((name or "").split()) or "a caller"
+        who = " ".join((name or "").split()) or with_article((words or CallerWords()).caller)
         call = "A test call" if test_call else "A call"
         title = (
             f"{call} to {who} failed" if direction == "outbound" else f"{call} from {who} failed"
@@ -1647,7 +1655,7 @@ async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT)
     words = await caller_words_for(session, await session_tenant(session)) if rows else None
     items = []
     for row in rows:
-        who = " ".join((row[1] or "").split()) or f"A {words.caller if words else 'caller'}"
+        who = _who(row[1], words)
         wanted = f" They asked for {_day_and_time(row[4])}." if row[4] is not None else ""
         items.append(
             AttentionItem(

@@ -7,6 +7,7 @@ the real Meta receiver (`require_form_consent=True`) saves and never dials.
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -34,12 +35,16 @@ async def _dry_run(tenant_id: UUID, webhook_id: UUID, **extra: object) -> object
         realm="client", user_id=uuid.uuid4(), tenant_id=tenant_id, role="owner", impersonating=False
     )
     async with tenant_session(tenant_id) as session:
-        return await test_webhook(
+        answer = await test_webhook(
             webhook_id,
             TestWebhookIn(payload={"phone": "9876509993", "name": "Preview", **extra}),
             session,
             principal,
         )
+    # Every answer is read on the client's screen, whose people are not called leads.
+    for step in answer.steps:
+        assert not re.search(r"\bleads?\b|—", step.detail), step.detail
+    return answer
 
 
 async def test_a_meta_source_without_a_consent_question_is_reported_as_never_calling() -> None:
