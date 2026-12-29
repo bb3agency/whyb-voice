@@ -124,13 +124,17 @@ _LATEST: Final = (
     "AND e.commitment_id = o.commitment_id AND e.event IN ('declined', 'withdrawn', 'ended')) "
     "FROM commitment_events o LEFT JOIN commitment_events a ON a.tenant_id = o.tenant_id "
     "AND a.commitment_id = o.commitment_id AND a.event = 'accepted' "
-    "WHERE o.tenant_id = :tid AND o.event = 'offered' ORDER BY o.at DESC, o.id DESC LIMIT 1"
+    "WHERE o.tenant_id = :tid AND o.event = 'offered' "
+    "AND o.commitment_id = COALESCE(CAST(:cid AS uuid), o.commitment_id) "
+    "ORDER BY o.at DESC, o.id DESC LIMIT 1"
 )
 
 
-async def latest(session: AsyncSession, *, tenant_id: UUID) -> Commitment | None:
-    """The newest agreement, whatever became of it. The tenant's own session."""
-    row = (await session.execute(text(_LATEST), {"tid": tenant_id})).first()
+async def latest(
+    session: AsyncSession, *, tenant_id: UUID, commitment_id: UUID | None = None
+) -> Commitment | None:
+    """The newest agreement, or the one named, whatever became of it. The tenant's own session."""
+    row = (await session.execute(text(_LATEST), {"tid": tenant_id, "cid": commitment_id})).first()
     if row is None:
         return None
     return Commitment(

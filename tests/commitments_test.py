@@ -475,6 +475,25 @@ async def test_the_owner_is_emailed_the_offer_and_operators_the_answer(
     assert await worker.tell_about_commitment({}, gone) == "no_account"
 
 
+async def test_the_end_is_emailed_though_a_new_offer_was_made_before_the_mail_left(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    box = _Mailbox()
+    monkeypatch.setattr(worker, "get_transport", lambda _purpose=None: box)
+    tenant_id, _owner, operator, commitment_id = await _running()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET billing_email = 'owner@example.test' WHERE id = :t"),
+            {"t": tenant_id},
+        )
+    await _end(operator, tenant_id)
+    assert (await _offer(operator, tenant_id)).status_code == 200
+    owed = {"tenant_id": str(tenant_id), "commitment_id": commitment_id}
+    assert await worker.tell_about_commitment({}, {**owed, "event": "ended"}) == "sent"
+    assert box.sent[-1]["subject"] == "Your commitment has ended"
+    assert await worker.tell_about_commitment({}, {**owed, "event": "offered"}) == "moved_on"
+
+
 async def test_an_email_that_is_refused_is_tried_again_and_then_told_to_us(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

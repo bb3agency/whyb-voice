@@ -125,11 +125,12 @@ async def tell_about_commitment(ctx: dict[str, Any], payload: dict[str, Any]) ->
                 text("SELECT name, slug FROM organizations WHERE id = :tid"), {"tid": tenant_id}
             )
         ).first()
-        found = await commitments.latest(session, tenant_id=tenant_id)
+        # By its id: one that ended may already have a new offer after it.
+        found = await commitments.latest(session, tenant_id=tenant_id, commitment_id=commitment_id)
         address = await account_alert_address(session, tenant_id=tenant_id)
     if org is None:
         return "no_account"
-    if found is None or found.commitment_id != commitment_id:
+    if found is None:
         return "moved_on"
     if event == "offered" and found.state(datetime.now(IST).date()) != "offered":
         return "moved_on"
