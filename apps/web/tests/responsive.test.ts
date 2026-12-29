@@ -217,6 +217,14 @@ describe("tap targets", () => {
     expect(words).toHaveLength(2);
   });
 
+  // Measured in Chromium at every width from 140 to 420px: padding after the joiner did not make the
+  // line wrap, so the mark stood up to 24px outside its box and the whole page scrolled sideways.
+  it("holds the room of an info mark before its joiner, so a full line wraps for it", () => {
+    const tip = read(join(SRC, "components/console/infoTip.tsx"));
+    expect(tip).toContain("`pl-7 touch:pl-12 max-[18rem]:pl-0! ${className}`");
+    expect(tip).not.toMatch(/\bpr-(?:7|12)\b/);
+  });
+
   it("forces a small size on a box somebody types into only for a mouse", () => {
     const forced = FILES.flatMap((file) =>
       read(file)
