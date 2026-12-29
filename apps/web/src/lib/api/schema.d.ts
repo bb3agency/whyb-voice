@@ -38756,6 +38756,11 @@ export interface components {
          *     exactly. They must stay strings all the way to the screen.
          */
         MarginOut: {
+            /**
+             * Ai Help Revenue Inr
+             * @default 0.00
+             */
+            ai_help_revenue_inr: string;
             /** Calls */
             calls: number;
             /** Cost Inr */
@@ -49454,6 +49459,11 @@ export interface components {
          */
         TenantSpendOut: {
             ai_assist: components["schemas"]["AbsorbedAiSpendOut"] | null;
+            /**
+             * Ai Help Revenue Inr
+             * @default 0.00
+             */
+            ai_help_revenue_inr: string;
             /** By Agent */
             by_agent: components["schemas"]["AgentSpendOut"][];
             /** By Unit */

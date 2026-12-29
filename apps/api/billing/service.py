@@ -1119,6 +1119,12 @@ async def read_correctable_entry(
 # able to bring them back into step once they did not.
 PAYMENT_REF_SQL: Final = "CASE WHEN reason = 'topup' THEN COALESCE(meta->>'payment_ref', ref) END"
 
+#: `credit_ledger.meta`: when the client paid, on an online payment's row.
+PAID_AT_META_KEY: Final = "paid_at"
+#: When the money of a credit-adding row was paid: `occurred_at` is when we credited it, which a
+#: late report can put in the next day or month.
+PAID_AT_SQL: Final = f"COALESCE(CAST(meta->>'{PAID_AT_META_KEY}' AS timestamptz), occurred_at)"
+
 RESTATEMENT_REF_PREFIX: Final = "restated"
 
 # The `meta.kind` every restating entry carries, for the reason `ADJUSTMENT_META_KIND`
@@ -4579,6 +4585,12 @@ async def margin_for_tenant(
 
     rental = await rental_revenue_inr(session, tenant_id=tenant_id, month=str(usage["month"]))
     revenue += rental
+    # THE EXTRA AI HELP BLOCK, which the statement bills and the wallet paid. The assistant's own
+    # cost stays outside `cost_inr`: it is published beside the margin, for every client.
+    from apps.api.billing.ai_quota import ai_help_revenue_inr
+
+    ai_help = await ai_help_revenue_inr(session, tenant_id=tenant_id, month=str(usage["month"]))
+    revenue += ai_help
     margin = to_paise(revenue - cost_inr)
     pct = margin_pct(margin_inr=margin, revenue_inr=revenue)
     unpriced = await unpriced_usage_rows(session, tenant_id=tenant_id, month=str(usage["month"]))
@@ -4591,6 +4603,7 @@ async def margin_for_tenant(
         "calls": totals.calls,
         "revenue_inr": to_paise(revenue),
         "rental_revenue_inr": to_paise(rental),
+        "ai_help_revenue_inr": to_paise(ai_help),
         "cost_inr": cost_inr,
         "margin_inr": margin,
         "margin_pct": pct,
@@ -4640,6 +4653,8 @@ __all__ = [
     "MAX_GRANT_INR",
     "MAX_WALLET_INR",
     "MIN_GRANT_INR",
+    "PAID_AT_META_KEY",
+    "PAID_AT_SQL",
     "PAISE",
     "PAYMENT_REF_SQL",
     "RESTATEMENT_META_KIND",

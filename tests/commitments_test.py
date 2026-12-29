@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -507,6 +507,29 @@ async def test_money_given_back_does_not_count_as_added() -> None:
             ),
         )
         assert await commitments.added_in(session, tenant_id=tenant_id, month=month) == 6000
+
+
+async def test_a_payment_counts_in_the_month_it_was_paid_though_we_heard_of_it_later() -> None:
+    """Paid ten minutes before midnight on a month's last day, reported after it."""
+    tenant_id, _owner = await _prepaid()
+    today = datetime.now(IST).date()
+    yesterday = today - timedelta(days=1)
+    paid_at = datetime.combine(yesterday, time(23, 50), tzinfo=IST)
+    async with tenant_session(tenant_id) as session:
+        await payments.credit_captured_payment(
+            session,
+            payment=payments.CapturedPayment(
+                payment_id=f"pay_{uuid.uuid4().hex[:14]}",
+                tenant_id=tenant_id,
+                amount_inr=MONTHLY,
+                currency="INR",
+                paid_at=paid_at,
+            ),
+        )
+        ended = Month(yesterday - timedelta(days=29), yesterday)
+        assert await commitments.added_in(session, tenant_id=tenant_id, month=ended) == MONTHLY
+        begun = Month(today, today + timedelta(days=29))
+        assert await commitments.added_in(session, tenant_id=tenant_id, month=begun) == 0
 
 
 async def _alarms(monkeypatch: pytest.MonkeyPatch, tenant_id: UUID) -> list[str]:

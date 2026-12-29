@@ -54083,6 +54083,11 @@
         "additionalProperties": false,
         "description": "Per-client margin (D-12).\n\nEvery money field is a STRING: the values are `Decimal` (hard rule 7) and the route\nstringifies them at the boundary, because a JSON float cannot hold a rupee amount\nexactly. They must stay strings all the way to the screen.",
         "properties": {
+          "ai_help_revenue_inr": {
+            "default": "0.00",
+            "title": "Ai Help Revenue Inr",
+            "type": "string"
+          },
           "calls": {
             "title": "Calls",
             "type": "integer"
@@ -84258,6 +84263,11 @@
                 "type": "null"
               }
             ]
+          },
+          "ai_help_revenue_inr": {
+            "default": "0.00",
+            "title": "Ai Help Revenue Inr",
+            "type": "string"
           },
           "by_agent": {
             "items": {

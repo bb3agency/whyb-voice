@@ -506,6 +506,13 @@ async def ai_help_statement_lines(
     ]
 
 
+async def ai_help_revenue_inr(session: AsyncSession, *, tenant_id: UUID, month: str) -> Decimal:
+    """What the month's extra AI help was charged: the statement line's own figure, so the
+    margin books what the statement bills (`number_rental.rental_revenue_inr`'s rule)."""
+    lines = await ai_help_statement_lines(session, tenant_id=tenant_id, month=month)
+    return sum((line["amount_inr"] for line in lines), Decimal("0.00"))
+
+
 # --- what a tenant's month looks like -------------------------------------------
 
 
@@ -1796,6 +1803,7 @@ __all__ = [
     "ExtraPurchase",
     "PlatformAiSpend",
     "absorbed_run_refused",
+    "ai_help_revenue_inr",
     "ai_help_statement_lines",
     "ai_overage_block_inr",
     "alert_usage_incomplete",

@@ -211,7 +211,7 @@ function Absorbed({ data }: { data: FleetSpend }) {
       value={[`AI ${formatINRExact(data.ai_absorbed_inr)}`, other ? `other ${formatINRExact(data.absorbed_other_inr)}` : null].filter(Boolean).join(", ")}
     >
       <RowBody className="space-y-4">
-        <p className="text-body text-ink-muted">What we pay and bill to nobody, so none of it is in the margin.</p>
+        <p className="text-body text-ink-muted">What we pay outside the margin. Extra AI help a client bought is in Revenue.</p>
         <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
           <Cost label="AI we absorb" value={data.ai_absorbed_inr}>
             {ASSISTANT_NAME}, AI tools, the standby model and reading details from each call.

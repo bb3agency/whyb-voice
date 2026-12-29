@@ -125,6 +125,7 @@ from apps.api.billing.rates import PREPAID_TIERS
 #   _SECONDS_PER_MINUTE the divisor, as a Decimal, in one place
 from apps.api.billing.service import (
     _BILLED_SECS_SQL,
+    _CALLS_COUNTED_SQL,
     _IST_MONTH_WINDOW,
     _NOT_AI_UNITS,
     _ROW_COST_SQL,
@@ -236,7 +237,8 @@ WITH priced AS (
          -- `false` there until it stated otherwise.
          (meta ->> 'currency_stated' = 'false' AND meta ->> 'engine_rate_key' IS NULL)
            AS currency_assumed,
-         {ON_TRIAL_ROW_SQL} AS on_trial
+         {ON_TRIAL_ROW_SQL} AS on_trial,
+         {_CALLS_COUNTED_SQL} AS counted
     FROM usage_events
    WHERE tenant_id = :tid AND {_IST_MONTH_WINDOW} AND {_NOT_AI_UNITS}
 ),
@@ -253,11 +255,12 @@ folded AS (
          -- What a free trial paid for: the same `cost` expression, so the trial share is a
          -- part of `cost` and never a second pricing of it.
          COALESCE(SUM(cost) FILTER (WHERE on_trial), 0) AS trial_cost,
-         bool_or(on_trial) AS on_trial
+         bool_or(on_trial) AS on_trial,
+         bool_or(counted) AS counted
     FROM priced GROUP BY GROUPING SETS ((call_id, tier, llm_model), (unit_type))
 )
 SELECT f.per_call, f.call_id, f.unit_type, f.tier, f.llm_model, f.secs, f.qty, f.cost,
-       f.currency_assumed, f.currency_lo, f.currency_hi, f.trial_cost, f.on_trial,
+       f.currency_assumed, f.currency_lo, f.currency_hi, f.trial_cost, f.on_trial, f.counted,
        c.agent_id, c.started_at, c.direction, a.name
   FROM folded f
   -- A primary-key probe per folded row (LIMIT 1 keeps the planner from flattening it into
@@ -317,6 +320,9 @@ class CallAttribution:
     #: A free trial covered this call (`trials.trial_covers` at its start): the
     #: client was charged nothing by design and `cost_inr` is what we paid to win them.
     trial_covered: bool = False
+    #: Is it one of the month's calls, as the usage panel and the statement count them
+    #: (`service._CALLS_COUNTED_SQL`)? A message call nobody picked up is not.
+    counted: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -430,6 +436,7 @@ class _Bucket:
     currency_assumed: bool
     trial_cost_inr: Decimal = Decimal("0")
     on_trial: bool = False
+    counted: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -533,6 +540,7 @@ async def _read_month(
         high,
         trial_cost,
         on_trial,
+        counted,
         agent_id,
         started_at,
         direction,
@@ -581,6 +589,7 @@ async def _read_month(
             trial_cost_inr=(prior.trial_cost_inr if prior else Decimal("0"))
             + Decimal(str(trial_cost or 0)),
             on_trial=(prior.on_trial if prior else False) or bool(on_trial),
+            counted=(prior.counted if prior else False) or bool(counted),
         )
     currency = min(lows) if lows and min(lows) == max(highs) else None
     return _MonthRead(buckets=list(folded.values()), units=units, currency=currency)
@@ -703,11 +712,12 @@ async def period_attribution(
             charged_inr=charge,
             cost_currency_assumed=bucket.currency_assumed,
             trial_covered=bucket.on_trial,
+            counted=bucket.counted,
         )
         for bucket, minute, cost, charge in zip(buckets, minutes, costs, charges, strict=True)
         if bucket.call_id is not None
     )
-    trial_calls = [row for row in by_call if row.trial_covered]
+    trial_calls = [row for row in by_call if row.trial_covered and row.counted]
     unattributed = next(
         (
             UnattributedCost(minutes=minute, cost_inr=cost)
@@ -741,7 +751,7 @@ async def period_attribution(
         month=period,
         plan_tier=tier,
         charge_basis=basis,
-        calls=len(by_call),
+        calls=sum(row.counted for row in by_call),
         minutes=minutes_total,
         retainer_inr=usage["monthly_fee_inr"],
         period_charge_inr=period_charge,
@@ -925,7 +935,7 @@ def _roll_up_agents(calls: tuple[CallAttribution, ...]) -> tuple[AgentAttributio
         rolled[call.agent_id] = AgentAttribution(
             agent_id=call.agent_id,
             agent_name=call.agent_name,
-            calls=(prior.calls if prior else 0) + 1,
+            calls=(prior.calls if prior else 0) + int(call.counted),
             minutes=(prior.minutes if prior else Decimal("0.00")) + call.minutes,
             cost_inr=(prior.cost_inr if prior else Decimal("0.00")) + call.cost_inr,
             charged_inr=(prior.charged_inr if prior else Decimal("0.00")) + call.charged_inr,

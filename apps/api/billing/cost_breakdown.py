@@ -40,6 +40,7 @@ from apps.api.billing.ai_quota import AiUsage, read_ai_usage_between
 from apps.api.billing.models import AI_ASSIST_UNIT_TYPES, PLATFORM_ABSORBED_UNIT_TYPES
 from apps.api.billing.plans import ist_month_window
 from apps.api.billing.service import (
+    _CALLS_COUNTED_SQL,
     _NOT_AI_UNITS,
     _ROW_COST_SQL,
     UNPRICED_ROW_SQL,
@@ -58,7 +59,7 @@ ABSORBED_OTHER_UNIT_TYPES = tuple(
 _NON_AI_SQL = (
     f"SELECT COALESCE(SUM({_ROW_COST_SQL}) FILTER (WHERE call_id IS NOT NULL AND {_NOT_AI_UNITS}), "
     "0), "
-    f"COUNT(DISTINCT call_id) FILTER (WHERE {_NOT_AI_UNITS}), "
+    f"COUNT(DISTINCT call_id) FILTER (WHERE {_NOT_AI_UNITS} AND {_CALLS_COUNTED_SQL}), "
     f"COALESCE(SUM({_ROW_COST_SQL}) FILTER (WHERE call_id IS NULL AND {_NOT_AI_UNITS}), 0), "
     # Priced `qty * unit_cost_paid` for the module docstring's reason: these are not call
     # legs, so a zero `qty` is nothing used rather than a whole leg's cost (D-370). A

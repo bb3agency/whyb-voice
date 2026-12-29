@@ -45,7 +45,7 @@ from apps.api.billing.rates import (
     VoiceTier,
     voice_tier_label,
 )
-from apps.api.billing.service import PAYMENT_REF_SQL, payments_left_inr
+from apps.api.billing.service import PAID_AT_SQL, PAYMENT_REF_SQL, payments_left_inr
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -508,13 +508,17 @@ def month_holding(accepted_on: date, day: date) -> Month:
 
 async def added_in(session: AsyncSession, *, tenant_id: UUID, month: Month) -> Decimal:
     """Credit the client paid for in that month and we still hold. A gift is not theirs, and money
-    given back to them, disputed or typed in by mistake was not added (`payments_left_inr`)."""
+    given back to them, disputed or typed in by mistake was not added (`payments_left_inr`). An
+    online payment counts on the day they paid it, though its report reached us the next day."""
     rows = await session.execute(
         text(
             f"SELECT {PAYMENT_REF_SQL}, SUM(delta) FROM credit_ledger WHERE tenant_id = :tid "
             "AND reason = ANY(CAST(:paid AS text[])) AND delta > 0 "
+            # No payment is credited before it is paid, so the first line only bounds the read.
             "AND occurred_at >= CAST(:first AS date)::timestamp AT TIME ZONE 'Asia/Kolkata' "
-            "AND occurred_at < (CAST(:last AS date) + 1)::timestamp AT TIME ZONE 'Asia/Kolkata' "
+            f"AND {PAID_AT_SQL} >= CAST(:first AS date)::timestamp AT TIME ZONE 'Asia/Kolkata' "
+            f"AND {PAID_AT_SQL} < (CAST(:last AS date) + 1)::timestamp "
+            "AT TIME ZONE 'Asia/Kolkata' "
             "GROUP BY 1"
         ),
         {

@@ -44,7 +44,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.admin import service as admin_service
 from apps.api.billing import rates, tts_speaking_rate
 from apps.api.billing import service as billing
-from apps.api.billing.ai_quota import AiUsage
+from apps.api.billing.ai_quota import AiUsage, ai_help_revenue_inr
 from apps.api.billing.attribution import (
     AgentAttribution,
     CallAttribution,
@@ -374,14 +374,17 @@ class TenantSpendOut(Strict):
     calls: int
     minutes_used: str
     retainer_inr: str | None
-    #: The retainer, this month's calling charge and the phone number rental —
-    #: `margin_for_tenant`'s own three parts, so
-    #: `retainer_inr + period_charge_inr + rental_revenue_inr == revenue_inr` exactly.
+    #: The retainer, this month's calling charge, the phone number rental and the extra AI
+    #: help — `margin_for_tenant`'s own parts, so `retainer_inr + period_charge_inr +
+    #: rental_revenue_inr + ai_help_revenue_inr == revenue_inr` exactly.
     revenue_inr: str
     #: The phone number rental charged this month (D-665). Its cost is the callless
     #: `number_rental` row in `cost_inr` and `unattributed`. Always set by the route; the
     #: default only keeps it optional in the generated web types.
     rental_revenue_inr: str = "0.00"
+    #: The extra AI help this client bought this month, as the statement bills it. What their
+    #: AI help cost us is `ai_assist`, outside `cost_inr` for every client.
+    ai_help_revenue_inr: str = "0.00"
     cost_inr: str
     margin_inr: str
     #: Null rather than "0.0" when nothing has been billed: "0% margin" and "nothing
@@ -818,13 +821,15 @@ def _call_spend(call: CallAttribution) -> CallSpendOut:
 def _by_charge(period: PeriodAttribution) -> list[CallAttribution]:
     """The client's ordering: what drove MY bill. Ties by cost, then by id — never by
     dict order, so two renders of one closed month list the same calls in the same
-    places."""
-    return sorted(period.by_call, key=lambda c: (-c.charged_inr, -c.cost_inr, str(c.call_id)))
+    places. A call the month does not count (`CallAttribution.counted`) took nothing."""
+    counted = [call for call in period.by_call if call.counted]
+    return sorted(counted, key=lambda c: (-c.charged_inr, -c.cost_inr, str(c.call_id)))
 
 
 def _by_cost(period: PeriodAttribution) -> list[CallAttribution]:
     """The operator's ordering: what cost US the most."""
-    return sorted(period.by_call, key=lambda c: (-c.cost_inr, -c.charged_inr, str(c.call_id)))
+    costed = [call for call in period.by_call if call.counted or call.cost_inr > 0]
+    return sorted(costed, key=lambda c: (-c.cost_inr, -c.charged_inr, str(c.call_id)))
 
 
 # -------------------------------------------------------------------------- routes
@@ -913,6 +918,7 @@ async def tenant_spend(
         all_in = await read_month_cost_breakdown(scoped, tenant_id=tenant_id, month=period.month)
         ai = all_in.ai
         rental = await rental_revenue_inr(scoped, tenant_id=tenant_id, month=period.month)
+        ai_help = await ai_help_revenue_inr(scoped, tenant_id=tenant_id, month=period.month)
         unpriced = await unpriced_usage_rows(scoped, tenant_id=tenant_id, month=period.month)
         window_start, window_next = ist_month_window(period.month)
         trial_in_month = await trial_overlaps(
@@ -923,7 +929,7 @@ async def tenant_spend(
         await record_admin_tenant_read(
             scoped, request=request, principal=principal, tenant_id=tenant_id
         )
-    margin = _margin_of(period, rental_inr=rental)
+    margin = _margin_of(period, rental_inr=rental, ai_help_inr=ai_help)
     paid = paid_margin(
         revenue_inr=margin.revenue_inr,
         cost_inr=margin.cost_inr,
@@ -939,6 +945,7 @@ async def tenant_spend(
         retainer_inr=_money(period.retainer_inr),
         revenue_inr=str(margin.revenue_inr),
         rental_revenue_inr=str(to_paise(rental)),
+        ai_help_revenue_inr=str(to_paise(ai_help)),
         cost_inr=str(margin.cost_inr),
         margin_inr=str(margin.margin_inr),
         margin_pct=_money(margin.margin_pct),
@@ -999,14 +1006,15 @@ class _Margin:
     margin_pct: Decimal | None
 
 
-def _margin_of(period: PeriodAttribution, *, rental_inr: Decimal) -> _Margin:
+def _margin_of(period: PeriodAttribution, *, rental_inr: Decimal, ai_help_inr: Decimal) -> _Margin:
     """`margin_for_tenant`'s arithmetic over the attribution's own single scan.
 
-    Revenue is the retainer, the month's calling charge and the number rental, which is
-    exactly what `margin_for_tenant` adds — `period_charge_inr` IS `calling_revenue_inr`
-    for the month (`billing/attribution.py`), the retainer is `usage_summary.
-    monthly_fee_inr`, the same field, and the rental is `number_rental.rental_revenue_inr`,
-    the same call. Cost is the sum of `_ROW_COST_SQL` the breakdown beneath it partitions.
+    Revenue is the retainer, the month's calling charge, the number rental and the extra AI
+    help, which is exactly what `margin_for_tenant` adds: `period_charge_inr` IS
+    `calling_revenue_inr` for the month (`billing/attribution.py`), the retainer is
+    `usage_summary.monthly_fee_inr`, the same field, and the last two are the same calls
+    (`number_rental.rental_revenue_inr`, `ai_quota.ai_help_revenue_inr`). Cost is the sum of
+    `_ROW_COST_SQL` the breakdown beneath it partitions.
     `margin_pct` is the one shared function, never a second copy of the no-revenue rule.
 
     Both addends are already paise-exact, so `to_paise` here rounds nothing that was not
@@ -1014,7 +1022,12 @@ def _margin_of(period: PeriodAttribution, *, rental_inr: Decimal) -> _Margin:
     in every billing response goes through it and a field that skipped it would be the one
     that renders four decimals.
     """
-    revenue = (period.retainer_inr or Decimal("0.00")) + period.period_charge_inr + rental_inr
+    revenue = (
+        (period.retainer_inr or Decimal("0.00"))
+        + period.period_charge_inr
+        + rental_inr
+        + ai_help_inr
+    )
     margin = to_paise(revenue - period.cost_inr)
     return _Margin(
         revenue_inr=to_paise(revenue),
