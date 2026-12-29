@@ -128,6 +128,9 @@ _POSTAL_NAME_RE: Final = LivePattern(
 _POSTAL_CODE_RE: Final = LivePattern(
     lambda: rf"{_POSTAL_NAME_RE.pattern}[^0-9]{{0,20}}[1-8]\d{{5}}\b", re.IGNORECASE
 )
+_SAYS_POSTAL_CODE_RE: Final = LivePattern(
+    lambda: rf"{_POSTAL_NAME_RE.pattern}[^0-9]{{0,20}}\Z", re.IGNORECASE
+)
 # These two start only where a run of their characters starts. With `\b` there, a long text of
 # "a-a-a-..." is read to its end from every letter: 28 s for 64 KB, with the event loop held.
 _EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+\b")
@@ -614,7 +617,14 @@ def redact_turns(turns: Sequence[tuple[str, str]]) -> list[RedactionResult]:
         hidden = masked.get(n) or [(start, end, MASK) for start, end, _ in codes]
         for start, end, words in sorted(hidden, reverse=True):
             text = f"{text[:start]}{words}{text[end:]}"
-        result = redact(text)
+        before = turns[n - 1] if n else None
+        result = redact(
+            text,
+            postal_asked=before is not None
+            and before[0] != speaker
+            and not waiting
+            and _POSTAL_NAME_RE.search(before[1]) is not None,
+        )
         if codes:
             result.kinds.append("otp")
         if n in masked and "phone" not in result.kinds:
@@ -634,22 +644,26 @@ _UUID_RE = re.compile(
 )
 
 
-def redact(text: str) -> RedactionResult:
+def _is_postal_code(digits: str) -> bool:
+    return len(digits) == 6 and digits[0] in "12345678"
+
+
+def redact(text: str, *, postal_asked: bool = False) -> RedactionResult:
     """Deterministic redaction pass over everything outside a UUID. Redacting the gaps
     rather than placeholder-swapping the ids keeps a substituted token from ever meeting
-    the patterns."""
+    the patterns. `postal_asked`: the turn before this one asked for an address's pin code."""
     kinds: list[str] = []
     pieces: list[str] = []
     cursor = 0
     for match in _UUID_RE.finditer(text):
-        pieces.append(_redact_free_text(text[cursor : match.start()], kinds))
+        pieces.append(_redact_free_text(text[cursor : match.start()], kinds, postal_asked))
         pieces.append(match.group(0))
         cursor = match.end()
-    pieces.append(_redact_free_text(text[cursor:], kinds))
+    pieces.append(_redact_free_text(text[cursor:], kinds, postal_asked))
     return RedactionResult(text="".join(pieces), kinds=kinds)
 
 
-def _redact_free_text(text: str, kinds: list[str]) -> str:
+def _redact_free_text(text: str, kinds: list[str], postal_asked: bool) -> str:
     """Order matters: the most specific patterns run first so a card number is not eaten
     by the generic phone rule. Adds what it masked to `kinds`."""
     out = text
@@ -771,6 +785,11 @@ def _redact_free_text(text: str, kinds: list[str]) -> str:
         if len(digits) < _SPOKEN_RUN_MIN and not (
             _SAYS_SECRET_CODE_RE.search(out[max(0, start - _CODE_NAME_CHARS) : start])
             or _SAYS_ONE_TIME_CODE_AFTER_RE.match(out, end)
+        ):
+            continue
+        if _is_postal_code(digits) and (
+            postal_asked
+            or _SAYS_POSTAL_CODE_RE.search(out[max(0, start - _CODE_NAME_CHARS) : start])
         ):
             continue
         _note("spoken_digits")
