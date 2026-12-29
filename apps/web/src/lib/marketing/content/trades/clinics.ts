@@ -89,7 +89,7 @@ export const page: TradePageCopy = {
         },
         {
           kind: "p",
-          text: "The agent adds bookings and cannot move or delete them. When a patient wants another time, your desk moves the visit.",
+          text: "When a patient wants another time, the agent moves the booking to a free one. You see every change on your Appointments page.",
         },
       ],
     },
@@ -127,7 +127,7 @@ export const page: TradePageCopy = {
     },
   ],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-29",
   related: ["/jobs/receptionist", "/jobs/reminders", "/security"],
   closing: "Try it for your clinic",
 };

@@ -177,8 +177,15 @@ _PHONE: Final = (
     ".b,.ba{width:100%!important}"
     ".ba{display:block!important;box-sizing:border-box!important}"
     ".k{width:104px!important}"
+    ".t{padding:12px 8px!important}"
+    ".n{font-size:21px!important;line-height:26px!important}"
     "}"
 )
+
+
+#: A word too long for a phone (an email address, a name typed as one word) breaks inside itself
+#: rather than making the whole mail wider than the screen. Both spellings: a mail app may know one.
+_BREAKS: Final = "word-break:break-word;overflow-wrap:anywhere;"
 
 
 def _font(size: int, line: int, color: str, weight: int = 400) -> str:
@@ -240,13 +247,13 @@ def shell(
 <tr><td bgcolor="{brand.SURFACE}" style="background-color:{brand.SURFACE};border:1px solid {brand.LINE};border-radius:{_CARD_CORNERS};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 <tr><td bgcolor="{ground}" style="background-color:{ground};border-radius:27px 27px 0 0;font-size:0;line-height:0;">{picture}</td></tr>
-<tr><td class="c" style="padding:28px 34px 34px;">
+<tr><td class="c" style="padding:28px 34px 34px;{_BREAKS}">
 {body}
 </td></tr>
 </table>
 </td></tr>
 
-<tr><td style="padding:20px 8px 0;">
+<tr><td style="padding:20px 8px 0;{_BREAKS}">
 {footer_html}
 </td></tr>
 
@@ -318,17 +325,27 @@ def badge(text: str, *, tone: Tone) -> str:
     )
 
 
+#: The longest amount that leaves room for its word beside it on a 320px phone, "₹18,000".
+_FIGURE_WITH_WORD: Final = 8
+
+
 def figure(value: str, *, word: str | None = None) -> str:
-    """The one number the email is about, large, with a word for what became of it."""
+    """The one number the email is about, large, with a word for what became of it. A long amount is
+    set smaller with its word under it, or it would be wider than a phone."""
     fg, bg = _TONES["brand"]
-    beside = (
-        f'<td valign="middle" style="padding:0 0 0 14px;"><span style="display:inline-block;background-color:{bg};border-radius:999px;padding:4px 12px;{_font(13, 18, fg, 600)}">{escape(word)}</span></td>'
+    long = len(value) > _FIGURE_WITH_WORD
+    room = "4px 0 6px 0" if long else "0 0 0 14px"
+    said = (
+        f'<td valign="middle" style="padding:{room};"><span style="display:inline-block;background-color:{bg};border-radius:999px;padding:4px 12px;{_font(13, 18, fg, 600)}">{escape(word)}</span></td>'
         if word
         else ""
     )
+    if said and long:
+        said = f"</tr><tr>{said}"
+    size = _font(34, 42, brand.TEXT, 600) if long else _font(46, 54, brand.TEXT, 600)
     return (
         '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:2px 0 8px 0;"><tr>'
-        f'<td valign="middle" style="{_font(46, 54, brand.TEXT, 600)}letter-spacing:-1.4px;">{escape(value)}</td>{beside}</tr></table>'
+        f'<td valign="middle" style="{size}letter-spacing:-1.4px;white-space:nowrap;">{escape(value)}</td>{said}</tr></table>'
     )
 
 
@@ -340,8 +357,8 @@ def tiles(items: Sequence[tuple[str, str]]) -> str:
     width = (100 - 3 * (len(items) - 1)) // len(items)
     gap = '<td width="3%" style="font-size:0;line-height:0;">&nbsp;</td>'
     cells = gap.join(
-        f'<td valign="top" width="{width}%" bgcolor="{brand.APP}" style="background-color:{brand.APP};border-radius:18px;padding:14px;">'
-        f'<div style="{_font(28, 32, brand.TEXT, 600)}letter-spacing:-0.6px;">{escape(number)}</div>'
+        f'<td valign="top" class="t" width="{width}%" bgcolor="{brand.APP}" style="background-color:{brand.APP};border-radius:18px;padding:14px;">'
+        f'<div class="n" style="{_font(28, 32, brand.TEXT, 600)}letter-spacing:-0.6px;white-space:nowrap;">{escape(number)}</div>'
         f'<div style="{_font(13, 18, brand.TEXT_MUTED)}">{escape(word)}</div></td>'
         for number, word in items
     )

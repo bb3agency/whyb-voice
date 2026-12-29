@@ -144,19 +144,19 @@ export const GUIDE_PAGES: readonly DatedPage[] = [
   { slug: "choosing-a-telugu-ai-voice-agent", label: "Choosing a Telugu AI voice agent", updated: "2026-12-26" },
   { slug: "forward-your-number-to-an-ai-agent", label: "Forward calls to an AI agent", updated: "2026-12-24" },
   { slug: "how-fast-to-call-a-new-lead", label: "How fast to call new leads", updated: "2026-12-26" },
-  { slug: "appointment-reminder-call-script", label: "Appointment reminder call scripts", updated: "2026-12-24" },
+  { slug: "appointment-reminder-call-script", label: "Appointment reminder call scripts", updated: "2026-12-29" },
   { slug: "payment-reminder-call-script", label: "Payment reminder call scripts", updated: "2026-12-24" },
 ];
 
 export const TRADE_PAGES: readonly DatedPage[] = [
-  { slug: "clinics", label: "Clinics", updated: "2026-12-24" },
+  { slug: "clinics", label: "Clinics", updated: "2026-12-29" },
   { slug: "real-estate", label: "Real estate", updated: "2026-12-24" },
   { slug: "insurance", label: "Insurance", updated: "2026-12-24" },
   { slug: "coaching-institutes", label: "Coaching institutes", updated: "2026-12-24" },
   { slug: "car-dealers", label: "Car dealers and workshops", updated: "2026-12-24" },
   { slug: "restaurants", label: "Restaurants", updated: "2026-12-24" },
   { slug: "hotels", label: "Hotels and stays", updated: "2026-12-24" },
-  { slug: "home-services", label: "Home services", updated: "2026-12-24" },
+  { slug: "home-services", label: "Home services", updated: "2026-12-29" },
 ];
 
 export const PLACE_PAGES: readonly DatedPage[] = [
@@ -172,7 +172,7 @@ export const INTEGRATION_PAGES: readonly DatedPage[] = [
   { slug: "meta-lead-ads", label: "Meta Lead Ads", updated: "2026-12-24" },
   { slug: "leadsquared", label: "LeadSquared", updated: "2026-12-24" },
   { slug: "website-forms", label: "Website forms", updated: "2026-12-24" },
-  { slug: "google-calendar", label: "Google Calendar", updated: "2026-12-24" },
+  { slug: "google-calendar", label: "Google Calendar", updated: "2026-12-29" },
   { slug: "whatsapp", label: "WhatsApp", updated: "2026-12-24" },
   { slug: "razorpay", label: "Razorpay", updated: "2026-12-24" },
   { slug: "your-own-api", label: "Your own API", updated: "2026-12-24" },

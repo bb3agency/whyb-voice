@@ -21,7 +21,7 @@ export function Connects() {
       <h2 className="text-base text-ink-muted max-lg:w-full max-sm:px-2.5">
         <Link
           href="/integrations"
-          className="rounded-sm underline-offset-4 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:inline-block touch:py-2.5"
+          className="rounded-sm underline-offset-4 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:inline-block touch:min-h-11 touch:py-2.5"
         >
           Works with
         </Link>

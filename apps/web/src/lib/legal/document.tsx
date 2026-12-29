@@ -460,7 +460,7 @@ export function LegalDocumentPage({ doc }: { doc: LegalDocument }) {
                 <li>
                   <Link
                     href="/legal"
-                    className="inline-block rounded-sm py-1 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-2.5"
+                    className="inline-block rounded-sm py-1 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 touch:py-2.5"
                   >
                     Legal
                   </Link>
@@ -548,7 +548,7 @@ export function LegalDocumentPage({ doc }: { doc: LegalDocument }) {
                   <li key={other.slug}>
                     <Link
                       href={`/legal/${other.slug}`}
-                      className="inline-block py-1 text-ink underline decoration-line underline-offset-4 hover:decoration-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-2.5"
+                      className="inline-block py-1 text-ink underline decoration-line underline-offset-4 hover:decoration-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 touch:py-2.5"
                     >
                       {other.shortTitle}
                     </Link>

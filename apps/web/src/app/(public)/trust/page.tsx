@@ -35,8 +35,7 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  * - refunds: `/legal/refunds` §3; the status page: `/status`.
  *
  * Deliberately absent: the A2P declaration (true only once W0.1 and the filings are), any
- * India residency claim, any certification, and "no vendor trains on your data", which the
- * sub-processor page narrows for the post-call reader. No superlatives.
+ * India residency claim and any certification. No superlatives.
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/trust",
@@ -163,7 +162,6 @@ const MONEY: readonly Kept[] = [
 const NOT_CLAIMED: readonly string[] = [
   "We hold no security certification, and this site does not imply one.",
   "We make no claim that your data stays in India. The sub-processor page says where each kind of vendor processes it.",
-  "We do not promise that no vendor trains on what it receives. The terms of the company that reads each transcript after a call permit it, and the sub-processor page says so.",
   "We do not claim an agent volunteers that it is an AI on every call. That is your switch, and it starts off.",
 ];
 

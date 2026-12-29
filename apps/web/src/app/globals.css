@@ -1235,11 +1235,19 @@ body {
   select,
   textarea {
     font-size: max(16px, 1rem);
+    /* For a box that forces a size of its own (`text-base!`), which beats the line above: what it
+       asks for is what it gets, not 2px less. */
+    --type-trim: 0px;
   }
 
   /* The words in an empty box may be smaller: only the box's own size makes the page zoom. */
   ::placeholder {
     font-size: 1rem;
+  }
+  @media (max-width: 39.9375rem) {
+    ::placeholder {
+      font-size: 0.875rem;
+    }
   }
 
   /*

@@ -58,7 +58,7 @@ const SIGN_IN_ON_PHONE =
 // phone with its menu. On a phone it is drawn at 36px, so the row stays light, and `before` gives the
 // thumb its 44px.
 const PRIMARY =
-  "press relative inline-flex h-[min(2.25rem,44px)] items-center gap-1.5 before:absolute before:inset-x-0 before:-inset-y-1 rounded-full border border-transparent bg-action px-[14px] text-[length:min(0.875rem,20px)] font-emphasis whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:px-4 sm:text-sm";
+  "press relative inline-flex h-[min(2.25rem,44px)] items-center gap-1.5 before:absolute before:inset-x-0 before:-inset-y-[5px] rounded-full border border-transparent bg-action px-[14px] text-[length:min(0.875rem,20px)] font-emphasis whitespace-nowrap text-on-action hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:px-4 sm:text-sm";
 
 export interface MarketingAccountNavProps {
   /**
