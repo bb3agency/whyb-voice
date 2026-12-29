@@ -245,13 +245,19 @@ def _days(start: date | None, end: date | None, *, rolling: bool, today: date) -
 
 def view_filters(lens: LeadLensIn, *, me: UUID, rolling: bool, today: date) -> SavedViewFilters:
     """A lead lens as a saved view's filters. Refuses what a view cannot keep: a search or
-    question (transient lookups, `SavedViewFilters`) and another person as the owner."""
+    question (transient lookups, `SavedViewFilters`), another person as the owner, and one
+    campaign or line."""
     if lens.search or lens.ask:
         raise WriteRefusedError(
             "a saved view keeps filters, not a search or a question: leave them out"
         )
     if lens.assigned_to is not None and lens.assigned_to != me:
         raise WriteRefusedError("a saved view can keep 'assigned to me' only, not someone else")
+    if lens.campaign_id is not None or lens.inbound_line_id is not None or lens.leads_only:
+        raise WriteRefusedError(
+            "a saved view cannot keep one campaign or line, so it would show everybody; the "
+            "campaign's own page lists its people"
+        )
     fields: dict[str, list[str]] = {}
     for entry in lens.f:
         key, _, value = entry.partition(":")

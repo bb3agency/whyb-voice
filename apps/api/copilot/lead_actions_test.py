@@ -358,11 +358,14 @@ async def test_saving_over_a_view_updates_it_and_undo_puts_its_filters_back() ->
 
 @pytest.mark.parametrize(
     ("lens", "why"),
-    [({"search": "98765"}, "search"), ({"assigned_to": str(uuid.uuid4())}, "assigned to me")],
+    [
+        ({"search": "98765"}, "search"),
+        ({"assigned_to": str(uuid.uuid4())}, "assigned to me"),
+        ({"status": "hot", "campaign_id": str(uuid.uuid4())}, "one campaign or line"),
+        ({"inbound_line_id": str(uuid.uuid4())}, "one campaign or line"),
+    ],
 )
-async def test_a_view_refuses_a_search_or_someone_elses_leads(
-    lens: dict[str, Any], why: str
-) -> None:
+async def test_a_view_refuses_what_it_cannot_keep(lens: dict[str, Any], why: str) -> None:
     tenant_id, _slug, token = await _make_tenant()
     with pytest.raises(write_tools.WriteRefusedError, match=why):
         await _run(tenant_id, token, "lead_view_save", {"name": "X", "lens": lens})
