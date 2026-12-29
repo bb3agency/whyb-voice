@@ -7,7 +7,8 @@ looks. People added after that moment do not send it again; a campaign started a
 never called does (`campaigns/service.launch_campaign` clears the mark).
 
 A campaign with nobody left to try is finished at the same moment. Its owner gets the finished
-email (`notifications/campaign_finished`), so only the WhatsApp message goes from here.
+email (`notifications/campaign_finished`), so only the WhatsApp message goes from here. One that
+repeats waits for its next run and gets no such email: all of it goes from here.
 
 The figures are the campaign's own results (`campaigns/results.summary`). No phone number and no
 caller's name is in any of the three.
@@ -41,7 +42,8 @@ UNCALLED_SQL: Final = (
 
 _MARK = text(
     "UPDATE campaigns c SET first_round_at = now() "
-    "WHERE c.id = :cid AND c.first_round_at IS NULL AND c.status IN ('running', 'completed') "
+    "WHERE c.id = :cid AND c.first_round_at IS NULL AND c.status IN "
+    "('running', 'completed', 'scheduled') "
     "AND EXISTS (SELECT 1 FROM campaign_contacts cc WHERE cc.campaign_id = c.id "
     f"AND cc.last_call_id IS NOT NULL) AND NOT {UNCALLED_SQL} RETURNING c.first_round_at"
 )
@@ -135,6 +137,8 @@ def title(name: str, said: Round, words: CallerWords) -> str:
 
 
 def lines(name: str, said: Round) -> list[str]:
+    if not said.again:
+        return [label(name), "Nobody is left to call again."]
     who = counted(said.again, "person", "people")
     return [
         label(name),

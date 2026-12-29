@@ -158,6 +158,38 @@ async def test_a_campaign_that_ends_with_its_first_round_is_told_once_by_email(
     assert len(await _promises(tenant_id, campaign_round.WHATSAPP_JOB)) == 1
 
 
+async def test_a_repeating_campaign_whose_run_ends_with_its_first_calls_is_told_once(
+    mail: _Mail,
+) -> None:
+    tenant_id, campaign_id = await _started()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE campaigns SET schedule = jsonb_build_object('kind', 'recurring', "
+                "'start_at', to_jsonb(now() + interval '7 days')) WHERE id = :c"
+            ),
+            {"c": campaign_id},
+        )
+    await dispatch_campaign_tick({})
+    for phone in PHONES:
+        await _set(tenant_id, campaign_id, phone, "status = 'connected'")
+    async with tenant_session(tenant_id) as session:
+        for _ in range(2):
+            await campaign_dispatch._settle_finished_campaign(
+                session, tenant_id=tenant_id, campaign_id=campaign_id
+            )
+        progress = await service.campaign_progress(session, campaign_id)
+    assert progress["status"] == "scheduled"
+    (told,) = await _rounds(tenant_id)
+    assert told["over"] is False
+    assert await _promises(tenant_id, "notify_campaign_finished") == []
+    assert await worker.notify_campaign_first_round({"job_try": 1}, told) == "sent"
+    [sent] = mail.mails
+    assert "We are calling them again" not in str(sent) and "Nobody is left to call again." in str(
+        sent
+    )
+
+
 async def test_starting_again_tells_of_a_new_round_only_for_people_never_called() -> None:
     tenant_id, campaign_id = await _started()
     await dispatch_campaign_tick({})

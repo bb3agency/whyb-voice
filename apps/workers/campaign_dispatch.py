@@ -1778,6 +1778,12 @@ async def _settle_finished_campaign(
         await end_campaign_agent(session, campaign_id=campaign_id)
         log.info("campaign_completed", extra={"campaign_id": str(campaign_id)})
     elif settled == "scheduled":
+        # Nothing else tells the owner of a run that ended with its first calls.
+        at = await campaign_round.mark(session, campaign_id=campaign_id)
+        if at is not None:
+            await campaign_round.queue(
+                session, tenant_id=tenant_id, campaign_id=campaign_id, at=at, over=False
+            )
         # A repeat holds no slot between runs (D-1010): the next run makes it again.
         await end_campaign_agent(session, campaign_id=campaign_id)
         log.info("campaign_recurrence_rearmed", extra={"campaign_id": str(campaign_id)})
