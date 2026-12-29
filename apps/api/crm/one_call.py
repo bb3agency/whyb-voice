@@ -44,6 +44,7 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.schemas import Instant, Strict
 from apps.api.crm import service, swipe
+from apps.api.crm.caller_lookup import NAME_ON_FILE_SQL
 from apps.api.crm.lead_dial import calling_hours_reason, place_call_back, place_lead_call
 from apps.api.db.base import uuid7
 from apps.api.db.ownership import assert_visible
@@ -167,7 +168,8 @@ _FIND_LEAD: Final = (
 # the same key is not brought back.
 _MAKE_LEAD: Final = (
     "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, data, "
-    "created_at, updated_at) VALUES (:id, :tid, :aid, :phone, :name, 'manual', 'new', "
+    "created_at, updated_at) VALUES (:id, :tid, :aid, :phone, "
+    f"COALESCE(:name, {NAME_ON_FILE_SQL}), 'manual', 'new', "
     "'{}'::jsonb, now(), now()) "
     "ON CONFLICT (tenant_id, phone_e164, agent_id) DO UPDATE SET "
     "name = COALESCE(NULLIF(btrim(leads.name), ''), EXCLUDED.name), updated_at = now() "

@@ -4,6 +4,7 @@ Founder, 29 Dec 2026. On a campaign the owner picks what the call does: **Agent 
 or **Plays a message**: typed words our voice says, or the owner's own recording. Everything else of
 a campaign is the same: the list, hours, tries, pace, do-not-call, checks before start, test call.
 A played call has no transcript, no summary, no outcome, no lead, no follow-up and no recording.
+One nobody picked up is told to the client's systems as `call.not_connected`, like any other.
 
 ## Rules
 

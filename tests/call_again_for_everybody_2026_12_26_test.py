@@ -75,6 +75,18 @@ async def test_the_owner_is_told_once_and_led_to_the_call(direction: str) -> Non
     assert item["detail"] == said
 
 
+async def test_somebody_with_no_name_takes_the_article_of_the_business_word() -> None:
+    made = await _broken()
+    await made.run("UPDATE leads SET name = NULL")
+    await made.run(
+        "UPDATE organizations SET own_words = CAST(:w AS jsonb) WHERE id = :t",
+        w='{"person": "applicant", "people": "applicants"}',
+        t=made.tenant,
+    )
+    [item] = (await _items(made))["call_cut_short"]
+    assert item["title"] == "Call an applicant again"
+
+
 @pytest.mark.parametrize(
     "more",
     [

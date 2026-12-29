@@ -13,6 +13,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.billing.wallet import Runway
+from apps.api.compliance.service import add_to_dnc
 from apps.api.copilot import notes
 from apps.api.copilot.notes import Thresholds, run_detectors
 from apps.api.db.base import uuid7
@@ -130,6 +131,26 @@ async def test_a_hot_lead_left_waiting_is_noted_once_and_resolved_by_a_call() ->
     await _call(tenant_id, at=datetime.now(UTC), lead_id=waiting)
     assert (await _run(tenant_id))["resolved"] == 1
     assert (await _notes(tenant_id))[0][3] is not None
+
+
+async def test_only_somebody_the_owner_can_follow_up_is_said_to_wait() -> None:
+    """FAILS IF: Pip says a person waits who asked never to be rung, or stops saying it of one
+    because a dial that rang nobody was refused."""
+    tenant_id, _, _ = await _make_tenant()
+    waiting = await _hot_lead(tenant_id, hours_ago=6)
+    refused = await _call(tenant_id, at=datetime.now(UTC), lead_id=waiting, status="failed")
+    asked_not_to = await _hot_lead(tenant_id, hours_ago=6)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET not_placed_reason = 'refused', started_at = NULL WHERE id = :c"),
+            {"c": refused},
+        )
+        phone = await session.scalar(
+            text("SELECT phone_e164 FROM leads WHERE id = :i"), {"i": asked_not_to}
+        )
+        await add_to_dnc(session, tenant_id=tenant_id, phone_e164=str(phone), source="manual")
+    assert (await _run(tenant_id))["opened"] == 1
+    assert (await _notes(tenant_id))[0][2]["lead_ids"] == [str(waiting)]
 
 
 # --- credit forecast ------------------------------------------------------------------------

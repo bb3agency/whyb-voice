@@ -32,7 +32,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.display import display_count
 from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.crm.cut_short import party_sql
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, FIRST_GOAL_SQL, GOAL_BAND, REAL_CALL_SQL
+from apps.api.crm.lead_definition import (
+    BECAME_LEADS_SQL,
+    BOOKED_BY_THE_BUSINESS_SQL,
+    FIRST_GOAL_SQL,
+    GOAL_BAND,
+    REAL_CALL_SQL,
+)
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.reliability.blocked_callers import OWN_PHONES_SQL
 from apps.api.tenancy.caller_words import CallerWords
@@ -177,6 +183,7 @@ _REMINDERS_SQL: Final = text(
     "  AND c.direction = 'outbound' AND c.created_at > l.status_set_at "
     f"  AND c.not_placed_reason IS NULL AND {REAL_CALL_SQL}) "
     "AND NOT EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = l.phone_e164) "
+    f"AND NOT {BOOKED_BY_THE_BUSINESS_SQL} "
     "ORDER BY l.status_set_at DESC, l.id LIMIT :lim"
 )
 

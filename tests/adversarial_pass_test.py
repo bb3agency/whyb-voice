@@ -794,6 +794,8 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
         ids["version"] = "1"
         # A test's key inside a run: the run id is what a neighbour must not reach.
         ids["key"] = "k1"
+        # A detail a form named with a slash: the route takes the rest of the path.
+        ids["key:path"] = "Area/City"
         # An API key (D-1047): revoking or renewing a neighbour's would stop or extend their
         # integration.
         api_key_id = uuid.uuid4()
@@ -1283,7 +1285,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # A detail the agent heard wrongly, put right on a neighbour's lead.
     (
         "PUT",
-        "/v1/leads/{lead_id}/captured/{key}",
+        "/v1/leads/{lead_id}/captured/{key:path}",
         {"value": "Not yours", "expected": None},
         {},
     ),

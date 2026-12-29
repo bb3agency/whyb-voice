@@ -26,7 +26,7 @@
   "notes": [
     "For one person, open the menu on their row and press [[Call back]].",
     "To call missed callers back every time, set up a Follow-up for it.",
-    "Only an owner can place calls."
+    "Only an owner can call many people at once. Staff can press [[Call back]] for one person when the owner allows it."
   ],
   "screen": "/c/{slug}/calls",
   "permission": "leads:dispatch",

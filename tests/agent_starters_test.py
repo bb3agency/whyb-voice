@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -374,3 +375,12 @@ async def test_an_opening_typed_at_creation_is_kept_with_the_starter() -> None:
 
     code, refused = await _create(token, {"name": "Bare", "opening_line": line})
     assert code == 422, refused
+
+
+def test_a_job_reads_as_the_first_run_names_it() -> None:
+    """The version note and the refusals name the job, and an owner never reads "leads"."""
+    screen = (Path(__file__).parents[1] / "apps/web/src/lib/firstAgent.ts").read_text(
+        encoding="utf-8"
+    )
+    for job in ("answer_calls", "call_new_leads"):
+        assert f'title: "{starters.JOB_LABEL[job]}"' in screen

@@ -246,6 +246,16 @@ async def caller_variables(
     return known
 
 
+#: For a new `leads` row of `:phone` with no name given: the name the person's record under
+#: another agent holds. The lookup below greets them by it, so no call asks for it, and without
+#: this their new record would have none and the next call would not know them.
+NAME_ON_FILE_SQL: Final = (
+    "(SELECT known.name FROM leads known WHERE known.tenant_id = :tid "
+    "AND known.phone_e164 = :phone AND known.deleted_at IS NULL "
+    "AND NULLIF(btrim(known.name), '') IS NOT NULL ORDER BY known.updated_at DESC LIMIT 1)"
+)
+
+
 async def _known_caller(
     session: AsyncSession, *, agent_id: UUID, phone_e164: str
 ) -> dict[str, str]:
@@ -253,6 +263,7 @@ async def _known_caller(
         await session.execute(
             text(
                 "SELECT name FROM leads WHERE phone_e164 = :p AND deleted_at IS NULL "
+                "AND NULLIF(btrim(name), '') IS NOT NULL "
                 # The lead this agent holds first, then the newest of any other agent's.
                 "ORDER BY (agent_id = :aid) DESC, updated_at DESC LIMIT 1"
             ),
@@ -268,6 +279,7 @@ async def _known_caller(
 __all__ = [
     "MAX_VALUES",
     "MAX_VALUE_CHARS",
+    "NAME_ON_FILE_SQL",
     "booked_call_back",
     "bounded",
     "caller_variables",

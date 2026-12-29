@@ -128,7 +128,7 @@ def direction_of_jobs(choice: JobChoice) -> AgentDirection:
 #: calling, which lives on the Campaigns page, hence its campaign name (D-863).
 JOB_LABEL: Final[Mapping[StarterJob, str]] = {
     "answer_calls": "Answer my calls",
-    "call_new_leads": "Call new leads instantly",
+    "call_new_leads": "Call new enquiries at once",
     "call_leads": "Run calling campaigns",
 }
 

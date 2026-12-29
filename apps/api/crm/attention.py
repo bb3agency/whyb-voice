@@ -67,7 +67,10 @@ from apps.api.compliance.regulated_caller import REGULATED_NUMBER_REASON, REGULA
 from apps.api.compliance.service import (
     ACCOUNT_CLOSED_REASON,
     ACCOUNT_SUSPENDED_REASON,
+    DESTINATION_ERASED_REASON,
+    DESTINATION_ERASED_RULE,
     DESTINATION_NOT_INDIA_REASON,
+    DISCLOSURE_NOT_SAID_RULE,
     NO_CONSENT_RECORD_RULE,
     TRUTHFUL_ANSWER_DRIFT_REASON,
     TRUTHFUL_ANSWER_DRIFT_RULE,
@@ -83,7 +86,11 @@ from apps.api.core.logging import get_logger
 from apps.api.crm import cut_short_people
 from apps.api.crm.cut_short import party_sql
 from apps.api.crm.cut_short_people import WAITING_OTHERS_SQL
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
+from apps.api.crm.lead_definition import (
+    BECAME_LEADS_SQL,
+    BOOKED_BY_THE_BUSINESS_SQL,
+    REAL_CALL_SQL,
+)
 from apps.api.crm.note_language import shown_note
 from apps.api.crm.schemas import AttentionKind
 from apps.api.crm.stage_labels import stage_labels
@@ -189,6 +196,11 @@ BLOCK_REMEDIES: dict[str, str] = {
     "big_red_switch": "Outgoing calls are paused for everyone. We are on it.",
     "disclosure_missing": "The agent is missing the line that says it is an AI, so it may not "
     "call. Ask us to put it back.",
+    DISCLOSURE_NOT_SAID_RULE: "The agent's first words do not say the notices you switched on. "
+    "Put its script live again; if this stays, tell us.",
+    "agent_missing": "The agent chosen for new people is no longer on this account. Choose "
+    "another under Follow-ups.",
+    DESTINATION_ERASED_RULE: DESTINATION_ERASED_REASON,
     # What the account must do first, in the gate's own words.
     "kyc_missing": "Your business is not verified yet. Verify it to start calling; until then, "
     "call them yourself.",
@@ -1284,7 +1296,7 @@ async def hot_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> Att
     matters. Named by the outcome of the lead's latest call that reached the goal, the
     business's own words. The title is the captured name only, never the number, because
     the same item becomes a desktop notification that can show on a locked screen."""
-    # Through `BECAME_LEADS_SQL`, the set the dashboard's `hot_leads_open` counts: a lead whose
+    # Through `BECAME_LEADS_SQL`, as the dashboard's `hot_leads_open` counts: a lead whose
     # only moves into the band were the owner's own test calls is not someone to follow up.
     # Dated by when the lead reached the stage (`status_set_at`), not `updated_at`: every call
     # touches the lead row, so a test call to a number that reached the goal weeks ago brought
@@ -1296,6 +1308,7 @@ async def hot_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> Att
                 "count(*) OVER () AS matching "
                 f"FROM leads l JOIN {BECAME_LEADS_SQL} AS bl ON bl.id = l.id "
                 "WHERE l.status = 'hot' AND l.deleted_at IS NULL "
+                f"  AND NOT {BOOKED_BY_THE_BUSINESS_SQL} "
                 "  AND COALESCE(l.status_set_at, l.updated_at) "
                 "    > now() - make_interval(days => :window) "
                 "ORDER BY reached_at DESC, l.id LIMIT :limit"
@@ -1400,7 +1413,7 @@ async def calls_cut_short(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) 
         return AttentionItem(
             kind="call_cut_short",
             id=str(call_id),
-            title=f"Call {name or f'a {(words or CallerWords()).caller}'} again",
+            title=f"Call {name or with_article((words or CallerWords()).caller)} again",
             detail=detail,
             rule=None,
             occurred_at=at,
@@ -1603,7 +1616,8 @@ def rights_request_title(kind: str, due_at: datetime) -> str:
 
 
 _RIGHTS_DUE_SQL = (
-    "SELECT id, kind, due_at, count(*) OVER () AS matching FROM data_rights_requests "
+    "SELECT id, kind, due_at, greatest(created_at, due_at - make_interval(days => :days)), "
+    "count(*) OVER () AS matching FROM data_rights_requests "
     "WHERE status = 'open' AND due_at <= now() + make_interval(days => :days) "
     "ORDER BY due_at, id LIMIT :limit"
 )
@@ -1613,7 +1627,9 @@ async def rights_requests_due(
     session: AsyncSession, *, limit: int = DEFAULT_LIMIT
 ) -> AttentionSource:
     """Open customer data requests within `RIGHTS_REMINDER_DAYS` of their 90-day deadline,
-    or past it (a LIVE state, like `forwarded_line_quiet`): answering one clears it."""
+    or past it (a LIVE state, like `forwarded_line_quiet`): answering one clears it. Dated by when
+    it came onto this list, not by its deadline: a date still to come is newer than every mark
+    a person can make, so the bell counted it as unread however often they looked."""
     rows = (
         await session.execute(text(_RIGHTS_DUE_SQL), {"days": RIGHTS_REMINDER_DAYS, "limit": limit})
     ).all()
@@ -1626,7 +1642,7 @@ async def rights_requests_due(
                 title=rights_request_title(str(row[1]), row[2]),
                 detail=RIGHTS_REQUEST_DUE_DETAIL,
                 rule=None,
-                occurred_at=row[2],
+                occurred_at=row[3],
                 href="/data-rights",
             )
             for row in rows
@@ -1792,6 +1808,25 @@ async def papers_refused(session: AsyncSession) -> AttentionSource:
     return AttentionSource(kind="papers_refused", items=[item], total=1)
 
 
+#: Kinds that say how something stands now, dated by when it began. They keep their place on the
+#: page whatever came after: a line that stopped answering on Monday is still not answering on
+#: Thursday, behind fifty calls that need a look.
+STANDING_KINDS: Final[frozenset[AttentionKind]] = frozenset(
+    {
+        "inbound_stopped",
+        "credit_low",
+        "action_broken",
+        "whatsapp_stopped",
+        "forwarded_line_quiet",
+        "papers_refused",
+        "rights_request_due",
+        "caller_memory_paused",
+        "save_number_stopped",
+        "save_number_charged",
+    }
+)
+
+
 async def attention_queue(
     session: AsyncSession, *, limit: int = DEFAULT_LIMIT, sends_papers: bool = False
 ) -> dict[str, Any]:
@@ -1843,7 +1878,8 @@ async def attention_queue(
     **Each source is fetched to the MERGED limit**, not to a smaller per-source one: the
     newest `limit` rows of a merge can all come from a single source, so a source capped
     lower would make "the N most recent" false while the sentence on the screen kept
-    claiming it.
+    claiming it. `STANDING_KINDS` come first when there are more rows than places: they were
+    counted and then left off, so choosing one on the screen showed an empty list.
     """
     sources = [
         await blocked_leads(session, limit=limit),
@@ -1867,11 +1903,13 @@ async def attention_queue(
     # `sends_papers`: only an owner may (`org:manage`), so nobody else is given it to do.
     if sends_papers:
         sources.append(await papers_refused(session))
-    items = sorted(
+    newest = sorted(
         (item for source in sources for item in source.items),
         key=lambda item: item.occurred_at,
         reverse=True,
-    )[:limit]
+    )
+    page = sorted(newest, key=lambda item: item.kind not in STANDING_KINDS)[:limit]
+    items = sorted(page, key=lambda item: item.occurred_at, reverse=True)
     # Kinds with nothing in them stay OUT of the map rather than answering 0 — the
     # documented contract (`AttentionOut.counts`) that the screen reads as "absent means
     # zero" when it decides which chips to draw.

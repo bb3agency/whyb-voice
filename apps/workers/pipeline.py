@@ -192,6 +192,7 @@ from apps.api.core.observability import set_span_attributes, span, tracing_enabl
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.crm.caller_lookup import NAME_ON_FILE_SQL
 from apps.api.crm.corrections import CORRECTED_KEYS_SQL, CORRECTED_VALUES_SQL
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
 from apps.api.crm.note_language import ENGLISH, read_language, said_after
@@ -2278,7 +2279,8 @@ async def _played_call_stages(
     tenant_id: UUID, call_id: UUID, execution_id: str, snapshot: ExecutionSnapshot
 ) -> str:
     """All that a call which played a message leaves (D-1335): its record, its cost and charge, and
-    the person on the campaign's list. Nobody spoke, so there is nothing to read, note or tell."""
+    the person on the campaign's list. Nobody spoke, so there is nothing to read or note, and
+    nothing to tell unless nobody picked up."""
     assert snapshot.played is not None
     await _archive_engine_document(tenant_id, call_id, execution_id, snapshot)
     from apps.workers.campaign_dispatch import resolve_campaign_contact
@@ -2334,6 +2336,19 @@ async def _played_call_stages(
             call_id=call_id,
             call_status=snapshot.status,
             not_placed=snapshot.not_placed_reason,
+        )
+        # Whoever a campaign could not reach, the client's systems hear of, whatever the call
+        # would have said to them.
+        await integration_events.emit_call_ended_unreached(
+            session, tenant_id=tenant_id, call_id=call_id, lead_id=None
+        )
+        # The document archived above names their number, so an erasure completed while the
+        # message played is owed again, as for any call (`refile_erasure_for_late_records`).
+        await refile_erasure_for_late_records(
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            phones=(snapshot.from_e164, snapshot.to_e164),
         )
     log.info("pipeline_complete", extra={"call_id": str(call_id), "played": True})
     return "ok"
@@ -2798,7 +2813,7 @@ async def _agent_self_names(
 
 
 async def _known_caller_names(tenant_id: UUID, call_id: UUID) -> tuple[str, ...]:
-    """The names we already hold for the person on this call: the lead it was placed for, the
+    """The names we already hold for the person on this call: the lead it was placed for, any
     agent's lead on the other party's number (what the caller lookup greets a repeat caller
     with) and the campaign row it dialled (`campaign_contacts.last_call_id` is that row's one
     link to the call). The agent is handed each as `lead_name`, so it says it first."""
@@ -2809,7 +2824,7 @@ async def _known_caller_names(tenant_id: UUID, call_id: UUID) -> tuple[str, ...]
                     "SELECT l.name FROM calls c JOIN leads l ON l.id = c.lead_id "
                     "WHERE c.id = :cid AND l.name IS NOT NULL "
                     "UNION ALL SELECT l.name FROM calls c JOIN leads l "
-                    "ON l.agent_id = c.agent_id AND l.deleted_at IS NULL AND l.phone_e164 = "
+                    "ON l.tenant_id = c.tenant_id AND l.deleted_at IS NULL AND l.phone_e164 = "
                     "CASE WHEN c.direction = 'outbound' THEN c.to_e164 ELSE c.from_e164 END "
                     "WHERE c.id = :cid AND l.name IS NOT NULL "
                     "UNION ALL SELECT cc.name FROM campaign_contacts cc "
@@ -4876,7 +4891,8 @@ async def _upsert_lead(
                     "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, "
                     "status, data, data_said, schema_version, first_call_id, last_call_id, "
                     "call_count, is_repeat_caller, created_at, updated_at) "
-                    "VALUES (:id, :tid, :aid, :phone, :name, :source, 'new', "
+                    f"VALUES (:id, :tid, :aid, :phone, COALESCE(:name, {NAME_ON_FILE_SQL}), "
+                    ":source, 'new', "
                     "CAST(:data AS jsonb), CAST(:said AS jsonb), :ver, :cid, :cid, 1, false, "
                     "now(), now()) "
                     "ON CONFLICT (tenant_id, phone_e164, agent_id) DO UPDATE SET "
