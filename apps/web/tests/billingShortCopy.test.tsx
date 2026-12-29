@@ -317,7 +317,7 @@ describe("billing copy: one short line per item", () => {
   it("the Add credit drawer, paying online with a pack chosen", async () => {
     const { container } = await renderBillingHub(routes(), "Credits");
     fireEvent.click(await screen.findByRole("radio", { name: /^₹5,000/ }));
-    await screen.findByRole("button", { name: "Pay ₹2,000" });
+    await screen.findByRole("button", { name: "Pay ₹5,000" });
     expect(longLines(container)).toEqual([]);
   });
 
