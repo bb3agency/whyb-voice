@@ -28,8 +28,13 @@ from whyb_shared.calling_window import (
     next_window_opening,
 )
 
-from apps.api.agents.dial_through import dial_through, hold_for_dial
-from apps.api.campaigns import cut_short
+from apps.api.agents.dial_through import (
+    DialThrough,
+    campaign_through,
+    dial_through,
+    hold_for_dial,
+)
+from apps.api.campaigns import cut_short, played_message
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import check_dispatch
 from apps.api.core.alerting import record_compliance_block
@@ -75,11 +80,12 @@ class _PersonPlacedCall:
     answer is lost and which turns out never to have rung is counted by that link, and the next
     press is then a new attempt (`place_call_back`). When that call was a campaign's and we cut it
     short, its person moves to this one with it (`campaigns/cut_short.claim_for_call`), whichever
-    button was pressed."""
+    button was pressed. `plays_for` is the campaign whose message this one plays."""
 
-    def __init__(self, *, follows: UUID | None = None) -> None:
+    def __init__(self, *, follows: UUID | None = None, plays_for: UUID | None = None) -> None:
         self.call_id: UUID | None = None
         self._follows = follows
+        self._plays_for = plays_for
 
     async def __call__(self, intent: AsyncSession, call_id: UUID) -> None:
         self.call_id = call_id
@@ -92,6 +98,8 @@ class _PersonPlacedCall:
         )
         if self._follows is not None:
             await cut_short.claim_for_call(intent, cut=self._follows, call_id=call_id)
+        if self._plays_for is not None:
+            await played_message.file_again(intent, campaign_id=self._plays_for, call_id=call_id)
 
 
 async def place_lead_call(
@@ -268,25 +276,45 @@ async def place_lead_call(
 CALL_BACK_ROUTE = "/v1/calls/{call_id}/callback"
 
 
+async def _through_for(
+    session: AsyncSession, *, tenant_id: UUID, call_id: UUID, plan: service.CallbackPlan
+) -> tuple[UUID, DialThrough, played_message.Again | None]:
+    """Whose call it is, what it rings through, and the message it plays when the call it follows
+    played one and its campaign still does. Raises when that message cannot be played."""
+    again = await played_message.again(session, tenant_id=tenant_id, call_id=call_id)
+    if again is None:
+        through = await dial_through(
+            session, agent_id=plan.agent_id, lead_id=plan.lead_id, origin_call_id=call_id
+        )
+        return plan.agent_id, through, None
+    through = await campaign_through(
+        session, agent_id=again.agent_id, campaign_id=again.campaign_id
+    )
+    return again.agent_id, through, again
+
+
 async def call_back_check(
     session: AsyncSession, *, tenant_id: UUID, call_id: UUID
 ) -> CallbackEligibilityOut:
     """Whether this call may be followed up now, and why not: our chain rules, then the
     dispatch gate. A read, so the button renders disabled with the reason and Pip refuses
     before a card; neither counts as a blocked dial."""
+    plays = await played_message.plays_again(session, call_id)
     try:
         plan = await service.plan_callback(session, call_id)
+        agent_id, through, _again = await _through_for(
+            session, tenant_id=tenant_id, call_id=call_id, plan=plan
+        )
     except ProblemError as problem:
         if problem.kind != "business_rule":
             raise
-        return CallbackEligibilityOut(eligible=False, reason=problem.detail, rule=problem.code)
-    through = await dial_through(
-        session, agent_id=plan.agent_id, lead_id=plan.lead_id, origin_call_id=call_id
-    )
+        return CallbackEligibilityOut(
+            eligible=False, reason=problem.detail, rule=problem.code, plays_message=plays
+        )
     decision = await check_dispatch(
         session,
         tenant_id=tenant_id,
-        agent_id=plan.agent_id,
+        agent_id=agent_id,
         phone_e164=plan.phone_e164,
         campaign_id=through.campaign_id,
         number_id=through.number_id,
@@ -294,7 +322,9 @@ async def call_back_check(
         unassigned=through.unassigned,
     )
     if decision.allowed:
-        return CallbackEligibilityOut(eligible=True, follow_up_number=plan.depth + 1)
+        return CallbackEligibilityOut(
+            eligible=True, follow_up_number=plan.depth + 1, plays_message=plays
+        )
     if decision.rule == CALLING_HOURS_RULE:
         # The gate's sentence states the rule; on a call page read after 9 pm it sat under
         # the call with nothing saying it was about the "Call back now" button, and read as
@@ -306,8 +336,11 @@ async def call_back_check(
             reason=calling_hours_reason(opens, now=now),
             rule=decision.rule,
             opens_at=opens.astimezone(UTC),
+            plays_message=plays,
         )
-    return CallbackEligibilityOut(eligible=False, reason=decision.reason, rule=decision.rule)
+    return CallbackEligibilityOut(
+        eligible=False, reason=decision.reason, rule=decision.rule, plays_message=plays
+    )
 
 
 def calling_hours_reason(opens: datetime, *, now: datetime, verb: str = "call back") -> str:
@@ -337,7 +370,8 @@ async def place_call_back(
     ip: str | None = None,
     audit_extra: dict[str, Any] | None = None,
 ) -> CallbackOut:
-    """Re-dispatch the call's agent to the same lead, carrying our summary of the call.
+    """Re-dispatch the call's agent to the same lead, carrying our summary of the call; or play
+    the campaign's message to them again, when that is what the call did.
 
     `place_lead_call`'s three transactions and claim rules, with the key derived from the
     CALL rather than sent by the client: "follow up this call" is naturally keyed by the
@@ -373,13 +407,13 @@ async def place_call_back(
         return CallbackOut.model_validate(claim.response_payload)
 
     try:
-        through = await dial_through(
-            session, agent_id=plan.agent_id, lead_id=plan.lead_id, origin_call_id=call_id
+        agent_id, through, again = await _through_for(
+            session, tenant_id=tenant_id, call_id=call_id, plan=plan
         )
         decision = await check_dispatch(
             session,
             tenant_id=tenant_id,
-            agent_id=plan.agent_id,
+            agent_id=agent_id,
             phone_e164=plan.phone_e164,
             campaign_id=through.campaign_id,
             number_id=through.number_id,
@@ -412,12 +446,14 @@ async def place_call_back(
         raise
     async with tenant_session(tenant_id) as doubt_session:
         await mark_idempotency_in_doubt(doubt_session, claim=claim)
-    reserved = _PersonPlacedCall(follows=call_id)
+    reserved = _PersonPlacedCall(
+        follows=call_id, plays_for=again.campaign_id if again is not None else None
+    )
     try:
         handle = await dispatch_call(
             session,
             tenant_id=tenant_id,
-            agent_id=plan.agent_id,
+            agent_id=agent_id,
             lead_id=plan.lead_id,
             phone_e164=plan.phone_e164,
             lead_name=plan.lead_name,
@@ -427,6 +463,7 @@ async def place_call_back(
             campaign=through.campaign,
             number_id=through.number_id,
             line=through.line,
+            plays=again.message if again is not None else None,
         )
     except DialUnconfirmedError as unconfirmed:
         raise ProblemError(
@@ -445,8 +482,17 @@ async def place_call_back(
         if dial_was_not_placed(refused):
             await _release_undialled_claim(tenant_id, claim)
             if reserved.call_id is not None:
+                # Imported here: the dialler reaches this module through the call-back pass.
+                from apps.api.callbacks.service import DIAL_REFUSED_RULE
+                from apps.workers.campaign_dispatch import settle_recalled_contact
+
                 async with tenant_session(tenant_id) as undo_session:
-                    await cut_short.put_back(undo_session, reserved.call_id)
+                    if again is None:
+                        await cut_short.put_back(undo_session, reserved.call_id)
+                    else:
+                        await settle_recalled_contact(
+                            undo_session, call_id=reserved.call_id, rule=DIAL_REFUSED_RULE
+                        )
         raise
     result = CallbackOut(
         status="queued",

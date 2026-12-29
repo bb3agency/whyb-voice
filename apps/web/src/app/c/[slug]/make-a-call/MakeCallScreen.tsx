@@ -48,6 +48,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { AnswersOnlyNotice } from "../CallingOutNotice";
 import { fixDestination } from "../campaigns/blockerCopy";
+import { HEARS_IT_AGAIN } from "../calls/[callId]/CallBackAction";
 import { AskedRows, CallStatusCard, personWords, useArrival, type Asked, type Person } from "./CallStatusCard";
 import { RecentOneCalls, useBookedPanel } from "./RecentOneCalls";
 import { StillWaiting } from "./StillWaiting";
@@ -120,7 +121,7 @@ export function MakeCallScreen({
   const [result, setResult] = useState<OneCallResult | null>(null);
   // Who and what was sent: the form can be typed in while the answer is on its way, and the result
   // names the call that was made.
-  const [sent, setSent] = useState<{ person: Person; asked: Asked[] } | null>(null);
+  const [sent, setSent] = useState<{ person: Person; asked: Asked[]; plays: boolean } | null>(null);
 
   const ownCountry = phone.trimStart().startsWith("+");
   const fromCall = Boolean(callId) && !byNumber;
@@ -166,7 +167,7 @@ export function MakeCallScreen({
   const send = (body: OneCallInput) =>
     onePress((release) => {
       setResult(null);
-      setSent({ person, asked });
+      setSent({ person, asked, plays });
       setHeld(panel.current?.offsetHeight ?? 0);
       make.mutate(body, {
         onSuccess: (out) => {
@@ -218,7 +219,13 @@ export function MakeCallScreen({
     setMode("now");
   };
 
-  const cantCallBack = fromCall && mode === "now" && eligibility.data && !eligibility.data.eligible;
+  const plays = fromCall && eligibility.data?.plays_message === true;
+  // With no message to play, waiting does not help either.
+  const cantCallBack =
+    fromCall &&
+    eligibility.data &&
+    !eligibility.data.eligible &&
+    (mode === "now" || eligibility.data.rule?.startsWith("message_"));
   // Every fault stands under its own box, so the notice above the button would repeat it.
   const allAtFields =
     make.error instanceof ApiProblem &&
@@ -268,7 +275,7 @@ export function MakeCallScreen({
             // The call just placed takes the form's place: one thing to watch, where the
             // press was, and the way to the next call under it.
             <div className="space-y-4">
-              <CallStatusCard callId={placed} person={sent?.person ?? person} asked={sent?.asked ?? asked} followUpNumber={result?.follow_up_number} onAnother={startOver} />
+              <CallStatusCard callId={placed} person={sent?.person ?? person} asked={sent?.asked ?? asked} plays={sent?.plays} followUpNumber={result?.follow_up_number} onAnother={startOver} />
               <StillWaiting key={placed} leadId={result?.lead_id ?? null} phone={(sent?.person ?? person).phone} />
             </div>
           ) : (
@@ -406,7 +413,11 @@ export function MakeCallScreen({
                     ) : null}
 
                     {fromCall ? (
-                      <p className="text-body text-ink-muted">Your agent picks up where the last call stopped.</p>
+                      eligibility.isLoading ? (
+                        <Skeleton rows={1} label="Checking what they will hear" />
+                      ) : eligibility.data ? (
+                        <p className="text-body text-ink-muted">{plays ? HEARS_IT_AGAIN : "Your agent picks up where the last call stopped."}</p>
+                      ) : null
                     ) : more ? (
                       <Field label="Anything else your agent should know? (optional)">
                         {(control) => (

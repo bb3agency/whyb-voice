@@ -25598,6 +25598,11 @@ export interface components {
             follow_up_number?: number | null;
             /** Opens At */
             opens_at?: string | null;
+            /**
+             * Plays Message
+             * @default false
+             */
+            plays_message: boolean;
             /** Reason */
             reason?: string | null;
             /** Rule */
@@ -46041,6 +46046,11 @@ export interface components {
             note: string | null;
             /** Phone E164 */
             phone_e164: string;
+            /**
+             * Plays Message
+             * @default false
+             */
+            plays_message: boolean;
             /**
              * Requested At
              * Format: date-time

@@ -1643,6 +1643,9 @@ class CallbackEligibilityOut(Strict):
     reason: str | None = None
     rule: str | None = None
     follow_up_number: int | None = None
+    #: This call played its campaign's message, and so would the next one: no agent talks
+    #: (`campaigns/played_message.plays_again`). Said whether or not it may be placed now.
+    plays_message: bool = False
     #: When `rule` is `calling_hours`: the next instant a call may be placed (timestamptz;
     #: show it in IST). NULL otherwise.
     opens_at: datetime | None = None

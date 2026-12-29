@@ -78,6 +78,9 @@ export type FollowUpTarget = {
   leadId: string | null;
   /** Present on a call: "Mark" then sets the call's follow-up mark. */
   callId?: string;
+  /** That call played a campaign's message: calling them back is about it, and needs neither a record
+   *  of them nor an agent. */
+  played?: boolean;
   followUpState?: CallFollowUpState | null;
   /** Present on a lead: "Mark" then sets the lead's stage. */
   leadStatus?: string;
@@ -294,11 +297,10 @@ export function useFollowUpActions(
   const callHref = useCallback(
     (target: FollowUpTarget, later = false) =>
       href(
-        makeCallHref(orgSlug, {
-          lead: target.leadId ?? undefined,
-          agent: dialerFor(target)?.id,
-          later,
-        }),
+        makeCallHref(
+          orgSlug,
+          target.played ? { call: target.callId, later } : { lead: target.leadId ?? undefined, agent: dialerFor(target)?.id, later },
+        ),
       ),
     [href, orgSlug, dialerFor],
   );
@@ -413,7 +415,8 @@ export function useFollowUpActions(
     const leadless = say("Nobody was saved from this call to contact.");
     const forTarget = (target: FollowUpTarget, marking: FeedbackStatus | undefined) => {
       const dialer = dialerFor(target);
-      const callDisabledHint = !target.leadId ? leadless : callHeld ? callWhy : !dialer ? noDialerReason : undefined;
+      const reachable = target.played === true || target.leadId !== null;
+      const callDisabledHint = !reachable ? leadless : callHeld ? callWhy : !dialer && !target.played ? noDialerReason : undefined;
       const callNow: SwipeAction = {
         id: "call",
         label: target.callId ? say("Call back") : say("Call now"),
@@ -421,7 +424,7 @@ export function useFollowUpActions(
         disabled: callDisabledHint !== undefined,
         hint: callDisabledHint,
         onSelect: () => {
-          if (target.leadId && dialer) router.push(callHref(target));
+          if (target.played || (target.leadId && dialer)) router.push(callHref(target));
         },
       };
       const markHint = markHeld ? markWhy : target.callId || target.leadId ? undefined : leadless;
@@ -434,7 +437,7 @@ export function useFollowUpActions(
         status: marking,
         onSelect: () => setDialog({ kind: "mark", target }),
       };
-      const laterHint = !target.leadId ? leadless : bookHeld ? bookWhy : undefined;
+      const laterHint = !reachable ? leadless : bookHeld ? bookWhy : undefined;
       const sendHint = !target.leadId ? leadless : sendHeld ? sendWhy : undefined;
       const laterAction: SwipeAction = {
         id: "later",
@@ -444,7 +447,7 @@ export function useFollowUpActions(
         disabled: laterHint !== undefined,
         hint: laterHint,
         onSelect: () => {
-          if (target.leadId) router.push(callHref(target, true));
+          if (reachable) router.push(callHref(target, true));
         },
       };
       const whatsapp: SwipeAction = {

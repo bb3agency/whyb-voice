@@ -35,6 +35,7 @@ from whyb_shared.calling_window import (
 
 from apps.api.agents.dial_through import dial_through
 from apps.api.callbacks import service as callbacks
+from apps.api.campaigns import played_message
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import DispatchDecision, check_dispatch
 from apps.api.compliance.worklist import register_planned_work
@@ -340,6 +341,10 @@ async def _call_later(
 async def _book(session: AsyncSession, *, tenant_id: UUID, request: OneCallIn) -> OneCallOut:
     assert request.at is not None
     note = _later_note(_clean(request.reason), _clean(request.details))
+    if request.call_id is not None and await played_message.was_played(session, request.call_id):
+        return await _book_about_a_message(
+            session, tenant_id=tenant_id, call_id=request.call_id, at=request.at, note=note
+        )
     agent_id: UUID | None
     if request.call_id is not None:
         # The agent named, else `swipe.contact_agent`'s choice: the call's own may only answer.
@@ -380,6 +385,65 @@ async def _book(session: AsyncSession, *, tenant_id: UUID, request: OneCallIn) -
     )
 
 
+_WAITING_ABOUT: Final = text(
+    "SELECT id FROM scheduled_callbacks WHERE source_call_id = :call AND status = 'scheduled' "
+    "ORDER BY booked_at DESC, id DESC LIMIT 1 FOR UPDATE"
+)
+
+
+async def _book_about_a_message(
+    session: AsyncSession, *, tenant_id: UUID, call_id: UUID, at: datetime, note: str | None
+) -> OneCallOut:
+    """Book a call back about a call that played a message, on that call: at its time it plays the
+    campaign's message of then, or the agent talks if the campaign let it by then
+    (`workers/callbacks`). Refused now for what waiting will not mend. One waits at a time: a
+    second booking moves it."""
+    # The call's row is the lock: two presses at once would each find none and book one.
+    await session.execute(
+        text("SELECT 1 FROM calls WHERE id = :call FOR NO KEY UPDATE"), {"call": call_id}
+    )
+    waiting = (await session.execute(_WAITING_ABOUT, {"call": call_id})).scalar_one_or_none()
+    again = await played_message.again(session, tenant_id=tenant_id, call_id=call_id)
+    if waiting is not None:
+        moved = await swipe.change_callback(
+            session, tenant_id=tenant_id, callback_id=UUID(str(waiting)), change="move", at=at
+        )
+        if moved.status == "blocked":
+            return _blocked(None, moved.reason)
+        return OneCallOut(
+            status="scheduled",
+            callback_id=moved.callback_id,
+            requested_at=moved.requested_at,
+            rescheduled=True,
+        )
+    plan = await service.plan_callback(session, call_id)
+    agent_id = plan.agent_id if again is None else again.agent_id
+    refused = await swipe.standing_refusal(
+        session, tenant_id=tenant_id, agent_id=agent_id, phone=plan.phone_e164
+    )
+    if refused is not None:
+        return _blocked(refused.rule, refused.reason)
+    callback_id = uuid7()
+    booked = await callbacks.book(
+        session,
+        callback_id=callback_id,
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        source_call_id=call_id,
+        source_execution_id=f"{callbacks.CLIENT_SCHEDULE_PREFIX}{callback_id}",
+        lead_id=plan.lead_id,
+        phone_e164=plan.phone_e164,
+        requested_at=at,
+        booked_at=datetime.now(UTC),
+        note=note,
+        language=None,
+    )
+    assert booked is not None, "a fresh execution id cannot lose the booking race"
+    return OneCallOut(
+        status="scheduled", lead_id=plan.lead_id, callback_id=booked[0], requested_at=booked[1]
+    )
+
+
 async def place_one_call(
     session: AsyncSession,
     *,
@@ -416,11 +480,14 @@ async def place_one_call(
         if back.status == "blocked":
             out = _blocked(back.blocked_rule, back.blocked_reason)
             return out
-        lead_id, _agent = await _lead_of_call(session, request.call_id)
+        # None for somebody a message was played to, who is on a campaign's list and no lead.
+        filed = await session.scalar(
+            text("SELECT lead_id FROM calls WHERE id = :id"), {"id": request.call_id}
+        )
         return OneCallOut(
             status="queued",
             call_id=back.call_id,
-            lead_id=lead_id,
+            lead_id=filed,
             follow_up_number=back.follow_up_number,
         )
 

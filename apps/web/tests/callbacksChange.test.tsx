@@ -43,6 +43,7 @@ function waiting(n: number): ScheduledCallback {
     last_call_id: null,
     settled_at: null,
     held: false,
+    plays_message: false,
     note: null,
     follow_up: null,
   };
@@ -54,6 +55,18 @@ function sent(calls: ApiCall[], method: string, path: string): Record<string, un
   const call = calls.find((c) => c.method === method && c.path === path);
   return call?.body ? (JSON.parse(call.body) as Record<string, unknown>) : null;
 }
+
+describe("a call-back about a message a campaign plays", () => {
+  it("says that the message plays, and names no agent", async () => {
+    await renderClientPage(<CallbacksPage />, {
+      "/v1/me": OWNER,
+      "/v1/agents": [{ id: waiting(1).agent_id, name: "Front desk", status: "live", direction: "outbound" }],
+      [LIST]: [{ ...waiting(1), plays_message: true }],
+    });
+    expect((await screen.findAllByText("Plays a message")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Front desk")).toBeNull();
+  });
+});
 
 describe("moving a call-back", () => {
   it("offers only the call-back hours and sends the time with its India offset", async () => {

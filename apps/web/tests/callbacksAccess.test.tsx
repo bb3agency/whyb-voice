@@ -43,6 +43,7 @@ const WAITING: ScheduledCallback = {
   last_call_id: null,
   settled_at: null,
   held: false,
+    plays_message: false,
   note: null,
   follow_up: null,
 };

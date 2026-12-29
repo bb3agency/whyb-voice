@@ -81,6 +81,7 @@ describe("call-backs on a phone", () => {
     last_call_id: null,
     settled_at: null,
     held: false,
+    plays_message: false,
     note: "Wants the price",
     follow_up: null,
     ...over,

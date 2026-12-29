@@ -97,6 +97,7 @@ export function CallStatusCard({
   person,
   asked,
   followUpNumber,
+  plays = false,
   onAnother,
 }: {
   callId: string;
@@ -106,6 +107,8 @@ export function CallStatusCard({
   asked: Asked[];
   /** Set when the call follows up an earlier one: which follow-up it is. */
   followUpNumber?: number | null;
+  /** It plays a campaign's message, so nobody talks. */
+  plays?: boolean;
   onAnother: () => void;
 }) {
   const { session, href } = useClientRealm();
@@ -176,7 +179,7 @@ export function CallStatusCard({
                   className={`mt-1.5 flex items-center gap-1 text-meta ${reached ? "font-semibold text-ink" : "text-ink-faint"}`}
                 >
                   {i < step && !skipped ? <Check aria-hidden className="h-3.5 w-3.5 shrink-0" /> : null}
-                  {s.label}
+                  {plays && s.key === "talking" ? "Playing" : s.label}
                 </span>
               </li>
             );

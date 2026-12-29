@@ -136,6 +136,7 @@ describe("D1-04 a call-back's due mark counts down on an open screen", () => {
       last_call_id: null,
       settled_at: null,
       held: false,
+    plays_message: false,
       note: null,
       follow_up: null,
     };
