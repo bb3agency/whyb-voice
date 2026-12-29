@@ -218,6 +218,44 @@ async def test_the_next_evening_is_sent_from_the_last_ones_cut(
     assert "1 answered\n0 missed" in sent.mails[0]["body"]
 
 
+class _KilledError(BaseException):
+    """What a stopped worker looks like from inside: nothing after it runs."""
+
+
+@pytest.mark.parametrize("had_one_before", [True, False])
+async def test_a_worker_stopped_before_it_sent_leaves_those_hours_to_the_next_summary(
+    monkeypatch: pytest.MonkeyPatch, had_one_before: bool
+) -> None:
+    tenant_id, _slug, _token = await proof._make_tenant()
+    day = proof._today_ist() - timedelta(days=3)
+    async with tenant_session(tenant_id) as session:
+        agent_id = await proof._agent(session)
+    await _run(
+        tenant_id,
+        "UPDATE organizations SET owner_digest_enabled = true, billing_email = :e, "
+        "owner_digest_sent_on = :d, owner_digest_covered_to = :c",
+        e=f"{tenant_id.hex[:8]}@example.com",
+        d=day - timedelta(days=1) if had_one_before else None,
+        c=_at(day - timedelta(days=1), 20, 55) if had_one_before else None,
+    )
+    await _settled(tenant_id, agent_id, began=_at(day, 11), at=_at(day, 11, 5))
+
+    async def _stopped(*_: Any, **__: Any) -> int:
+        raise _KilledError
+
+    with monkeypatch.context() as patched, pytest.raises(_KilledError):
+        patched.setattr(owner_digest, "_send_email", _stopped)
+        await owner_digest.send_one(tenant_id, day=day)
+
+    sent = proof._Sent()
+    monkeypatch.setattr(owner_digest, "get_transport", lambda _purpose: sent)
+    after = day + timedelta(days=1)
+    assert await owner_digest.send_one(tenant_id, day=after) == "sent"
+    assert "1 answered\n0 missed" in sent.mails[0]["body"]
+    covered = await _one(tenant_id, "SELECT owner_digest_covered_to FROM organizations")
+    assert covered[0] == _at(after, 20, 55)
+
+
 async def test_changing_when_it_comes_leaves_no_hours_out() -> None:
     """An evening summary stops at 8:55 pm and a morning one at midnight: moved to the morning,
     the last evening's day is taken up again whole."""
