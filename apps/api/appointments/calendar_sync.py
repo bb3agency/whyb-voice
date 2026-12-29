@@ -52,7 +52,7 @@ _RENEW_BEFORE: Final = timedelta(days=1)
 
 
 class CalendarUnavailableError(Exception):
-    """Google could not answer now: tried again later."""
+    """Google could not answer now, or the calendar is being read: tried again later."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -329,6 +329,11 @@ async def pull(tenant_id: UUID, channel_row_id: UUID) -> Pulled:
             )
         ).first()
         if held is None:
+            if await session.scalar(
+                text("SELECT 1 FROM calendar_channels WHERE id = :id"), {"id": channel_row_id}
+            ):
+                # Another read is on, and its list may be older than the change we were told of.
+                raise CalendarUnavailableError
             return Pulled()
         calendar = CalendarRef(UUID(str(held[0])), str(held[1]))
         resolved = await own.resolve(session, tenant_id=tenant_id)
