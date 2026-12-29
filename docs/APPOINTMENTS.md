@@ -1,0 +1,131 @@
+# Appointments and the calls they place (D-1332), kept in step with Google Calendar (D-1333)
+
+A business that takes bookings keeps them here: who is coming, when, and whether they said they
+will. The appointment places its own calls: a reminder before the time and, where the business
+turns it on, a late call after it for somebody not marked as arrived. A call back is asked for by a
+person; these are not, so what they may say is different (§4).
+
+Not a clinic feature. The word for a booking and for a person is the business's own (D-1334):
+Appointments, Site visits, Demo classes, Table bookings. In code and in the API it is always
+`appointment`; nothing a person reads or hears says that word unless it is theirs.
+
+## 1. Nothing fixed in code
+
+| What | Where it lives |
+| - | - |
+| When the calls go, how many tries, whether each is on, who calls, how long a booking lasts | the client's row in `appointment_settings`; a column left NULL follows the platform's value |
+| The platform's values | console settings `appointment_*` (`ops/config_catalog`) |
+| The word for a booking and a person | the client's own words (`tenancy/own_words`, D-1334) |
+| What the agent says | `spoken_style` lines per language, founder-approved; the settings screen shows them |
+| Who sees the page | `takes_bookings` as judged for the business, or the client's own switch |
+
+## 2. Data
+
+`appointments` (tenant, FORCEd RLS): `id, tenant_id, lead_id, name, phone_e164 (NULL: a calendar
+event with no number, never called), starts_at, ends_at, with_whom, state, wanted_at, wanted_words,
+asked_at, answered_at, arrived_at, cancelled_at, source, agent_id, source_call_id, created_by,
+version, call_kind, call_attempt, next_call_at, calls_made, credential_id, calendar_id, event_id,
+event_etag, event_synced_version, calendar_problem, created_at, updated_at`.
+
+* `state`: `booked` (nobody has answered yet), `coming`, `wants_time`, `no_answer`, `arrived`,
+  `cancelled`. Whether somebody is late, or was asked and gave no clear answer, is read from the
+  times, never stored.
+* `version` goes up on every change of time, person or state that a call or the calendar must
+  follow. A call booked for an older version is stood down before it is dialled.
+* `source`: `call`, `typed`, `list`, `calendar`.
+
+`appointment_steps` (INSERT-only): `appointment_id, kind, at, by_kind (person, agent, caller,
+calendar, system), by_user, call_id, from_at, to_at`. Ids, codes and times; no names or words.
+
+`appointment_settings` (one row a client): `shown, agent_id, reminder_on, reminder_minutes,
+evening_at, tries, retry_minutes, late_on, late_minutes, duration_minutes, credential_id,
+calendar_id, take_new_events`, all NULL until the client chooses.
+
+`calendar_channels`: the notification channel Google holds for one calendar: `credential_id,
+calendar_id, channel_id, token_hash, resource_id, expires_at, last_pulled_at, last_problem`.
+
+## 3. The calls
+
+`next_call_at` is worked out whenever the appointment or the settings change
+(`appointments/calls.plan`):
+
+1. **Reminder**: `starts_at - reminder_minutes`. Outside the hours calls may be placed, the
+   evening before at `evening_at`; if that has passed, the next minute allowed before the start.
+   Added too close to the time for either, there is no reminder and the page says so.
+2. **Not reached**: `tries` more, `retry_minutes` apart, while the time has not come. Then
+   `no_answer`, which needs the owner.
+3. **Late call**: `starts_at + late_minutes`, only with `late_on`, only while nobody marked them
+   arrived or cancelled, and only on a day somebody has marked at least one arrival: a desk
+   that marks nobody would have everyone in its waiting room rung.
+
+The minute tick books a due call as a `scheduled_callbacks` row keyed
+`appointment:<id>:<version>:<kind>:<attempt>`, and the call-back tick dials it. There is no second
+dial path: calling hours, Do not call, credit, the halt, KYC, the line budget and the notices are the
+gate's, exactly as for a call back. `callback_still_wanted` stands a call down when the version
+moved, the state no longer asks for it, or the time has passed for a reminder.
+
+## 4. What the agent may say
+
+It asks for the person by name first. Until they say it is them it says only that it is calling
+from the business. It never says what the visit is for, to anybody. It says the day and time, asks
+if they are coming, and answers with the in-call tool `answer_appointment`
+(`coming`, `new_time` with a day and time, `cancel`).
+
+A new time is taken on the spot when the client's calendar is connected, the time is inside its
+booking hours and free; otherwise it is kept as `wanted_at` and the owner decides. The same tool
+serves a caller who rings in about their booking, found by the number they ring from.
+
+## 5. HTTP (`/v1/appointments`, client realm)
+
+Reads `leads:read`; writes `leads:dispatch`; settings `org:manage`. View-as may read.
+
+| | |
+| - | - |
+| `GET /v1/appointments?day=YYYY-MM-DD` | `{day, today, counts: {total, arrived, coming, needs_you, not_asked, cancelled}, next: {id, name, starts_at} \| null, items: [Appointment]}` |
+| `GET /v1/appointments/days?from=&days=` | `{days: [{day, total, needs_you}]}` |
+| `GET /v1/appointments/{id}` | `Appointment` with `steps: [{kind, at, by, by_name, call_id, from_at, to_at}]` |
+| `POST /v1/appointments` | `{name?, phone, starts_at, duration_minutes?, with_whom?}` → 201 `Appointment` |
+| `GET /v1/appointments/next-call?starts_at=` | `{at \| null, kind, agent_name \| null, reason \| null}`: what the form says before it is saved |
+| `PATCH /v1/appointments/{id}` | `{expected_updated_at, name?, phone?, starts_at?, duration_minutes?, with_whom?}` |
+| `POST /v1/appointments/{id}/arrived` | `{arrived: bool}` |
+| `POST /v1/appointments/{id}/cancel` · `/take-wanted-time` · `/call-now` | → `Appointment` |
+| `POST /v1/appointments/list/read` | a file or pasted text → `{rows: [{row, name, phone, starts_at}], left_out: [{row, why}], columns: {name, phone, day, time, with_whom}, headers: []}`; sent again with `columns` when the owner corrects one |
+| `POST /v1/appointments/list` | `{rows: [{name?, phone, starts_at, with_whom?}]}` → `{added, already_there, left_out}` |
+| `GET` · `PUT /v1/appointments/settings` | the values in force, which of them are the client's own, the choices each may take, the agents that can call, the calendars to choose from, `says: {reminder, late}` and `calendar: {state, problem}` |
+| `GET /v1/appointments/people` | `{with_whom: []}`: names already used, for the box |
+
+`Appointment`: `{id, starts_at, ends_at, name, phone_e164, lead_id, with_whom, state, needs_you,
+late, wanted_at, wanted_words, next_call: {kind, at} | null, no_call_reason, last_call: {kind, at,
+reached} | null, calls_made, source, booked_by, calendar: "in_step" | "waiting" | "problem" | null,
+updated_at}`.
+
+## 6. Google Calendar, both ways
+
+**From us to Google.** Each change enqueues `push_appointment` (outbox, keyed by version). It
+inserts, patches (with `If-Match`) or deletes the event. The event's id is chosen by us
+(`ap` + the appointment's hex id), so a repeat is the same event. Our events carry
+`extendedProperties.private.whyb = <appointment id>`. The title is the person's name; the
+description says it was booked with WHYB Voice and carries the number, as bookings made on calls
+always have.
+
+**From Google to us.** Google posts to `POST /v1/hooks/google-calendar` with no body
+(`X-Goog-Channel-ID`, `X-Goog-Channel-Token`, `X-Goog-Resource-State`). The token is ours, held as
+a hash; a wrong one is 404. The answer is 204 at once and a job reads the calendar. A channel ends
+by itself, so a worker renews it before `expires_at`; Google says some notifications are lost, so
+the same read also runs on a timer (`appointment_calendar_poll_minutes`).
+
+**What is read.** `events.list` from today to `appointment_calendar_days` ahead, asked only for
+events carrying our own mark, so nothing else in the calendar is read. An event of ours that is no longer
+listed is asked for by id before it is taken as cancelled. With `take_new_events`, and only while the
+platform allows it (`appointment_calendar_new_events`, off until Google's review and the
+privacy notice cover it), events with a phone number in them are brought in as well; the rest are
+read past and never stored.
+
+**Which side wins.** The later change. Our own write comes back with the `etag` we stored and is
+ignored. A patch refused 412 reads the event and compares `updated` with ours. A calendar nobody
+can reach any more marks the appointments `problem`; the page and the calls go on.
+
+## 7. Leaving
+
+Erasing a person empties their appointments (name, number, words) and deletes the calendar events we
+made. Retention follows the lead's clock. Closing an account stops its channels.
