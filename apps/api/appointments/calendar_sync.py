@@ -202,7 +202,10 @@ async def _write(
         if response.status_code not in (200, 204, 404, 410):
             await _problem(session, row.id, _problem_of(response))
             return "refused"
-        await _in_step(session, row, event_id=row.event_id, etag=row.event_etag)
+        if row.event_id is None and response.status_code == 404:
+            await _in_step(session, row, event_id=None, etag=None)
+            return "never_there"
+        await _in_step(session, row, event_id=event_id, etag=row.event_etag)
         return "deleted"
     if row.event_id is not None:
         response = await _ask(gcal.build_get_event(event_id=row.event_id, **where), client=client)
@@ -247,11 +250,17 @@ async def _write(
 
 
 def _changed_there_since(row: service.Row, theirs: events.Event) -> bool:
-    """Changed on both sides since they were last the same, and there later."""
-    return (
-        row.event_etag is not None
-        and theirs.etag != row.event_etag
-        and theirs.updated > row.updated_at
+    """Changed on both sides since they were last the same, and there later.
+
+    With no version of theirs to go by (the calendar was disconnected, and is connected again) only
+    another time or a deletion is a change: our own last write of it is later than our row too."""
+    if theirs.updated <= row.updated_at:
+        return False
+    if row.event_etag is not None:
+        return theirs.etag != row.event_etag
+    return theirs.cancelled or (
+        theirs.starts_at is not None
+        and (theirs.starts_at, theirs.ends_at) != (row.starts_at, row.ends_at)
     )
 
 
