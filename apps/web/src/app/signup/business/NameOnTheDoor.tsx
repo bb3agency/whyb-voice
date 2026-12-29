@@ -85,7 +85,7 @@ export function NameOnTheDoor({
               </span>
             ) : null}
             {onChangeAddress ? (
-              <button type="button" className={`${TEXT_ACTION_SM} -my-1.5 min-h-8!`} onClick={onChangeAddress}>
+              <button type="button" className={`${TEXT_ACTION_SM} -my-1.5 touch:-my-3`} onClick={onChangeAddress}>
                 Change
               </button>
             ) : null}

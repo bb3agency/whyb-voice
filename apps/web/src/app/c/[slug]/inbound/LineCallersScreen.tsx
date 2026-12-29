@@ -186,7 +186,7 @@ function CallerRow({
       title={
         <Link
           href={href(`/c/${slug}/calls/${caller.call_id}`)}
-          className="rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-current touch:relative touch:after:absolute touch:after:-inset-x-1 touch:after:-inset-y-3 touch:after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="rounded-sm underline decoration-line-strong underline-offset-4 hover:decoration-current touch:relative touch:after:absolute touch:after:-inset-x-1 touch:after:-inset-y-4 touch:after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           {who}
         </Link>

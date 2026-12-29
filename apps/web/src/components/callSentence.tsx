@@ -172,7 +172,7 @@ export function ListCard({
  * and takes a finger's 44px from the room above and below it.
  */
 export const TIGHT_ON_TOUCH =
-  "touch:leading-9.5! touch:[&_[data-chip]]:relative touch:[&_[data-chip]]:min-h-0! touch:[&_[data-chip]]:px-2 touch:[&_[data-chip]]:after:absolute touch:[&_[data-chip]]:after:-inset-y-2 touch:[&_[data-chip]]:after:inset-x-0 touch:[&_[data-chip]]:after:content-['']";
+  "touch:leading-9.5! touch:[&_[data-chip]]:relative touch:[&_[data-chip]]:min-h-0! touch:[&_[data-chip]]:px-2 touch:[&_[data-chip]]:after:absolute touch:[&_[data-chip]]:after:-inset-y-2.5 touch:[&_[data-chip]]:after:inset-x-0 touch:[&_[data-chip]]:after:content-['']";
 
 /** One row: its icon on its place's colour, its sentence, and a word or a button at its end. */
 export function SentenceRow({

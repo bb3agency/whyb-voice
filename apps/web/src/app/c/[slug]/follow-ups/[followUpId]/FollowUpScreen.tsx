@@ -32,7 +32,7 @@ import { isFollowUpConflict, useConflictToast } from "./conflict";
 import { PublishPanel } from "./PublishPanel";
 import { ResultsTab } from "./ResultsTab";
 import { RunsTab } from "./RunsTab";
-import { StepsTab, focusStep } from "./StepsTab";
+import { StepsTab, type AskedStep } from "./StepsTab";
 import { wordsFor } from "@/lib/plainWords";
 import { useOwnWords } from "@/lib/api/ownWords";
 
@@ -62,6 +62,8 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
   const query = useFollowUp(session, followUpId);
   const write = useWriteAccess(session, "leads:dispatch", "change this Follow-up");
   const [tab, setTab] = useState("steps");
+  /** The step a publish problem was pressed for, until the list has opened it. */
+  const [asked, setAsked] = useState<AskedStep | null>(null);
   const data = query.data;
 
   useCopilotSurface(
@@ -111,10 +113,9 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
     );
   }
 
-  const openStep = (stepId: string) => {
+  const openStep = (stepId: string, code: string) => {
     setTab("steps");
-    // After the Steps panel has rendered.
-    window.requestAnimationFrame(() => focusStep(stepId));
+    setAsked({ stepId, code });
   };
 
   const toPublish = write.allowed && (data.has_unpublished_changes || data.status === "draft");
@@ -195,7 +196,7 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
             ) : value === "results" ? (
               <ResultsTab followUp={data} />
             ) : (
-              <StepsTab followUp={data} canEdit={write.allowed} />
+              <StepsTab followUp={data} canEdit={write.allowed} asked={asked} onAsked={() => setAsked(null)} />
             )
           }
         />

@@ -24,7 +24,7 @@ import { DoorPicture } from "@/components/authn/doorPicture";
 import { OfflineBanner } from "@/components/offline";
 
 const FOOT_LINK =
-  "inline-flex items-center rounded-sm py-1 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
+  "inline-flex items-center rounded-sm py-1 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 touch:min-w-11 touch:justify-center";
 
 export function AuthPageFrame({
   /** Names the realm under the wordmark, so an operator can see which door they are at. */

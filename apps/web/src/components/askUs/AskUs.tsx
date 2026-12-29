@@ -77,7 +77,7 @@ export function AskUs({
       {request ? <span>{requestLine(request)} </span> : null}
       <button
         type="button"
-        className={look === "button" ? SECONDARY_BUTTON_SM : `${INLINE_LINK} touch:py-3 disabled:text-ink-faint disabled:no-underline`}
+        className={look === "button" ? SECONDARY_BUTTON_SM : `${INLINE_LINK} touch:py-4 disabled:text-ink-faint disabled:no-underline`}
         disabled={!write.allowed}
         aria-haspopup="dialog"
         aria-label={request ? undefined : label}

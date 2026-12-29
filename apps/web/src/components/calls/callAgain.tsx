@@ -16,7 +16,7 @@ import { say } from "@/lib/words/say";
 
 /** A row's title as a link, beside buttons of its own. */
 export const ROW_LINK =
-  "rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+  "rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:relative touch:after:absolute touch:after:-inset-y-4 touch:after:inset-x-0 touch:after:content-['']";
 
 /**
  * The two answers to a call we cut short: ring them again, or no need. The buttons

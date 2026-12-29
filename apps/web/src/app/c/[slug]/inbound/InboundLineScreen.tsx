@@ -258,7 +258,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
         }
         summary={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-            <Link href={href(`/c/${slug}/agents/${data.agent_id}`)} className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+            <Link href={href(`/c/${slug}/agents/${data.agent_id}`)} className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:relative touch:after:absolute touch:after:-inset-y-4 touch:after:inset-x-0 touch:after:content-['']">
               <AgentName id={data.agent_id} name={data.agent_name} />
             </Link>
             <span className="tabular-nums">{numbersWords(data)}</span>

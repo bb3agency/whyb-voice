@@ -203,7 +203,7 @@ export function Calendar({
                         else onKeyDown(event, day);
                       }}
                       className={clsx(
-                        "relative mx-auto grid h-9 w-full max-w-10 place-items-center rounded-md text-body tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11",
+                        "relative mx-auto grid h-9 w-full max-w-10 touch:max-w-12 place-items-center rounded-md text-body tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11",
                         picked
                           ? "bg-brand-strong font-semibold text-white"
                           : inside

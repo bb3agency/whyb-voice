@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 
 import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -32,6 +32,11 @@ function destinationOf(event: MouseEvent): string | null {
   return to.pathname + to.search + to.hash;
 }
 
+/** Newer browsers say where in the history they are; the others are taken to have gone back one. */
+type PlacedHistory = EventTarget & { currentEntry?: { index: number } | null };
+const placeInHistory = (): number | null =>
+  (window as unknown as { navigation?: PlacedHistory }).navigation?.currentEntry?.index ?? null;
+
 /**
  * Asks before a link leaves a page that holds unsaved typing (`useUnsavedGuard`). Mounted once
  * per console frame, so the sidebar, the top bar and a link inside the page are all covered.
@@ -41,11 +46,60 @@ function destinationOf(event: MouseEvent): string | null {
  *
  * It listens on the document in the capture phase: the press has to be stopped before
  * `next/link` sees it, and a link in a portal (a menu, a drawer) is outside the frame's tree.
+ *
+ * The browser's own Back is held too: on a phone it is how people leave. The address has moved by
+ * the time the page hears of it, so the move is hidden from the router (a capture listener on the
+ * window runs before its own), taken back, and made again if the reader says so. Nothing is added to
+ * the history for this, so Back never needs a second press.
  */
 export function LeaveGuard() {
   const router = useRouter();
   const [to, setTo] = useState<string | null>(null);
+  /** The held Back (or Forward) as the steps that make it again. */
+  const [steps, setSteps] = useState<number | null>(null);
   const { toast } = useToast();
+  const pathname = usePathname();
+  const shown = useRef(pathname);
+  shown.current = pathname;
+  /** The next `popstate` is the move the reader agreed to. */
+  const agreed = useRef(false);
+
+  useEffect(() => {
+    const navigation = (window as unknown as { navigation?: PlacedHistory }).navigation;
+    // Where in the history the page on the screen is.
+    let home = placeInHistory();
+    let returning = false;
+    const moved = (event: Event) => {
+      if ((event as Event & { navigationType?: string }).navigationType !== "traverse") home = placeInHistory();
+    };
+    navigation?.addEventListener("currententrychange", moved);
+    const pop = (event: PopStateEvent) => {
+      const at = placeInHistory();
+      const same = window.location.pathname === shown.current;
+      if (same && returning) {
+        returning = false;
+        event.stopImmediatePropagation();
+        return;
+      }
+      // A step within the page (a tab, a part of it) loses nothing.
+      if (agreed.current || same || !hasOpenDrafts()) {
+        agreed.current = false;
+        home = at;
+        return;
+      }
+      event.stopImmediatePropagation();
+      const made = home !== null && at !== null && at !== home ? at - home : -1;
+      returning = true;
+      window.history.go(-made);
+      setTo(null);
+      setSteps(made);
+    };
+    window.addEventListener("popstate", pop, true);
+    return () => {
+      navigation?.removeEventListener("currententrychange", moved);
+      window.removeEventListener("popstate", pop, true);
+    };
+  }, []);
 
   useEffect(() => {
     const hold = (event: MouseEvent) => {
@@ -62,7 +116,7 @@ export function LeaveGuard() {
     return () => document.removeEventListener("click", hold, true);
   }, [toast]);
 
-  if (to === null) return null;
+  if (to === null && steps === null) return null;
   return (
     <ConfirmDialog
       title="Leave without saving?"
@@ -70,10 +124,19 @@ export function LeaveGuard() {
       pendingLabel="Discarding…"
       cancelLabel="Keep editing"
       error={null}
-      onCancel={() => setTo(null)}
+      onCancel={() => {
+        setTo(null);
+        setSteps(null);
+      }}
       onConfirm={() => {
         setTo(null);
-        router.push(to);
+        setSteps(null);
+        if (to !== null) {
+          router.push(to);
+          return;
+        }
+        agreed.current = true;
+        window.history.go(steps ?? -1);
       }}
     >
       <p>Your changes on this page have not been saved.</p>

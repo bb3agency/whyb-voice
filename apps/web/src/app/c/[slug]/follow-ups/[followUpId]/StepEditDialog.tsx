@@ -278,7 +278,7 @@ function AgentField({
   onMissing: (missing: boolean) => void;
   tried: boolean;
 }) {
-  const { session } = useClientRealm();
+  const { session, href } = useClientRealm();
   const agents = useAgents(session);
   // No agent of its own (null) means the lead's own agent calls: the agent that took the lead.
   const current = step.kind === "call" ? (step.agent_id ?? null) : null;
@@ -292,7 +292,14 @@ function AgentField({
   // Agents that can place calls, plus the current one so the select never lies about it.
   const callers = agents.data.filter((agent) => canDialOut(agent) || agent.id === current);
   if (callers.length === 0) {
-    return <p className="text-body text-ink-muted">No agent can make calls yet.</p>;
+    return (
+      <p className="text-body text-ink-muted">
+        No agent can make calls yet.{" "}
+        <Link href={href(`/c/${session.orgSlug}/agents`)} className="font-semibold text-brand-strong underline dark:text-brand-bright">
+          Set one up
+        </Link>
+      </p>
+    );
   }
   return (
     <Field label="Agent" error={tried && missing ? "Choose an agent." : null}>

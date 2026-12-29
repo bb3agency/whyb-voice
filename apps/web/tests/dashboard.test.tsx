@@ -1074,6 +1074,27 @@ describe("the calling credit tile", () => {
     });
   });
 
+  it("does not say a new trial has 0 minutes free", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/usage": {
+          ...USAGE,
+          month_charges_inr: "0.00",
+          minutes_used: "0.0000",
+          included_minutes: 0,
+          trial: { active: true, days_remaining: 7, ends_at: "2026-10-10T17:28:00Z" },
+          trial_absorbed_inr: "0.00",
+        },
+      }),
+    );
+    await waitFor(() => {
+      const tile = screen.getByText("Spend this month").closest("section");
+      expect(tile?.textContent).toContain("0 min used");
+      expect(tile?.textContent).not.toContain("free in trial");
+    });
+  });
+
   it("refuses rather than printing a dash when the balance cannot be read", async () => {
     const { container } = await renderClientPage(
       page,

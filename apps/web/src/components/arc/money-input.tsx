@@ -218,7 +218,7 @@ export function MoneyInput({
               <button
                 type="button"
                 onClick={() => input.current?.focus()}
-                className="press ml-3 shrink-0 self-center rounded-md text-body font-semibold tracking-normal text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 dark:text-brand-bright"
+                className="press ml-3 shrink-0 self-center rounded-md text-body font-semibold tracking-normal text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 touch:min-w-11 dark:text-brand-bright"
               >
                 {say("Edit")}
               </button>

@@ -550,7 +550,7 @@ function PinnedFacts({
                     {" "}
                     <Link
                       href={href(`/c/${session.orgSlug}/agents/${entry.agent_id}`)}
-                      className="font-emphasis text-brand-strong hover:underline underline-offset-2 touch:py-3"
+                      className="font-emphasis text-brand-strong hover:underline underline-offset-2 touch:py-4"
                     >
                       Open {entry.agent_name}
                     </Link>
@@ -1005,7 +1005,7 @@ function TallyList({ tally }: { tally: KnowledgeTally }) {
             href={`#${entry.anchor}`}
             // Said to the row as well: pressed a second time the address does not change.
             onClick={() => openFold(entry.anchor)}
-            className="text-meta tabular-nums text-ink-muted underline-offset-2 hover:text-ink hover:underline touch:py-3"
+            className="text-meta tabular-nums text-ink-muted underline-offset-2 hover:text-ink hover:underline touch:inline-flex touch:min-h-11 touch:min-w-11 touch:items-center"
           >
             {entry.label}
           </a>

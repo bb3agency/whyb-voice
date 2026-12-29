@@ -131,7 +131,7 @@ export function HeldLeads({
                 title={
                   <Link
                     href={leadHref(item.lead_id)}
-                    className="rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                    className="rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:relative touch:after:absolute touch:after:-inset-y-4 touch:after:inset-x-0 touch:after:content-['']"
                   >
                     {item.lead_name?.trim() || "No name given"}
                   </Link>

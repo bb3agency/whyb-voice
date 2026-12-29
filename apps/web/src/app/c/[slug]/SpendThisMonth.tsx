@@ -78,7 +78,8 @@ export function SpendThisMonth({
  * includes no minutes, where it reads as a limit already used up.
  */
 function minutesHint(usage: UsagePanel): string {
-  if (usage.trial.active) {
+  // Before the first call "0 min free in trial" would read as no free minutes left.
+  if (usage.trial.active && Number(usage.minutes_used) > 0) {
     return say("{minutesUsed} min free in trial (worth {trialAbsorbed})", { minutesUsed: formatDecimal(usage.minutes_used), trialAbsorbed: formatINR(usage.trial_absorbed_inr) });
   }
   if (usage.included_minutes === 0) return say("{minutesUsed} min used", { minutesUsed: formatDecimal(usage.minutes_used) });

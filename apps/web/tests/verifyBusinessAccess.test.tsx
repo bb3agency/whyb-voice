@@ -212,6 +212,8 @@ describe("on a free trial", () => {
     expect(accept.disabled).toBe(false);
     expect((screen.getByRole("button", { name: "Save details" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getAllByText("Verification opens once you add credit.").length).toBeGreaterThan(0);
+    // Nobody can ring an account that has no number of its own yet.
+    expect(screen.queryByText("Incoming calls still work.")).toBeNull();
   });
 });
 

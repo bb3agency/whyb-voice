@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const here = vi.hoisted(() => ({ path: "/" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => here.path }));
 
 import { ToastProvider } from "@/components/arc/toast";
 import { Drawer } from "@/components/console/drawer";
@@ -142,6 +143,37 @@ describe("a link pressed over unsaved typing", () => {
     expect(push).toHaveBeenCalledExactlyOnceWith("/c/sri/leads");
   });
 
+  it("asks before the browser's Back too, hides it from the router, and makes it again on Discard changes", async () => {
+    window.history.pushState(null, "", "/c/sri/leads");
+    window.history.pushState(null, "", "/c/sri/agents/new");
+    here.path = "/c/sri/agents/new";
+    const router = vi.fn();
+    window.addEventListener("popstate", router);
+    try {
+      const { rerender } = render(<Page dirty />);
+      act(() => window.history.back());
+      expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeTruthy();
+      await waitFor(() => expect(window.location.pathname).toBe("/c/sri/agents/new"));
+      fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+      expect(router).not.toHaveBeenCalled();
+
+      act(() => window.history.back());
+      fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
+      await waitFor(() => expect(router).toHaveBeenCalledOnce());
+      expect(window.location.pathname).toBe("/c/sri/leads");
+
+      act(() => window.history.forward());
+      await waitFor(() => expect(router).toHaveBeenCalledTimes(2));
+      rerender(<Page dirty={false} />);
+      act(() => window.history.back());
+      await waitFor(() => expect(router).toHaveBeenCalledTimes(3));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      window.removeEventListener("popstate", router);
+      here.path = "/";
+    }
+  });
+
   it("leaves a clean page, a new tab and a jump inside the page alone", () => {
     const { rerender } = render(<Page dirty />);
     expect(press("New tab")).toBe(false);
@@ -169,6 +201,27 @@ describe("a failed read", () => {
   it("does not offer it for a write, or for a refusal that asking again cannot change", () => {
     expect(offered(ourFault(false))).toBe(false);
     expect(offered(ourFault(true, "permission"))).toBe(false);
+  });
+});
+
+describe("a refusal that names one field", () => {
+  const refused = (...messages: string[]) =>
+    new ApiProblem(422, {
+      kind: "validation",
+      title: "Check what you entered",
+      detail: messages.join(" "),
+      retryable: false,
+      fields: messages.map((message, at) => ({ field: `f${at}`, rule: "value", message })),
+    });
+
+  it("says its sentence once", () => {
+    render(<ProblemNotice error={refused("Name can be at most 120 characters.")} />);
+    expect(screen.getAllByText("Name can be at most 120 characters.")).toHaveLength(1);
+  });
+
+  it("still lists each one where there are several", () => {
+    render(<ProblemNotice error={refused("Give a name.", "Give a number.")} />);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Give a name.", "Give a number."]);
   });
 });
 

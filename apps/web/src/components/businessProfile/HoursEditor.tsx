@@ -14,7 +14,7 @@ import {
   type Weekday,
 } from "@/lib/api/businessProfile";
 
-import { ALL_DAY, secondOpeningProblem } from "@/lib/clock";
+import { ALL_DAY, clockWords, secondOpeningProblem } from "@/lib/clock";
 
 import { Field } from "./fields";
 
@@ -108,6 +108,10 @@ export function HoursEditor({
           const again = row.closed ? null : row.again;
           const overlaps = problem && again !== null && again.opens !== "" && again.closes !== "" && row.opens !== "" && row.closes !== "";
           const offered = again !== null || (timed(row) && (row.day === firstOpen || touched.has(row.day)));
+          const lastCloses = again === null ? row.closes : again.closes;
+          // "07:00" chosen for 7pm is kept as an opening that runs into the next morning, and callers
+          // are told so. Midnight itself is an ordinary closing time.
+          const overnight = !problem && timed(row) && lastCloses !== "" && lastCloses !== "00:00" && lastCloses <= row.opens;
           return (
             <li
               key={row.day}
@@ -219,6 +223,11 @@ export function HoursEditor({
                 <div className="col-span-full sm:col-start-2">
                   <FieldMessage id={problemId}>{problem}</FieldMessage>
                 </div>
+              ) : null}
+              {overnight ? (
+                <p role="status" className="col-span-full text-meta text-ink sm:col-start-2">
+                  Open past midnight, until {clockWords(lastCloses)} the next day.
+                </p>
               ) : null}
             </li>
           );

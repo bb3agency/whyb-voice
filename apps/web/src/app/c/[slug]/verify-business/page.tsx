@@ -18,6 +18,7 @@ import { useCheckNeedsCredit, useKycRecord, type KycRecord } from "@/lib/api/kyc
 import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientSession } from "@/lib/api/session";
 import { outboundSteps, useOutboundPledge, type OutboundPledge } from "@/lib/api/verifyBusiness";
+import { useShellWallet } from "@/lib/api/wallet";
 import { useScrollToHash } from "@/lib/scrollToHash";
 import { useWayBack } from "@/lib/useWayBack";
 
@@ -81,6 +82,7 @@ export default function VerifyBusinessPage() {
   // A free trial may accept the pledge. Where its business check waits for credit every write is
   // refused (`trial_kyc_unavailable`), so the forms are shut rather than offered and then refused.
   const trialLocked = useCheckNeedsCredit(session);
+  const onTrial = useShellWallet(session)?.trial?.test_calls_only === true;
   const write = useWriteAccess(session, "org:manage", "verify the business");
   const upload = useActAccess(session, "org:manage", "compliance.kyc_documents", "upload verification documents");
   const digilocker = useActAccess(session, "org:manage", "compliance.digilocker", "verify the owner");
@@ -176,6 +178,7 @@ export default function VerifyBusinessPage() {
           open={outgoingOpen}
           numbers={declaration.data?.enforced ? declaration.data.blocker : null}
           jump={jump}
+          answersCalls={!onTrial}
         />
       ) : null}
       {numbersStopCalls ? callingNumbers : null}
@@ -269,6 +272,7 @@ function OutgoingSummary({
   open,
   numbers,
   jump,
+  answersCalls,
 }: {
   record: KycRecord;
   pledge: OutboundPledge | undefined;
@@ -277,6 +281,8 @@ function OutgoingSummary({
   numbers: CallingNumberDeclaration["blocker"];
   /** The way to the next step. */
   jump: ReactNode;
+  /** False on a free trial, which has no number of its own for anybody to ring. */
+  answersCalls: boolean;
 }) {
   if (open === null) return null;
   if (open) {
@@ -328,7 +334,7 @@ function OutgoingSummary({
                   ? numbers.reason
                   : "Next: confirm your calling numbers."}
             </span>{" "}
-            <span>Incoming calls still work.</span>
+            {answersCalls ? <span>Incoming calls still work.</span> : null}
           </span>
         </span>
       </SentenceRow>

@@ -439,7 +439,7 @@ function Rows({ campaignId, listId, data, canWrite, refusal, place }: RowsProps 
                     <span className="block max-w-48 truncate" title={data.columns[index].name}>
                       {data.columns[index].name}
                     </span>
-                    {place === "ready" && chooser(index, "mt-1 w-full min-w-28 px-2! text-meta! font-emphasis")}
+                    {place === "ready" && chooser(index, "mt-1 w-full min-w-28 px-2! pointer-fine:text-meta! font-emphasis")}
                   </th>
                 ))}
                 <th scope="col" className="w-12 px-2">

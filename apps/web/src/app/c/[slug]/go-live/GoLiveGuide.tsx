@@ -599,7 +599,7 @@ function SwitchRow({
         <div className="flex min-w-0 items-center gap-3">
           <AgentMark id={agent.id} name={agent.name} size="lg" />
           <div className="min-w-0">
-            <Link href={agentHref} className="block break-words text-body font-semibold text-ink hover:underline">
+            <Link href={agentHref} className="block break-words text-body font-semibold text-ink hover:underline touch:relative touch:after:absolute touch:after:-inset-y-3 touch:after:inset-x-0 touch:after:content-['']">
               {agent.name}
             </Link>
             {isLive ? (

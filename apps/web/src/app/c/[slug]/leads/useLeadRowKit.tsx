@@ -232,9 +232,10 @@ function cellsOf({
           <Link
             href={href(`/c/${orgSlug}/calls/${lead.last_call_id}`)}
             title={line}
-            className="relative z-raised -mx-1 line-clamp-1 rounded-sm px-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+            className="relative z-raised -mx-1 min-w-0 rounded-sm px-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:-my-3 touch:py-3"
           >
-            {line}
+            {/* The cut stands inside: on the link itself its padding would show the next line. */}
+            <span className="line-clamp-1">{line}</span>
           </Link>
         ) : line ? (
           <span title={line} className="line-clamp-1">

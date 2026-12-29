@@ -244,7 +244,7 @@ export function ToggleSwitch({
       <label
         ref={row}
         className={clsx(
-          "relative flex cursor-pointer items-start gap-3 touch:min-h-11 touch:py-2.5 has-[>[data-words]>span>.sr-only:first-child:not([role=status])]:gap-0",
+          "relative flex cursor-pointer items-start gap-3 touch:min-h-11 touch:py-2.5 has-[>[data-words]>span>.sr-only:first-child:not([role=status])]:gap-0 touch:has-[>[data-words]>span>.sr-only:first-child:not([role=status])]:-mx-1 touch:has-[>[data-words]>span>.sr-only:first-child:not([role=status])]:px-1",
           // What explains the switch stands at its name, over the foot of the touch target.
           children && "touch:-mb-2.5",
         )}
@@ -1127,7 +1127,7 @@ export function FilterChip({
       aria-pressed={active}
       data-slot="filter-chip"
       className={clsx(
-        "press rounded-full px-3 py-1.5 text-xs touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
+        "press rounded-full px-3 py-1.5 text-xs touch:min-h-11 touch:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
         active
           ? "border border-ink bg-ink/[0.06] font-emphasis text-ink"
           : "border border-line bg-surface text-ink-muted hover:bg-ink/[0.05] dark:hover:bg-white/5",
