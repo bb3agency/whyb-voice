@@ -255,7 +255,8 @@ def view_filters(lens: LeadLensIn, *, me: UUID, rolling: bool, today: date) -> S
         raise WriteRefusedError("a saved view can keep 'assigned to me' only, not someone else")
     if lens.inbound_line_id is not None:
         raise WriteRefusedError(
-            "a saved view cannot keep one inbound line, so it would show everybody"
+            "a saved view cannot keep one inbound line, so it would show everybody",
+            plain="A saved view cannot be kept to one inbound line. Leave the line out.",
         )
     fields: dict[str, list[str]] = {}
     for entry in lens.f:
