@@ -5166,6 +5166,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             if kyc_files:
                 await storage.delete_objects(kyc_files)
                 counts["uploaded_files_destroyed"] += len(kyc_files)
+            # A file's own name can be a person's ("Ravi Kumar PAN.pdf"); the kind of paper stays.
+            await session.execute(text("UPDATE kyc_documents SET filename = kind"))
         # A §12 REQUEST STILL QUEUED WHEN THE ACCOUNT CLOSES. `assert_erasable` refuses an
         # account that is not already `churned`, which is a PRECONDITION and not a proof
         # that no request is open. This erasure covers every subject the account holds, so

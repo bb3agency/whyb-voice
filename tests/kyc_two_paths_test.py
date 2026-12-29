@@ -1602,7 +1602,7 @@ async def test_the_business_certificate_is_destroyed_by_the_account_erasure(s3: 
             f"{KYC}/documents",
             headers=headers,
             data={"slot": "business", "kind": "udyam"},
-            files={"file": ("udyam.pdf", PDF_BYTES, "application/pdf")},
+            files={"file": ("Ravi Kumar udyam.pdf", PDF_BYTES, "application/pdf")},
         )
     assert uploaded.status_code == 201
     assert [k for k in s3.objects if k.startswith(f"kyc-documents/{tenant_id}/")]
@@ -1626,6 +1626,9 @@ async def test_the_business_certificate_is_destroyed_by_the_account_erasure(s3: 
         {}, {"tenant_id": str(tenant_id), "request_id": filed.json()["request_id"]}
     )
     assert not [k for k in s3.objects if k.startswith(f"kyc-documents/{tenant_id}/")]
+    async with tenant_session(tenant_id) as session:
+        names = await session.scalars(text("SELECT filename FROM kyc_documents"))
+        assert names.all() == ["udyam"], "the file's own name goes with the file"
     prose = " ".join(tenant_erasure.TENANT_ERASURE_LIMITATIONS)
     assert "KYC" in prose
 
