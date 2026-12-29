@@ -175,6 +175,10 @@ from apps.workers.business_copy import (
 )
 from apps.workers.business_outcomes_draft import draft_business_outcomes
 from apps.workers.business_type import apply_business_type
+from apps.workers.call_costs import CHECK_HOUR_IST as CALL_COST_CHECK_HOUR
+from apps.workers.call_costs import CHECK_MINUTE as CALL_COST_CHECK_MINUTE
+from apps.workers.call_costs import REFRESH_MINUTE as CALL_COST_REFRESH_MINUTE
+from apps.workers.call_costs import check_call_costs, refresh_call_costs
 from apps.workers.call_line_requests import notify_call_lines_request
 from apps.workers.call_mistake_watch import SWEEP_MINUTE as CALL_MISTAKE_WATCH_MINUTE
 from apps.workers.call_mistake_watch import watch_call_mistakes
@@ -1859,6 +1863,22 @@ CRON_JOBS = [
         ),
         minute={51},
         second={25},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1325: what a minute costs us, added up again every hour and judged each morning.
+    _cron(
+        traced_job(refresh_call_costs),
+        walk=fleet_wide("one tenant_session and two aggregates per organization"),
+        minute={CALL_COST_REFRESH_MINUTE},
+        second={40},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(check_call_costs),
+        walk=bounded("one read of at most 35 days of `platform_call_costs`"),
+        hour={CALL_COST_CHECK_HOUR},
+        minute={CALL_COST_CHECK_MINUTE},
+        second={10},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-1326: a commitment whose month ended yesterday short of its amount.

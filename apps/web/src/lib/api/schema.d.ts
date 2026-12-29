@@ -2402,6 +2402,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/spend/cost-per-minute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a minute of call cost us in each of the last twelve weeks or months */
+        get: operations["cost_per_minute_v1_admin_spend_cost_per_minute_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/spend/cost-per-minute/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The calls that cost us most for each minute between two days */
+        get: operations["dearest_calls_v1_admin_spend_cost_per_minute_calls_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/spend/tts-speaking-rate": {
         parameters: {
             query?: never;
@@ -29233,6 +29267,23 @@ export interface components {
              */
             voice: "clear" | "studio";
         };
+        /** CostPerMinuteOut */
+        CostPerMinuteOut: {
+            /** Computed At */
+            computed_at: string | null;
+            /** Periods */
+            periods: components["schemas"]["PeriodOut"][];
+            rise: components["schemas"]["RiseOut"] | null;
+            /** Rise Min Minutes */
+            rise_min_minutes: number;
+            /** Rise Pct */
+            rise_pct: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "week" | "month";
+        };
         /** CostPerResultOut */
         CostPerResultOut: {
             /** Billing Step Seconds */
@@ -30192,6 +30243,36 @@ export interface components {
             stalled_after_minutes: number;
             /** Stalled Pending */
             stalled_pending: number;
+        };
+        /** DearCallOut */
+        DearCallOut: {
+            /** Call Id */
+            call_id: string;
+            /** Client */
+            client: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Inr */
+            inr: string;
+            /** Inr Per Min */
+            inr_per_min: string;
+            /** Minutes */
+            minutes: string;
+            /** Tenant Id */
+            tenant_id: string;
+            /**
+             * Voice
+             * @enum {string}
+             */
+            voice: "clear" | "studio";
+        };
+        /** DearCallsOut */
+        DearCallsOut: {
+            /** Calls */
+            calls: components["schemas"]["DearCallOut"][];
         };
         /** DecideStep */
         DecideStep: {
@@ -38239,6 +38320,36 @@ export interface components {
             label: string;
         };
         /**
+         * MinuteOut
+         * @description What a minute cost over some calls. `inr_per_min` is null where no minute was sold.
+         */
+        MinuteOut: {
+            /** Because */
+            because: ("price" | "use" | "mix") | null;
+            /** Before Inr Per Min */
+            before_inr_per_min: string | null;
+            /** Calls */
+            calls: number;
+            /** Change Pct */
+            change_pct: string | null;
+            /** Inr Per Min */
+            inr_per_min: string | null;
+            /** Keeps Inr Per Min */
+            keeps_inr_per_min: string | null;
+            /** Minutes */
+            minutes: string;
+            /** Moved */
+            moved: ("voice" | "service" | "thinking" | "hearing" | "after") | null;
+            /** Parts */
+            parts: components["schemas"]["PartOut"][];
+            /** Same */
+            same: boolean;
+            /** Sells Inr Per Min */
+            sells_inr_per_min: string | null;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+        };
+        /**
          * MinutePartOut
          * @description One vendor's published part of a minute on an engine that runs on our own keys.
          */
@@ -39799,6 +39910,27 @@ export interface components {
             /** Value */
             value?: string | null;
         };
+        /**
+         * PartOut
+         * @description One part of a minute, now and in the days it is judged beside. Rupees as exact strings.
+         */
+        PartOut: {
+            /** Because */
+            because: ("price" | "use" | "mix") | null;
+            /** Before Inr Per Min */
+            before_inr_per_min: string | null;
+            /** Change Pct */
+            change_pct: string | null;
+            /** Inr Per Min */
+            inr_per_min: string | null;
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "voice" | "service" | "thinking" | "hearing" | "after";
+            /** Same */
+            same: boolean;
+        };
         /** PartnerLinkOut */
         PartnerLinkOut: {
             /** Code */
@@ -40179,6 +40311,29 @@ export interface components {
              * @enum {string}
              */
             source: "business" | "platform";
+        };
+        /**
+         * PeriodOut
+         * @description One IST week or month, both days counted. `running` while it is not over.
+         */
+        PeriodOut: {
+            all: components["schemas"]["MinuteOut"];
+            clear: components["schemas"]["MinuteOut"];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Fixed Inr */
+            fixed_inr: string;
+            /** Running */
+            running: boolean;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            studio: components["schemas"]["MinuteOut"];
         };
         /** PhoneServiceOut */
         PhoneServiceOut: {
@@ -44427,6 +44582,37 @@ export interface components {
             own_number?: string | null;
             /** Unavailable */
             unavailable?: string | null;
+        };
+        /**
+         * RiseOut
+         * @description What costs more than usual: the last seven whole days beside the four weeks before.
+         */
+        RiseOut: {
+            /** Because */
+            because: ("price" | "use" | "mix") | null;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Inr Per Min */
+            inr_per_min: string;
+            /** Part */
+            part: ("voice" | "service" | "thinking" | "hearing" | "after") | null;
+            /** Rise Pct */
+            rise_pct: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Usual Inr Per Min */
+            usual_inr_per_min: string;
+            /**
+             * Voice
+             * @enum {string}
+             */
+            voice: "clear" | "studio";
         };
         /** RollbackIn */
         RollbackIn: {
@@ -57020,6 +57206,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FleetSpendOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    cost_per_minute_v1_admin_spend_cost_per_minute_get: {
+        parameters: {
+            query?: {
+                unit?: "week" | "month";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostPerMinuteOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    dearest_calls_v1_admin_spend_cost_per_minute_calls_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+                voice?: ("clear" | "studio") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DearCallsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

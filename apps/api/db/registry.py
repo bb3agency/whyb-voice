@@ -1198,6 +1198,14 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "span: `platform_tts_volume`'s shape and reason. Holds totals and a day: no call, no "
         "tenant, no text and no PII. NOT append-only: a reading older than a year is deleted."
     ),
+    "platform_call_costs": (
+        "platform-scoped, admin realm only (D-1325). What the calls of one IST day cost us and the "
+        "minutes they were sold for, by voice: `platform_speaking_rate`'s shape and reason, "
+        "because the question is about every client at once and no tenant session can add up "
+        "another's rows. Holds a day, a voice, counts and totals: no tenant, no call, no text and "
+        "no PII. NOT append-only: the last two months are made again every hour from "
+        "`usage_events`."
+    ),
     "platform_speaking_rate": (
         "platform-scoped, admin realm only. How many CHARACTERS the fleet's agents spoke "
         "per minute of call (D-557) — three totals a month, from every tenant's calls, "

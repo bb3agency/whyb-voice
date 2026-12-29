@@ -488,6 +488,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A restored agent's number still rings the backup phone",
         "One client's callers ring the client's own phone instead of the agent.",
     ),
+    "call_cost_rose": _s(
+        "A minute of call costs us more than usual",
+        "No client is affected: what we keep of each minute is smaller until it is put right.",
+    ),
     "carrier_account_disabled": _s(
         "A client's phone-company account was switched off",
         "One client's numbers could not take or place calls; it has been switched back on.",

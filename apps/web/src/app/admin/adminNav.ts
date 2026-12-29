@@ -198,6 +198,13 @@ export const ADMIN_NAV: NavGroup[] = [
         action: "open the fleet money board",
       },
       {
+        // What a minute really cost us, by week and month, and what moved it (D-1325).
+        href: "/admin/spend/cost-per-minute",
+        label: "Cost per minute",
+        permission: "billing:read",
+        action: "see what a minute costs us",
+      },
+      {
         // What is left at every outside service, and who is warned (D-1169). `org:read`, so
         // every admin may open it: the figures are `ops:manage`, but each admin sets their own warnings here.
         href: "/admin/balances",

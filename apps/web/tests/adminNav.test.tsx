@@ -50,6 +50,7 @@ const SCREENS: [href: string, label: string, permission: string, hidden?: true][
   ["/admin/ops/engine", "Switch engine", "platform:config"],
   ["/admin/ops/dnc", "Do-not-call list", "ops:manage"],
   ["/admin/ops/alerts", "Alerts", "ops:manage"],
+  ["/admin/spend/cost-per-minute", "Cost per minute", "billing:read"],
   ["/admin/balances", "Balances", "org:read"],
   ["/admin/ops/healer", "Auto-healer", "ops:manage"],
   ["/admin/ops/reply-times", "Response time", "ops:manage"],

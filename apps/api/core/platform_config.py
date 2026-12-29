@@ -318,6 +318,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "closed_engines": AppliesRule(LIVE),
     "engine_recording_keep_days": AppliesRule(LIVE),
     "rate_floor_assumed_prompt_chars": AppliesRule(LIVE),
+    "call_cost_rise_pct": AppliesRule(LIVE),  # workers/call_costs, per check
+    "call_cost_rise_min_minutes": AppliesRule(LIVE),
     # --- Bolna and our own call loop (D-1097) ---
     # Written into each agent's telephony block at publish.
     "bolna_telephony_provider": AppliesRule(

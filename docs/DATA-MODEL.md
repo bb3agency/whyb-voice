@@ -2251,7 +2251,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `agents/models.py` | `agent_engine_retirements`, `agent_test_labels`, `agent_test_runs`, `agent_voice_moves`, `agent_voice_notes`, `call_mistakes`, `call_variant_assignments`, `company_training_materials`, `company_trainings`, `handoff_attempts`, `inbound_line_sources`, `live_apply_runs`, `platform_mistake_fixes`, `prompt_experiment_variants`, `prompt_experiments` |
 | `api_keys/models.py` | `api_keys` |
 | `authn/models.py` | `auth_identities` |
-| `billing/models.py` | `koyal_usage_readings`, `monthly_fee_charges`, `monthly_fee_payments`, `platform_ai_spend`, `platform_ai_usage`, `platform_list_rate_cancellations`, `platform_list_rates`, `platform_public_lookups`, `platform_speaking_rate`, `platform_tts_volume` |
+| `billing/models.py` | `koyal_usage_readings`, `monthly_fee_charges`, `monthly_fee_payments`, `platform_ai_spend`, `platform_ai_usage`, `platform_call_costs`, `platform_list_rate_cancellations`, `platform_list_rates`, `platform_public_lookups`, `platform_speaking_rate`, `platform_tts_volume` |
 | `billing/payment_models.py` | `auto_recharge_charges`, `auto_recharge_settings`, `payment_disputes`, `razorpay_object_routes` |
 | `campaigns/models.py` | `campaign_materials`, `campaign_sources`, `script_versions`, `weekly_summaries` |
 | `compliance/carrier_complaint_models.py` | `carrier_complaints` |

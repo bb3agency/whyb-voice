@@ -63,6 +63,7 @@ import ClientResetPasswordPage from "@/app/(auth)/auth/reset-password/page";
 import ClientFirstPartySignInPage from "@/app/(auth)/auth/sign-in/page";
 import ClientHealthPage from "@/app/admin/health/page";
 import ViewAsStartPage from "@/app/admin/view-as/page";
+import CostPerMinutePage from "@/app/admin/spend/cost-per-minute/page";
 import FleetSpendPage from "@/app/admin/spend/page";
 import TenantSpendPage from "@/app/admin/tenants/[tenantId]/spend/page";
 import CommercialsPage from "@/app/admin/tenants/[tenantId]/commercials/page";
@@ -269,6 +270,7 @@ import {
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { noneReady, notShared } from "./fixtures/actions";
 import { UNKNOWN, balances, service, warnings } from "./balancesData";
+import { costPerMinute } from "./costPerMinuteData";
 
 /**
  * The accessibility gate, over every screen the router serves.
@@ -6240,6 +6242,13 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/admin/tenants/t1": TENANT_SUMMARY,
       [`/v1/admin/tenants/t1/spend?month=${IST_MONTH}`]: TENANT_SPEND,
     },
+  },
+  {
+    // Something dearer than usual, one voice below its price and months with no calls.
+    file: "admin/spend/cost-per-minute/page.tsx",
+    realm: "admin",
+    element: () => <CostPerMinutePage />,
+    routes: { "/v1/admin/spend/cost-per-minute?unit=month": costPerMinute() },
   },
   {
     // Swept with a client in the RED, because the losing row carries markup the healthy

@@ -1228,6 +1228,39 @@ class PlatformSpeakingRate(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 
 
+class PlatformCallCosts(Base):
+    """What the calls of one IST day cost us, by the voice they were sold at (D-1325).
+
+    Sums over every account, made again from `usage_events` by `workers/call_costs`: no tenant's
+    session can add up another's rows, and `billing/call_costs` says what each part holds. `fixed`
+    is number rent, which no minute earns. NOT append-only: the last two months are replaced hourly.
+    """
+
+    __tablename__ = "platform_call_costs"
+    __table_args__ = (CheckConstraint("kind IN ('clear', 'studio', 'fixed')", name="kind_enum"),)
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    calls: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    #: Minutes sold: 30-second steps, rounded up.
+    minutes: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False, server_default="0")
+    voice_inr: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False, server_default="0")
+    voice_kchars: Mapped[Decimal] = mapped_column(
+        Numeric(18, 4), nullable=False, server_default="0"
+    )
+    service_inr: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False, server_default="0")
+    thinking_inr: Mapped[Decimal] = mapped_column(
+        Numeric(18, 4), nullable=False, server_default="0"
+    )
+    thinking_ktok: Mapped[Decimal] = mapped_column(
+        Numeric(18, 4), nullable=False, server_default="0"
+    )
+    hearing_inr: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False, server_default="0")
+    after_inr: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False, server_default="0")
+    unpriced: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    computed_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+
+
 class PlatformAiUsage(PKMixin, Base):
     """One metered unit of AI spend the PLATFORM paid for, with no tenant behind it (D-499).
 

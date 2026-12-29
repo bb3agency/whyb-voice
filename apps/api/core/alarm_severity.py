@@ -626,6 +626,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A day's charges from Plivo against our attested line price (`workers/carrier_charges`).
     # Nothing a caller hears: what we pay, read a day late.
     "carrier_charge_variance": "attention",
+    # A minute costs us more than it did (`workers/call_costs`). Mailed because the founder asked to
+    # be told (29 Dec 2026): it eats the margin of every call until somebody looks.
+    "call_cost_rose": "page",
     # A call costed on a count the provider's own disagrees with; nobody's call is affected.
     "voice_count_variance": "attention",
     "carrier_charges_unchecked": "attention",
@@ -1391,6 +1394,8 @@ MAIL_AT_MOST_EVERY_S: dict[str, float] = {
     "razorpay_webhook_unconfigured": 86_400.0,
     "resend_webhook_not_configured": 86_400.0,
     "whatsapp_webhook_not_configured": 86_400.0,
+    # Judged once a day over seven days, so the same rise is found on each of them.
+    "call_cost_rose": 7 * 86_400.0,
 }
 
 

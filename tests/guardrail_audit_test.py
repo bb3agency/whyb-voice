@@ -617,6 +617,8 @@ class TestRlsCoverage:
             # of a transcript, so hard rules 5 and 6 are not engaged, and there is no call
             # id, tenant id or phone number in it to recover from a sum.
             "platform_speaking_rate",
+            # D-1325: what every client's calls cost us each day, by voice. Sums and no client.
+            "platform_call_costs",
             # D-492: the self-serve list price per calling minute, effective-dated so a
             # CLOSED month renders at the rate it was struck at rather than at today's.
             # Platform-global for `platform_model_prices`' reason on the other side of the

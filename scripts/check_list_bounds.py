@@ -2062,6 +2062,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         "one an operator opened the board for. Watched by `FLEET_BUDGET_S` in "
         "`billing/spend_routes.py`, the same trade `GET /v1/admin/client-health` makes."
     ),
+    "GET /v1/admin/spend/cost-per-minute": BoundedByConstruction(
+        by="`billing/call_costs.PERIODS_SHOWN` weeks or months, each with the five parts of "
+        "`PARTS`: both constants, whatever the clients' calls come to."
+    ),
+    "GET /v1/admin/spend/cost-per-minute/calls": BoundedByConstruction(
+        by="`billing/call_cost_routes.DEAREST_SHOWN` calls, taken from at most that many of each "
+        "account by the query's own LIMIT, over at most `MAX_DAYS` days."
+    ),
     "GET /v1/admin/spend/tts-speaking-rate": BoundedByConstruction(
         by="`by_provider` is one row per VOICE VENDOR — `ops/model_pricing.TTS_PROVIDERS`, "
         "a two-member tuple this repo widens by a reviewed commit and never by anyone's "
