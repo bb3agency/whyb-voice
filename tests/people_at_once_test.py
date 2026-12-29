@@ -9,15 +9,20 @@ they are rung; or somebody who only hung up at once is taken for one who talked.
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import cut_short
+from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import campaign_dispatch
+from apps.workers.callbacks import dispatch_due_callbacks
 from tests.campaign_cut_short_test import Cut, _another_call, _daytime
+from tests.campaign_engine_agents_test import _campaign
 from tests.campaign_spoken_since_test import _is_rung, _missed
-from tests.played_message_test import engine
+from tests.played_message_test import _tick, engine
 
 __all__ = ["_daytime", "engine"]
 
@@ -108,3 +113,47 @@ async def test_call_back_pressed_as_the_tick_reaches_them_rings_them_once() -> N
         c=made.call,
     )
     assert placed.scalar_one() == 1, pressed.text
+
+
+async def test_two_campaigns_and_a_call_back_due_for_one_person_ring_them_once() -> None:
+    made = await _missed()
+    second = await _campaign(made.tenant, made.agent, status="running")
+    await made.run(
+        "UPDATE campaigns SET consent_source = 'existing_customer', consent_collected_at = now(), "
+        "skip_recent_days = NULL"
+    )
+    await made.run(
+        "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, status, attempts) "
+        "VALUES (:i, :t, :c, :p, 'pending', 0)",
+        i=uuid7(),
+        t=made.tenant,
+        c=second,
+        p=made.phone,
+    )
+    async with tenant_session(made.tenant) as session:
+        promised = await callbacks.book(
+            session,
+            callback_id=uuid7(),
+            tenant_id=made.tenant,
+            agent_id=made.agent,
+            source_call_id=None,
+            source_execution_id="exec_same_minute",
+            lead_id=None,
+            phone_e164=made.phone,
+            requested_at=datetime.now(UTC) - timedelta(minutes=1),
+            booked_at=datetime.now(UTC),
+            note=None,
+            language=None,
+        )
+    assert promised is not None
+    outcomes = await asyncio.gather(
+        _tick(made.tenant, made.campaign),
+        _tick(made.tenant, second),
+        dispatch_due_callbacks(made.tenant, slots=5),
+    )
+    assert sum(outcome["dialled"] for outcome in outcomes) == 1, outcomes
+    waits = await made.run(
+        "SELECT (SELECT count(*) FROM campaign_contacts WHERE status = 'pending') + "
+        "(SELECT count(*) FROM scheduled_callbacks WHERE status = 'scheduled')"
+    )
+    assert waits.scalar_one() == 2, "whoever lost waits with its try handed back"
