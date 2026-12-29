@@ -866,7 +866,7 @@ def test_the_meter_takes_the_spend_state_lock_before_it_reads_the_ceiling() -> N
     upsert_at = [
         node.lineno
         for node in ast.walk(meter)
-        if isinstance(node, ast.Name) and node.id == "_SPEND_STATE_UPSERT"
+        if isinstance(node, ast.Name) and node.id == "_count_spend"
     ]
     assert lock_at, (
         "pipeline._meter no longer takes `lock_tenant_spend_state`. Its upsert reads the "
@@ -874,7 +874,16 @@ def test_the_meter_takes_the_spend_state_lock_before_it_reads_the_ceiling() -> N
         "own stop button is overwritten by a call that was already finishing "
         "(billing/caps.py::lock_tenant_spend_state)"
     )
-    assert upsert_at, "the spend_state upsert moved out of `_meter`; re-point this guard"
+    assert upsert_at, "`_meter` no longer calls `_count_spend`; re-point this guard"
+    counted = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "_count_spend"
+    )
+    assert any(
+        isinstance(node, ast.Name) and node.id == "_SPEND_STATE_UPSERT"
+        for node in ast.walk(counted)
+    ), "the spend_state upsert moved out of `_count_spend`; re-point this guard"
     assert min(lock_at) < min(upsert_at), (
         "the lock is taken AFTER the statement it is supposed to protect, which is the "
         "same as not taking it: the ceiling has already been read by then"
