@@ -46,6 +46,7 @@ from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
+from tests.impersonation_grant_test import _make_admin
 
 pytestmark = [pytest.mark.rls]
 
@@ -131,6 +132,7 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
     quietly making the sweep vacuous.
     """
     ids: dict[str, str] = {"user_id": str(user_id)}
+    offered_by, _ = await _make_admin()
     async with tenant_session(tenant_id) as s:
         agent_id = (
             await s.execute(
@@ -773,10 +775,10 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
         await s.execute(
             text(
                 "INSERT INTO commitment_events (id, tenant_id, commitment_id, event, monthly_inr, "
-                "clear_inr_per_min, studio_inr_per_min, open_until, at) VALUES (:i, :t, :c, "
-                "'offered', 150000, 4.25, 5.50, current_date + 14, now())"
+                "clear_inr_per_min, studio_inr_per_min, open_until, by_admin, at) VALUES (:i, :t, "
+                ":c, 'offered', 150000, 4.25, 5.50, current_date + 14, :a, now())"
             ),
-            {"i": uuid.uuid4(), "t": tenant_id, "c": commitment_id},
+            {"i": uuid.uuid4(), "t": tenant_id, "c": commitment_id, "a": offered_by},
         )
         ids["commitment_id"] = str(commitment_id)
         ids["version"] = "1"
