@@ -392,7 +392,8 @@ async def read_commitment(
 )
 async def check_commitment_prices(
     tenant_id: UUID,
-    _: AdminReader,
+    request: Request,
+    principal: AdminReader,
     clear: Annotated[Decimal | None, Query(gt=0, le=1000, decimal_places=2)] = None,
     studio: Annotated[Decimal | None, Query(gt=0, le=1000, decimal_places=2)] = None,
 ) -> CommitmentCheckOut:
@@ -408,6 +409,9 @@ async def check_commitment_prices(
                 PREMIUM_VOICE_TIER: studio or pays[PREMIUM_VOICE_TIER],
             },
             at=at,
+        )
+        await record_admin_tenant_read(
+            scoped, request=request, principal=principal, tenant_id=tenant_id
         )
     return CommitmentCheckOut(voices=[_check(voice, judged[voice]) for voice in VOICE_TIERS])
 

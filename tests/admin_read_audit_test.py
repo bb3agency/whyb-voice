@@ -151,6 +151,8 @@ async def test_every_audited_surface_leaves_its_own_row() -> None:
         f"/v1/admin/tenants/{tenant_id}/commercial-terms",
         f"/v1/admin/tenants/{tenant_id}/invoice",
         f"/v1/admin/tenants/{tenant_id}/credits",
+        f"/v1/admin/tenants/{tenant_id}/commitment",
+        f"/v1/admin/tenants/{tenant_id}/commitment/check",
         f"/v1/admin/tenants/{tenant_id}/spend",
         f"/v1/admin/tenants/{tenant_id}/feature-flags",
         f"/v1/admin/tenants/{tenant_id}/erasure",
