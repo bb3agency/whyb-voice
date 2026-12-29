@@ -139,7 +139,7 @@ export const GUIDE_PAGES: readonly DatedPage[] = [
   { slug: "ai-calling-agent-price-in-india", label: "AI calling agent price in India", updated: "2026-12-24" },
   { slug: "ai-telecaller-vs-hiring-a-telecaller", label: "AI telecaller or hire a person?", updated: "2026-12-24" },
   { slug: "ivr-vs-ai-phone-agent", label: "IVR or AI phone agent?", updated: "2026-12-24" },
-  { slug: "auto-dialer-vs-ai-calling-agent", label: "Auto dialer or AI calling agent?", updated: "2026-12-24" },
+  { slug: "auto-dialer-vs-ai-calling-agent", label: "Auto dialer or AI calling agent?", updated: "2026-12-29" },
   { slug: "ai-receptionist-for-small-business", label: "AI receptionist for a small business", updated: "2026-12-24" },
   { slug: "choosing-a-telugu-ai-voice-agent", label: "Choosing a Telugu AI voice agent", updated: "2026-12-26" },
   { slug: "forward-your-number-to-an-ai-agent", label: "Forward calls to an AI agent", updated: "2026-12-24" },
