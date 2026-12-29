@@ -101,6 +101,9 @@ _PLANT = (
     "INSERT INTO outbound_webhooks (id, tenant_id, kind, url, secret_ref, events, mapping, "
     "created_at, updated_at) VALUES (gen_random_uuid(), :t, 'webhook', :w, 'r', "
     "ARRAY['lead.created'], jsonb_build_object('x', CAST(:w AS text)), now(), now())",
+    "INSERT INTO appointments (id, tenant_id, starts_at, ends_at, source, with_whom, calendar_id, "
+    "event_id) VALUES (gen_random_uuid(), :t, now(), now() + interval '30 minutes', 'typed', :w, "
+    ":w, :w)",
     "UPDATE organizations SET profile_wording = jsonb_build_object('x', CAST(:w AS text)), "
     "starter_plans = jsonb_build_object('x', CAST(:w AS text)), default_nudge_phrase = :w, "
     "default_filler_lines = ARRAY[:w], suggested_business_type_reason = :w, "

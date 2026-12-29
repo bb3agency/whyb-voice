@@ -9,6 +9,7 @@ from uuid import UUID
 import pytest
 from apps.api.appointments import calendar_sync, events, hook_routes, service
 from apps.api.appointments import settings as own
+from apps.api.compliance.export import subject_ref
 from apps.api.db.session import tenant_session
 from apps.api.main import app
 from apps.workers.appointments import _tenant_calendars
@@ -276,6 +277,34 @@ async def test_an_erasure_calls_it_off_and_empties_the_event(google: Calendar) -
     assert google.events["typed"]["status"] == "confirmed"
     pulled = await calendar_sync.pull(tenant_id, channel)
     assert (pulled.added, pulled.changed) == (0, 0)
+
+
+async def test_an_event_we_had_not_read_yet_does_not_bring_an_erased_person_in(
+    google: Calendar,
+) -> None:
+    """The visits of a repeating event come into reach one by one, and each is an event of its
+    own: the erasure emptied only those we held. FAILS IF: the next one books, and rings, them."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    channel = await _channel(tenant_id)
+    written = datetime.now(UTC) - timedelta(days=30)
+    google.by_hand(
+        "visit_9", summary="Ravi 98765 43210", created=written.isoformat(), **times(soon(4))
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO deletion_requests (id, tenant_id, phone_e164, subject_ref, scope, "
+                "requested_at, completed_at, created_at) "
+                "VALUES (:id, :t, NULL, :ref, 'all', now(), now(), now())"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id, "ref": subject_ref(RAVI)},
+        )
+    assert (await calendar_sync.pull(tenant_id, channel)).added == 0
+    # Somebody else's is read, and so is one written down for the same person since.
+    google.by_hand("other", summary="Lakshmi 98765 43211", **times(soon(4, "11:00")))
+    later = datetime.now(UTC) + timedelta(minutes=1)
+    google.by_hand("since", summary="Ravi 98765 43210", created=later.isoformat(), **times(soon(5)))
+    assert (await calendar_sync.pull(tenant_id, channel)).added == 2
 
 
 async def test_an_event_still_in_their_calendar_does_not_bring_an_erased_person_back(

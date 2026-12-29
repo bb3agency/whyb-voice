@@ -30,6 +30,7 @@ from apps.api.actions.schema import PreparedRequest
 from apps.api.appointments import events, rules, service
 from apps.api.appointments import settings as own
 from apps.api.appointments.settings import CalendarRef
+from apps.api.compliance.export import subject_ref
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, is_public_callback_base
 from apps.api.db.base import uuid7
@@ -443,6 +444,22 @@ async def _row_of(
     return await service.get(session, UUID(str(found)), lock=True) if found is not None else None
 
 
+async def _erased_since(session: AsyncSession, event: events.Event) -> bool:
+    """Whether the person of an event asked to be erased after it was written down. The erasure
+    emptied the bookings we held; an event further ahead, or the next of a repeating one, still
+    names them and would have them rung."""
+    assert event.phone_e164 is not None
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM deletion_requests WHERE subject_ref = :ref "
+                "AND coalesce(completed_at, now()) >= :written)"
+            ),
+            {"ref": subject_ref(event.phone_e164), "written": event.created},
+        )
+    )
+
+
 async def _add(
     session: AsyncSession,
     calendar: CalendarRef,
@@ -452,7 +469,7 @@ async def _add(
     now: datetime,
 ) -> int:
     assert event.starts_at is not None and event.ends_at is not None
-    if event.starts_at <= now:
+    if event.starts_at <= now or await _erased_since(session, event):
         return 0
     _, new = await service.create(
         session,

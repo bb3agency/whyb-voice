@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any
 
 import httpx
+import pytest
 from apps.api.actions import execution
 from apps.api.actions.execution import CallFacts
 from apps.api.actions.schema import CalendarConfig
@@ -59,7 +60,12 @@ async def test_a_time_asked_for_again_is_given_again(
 
 
 async def _agent_books(
-    tenant_id: uuid.UUID, credential_id: uuid.UUID, agent_id: uuid.UUID, at: datetime
+    tenant_id: uuid.UUID,
+    credential_id: uuid.UUID,
+    agent_id: uuid.UUID,
+    at: datetime,
+    *,
+    audit: bool = False,
 ) -> str:
     tool = LoadedTool(
         id=uuid.uuid4(),
@@ -84,7 +90,7 @@ async def _agent_books(
             tool=tool,
             received={"start": at.isoformat()},
             source="in_call",
-            audit=False,
+            audit=audit,
             call=CallFacts(call_ref=f"c-{time.time()}", caller_e164=RAVI, direction="inbound"),
         )
     return done.status
@@ -97,6 +103,30 @@ async def test_a_slot_the_desk_has_just_filled_is_not_booked_on_a_call(google: C
     await book(tenant_id, soon(), phone="+919876543211", name="Lakshmi")
     assert await _agent_books(tenant_id, account, agent_id, soon()) == "slot_taken"
     assert await _agent_books(tenant_id, account, agent_id, soon(clock="17:30")) == "booked"
+
+
+async def test_a_booking_made_while_the_queue_is_away_is_still_booked(
+    google: Calendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: the event stands in Google and the caller is told it could not be made."""
+    tenant_id, agent_id, account = await clinic(calendar=True)
+    assert account is not None
+
+    async def away(*_: Any, **__: Any) -> None:
+        raise ConnectionError
+
+    monkeypatch.setattr(execution, "enqueue", away)
+    assert await _agent_books(tenant_id, account, agent_id, soon(), audit=True) == "booked"
+    assert len(google.events) == 1
+    async with tenant_session(tenant_id) as session:
+        kept = await session.scalar(
+            text(
+                "SELECT payload->>'status' FROM outbox_messages "
+                "WHERE job = :job AND payload->>'tenant_id' = :tid"
+            ),
+            {"job": execution.ACTION_AUDIT_JOB, "tid": str(tenant_id)},
+        )
+    assert kept == "booked"
 
 
 async def test_a_yes_to_the_old_time_is_not_a_yes_to_the_new_one() -> None:

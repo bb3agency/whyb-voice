@@ -171,6 +171,14 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
         ),
         {"name": ERASED_FOLLOW_UP},
     )
+    # Whom its bookings were with, and the calendar they were kept in: its id is an email address.
+    await session.execute(
+        text(
+            "UPDATE appointments SET with_whom = NULL, calendar_id = NULL, event_id = NULL, "
+            "event_etag = NULL, updated_at = now() "
+            "WHERE coalesce(with_whom, calendar_id, event_id) IS NOT NULL"
+        )
+    )
     await session.execute(
         text("UPDATE prompt_experiments SET name = :name, updated_at = now()"),
         {"name": ERASED_TEST},
