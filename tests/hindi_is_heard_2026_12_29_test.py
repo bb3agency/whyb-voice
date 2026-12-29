@@ -1770,3 +1770,14 @@ def test_so_that_means_is_no_puzzle() -> None:
 def test_a_goodbye_is_told_from_the_answer_with_its_verb(asked: str, said: str, ends: bool) -> None:
     how = call_moments.leaving(said, previous=asked, replies=4)
     assert (how == "goodbye") is ends
+
+
+def test_on_the_line_answers_are_you_on_the_line() -> None:
+    def line(said: str) -> str:
+        watch = SpeechWatch(SpeechRules(), language="hi-IN")
+        spoken = [Spoken("agent", OPENING), Spoken("caller", "हाँ"), Spoken("agent", POINT)]
+        spoken += [Spoken("caller", "अच्छा"), Spoken("agent", "आप लाइन पर हैं जी?")]
+        return watch.line_answer([*spoken, Spoken("caller", said)], "hi-IN")
+
+    assert line("जी लाइन पर हैं") == ""
+    assert line("आप लाइन पर हैं?") == "जी, लाइन पर हूँ।"
