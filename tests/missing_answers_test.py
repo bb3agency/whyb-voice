@@ -580,6 +580,11 @@ async def test_a_finished_campaigns_likely_questions_leave_the_list() -> None:
         # A neighbour's row is nobody else's (hard rule 1).
         seen = await session.execute(text("SELECT count(*) FROM teach_questions"))
         assert seen.scalar() == 0
+    # A campaign put away calls nobody, and brought back it asks again.
+    for put_away, asked in (("now()", False), ("NULL", True)):
+        async with tenant_session(tenant_id) as session:
+            await session.execute(text(f"UPDATE campaigns SET archived_at = {put_away}"))
+        assert ("t_app_fee" in await _keys(tenant_id)) is asked
     async with tenant_session(tenant_id) as session:
         await session.execute(text("UPDATE campaigns SET status = 'cancelled'"))
     assert "t_app_fee" not in await _keys(tenant_id)

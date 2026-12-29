@@ -192,7 +192,7 @@ _LIKELY_SQL: Final = (
     "SELECT q.question_key, q.question, q.topic, q.likely_rank FROM teach_questions q "
     "WHERE q.likely_rank IS NOT NULL AND q.settled IS NULL AND q.question IS NOT NULL AND ("
     "EXISTS (SELECT 1 FROM campaigns c WHERE c.id = q.likely_for "
-    "        AND c.status NOT IN ('completed', 'cancelled')) "
+    "        AND c.archived_at IS NULL AND c.status NOT IN ('completed', 'cancelled')) "
     "OR EXISTS (SELECT 1 FROM inbound_lines l WHERE l.id = q.likely_for "
     "           AND l.archived_at IS NULL)) "
     "ORDER BY q.likely_rank, q.question_key LIMIT :limit"
