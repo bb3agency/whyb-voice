@@ -512,6 +512,16 @@ describe("one Follow-up's steps", () => {
     expect(calls.some((call) => call.method === "PATCH")).toBe(false);
   });
 
+  it("offers a way to an agent that calls, when there is none to choose", async () => {
+    await detail({
+      "/v1/agents": [],
+      [PATH]: followUp({ status: "draft", has_unpublished_changes: true, problems: [{ step_id: "s1", code: "agent_unknown", message: "Choose an agent of this account." }] }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Choose an agent of this account\./ }));
+    const dialog = await screen.findByRole("dialog", { name: "Change who calls" });
+    expect((await within(dialog).findByRole("link", { name: "Set one up" })).getAttribute("href")).toBe("/c/acme/agents");
+  });
+
   it("removes a step at once and sends the removal", async () => {
     const without = followUp({ steps: STEPS.filter((step) => step.id !== "s3"), has_unpublished_changes: true });
     let removed = false;
@@ -651,6 +661,7 @@ describe("publishing", () => {
     });
     const { calls } = await detail({
       [PATH]: draft,
+      "/v1/whatsapp/templates": TEMPLATES,
       [`POST ${PATH}/publish`]: problem(422, {
         type: "https://whybvoice.com/problems/follow_up_invalid",
         title: "Fix first",
@@ -659,6 +670,9 @@ describe("publishing", () => {
     });
     const fix = await screen.findByRole("button", { name: /This message is not approved yet\./ });
     fireEvent.click(fix);
+    // The editor that puts it right, not only the row: on a phone the page moved and nothing said why.
+    const editor = await screen.findByRole("dialog", { name: "Change the message" });
+    fireEvent.click(within(editor).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(document.activeElement?.id).toBe("follow-up-step-s5"),
     );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import {
   Bell,
   Clock,
@@ -59,6 +59,21 @@ export function focusStep(stepId: string): void {
   row.focus({ preventScroll: true });
 }
 
+/** A step to open, and which of its problems was pressed (`code` of `FollowUpOut.problems`). */
+export interface AskedStep {
+  stepId: string;
+  code: string;
+}
+
+/** The small editor that puts a problem right, or null where Pip has to. */
+function editorFor(step: FollowUpStep, code: string): EditMode | null {
+  const can = editsFor(step);
+  if (code.startsWith("agent_")) return can.agent ? "agent" : null;
+  if (code.startsWith("template_")) return can.template ? "template" : null;
+  if (code === "too_many_days") return can.wait ? "wait" : null;
+  return null;
+}
+
 /** Indentation per branch level. Bounded so a deep tree still fits a phone. */
 const INDENT = ["", "pl-5 sm:pl-8", "pl-10 sm:pl-16", "pl-14 sm:pl-24"];
 
@@ -67,7 +82,18 @@ const INDENT = ["", "pl-5 sm:pl-8", "pl-10 sm:pl-16", "pl-14 sm:pl-24"];
  * Each step is one line (the server's `summary`) and a ⋯ menu of the small edits its kind
  * allows; anything else is Pip's job.
  */
-export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit: boolean }) {
+export function StepsTab({
+  followUp,
+  canEdit,
+  asked,
+  onAsked,
+}: {
+  followUp: FollowUpOut;
+  canEdit: boolean;
+  asked: AskedStep | null;
+  /** It was opened, so the next press on the same problem opens it again. */
+  onAsked: () => void;
+}) {
   const { session } = useClientRealm();
   const edit = useEditFollowUp(session, followUp.id);
   /** The draft as it was before the last change, for the toast's Undo. */
@@ -94,6 +120,19 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
   // dialog, so naming the version on screen would write over a change nobody here has seen.
   const [editing, setEditing] = useState<{ step: FollowUpStep; mode: EditMode; began: string } | null>(null);
   const [removing, setRemoving] = useState<{ step: FollowUpStep; began: string } | null>(null);
+
+  const updatedAt = followUp.updated_at;
+  const steps = followUp.steps;
+  useEffect(() => {
+    if (!asked) return;
+    onAsked();
+    const step = steps.find((each) => each.id === asked.stepId);
+    if (!step) return;
+    // The row takes focus first: it is where a reader lands when the editor closes.
+    focusStep(step.id);
+    const mode = canEdit ? editorFor(step, asked.code) : null;
+    if (mode) setEditing({ step, mode, began: updatedAt });
+  }, [asked, onAsked, steps, canEdit, updatedAt]);
 
   if (followUp.steps.length === 0) {
     return <EmptyState message="No steps yet." hint="Ask Pip to add them." align="start" />;

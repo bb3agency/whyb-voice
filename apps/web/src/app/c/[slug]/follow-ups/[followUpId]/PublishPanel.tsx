@@ -21,7 +21,7 @@ export function PublishPanel({
   onOpenStep,
 }: {
   followUp: FollowUpOut;
-  onOpenStep: (stepId: string) => void;
+  onOpenStep: (stepId: string, code: string) => void;
 }) {
   const { session } = useClientRealm();
   const move = useMoveFollowUp(session, followUp.id);
@@ -74,7 +74,7 @@ export function PublishPanel({
                 {problem.step_id ? (
                   <button
                     type="button"
-                    onClick={() => onOpenStep(problem.step_id as string)}
+                    onClick={() => onOpenStep(problem.step_id as string, problem.code)}
                     className="press inline-flex w-full items-start gap-2 rounded-md border-l-2 border-chart-warn px-3 py-2 text-left text-body text-ink hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
                   >
                     <span className="min-w-0 flex-1">{problem.message}</span>
