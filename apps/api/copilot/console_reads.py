@@ -699,10 +699,11 @@ async def _billing_overview(
     if wallet.prepaid:
         lines.append(f"Credit balance: {display_inr(wallet.balance.amount_inr)}.")
         runway = wallet.runway
-        days = getattr(runway, "days", None)
         lines.append(
-            f"At the recent rate of use that lasts about {days} day(s)."
-            if days is not None
+            "At the recent rate of use that lasts over a year."
+            if runway.beyond_horizon
+            else f"At the recent rate of use that lasts about {runway.days} day(s)."
+            if runway.days is not None
             else f"How long it lasts cannot be projected yet ({runway.basis})."
         )
     else:

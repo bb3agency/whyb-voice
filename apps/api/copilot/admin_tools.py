@@ -51,7 +51,15 @@ from apps.api.admin.health import client_health
 from apps.api.billing.ai_quota import PLATFORM_AI_BRAKE_INR, read_platform_ai_spend
 from apps.api.copilot import runbooks as runbook_index
 from apps.api.copilot.charts import FLEET_CHART
-from apps.api.copilot.tools import MAX_ROWS, ReadTool, ToolContext, _cap, _clean, _listing
+from apps.api.copilot.tools import (
+    MAX_ROWS,
+    ReadTool,
+    ToolContext,
+    _cap,
+    _clean,
+    _listing,
+    ist_stamp,
+)
 from apps.api.ops.service import read_halt_state, read_tm_registration
 
 #: What a platform tool says when the question has an answer and the answer is "nothing".
@@ -947,10 +955,11 @@ async def _admin_rate_card(
     from apps.api.ops.config_routes import read_rate_card
 
     card = await read_rate_card(session, None)  # type: ignore[arg-type]
+    since = ist_stamp(card.effective_from) if card.effective_from else "the committed catalogue"
     lines = [
-        f"Rate card in force since {card.effective_from or 'the committed catalogue'}; "
+        f"Rate card in force since {since}; "
         f"margin target {card.target_gross_margin_pct}%; notice {card.notice_days} days, "
-        f"earliest new date {card.earliest_effective_from}.",
+        f"earliest new date {ist_stamp(card.earliest_effective_from)}.",
     ]
     lines.extend(
         f"- {c.pack_id} (₹{c.amount_inr}) {c.tier_label}: ₹{c.inr_per_min}/min, cost "
@@ -959,9 +968,11 @@ async def _admin_rate_card(
         + (" BELOW COST" if c.below_floor else " below target" if c.below_target else "")
         for c in card.cells
     )
-    lines.extend(
-        f"Scheduled card from {p.effective_from}: {len(p.cells)} rates." for p in card.pending
-    )
+    for scheduled in card.pending:
+        rates = dict.fromkeys(f"{c.tier_label} ₹{c.inr_per_min}/min" for c in scheduled.cells)
+        lines.append(
+            f"Scheduled card from {ist_stamp(scheduled.effective_from)}: {', '.join(rates)}."
+        )
     return _clean("\n".join(lines))
 
 

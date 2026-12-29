@@ -112,7 +112,10 @@ def _window(args: ChartArgs) -> analytics.Window:
 
 
 def _span(window: analytics.Window) -> str:
-    return f"{window.start:%d %b} to {window.end:%d %b %Y} (IST)"
+    start = f"{window.start:%d %b}" + (
+        "" if window.start.year == window.end.year else f" {window.start:%Y}"
+    )
+    return f"{start} to {window.end:%d %b %Y} (IST)"
 
 
 def _shown(shown: int, total: int) -> int | None:
