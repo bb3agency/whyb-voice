@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 from apps.api.admin.service import RESEND_MAX_SENDS, RESEND_MIN_INTERVAL
+from apps.api.agents.phone_proof import CODE_TTL as PHONE_CODE_TTL
 from apps.api.authn.google import STATE_TTL
 from apps.api.authn.otp import OTP_LIFETIME
 from apps.api.billing.display import display_inr
@@ -41,7 +42,6 @@ from apps.api.ingest import lead_policy
 from apps.api.ingest.service import TRANSACTIONAL_WINDOW
 from apps.api.integrations.breaker import STREAK
 from apps.api.integrations.feed import FEED_RETENTION
-from apps.api.ops.admin_warnings import CODE_TTL as ADMIN_CODE_TTL
 from apps.api.reliability.service import replay_dead_letters
 from apps.api.team_alerts.service import CODE_TTL as CONTACT_CODE_TTL
 from apps.api.tenancy.call_lines import SELF_SERVE_LINES_MAX
@@ -150,7 +150,7 @@ def test_the_sentence_states_the_figure_the_code_holds(file: str, said: str) -> 
 def test_the_whatsapp_code_message_expires_when_the_code_does() -> None:
     """Meta writes "This code expires in N minutes" from the figure our template sends it."""
     drafts = json.loads((ROOT / "apps/api/ops/admin_whatsapp_templates.json").read_text("utf-8"))
-    assert drafts["admin_code"]["minutes"] == _minutes(ADMIN_CODE_TTL)
+    assert drafts["admin_code"]["minutes"] == _minutes(PHONE_CODE_TTL)
 
 
 def test_the_review_page_names_the_hour_the_weekly_draw_runs() -> None:

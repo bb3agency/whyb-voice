@@ -409,7 +409,7 @@ async def take_back(session: AsyncSession, *, tenant_id: UUID, request_id: UUID)
         {"rid": request_id, "tid": tenant_id},
     )
     if held is None:
-        raise ProblemError.not_found("request")
+        raise ProblemError.not_found("message")
     return await _close(
         session,
         tenant_id=tenant_id,
