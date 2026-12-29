@@ -132,5 +132,8 @@ describe("a call-back a Follow-up booked", () => {
     const link = await screen.findByRole("link", { name: "Qualify new leads" });
     expect(link.getAttribute("href")).toBe(`/c/acme/follow-ups/${followUp.id}`);
     expect(screen.getByText(/Booked by the Follow-up/)).toBeTruthy();
+    // Cancelling the call of somebody not rung yet takes them out of it.
+    fireEvent.click(screen.getByRole("button", { name: /^Cancel the call-back to / }));
+    expect(await screen.findByText(/their follow-up stops too/)).toBeTruthy();
   });
 });
