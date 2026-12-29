@@ -144,6 +144,7 @@ from apps.api.compliance.account_facts import read_account_facts
 from apps.api.compliance.pacing import RECENTLY_CALLED_RULE, recently_called_opens_at
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
+    CALLING_HOURS_RULE,
     PERSON_CONTACT_PACING_RULE,
     PERSON_LEVEL_REFUSALS,
     PERSON_ON_A_CALL_RULE,
@@ -270,8 +271,8 @@ TICK_LEASE_TTL_S = 330
 #: Lines freed while a pass was going on: the one holding the lease looks once more after it.
 _ANOTHER_PASS_KEY = "whyb:campaign_dispatch:again"
 #: A phone rung in the last minute of the calling hours is still ringing after them: a dial waits
-#: its turn at the phone company's rate and then rings for half a minute. The law's 21:00 is a
-#: promise to the person, so no pass begins calls in that minute.
+#: its turn at the phone company's rate and then rings for half a minute. So no pass begins calls
+#: in that minute, and one that runs into it stops there.
 RINGS_OUT_WITHIN: Final = timedelta(minutes=1)
 #: How long a campaign that could call nobody when it had lines is left out of the sharing
 #: (`campaigns.dial_held_until`): two ticks.
@@ -1405,6 +1406,8 @@ async def _dispatch_for_campaign(
             stopped = await campaign_dialable_now(
                 session, campaign_id=campaign_id, now_ist=compliance_service.ist_now()
             )
+            if stopped is None and compliance_service.rings_past_closing(RINGS_OUT_WITHIN):
+                stopped = CALLING_HOURS_RULE
             if stopped is not None:
                 await _refuse_contact(session, contact_id, rule=stopped, prior=prior)
                 blocked += 1
