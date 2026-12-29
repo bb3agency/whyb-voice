@@ -1,7 +1,8 @@
 """Credit that stays low is said on the phone each morning until it is topped up.
 
 FAILS IF: the alert goes quiet a day after the last ledger entry, repeats within a day, wakes
-the owner before 9am, or replays an old state to a phone added after it began.
+the owner before 9am, replays an old state to a phone added after it began, or reaches a client
+whose calls no credit pays for.
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ from uuid import UUID
 import pytest
 from apps.api.billing.plans import IST
 from apps.api.billing.service import record_entry
+from apps.api.billing.trials import start_trial
+from apps.api.crm import attention
 from apps.api.db.session import tenant_session
 from apps.workers import push_alerts
 from sqlalchemy import text
@@ -70,3 +73,21 @@ async def test_a_phone_added_later_hears_from_the_next_morning() -> None:
 
     assert await said(joined + timedelta(minutes=1)) == 0, "no replay of what was already so"
     assert await said(_nine_on(went_low, 4)) == 1
+
+
+@pytest.mark.parametrize("whose", ["trial", "invoiced"])
+async def test_calls_no_credit_pays_for_bring_no_warning(whose: str) -> None:
+    """A free trial calls free and an invoiced client cannot top up; both were told to."""
+    tenant_id, went_low = await _low_credit_account()
+    async with tenant_session(tenant_id) as session:
+        if whose == "trial":
+            await start_trial(session, tenant_id=tenant_id, days=7, actor_user_id=None)
+        else:
+            await session.execute(
+                text("UPDATE organizations SET plan_tier = 'managed' WHERE id = :t"),
+                {"t": tenant_id},
+            )
+        assert (await attention.low_credit(session)).items == []
+    joined = went_low - timedelta(minutes=1)
+    at = went_low + timedelta(seconds=30)
+    assert await push_alerts.sweep_one(tenant_id, first_subscribed_at=joined, now=at) == 0

@@ -42,7 +42,9 @@ from apps.api.agents.where_it_works import AGENT_REF_COLUMN, engine_of_ref
 from apps.api.billing.display import display_count, display_inr
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON
 from apps.api.billing.plans import IST
-from apps.api.billing.service import low_balance_line
+from apps.api.billing.rates import PREPAID_TIERS
+from apps.api.billing.service import low_balance_line, plan_tier_of
+from apps.api.billing.trials import trial_billing_active
 from apps.api.campaigns import cut_short
 from apps.api.campaigns.cut_short import WAITING_CALLS_SQL
 from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL
@@ -1501,9 +1503,16 @@ async def low_credit(session: AsyncSession) -> AttentionSource:
             )
         )
     ).first()
-    line = await low_balance_line(session, tenant_id=await session_tenant(session))
+    nothing = AttentionSource(kind="credit_low", items=[], total=0)
+    tenant_id = await session_tenant(session)
+    line = await low_balance_line(session, tenant_id=tenant_id)
     if row is None or Decimal(str(row[0])) >= line:
-        return AttentionSource(kind="credit_low", items=[], total=0)
+        return nothing
+    # Whose calls no credit pays for is not warned about it, as in `wallet_alerts`.
+    if await plan_tier_of(session, tenant_id) not in PREPAID_TIERS or await trial_billing_active(
+        session, tenant_id=tenant_id
+    ):
+        return nothing
     empty = Decimal(str(row[0])) <= 0
     item = AttentionItem(
         kind="credit_low",
