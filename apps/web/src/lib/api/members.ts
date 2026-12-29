@@ -113,12 +113,15 @@ export function useStaffSwitches(session: Session) {
   });
 }
 
+/** Changes only the switches sent: with both sent, the second of two quick presses put the first back. */
 export function useSetStaffSwitches(session: Session) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (switches: StaffSwitches) =>
+    mutationFn: (switches: Partial<StaffSwitches>) =>
       apiRequest<StaffSwitches>(session, "/v1/organization/staff-switches", { method: "PUT", body: switches }),
-    onSuccess: (saved) => client.setQueryData(["staff-switches", session.orgSlug], saved),
+    // Of two answers the later one to arrive may be the older, so each speaks for its own switch.
+    onSuccess: (saved, sent) =>
+      client.setQueryData<StaffSwitches>(["staff-switches", session.orgSlug], (held) => (held ? { ...held, ...sent } : saved)),
   });
 }
 

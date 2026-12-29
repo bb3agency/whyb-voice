@@ -258,14 +258,20 @@ def _named(called: str, words: str) -> bool:
 
 
 def find_screens(
-    term: str, *, role: str | None, limit: int, own: OwnWords | None = None
+    term: str,
+    *,
+    role: str | None,
+    limit: int,
+    own: OwnWords | None = None,
+    granted: frozenset[str] = frozenset(),
 ) -> list[Screen]:
     """The console screens this role may open whose name or a client word for it matches.
-    `own` is what the account calls its people and its bookings, as its menu does."""
+    `own` is what the account calls its people and its bookings, as its menu does; `granted` is
+    what its owner switched on for staff (`Principal.granted`)."""
     words = spoken(term)
     if not words:
         return []
-    held = ROLE_PERMISSIONS.get(role or "", frozenset())
+    held = ROLE_PERMISSIONS.get(role or "", frozenset()) | granted
     open_to_role = [s for s in CLIENT_SCREENS if s.permission is None or s.permission in held]
     shown = [replace(s, name=called(s.name, own)) for s in open_to_role]
     named = [s for s in shown if _named(s.name, words)]

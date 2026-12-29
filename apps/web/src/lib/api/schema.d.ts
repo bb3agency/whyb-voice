@@ -19252,7 +19252,7 @@ export interface paths {
         };
         /** What this account's staff may do beyond their role */
         get: operations["read_staff_switches_v1_organization_staff_switches_get"];
-        /** Let staff call one person, or play recordings */
+        /** Let staff call one person, or play recordings; a switch left out stays as it is */
         put: operations["set_staff_switches_v1_organization_staff_switches_put"];
         post?: never;
         delete?: never;
@@ -30499,6 +30499,8 @@ export interface components {
             added: number;
             /** Already */
             already: number;
+            /** Deleted */
+            deleted: number;
             /** Named */
             named: number;
             /** Unreadable */
@@ -47663,6 +47665,17 @@ export interface components {
             may_place_calls: boolean;
             /** May Play Recordings */
             may_play_recordings: boolean;
+        };
+        /**
+         * StaffSwitchesIn
+         * @description The switches to change. One left out stays as it is, so a screen that has not yet seen
+         *     another change cannot undo it.
+         */
+        StaffSwitchesIn: {
+            /** May Place Calls */
+            may_place_calls?: boolean | null;
+            /** May Play Recordings */
+            may_play_recordings?: boolean | null;
         };
         /**
          * StageBranch
@@ -89861,7 +89874,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StaffSwitches"];
+                "application/json": components["schemas"]["StaffSwitchesIn"];
             };
         };
         responses: {

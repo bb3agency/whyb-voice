@@ -66,7 +66,7 @@ function Row({
         checked={switches[name]}
         disabled={!canChange}
         status={feedback.status}
-        onChange={(on) => feedback.run({ ...switches, [name]: on })}
+        onChange={(on) => feedback.run({ [name]: on })}
       />
     </div>
   );
