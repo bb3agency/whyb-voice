@@ -204,6 +204,8 @@ export function useSpeech({
         if (controller.signal.aborted) return;
         waiting.current.shift();
         write(words);
+        // The piece it was about is in the box: there is nothing left to try again.
+        setProblem((met) => (met?.again ? null : met));
       } catch (error) {
         if (controller.signal.aborted) return;
         const met = speechProblem(error);

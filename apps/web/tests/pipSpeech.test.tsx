@@ -370,11 +370,13 @@ describe("when it goes wrong", () => {
     answers = [{ refuse: "copilot_speech_busy", status: 503, retryable: true }, { words: "one" }, { words: "two" }];
     await speak();
     await tick(PIECE_MAX_S * 1000 + 300);
-    await finish();
     expect(screen.getByRole("alert").textContent).toContain("We could not turn that into words.");
-    expect(box().value).not.toBe("");
+    await finish();
     // The piece that failed was sent again by the next, and nothing is out of order.
     expect(box().value).toBe("Hello one two");
+    // Every word is in the box, so nothing is said to be missing or worth another try.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(onHolding).toHaveBeenLastCalledWith(false);
   });
 
   it("offers Try again, and says it is still holding what was said", async () => {
