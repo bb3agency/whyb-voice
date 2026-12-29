@@ -114,13 +114,15 @@ def _day(year: int, month: int, day: int) -> date | None:
 
 
 def _coming(day: int, month: int, year: str | None, today: date) -> date | None:
-    """Without a year, the next time that day comes: "2/1" written in December is January's."""
+    """Without a year, the next time that day comes, or came within the month: "2/1" written in
+    December is January's, and "31/12" on New Year's Day was yesterday, not a year away."""
     if year is not None:
         return _day(int(year) + (2000 if len(year) == 2 else 0), month, day)
-    this_year = _day(today.year, month, day)
-    if this_year is not None and this_year < today - timedelta(days=31):
-        return _day(today.year + 1, month, day)
-    return this_year
+    for of_year in (today.year - 1, today.year, today.year + 1):
+        found = _day(of_year, month, day)
+        if found is not None and found >= today - timedelta(days=31):
+            return found
+    return None
 
 
 def time_in(text: str) -> time | None:

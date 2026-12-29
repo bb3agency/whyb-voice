@@ -81,6 +81,33 @@ def test_a_day_as_people_write_it(said: str, day: date | None) -> None:
 
 
 @pytest.mark.parametrize(
+    ("said", "today", "day"),
+    [
+        ("31/12", date(2027, 1, 1), date(2026, 12, 31)),
+        ("30 Dec", date(2027, 1, 2), date(2026, 12, 30)),
+        ("Dec 15", date(2027, 1, 10), date(2026, 12, 15)),
+        ("2/1", date(2027, 1, 1), date(2027, 1, 2)),
+        ("31/12", date(2027, 2, 15), date(2027, 12, 31)),
+        ("29/2", date(2027, 12, 20), date(2028, 2, 29)),
+        ("29/2", date(2026, 12, 29), None),
+    ],
+)
+def test_a_day_without_its_year_across_new_year(said: str, today: date, day: date | None) -> None:
+    assert lists.day_in(said, today=today) == day
+
+
+def test_yesterday_s_booking_is_not_booked_for_next_december() -> None:
+    read = lists.read(
+        from_text("Name,Phone,Date,Time\nAsha,9876500201,31/12,4:30 pm\n"),
+        now=datetime(2027, 1, 1, 9, 0, tzinfo=IST),
+        day=None,
+        person=None,
+    )
+    assert read.bookings == ()
+    assert [row.why for row in read.left_out] == ["past"]
+
+
+@pytest.mark.parametrize(
     ("said", "clock"),
     [
         ("4:30 pm", time(16, 30)),
