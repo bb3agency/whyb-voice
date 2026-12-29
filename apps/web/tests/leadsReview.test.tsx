@@ -119,7 +119,7 @@ describe("the words for a lead", () => {
   it("names every source in plain words, and an unknown one as it came", () => {
     expect(
       ["inbound_call", "outbound_call", "test_call", "campaign", "webhook", "manual"].map(sourceLabel),
-    ).toEqual(["Incoming call", "Outgoing call", "Test call", "Campaign", "Website form", "Import"]);
+    ).toEqual(["Incoming call", "Outgoing call", "Test call", "Campaign", "Website form", "Added by your team"]);
     expect(sourceLabel("whatsapp_chat")).toBe("Whatsapp chat");
   });
 
