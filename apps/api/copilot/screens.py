@@ -272,6 +272,16 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         formerly=("Line protection",),
     ),
     Screen(
+        route="/c/{slug}/appointments",
+        name="Bookings",
+        group=None,
+        summary=(
+            "Who is coming and when, by day: who said yes, who has arrived, who needs you, the "
+            "calls before and after their time, and adding one person or a list."
+        ),
+        aliases=("appointments", "site visits", "who is coming", "visits", "arrivals"),
+    ),
+    Screen(
         route="/c/{slug}/calls",
         name="Calls",
         group=CALLS,

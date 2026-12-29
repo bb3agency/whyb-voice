@@ -16,9 +16,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, clock_words, ist_wall_clock
+from whyb_shared.spoken_numbers import said_when
 from whyb_shared.spoken_style import booking_line_in
 
-from apps.api.actions.execution import agent_language, spoken_time
+from apps.api.actions.execution import agent_language
 from apps.api.appointments import rules, service
 from apps.api.appointments import settings as own
 from apps.api.appointments.models import CALL_KINDS, CallKind
@@ -172,22 +173,49 @@ async def what_for(session: AsyncSession, ref: CallRef, *, agent_id: UUID) -> st
     about, because whoever picks up may not be the person."""
     row = await service.get(session, ref.appointment_id)
     language = await agent_language(session, agent_id)
-    booking = (await words_for(session, await _tenant(session))).booking
-    line = booking_line_in(
-        language, ref.kind, booking=booking, when=spoken_time(row.starts_at, language)
+    now, tenant_id = datetime.now(UTC), await _tenant(session)
+    line = await line_for(
+        session, ref.kind, row.starts_at, tenant_id=tenant_id, language=language, now=now
     )
-    return brief(row, ref.kind, booking=booking, line=line, now=datetime.now(UTC))
+    booking = (await words_for(session, tenant_id)).booking
+    return brief(row, ref.kind, booking=booking, line=line, now=now)
 
 
 async def _tenant(session: AsyncSession) -> UUID:
     return UUID(str(await session.scalar(text("SELECT current_setting('app.tenant_id')"))))
 
 
+async def line_for(
+    session: AsyncSession,
+    kind: CallKind,
+    at: datetime,
+    *,
+    tenant_id: UUID,
+    language: str | None,
+    now: datetime,
+) -> str:
+    """The approved line of this call with the business's own words in it, or ""."""
+    business = await session.scalar(
+        text("SELECT name FROM organizations WHERE id = :id"), {"id": tenant_id}
+    )
+    return booking_line_in(
+        language,
+        kind,
+        booking=(await words_for(session, tenant_id)).booking,
+        business=str(business or ""),
+        when=said_when(at, language, now=now) or _when(at, now),
+    )
+
+
+def _when(at: datetime, now: datetime) -> str:
+    local = at.astimezone(IST)
+    days = (local.date() - ist_wall_clock(now).date()).days
+    day = {0: "today", 1: "tomorrow"}.get(days, f"on {local:%A} {local.day} {local:%B}")
+    return f"{day} at {clock_words(local)}"
+
+
 def brief(row: service.Row, kind: CallKind, *, booking: str, line: str, now: datetime) -> str:
-    at = row.starts_at.astimezone(IST)
-    days = (at.date() - ist_wall_clock(now).date()).days
-    day = {0: "today", 1: "tomorrow"}.get(days, f"on {at:%A} {at.day} {at:%B}")
-    when = f"{day} at {clock_words(at)}"
+    when = _when(row.starts_at, now)
     whom = f" It is with {row.with_whom}." if row.with_whom else ""
     asks = (
         f"Their {booking} is {when}.{whom} Remind them and ask only if they are coming."
@@ -341,6 +369,7 @@ __all__ = [
     "book_due",
     "brief",
     "key_of",
+    "line_for",
     "parse_key",
     "settle",
     "still_wanted",

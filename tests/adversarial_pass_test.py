@@ -640,6 +640,16 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
         # `{run_id}` the script-test row already holds (a different table, so the same uuid
         # is free), and the rights-desk request (D-944) reuses `{request_id}` the same way, so
         # each route sharing a parameter name is driven with a real row of its own kind.
+        appointment_id = uuid.uuid4()
+        await s.execute(
+            text(
+                "INSERT INTO appointments (id, tenant_id, name, starts_at, ends_at, source) VALUES "
+                "(:i, :t, 'IDOR booking', now() + interval '2 days', now() + interval '3 days', "
+                "'typed')"
+            ),
+            {"i": appointment_id, "t": tenant_id},
+        )
+        ids["appointment_id"] = str(appointment_id)
         follow_up_id, version_id = uuid.uuid4(), uuid.uuid4()
         await s.execute(
             text(
@@ -1575,6 +1585,17 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ),
     # D-940: a neighbour's Follow-up read, edited, published, paused, started on leads, or
     # one of its leads stopped. Every one loads the row under the caller's RLS first.
+    ("GET", "/v1/appointments/{appointment_id}", {}, {}),
+    (
+        "PATCH",
+        "/v1/appointments/{appointment_id}",
+        {"expected_updated_at": "2026-12-29T10:00:00+05:30", "name": "idor sweep"},
+        {},
+    ),
+    ("POST", "/v1/appointments/{appointment_id}/arrived", {"arrived": True}, {}),
+    ("POST", "/v1/appointments/{appointment_id}/take-wanted-time", {}, {}),
+    ("POST", "/v1/appointments/{appointment_id}/call-now", {}, {}),
+    ("POST", "/v1/appointments/{appointment_id}/cancel", {}, {}),
     ("GET", "/v1/follow-ups/{follow_up_id}", {}, {}),
     ("PATCH", "/v1/follow-ups/{follow_up_id}", {"name": "idor sweep"}, {}),
     (

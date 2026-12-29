@@ -18,166 +18,43 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { apiRequest, apiUpload, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
+import type { components } from "./schema";
 
-/* ---- BY HAND until the generated schema holds these routes: then each becomes
- *      `components["schemas"][…]`, field for field as docs/APPOINTMENTS.md §5 has them. ---- */
+type Schemas = components["schemas"];
 
-export type AppointmentState = "booked" | "coming" | "wants_time" | "no_answer" | "arrived" | "cancelled";
-export type AppointmentCallKind = "reminder" | "late";
-
+export type Appointment = Schemas["AppointmentOut"];
+export type AppointmentState = Appointment["state"];
+export type AppointmentCallKind = NonNullable<Appointment["next_call"]>["kind"];
 /** `appointments/rules.NoCall`, worded by the page. */
-export type NoCall = "off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account";
-
-export interface Appointment {
-  id: string;
-  starts_at: string;
-  ends_at: string;
-  name: string | null;
-  /** Null for a calendar event that carries no number: shown, never called. */
-  phone_e164: string | null;
-  lead_id: string | null;
-  with_whom: string | null;
-  state: AppointmentState;
-  needs_you: boolean;
-  late: boolean;
-  wanted_at: string | null;
-  wanted_words: string | null;
-  next_call: { kind: AppointmentCallKind; at: string } | null;
-  /** Why no call is planned, when none is. */
-  no_call_reason: NoCall | null;
-  last_call: { kind: AppointmentCallKind; at: string; reached: boolean } | null;
-  calls_made: number;
-  /** When they last told the agent something about it. */
-  answered_at: string | null;
-  arrived_at: string | null;
-  source: "call" | "typed" | "list" | "calendar";
-  calendar: "in_step" | "waiting" | "problem" | null;
-  updated_at: string;
-}
-
-export interface AppointmentStep {
-  kind: string;
-  at: string;
-  by: "person" | "agent" | "caller" | "calendar" | "system";
-  by_name: string | null;
-  call_id: string | null;
-  from_at: string | null;
-  to_at: string | null;
-}
-
-export type AppointmentDetail = Appointment & { steps: AppointmentStep[] };
-
-export interface AppointmentDay {
-  day: string;
-  today: string;
-  counts: {
-    total: number;
-    arrived: number;
-    coming: number;
-    needs_you: number;
-    not_asked: number;
-    cancelled: number;
-  };
-  next: { id: string; name: string | null; phone_e164: string | null; starts_at: string } | null;
-  items: Appointment[];
-}
-
-export interface AppointmentDays {
-  days: { day: string; total: number; needs_you: number }[];
-}
-
-export interface NextCall {
-  at: string | null;
-  kind: AppointmentCallKind | null;
-  agent_name: string | null;
-  reason: NoCall | null;
-}
-
-export interface AppointmentIn {
-  name?: string | null;
-  phone: string;
-  starts_at: string;
-  duration_minutes?: number;
-  with_whom?: string | null;
-}
-
-export interface AppointmentPatch {
-  expected_updated_at: string;
-  /** Empty takes the name away; left out, it stays. */
-  name?: string;
-  phone?: string;
-  starts_at?: string;
-  duration_minutes?: number;
-  /** As `name`. */
-  with_whom?: string;
-}
-
-export type ListColumn = "name" | "phone" | "day" | "time" | "with_whom";
+export type NoCall = NonNullable<Appointment["no_call_reason"]>;
+export type AppointmentDetail = Schemas["AppointmentDetailOut"];
+export type AppointmentStep = AppointmentDetail["steps"][number];
+export type AppointmentDay = Schemas["DayOut"];
+export type AppointmentDays = Schemas["DaysOut"];
+export type NextCall = Schemas["NextCallPreviewOut"];
+export type AppointmentIn = Schemas["AppointmentIn"];
+export type AppointmentPatch = Schemas["AppointmentEditIn"];
+export type ListRead = Schemas["ListReadOut"];
+export type ListAdded = Schemas["BookingListAddedOut"];
 /** Which of `headers` each part was read from, by its place; null where the list has none. */
-export type ListColumns = Record<ListColumn, number | null>;
-
-export interface ListRead {
-  rows: { row: number; name: string | null; phone: string; starts_at: string; with_whom: string | null }[];
-  /** `said`: the row's own words, for its owner to find it in the file. */
-  left_out: { row: number; why: "no_phone" | "no_time" | "no_day" | "past" | "twice"; said: string }[];
-  columns: ListColumns;
-  headers: string[];
-}
-
-export interface ListAdded {
-  added: number;
-  already_there: number;
-  left_out: number;
-}
-
+export type ListColumns = Schemas["ListColumnsOut"];
+export type ListColumn = keyof ListColumns;
+export type AppointmentSettings = Schemas["AppointmentSettingsOut"];
 /** What a client may set. Null in a save follows the platform's value again. */
-export interface AppointmentChoices {
-  shown: boolean;
-  agent_id: string | null;
-  reminder_on: boolean;
-  reminder_minutes: number;
-  /** "HH:MM", India time. */
-  evening_at: string;
-  tries: number;
-  retry_minutes: number;
-  late_on: boolean;
-  late_minutes: number;
-  duration_minutes: number;
-}
-
-interface CalendarRef {
-  credential_id: string;
-  calendar_id: string;
-}
-
-export interface AppointmentSettings extends AppointmentChoices {
-  agent_name: string | null;
-  /** The names of the values the client chose; the rest follow the platform. */
-  own: string[];
-  choices: {
-    reminder_minutes: number[];
-    evening_at: string[];
-    tries: number[];
-    retry_minutes: number[];
-    late_minutes: number[];
-    duration_minutes: number[];
-  };
-  agents: { id: string; name: string }[];
-  calendars: (CalendarRef & { label: string })[];
-  says: { reminder: string | null; late: string | null };
-  /** The one they are kept in; `state` is null while none is chosen. `problem` is a code
-   *  (`calendar_sync._Gone`), worded by the page. */
-  calendar: {
-    credential_id: string | null;
-    calendar_id: string | null;
-    state: "in_step" | "checking" | "problem" | null;
-    problem: string | null;
-    last_checked_at: string | null;
-    take_new_events: boolean;
-  };
-}
-
-/* ---- end of the types written by hand ---- */
+export type AppointmentChoices = Pick<
+  AppointmentSettings,
+  | "shown"
+  | "agent_id"
+  | "reminder_on"
+  | "reminder_minutes"
+  | "evening_at"
+  | "tries"
+  | "retry_minutes"
+  | "late_on"
+  | "late_minutes"
+  | "duration_minutes"
+>;
+type CalendarRef = NonNullable<Schemas["AppointmentSettingsIn"]["calendar"]>;
 
 const ROOT = "/v1/appointments";
 const one = (id: string) => `${ROOT}/${id}`;

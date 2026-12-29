@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field, StringConstraints
 
-from apps.api.appointments.lists import LeftOut, Part
+from apps.api.appointments.lists import LeftOut
 from apps.api.appointments.models import By, CallKind, Source, State
 from apps.api.appointments.rules import NoCall
 from apps.api.core.schemas import Strict
@@ -72,7 +72,7 @@ class AppointmentDetailOut(AppointmentOut):
     steps: list[StepOut]
 
 
-class CountsOut(Strict):
+class BookingCountsOut(Strict):
     total: int
     arrived: int
     coming: int
@@ -91,7 +91,7 @@ class NextOut(Strict):
 class DayOut(Strict):
     day: date
     today: date
-    counts: CountsOut
+    counts: BookingCountsOut
     next: NextOut | None
     items: list[AppointmentOut]
 
@@ -153,25 +153,34 @@ class ListRowOut(Strict):
     with_whom: str | None
 
 
-class LeftOutOut(Strict):
+class BookingLeftOutOut(Strict):
     row: int
     why: LeftOut
     said: str
 
 
+class ListColumnsOut(Strict):
+    """Which column each part was read from; null where the list has none."""
+
+    name: int | None
+    phone: int | None
+    day: int | None
+    time: int | None
+    with_whom: int | None
+
+
 class ListReadOut(Strict):
     headers: list[str]
-    #: Which column each part was read from; null where the list has none.
-    columns: dict[Part, int | None]
+    columns: ListColumnsOut
     rows: list[ListRowOut]
-    left_out: list[LeftOutOut]
+    left_out: list[BookingLeftOutOut]
 
 
 class ListIn(Strict):
     rows: Annotated[list[ListRowIn], Field(min_length=1, max_length=1000)]
 
 
-class ListAddedOut(Strict):
+class BookingListAddedOut(Strict):
     added: int
     already_there: int
     left_out: int

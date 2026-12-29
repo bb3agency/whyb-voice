@@ -103,7 +103,10 @@ class AreaEntry:
 #: `_find`, and one with no action no `_do`.
 INTROS: Final[dict[Area, tuple[str, str]]] = {
     "calls": ("Look up calls.", "Act on calls."),
-    "callbacks": ("Look up call-backs.", "Book, move or cancel call-backs."),
+    "callbacks": (
+        "Look up call-backs and bookings (appointments, visits).",
+        "Book, move or cancel call-backs and bookings.",
+    ),
     "leads": ("Look up leads and Follow-ups.", "Change leads, do-not-call and Follow-ups."),
     "campaigns": (
         "Look up outbound campaigns.",
@@ -468,6 +471,10 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
         "agents",
         "rewrite what an Inbound line or campaign says; a draft reviewed on its page",
     ),
+    # D-1332: a business's bookings (`appointment_actions.py`).
+    AreaEntry("appointments_list", "callbacks", "who is booked on a day, and if they are coming"),
+    AreaEntry("appointment_add", "callbacks", "add one person's booking"),
+    AreaEntry("appointment_change", "callbacks", "move or cancel a booking, or mark arrived"),
 )
 
 AREA_OF: Final[dict[str, Area]] = {entry.tool: entry.area for entry in ENTRIES}

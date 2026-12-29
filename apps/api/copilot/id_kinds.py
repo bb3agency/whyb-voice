@@ -90,6 +90,7 @@ KINDS: Final[tuple[Kind, ...]] = (
         ("callback",),
         listed_by="`callbacks_list`",
     ),
+    Kind("appointment", "booking", "appointments", listed_by="`appointments_list`"),
     Kind("held_lead", "held lead", "lead_call_holds", listed_by="`integrations_status`"),
     Kind("routine", "routine", "copilot_routines", listed_by="`routines_list`"),
     Kind("lead_source", "lead source", "inbound_webhooks"),
@@ -151,6 +152,8 @@ _IDENTIFY_SQL: Final = (
     "WHERE id = :oid "
     "UNION ALL SELECT 'callback', NULL, false, a.id, l.id FROM scheduled_callbacks o "
     "LEFT JOIN agents a ON a.id = o.agent_id AND a.deleted_at IS NULL "
+    "LEFT JOIN leads l ON l.id = o.lead_id AND l.deleted_at IS NULL WHERE o.id = :oid "
+    "UNION ALL SELECT 'appointment', NULL, false, NULL, l.id FROM appointments o "
     "LEFT JOIN leads l ON l.id = o.lead_id AND l.deleted_at IS NULL WHERE o.id = :oid "
     "UNION ALL SELECT 'held_lead', NULL, false, a.id, l.id FROM lead_call_holds o "
     "LEFT JOIN agents a ON a.id = o.agent_id AND a.deleted_at IS NULL "

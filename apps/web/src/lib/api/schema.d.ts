@@ -6043,6 +6043,216 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One day's bookings, who has arrived and who needs you */
+        get: operations["read_day_v1_appointments_get"];
+        put?: never;
+        /** Add one person's booking */
+        post: operations["add_one_v1_appointments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appointments/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many bookings each of the next days holds */
+        get: operations["read_days_v1_appointments_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appointments/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add the bookings of a list that was read and checked */
+        post: operations["add_list_v1_appointments_list_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appointments/list/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a list of bookings from a file or pasted text. Nothing is saved. */
+        post: operations["read_list_v1_appointments_list_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appointments/next-call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When a booking at this time would be called, before it is saved */
+        get: operations["preview_next_call_v1_appointments_next_call_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appointments/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whom bookings have been with, the most used first */
+        get: operations["read_people_v1_appointments_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appointments/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When bookings place their calls, who calls, and the calendar they are kept in */
+        get: operations["read_settings_v1_appointments_settings_get"];
+        /** Change when bookings place their calls, who calls, or their calendar */
+        put: operations["save_settings_v1_appointments_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appointments/{appointment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One booking and what has happened to it */
+        get: operations["read_one_v1_appointments__appointment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Move a booking, or change who it is for or with */
+        patch: operations["change_one_v1_appointments__appointment_id__patch"];
+        trace?: never;
+    };
+    "/v1/appointments/{appointment_id}/arrived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark somebody as arrived, or take it back */
+        post: operations["mark_arrived_v1_appointments__appointment_id__arrived_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appointments/{appointment_id}/call-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Have the agent call about this booking now
+         * @description Through the same tick as a planned one, so the gate decides it: within the minute.
+         */
+        post: operations["call_now_v1_appointments__appointment_id__call_now_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appointments/{appointment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a booking and every call it would have placed */
+        post: operations["cancel_one_v1_appointments__appointment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/appointments/{appointment_id}/take-wanted-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a booking to the time they asked for */
+        post: operations["take_wanted_time_v1_appointments__appointment_id__take_wanted_time_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/attention": {
         parameters: {
             query?: never;
@@ -20922,6 +21132,16 @@ export interface components {
             /** Minutes */
             minutes: string;
         };
+        /** AgentChoiceOut */
+        AgentChoiceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * AgentCreateIn
          * @description A new agent, in the three facts a business owner actually has at creation time.
@@ -22489,6 +22709,233 @@ export interface components {
             /** Live Version */
             live_version: number;
         };
+        /** AppointmentDetailOut */
+        AppointmentDetailOut: {
+            /** Answered At */
+            answered_at: string | null;
+            /** Arrived At */
+            arrived_at: string | null;
+            /** Calendar */
+            calendar: ("in_step" | "waiting" | "problem") | null;
+            /** Calls Made */
+            calls_made: number;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            last_call: components["schemas"]["LastCallOut"] | null;
+            /** Late */
+            late: boolean;
+            /** Lead Id */
+            lead_id: string | null;
+            /** Name */
+            name: string | null;
+            /** Needs You */
+            needs_you: boolean;
+            next_call: components["schemas"]["NextCallOut"] | null;
+            /** No Call Reason */
+            no_call_reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account") | null;
+            /** Phone E164 */
+            phone_e164: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "call" | "typed" | "list" | "calendar";
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "booked" | "coming" | "wants_time" | "no_answer" | "arrived" | "cancelled";
+            /** Steps */
+            steps: components["schemas"]["StepOut"][];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Wanted At */
+            wanted_at: string | null;
+            /** Wanted Words */
+            wanted_words: string | null;
+            /** With Whom */
+            with_whom: string | null;
+        };
+        /**
+         * AppointmentEditIn
+         * @description Only what is sent changes; an empty name or `with_whom` clears it.
+         */
+        AppointmentEditIn: {
+            /** Duration Minutes */
+            duration_minutes?: number | null;
+            /**
+             * Expected Updated At
+             * Format: date-time
+             */
+            expected_updated_at: string;
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** With Whom */
+            with_whom?: string | null;
+        };
+        /** AppointmentIn */
+        AppointmentIn: {
+            /** Duration Minutes */
+            duration_minutes?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** With Whom */
+            with_whom?: string | null;
+        };
+        /** AppointmentOut */
+        AppointmentOut: {
+            /** Answered At */
+            answered_at: string | null;
+            /** Arrived At */
+            arrived_at: string | null;
+            /** Calendar */
+            calendar: ("in_step" | "waiting" | "problem") | null;
+            /** Calls Made */
+            calls_made: number;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            last_call: components["schemas"]["LastCallOut"] | null;
+            /** Late */
+            late: boolean;
+            /** Lead Id */
+            lead_id: string | null;
+            /** Name */
+            name: string | null;
+            /** Needs You */
+            needs_you: boolean;
+            next_call: components["schemas"]["NextCallOut"] | null;
+            /** No Call Reason */
+            no_call_reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account") | null;
+            /** Phone E164 */
+            phone_e164: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "call" | "typed" | "list" | "calendar";
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "booked" | "coming" | "wants_time" | "no_answer" | "arrived" | "cancelled";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Wanted At */
+            wanted_at: string | null;
+            /** Wanted Words */
+            wanted_words: string | null;
+            /** With Whom */
+            with_whom: string | null;
+        };
+        /**
+         * AppointmentSettingsIn
+         * @description Only what is sent changes; null follows WHYB Voice's own value again.
+         */
+        AppointmentSettingsIn: {
+            /** Agent Id */
+            agent_id?: string | null;
+            calendar?: components["schemas"]["CalendarIn"] | null;
+            /** Duration Minutes */
+            duration_minutes?: number | null;
+            /** Evening At */
+            evening_at?: string | null;
+            /** Late Minutes */
+            late_minutes?: number | null;
+            /** Late On */
+            late_on?: boolean | null;
+            /** Reminder Minutes */
+            reminder_minutes?: number | null;
+            /** Reminder On */
+            reminder_on?: boolean | null;
+            /** Retry Minutes */
+            retry_minutes?: number | null;
+            /** Shown */
+            shown?: boolean | null;
+            /** Take New Events */
+            take_new_events?: boolean | null;
+            /** Tries */
+            tries?: number | null;
+        };
+        /** AppointmentSettingsOut */
+        AppointmentSettingsOut: {
+            /** Agent Id */
+            agent_id: string | null;
+            /** Agent Name */
+            agent_name: string | null;
+            /** Agents */
+            agents: components["schemas"]["AgentChoiceOut"][];
+            calendar: components["schemas"]["CalendarStateOut"];
+            /** Calendars */
+            calendars: components["schemas"]["CalendarChoiceOut"][];
+            choices: components["schemas"]["ChoicesOut"];
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Evening At
+             * Format: time
+             */
+            evening_at: string;
+            /** Late Minutes */
+            late_minutes: number;
+            /** Late On */
+            late_on: boolean;
+            /** Own */
+            own: string[];
+            /** Reminder Minutes */
+            reminder_minutes: number;
+            /** Reminder On */
+            reminder_on: boolean;
+            /** Retry Minutes */
+            retry_minutes: number;
+            says: components["schemas"]["SaysOut"];
+            /** Shown */
+            shown: boolean;
+            /** Tries */
+            tries: number;
+        };
         /** ApproveIn */
         ApproveIn: {
             /** Answer */
@@ -22516,6 +22963,11 @@ export interface components {
             /** Area */
             area: string;
             figures: components["schemas"]["QualityFigures"];
+        };
+        /** ArrivedIn */
+        ArrivedIn: {
+            /** Arrived */
+            arrived: boolean;
         };
         /**
          * AssignIn
@@ -22990,6 +23442,17 @@ export interface components {
              */
             language: "te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN";
         };
+        /** Body_read_list_v1_appointments_list_read_post */
+        Body_read_list_v1_appointments_list_read_post: {
+            /** Columns */
+            columns?: string | null;
+            /** Day */
+            day?: string | null;
+            /** File */
+            file?: string | null;
+            /** Pasted */
+            pasted?: string | null;
+        };
         /** Body_record_hosted_clone_consent_v1_ops_voices_hosted_clone_consent_post */
         Body_record_hosted_clone_consent_v1_ops_voices_hosted_clone_consent_post: {
             /**
@@ -23064,6 +23527,42 @@ export interface components {
         Body_upload_source_v1_inbound_lines__line_id__sources_upload_post: {
             /** File */
             file: string;
+        };
+        /** BookingCountsOut */
+        BookingCountsOut: {
+            /** Arrived */
+            arrived: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Coming */
+            coming: number;
+            /** Needs You */
+            needs_you: number;
+            /** Not Asked */
+            not_asked: number;
+            /** Total */
+            total: number;
+        };
+        /** BookingLeftOutOut */
+        BookingLeftOutOut: {
+            /** Row */
+            row: number;
+            /** Said */
+            said: string;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "no_phone" | "no_time" | "no_day" | "past" | "twice";
+        };
+        /** BookingListAddedOut */
+        BookingListAddedOut: {
+            /** Added */
+            added: number;
+            /** Already There */
+            already_there: number;
+            /** Left Out */
+            left_out: number;
         };
         /** BootstrapConfirmIn */
         BootstrapConfirmIn: {
@@ -23454,6 +23953,46 @@ export interface components {
             provider?: string | null;
             /** Purpose */
             purpose?: string | null;
+        };
+        /** CalendarChoiceOut */
+        CalendarChoiceOut: {
+            /** Calendar Id */
+            calendar_id: string;
+            /**
+             * Credential Id
+             * Format: uuid
+             */
+            credential_id: string;
+            /** Label */
+            label: string;
+        };
+        /** CalendarIn */
+        CalendarIn: {
+            /** Calendar Id */
+            calendar_id: string;
+            /**
+             * Credential Id
+             * Format: uuid
+             */
+            credential_id: string;
+        };
+        /**
+         * CalendarStateOut
+         * @description The calendar bookings are kept in. `state` is null while none is connected.
+         */
+        CalendarStateOut: {
+            /** Calendar Id */
+            calendar_id: string | null;
+            /** Credential Id */
+            credential_id: string | null;
+            /** Last Checked At */
+            last_checked_at: string | null;
+            /** Problem */
+            problem: string | null;
+            /** State */
+            state: ("in_step" | "checking" | "problem") | null;
+            /** Take New Events */
+            take_new_events: boolean;
         };
         /**
          * CallBackOut
@@ -26621,6 +27160,21 @@ export interface components {
              * @constant
              */
             verified: true;
+        };
+        /** ChoicesOut */
+        ChoicesOut: {
+            /** Duration Minutes */
+            duration_minutes: number[];
+            /** Evening At */
+            evening_at: string[];
+            /** Late Minutes */
+            late_minutes: number[];
+            /** Reminder Minutes */
+            reminder_minutes: number[];
+            /** Retry Minutes */
+            retry_minutes: number[];
+            /** Tries */
+            tries: number[];
         };
         /** ChunkOut */
         ChunkOut: {
@@ -30086,6 +30640,18 @@ export interface components {
             /** Weekday */
             weekday?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[] | null;
         };
+        /** DayCountOut */
+        DayCountOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Needs You */
+            needs_you: number;
+            /** Total */
+            total: number;
+        };
         /**
          * DayHours
          * @description One day of the week. `closed` is explicit: "closed on Sunday" and "Sunday not
@@ -30112,6 +30678,23 @@ export interface components {
             opens_again?: string | null;
             /** Shut From */
             shut_from?: string | null;
+        };
+        /** DayOut */
+        DayOut: {
+            counts: components["schemas"]["BookingCountsOut"];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Items */
+            items: components["schemas"]["AppointmentOut"][];
+            next: components["schemas"]["NextOut"] | null;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** DayReplyTimes */
         DayReplyTimes: {
@@ -30172,6 +30755,11 @@ export interface components {
             thinking_first_byte_typical_ms?: number | null;
             /** Turns */
             turns: number;
+        };
+        /** DaysOut */
+        DaysOut: {
+            /** Days */
+            days: components["schemas"]["DayCountOut"][];
         };
         /**
          * DeadLetterJobOut
@@ -35898,6 +36486,21 @@ export interface components {
             /** Unpublished Changes */
             unpublished_changes: number;
         };
+        /** LastCallOut */
+        LastCallOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reminder" | "late";
+            /** Reached */
+            reached: boolean;
+        };
         /** LastHourOut */
         LastHourOut: {
             /** Calls */
@@ -37371,6 +37974,27 @@ export interface components {
              */
             role: "phone" | "name" | "detail" | "skip";
         };
+        /**
+         * ListColumnsOut
+         * @description Which column each part was read from; null where the list has none.
+         */
+        ListColumnsOut: {
+            /** Day */
+            day: number | null;
+            /** Name */
+            name: number | null;
+            /** Phone */
+            phone: number | null;
+            /** Time */
+            time: number | null;
+            /** With Whom */
+            with_whom: number | null;
+        };
+        /** ListIn */
+        ListIn: {
+            /** Rows */
+            rows: components["schemas"]["ListRowIn"][];
+        };
         /** ListOut */
         ListOut: {
             /** Added */
@@ -37460,10 +38084,50 @@ export interface components {
             /** Written */
             written: string;
         };
+        /** ListReadOut */
+        ListReadOut: {
+            columns: components["schemas"]["ListColumnsOut"];
+            /** Headers */
+            headers: string[];
+            /** Left Out */
+            left_out: components["schemas"]["BookingLeftOutOut"][];
+            /** Rows */
+            rows: components["schemas"]["ListRowOut"][];
+        };
         /** ListRemovedOut */
         ListRemovedOut: {
             /** People */
             people: number;
+        };
+        /** ListRowIn */
+        ListRowIn: {
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** With Whom */
+            with_whom?: string | null;
+        };
+        /** ListRowOut */
+        ListRowOut: {
+            /** Name */
+            name: string | null;
+            /** Phone */
+            phone: string;
+            /** Row */
+            row: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** With Whom */
+            with_whom: string | null;
         };
         /** ListSizeOut */
         ListSizeOut: {
@@ -38639,6 +39303,47 @@ export interface components {
             component: "calls" | "dashboard" | "numbers" | "assistant";
             /** Title */
             title: string;
+        };
+        /** NextCallOut */
+        NextCallOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reminder" | "late";
+        };
+        /** NextCallPreviewOut */
+        NextCallPreviewOut: {
+            /** Agent Name */
+            agent_name: string | null;
+            /** At */
+            at: string | null;
+            /** Kind */
+            kind: ("reminder" | "late") | null;
+            /** Reason */
+            reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account") | null;
+        };
+        /** NextOut */
+        NextOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Phone E164 */
+            phone_e164: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /** NoteOut */
         NoteOut: {
@@ -40284,6 +40989,11 @@ export interface components {
             moved: number;
             /** Stayed */
             stayed: number;
+        };
+        /** PeopleOut */
+        PeopleOut: {
+            /** With Whom */
+            with_whom: string[];
         };
         /** PeopleRemovedOut */
         PeopleRemovedOut: {
@@ -44970,6 +45680,16 @@ export interface components {
             name?: string | null;
         };
         /**
+         * SaysOut
+         * @description What the agent says on each call, in its own language; null while no line is approved.
+         */
+        SaysOut: {
+            /** Late */
+            late: string | null;
+            /** Reminder */
+            reminder: string | null;
+        };
+        /**
          * ScenarioClassCount
          * @description One of the six scenario classes, counted, in the CLIENT's vocabulary.
          */
@@ -46996,6 +47716,29 @@ export interface components {
             /** Turns */
             turns?: string[];
         };
+        /** StepOut */
+        StepOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "person" | "agent" | "caller" | "calendar" | "system";
+            /** By Name */
+            by_name: string | null;
+            /** Call Id */
+            call_id: string | null;
+            /** From At */
+            from_at: string | null;
+            /** Kind */
+            kind: string;
+            /** To At */
+            to_at: string | null;
+        };
         /**
          * StepOutcome
          * @description What step `step` of the call must reach, however the call goes (founder, 23 Nov 2026):
@@ -47059,6 +47802,24 @@ export interface components {
             synthesis_priced: boolean;
             /** Voices Listed */
             voices_listed: boolean;
+        };
+        /**
+         * SubjectExportBookingOut
+         * @description A booking under this number (`appointments`), which §12 stops and forgets.
+         */
+        SubjectExportBookingOut: {
+            /** Made At */
+            made_at: string | null;
+            /** Name */
+            name: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** State */
+            state: string;
+            /** Wanted Words */
+            wanted_words: string | null;
+            /** With Whom */
+            with_whom: string | null;
         };
         /**
          * SubjectExportCallOut
@@ -47177,6 +47938,8 @@ export interface components {
          *     visible in the answer rather than silently dropped from it.
          */
         SubjectExportCountsOut: {
+            /** Bookings */
+            bookings: number;
             /** Callbacks */
             callbacks: number;
             /** Calls */
@@ -47371,6 +48134,8 @@ export interface components {
          *     (BACKEND-PATTERNS §1).
          */
         SubjectExportOut: {
+            /** Bookings */
+            bookings: components["schemas"]["SubjectExportBookingOut"][];
             /** Callbacks */
             callbacks: components["schemas"]["SubjectExportCallbackOut"][];
             /** Calls */
@@ -51899,7 +52664,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare" | "plivo_heard";
+            key: "razorpay" | "resend" | "google_calendar" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare" | "plivo_heard";
             /** Last Received At */
             last_received_at: string | null;
             /** Last Refused At */
@@ -64378,6 +65143,485 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiKeyOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_day_v1_appointments_get: {
+        parameters: {
+            query?: {
+                /** @description A day in India; today when left out. */
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_one_v1_appointments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_days_v1_appointments_days_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaysOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_list_v1_appointments_list_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingListAddedOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_list_v1_appointments_list_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_read_list_v1_appointments_list_read_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReadOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    preview_next_call_v1_appointments_next_call_get: {
+        parameters: {
+            query: {
+                starts_at: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextCallPreviewOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_people_v1_appointments_people_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeopleOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_settings_v1_appointments_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentSettingsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    save_settings_v1_appointments_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentSettingsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_one_v1_appointments__appointment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentDetailOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    change_one_v1_appointments__appointment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentEditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    mark_arrived_v1_appointments__appointment_id__arrived_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArrivedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    call_now_v1_appointments__appointment_id__call_now_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    cancel_one_v1_appointments__appointment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    take_wanted_time_v1_appointments__appointment_id__take_wanted_time_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -87900,7 +89144,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "razorpay" | "resend" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare" | "plivo_heard";
+                key: "razorpay" | "resend" | "google_calendar" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare" | "plivo_heard";
             };
             cookie?: never;
         };

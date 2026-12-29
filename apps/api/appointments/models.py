@@ -21,7 +21,7 @@ By = Literal["person", "agent", "caller", "calendar", "system"]
 
 STATES: Final[tuple[str, ...]] = get_args(State)
 SOURCES: Final[tuple[str, ...]] = get_args(Source)
-CALL_KINDS: Final[tuple[str, ...]] = get_args(CallKind)
+CALL_KINDS: Final[tuple[CallKind, ...]] = get_args(CallKind)
 BY_KINDS: Final[tuple[str, ...]] = get_args(By)
 
 

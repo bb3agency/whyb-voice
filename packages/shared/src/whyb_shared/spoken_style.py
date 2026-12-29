@@ -83,6 +83,9 @@ OPENING_KEYS: Final = (
     "why_cut_short",
     "why_follow_up",
     "why_new_lead",
+    # The two calls of a booking (`booking_line_in`), said once the agent knows it is the person.
+    "booking_reminder",
+    "booking_late",
 )
 INTRODUCED_SUFFIX: Final = "_introduced"
 REASON_KEY: Final = "outbound_reason"
@@ -1124,13 +1127,15 @@ def why_line_in(tag: str | None, why: CallWhy | None) -> str:
     return (style.openings or {}).get(f"{WHY_PREFIX}{why}", "").strip() if style is not None else ""
 
 
-def booking_line_in(tag: str | None, kind: str, *, booking: str, when: str) -> str:
+def booking_line_in(tag: str | None, kind: str, *, booking: str, business: str, when: str) -> str:
     """What an agent says of somebody's booking on a `reminder` or a `late` call, once it knows it
-    is them: `{booking}` is the business's own word and `{when}` its day and time. "" while no
-    line is approved in this language."""
+    is them: `{booking}` is the business's own word, `{when}` its day and time. "" while no line is
+    approved in this language."""
     style = style_for(tag)
     line = (style.openings or {}).get(f"booking_{kind}", "").strip() if style is not None else ""
-    return line.replace("{booking}", booking).replace("{when}", when)
+    for slot, words in (("{booking}", booking), ("{business}", business), ("{when}", when)):
+        line = line.replace(slot, words)
+    return line
 
 
 def _exchanges_for(style: LanguageStyle, business_type: str | None, count: int) -> list[str]:

@@ -129,6 +129,7 @@ from apps.api.copilot.actions import (
 from apps.api.copilot.agent_actions import AGENT_ACTIONS
 from apps.api.copilot.agent_setup_actions import AGENT_SETUP_ACTIONS
 from apps.api.copilot.agent_tool_actions import AGENT_TOOL_ACTIONS
+from apps.api.copilot.appointment_actions import APPOINTMENT_ACTIONS
 from apps.api.copilot.assist_actions import ASSIST_ACTIONS
 from apps.api.copilot.call_actions import CALL_ACTIONS
 from apps.api.copilot.campaign_actions import (
@@ -1013,6 +1014,8 @@ WRITE_TOOLS: Final[tuple[ActionTool, ...]] = (
     *SCRIPT_DRAFT_ACTIONS,
     # D-1040: a campaign's or line's own after-call alerts.
     *JOB_ALERT_ACTIONS,
+    # D-1332: a business's bookings (`appointment_actions.py`).
+    *APPOINTMENT_ACTIONS,
 )
 
 _BY_NAME: Final[dict[str, WriteTool]] = {tool.name: tool for tool in WRITE_TOOLS}

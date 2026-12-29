@@ -89,14 +89,14 @@ Reads `leads:read`; writes `leads:dispatch`; settings `org:manage`. View-as may 
 | `PATCH /v1/appointments/{id}` | `{expected_updated_at, name?, phone?, starts_at?, duration_minutes?, with_whom?}` |
 | `POST /v1/appointments/{id}/arrived` | `{arrived: bool}` |
 | `POST /v1/appointments/{id}/cancel` · `/take-wanted-time` · `/call-now` | → `Appointment` |
-| `POST /v1/appointments/list/read` | a file or pasted text → `{rows: [{row, name, phone, starts_at}], left_out: [{row, why}], columns: {name, phone, day, time, with_whom}, headers: []}`; sent again with `columns` when the owner corrects one |
+| `POST /v1/appointments/list/read` | a file or pasted text → `{rows: [{row, name, phone, starts_at, with_whom}], left_out: [{row, why, said}], columns: {name, phone, day, time, with_whom}, headers: []}`, each column by its place in `headers`; sent again with `columns` when the owner corrects one |
 | `POST /v1/appointments/list` | `{rows: [{name?, phone, starts_at, with_whom?}]}` → `{added, already_there, left_out}` |
 | `GET` · `PUT /v1/appointments/settings` | the values in force, which of them are the client's own, the choices each may take, the agents that can call, the calendars to choose from, `says: {reminder, late}` and `calendar: {state, problem}` |
 | `GET /v1/appointments/people` | `{with_whom: []}`: names already used, for the box |
 
 `Appointment`: `{id, starts_at, ends_at, name, phone_e164, lead_id, with_whom, state, needs_you,
 late, wanted_at, wanted_words, next_call: {kind, at} | null, no_call_reason, last_call: {kind, at,
-reached} | null, calls_made, source, booked_by, calendar: "in_step" | "waiting" | "problem" | null,
+reached} | null, calls_made, answered_at, arrived_at, source, calendar: "in_step" | "waiting" | "problem" | null,
 updated_at}`.
 
 ## 6. Google Calendar, both ways

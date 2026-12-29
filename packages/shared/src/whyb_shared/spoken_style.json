@@ -2930,7 +2930,9 @@
         "why_missed": "You called us and we could not take your call.",
         "why_cut_short": "Our last call broke off before we finished.",
         "why_follow_up": "This is about our last call with you.",
-        "why_new_lead": "You sent us an enquiry."
+        "why_new_lead": "You sent us an enquiry.",
+        "booking_reminder": "Your {booking} at {business} is {when}. Are you coming?",
+        "booking_late": "We expected you {when}. Are you on your way?"
       },
       "speech_swaps": [
         "Kindly"

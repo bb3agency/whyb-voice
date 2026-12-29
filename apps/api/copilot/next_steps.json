@@ -18,6 +18,7 @@
   "search_calls": [{ "ask": "Which of these callers need a call back?" }, { "ask": "Summarise what they said" }, { "open": "Calls" }],
   "call_detail": [{ "ask": "Should I call them back?" }, { "ask": "Book a call-back with them", "needs": "calls:place" }, { "ask": "What else have they called about?" }],
   "lead_detail": [{ "ask": "What should I do next with them?" }, { "ask": "Have an agent call them", "needs": "calls:place" }, { "ask": "Change their stage", "needs": "leads:write" }],
+  "appointments_list": [{ "ask": "Who has not said yes yet?" }, { "ask": "Move one of these", "needs": "leads:dispatch" }, { "open": "Bookings" }],
   "callbacks_list": [{ "ask": "Which of these are late?" }, { "ask": "Move one of these", "needs": "calls:place" }, { "open": "Call-backs" }],
   "needs_attention": [{ "ask": "Which one is most urgent, and why?" }, { "ask": "Call the first one back", "needs": "calls:place" }, { "open": "Needs attention" }],
   "numbers_list": [{ "ask": "Which agent answers each number?" }, { "ask": "How do I keep my old number?", "needs": "org:manage" }, { "open": "Phone numbers" }],

@@ -16,12 +16,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.spoken_style import booking_line_in
 
-from apps.api.actions.execution import agent_language, spoken_time
-from apps.api.appointments import calendar_sync, lists, rules, service
+from apps.api.actions.execution import agent_language
+from apps.api.appointments import calendar_sync, calls, lists, rules, service
 from apps.api.appointments import schemas as s
 from apps.api.appointments import settings as own
+from apps.api.appointments.models import CALL_KINDS
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -143,10 +143,10 @@ async def _one(session: AsyncSession, row: service.Row) -> s.AppointmentOut:
     return (await _shaped(session, [row], now=datetime.now(UTC)))[0]
 
 
-def _counts(rows: Sequence[service.Row]) -> s.CountsOut:
+def _counts(rows: Sequence[service.Row]) -> s.BookingCountsOut:
     """Each counted once, in the order the page reads them."""
     standing = [row for row in rows if row.state != "cancelled"]
-    return s.CountsOut(
+    return s.BookingCountsOut(
         total=len(standing),
         arrived=sum(row.state == "arrived" for row in standing),
         coming=sum(row.state == "coming" for row in standing),
@@ -248,6 +248,7 @@ async def preview_next_call(
             title="Choose the time again",
             detail="The time came without its time zone.",
         )
+    _refuse_far(starts_at, datetime.now(UTC))
     resolved = await own.resolve(session, tenant_id=_tenant(principal))
     planned = rules.plan(
         state="booked",
@@ -306,9 +307,20 @@ async def _settings(session: AsyncSession, tenant_id: UUID) -> s.AppointmentSett
         return sorted({*offered[key], value})
 
     language = await agent_language(session, resolved.agent_id) if resolved.agent_id else None
-    booking = (await words_for(session, tenant_id)).booking
-    # A time of the kind the lines are said with, for the words on the screen only.
-    sample = spoken_time(datetime.now(UTC) + timedelta(hours=2), language)
+    # Said with a time of the coming hours, for the words on the screen only.
+    now = datetime.now(UTC)
+    says = {
+        kind: await calls.line_for(
+            session,
+            kind,
+            (now + timedelta(hours=2)).replace(minute=30),
+            tenant_id=tenant_id,
+            language=language,
+            now=now,
+        )
+        or None
+        for kind in CALL_KINDS
+    }
     return s.AppointmentSettingsOut(
         shown=resolved.shown,
         reminder_on=figures.reminder_on,
@@ -333,10 +345,7 @@ async def _settings(session: AsyncSession, tenant_id: UUID) -> s.AppointmentSett
         agents=[s.AgentChoiceOut(id=row[0], name=row[1]) for row in agents],
         calendars=await _calendars(session, tenant_id),
         calendar=await _calendar_state(session, resolved),
-        says=s.SaysOut(
-            reminder=booking_line_in(language, "reminder", booking=booking, when=sample) or None,
-            late=booking_line_in(language, "late", booking=booking, when=sample) or None,
-        ),
+        says=s.SaysOut(**says),
     )
 
 
@@ -509,7 +518,7 @@ async def read_list(
     )
     return s.ListReadOut(
         headers=list(found.headers),
-        columns=dict(found.columns),
+        columns=s.ListColumnsOut(**found.columns),
         rows=[
             s.ListRowOut(
                 row=one.row,
@@ -520,7 +529,9 @@ async def read_list(
             )
             for one in found.bookings
         ],
-        left_out=[s.LeftOutOut(row=one.row, why=one.why, said=one.said) for one in found.left_out],
+        left_out=[
+            s.BookingLeftOutOut(row=one.row, why=one.why, said=one.said) for one in found.left_out
+        ],
     )
 
 
@@ -581,18 +592,18 @@ def _unreadable() -> ProblemError:
 
 @router.post(
     "/list",
-    response_model=s.ListAddedOut,
+    response_model=s.BookingListAddedOut,
     openapi_extra=permission_meta("leads:dispatch"),
     summary="Add the bookings of a list that was read and checked",
 )
 async def add_list(
     body: s.ListIn, session: Session, request: Request, principal: Writer
-) -> s.ListAddedOut:
+) -> s.BookingListAddedOut:
     tenant_id, now = _tenant(principal), datetime.now(UTC)
     resolved = await own.resolve(session, tenant_id=tenant_id)
     added = there = left = 0
     for one in body.rows:
-        if one.starts_at <= now:
+        if one.starts_at <= now or _too_far(one.starts_at, now):
             left += 1
             continue
         try:
@@ -617,7 +628,7 @@ async def add_list(
         )
         added, there = added + new, there + (not new)
     await _audit(session, request, principal, "list_added", summary={"added": added})
-    return s.ListAddedOut(added=added, already_there=there, left_out=left)
+    return s.BookingListAddedOut(added=added, already_there=there, left_out=left)
 
 
 # --- one booking ----------------------------------------------------------------------------
@@ -657,7 +668,23 @@ async def add_one(
     return await _one(session, row)
 
 
+def _too_far(starts_at: datetime, now: datetime) -> bool:
+    return starts_at > now + _REACH
+
+
+def _refuse_far(starts_at: datetime, now: datetime) -> None:
+    if _too_far(starts_at, now):
+        raise ProblemError(
+            kind="validation",
+            code="appointment_day_too_far",
+            title="That day is too far away",
+            detail="Choose a day within a year of today.",
+            fields=[{"field": "starts_at", "rule": "near", "message": "too far ahead"}],
+        )
+
+
 def _refuse_past(starts_at: datetime, now: datetime) -> None:
+    _refuse_far(starts_at, now)
     if starts_at <= now:
         raise ProblemError(
             kind="validation",

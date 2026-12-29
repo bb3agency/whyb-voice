@@ -1,0 +1,48 @@
+{
+  "id": "bookings",
+  "title": "See who is coming, and have them reminded",
+  "kind": "how",
+  "questions": [
+    "How do I remind people of their appointment?",
+    "Can the agent call people before their appointment?",
+    "How do I add today's appointments?",
+    "What happens when someone does not come?",
+    "How do I move or cancel an appointment?"
+  ],
+  "also": [
+    "appointment reminder call",
+    "site visit reminder",
+    "table booking",
+    "patients who are late",
+    "upload today's list"
+  ],
+  "answer": "The bookings page shows who is coming each day. Your agent calls each person before their time and asks if they are coming. The page is in your menu under your own word for it, like Appointments or Site visits.",
+  "steps": [
+    "Press [[Add]] to add one person, or [[Add a list]] to give a whole day at once.",
+    "Set how long before the time to call under [[Reminder call]].",
+    "Press the tick beside a person when they arrive.",
+    "Tap a person to see what they said, change the time, call them now or cancel."
+  ],
+  "notes": [
+    "The ones who asked for another time or did not answer are under [[Need you]].",
+    "[[Late call]] rings a person who has not come. It works only on a day when somebody is marked as arrived. Calling hours and do-not-call are checked before every call.",
+    "With Google Calendar connected, bookings stay the same in both. An event you type there with a phone number is added here.",
+    "No page in your menu? Turn it on in [[Settings]]."
+  ],
+  "screen": "/c/{slug}/appointments",
+  "permission": "leads:dispatch",
+  "related": [
+    "call-backs",
+    "follow-ups",
+    "connect-an-app"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/appointments/AppointmentsScreen.tsx",
+    "apps/web/src/app/c/[slug]/appointments/CallSettings.tsx",
+    "apps/web/src/app/c/[slug]/appointments/DayList.tsx",
+    "apps/web/src/app/c/[slug]/appointments/PersonDrawer.tsx",
+    "apps/web/src/app/c/[slug]/settings/BookingsPage.tsx",
+    "apps/web/src/lib/clientNav.ts",
+    "apps/api/appointments/service.py"
+  ]
+}
