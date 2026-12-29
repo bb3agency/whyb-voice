@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { Metric } from "@/components/console/metric";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { ProblemNotice, Skeleton, StatusBadge, formatCount, formatDuration, formatINR, shareText } from "@/components/ui";
+import { ProblemNotice, Skeleton, StatusBadge, formatCount, formatCountOf, formatDuration, formatINR, shareText } from "@/components/ui";
 import type { CampaignResults as Results, ContactOutcome } from "@/lib/api/campaigns";
 import { useOwnWords } from "@/lib/api/ownWords";
 import { capitalised, leadWords } from "@/lib/ownWords";
@@ -81,7 +81,7 @@ function figureNotes(r: Results, reached: string): { label: string; note: string
     { label: "Interested", note: r.hot_leads ? `${formatCount(r.hot_leads)} ${reached}` : `None ${reached} yet` },
     { label: "Call-backs", note: "People who asked to be called at another time" },
     { label: "Opted out", note: r.opt_outs ? "Added to do-not-call, never called again by any campaign" : "Nobody asked to stop" },
-    { label: "Average", note: `${formatCount(Math.round(r.talk_seconds / 60))} minutes talked in all` },
+    { label: "Average", note: `${formatCountOf(Math.round(r.talk_seconds / 60), "minute")} talked in all` },
     { label: "Spent", note: r.credits_spent_inr === null ? "Hidden for your role" : `${formatINR(r.credits_spent_inr)}, call-backs included` },
   ];
 }
