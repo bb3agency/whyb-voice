@@ -280,9 +280,11 @@ async def submit_templates(actor: Principal, *, ip: str | None) -> OwnWhatsApp:
                     ip=ip,
                     summary={"templates": sent},
                 )
+    # Asked before the refusal is raised, so the page shows what did go.
+    held = await own_whatsapp(fresh=True)
     if refused:
         raise _templates_refused(refused, others=bool(sent))
-    return await own_whatsapp(fresh=True)
+    return held
 
 
 async def _submit(key: TemplateKey, *, account: str, token: str) -> None:
