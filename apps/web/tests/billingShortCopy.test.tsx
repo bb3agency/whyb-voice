@@ -118,6 +118,7 @@ const USAGE = {
   clear_label: "Clear",
   studio_minutes: "112.50",
   studio_charges_inr: "810.00",
+  played_charges_inr: "0.00",
   studio_label: "Studio",
   included_minutes: 0,
   minutes_used: "412.50",

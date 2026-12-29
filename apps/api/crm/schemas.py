@@ -2070,6 +2070,8 @@ class UsagePanelOut(Strict):
     studio_minutes: str
     studio_charges_inr: str
     studio_label: str
+    #: What calls that played a message cost: charged by the step, so in neither voice above.
+    played_charges_inr: str
 
 
 __all__ = [

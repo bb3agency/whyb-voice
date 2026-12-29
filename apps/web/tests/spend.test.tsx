@@ -329,6 +329,7 @@ const HUB_USAGE = {
   clear_label: "Clear",
   studio_minutes: "0.0000",
   studio_charges_inr: "0.00",
+  played_charges_inr: "0.00",
   studio_label: "Studio",
 };
 
@@ -675,6 +676,7 @@ describe("the client's spend screen", () => {
           clear_label: "Clear",
           studio_minutes: "20.00",
           studio_charges_inr: "300.00",
+          played_charges_inr: "0.00",
           studio_label: "Studio",
         },
       }),
@@ -696,6 +698,18 @@ describe("the client's spend screen", () => {
     }
     // And the retired pair is gone from the screen entirely.
     expect(container.textContent).not.toContain("reduced rate");
+  });
+
+  it("names what calls that played a message cost, and says nothing of them where there were none", async () => {
+    const month = { ...HUB_USAGE, month_charges_inr: "1.50", played_charges_inr: "1.50" };
+    const routes = { "/v1/me": ME, [CLIENT_ROUTE]: CLIENT_SPEND };
+    const { unmount } = await renderBillingHub(clientRoutes({ ...routes, "/v1/usage": month }), "Overview");
+    const line = await screen.findByText("Calls that played a message");
+    expect(line.parentElement!.textContent).toContain("₹1.5");
+    unmount();
+    await renderBillingHub(clientRoutes({ ...routes, "/v1/usage": HUB_USAGE }), "Overview");
+    await screen.findByText("Total so far");
+    expect(screen.queryByText("Calls that played a message")).toBeNull();
   });
 
   it("quotes 'minutes left this month' only where it means a cap, never a prepaid wallet", async () => {

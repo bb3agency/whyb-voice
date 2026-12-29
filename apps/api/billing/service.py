@@ -1128,6 +1128,9 @@ RESTATEMENT_REF_PREFIX: Final = "restated"
 # received this month" by the difference and overstate corrections by the same figure.
 RESTATEMENT_META_KIND: Final = "topup_restatement"
 
+#: `meta.kind` of the debit and the cost row of a call that played a message (D-1335).
+PLAYED_CALL_META_KIND: Final = "played_message"
+
 
 def restatement_ref(*, payment_ref: str, credited_total_inr: Decimal) -> str:
     """The restating entry's own reference — THE idempotency key, enforced by
@@ -2685,7 +2688,11 @@ _ROW_VOICE_SQL: Final = "COALESCE(meta->>'voice_tier', '')"
 #: correction row (`billing/cost_unit.py`) is also `other` and always sits beside a metered
 #: row of its own call, so leaving the type out drops nothing else. A dashboard-assist row
 #: carries no `call_id`, which `COUNT(DISTINCT)` ignores.
-_CALLS_COUNTED_SQL: Final = "unit_type <> 'other'"
+#: A call that played a message has no other row, and is counted once somebody picked up.
+_CALLS_COUNTED_SQL: Final = (
+    "(unit_type <> 'other' "
+    f"OR (meta->>'kind' = '{PLAYED_CALL_META_KIND}' AND (meta->>'steps')::int > 0))"
+)
 
 
 async def rung_seconds(
@@ -3788,6 +3795,8 @@ async def usage_with_charges(
         "clear_label": VOICE_TIER_LABELS[VALUE_VOICE_TIER],
         "studio_minutes": to_paise(voices[PREMIUM_VOICE_TIER].minutes),
         "studio_charges_inr": voice_charges[PREMIUM_VOICE_TIER],
+        # Calls that played a message (D-1335) have no minutes, so no voice above holds them.
+        "played_charges_inr": lot_charges.extra_in_paise()[0],
         "studio_label": VOICE_TIER_LABELS[PREMIUM_VOICE_TIER],
     }
     whole_month = (
@@ -3899,10 +3908,6 @@ _DEBITS_SINCE_MONTH: Final = (
 #: How long after a month's end its calls are looked for in the ledger row by row. Nearly every
 #: debit is written minutes after its call; a later one is found by the call's own key.
 _SETTLING: Final = timedelta(days=3)
-
-#: `meta.kind` of the debit and the cost row of a call that played a message (D-1335).
-PLAYED_CALL_META_KIND: Final = "played_message"
-
 
 #: Every wallet split of the month's calls, summed by what a reader tells them apart by. One
 #: statement for the voices, the extra and the statement's lines, so the three are one reading.
@@ -4032,6 +4037,13 @@ class LotCharges:
         )
         return dict(zip(tiers, voices, strict=True)), extra
 
+    def extra_in_paise(self) -> tuple[Decimal, Decimal]:
+        """`in_paise`'s rest, as (calls that played a message, the model upgrade)."""
+        played, upgrade = allocate_paise(
+            [self.played_inr, self.extra_inr - self.played_inr], self.in_paise()[1]
+        )
+        return played, upgrade
+
 
 async def voice_tier_usage(
     session: AsyncSession, *, tenant_id: UUID, month: str, since: datetime | None = None
@@ -4147,7 +4159,7 @@ async def prepaid_call_statement_lines(
     """
     if charges is None:
         charges = await voice_tier_usage(session, tenant_id=tenant_id, month=month)
-    by_voice, extra = charges.in_paise()
+    by_voice, _extra = charges.in_paise()
     merged: dict[tuple[VoiceTier, Decimal], tuple[Decimal, Decimal]] = {}
     for split in charges.splits:
         tier = stored_voice_tier(str(split.tier)) if split.kind == "call" else None
@@ -4175,9 +4187,7 @@ async def prepaid_call_statement_lines(
                     "amount_inr": amount,
                 }
             )
-    played, upgrade = allocate_paise(
-        [charges.played_inr, charges.extra_inr - charges.played_inr], extra
-    )
+    played, upgrade = charges.extra_in_paise()
     for description, amount in (
         ("Calls that played a message", played),
         ("AI model upgrade on calls", upgrade),

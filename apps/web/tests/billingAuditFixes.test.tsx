@@ -28,6 +28,7 @@ function usage(over: Partial<UsagePanel>): UsagePanel {
     clear_label: "Clear",
     studio_minutes: "0.00",
     studio_charges_inr: "0.00",
+    played_charges_inr: "0.00",
     studio_label: "Studio",
     included_minutes: 0,
     credit_balance_inr: "500.00",
