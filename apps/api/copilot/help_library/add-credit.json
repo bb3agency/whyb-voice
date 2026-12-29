@@ -21,13 +21,13 @@
   "answer": "Press [[Add credit]] on Billing, choose an amount and pay. Your balance goes up when the payment is confirmed.",
   "steps": [
     "Open [[Billing]] and press [[Add credit]].",
-    "Pick a pack, or press [[Other amount]] and type your own.",
-    "Press [[Continue]]. A payment window opens.",
+    "Tap an amount, or press [[Edit]] and type your own.",
+    "Press [[Pay]] with that amount on it. A payment window opens.",
     "Pay there, then come back and wait for [[Credit added]]."
   ],
   "notes": [
     "One payment can be from ₹{setting:wallet_topup_min_inr} to ₹{setting:wallet_topup_max_inr}.",
-    "To get help choosing, type your minutes under [[Minutes you call in a month]].",
+    "To get help choosing, press [[Not sure? Tell us your minutes]].",
     "If the screen says [[Pay by bank transfer]], online payment is not on. The credit comes when your transfer reaches us.",
     "If it says [[Do not pay again]], wait. The credit comes when the payment is confirmed."
   ],
@@ -43,6 +43,7 @@
   "sources": [
     "apps/web/src/app/c/[slug]/billing/BillingScreen.tsx",
     "apps/web/src/app/c/[slug]/billing/TopUp.tsx",
+    "apps/web/src/components/arc/money-input.tsx",
     "apps/web/src/app/c/[slug]/billing/PaymentStep.tsx",
     "apps/web/src/app/c/[slug]/billing/useTopUpPayment.ts",
     "apps/web/src/app/c/[slug]/billing/tabs.ts",

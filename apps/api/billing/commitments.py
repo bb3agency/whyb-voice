@@ -38,6 +38,7 @@ from apps.api.billing.number_rental import add_months
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import (
     PREMIUM_VOICE_TIER,
+    ROUNDING,
     VALUE_VOICE_TIER,
     VoiceTier,
     voice_tier_label,
@@ -55,6 +56,8 @@ COMMITMENT_NOTICE_JOB: Final = "tell_about_commitment"
 
 #: How many steps the admin screen lists: several agreements' worth.
 HISTORY_LIMIT: Final = 40
+#: An amount as a person reads it: whole paise.
+_PAISE: Final = Decimal("0.01")
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +135,7 @@ async def latest(session: AsyncSession, *, tenant_id: UUID) -> Commitment | None
         return None
     return Commitment(
         commitment_id=UUID(str(row[0])),
-        monthly_inr=Decimal(str(row[1])),
+        monthly_inr=Decimal(str(row[1])).quantize(_PAISE, rounding=ROUNDING),
         prices={
             VALUE_VOICE_TIER: Decimal(str(row[2])),
             PREMIUM_VOICE_TIER: Decimal(str(row[3])),

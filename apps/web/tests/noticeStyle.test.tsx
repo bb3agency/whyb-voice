@@ -238,6 +238,7 @@ const ALLOWED: Record<string, string> = {
   "lib/legal/document.tsx": "the legal document renderer, hashed content beside it",
   // A SELECTED option in a picker, not a notice: the tint marks the choice.
   "components/voicePicker.tsx": "selected option",
+  "app/c/[slug]/billing/TopUp.tsx": "the chosen amount, and the pack the minutes come to",
   "components/copilot/workspace/Routines.tsx": "selected day toggle",
   "app/c/[slug]/agents/first/QuestionAnswers.tsx": "selected answer among the choices",
   "app/c/[slug]/agents/first/TypeToIt.tsx": "a question to tap and send (its hover ground)",

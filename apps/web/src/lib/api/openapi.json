@@ -55128,7 +55128,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
-                "maximum": 100000000.0,
+                "maximum": 99999999.0,
                 "type": "number"
               },
               {

@@ -170,7 +170,7 @@ class ClientCommitmentOut(Strict):
 
 
 class OfferIn(Strict):
-    monthly_inr: Decimal = Field(gt=0, le=Decimal("100000000"), decimal_places=2)
+    monthly_inr: Decimal = Field(gt=0, le=Decimal("99999999"), decimal_places=2)
     clear_inr_per_min: Decimal
     studio_inr_per_min: Decimal
 

@@ -1014,7 +1014,7 @@ class CommitmentEvent(PKMixin, Base):
     )
     commitment_id: Mapped[UUID] = mapped_column(nullable=False)
     event: Mapped[str] = mapped_column(Text, nullable=False)
-    monthly_inr: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    monthly_inr: Mapped[Decimal | None] = mapped_column(MONEY)
     clear_inr_per_min: Mapped[Decimal | None] = mapped_column(MONEY)
     studio_inr_per_min: Mapped[Decimal | None] = mapped_column(MONEY)
     #: The last IST day the offer can be accepted.
