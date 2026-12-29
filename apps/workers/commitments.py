@@ -44,7 +44,9 @@ CHECK_HOUR: Final = 9
 CHECK_MINUTE: Final = 4
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (60.0, 300.0)
 
-_DIRECTORY: Final = "SELECT id FROM organizations WHERE deleted_at IS NULL ORDER BY id"
+_DIRECTORY: Final = (
+    "SELECT id FROM organizations WHERE deleted_at IS NULL AND status <> 'churned' ORDER BY id"
+)
 
 
 def _figures(found: Commitment) -> list[tuple[str, str]]:
@@ -173,8 +175,10 @@ async def check_commitment_months(ctx: dict[str, Any]) -> str:
             state, found = await commitments.in_force(session, tenant_id=tenant_id, at=at)
             if state != "active" or found is None or found.accepted_at is None:
                 continue
-            month = commitments.month_holding(found.accepted_at.astimezone(IST).date(), yesterday)
-            if month.last != yesterday:
+            accepted_on = found.accepted_at.astimezone(IST).date()
+            month = commitments.month_holding(accepted_on, yesterday)
+            # Accepted this morning, it had no month yet: the one that "ended" is before it began.
+            if yesterday < accepted_on or month.last != yesterday:
                 continue
             added = await commitments.added_in(session, tenant_id=tenant_id, month=month)
         if added >= found.monthly_inr:

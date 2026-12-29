@@ -439,6 +439,41 @@ async def test_a_month_that_ended_short_is_told_to_us_once(
     assert raised == ["commitment_month_short"] * expected
 
 
+def _at_noon(monkeypatch: pytest.MonkeyPatch, day: date) -> None:
+    class _Noon(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return datetime(day.year, day.month, day.day, 12, tzinfo=IST).astimezone(tz)
+
+    monkeypatch.setattr(worker, "datetime", _Noon)
+
+
+async def test_a_commitment_accepted_this_morning_has_no_short_month(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = (await _running())[0]
+    raised = await _alarms(monkeypatch, tenant_id)
+    _at_noon(monkeypatch, datetime.now(IST).date())
+    await worker.check_commitment_months({})
+    assert raised == []
+
+
+async def test_nobody_is_told_to_call_a_client_whose_account_is_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = (await _running())[0]
+    today = datetime.now(IST).date()
+    raised = await _alarms(monkeypatch, tenant_id)
+    _at_noon(monkeypatch, month_holding(today, today).last + timedelta(days=1))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET status = 'churned', closed_at = now() WHERE id = :t"),
+            {"t": tenant_id},
+        )
+    await worker.check_commitment_months({})
+    assert raised == []
+
+
 # --- the emails ----------------------------------------------------------------------------
 
 
