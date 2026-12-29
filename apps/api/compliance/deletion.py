@@ -1281,6 +1281,18 @@ async def erased_since(session: AsyncSession, *, phone_e164: str, at: datetime) 
     return bool(covered)
 
 
+async def erased_before_keeping(
+    session: AsyncSession, *, tenant_id: UUID, phone_e164: str, at: datetime
+) -> bool:
+    """`erased_since`, for a transaction about to write this person down.
+
+    Takes `request_erasure`'s own lock first and holds it to the commit: an erasure asked for
+    meanwhile is filed after what is written here, and so erases it, or is seen here. Without it
+    both could pass, and a person new to the account was kept after their certificate."""
+    await _lock_subject(session, tenant_id=tenant_id, phone_e164=phone_e164)
+    return await erased_since(session, phone_e164=phone_e164, at=at)
+
+
 #: Whether a call or a lead has been emptied, for a job about to keep a file made from it. The
 #: row is locked, so an erasure that is running is waited for. The account's own erasure empties
 #: both and is asked for too.
@@ -1413,6 +1425,7 @@ __all__ = [
     "DeletionRequestRecord",
     "DeletionRequestSummary",
     "ErasureLimitation",
+    "erased_before_keeping",
     "erased_since",
     "get_request",
     "list_requests",

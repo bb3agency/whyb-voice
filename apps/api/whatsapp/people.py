@@ -30,7 +30,7 @@ from apps.api.compliance.consent import (
     MESSAGING_CONSENT_VALIDITY_DAYS,
     read_messaging_consent,
 )
-from apps.api.compliance.deletion import erased_since
+from apps.api.compliance.deletion import erased_before_keeping
 from apps.api.compliance.models import MESSAGING_PURPOSE
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
@@ -53,7 +53,9 @@ async def learn(
         return False
     # The ledger keeps the permission of a person since deleted, and a report about an earlier
     # message can come days later: it must not put their number back.
-    if await erased_since(session, phone_e164=phone_e164, at=held.captured_at):
+    if await erased_before_keeping(
+        session, tenant_id=tenant_id, phone_e164=phone_e164, at=held.captured_at
+    ):
         return False
     written = await session.execute(
         text(
