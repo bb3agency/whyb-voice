@@ -116,7 +116,7 @@ from apps.api.compliance.processor_erasure import (
     retired_erasure_refs,
 )
 from apps.api.compliance.rights_desk import answer_with_completed_erasure
-from apps.api.compliance.subject_calls import SUBJECT_CALLS_SQL
+from apps.api.compliance.subject_calls import LIST_ROW_OF_PERSON_SQL, SUBJECT_CALLS_SQL
 from apps.api.compliance.tenant_erasure import REQUIRED_STATUS, withdraw_open_erasure
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
@@ -2882,18 +2882,10 @@ async def _erase_campaign_contacts(session: AsyncSession, *, phone: str | None =
 
 
 async def _erase_contact_list_rows(session: AsyncSession, *, phone: str) -> int:
-    """This subject's rows on raw lists nobody has added yet (D-1313).
-
-    By the digits in the cells as well as the number we read, because a row whose phone is still to
-    be put right holds it only as the file wrote it, beside a second number or in another column."""
+    """This subject's rows on raw lists nobody has added yet (D-1313)."""
     erased = await session.execute(
-        text(
-            "DELETE FROM contact_list_rows WHERE phone_e164 = :phone OR :phone = ANY(may_be) "
-            "OR position(:national IN regexp_replace(cells::text, '[^0-9]', '', 'g')) > 0 "
-            "OR position(:national IN "
-            "regexp_replace(coalesce(fixes::text, ''), '[^0-9]', '', 'g')) > 0"
-        ),
-        {"phone": phone, "national": phone[-10:]},
+        text(f"DELETE FROM contact_list_rows WHERE {LIST_ROW_OF_PERSON_SQL}"),
+        {"phone": phone},
     )
     return int(rowcount_of(erased) or 0)
 

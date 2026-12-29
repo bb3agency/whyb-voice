@@ -562,6 +562,27 @@ async def test_erasing_a_person_reaches_a_row_nobody_has_put_right(api: AsyncCli
     assert [p["name"] for p in page["items"]] == ["Padma"]
 
 
+async def test_a_persons_copy_of_their_data_names_the_row_an_erasure_would_take(
+    api: AsyncClient,
+) -> None:
+    """Their number may stand only in the words of the row, beside the one that was read."""
+    from apps.api.compliance.export import build_subject_export
+
+    account = await _account()
+    campaign = await _campaign(account)
+    await api.post(
+        f"/v1/campaigns/{campaign}/lists/paste",
+        headers=account.headers,
+        json={"text": "Name\tPhone\tWho sent them\nPadma\t9900000003\tSuresh 99000 00001"},
+    )
+    for phone, rows in (("+919900000001", 1), ("+919900000003", 1), ("+919900000009", 0)):
+        async with tenant_session(account.tenant_id) as session:
+            document = await build_subject_export(
+                session, tenant_id=account.tenant_id, phone_e164=phone
+            )
+        assert len(document["campaign_contacts"]) == rows, phone
+
+
 async def test_a_promotional_campaign_that_has_started_takes_no_list(api: AsyncClient) -> None:
     account = await _account()
     campaign = await _campaign(account, status="running")
