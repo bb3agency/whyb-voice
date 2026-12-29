@@ -88,6 +88,8 @@ class ClearCompany(SpeechCompany):
 
     #: How our ids of its voices begin.
     id_prefix: str
+    #: Who we have the account with, which is how an operator looks for it.
+    owner: str
 
 
 GNANI: Final = ClearCompany(
@@ -95,6 +97,7 @@ GNANI: Final = ClearCompany(
     name="Gnani",
     counted_as=GNANI_PROVIDER,
     id_prefix="gnani-",
+    owner="Gnani",
     keys=("gnani_api_key",),
     enabled="gnani_voices_enabled",
     disclosed="gnani_disclosed",
@@ -110,6 +113,7 @@ KOYAL: Final = ClearCompany(
     name="Koyal",
     counted_as=KOYAL_PROVIDER,
     id_prefix="koyal-",
+    owner="Plivo",
     keys=("plivo_speech_auth_id", "plivo_speech_auth_token"),
     enabled="koyal_voices_enabled",
     disclosed="koyal_disclosed",
