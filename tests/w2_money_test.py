@@ -13,11 +13,12 @@ from apps.api.billing.razorpay_api import ProviderRefundRow
 from apps.api.billing.service import get_balance, record_entry
 from apps.api.billing.terms import CommercialTerms, record_terms
 from apps.api.billing.topup_band import topup_min_inr
+from apps.api.compliance.service import account_dial_blockers
 from apps.api.copilot import console_reads
 from apps.api.copilot.tools import ToolContext
 from apps.api.db.session import tenant_session
 from apps.workers import wallet_alerts
-from tests.after_the_first_payment_test import _paid, _spent
+from tests.after_the_first_payment_test import _dispute, _paid, _spent
 from tests.auto_recharge_flow_test import _notices
 from tests.payment_operations_test import FakeApi, _id, _provider_payment, _tenant
 
@@ -154,3 +155,15 @@ async def test_pip_tells_a_limit_of_no_minutes_from_no_limit(own: int | None, sa
             session, ToolContext(tenant_id=tenant_id, role="owner"), {}
         )
     assert said in told, told
+
+
+async def test_the_pause_for_a_dispute_does_not_promise_that_callers_are_answered() -> None:
+    """What the dispute holds can be all the credit there is, and then nobody is answered. The list
+    of what stops calls said so, and beside it "Incoming calls keep working"."""
+    tenant_id = await _tenant()
+    payment_id = await _paid(tenant_id, "5000")
+    await _dispute(tenant_id, payment_id, "open", "5000", _id("disp"))
+    async with tenant_session(tenant_id) as session:
+        stopped = dict(await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False))
+    assert "no_credits" in stopped
+    assert "Incoming calls keep working" not in stopped["payment_dispute"]
