@@ -596,8 +596,8 @@ describe("the credit itself: what is left, and at which rates", () => {
 
   it("says nothing about expiry at checkout while credit does not expire", async () => {
     await renderBillingHub(routes(), "Credits");
-    await screen.findByRole("button", { name: "Continue" });
-    expect(document.body.textContent).not.toMatch(/lasts \d+ months/i);
+    await screen.findByRole("button", { name: /^Pay ₹/ });
+    expect(document.body.textContent).not.toMatch(/lasts (\d+ months|until)/i);
   });
 
   it("renders whatever the server calls the two qualities, never a name held here", async () => {

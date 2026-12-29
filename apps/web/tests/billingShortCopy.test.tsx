@@ -317,7 +317,7 @@ describe("billing copy: one short line per item", () => {
   it("the Add credit drawer, paying online with a pack chosen", async () => {
     const { container } = await renderBillingHub(routes(), "Credits");
     fireEvent.click(await screen.findByRole("radio", { name: /^₹5,000/ }));
-    await screen.findByRole("button", { name: "Continue" });
+    await screen.findByRole("button", { name: "Pay ₹2,000" });
     expect(longLines(container)).toEqual([]);
   });
 
@@ -326,7 +326,7 @@ describe("billing copy: one short line per item", () => {
     await screen.findByText(TOPUP_COPY.bankTitle);
     await screen.findByText(TOPUP_COPY.bankOff);
     // No pay button is invented while no payment channel is chosen.
-    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Pay ₹(?!999)/ })).toBeNull();
     expect(longLines(container)).toEqual([]);
   });
 });

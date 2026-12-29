@@ -183,12 +183,11 @@ export function MoneyInput({
             className={
               figure
                 ? clsx(
-                    "flex cursor-text items-baseline font-semibold leading-tight tracking-tight text-ink",
+                    "flex items-baseline font-semibold leading-tight tracking-tight text-ink",
                     draft.length > 8 ? "text-[2.125rem]" : "text-[3.25rem]",
                   )
                 : clsx(FIELD_GROUP, "w-full sm:max-w-64", disabled && "bg-surface-muted")
             }
-            onClick={figure ? () => input.current?.focus() : undefined}
           >
             <span aria-hidden className={figure ? "mr-0.5 shrink-0 text-brand" : FIELD_GROUP_AFFIX}>
               ₹
@@ -216,9 +215,13 @@ export function MoneyInput({
               }
             />
             {figure && !focused && !disabled ? (
-              <span aria-hidden className="shrink-0 self-center pl-3 text-body font-semibold tracking-normal text-brand-strong dark:text-brand-bright">
+              <button
+                type="button"
+                onClick={() => input.current?.focus()}
+                className="press ml-3 shrink-0 self-center rounded-md text-body font-semibold tracking-normal text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 dark:text-brand-bright"
+              >
                 {say("Edit")}
-              </span>
+              </button>
             ) : null}
           </div>
           {quickAmounts && quickAmounts.length > 0 ? (
