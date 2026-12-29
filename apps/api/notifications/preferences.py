@@ -45,6 +45,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import DEFAULT_WINDOW
 
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
@@ -446,9 +447,16 @@ _EARLIER: Final[dict[str, Decision]] = {
 }
 
 
-def _fold_until(now: datetime) -> datetime:
-    """The end of this IST day; the release sweep then waits out quiet hours if they are on."""
-    return ist_day_start(now) + timedelta(days=1)
+#: When a phone hears what one day held back: at midnight it would wake the owner of every busy
+#: account every night.
+PHONE_REST_AT: Final = DEFAULT_WINDOW[0]
+
+
+def _fold_until(now: datetime, channel: GatedChannel) -> datetime:
+    """The end of this IST day, or that morning for a phone; the release sweep then waits out
+    quiet hours if they are on."""
+    ends = ist_day_start(now) + timedelta(days=1)
+    return ends + timedelta(hours=PHONE_REST_AT.hour) if channel == "phone" else ends
 
 
 async def gate(
@@ -501,7 +509,7 @@ async def gate(
             )
         ).scalar_one()
         if int(sent_today) >= prefs.daily_cap:
-            state, due = "folded", _fold_until(at)
+            state, due = "folded", _fold_until(at, channel)
     await session.execute(
         text(
             "INSERT INTO notification_deliveries (id, tenant_id, kind, channel, dedupe_key, "
