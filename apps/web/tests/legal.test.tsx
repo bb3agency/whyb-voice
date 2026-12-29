@@ -909,7 +909,7 @@ describe("what each document must contain", () => {
     // commitment at all, and a plausible one on this page is the expensive kind of wrong.
     expect(synthesis?.[3] ?? "").toMatch(/not verified/);
 
-    // Our promise about training (D-1322), and the vendor's own retention position.
+    // Our promise about training (D-1323), and the vendor's own retention position.
     const prose = textOf(register).replace(/\s+/g, " ");
     expect(prose).toMatch(/We do not let our providers train their AI on your personal data/);
     expect(prose).toMatch(/available only on its enterprise plan/);
@@ -935,7 +935,7 @@ describe("what each document must contain", () => {
    * RELAYED — that vendor's pages are egress-blocked from this container and nobody here
    * has opened them):
    *
-   *  - our promise that no provider trains on personal data (D-1322), and the retention
+   *  - our promise that no provider trains on personal data (D-1323), and the retention
    *    answer we do NOT have;
    *  - what it actually receives, which is narrower than "voice" reads — the agent's
    *    words as text, never the caller's audio, transcript or recording;
@@ -1003,7 +1003,7 @@ describe("what each document must contain", () => {
     // property pinned here, because it is the one that cannot be softened back.
     for (const [slug, prose, cheaper] of [
       ["privacy", privacy, /The cheaper one is spoken by the Indian provider described above or, on some voices, by the phone carrier/],
-      ["dpa", dpa, /the cheaper is spoken by the same Indian company that reads the transcript, under the terms described above, or on some voices by the phone carrier/],
+      ["dpa", dpa, /the cheaper is spoken by the Indian company that reads the transcript, under the terms described above, or on some voices by the phone carrier/],
     ] as const) {
       expect(
         prose,

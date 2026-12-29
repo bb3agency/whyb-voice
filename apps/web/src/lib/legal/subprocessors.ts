@@ -35,7 +35,7 @@ interface CategoryRow {
  *
  * Remove a fact. Every disclosure the named rows made is still here, reworded about the
  * category: that call audio and transcripts may leave India; the extraction
- * provider's retention figures; that providers do not train on personal data (D-1322,
+ * provider's retention figures; that providers do not train on personal data (D-1323,
  * `privacy.ts` point 3);
  * the call recording and our 90-day copy; the language model's United States region;
  * and every NOT VERIFIED location. Where one category holds companies in different states,

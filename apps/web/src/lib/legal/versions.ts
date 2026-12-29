@@ -468,7 +468,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:fc6e6c7306f955d9ca04601b515978f537b90db660f5e530585d9586e25d883f",
       },
-      // D-1322: we do not let our providers train their AI on personal data, section 3.2 says who
+      // D-1323: we do not let our providers train their AI on personal data, section 3.2 says who
       // handles Google information and that it is deleted on request, and no date is printed.
       // NOT MATERIAL: a client is promised more, and nobody receives anything new.
       {
@@ -702,7 +702,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:5a1a581e4b4ce20296e62cbbd0352b0f93a0ffd7e1b77e7d65722b0bd8c62f15",
       },
-      // D-1322: the summary of the Data Processing Addendum says that our providers do not train their
+      // D-1323: the summary of the Data Processing Addendum says that our providers do not train their
       // AI on personal data. NOT MATERIAL: nobody receives anything new.
       {
         revision: "29",
@@ -1013,7 +1013,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:c8d97d4bf3ea34969849de0df20013593ec7b0dcc21ce9a89aaa28fda59c2e48",
       },
-      // D-1322: we do not let our providers train their AI on personal data, and no date is printed.
+      // D-1323: we do not let our providers train their AI on personal data, and no date is printed.
       // NOT MATERIAL: a client is promised more, and nobody receives anything new.
       {
         revision: "26",
@@ -1338,7 +1338,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:340c0dc2641b07ddf0fcc3eb84e67657ef215b1a4ddc1bf61e0144fff47e34b0",
       },
-      // D-1322: we do not let our providers train their AI on personal data, and no date is printed.
+      // D-1323: we do not let our providers train their AI on personal data, and no date is printed.
       // NOT MATERIAL: a client is promised more, and nobody receives anything new.
       {
         revision: "33",
@@ -1437,7 +1437,7 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:718fdab5dd85aa74d98538d5978b7e8ff3f0aa91333a9b1edd8d360147b43a39",
       },
-      // D-1322: no date is printed. NOT MATERIAL: nobody receives anything new.
+      // D-1323: no date is printed. NOT MATERIAL: nobody receives anything new.
       {
         revision: "5",
         material: false,

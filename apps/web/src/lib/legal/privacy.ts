@@ -34,7 +34,7 @@ import type { LegalDocument } from "./types";
  *    "a resource in the wrong region is a residency change no code here can detect", which
  *    is why OPERATIONS §2 gate 20 has a person read the resource's Location field. §8 must
  *    describe the setting and the person, never a guarantee neither of them gives.
- * 3. **The training promise covers our providers too (founder, 29 Dec 2026, D-1322).** It rests on
+ * 3. **The training promise covers our providers too (founder, 29 Dec 2026, D-1323).** It rests on
  *    a switch in our accounts with the speech and the voice-synthesis company (off since that day),
  *    the language model provider's paid terms, and the phone carrier's own word. The carrier's
  *    published addendum still lets it use anonymised data, which section 6 says, so the promise is

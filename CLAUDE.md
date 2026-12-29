@@ -99,7 +99,7 @@ Sarvam is an Indian company, which is not a residency claim: its privacy policy 
 personal data *"may be transferred to and processed in countries outside India"* (US cloud
 and analytics, EU model and security vendors), and its privacy
 policy lets it train on inputs and outputs unless the account switches it off. **Model training is
-switched off in our Sarvam and Cartesia accounts since 29 December 2026 (D-1322)**, Gemini's paid
+switched off in our Sarvam and Cartesia accounts since 29 December 2026 (D-1323)**, Gemini's paid
 terms rule it out, and Plivo told the founder it does not train on customer data (its published AI
 addendum 7.5 still allows anonymised use; a written line is awaited). So the legal pages say "we do
 not let our providers train their AI on your personal data": never switch either setting back on, and
