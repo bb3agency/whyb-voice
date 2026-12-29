@@ -357,3 +357,31 @@ async def test_warnings_that_calls_will_stop_reach_an_owner_who_is_still_there(
     ended = {"tenant_id": str(t.tenant_id), "kind": "mandate_ended", "reason": "They left."}
     assert await razorpay_jobs.send_payment_notice({"job_try": 1}, ended) == "sent"
     assert [mail["to"] for mail in box.sent] == [staying, staying] != [theirs, theirs]
+
+
+async def test_reopening_switches_the_calls_about_bookings_off(mailbox: Mailbox) -> None:
+    """FAILS IF: an account closed for weeks rings people about bookings the moment it is open
+    again, before anybody looked at them and before its calendar is read."""
+    from apps.workers.appointments import appointment_tick
+    from tests.appointments_support import book, clinic, due_now, held, soon
+
+    token = await _admin()
+    tenant_id, _agent, _ = await clinic()
+    await _colleague(tenant_id, role="owner")
+    row = await book(tenant_id, soon())
+    await due_now(tenant_id, row.id)
+    await _close(token, tenant_id)
+    await _read_mail(tenant_id, mailbox)
+    await _reopen(token, tenant_id)
+    await appointment_tick({})
+    after = await held(tenant_id, row.id)
+    assert (after.call_booked_at, after.next_call_at, after.no_call_reason) == (None, None, "off")
+    told = await _read_mail(tenant_id, mailbox)
+    assert told and all("Calls about bookings are switched off" in m["body"] for m in told)
+
+    # Nothing is said of bookings to an account that keeps none.
+    other, _ = await _tenant()
+    await _close(token, other)
+    await _read_mail(other, mailbox)
+    await _reopen(token, other)
+    assert not any("bookings" in m["body"] for m in await _read_mail(other, mailbox))

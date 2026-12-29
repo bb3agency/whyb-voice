@@ -22,6 +22,7 @@ import asyncio
 import csv
 import io
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -34,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.campaigns import list_table
 from apps.api.campaigns.list_check import NOT_CALLABLE, Person, judge
 from apps.api.campaigns.service import MAX_PEOPLE_IN_LISTS, add_contacts, assert_takes_people
+from apps.api.compliance.export import subject_ref
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.spreadsheet_safety import disarm_for_csv
@@ -384,7 +386,59 @@ async def store_table(
             **_person_arrays(people),
         },
     )
+    await _drop_erased(session, list_id=list_id, cells=table.rows, people=people)
     log.info("contact_list_read", extra={"list_id": str(list_id), "rows": len(people)})
+
+
+_MOBILE_IN_DIGITS: Final = re.compile(r"(?=([6-9]\d{9}))")
+
+
+def _subjects_of(cells: Sequence[str], person: Person) -> set[str]:
+    """The handle an erasure of anybody named in this row would carry: whoever's number it holds,
+    by the same reading as `subject_calls.LIST_ROW_OF_PERSON_SQL`."""
+    digits = re.sub(r"[^0-9]", "", json.dumps(list(cells), ensure_ascii=False))
+    phones = {f"+91{national}" for national in _MOBILE_IN_DIGITS.findall(digits)}
+    phones.update(person.may_be)
+    if person.phone_e164 is not None:
+        phones.add(person.phone_e164)
+    return {subject_ref(phone) for phone in phones}
+
+
+async def _drop_erased(
+    session: AsyncSession,
+    *,
+    list_id: UUID,
+    cells: Sequence[Sequence[str]],
+    people: Sequence[Person],
+) -> None:
+    """Take off the list whoever was erased, or asked to be, since it was given to us: the erasure
+    emptied every row there was, and theirs was still in the file. Asked after the rows are
+    written, so a request filed meanwhile is seen here or its erasure sees the rows."""
+    erased = set(
+        await session.scalars(
+            text(
+                "SELECT d.subject_ref FROM deletion_requests d JOIN contact_lists l "
+                "ON l.id = :lid WHERE coalesce(d.completed_at, now()) >= l.created_at"
+            ),
+            {"lid": list_id},
+        )
+    )
+    if not erased:
+        return
+
+    def named() -> list[int]:
+        return [
+            position
+            for position, (row, person) in enumerate(zip(cells, people, strict=True), start=1)
+            if erased & _subjects_of(row, person)
+        ]
+
+    gone = await asyncio.to_thread(named)
+    if gone:
+        await session.execute(
+            text("DELETE FROM contact_list_rows WHERE list_id = :lid AND position = ANY(:gone)"),
+            {"lid": list_id, "gone": gone},
+        )
 
 
 def _columns_json(columns: Sequence[str], roles: Sequence[ColumnRole]) -> str:

@@ -156,6 +156,7 @@ def _reopened(
     paused_campaigns: int,
     cancelled_starts: int,
     paused_follow_ups: int,
+    booking_calls_off: bool,
 ) -> Email:
     """The email that says the account is open again, what the closing ended for good and what
     waits for the owner (`tenancy/reopened`). Without it an owner looks for a number that is
@@ -201,6 +202,14 @@ def _reopened(
                 (f"{paused_follow_ups} Follow-ups are" if several else "One Follow-up is")
                 + " paused and will not call or message anyone until you press Resume on the "
                 "Follow-ups page.",
+            )
+        )
+    if booking_calls_off:
+        changed.append(
+            (
+                "Reminder calls",
+                "Calls about bookings are switched off. Check the bookings you have, then switch "
+                "the calls on again on that page.",
             )
         )
     if numbers_lost:
@@ -310,6 +319,7 @@ def _compose(
     paused_campaigns: int = 0,
     cancelled_starts: int = 0,
     paused_follow_ups: int = 0,
+    booking_calls_off: bool = False,
     out_of_credit: bool = False,
     also_stopped: str | None = None,
     switch_off: str | None = None,
@@ -339,6 +349,7 @@ def _compose(
             paused_campaigns=paused_campaigns,
             cancelled_starts=cancelled_starts,
             paused_follow_ups=paused_follow_ups,
+            booking_calls_off=booking_calls_off,
         )
     if event == NOTICE_SUSPENDED:
         return _suspension(business=business, slug=slug, reason=reason, out_of_credit=out_of_credit)
@@ -578,6 +589,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             paused_campaigns=int(payload.get("paused_campaigns") or 0),
             cancelled_starts=int(payload.get("cancelled_starts") or 0),
             paused_follow_ups=int(payload.get("paused_follow_ups") or 0),
+            booking_calls_off=bool(payload.get("booking_calls_off")),
             out_of_credit=event == NOTICE_SUSPENDED
             and await credits_exhausted(session, tenant_id=tenant_id),
             also_stopped=await _also_stopped(session, tenant_id=tenant_id)
@@ -799,6 +811,7 @@ async def enqueue_closure_notice(
     paused_campaigns: int = 0,
     cancelled_starts: int = 0,
     paused_follow_ups: int = 0,
+    booking_calls_off: bool = False,
 ) -> None:
     """Promise the client's notice, in the caller's transaction.
 
@@ -837,6 +850,7 @@ async def enqueue_closure_notice(
             "paused_campaigns": paused_campaigns,
             "cancelled_starts": cancelled_starts,
             "paused_follow_ups": paused_follow_ups,
+            "booking_calls_off": booking_calls_off,
         },
     )
 

@@ -18,7 +18,7 @@ typed by us.
 ## Who is told
 
 Every admin account, by email, unless they switch it off under **Warn me** on the same page.
-WhatsApp goes to the admins who added and confirmed a number there. One message covers every
+WhatsApp goes to the admins who added a number there. One message covers every
 service that changed at that moment. `very low` and `out` repeat once a day; `fine again` is said
 once. If everybody has switched everything off and calls stop, every admin is emailed all the same.
 
@@ -40,9 +40,9 @@ Balances > **WhatsApp set-up** lists what is missing and disappears when nothing
 2. **Number.** It must say Connected in WhatsApp Manager. Register it there once Meta's review of
    the account is done.
 3. **Payment method** on our WhatsApp account in Meta. Meta charges for each delivered message.
-4. Press **Send to Meta** on Balances. That submits five messages: a service needs attention, it
-   is fine again, the code for a client's own phone, a client has paid, and payment received (to
-   the client). Meta may refuse the code message (code 10) until our account sends more; the others
+4. Press **Send to Meta** on Balances. That submits six messages: a service needs attention, it
+   is fine again, the code for a client's own phone, a client has paid, payment received and
+   everyone on a campaign called once (the last two to the client). Meta may refuse the code message (code 10) until our account sends more; the others
    go all the same and no warning waits for it. Only those Meta does not hold yet are sent. Review "can take up to 24 hours" (Meta).
 5. Type your number under Who is warned and press Save, now or later: no code is asked for.
    Sending starts by itself when Meta approves.

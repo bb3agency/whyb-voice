@@ -892,6 +892,15 @@ server {
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
 
+    # The client directory is searched by a phone number or an email address too (D-1256). As a
+    # campaign's people above.
+    location = /v1/admin/tenants {
+        error_log /var/log/nginx/error.log crit;
+        limit_req zone=admin_api burst=240 nodelay;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
+
     location ^~ /v1/admin/ {
         limit_req zone=admin_api burst=240 nodelay;
         proxy_pass http://whyb_api;

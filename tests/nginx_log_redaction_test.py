@@ -136,14 +136,23 @@ def test_what_a_person_types_in_a_search_is_not_logged(uri: str) -> None:
     assert logged == uri.split("?", 1)[0] + "?q=[withheld]"
 
 
-def test_a_search_for_a_person_is_not_in_the_error_log() -> None:
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/v1/campaigns/0190-abc/contacts",
+        "/v1/campaigns/0190-abc/lists/0190-abc",
+        "/v1/admin/tenants",
+    ],
+)
+def test_a_search_for_a_person_is_not_in_the_error_log(path: str) -> None:
     block = VHOSTS[VHOSTS.index("server_name api.") :].split("\nserver {")[0]
     quiet = [
-        re.compile(pattern)
-        for pattern, body in re.findall(r"location ~ (\S+) \{(.*?)\n    \}", block, re.S)
-        if "error_log /var/log/nginx/error.log crit;" in body and "zone=client_api" in body
+        re.compile(pattern if how == "~" else f"^{re.escape(pattern)}$")
+        for how, pattern, body in re.findall(r"location (~|=) (\S+) \{(.*?)\n    \}", block, re.S)
+        if "error_log /var/log/nginx/error.log crit;" in body
+        and re.search(r"zone=(?:client|admin)_api", body)
     ]
-    assert any(q.search("/v1/campaigns/0190-abc/contacts") for q in quiet)
+    assert any(q.search(path) for q in quiet)
 
 
 def test_every_search_in_an_address_goes_by_the_name_the_log_withholds() -> None:

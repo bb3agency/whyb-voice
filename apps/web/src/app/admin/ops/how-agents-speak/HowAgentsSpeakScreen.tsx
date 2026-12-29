@@ -289,7 +289,8 @@ export function HowAgentsSpeakScreen() {
                       icon={MessageSquareQuote}
                       hint="The same sentence on every call."
                       value={lines.error != null && !lines.data ? NOT_LOADED() : said === undefined ? null : formatCountOf(said, "line")}
-                      aside={unwritten ? `${unwritten} ${unwritten === 1 ? "needs" : "need"} your words` : undefined}
+                      // Short enough for a 320px phone beside the row's name, open or shut.
+                      aside={unwritten ? `${unwritten} to write` : undefined}
                       done={unwritten === 0}
                     >
                       <LinesSection key={language} language={language} enabled />
