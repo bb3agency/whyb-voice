@@ -17,9 +17,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from apps.api.crm.caller_lookup import caller_variables
+from apps.api.crm.one_call import make_lead
 from apps.api.db.session import tenant_session
 from apps.workers import pipeline
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.smoke_pipeline_test import _seed_tenant
 from whyb_shared.engine import ExecutionSnapshot
 
@@ -145,6 +147,19 @@ async def test_a_redrive_of_the_latest_call_is_still_not_a_second_call() -> None
     assert data == {"budget": "b"}
 
 
+async def _another_agent(session: AsyncSession, agent_id: uuid.UUID) -> uuid.UUID:
+    other = uuid.uuid4()
+    await session.execute(
+        text(
+            "INSERT INTO agents SELECT (jsonb_populate_record(a, jsonb_build_object("
+            "'id', CAST(:new AS text), 'name', 'Second', 'engine_agent_ref', NULL))).* "
+            "FROM agents a WHERE a.id = :a"
+        ),
+        {"new": str(other), "a": agent_id},
+    )
+    return other
+
+
 async def test_a_person_known_by_name_keeps_it_when_another_agent_first_answers_them() -> None:
     """A person is one lead per agent. The lookup greets them by the name another agent's lead
     holds, so nobody asks them for it, and their own lead then held none: the next call
@@ -152,15 +167,7 @@ async def test_a_person_known_by_name_keeps_it_when_another_agent_first_answers_
     tenant_id, agent_id = await _seed_tenant(f"known_{uuid.uuid4().hex[:10]}")
     caller = f"+9198{uuid.uuid4().int % 100000000:08d}"
     async with tenant_session(tenant_id) as session:
-        other = uuid.uuid4()
-        await session.execute(
-            text(
-                "INSERT INTO agents SELECT (jsonb_populate_record(a, jsonb_build_object("
-                "'id', CAST(:new AS text), 'name', 'Second', 'engine_agent_ref', NULL))).* "
-                "FROM agents a WHERE a.id = :a"
-            ),
-            {"new": str(other), "a": agent_id},
-        )
+        other = await _another_agent(session, agent_id)
         await session.execute(
             text(
                 "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
@@ -180,3 +187,16 @@ async def test_a_person_known_by_name_keeps_it_when_another_agent_first_answers_
         greeted = await caller_variables(session, agent_id=agent_id, phone_e164=caller)
         name = await session.scalar(text("SELECT name FROM leads WHERE id = :i"), {"i": lead_id})
     assert (greeted.get("name"), name) == ("Ravi", "Ravi")
+
+
+async def test_a_number_typed_without_a_name_is_called_by_the_name_on_file() -> None:
+    tenant_id, agent_id = await _seed_tenant(f"typed_{uuid.uuid4().hex[:10]}")
+    phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
+    async with tenant_session(tenant_id) as session:
+        other = await _another_agent(session, agent_id)
+        await make_lead(session, tenant_id=tenant_id, phone=phone, agent_id=other, name="Ravi")
+        made, new = await make_lead(
+            session, tenant_id=tenant_id, phone=phone, agent_id=agent_id, name=None
+        )
+        name = await session.scalar(text("SELECT name FROM leads WHERE id = :i"), {"i": made})
+    assert (new, name) == (True, "Ravi")

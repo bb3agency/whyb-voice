@@ -192,6 +192,7 @@ from apps.api.core.observability import set_span_attributes, span, tracing_enabl
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.crm.caller_lookup import NAME_ON_FILE_SQL
 from apps.api.crm.corrections import CORRECTED_KEYS_SQL, CORRECTED_VALUES_SQL
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
 from apps.api.crm.note_language import ENGLISH, read_language, said_after
@@ -4753,15 +4754,6 @@ _LEAD_CALL_FILED = (
 )
 
 
-#: The name this number's lead under another agent holds. The caller lookup greets them by it
-#: (`crm/caller_lookup._known_caller`), so the call never asks, and their own lead would have none.
-_NAMED_ELSEWHERE = (
-    "(SELECT known.name FROM leads known WHERE known.tenant_id = :tid "
-    "AND known.phone_e164 = :phone AND known.deleted_at IS NULL "
-    "AND NULLIF(btrim(known.name), '') IS NOT NULL ORDER BY known.updated_at DESC LIMIT 1)"
-)
-
-
 async def _campaign_contact_name(session: Any, *, campaign_id: Any, phone: str) -> str | None:
     """The name the client's campaign list gives this number, or None."""
     name = (
@@ -4885,7 +4877,7 @@ async def _upsert_lead(
                     "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, "
                     "status, data, data_said, schema_version, first_call_id, last_call_id, "
                     "call_count, is_repeat_caller, created_at, updated_at) "
-                    f"VALUES (:id, :tid, :aid, :phone, COALESCE(:name, {_NAMED_ELSEWHERE}), "
+                    f"VALUES (:id, :tid, :aid, :phone, COALESCE(:name, {NAME_ON_FILE_SQL}), "
                     ":source, 'new', "
                     "CAST(:data AS jsonb), CAST(:said AS jsonb), :ver, :cid, :cid, 1, false, "
                     "now(), now()) "
