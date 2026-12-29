@@ -43,6 +43,7 @@ from apps.api.campaigns.number_catalog import assert_can_afford
 from apps.api.core.alarm_severity import ALARM_SEVERITY
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.workers import number_rental as rental_jobs
 from apps.workers.number_rental import renew_number_rentals
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist, mark_paid_for_tests
@@ -364,6 +365,34 @@ async def test_a_released_number_stops_renewing() -> None:
     number_id, _ = await _priced_number(tenant_id, bought_days_ago=40, released=True)
     await renew_number_rentals({})
     assert await _rental_rows(tenant_id, number_id) == []
+
+
+@pytest.mark.rls
+async def test_a_number_given_back_after_the_job_listed_it_pays_no_further_month(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The walk's list is minutes old by the time a number is charged; a release committed by
+    another session in between must be seen."""
+    tenant_id = await _wallet_tenant()
+    kept, _ = await _priced_number(tenant_id, bought_days_ago=40)
+    given_back, _ = await _priced_number(tenant_id, bought_days_ago=40)
+    listed = rental_jobs._tenant_renewing
+
+    async def released_after(asked: uuid.UUID) -> list[Any]:
+        numbers = await listed(asked)
+        if asked != tenant_id:
+            return numbers
+        async with tenant_session(tenant_id) as other:
+            await other.execute(
+                text("UPDATE phone_numbers SET released_at = now() WHERE id = :id"),
+                {"id": given_back},
+            )
+        return numbers
+
+    monkeypatch.setattr(rental_jobs, "_tenant_renewing", released_after)
+    await renew_number_rentals({})
+    assert await _rental_rows(tenant_id, given_back) == []
+    assert len(await _rental_rows(tenant_id, kept)) == 1
 
 
 @pytest.mark.rls

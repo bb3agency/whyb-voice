@@ -425,8 +425,12 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
 _RENEWING = (
     "SELECT n.id, n.created_at, n.client_inr_per_month, n.rental_charged_from, n.provider "
     "FROM phone_numbers n WHERE n.client_inr_per_month IS NOT NULL "
-    f"AND n.released_at IS NULL AND NOT {number_on_hold_sql('n')} ORDER BY n.created_at, n.id"
+    f"AND n.released_at IS NULL AND NOT {number_on_hold_sql('n')}"
 )
+_RENEWING_LISTED = f"{_RENEWING} ORDER BY n.created_at, n.id"
+#: One number asked again where it is charged: the walk's list can be minutes old, and a number
+#: given back or held since pays no further month. The lock makes a release wait for the charge.
+_STILL_RENEWING = f"{_RENEWING} AND n.id = :id FOR NO KEY UPDATE OF n"
 
 _RENEWAL_RETRY_AFTER_S = (60, 600)
 
@@ -434,7 +438,7 @@ _RENEWAL_RETRY_AFTER_S = (60, 600)
 async def _tenant_renewing(tenant_id: UUID) -> list[Any]:
     """One tenant's renewing numbers (`_RENEWING`), read under its own policy."""
     async with tenant_session(tenant_id) as scoped:
-        return list((await scoped.execute(text(_RENEWING))).all())
+        return list((await scoped.execute(text(_RENEWING_LISTED))).all())
 
 
 async def _rent_we_pay(tenant_id: UUID, numbers: list[Any], *, today: date) -> int | None:
@@ -528,7 +532,7 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
                 counts["paid_by_us"] += ours
                 _say_we_pay(tenant_id, ours)
             continue
-        for number_id, created_at, inr_per_month, charged_from, provider in numbers:
+        for number_id, *_listed, provider in numbers:
             if not number_holder_in_reach(provider):
                 # Nobody can answer it, so the client is not charged. Nothing is given up for it:
                 # a key put back charges from the next tick, and an engine gone for good is said
@@ -537,6 +541,11 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
                 continue
             try:
                 async with tenant_session(tenant_id) as scoped:
+                    row = (await scoped.execute(text(_STILL_RENEWING), {"id": number_id})).first()
+                    if row is None:
+                        counts["given_back_or_held"] += 1
+                        continue
+                    _id, created_at, inr_per_month, charged_from, _provider = row
                     outcome = await collect_number_rental(
                         scoped,
                         tenant_id=tenant_id,
