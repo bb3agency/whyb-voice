@@ -78,6 +78,8 @@ and again within about a second each time a call ends.
    answered, who is interested, call-backs booked, how many are called again. The campaign goes on.
 6. **Afterwards:** busy or no answer is tried again after 30 minutes, then 2 hours, at another time of day, 3
    tries in all unless changed. "Don't call me again" puts them on the do-not-call list at once.
+   Somebody who rings back and talks with an agent, or is reached by a call back about it, is not tried
+   again, unless the campaign plays a message they have not heard.
 
 The campaign's page says how many calls at once it can have now and why, and when it should end, as a
 time and a range worked out from how its own calls and others like them have gone.
