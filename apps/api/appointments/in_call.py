@@ -87,6 +87,13 @@ async def _booking(
     return await service.next_for_phone(session, phone_e164, now=now, lock=True)
 
 
+def _unreadable(args: dict[str, str], now: datetime) -> bool:
+    """A day or a time was given in words we cannot read. Read as left out, it would be the
+    booking's own, which is a time they never asked for."""
+    day, clock = (args.get("day") or "").strip(), (args.get("time") or "").strip()
+    return bool((day and parse_day(day, now) is None) or (clock and parse_clock(clock) is None))
+
+
 def _wanted(args: dict[str, str], row: service.Row, now: datetime) -> tuple[date, time] | None:
     """The day and time asked for; a time alone is on the booking's own day, a day alone at its
     own time."""
@@ -187,6 +194,13 @@ async def _answer(
                 "tell_time",
                 f"Their booking is {at}. Tell them, and ask if they are coming. Then call this "
                 "again with their answer.",
+            )
+        if _unreadable(args, now):
+            return Answer(
+                "unreadable_time",
+                f"Nothing has changed: the day or time could not be read. {today_in_india(now)} "
+                "Call this again with the day they said as YYYY-MM-DD and a clock time like "
+                "4:10 PM. If they gave no clock time, ask for one once.",
             )
         wanted = _wanted(args, row, now)
         if wanted is None:

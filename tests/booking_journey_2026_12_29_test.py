@@ -209,6 +209,20 @@ async def test_nobody_is_said_to_be_rung_within_a_minute_at_night(
     assert (await held(tenant_id, row.id)).next_call_at == row.next_call_at
 
 
+async def test_a_day_or_time_we_cannot_read_is_asked_for_again_and_never_guessed() -> None:
+    """The owner takes what is noted with one press, so "Friday at 5" must not become the
+    booking's own day at 5."""
+    tenant_id, agent_id, _ = await clinic()
+    row = await book(tenant_id, soon())
+    for args in ({"day": "Friday", "time": "5 pm"}, {"day": "tomorrow", "time": "evening"}):
+        told = await _says(tenant_id, agent_id, answer="new_time", **args)
+        assert told.status == "unreadable_time" and "YYYY-MM-DD" in told.say
+        assert (await held(tenant_id, row.id)).state == "booked"
+    told = await _says(tenant_id, agent_id, answer="new_time", day=f"{soon(3):%Y-%m-%d}")
+    assert told.status == "asked"
+    assert (await held(tenant_id, row.id)).wanted_at == soon(3)
+
+
 async def test_pip_counts_who_is_booked_and_not_who_cancelled() -> None:
     tenant_id, _, _ = await clinic()
     row = await book(tenant_id, soon())
