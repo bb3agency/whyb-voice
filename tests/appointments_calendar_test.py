@@ -276,3 +276,42 @@ async def test_an_erasure_calls_it_off_and_empties_the_event(google: Calendar) -
     assert google.events["typed"]["status"] == "confirmed"
     pulled = await calendar_sync.pull(tenant_id, channel)
     assert (pulled.added, pulled.changed) == (0, 0)
+
+
+async def test_an_event_still_in_their_calendar_does_not_bring_an_erased_person_back(
+    google: Calendar,
+) -> None:
+    """FAILS IF: the client touching their own event books, and rings, the person who was
+    erased."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    google.by_hand("typed", summary="Ravi 98765 43210", **times(soon(4)))
+    channel = await _channel(tenant_id)
+    assert (await calendar_sync.pull(tenant_id, channel)).added == 1
+    async with tenant_session(tenant_id) as session:
+        (row,) = await service.of_day(session, soon(4).date())
+        assert await _erase_appointments(session, tenant_id=tenant_id, phone=RAVI) == 1
+    google.by_hand("typed", summary="Ravi 98765 43210, first visit", **times(soon(5)))
+    pulled = await calendar_sync.pull(tenant_id, channel)
+    assert (pulled.added, pulled.changed) == (0, 0)
+    after = await held(tenant_id, row.id)
+    assert (after.state, after.phone_e164, after.name, after.next_call_at) == (
+        "cancelled",
+        None,
+        None,
+        None,
+    )
+
+
+async def test_an_event_put_back_in_the_calendar_is_booked_again(google: Calendar) -> None:
+    tenant_id, _, _ = await clinic(calendar=True)
+    google.by_hand("typed", summary="Ravi 98765 43210", **times(soon(4)))
+    channel = await _channel(tenant_id)
+    await calendar_sync.pull(tenant_id, channel)
+    async with tenant_session(tenant_id) as session:
+        (row,) = await service.of_day(session, soon(4).date())
+    google.by_hand("typed", status="cancelled")
+    await calendar_sync.pull(tenant_id, channel)
+    assert (await held(tenant_id, row.id)).state == "cancelled"
+    google.by_hand("typed", status="confirmed")
+    await calendar_sync.pull(tenant_id, channel)
+    assert (await held(tenant_id, row.id)).state == "booked"

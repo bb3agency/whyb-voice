@@ -451,10 +451,17 @@ async def _meet(
     return await _apply(session, row, event, tenant_id=tenant_id)
 
 
+def _was_erased(row: service.Row) -> bool:
+    """Called off because its person asked to be erased (`retention._erase_appointments`). Their
+    name and number may still stand in the client's own event, and a change to it must not book
+    and ring them again."""
+    return row.state == "cancelled" and row.name is None and row.phone_e164 is None
+
+
 async def _apply(
     session: AsyncSession, row: service.Row, event: events.Event, *, tenant_id: UUID
 ) -> int:
-    if row.state == "arrived":
+    if row.state == "arrived" or _was_erased(row):
         return 0
     if event.cancelled:
         if row.state == "cancelled":
