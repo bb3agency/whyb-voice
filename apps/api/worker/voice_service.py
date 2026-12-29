@@ -1091,6 +1091,10 @@ async def keep_so_far(ref: str, report: CallReport) -> None:
         facts = row.facts()
         report = _by_who_spoke(report, facts)
         if report.part == len(facts.parts):
+            kept = row.own_report()
+            if kept is not None and kept.ended_at > report.ended_at:
+                # The loop gave this one up and has told us more since.
+                return
             await _seal_report(session, row, report)
     if (company := COMPANIES.get(facts.spoken_by)) is not None:
         if report.stand_in_why:
