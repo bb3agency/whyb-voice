@@ -144,12 +144,15 @@ def default_stage_name(status: str) -> str:
     return GOAL_STAGE_NAME if status == "hot" else status.replace("_", " ").capitalize()
 
 
-def clean_stage_labels(labels: Mapping[str, object] | None) -> dict[str, str]:
+def clean_stage_labels(
+    labels: Mapping[str, object] | None, suggested: Mapping[str, str] | None = None
+) -> dict[str, str]:
     """A business's own stage names, keyed by stage, as stored and served. Unknown keys,
-    blanks and a name equal to the platform's are dropped (no override); each name is one
-    line cut to `STAGE_LABEL_MAX_CHARS`; a name another stage already reads by keeps the
-    platform's, so two tabs never read the same. The web's `stageLabel` reads the result."""
-    defaults = {key: default_stage_name(key) for key in STAGE_KEYS}
+    blanks and a name the stage reads by anyway are dropped (no override): the platform's, or
+    the one `suggested` for this business (`crm.stage_labels.suggested_stages`). Each name is
+    one line cut to `STAGE_LABEL_MAX_CHARS`; a name another stage already reads by is dropped,
+    so two tabs never read the same. The web's `stageLabel` reads the result."""
+    defaults = {key: (suggested or {}).get(key) or default_stage_name(key) for key in STAGE_KEYS}
     out: dict[str, str] = {}
     taken: set[str] = set()
     for key in STAGE_KEYS:

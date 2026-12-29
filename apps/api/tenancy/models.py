@@ -210,6 +210,10 @@ class Organization(PKMixin, TimestampMixin, Base):
             "jsonb_typeof(lead_stage_labels) = 'object'", name="lead_stage_labels_is_object"
         ),
         CheckConstraint(
+            "jsonb_typeof(suggested_words) = 'object'", name="suggested_words_is_object"
+        ),
+        CheckConstraint("jsonb_typeof(own_words) = 'object'", name="own_words_is_object"),
+        CheckConstraint(
             "jsonb_typeof(contact_import_columns) = 'array'",
             name="contact_import_columns_is_array",
         ),
@@ -303,10 +307,21 @@ class Organization(PKMixin, TimestampMixin, Base):
     )
     #: When the one AI naming of those details was taken (`workers/core_labels`); NULL until.
     core_labels_drafted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    #: The business's own names for the lead stages, stage key to shown name
-    #: (`crm.lead_definition.clean_stage_labels`); `{}` shows the platform's. Display only:
-    #: every rule, count and filter reads the key.
+    #: The owner's names for the lead stages, stage key to shown name
+    #: (`crm.lead_definition.clean_stage_labels`); a stage not in it reads by
+    #: `suggested_words.stages`, else the platform's. Display only: every rule, count and
+    #: filter reads the key.
     lead_stage_labels: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    #: What the business calls a person, its people, a booking and its bookings, the six stage
+    #: names (`stages`) and whether arriving is winning (`arrived_is_won`), each written once
+    #: by the AI that judges the business (`tenancy/own_words.keep_suggested`).
+    suggested_words: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    #: The owner's own choice of those four words, over the suggested ones.
+    own_words: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
     #: What each contact-file column holds, `[folded header, role]` pairs newest last, role
