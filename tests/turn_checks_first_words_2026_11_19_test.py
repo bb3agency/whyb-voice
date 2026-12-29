@@ -3,6 +3,7 @@ opening said as taught."""
 
 from __future__ import annotations
 
+import re
 from typing import Any, cast
 
 import pytest
@@ -172,9 +173,13 @@ def test_a_request_step_is_not_flagged_as_only_a_reaction() -> None:
 
 def _indic_sign_offs() -> tuple[str, str]:
     """The Telugu 'bye' and 'that is all' the file lists, read from it."""
+    listed = call_words.say("turn_checks._CALLER_SIGNS_OFF")
+    # What stands in brackets is a condition ("bye road" is no goodbye), not a word of the list.
+    while (outside := re.sub(r"\([^()]*\)", "", listed)) != listed:
+        listed = outside
     plain = [
         word
-        for word in call_words.say("turn_checks._CALLER_SIGNS_OFF").split("|")
+        for word in listed.split("|")
         if not word.isascii() and not set(word) & set("\\()?^$*+ ")
     ]
     bye, ante = plain[0], plain[1]
