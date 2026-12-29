@@ -83,7 +83,11 @@ booking hours (else the business's own week), on no holiday callers are told it 
 yet; otherwise it is kept as `wanted_at` and the owner decides. The same tool
 serves a caller who rings in about their booking, found by the number they ring from. A number with
 several bookings ahead, a family's or a course of visits, is told their times and asked which one
-before any is changed.
+before any is changed. Two at the very same time are one visit: what is said is taken for both.
+
+Booking hours are copied from the opening hours when bookings are set up. When the owner changes
+the opening hours, a copy that was still the same follows them; hours chosen apart stay
+(`actions/hours_follow`).
 
 ## 5. HTTP (`/v1/appointments`, client realm)
 

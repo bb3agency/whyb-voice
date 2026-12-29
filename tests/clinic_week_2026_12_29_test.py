@@ -11,7 +11,7 @@ import pytest
 from apps.api.actions import execution
 from apps.api.actions.execution import CallFacts
 from apps.api.actions.schema import CalendarConfig
-from apps.api.actions.service import LoadedTool
+from apps.api.actions.service import LoadedTool, get_tool
 from apps.api.appointments import calendar_sync, from_call, service
 from apps.api.compliance import dnc
 from apps.api.copilot.appointment_actions import APPOINTMENTS_LIST
@@ -398,3 +398,75 @@ async def test_call_now_says_when_a_number_may_not_be_called() -> None:
         409,
         "This number is on your do-not-call list.",
     )
+
+
+def _hours(closes: str, *, but: str = "sun") -> list[dict[str, Any]]:
+    days = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+    return [
+        {"day": day, "closed": True}
+        if day == but
+        else {"day": day, "opens": "09:00", "closes": closes}
+        for day in days
+    ]
+
+
+async def test_the_booking_hours_follow_the_opening_hours_they_were_copied_from(
+    google: Calendar,
+) -> None:
+    """FAILS IF: the clinic now shuts at one, its agent tells callers so, and books them for six."""
+    tenant_id, agent_id, account = await clinic(calendar=True)
+    owner = await _owner(tenant_id)
+
+    def setup(name: str, closes: str) -> dict[str, Any]:
+        said = "Each booking is 30 minutes. Only offer and book times between 9 am and 8 pm "
+        return {
+            "kind": "calendar",
+            "provider": "google",
+            "name": name,
+            "description": f"Use this to book. {said}India time on Mon to Sat.",
+            "credential_id": str(account),
+            "params": [{"name": "start", "source": "ai", "type": "string", "description": "When"}],
+            "config": {
+                "operation": "book",
+                "start_param": "start",
+                "duration_min": 30,
+                "hours": {
+                    row["day"]: {"opens": row["opens"], "closes": row["closes"]}
+                    for row in _hours(closes)
+                    if not row.get("closed")
+                },
+            },
+        }
+
+    async with _client() as http:
+
+        async def ask(method: str, path: str, body: Any = None) -> Any:
+            answer = await http.request(method, path, json=body, headers=owner)
+            assert answer.is_success, answer.text
+            return answer.json()
+
+        await ask("PATCH", "/v1/business-profile", {"hours": _hours("20:00")})
+        copied = await ask("POST", "/v1/action-setups", setup("book_the_time", "20:00"))
+        chosen = await ask("POST", "/v1/action-setups", setup("book_a_scan", "17:00"))
+        await ask("POST", f"/v1/agents/{agent_id}/actions/use/{copied['id']}")
+
+        await ask("PATCH", "/v1/business-profile", {"hours": _hours("13:00")})
+        now = {one["id"]: one for one in await ask("GET", "/v1/action-setups")}
+        (used,) = (await ask("GET", f"/v1/agents/{agent_id}/actions"))["tools"]
+    assert now[copied["id"]]["config"]["hours"]["mon"]["closes"] == "13:00"
+    assert now[copied["id"]]["config"]["hours"].get("sun") is None
+    assert "1:00 PM" in used["description"] and "8 pm" not in used["description"]
+    assert used["own_settings"] == [] and used["enabled"]
+    assert now[chosen["id"]]["config"] == chosen["config"], "the owner's own hours stay"
+
+    async with tenant_session(tenant_id) as session:
+        tool = await get_tool(session, tool_id=UUID(used["id"]))
+        assert tool is not None
+        done = await execution.execute_action(
+            session,
+            tool=tool,
+            received={"start": soon(clock="18:00").isoformat()},
+            source="in_call",
+            call=CallFacts(call_ref=f"c-{uuid4()}", caller_e164=RAVI, direction="inbound"),
+        )
+    assert done.status == "outside_hours"
