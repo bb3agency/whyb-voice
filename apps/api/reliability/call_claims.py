@@ -352,6 +352,13 @@ def waiting_transfer_key(carrier_call_id: str) -> str:
     return f"voice:transfer:{carrier_call_id}"
 
 
+def played_message_key(ref: str) -> str:
+    """Where the address of the sound a call of ours plays waits for the phone company to ask for
+    it (D-1335). Not in the call's own address: a signed link to the sound is longer than one may
+    be."""
+    return f"played_message:{ref}"
+
+
 def callback_address(
     base: str, carrier: CarrierName, event: str, *, ref: str | None = None, **more: str
 ) -> str:
@@ -377,6 +384,7 @@ __all__ = [
     "hand_over_claim",
     "inbound_claim",
     "placed_claim",
+    "played_message_key",
     "plus",
     "read_claim",
     "stream_address",

@@ -63,6 +63,7 @@ from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_engine_name, get_engine, on_engine
 from apps.api.engine.outage import counts_as_engine_down, dial_hold_refusal, note_dial_failure
+from apps.api.engine.played import PlayedMessage
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.ingest.service import normalize_phone
 from apps.api.reliability.service import (
@@ -462,8 +463,16 @@ async def place_trial_call(
             return await blocked(LINE_TEST_NO_NUMBER_RULE, LINE_TEST_NO_NUMBER_REASON)
 
     campaign_test: CampaignDial | None = None
+    message: PlayedMessage | None = None
     if campaign_id is not None:
+        from apps.api.campaigns import played_message
         from apps.api.campaigns.engine_agent import campaign_test_dial
+
+        plays, message = await played_message.to_play(session, campaign_id)
+        if plays and message is None:
+            return await blocked(
+                played_message.MESSAGE_MISSING, "Add the message this campaign plays first."
+            )
 
         campaign_test = await ready(
             lambda from_own: campaign_test_dial(
@@ -574,6 +583,7 @@ async def place_trial_call(
             campaign=campaign_test,
             copy_test=copy_test,
             number_id=campaign_number,
+            plays=message,
         )
     except DialUnconfirmedError as unconfirmed:
         raise ProblemError(

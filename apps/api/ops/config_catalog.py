@@ -137,6 +137,7 @@ SECTIONS: Final[tuple[Section, ...]] = (
         (
             Subsection("limits", "Limits"),
             Subsection("appointments", "Bookings and their calls"),
+            Subsection("messages", "Campaigns that play a message"),
             Subsection("trial", "Free trials"),
         ),
     ),
@@ -1837,6 +1838,45 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Offered call-back time, rounded up to",
         "A caller who names only a day is offered this call's time that day, rounded up.",
         details="Asked once as a question; booked only if they agree.",
+    ),
+    "played_message_step_inr": _m(
+        "calling-limits",
+        "messages",
+        "Price of a played call, for each step",
+        "What a client pays for each started step of a call that plays a message.",
+        details="Fixed on each call when it is dialled. Calls already placed keep their price.",
+    ),
+    "played_message_step_seconds": _m(
+        "calling-limits",
+        "messages",
+        "Length of a step",
+        "A played call is charged in steps of this many seconds.",
+        details="Plivo bills India calls in 30 second steps.",
+    ),
+    "played_message_max_seconds": _m(
+        "calling-limits",
+        "messages",
+        "Longest message",
+        "A longer message or recording is refused.",
+    ),
+    "played_message_max_chars": _m(
+        "calling-limits",
+        "messages",
+        "Most characters typed in a message",
+        "What the message box takes.",
+    ),
+    "played_message_lead_in_seconds": _m(
+        "calling-limits",
+        "messages",
+        "Silence before the first word",
+        "Time for the person to bring the phone to their ear.",
+        details="Used for messages made from now on.",
+    ),
+    "played_message_heard_slack_seconds": _m(
+        "calling-limits",
+        "messages",
+        "Seconds short that still count as heard",
+        "A call this close to the end of the message counts as Heard it all.",
     ),
     "appointment_reminder_on": _m(
         "calling-limits",
@@ -3807,6 +3847,12 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "api_daily_calls_paid": ControlHint(unit="calls a day"),
     "trial_studio_minutes": ControlHint(unit="minutes"),
     "callback_offer_round_minutes": ControlHint(unit="minutes", help="1 to 60."),
+    "played_message_step_inr": ControlHint(unit="per step"),
+    "played_message_step_seconds": ControlHint(unit="seconds", help="6 to 60."),
+    "played_message_max_seconds": ControlHint(unit="seconds", help="10 to 300."),
+    "played_message_max_chars": ControlHint(unit="characters", help="100 to 5000."),
+    "played_message_lead_in_seconds": ControlHint(unit="seconds", help="0 to 3."),
+    "played_message_heard_slack_seconds": ControlHint(unit="seconds", help="0 to 15."),
     "appointment_reminder_minutes": ControlHint(unit="minutes", help="15 to 2880 (2 days)."),
     "appointment_evening_hour": ControlHint(
         unit="o'clock, 24-hour", help="16 (4 pm) to 20 (8 pm)."

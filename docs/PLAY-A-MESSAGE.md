@@ -41,7 +41,9 @@ A played call has no transcript, no summary, no outcome, no lead, no follow-up a
 
 A call is charged per started step (`played_message_step_seconds`) at `played_message_step_inr`,
 both fixed on the call when it is dialled, and never for more steps than the message itself needs.
-Prepaid accounts are debited; an invoiced account gets one statement line. Free on a trial.
+It is one debit under the call's id, a line of its own on the statement. An account that pays by
+invoice cannot start one (`message_needs_credit`): its bill is minutes, and this has none. Free on
+a trial.
 
 ## HTTP
 

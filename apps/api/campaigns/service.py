@@ -77,7 +77,7 @@ from apps.api.billing.platform_fee import (
     platform_fee_paused,
 )
 from apps.api.campaigns import engine_agent as campaign_engine_agent
-from apps.api.campaigns import line_types
+from apps.api.campaigns import line_types, played_message
 from apps.api.campaigns.business_window import day_open, effective_hours_sql, validated_days
 from apps.api.campaigns.models import (
     CAMPAIGN_STATUSES,
@@ -620,14 +620,25 @@ async def dispatch_blockers(
     unscrubbed = await national_dnd_blocker(
         session, campaign_id=campaign_id, classification=facts.classification
     )
+    message = await played_message.blockers(
+        session,
+        tenant_id=tenant_id,
+        campaign_id=campaign_id,
+        classification=facts.classification,
+    )
     return [
         *([LaunchBlocker(*unaccepted)] if unaccepted is not None else []),
         *_consent_blockers(facts),
         *_channel_blockers(facts),
         # The script its calls speak changes while it runs (its own is saved straight onto
         # its calls; its agent's is put live independently and only warns), so an offer
-        # added after launch is refused here or it is spoken on every remaining call.
-        *await _promotional_script_blockers(session, facts, campaign_id),
+        # added after launch is refused here or it is spoken on every remaining call. The same
+        # of the message it plays instead.
+        *(
+            await _promotional_script_blockers(session, facts, campaign_id)
+            if message is None
+            else [LaunchBlocker(*blocker) for blocker in message]
+        ),
         *([LaunchBlocker(*unscrubbed)] if unscrubbed is not None else []),
     ]
 
@@ -1724,7 +1735,20 @@ async def launch_blockers(
     # Imported here: `agents.script_gate` reaches `campaigns.workspace` through the checks.
     from apps.api.agents import script_gate
 
-    faulted = await script_gate.blocking_findings(session, "campaign", campaign_id)
+    # What it plays instead, when its agent does not talk (D-1335): the script is not spoken, so
+    # nothing in it can hold the calls back.
+    message = await played_message.blockers(
+        session,
+        tenant_id=tenant_id,
+        campaign_id=campaign_id,
+        classification=facts.classification,
+    )
+    blockers.extend(LaunchBlocker(*blocker) for blocker in message or ())
+    faulted = (
+        await script_gate.blocking_findings(session, "campaign", campaign_id)
+        if message is None
+        else ()
+    )
     if faulted:
         blockers.append(
             LaunchBlocker(
@@ -1772,7 +1796,8 @@ async def launch_blockers(
     blockers.extend(_channel_blockers(facts))
     # And whether what it says is promotional (D-943); `dispatch_blockers` asks it again
     # every tick, because the agent's live script can change while the campaign runs.
-    blockers.extend(await _promotional_script_blockers(session, facts, campaign_id))
+    if message is None:
+        blockers.extend(await _promotional_script_blockers(session, facts, campaign_id))
 
     # THE DECLARED CALLING NUMBERS (D-941), with the dial gate's own function and arguments,
     # so a campaign that every dial would refuse is not launched. Not in `dispatch_blockers`:
@@ -2490,7 +2515,8 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
                 "SELECT c.id, c.name, c.classification, c.agent_id, a.name, c.number_id, "
                 "  c.consent_source, c.consent_collected_at, c.created_at, c.retry_policy, "
                 f"  {PAUSE_REASON_SQL}, c.complaint_reviewed_at, c.tenant_id, a.status, "
-                "  c.purpose, c.goal, c.archived_at, c.archived_by_realm, c.archive_reason "
+                "  c.purpose, c.goal, c.archived_at, c.archived_by_realm, c.archive_reason, "
+                "  c.plays_message "
                 "FROM campaigns c JOIN agents a ON a.id = c.agent_id WHERE c.id = :cid"
             ),
             {"cid": campaign_id},
@@ -2563,6 +2589,7 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         "agent_name": about[4],
         "purpose": about[14],
         "goal": about[15],
+        "plays_message": bool(about[19]),
         "archived_at": about[16],
         "archived_by_realm": about[17],
         "archive_reason": about[18],

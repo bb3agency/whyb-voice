@@ -109,7 +109,7 @@ from apps.api.agents.service import (
 from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.callbacks import service as callbacks_service
 from apps.api.callbacks.service import DIAL_REFUSED_RULE
-from apps.api.campaigns import cut_short
+from apps.api.campaigns import cut_short, played_message
 from apps.api.campaigns.brief import campaign_call_reason
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.call_timing import spread_retry_at
@@ -1507,7 +1507,15 @@ async def _dispatch_for_campaign(
                 # it — and writing it after the dial returned meant a lost response left
                 # a contact with no link, which `_reap_stuck_dialing` then returned to
                 # the ladder and rang a second time.
-                variant = opening_variant(contact_id, opening_b)
+                plays, message = await played_message.to_play(session, campaign_id)
+                if plays and message is None:
+                    # Taken away since this batch was claimed; the next tick says why.
+                    await _refuse_contact(
+                        session, contact_id, rule=played_message.MESSAGE_MISSING, prior=prior
+                    )
+                    blocked += 1
+                    continue
+                variant = None if plays else opening_variant(contact_id, opening_b)
                 await dispatch_call(
                     session,
                     tenant_id=tenant_id,
@@ -1524,6 +1532,7 @@ async def _dispatch_for_campaign(
                     contact_details=contact_details_of(custom),
                     opening_line=opening_b if variant == "b" else None,
                     campaign=via,
+                    plays=message,
                 )
             except ContactNoLongerClaimedError:
                 # Settled by another writer since the claim (an erasure, in practice).

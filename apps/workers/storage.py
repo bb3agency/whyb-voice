@@ -1134,6 +1134,38 @@ async def read_voice_preview(key: str) -> bytes | None:
 VOICE_CONSENT_PREFIX = "voice-consents"
 
 
+#: A campaign's message (D-1335): `campaign-messages/{tenant}/{message}/{slot}.wav`. `recording` is
+#: what the owner sent, kept until the message is made of it; `message` is what calls play.
+CAMPAIGN_MESSAGE_PREFIX = "campaign-messages"
+
+
+def campaign_message_key(
+    *, tenant_id: UUID, message_id: UUID, slot: Literal["recording", "message"]
+) -> str:
+    return f"{campaign_message_tenant_prefix(tenant_id=tenant_id)}{message_id}/{slot}.wav"
+
+
+def campaign_message_tenant_prefix(*, tenant_id: UUID) -> str:
+    """Every message of one account, what an offboarding empties."""
+    return f"{CAMPAIGN_MESSAGE_PREFIX}/{tenant_id}/"
+
+
+async def store_campaign_message(key: str, sound: bytes) -> str:
+    return await _put_document(
+        key=key,
+        data=sound,
+        content_type="audio/wav",
+        log_event="campaign_message_store_failed",
+        refusal="Object storage refused a campaign's message",
+    )
+
+
+async def read_campaign_message(key: str) -> bytes | None:
+    if not key.startswith(f"{CAMPAIGN_MESSAGE_PREFIX}/"):
+        raise ValueError("not a campaign message key")
+    return await read_kb_object(key)
+
+
 def voice_consent_key(voice_id: str) -> str:
     return f"{VOICE_CONSENT_PREFIX}/{hashlib.sha256(voice_id.encode()).hexdigest()}"
 

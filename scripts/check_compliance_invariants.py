@@ -399,6 +399,7 @@ def gate_registry() -> GateRegistry:
     )
     from apps.api.engine.capabilities import require_call_compliance_floor
     from apps.api.engine.forwarding_probe import PlacesForwardingTests
+    from apps.api.engine.played import PlaysMessages
     from apps.workers.whatsapp import Destination, get_whatsapp_transport
     from whyb_shared.engine import (
         TRUTHFUL_ANSWER_DIRECTIVE,
@@ -429,6 +430,7 @@ def gate_registry() -> GateRegistry:
             {
                 VoiceEngine.start_outbound_call.__name__,
                 PlacesForwardingTests.place_forwarding_test_call.__name__,
+                PlaysMessages.start_played_call.__name__,
             }
         ),
         transport_factory=get_whatsapp_transport.__name__,
@@ -598,7 +600,7 @@ def _engine_sites(roots: Iterable[Path] | None = None) -> list[CallSite]:
     try:
         verbs: Iterable[str] = gate_registry().engine_dial_verbs
     except Exception:  # pragma: no cover - blind_spots() reports this first
-        verbs = ("start_outbound_call", "place_forwarding_test_call")
+        verbs = ("start_outbound_call", "place_forwarding_test_call", "start_played_call")
     return list(_scan(verbs, roots))
 
 

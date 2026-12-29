@@ -296,6 +296,7 @@ from apps.api.engine.outage import (
     note_dial_failure,
     note_dial_success,
 )
+from apps.api.engine.played import PlayedMessage, PlaysMessages
 from apps.api.engine.publish_view import publish_digest
 from apps.api.engine.vendor_http import (
     LINES_BUSY_CODE,
@@ -6293,8 +6294,12 @@ async def dispatch_call(
     copy_test: CopyTestDial | None = None,
     why: CallWhy | None = None,
     facts: AccountFacts | None = None,
+    plays: PlayedMessage | None = None,
 ) -> str:
     """Place ONE outbound call. The caller has already passed the compliance gate.
+
+    `plays` is the message a campaign plays instead of its agent talking (D-1335). Nothing of an
+    agent is on such a call, so nothing is composed or looked up for one.
 
     `why` is what this call's own facts say it is for (`crm/why_call`). The language's sentence
     for it is said before the opening's question, and a call that has one is not opened with the
@@ -6411,6 +6416,14 @@ async def dispatch_call(
     if sum(holder is not None for holder in (campaign, line_test, line, copy_test)) > 1:
         raise ValueError("a call rings through one holder: campaign, line_test, line or copy")
 
+    engine = get_engine()
+    if plays is not None and not isinstance(engine, PlaysMessages):
+        raise ProblemError.business_rule(
+            "message_cannot_play",
+            "Messages cannot be played right now.",
+            remediation="Let the agent talk, or try later.",
+        )
+
     agent = await _load_agent(
         session, tenant_id, agent_id, facts=facts.of(tenant_id) if facts is not None else None
     )
@@ -6495,6 +6508,7 @@ async def dispatch_call(
         or owner_test is not None
         or campaign is not None
         or holder_line is not None
+        or plays is not None
         or not agent["engine_agent_ref"]
         else await assignment.assign(
             session, agent_id=agent_id, unit_key=str(lead_id) if lead_id else phone_e164
@@ -6533,6 +6547,7 @@ async def dispatch_call(
         if trial is None
         and copy_test is None
         and line_test is None
+        and plays is None
         and not (opening_line and opening_line.strip())
         else None
     )
@@ -6557,8 +6572,12 @@ async def dispatch_call(
             await hold_person(intent, tenant_id=tenant_id, phone_e164=phone_e164)
         if trial is not None:
             await _hold_trial_line(intent)
-            studio_left = await refuse_trial_studio_over_cap(
-                intent, tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=dial_ref
+            studio_left = (
+                await refuse_trial_studio_over_cap(
+                    intent, tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=dial_ref
+                )
+                if plays is None
+                else None
             )
             if studio_left is not None:
                 # A Studio test call stops where the trial's Studio minutes do, not at the
@@ -6576,9 +6595,10 @@ async def dispatch_call(
         await intent.execute(
             text(
                 "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, from_e164, "
-                "to_e164, trial_call, paid_test_call, inbound_line_id, engine_agent_ref, status, "
-                "created_at, updated_at) VALUES (:id, :tid, :aid, :ecid, 'outbound', :from_e, "
-                ":to_e, :trial, :owner_test, :line, :ref, 'queued', now(), now())"
+                "to_e164, trial_call, paid_test_call, inbound_line_id, engine_agent_ref, "
+                "played_message_id, played_s, status, created_at, updated_at) VALUES (:id, :tid, "
+                ":aid, :ecid, 'outbound', :from_e, :to_e, :trial, :owner_test, :line, :ref, "
+                ":played, :played_s, 'queued', now(), now())"
             ),
             {
                 "id": call_id,
@@ -6593,6 +6613,8 @@ async def dispatch_call(
                 "to_e": phone_e164,
                 "trial": trial is not None,
                 "owner_test": owner_test is not None,
+                "played": plays.message_id if plays is not None else None,
+                "played_s": plays.seconds if plays is not None else None,
             },
         )
         if owner_test is not None:
@@ -6610,128 +6632,141 @@ async def dispatch_call(
     from apps.api.campaigns.contact_details import known_name, lead_details
     from apps.api.crm.caller_lookup import earlier_calls
 
-    try:
-        # A dial for a known lead that brings no list row of its own (a new lead's first call,
-        # a call-back outside a campaign, the "call this lead" button) carries the lead's stored
-        # details instead, through the same call variables and details line (D-940). A campaign
-        # row, when there is one, is what the client chose to say on that campaign's calls, so
-        # it is not mixed with the lead's.
-        details = dict(contact_details or {})
-        if not details and lead_id is not None:
-            details = await lead_details(session, lead_id=lead_id)
-            details_from_lead = True
+    details: dict[str, str] = {}
+    person: str | None = None
+    prefill = CallerPrefill()
+    recalled = ""
+    if plays is None:
+        try:
+            # A dial for a known lead that brings no list row of its own (a new lead's first call,
+            # a call-back outside a campaign, the "call this lead" button) carries the lead's stored
+            # details instead, through the same call variables and details line (D-940). A campaign
+            # row, when there is one, is what the client chose to say on that campaign's calls, so
+            # it is not mixed with the lead's.
+            details = dict(contact_details or {})
+            if not details and lead_id is not None:
+                details = await lead_details(session, lead_id=lead_id)
+                details_from_lead = True
 
-        engine = get_engine()
-        # Who the person is, by the owner's own records first: the name the dial brought (the
-        # list's), else the account's lead for this number. A campaign dial brings no lead, and
-        # without this read a list row with no name fell straight to the lookup below.
-        person = lead_name.strip() if lead_name and lead_name.strip() else None
-        if person is None and trial is None and owner_test is None:
-            person = await known_name(
-                session, phone_e164=phone_e164, agent_id=agent_id, lead_id=lead_id
-            )
-        # The client's caller lookup, BEFORE the dial on an engine that takes a name and call
-        # variables (D-700): the person is greeted by name with no wait on the line. It names
-        # the person only when the owner's records do not, and what it found about somebody
-        # else of another name is not used (`for_person`).
-        prefill = for_person(
-            await pre_dial_lookup(
-                session,
-                tenant_id=tenant_id,
-                agent_id=agent_id,
-                phone_e164=phone_e164,
-                job=Job.of(
-                    campaign_id=None if campaign is None else campaign.campaign_id,
-                    inbound_line_id=None if holder_line is None else holder_line.line_id,
-                ),
-            )
-            if engine.name in ACTION_ENGINES and trial is None
-            else CallerPrefill(),
-            person,
-        )
-        # Only what reads as a name, as the engine says it (`own_stack.call_variables`): with the
-        # rest dropped there, the opening that asks for the person asked for nobody.
-        person = person_name_value(person or prefill.name or "") or None
-        recalled = (
-            await earlier_calls(session, agent_id=agent_id, phone_e164=phone_e164)
-            if hosted_agent_limits(engine).recalls_our_calls
-            else ""
-        )
-    except Exception as exc:
-        # Nothing has been asked of the engine yet, so nobody was rung: closed, rather than
-        # left `queued` to hold a line and read as a call with this person that is still on.
-        await _close_unplaced_dial(
-            tenant_id,
-            call_id=call_id,
-            code=exc.code if isinstance(exc, ProblemError) else type(exc).__name__,
-        )
-        raise
-    try:
-        handle = await engine.start_outbound_call(
-            dial_ref,
-            phone_e164,
-            CallContext(
-                lead_id=str(lead_id) if lead_id else None,
-                lead_name=person,
-                fields=prefill.variables,
-                contact_details=details,
-                details_from_lead=details_from_lead,
-                context_note=context_note,
-                earlier_calls=recalled,
-                # The per-call prompt with `{{ }}` merge fields resolved from THIS lead's
-                # data (structured builder, D-script). Only the values known at dial time
-                # are supplied; an unfilled field collapses to nothing rather than being
-                # spoken as a literal `{{ }}` (see `substitute_variables`). On an engine
-                # that holds the prompt as agent state (`control_plane`)
-                # this returns None, so the merge only runs on engines that carry the
-                # prompt per call.
-                system_prompt=_call_prompt_for(
-                    engine,
-                    tenant_id,
-                    speaker,
-                    merge_values={"lead_name": person, "phone": phone_e164},
-                ),
-                from_e164=from_e164,
-                # Our intent row's id, for an engine whose carrier calls back into our
-                # routes with it in the path (`whyb_shared.carrier.answer_path`).
-                call_id=str(call_id),
-                max_call_seconds=(
-                    trial.max_call_seconds
-                    if trial is not None
-                    else owner_test.max_call_seconds
-                    if owner_test is not None
-                    else None
-                ),
-                opening=with_why(
-                    (
-                        # A line answers calls, so its test call opens as an answering agent's.
-                        dial_first_words(
-                            cast(AgentRow, {**agent, "direction": "inbound"}),
-                            test_call=True,
-                            call_is_recorded=engine.capabilities.records_audio,
-                        )
-                        if line_test is not None
-                        else campaign_first_words(
-                            speaker,
-                            opening_line,
-                            call_is_recorded=engine.capabilities.records_audio,
-                        )
-                        if opening_line and opening_line.strip()
-                        else dial_first_words(
-                            speaker,
-                            test_call=trial is not None or owner_test is not None,
-                            call_is_recorded=engine.capabilities.records_audio,
-                            lead_name=None if why_said else person,
-                            through_line=line is not None,
-                        )
-                        or held_first_words
-                    )
-                    or "",
-                    why_said,
+            # Who the person is, by the owner's own records first: the name the dial brought (the
+            # list's), else the account's lead for this number. A campaign dial brings no lead, and
+            # without this read a list row with no name fell straight to the lookup below.
+            person = lead_name.strip() if lead_name and lead_name.strip() else None
+            if person is None and trial is None and owner_test is None:
+                person = await known_name(
+                    session, phone_e164=phone_e164, agent_id=agent_id, lead_id=lead_id
                 )
-                or None,
-            ),
-        )
+            # The client's caller lookup, BEFORE the dial on an engine that takes a name and call
+            # variables (D-700): the person is greeted by name with no wait on the line. It names
+            # the person only when the owner's records do not, and what it found about somebody
+            # else of another name is not used (`for_person`).
+            prefill = for_person(
+                await pre_dial_lookup(
+                    session,
+                    tenant_id=tenant_id,
+                    agent_id=agent_id,
+                    phone_e164=phone_e164,
+                    job=Job.of(
+                        campaign_id=None if campaign is None else campaign.campaign_id,
+                        inbound_line_id=None if holder_line is None else holder_line.line_id,
+                    ),
+                )
+                if engine.name in ACTION_ENGINES and trial is None
+                else CallerPrefill(),
+                person,
+            )
+            # Only what reads as a name, as the engine says it (`own_stack.call_variables`): with the
+            # rest dropped there, the opening that asks for the person asked for nobody.
+            person = person_name_value(person or prefill.name or "") or None
+            recalled = (
+                await earlier_calls(session, agent_id=agent_id, phone_e164=phone_e164)
+                if hosted_agent_limits(engine).recalls_our_calls
+                else ""
+            )
+        except Exception as exc:
+            # Nothing has been asked of the engine yet, so nobody was rung: closed, rather than
+            # left `queued` to hold a line and read as a call with this person that is still on.
+            await _close_unplaced_dial(
+                tenant_id,
+                call_id=call_id,
+                code=exc.code if isinstance(exc, ProblemError) else type(exc).__name__,
+            )
+            raise
+    try:
+        if plays is not None:
+            assert isinstance(engine, PlaysMessages)  # refused above otherwise
+            handle = await engine.start_played_call(
+                dial_ref,
+                phone_e164,
+                CallContext(from_e164=from_e164, call_id=str(call_id), system_prompt=None),
+                plays,
+            )
+        else:
+            handle = await engine.start_outbound_call(
+                dial_ref,
+                phone_e164,
+                CallContext(
+                    lead_id=str(lead_id) if lead_id else None,
+                    lead_name=person,
+                    fields=prefill.variables,
+                    contact_details=details,
+                    details_from_lead=details_from_lead,
+                    context_note=context_note,
+                    earlier_calls=recalled,
+                    # The per-call prompt with `{{ }}` merge fields resolved from THIS lead's
+                    # data (structured builder, D-script). Only the values known at dial time
+                    # are supplied; an unfilled field collapses to nothing rather than being
+                    # spoken as a literal `{{ }}` (see `substitute_variables`). On an engine
+                    # that holds the prompt as agent state (`control_plane`)
+                    # this returns None, so the merge only runs on engines that carry the
+                    # prompt per call.
+                    system_prompt=_call_prompt_for(
+                        engine,
+                        tenant_id,
+                        speaker,
+                        merge_values={"lead_name": person, "phone": phone_e164},
+                    ),
+                    from_e164=from_e164,
+                    # Our intent row's id, for an engine whose carrier calls back into our
+                    # routes with it in the path (`whyb_shared.carrier.answer_path`).
+                    call_id=str(call_id),
+                    max_call_seconds=(
+                        trial.max_call_seconds
+                        if trial is not None
+                        else owner_test.max_call_seconds
+                        if owner_test is not None
+                        else None
+                    ),
+                    opening=with_why(
+                        (
+                            # A line answers calls, so its test call opens as an answering agent's.
+                            dial_first_words(
+                                cast(AgentRow, {**agent, "direction": "inbound"}),
+                                test_call=True,
+                                call_is_recorded=engine.capabilities.records_audio,
+                            )
+                            if line_test is not None
+                            else campaign_first_words(
+                                speaker,
+                                opening_line,
+                                call_is_recorded=engine.capabilities.records_audio,
+                            )
+                            if opening_line and opening_line.strip()
+                            else dial_first_words(
+                                speaker,
+                                test_call=trial is not None or owner_test is not None,
+                                call_is_recorded=engine.capabilities.records_audio,
+                                lead_name=None if why_said else person,
+                                through_line=line is not None,
+                            )
+                            or held_first_words
+                        )
+                        or "",
+                        why_said,
+                    )
+                    or None,
+                ),
+            )
     except Exception as exc:
         # `Exception`, NOT `BaseException`. A `CancelledError` through this await is a
         # worker being shut down or a job overrunning `job_timeout`; arq retries the job

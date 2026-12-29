@@ -18,6 +18,7 @@ match is a CHECK at launch, not a convention.
 """
 
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
@@ -27,6 +28,8 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -64,6 +67,9 @@ CAMPAIGN_KINDS = ("standard", "pip")
 #: `account_reopened`: it was calling when the account closed (`tenancy/reopened`).
 AUTO_PAUSE_REASONS = ("complaint_spike", "out_of_credit", "spend_cap", "account_reopened")
 LEFT_OUT_KINDS = ("listed", "added")
+
+MESSAGE_SOURCES = ("typed", "recording")
+MESSAGE_STATES = ("making", "ready", "failed")
 
 CONTACT_STATUSES = (
     "pending",
@@ -290,6 +296,14 @@ class Campaign(PKMixin, TimestampMixin, Base):
     test_call_ids: Mapped[list[UUID]] = mapped_column(
         ARRAY(PG_UUID(as_uuid=True)), nullable=False, server_default=text("'{}'::uuid[]")
     )
+    #: Its calls play a message instead of the agent talking (D-1335), and the message they play
+    #: now. The goal, files and script stay as they are, unread, until it is switched back.
+    plays_message: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+    message_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("campaign_messages.id", ondelete="SET NULL", use_alter=True)
+    )
     #: `pip` for a campaign a dialling plan made (D-893, migration f4b8d2a61c39), so its
     #: calls get a campaign's line limit, pacing, hours and retries; `standard` otherwise.
     kind: Mapped[str] = mapped_column(String(16), nullable=False, server_default="standard")
@@ -374,6 +388,45 @@ class Campaign(PKMixin, TimestampMixin, Base):
     #: is "autogenerate + hand-review diff", which makes an unreviewed accept a data-loss
     #: event on compliance evidence.
     dnc_scrubbed_at: Mapped[datetime | None]
+
+
+class CampaignMessage(PKMixin, TimestampMixin, Base):
+    """One message made for a campaign to play (D-1335, `campaigns/played_message.py`): typed
+    words one of our voices said, or the owner's recording. Never changed once ready: a new one is
+    a new row, so a call keeps the message it played."""
+
+    __tablename__ = "campaign_messages"
+    __table_args__ = (
+        CheckConstraint(f"source IN {MESSAGE_SOURCES!r}", name="source_enum"),
+        CheckConstraint(f"state IN {MESSAGE_STATES!r}", name="state_enum"),
+        CheckConstraint(
+            "state <> 'ready' OR (audio_key IS NOT NULL AND seconds > 0 AND body IS NOT NULL)",
+            name="ready_is_whole",
+        ),
+        Index("ix_campaign_messages_campaign", "campaign_id", "created_at"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    campaign_id: Mapped[UUID] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False
+    )
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False, server_default="making")
+    #: Why it failed, as a code of `played_message.PROBLEMS`.
+    problem: Mapped[str | None] = mapped_column(Text)
+    #: The typed words, or what was heard in the recording: what the offers check reads.
+    body: Mapped[str | None] = mapped_column(Text)
+    #: The AI sentence said before the typed words, when the account's notice was on.
+    begins_with: Mapped[str | None] = mapped_column(Text)
+    voice_id: Mapped[str | None] = mapped_column(Text)
+    file_name: Mapped[str | None] = mapped_column(Text)
+    audio_key: Mapped[str | None] = mapped_column(Text)
+    seconds: Mapped[Decimal | None] = mapped_column(Numeric(6, 1))
+    #: Its loudness along its length, 0 to 100, for the player.
+    bars: Mapped[list[int] | None] = mapped_column(ARRAY(SmallInteger))
+    created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 
 MATERIAL_KINDS = ("file", "link", "note")

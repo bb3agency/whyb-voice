@@ -65,6 +65,7 @@ from apps.api.billing.gst import GST_STATUS_SENTENCE, supplier_identity
 from apps.api.billing.lots import read_open_lots
 from apps.api.billing.number_rental import RENTAL_CHARGE_LABEL, RENTAL_CHARGE_META_KIND
 from apps.api.billing.payments import REFUND_PROCESSING_DAYS, refunds_in_flight
+from apps.api.billing.played_calls import PLAYED_CALL_LABEL
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.refund_hold import (
     REFUND_HOLD_KIND,
@@ -80,6 +81,7 @@ from apps.api.billing.service import (
     DISPUTE_RELEASE_KIND,
     LOT_REPRICE_META_KIND,
     PAYMENT_REF_SQL,
+    PLAYED_CALL_META_KIND,
     allocate_paise,
     bank_transfer_standing_inr,
     chosen_low_balance_line,
@@ -670,6 +672,8 @@ def _entry_label(*, reason: str, kind: object) -> str | None:
     """
     if reason == "usage" and kind == RENTAL_CHARGE_META_KIND:
         return RENTAL_CHARGE_LABEL
+    if reason == "usage" and kind == PLAYED_CALL_META_KIND:
+        return PLAYED_CALL_LABEL
     if reason == "bonus" and kind == PACK_BONUS_META_KIND:
         return PACK_BONUS_LABEL
     if reason == "bonus" and kind == PACK_BONUS_CLAWBACK_META_KIND:

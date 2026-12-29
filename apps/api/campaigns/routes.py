@@ -400,6 +400,16 @@ class GoalCountsOut(Strict):
     not_judged: int
 
 
+class PlayedResultsOut(Strict):
+    """How the calls that played a message went (D-1335)."""
+
+    answered: int
+    heard_all: int
+    hung_up_early: int
+    #: How long answered calls lasted, in seconds; null before the first.
+    average_s: int | None
+
+
 class CampaignResultsOut(Strict):
     """A campaign's totals (FLOWS §5): reach, conversations, leads, spend."""
 
@@ -435,6 +445,8 @@ class CampaignResultsOut(Strict):
     #: People by the agent's own outcome (D-836) of their latest answered call, most common
     #: first.
     business_outcomes: list[BusinessOutcomeCountOut]
+    #: Its calls that played a message; null when none did.
+    played: PlayedResultsOut | None = None
     #: People whose latest answered call came to none of the agent's own outcomes.
     business_outcomes_unset: int
     #: Each choice field the agent captures, over the people its answered calls reached.
@@ -704,6 +716,8 @@ class ProgressOut(Strict):
     archived_at: datetime | None = None
     archived_by_realm: Literal["client", "admin"] | None = None
     archive_reason: str | None = None
+    #: Its calls play a message instead of the agent talking (`campaigns/message_routes`).
+    plays_message: bool = False
     #: Why it calls and what a good call ends with; None when nobody has said.
     purpose: str | None
     goal: str | None
@@ -2471,7 +2485,9 @@ class CostEstimateOut(Strict):
     inr_per_min: str | None
     low_inr: str | None
     high_inr: str | None
-    unknown: Literal["no_people", "too_few_calls", "no_credit", "no_billing_access"] | None
+    unknown: (
+        Literal["no_people", "too_few_calls", "no_credit", "no_message", "no_billing_access"] | None
+    )
 
 
 @router.get(

@@ -18,6 +18,8 @@
     "carrier_number_papers_not_accepted": "The phone company has not approved this number's papers yet.",
     "carrier_number_papers_suspended": "The phone company has stopped calls from your numbers after complaints.",
     "client_number_unavailable": "There was no number of yours to call from.",
+    "message_missing": "The message this campaign plays was not ready.",
+    "message_cannot_play": "Messages could not be played.",
     "campaign_number_unavailable": "The number this campaign calls from could not be used.",
     "engine_rate_limited": "The phone system asked us to slow down.",
     "engine_number_daily_limit": "The number this campaign calls from has made its calls for today.",

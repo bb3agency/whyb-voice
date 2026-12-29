@@ -36,6 +36,7 @@ from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.campaigns import (
     diagnose,
     notes_live,
+    played_message,
     script_draft,
     script_history,
     script_merge,
@@ -1418,7 +1419,11 @@ async def campaign_test_call(
         own_number_attested=payload.number_is_mine,
         # A campaign that says only what its agent says is heard through the agent itself,
         # while that agent holds an engine agent of its own (D-1019).
-        campaign_id=campaign_id if await needs_its_own(session, campaign_id) else None,
+        # What it plays is the campaign's own.
+        campaign_id=campaign_id
+        if await needs_its_own(session, campaign_id)
+        or (await played_message.to_play(session, campaign_id))[0]
+        else None,
     )
     if result.call_id is not None:
         await remember_test_number(session, payload.number)

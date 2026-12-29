@@ -19,6 +19,7 @@ import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Final, Literal, cast
 from uuid import UUID
 
@@ -318,6 +319,18 @@ class ChargedFacts(BaseModel):
     streams: str | None = None
 
 
+class PlayedFacts(BaseModel):
+    """The message a call plays instead of an agent talking, and what a step of it costs the
+    client, both as they were when it was dialled (`engine/played`)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    message_id: UUID
+    seconds: Decimal
+    step_seconds: int
+    step_inr: Decimal
+
+
 class CallFacts(BaseModel):
     """What one call needs to know about the person on it. Sealed at rest."""
 
@@ -330,6 +343,8 @@ class CallFacts(BaseModel):
     opening: str = ""
     #: Every value the prompt and the opening are filled with.
     values: dict[str, str] = Field(default_factory=dict)
+    #: The message it plays; our loop is never on such a call. None when an agent talks.
+    plays: PlayedFacts | None = None
     #: The company whose voice spoke when the call opened (`own_stack.ran_on`).
     spoken_by: str = ""
     #: The company whose voice the present part began with: Sarvam's, once a voice of another
@@ -697,6 +712,7 @@ __all__ = [
     "CallRow",
     "ChargedFacts",
     "HeldAgent",
+    "PlayedFacts",
     "absent",
     "agent_ref",
     "call_ref",

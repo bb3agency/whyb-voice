@@ -550,6 +550,12 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
             "every field — so a caller's deletion request has nothing to match here. The "
             "rows end with the engagement, which `execute_tenant_erasure` covers."
         ),
+        "campaign_messages": (
+            "What the BUSINESS plays on a campaign's calls (D-1335): the words it typed, or what "
+            "was heard in its own recording, the same for everybody it rings. It names no caller "
+            "and holds no number, so a caller's deletion request has nothing to match here. The "
+            "rows and their sound end with the engagement, which `execute_tenant_erasure` covers."
+        ),
         "agent_engine_retirements": (
             "What the adoption job (D-1019) did with an agent's own engine agent: ids, the "
             "vendor handle, an outcome from a CHECK and OUR reason code in `reason`. No caller "

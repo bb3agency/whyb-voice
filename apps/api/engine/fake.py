@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -42,6 +43,7 @@ from whyb_shared.engine import (
     ModelConfig,
     NumberSearch,
     NumberSpec,
+    PlayedCall,
     ProvisionedNumber,
     RecallOutcome,
     WebhookAuthMethod,
@@ -71,6 +73,7 @@ from apps.api.engine.capabilities import (
     require_speech_leg,
 )
 from apps.api.engine.document import engine_document
+from apps.api.engine.played import PlayedMessage
 
 
 # A short code-mixed exchange: Telugu with English clinical terms, which is what
@@ -112,6 +115,8 @@ class _StoredCall(TypedDict):
     #: Written by `start_outbound_call` only; `seed_inbound_call` stages a call that was
     #: never dialled through us and so has neither.
     context: NotRequired[dict[str, Any]]
+    #: Written by `start_played_call` only: what the call played, nobody having spoken on it.
+    played: NotRequired[dict[str, Any]]
     system_prompt: NotRequired[str | None]
     #: Written by `transfer` only, and only after the capability check passed — the
     #: read-back that lets a test prove the escalation reached the engine.
@@ -796,6 +801,35 @@ class FakeEngine:
         }
         return handle
 
+    def plays_messages(self) -> bool:
+        return True
+
+    async def start_played_call(
+        self, ref: EngineAgentRef, to: E164, ctx: CallContext, message: PlayedMessage
+    ) -> CallHandle:
+        """A call heard to the end of its message."""
+        handle = self._stable_id("fakeplay", ref, to, str(len(self._calls)))
+        now, seconds = datetime.now(UTC), math.ceil(message.seconds)
+        self._calls[handle] = {
+            "agent_ref": ref,
+            "direction": "outbound",
+            "status": "completed",
+            "started_at": now,
+            "ended_at": now + timedelta(seconds=seconds),
+            "duration_s": seconds,
+            "from_e164": ctx.from_e164 or "+911140000000",
+            "to_e164": to,
+            "context": ctx.model_dump(),
+            "system_prompt": None,
+            "played": {
+                "message_id": str(message.message_id),
+                "seconds": str(message.seconds),
+                "step_seconds": message.step_seconds,
+                "step_inr": str(message.step_inr),
+            },
+        }
+        return handle
+
     def call_prompt(self, call_id: CallHandle) -> str | None:
         """What prompt this engine is running for `call_id` — the read-back that makes the
         per-call compliance floor observable.
@@ -1108,6 +1142,7 @@ class FakeEngine:
     def _snapshot_from(self, call_id: str, call: _StoredCall) -> ExecutionSnapshot:
         status = call["status"]
         duration = call.get("duration_s") or 0
+        played = call.get("played")
         return ExecutionSnapshot(
             engine_call_id=call_id,
             engine_agent_ref=call.get("agent_ref") or None,
@@ -1132,8 +1167,11 @@ class FakeEngine:
             duration_s=duration,
             from_e164=call.get("from_e164"),
             to_e164=call.get("to_e164"),
-            recording_url=f"https://fake-engine.local/recordings/{call_id}.wav",
-            transcript=[
+            recording_url=None if played else f"https://fake-engine.local/recordings/{call_id}.wav",
+            played=PlayedCall.model_validate(played) if played else None,
+            transcript=[]
+            if played
+            else [
                 TranscriptTurn(call_id=call_id, idx=i, speaker=speaker, text=text)
                 for i, (speaker, text) in enumerate(SAMPLE_TURNS)
             ],

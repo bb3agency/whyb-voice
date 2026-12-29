@@ -26,6 +26,7 @@ from decimal import Decimal
 from typing import Any, Final, cast, get_args
 from uuid import UUID
 
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from whyb_shared import mayna_hearing
 from whyb_shared.call_script import fill_spoken_line
@@ -51,6 +52,7 @@ from whyb_shared.engine import (
     NumberSearch,
     NumberSpec,
     PhoneLeg,
+    PlayedCall,
     ProvisionedNumber,
     RecallOutcome,
     WebhookVerdict,
@@ -79,6 +81,7 @@ from whyb_shared.voice_session import TurnTiming as ReportedTiming
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import env_var_for, get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import joined_tenant_session, tenant_session
@@ -142,6 +145,7 @@ from apps.api.engine.own_stack import (
     ran_on,
     spoken_voice,
 )
+from apps.api.engine.played import PlayedMessage
 from apps.api.engine.recording_source import EngineRecordingSource
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
@@ -152,8 +156,9 @@ from apps.api.engine.vendor_http import (
     lines_busy_error,
     request_never_sent,
 )
-from apps.api.engine.voice_records import CallFacts, CallRow
+from apps.api.engine.voice_records import CallFacts, CallRow, PlayedFacts
 from apps.api.engine.voice_sessions import call_prompt, first_words
+from apps.api.reliability.call_claims import played_message_key
 from apps.api.reliability.loop_awake import rings_no_more
 
 log = get_logger(__name__)
@@ -279,6 +284,29 @@ async def caller_id_held(tenant_id: UUID, caller_id: E164) -> ProblemError | Non
     papers, or None: what a dial asks, for a screen that says a campaign is calling nobody."""
     line = await _line_of_caller_id(tenant_id, caller_id)
     return await papers_hold(tenant_id, caller_id) if line.name == "plivo" else None
+
+
+#: From the dial to somebody picking up, with room for a dial waiting its turn.
+_SOUND_KEPT_S: Final = 3600
+
+
+async def _leave_the_sound(handle: str, message: PlayedMessage) -> None:
+    """The message's address, where the answer of this call finds it (`played_message_key`)."""
+    # Imported here: the object store's client is heavy, and only these dials need it.
+    from apps.workers.storage import presigned_url
+
+    address = presigned_url(message.audio_key, ttl_s=_SOUND_KEPT_S, disposition="inline")
+    try:
+        if address is not None:
+            await get_redis().set(played_message_key(handle), address, ex=_SOUND_KEPT_S)
+            return
+    except RedisError as exc:
+        log.warning("played_message_not_left", extra={"error": type(exc).__name__})
+    raise _precondition(
+        "message",
+        detail="The message could not be made ready, so nobody was called.",
+        remediation="Try again in a few minutes.",
+    )
 
 
 async def _account_to_dial_from(line: Carrier, tenant_id: UUID, caller_id: E164) -> Carrier:
@@ -438,6 +466,7 @@ def call_document(row: CallRow) -> dict[str, Any]:
             "connectSeconds": facts.connect_s,
             # Set for a call picked up that our loop never took: the phone line alone was paid for.
             "lineSeconds": row.carrier_s if row.opened_at is None else None,
+            **({"plays": facts.plays.model_dump(mode="json")} if facts.plays else {}),
             "startedAt": _iso(row.created_at),
             "openedAt": _iso(row.opened_at),
             "answeredAt": _iso(row.answered_at),
@@ -825,6 +854,7 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
     settled = _when(call.get("settledAt"))
     said = [turn for turn in report.turns if turn.text.strip()] if report else []
     heard = _heard_apart(call, report)
+    plays = call.get("plays")
     return ExecutionSnapshot(
         engine_call_id=ref,
         engine_agent_ref=str(call["agent"]),
@@ -863,8 +893,9 @@ def snapshot_of(document: Mapping[str, Any]) -> ExecutionSnapshot:
             with_a_person=_with_a_person(call),
             heard_by=str(call.get("heardBy") or ""),
         )
-        if settled is not None
+        if settled is not None and not plays
         else None,
+        played=PlayedCall.model_validate(plays) if plays else None,
         problem=_problem(report) if report else None,
         llm_usage=CallLlmUsage(
             input_tokens=report.spend.input_tokens,
@@ -1139,8 +1170,81 @@ class PipecatEngine:
             values=values,
             movable=movable or not line.moves_on_close,
         )
+        await _refuse_without_a_loop(records.call_ref(tenant_id, call_id), counted=counted)
+        return await self._place(
+            line,
+            ref,
+            call_id=call_id,
+            facts=facts,
+            limit_s=limit,
+            line_limit_s=line_limit,
+            movable=movable,
+        )
+
+    def plays_messages(self) -> bool:
+        cfg = get_settings()
+        return cfg.carrier == "plivo" and bool(cfg.webhook_base_url) and carrier().ready()
+
+    async def start_played_call(
+        self, ref: EngineAgentRef, to: E164, ctx: CallContext, message: PlayedMessage
+    ) -> CallHandle:
+        """Plays `message` to whoever picks up, and nothing else: our loop is never on the call, so
+        it is not asked whether it has room. `ref` is only whose call it is."""
+        tenant_id = tenant_of_pipecat_ref(ref)
+        if tenant_id is None or not ctx.from_e164:
+            raise _precondition(
+                "caller id",
+                detail="There is no number to call from, so nobody was called.",
+                remediation="Get a number to call from.",
+            )
+        line = await _line_of_caller_id(tenant_id, ctx.from_e164)
+        if line.name != "plivo" or not line.ready():
+            raise _precondition(
+                "phone company",
+                detail="A message cannot be played from this number, so nobody was called.",
+                remediation="Call from another of your numbers.",
+            )
+        if held := await papers_hold(tenant_id, ctx.from_e164):
+            raise held
+        line = await _account_to_dial_from(line, tenant_id, ctx.from_e164)
+        call_id = UUID(ctx.call_id) if ctx.call_id else uuid7()
+        await _leave_the_sound(records.call_ref(tenant_id, call_id), message)
+        limit = math.ceil(message.seconds)
+        return await self._place(
+            line,
+            ref,
+            call_id=call_id,
+            facts=CallFacts(
+                person=to,
+                ours=ctx.from_e164,
+                movable=False,
+                plays=PlayedFacts(
+                    message_id=message.message_id,
+                    seconds=message.seconds,
+                    step_seconds=message.step_seconds,
+                    step_inr=message.step_inr,
+                ),
+            ),
+            limit_s=limit,
+            line_limit_s=limit + TIME_LIMIT_MARGIN_S,
+            movable=False,
+        )
+
+    async def _place(
+        self,
+        line: Carrier,
+        ref: EngineAgentRef,
+        *,
+        call_id: UUID,
+        facts: CallFacts,
+        limit_s: int,
+        line_limit_s: int,
+        movable: bool,
+    ) -> CallHandle:
+        """Write the call down, then ask the phone company to ring."""
+        tenant_id = tenant_of_pipecat_ref(ref)
+        assert tenant_id is not None  # read off this ref by both callers
         handle = records.call_ref(tenant_id, call_id)
-        await _refuse_without_a_loop(handle, counted=counted)
         # Its own transaction, committed before the dial: the caller's may roll back, and a
         # phone that is ringing must leave a record behind whatever happens here.
         async with tenant_session(tenant_id) as session:
@@ -1153,7 +1257,7 @@ class PipecatEngine:
                 carrier=line.name,
                 carrier_call_id=None,
                 status="queued",
-                time_limit_s=limit,
+                time_limit_s=limit_s,
                 facts=facts,
             )
             if fresh and not await has_room(
@@ -1167,11 +1271,12 @@ class PipecatEngine:
             return handle
         try:
             carrier_call_id = await line.dial(
-                to=to,
-                caller_id=ctx.from_e164,
+                to=facts.person,
+                caller_id=facts.ours,
                 ref=handle,
-                time_limit_s=line_limit,
+                time_limit_s=line_limit_s,
                 movable=movable,
+                answer="play" if facts.plays is not None else "answer",
             )
         except ProblemError as exc:
             if _nobody_rung(exc):
@@ -1179,7 +1284,7 @@ class PipecatEngine:
                 await _close_unplaced(tenant_id, call_id)
             if isinstance(exc, CarrierFullError):
                 await lines_refused(about_account=exc.about_account)
-            await note_setup_refusal(exc, tenant_id=tenant_id, caller_id=ctx.from_e164)
+            await note_setup_refusal(exc, tenant_id=tenant_id, caller_id=facts.ours)
             # Otherwise the phone may be ringing: its callbacks carry our id, and the settle
             # sweep asks the phone company about a call nothing was heard of.
             raise

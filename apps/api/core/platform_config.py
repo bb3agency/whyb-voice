@@ -635,6 +635,13 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "script_outline_repair_rounds": AppliesRule(LIVE),
     # D-1088: read through `get_settings()` on each call-back tool request.
     "callback_offer_round_minutes": AppliesRule(LIVE),
+    # D-1335: read through `get_settings()` when a message is made, priced, dialled and counted.
+    "played_message_step_inr": AppliesRule(LIVE),
+    "played_message_step_seconds": AppliesRule(LIVE),
+    "played_message_max_seconds": AppliesRule(LIVE),
+    "played_message_max_chars": AppliesRule(LIVE),
+    "played_message_lead_in_seconds": AppliesRule(LIVE),
+    "played_message_heard_slack_seconds": AppliesRule(LIVE),
     "appointment_reminder_on": AppliesRule(LIVE),
     "appointment_reminder_minutes": AppliesRule(LIVE),
     "appointment_evening_hour": AppliesRule(LIVE),

@@ -417,8 +417,8 @@ TENANT_ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
             "is not a thing a certificate may pass over in silence."
         ),
         # The sweep is `workers/retention.py::execute_tenant_erasure` over
-        # `storage.kb_tenant_prefix`, `storage.carrier_tenant_prefix` and
-        # `storage.kyc_tenant_prefix`.
+        # `storage.kb_tenant_prefix`, `storage.carrier_tenant_prefix`,
+        # `storage.campaign_message_tenant_prefix` and `storage.kyc_tenant_prefix`.
         authority=(
             "WHYB Voice's erasure scope is the caller data this account collected — calls, "
             "transcripts, extracted fields, leads and recordings — and a document the "

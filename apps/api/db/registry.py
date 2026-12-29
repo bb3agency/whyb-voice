@@ -180,6 +180,8 @@ TENANT_TABLES = [
     "appointment_steps",
     "appointment_settings",
     "calendar_channels",
+    # What a campaign plays instead of its agent talking (D-1335).
+    "campaign_messages",
     # Example-line steps the platform changed for an owner, so the change undoes exactly
     # (migration `d7c2e9a4f6b1`).
     "script_line_changes",
