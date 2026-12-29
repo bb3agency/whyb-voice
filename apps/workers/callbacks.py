@@ -393,6 +393,8 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             link = callbacks.link_callback_to_call(
                 callback.id, phone_e164=callback.phone_e164, campaign_id=origin.campaign_id
             )
+            if booking is not None:
+                link = appointment_calls.link_if_wanted(booking, callback.id, link)
             filed = None if again is None else _PlaysAgain(link, again.campaign_id)
             try:
                 # THE ONE OUTBOUND ENTRY POINT. Not a parallel dial path: everything a dial
@@ -425,7 +427,15 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 )
             except callbacks.CallbackNoLongerClaimedError:
                 # Settled by another writer since the claim (an erasure, in practice).
-                # Nothing was dialled and the row already says why, so nothing is written.
+                # Nothing was dialled and the row already says why, so nothing is written, but
+                # for a booking's call, whose booking may have changed and not its row.
+                if booking is not None:
+                    await callbacks.settle(
+                        session,
+                        callback.id,
+                        status="cancelled",
+                        reason=appointment_calls.STALE_REASON,
+                    )
                 log.info("callback_settled_before_dial", extra={"callback_id": str(callback.id)})
                 blocked += 1
                 continue

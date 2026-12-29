@@ -16,6 +16,7 @@ from apps.api.copilot.tools import ToolContext
 from apps.api.db.session import tenant_session
 from apps.api.tenancy import own_words
 from apps.api.tenancy.own_words import OwnWords
+from apps.workers import callbacks as dialler
 from apps.workers.appointments import (
     _tenant_calendars,
     appointment_tick,
@@ -275,3 +276,23 @@ async def test_a_day_with_more_bookings_than_the_page_shows_counts_them_all(
     body = shown.json()
     assert (body["counts"]["total"], body["counts"]["arrived"]) == (3, 1)
     assert [item["id"] for item in body["items"]] == [str(row.id) for row in later]
+
+
+async def test_nobody_is_rung_for_a_booking_cancelled_while_the_gate_was_deciding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _, _ = await clinic()
+    row = await book(tenant_id, soon())
+    decide = dialler.check_dispatch
+
+    async def slowly(*args: Any, **kwargs: Any) -> compliance.DispatchDecision:
+        decision = await decide(*args, **kwargs)
+        await _cancel(tenant_id, row.id)
+        return decision
+
+    monkeypatch.setattr(dialler, "check_dispatch", slowly)
+    assert (await _ring(tenant_id, row.id))["dialled"] == 0
+    async with tenant_session(tenant_id) as session:
+        placed = await session.scalar(text("SELECT count(*) FROM calls"))
+        left = await session.scalar(text("SELECT status FROM scheduled_callbacks"))
+    assert (placed, left) == (0, "cancelled")
