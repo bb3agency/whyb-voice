@@ -54,30 +54,38 @@ All under `/v1/campaigns/{campaign_id}`; the client realm; writes need `leads:di
 { plays_message: bool,
   message: Message | null,          // what calls play now
   making: Message | null,           // the newest one while it is being made, or if it failed
-  can_change: bool,                 // false once stopped, completed or archived
+  can_change: bool,                 // false once archived
   max_chars: int, max_seconds: int, max_upload_bytes: int,
   step_seconds: int, step_inr: "0.75",
   begins_with: string | null }      // the AI sentence a typed message starts with
-Message = { id, source: "typed"|"recording", text: string|null, voice_id: uuid|null,
+Message = { id, source: "typed"|"recording", words: string|null, voice_id: string|null (catalogue id),
   voice_name: string|null, file_name: string|null, status: "making"|"ready"|"failed",
   problem: string|null, seconds: number|null, bars: number[] , audio_url: string|null,
   created_at }
 ```
 `bars`: 0..100 loudness, for drawing the waveform. `audio_url` is short-lived.
 `PUT /plays` `{plays_message: bool}` → the same view.
-`POST /message` `{text, voice_id}` → 202, the same view with `making`.
+`POST /message` `{words, voice_id}` → 202, the same view with `making`.
 `POST /message/recording` multipart `file` → 202, the same view. The browser turns whatever the
 owner picked into a 16-bit one-channel WAV at 16000 samples a second before sending it
 (`decodeAudioData` + `OfflineAudioContext`), with the original name in the form field `file_name`.
 
-Problems a client can meet (problem+json `code`): `message_too_long`, `message_empty`,
+Problems a client can meet (the end of problem+json's `type`): `message_too_long`, `message_empty`,
 `message_not_sound`, `message_voice_not_offered`, `campaign_message_closed`.
 Start's blockers: `message_missing`, `message_making`, `message_promotional`,
-`message_needs_notice`, `message_cannot_play`.
+`message_needs_notice`, `message_cannot_play`, `message_needs_credit`.
 
-Live topic: `campaign` (as every change of a campaign), sent when a message becomes ready or fails.
+Live topic: `campaigns`, as every change of a campaign.
 
 `GET /{campaign_id}` (progress) gains `plays_message: bool`.
-`GET /results` gains `played: null | {answered, heard_all, hung_up_early, average_s, spent_inr}`.
-`GET /estimate` in this mode: one figure, `cost_low_inr = cost_high_inr`, the most it can come to.
-Calls list rows and a call's detail gain `played: null | {seconds, heard_all, audio_url (detail)}`.
+`GET /results` gains `played: null | {answered, heard_all, hung_up_early, average_s}`.
+`GET /cost-estimate` in this mode: one figure, `low_inr = high_inr`, the most it can come to.
+Calls list rows and a call's detail gain `played: null | {seconds, heard_all, audio_url (detail)}`;
+a listed test call gains `played_seconds`.
+
+## What reads a played call as different
+
+The healer, the averages of how long agents talk, "nobody has talked to them since" (call-backs and
+calls we cut short) and the finish estimate, which knows how long the calls will be. The emails of a
+finished campaign and of its first round say who heard the whole message. A copied campaign keeps the
+message.

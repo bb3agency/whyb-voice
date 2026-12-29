@@ -209,6 +209,25 @@ async def set_plays(session: AsyncSession, *, campaign_id: UUID, plays_message: 
     )
 
 
+async def copy_to(session: AsyncSession, *, source_id: UUID, target_id: UUID) -> None:
+    """A copied campaign does on its calls what its source does, and plays the same message. The
+    sound is the same object: none is deleted while the account lives."""
+    await session.execute(
+        text(
+            "WITH copied AS (INSERT INTO campaign_messages (id, tenant_id, campaign_id, source, "
+            "state, body, begins_with, voice_id, file_name, audio_key, seconds, bars, created_by) "
+            "SELECT :id, m.tenant_id, :target, m.source, m.state, m.body, m.begins_with, "
+            "m.voice_id, m.file_name, m.audio_key, m.seconds, m.bars, m.created_by "
+            "FROM campaigns s JOIN campaign_messages m ON m.id = s.message_id "
+            "WHERE s.id = :source RETURNING id) "
+            "UPDATE campaigns n SET plays_message = s.plays_message, "
+            "message_id = (SELECT id FROM copied) FROM campaigns s "
+            "WHERE n.id = :target AND s.id = :source"
+        ),
+        {"id": uuid7(), "target": target_id, "source": source_id},
+    )
+
+
 async def _ask_for(
     session: AsyncSession,
     *,
@@ -514,6 +533,7 @@ __all__ = [
     "asked",
     "blockers",
     "can_play",
+    "copy_to",
     "heard_all",
     "heard_all_sql",
     "make_recording",

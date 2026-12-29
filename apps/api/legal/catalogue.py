@@ -1575,6 +1575,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "date is printed. NOT MATERIAL: a client is promised more, and nobody receives "
                 "anything new.",
             ),
+            Revision(
+                "34",
+                False,
+                "D-1333: what is read from and written to a connected Google Calendar is named "
+                "as revision 41 of the privacy notice names it. NOT MATERIAL: owners were told of "
+                "it by that notice, and nobody receives anything new.",
+            ),
         ),
         effective_date="2026-12-29",
     ),

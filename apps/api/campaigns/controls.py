@@ -40,7 +40,7 @@ from apps.api.agents import caller_help
 from apps.api.agents.lifecycle import assert_assignable
 from apps.api.agents.opening_notices import queue_holder_opening_notices
 from apps.api.callbacks.service import call_off_for_ended_campaigns
-from apps.api.campaigns import agent_move, improve, workspace
+from apps.api.campaigns import agent_move, improve, played_message, workspace
 from apps.api.campaigns.business_window import validated_days
 from apps.api.campaigns.engine_agent import end_campaign_agent
 from apps.api.campaigns.job_ref import Job
@@ -760,6 +760,7 @@ async def duplicate_campaign(
         {"days": row[11], "cid": campaign_id, "source": source_id},
     )
     await copy_workspace(session, tenant_id=tenant_id, source_id=source_id, target_id=campaign_id)
+    await played_message.copy_to(session, source_id=source_id, target_id=campaign_id)
     if not with_unreached:
         return campaign_id, 0
     await improve.redo_opening(session, source_id=source_id, target_id=campaign_id)

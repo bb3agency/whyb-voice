@@ -40,7 +40,7 @@ class PlayedMessageOut(_Strict):
     #: Why it could not be made, in words for its owner.
     problem: str | None
     #: The typed words, or what was heard in the recording once it is ready.
-    text: str | None
+    words: str | None
     voice_id: str | None
     voice_name: str | None
     file_name: str | None
@@ -75,7 +75,7 @@ class CampaignPlaysIn(_Strict):
 
 class TypedMessageIn(_Strict):
     #: Bounded again by the console's `played_message_max_chars`.
-    text: str = Field(min_length=1, max_length=10_000)
+    words: str = Field(min_length=1, max_length=10_000)
     voice_id: str = Field(min_length=1, max_length=200)
 
 
@@ -88,7 +88,7 @@ def _shown(message: played_message.Message | None) -> PlayedMessageOut | None:
         source=message.source,
         status=message.state,
         problem=played_message.PROBLEMS[message.problem] if message.problem else None,
-        text=message.body,
+        words=message.body,
         voice_id=message.voice_id,
         voice_name=message.voice_name,
         file_name=message.file_name,
@@ -201,7 +201,7 @@ async def type_message(
         session,
         tenant_id=principal.tenant_id,
         campaign_id=campaign_id,
-        words=payload.text,
+        words=payload.words,
         voice_id=payload.voice_id,
         by=principal.user_id,
     )

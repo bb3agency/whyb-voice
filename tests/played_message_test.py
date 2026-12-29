@@ -457,6 +457,26 @@ async def test_what_holds_a_message_back() -> None:
     assert await _blockers(tenant, campaign) == ["message_needs_credit"]
 
 
+async def test_a_copied_campaign_plays_the_same_message() -> None:
+    from apps.api.campaigns.controls import duplicate_campaign
+
+    account = await _account()
+    for held in (False, True):
+        source = await _campaign(account)
+        message = await _message(account.tenant_id, source) if held else None
+        async with tenant_session(account.tenant_id) as session:
+            copy, _ = await duplicate_campaign(
+                session,
+                tenant_id=account.tenant_id,
+                source_id=source,
+                name=None,
+                with_unreached=False,
+            )
+            plays, played = await played_message.to_play(session, copy)
+        assert plays is held and (played is not None) is held
+        assert played is None or played.message_id != message, "a row of its own"
+
+
 async def test_an_engine_that_cannot_play_is_never_asked_to_talk_instead(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -544,11 +564,11 @@ async def test_typed_words_are_said_and_played_from_then_on(
 
     on = await client.put(f"{base}/plays", json={"plays_message": True}, headers=account.headers)
     assert on.json()["plays_message"] is True
-    typed = {"text": f"  {WORDS}\n", "voice_id": "engine:sarvam-v3-pavan"}
+    typed = {"words": f"  {WORDS}\n", "voice_id": "engine:sarvam-v3-pavan"}
     asked = await client.post(f"{base}/message", json=typed, headers=account.headers)
     assert asked.status_code == 202
     making = asked.json()["making"]
-    assert (making["status"], making["text"], asked.json()["message"]) == ("making", WORDS, None)
+    assert (making["status"], making["words"], asked.json()["message"]) == ("making", WORDS, None)
 
     assert await _work(account, making) == "ready"
     assert await _work(account, making) == "not_waited_for"
@@ -580,13 +600,13 @@ async def test_the_newest_message_wins_whichever_is_made_first(
     base = f"/v1/campaigns/{await _campaign(account)}"
     made = []
     for words in ("The older words.", "The newer words."):
-        typed = {"text": words, "voice_id": "engine:sarvam-v3-pavan"}
+        typed = {"words": words, "voice_id": "engine:sarvam-v3-pavan"}
         asked = await client.post(f"{base}/message", json=typed, headers=account.headers)
         made.append(asked.json()["making"])
     for making in reversed(made):
         assert await _work(account, making) == "ready"
     now = (await client.get(f"{base}/message", headers=account.headers)).json()
-    assert now["message"]["text"] == "The newer words."
+    assert now["message"]["words"] == "The newer words."
 
 
 async def _upload(
@@ -619,7 +639,7 @@ async def test_a_recording_is_listened_to_before_it_is_used(
     assert (making["source"], making["file_name"]) == ("recording", "new year holiday.mp3")
     assert await _work(account, making) == "ready"
     now = (await client.get(f"{base}/message", headers=account.headers)).json()["message"]
-    assert len(parts) == 2 and now["text"] == f"{WORDS} Thank you."
+    assert len(parts) == 2 and now["words"] == f"{WORDS} Thank you."
     assert now["seconds"] == pytest.approx(40.6)
     assert [key.rsplit("/", 1)[1] for key in store.objects] == ["message.wav"], "the upload is gone"
     [heard] = await _all(
@@ -653,11 +673,11 @@ async def test_what_is_refused_at_once(client: httpx.AsyncClient, store: FakeS3)
         await _upload(client, account, base, b"an mp3"),
         await _upload(client, account, base, _speech(61, 8000)),
         await client.post(
-            f"{base}/message", json={"text": " ", "voice_id": "engine:x"}, headers=account.headers
+            f"{base}/message", json={"words": " ", "voice_id": "engine:x"}, headers=account.headers
         ),
         await client.post(
             f"{base}/message",
-            json={"text": "a" * 1001, "voice_id": "engine:x"},
+            json={"words": "a" * 1001, "voice_id": "engine:x"},
             headers=account.headers,
         ),
     ]
