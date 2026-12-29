@@ -89,11 +89,15 @@ async def _audit(
 
 # --- shaping --------------------------------------------------------------------------------
 
+#: The last call about the booking as it stands: one made before it was moved asked about another
+#: time, and what they said then is no answer to this one.
 _LAST_CALLS: Final = text(
-    "SELECT DISTINCT ON (appointment_id) appointment_id, kind, at FROM appointment_steps "
-    "WHERE appointment_id = ANY(:ids) AND kind IN ('reminder_answered', 'reminder_missed', "
-    "'reminder_tried', 'late_answered', 'late_missed') "
-    "ORDER BY appointment_id, at DESC, id DESC"
+    "SELECT DISTINCT ON (s.appointment_id) s.appointment_id, s.kind, s.at "
+    "FROM appointment_steps s WHERE s.appointment_id = ANY(:ids) AND s.kind IN "
+    "('reminder_answered', 'reminder_missed', 'reminder_tried', 'late_answered', 'late_missed') "
+    "AND NOT EXISTS (SELECT 1 FROM appointment_steps m WHERE m.appointment_id = s.appointment_id "
+    "AND m.kind IN ('moved', 'new_number') AND m.at > s.at) "
+    "ORDER BY s.appointment_id, s.at DESC, s.id DESC"
 )
 
 

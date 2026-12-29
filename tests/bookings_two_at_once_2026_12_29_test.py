@@ -9,7 +9,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.actions import credentials as creds
-from apps.api.appointments import calendar_sync, service
+from apps.api.appointments import calendar_sync, routes, service
 from apps.api.compliance import service as compliance
 from apps.api.copilot.appointment_actions import APPOINTMENTS_LIST
 from apps.api.copilot.tools import ToolContext
@@ -28,7 +28,7 @@ from apps.workers.retention import _erase_appointments
 from arq import Retry
 from sqlalchemy import text
 from tests.appointments_calendar_test import PERSON, _channel, _in_google, _push
-from tests.appointments_calls_test import _ring
+from tests.appointments_calls_test import _ends, _ring, _says
 from tests.appointments_routes_test import BASE
 from tests.appointments_support import (
     RAVI,
@@ -296,3 +296,26 @@ async def test_nobody_is_rung_for_a_booking_cancelled_while_the_gate_was_decidin
         placed = await session.scalar(text("SELECT count(*) FROM calls"))
         left = await session.scalar(text("SELECT status FROM scheduled_callbacks"))
     assert (placed, left) == (0, "cancelled")
+
+
+async def test_a_call_about_the_old_time_is_no_answer_to_the_new_one() -> None:
+    """FAILS IF: somebody given the time they asked for on the call reads "No clear answer"."""
+    tenant_id, agent_id, _ = await clinic()
+    row = await book(tenant_id, soon())
+    await _ring(tenant_id, row.id)
+    await _says(tenant_id, agent_id, answer="new_time", time="6:00 pm", day=f"{soon(4):%Y-%m-%d}")
+    await _ends(tenant_id, spoke=True)
+    asked = await held(tenant_id, row.id)
+    assert (asked.state, asked.wanted_at) == ("wants_time", soon(4, "18:00"))
+    async with tenant_session(tenant_id) as session:
+        assert (await routes._one(session, asked)).last_call is not None
+        moved = await service.move(
+            session,
+            await service.get(session, row.id, lock=True),
+            starts_at=soon(4, "18:00"),
+            ends_at=soon(4, "18:30"),
+            tenant_id=tenant_id,
+            by=PERSON,
+        )
+        shown = await routes._one(session, moved)
+    assert (shown.state, shown.last_call) == ("booked", None)
