@@ -29,7 +29,6 @@ from apps.api.db.session import tenant_session
 
 log = get_logger(__name__)
 
-TOOL_NAME: Final = "answer_booking"
 #: How many other times are offered at once: what a person can hold in their head.
 OFFERED: Final = 2
 
@@ -206,4 +205,4 @@ async def _new_time(
     return Answer("moved", f"It is moved to {at}. Tell them once, thank them and say goodbye.")
 
 
-__all__ = ["TOOL_NAME", "Answer", "answer", "offered_on"]
+__all__ = ["Answer", "answer", "offered_on"]

@@ -91,9 +91,7 @@ class Appointment(PKMixin, TimestampMixin, Base):
     cancelled_at: Mapped[datetime | None] = mapped_column()
     source: Mapped[str] = mapped_column(Text, nullable=False)
     agent_id: Mapped[UUID | None] = mapped_column(ForeignKey("agents.id", ondelete="SET NULL"))
-    source_call_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("calls.id", ondelete="SET NULL")
-    )
+    source_call_id: Mapped[UUID | None] = mapped_column(ForeignKey("calls.id", ondelete="SET NULL"))
     created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     #: Up on every change a booked call or the calendar must follow.
     version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
@@ -102,6 +100,8 @@ class Appointment(PKMixin, TimestampMixin, Base):
     call_attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     next_call_at: Mapped[datetime | None] = mapped_column()
     call_booked_at: Mapped[datetime | None] = mapped_column()
+    #: A person pressed Call now, so it goes out whoever has been marked as arrived today.
+    call_by_person: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
     #: Why no call is planned, as a code (`rules.NoCall`).
     no_call_reason: Mapped[str | None] = mapped_column(Text)
     calls_made: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
@@ -146,9 +146,7 @@ class AppointmentSettings(TimestampMixin, Base):
 
     __tablename__ = "appointment_settings"
     __table_args__ = (
-        CheckConstraint(
-            "(credential_id IS NULL) = (calendar_id IS NULL)", name="calendar_whole"
-        ),
+        CheckConstraint("(credential_id IS NULL) = (calendar_id IS NULL)", name="calendar_whole"),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(

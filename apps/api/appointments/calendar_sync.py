@@ -1,8 +1,8 @@
-"""Bookings kept the same here and in the client's Google Calendar (D-1333, docs/APPOINTMENTS.md §6).
+"""Bookings kept the same here and in the client's Google Calendar (D-1333).
 
-`push` gives Google one booking as it stands; `pull` reads the calendar and applies what changed
-there; `keep_channel` asks Google to tell us of changes. All three are run by workers
-(`workers/appointments`), never in a request.
+docs/APPOINTMENTS.md §6. `push` gives Google one booking as it stands; `pull` reads the calendar
+and applies what changed there; `keep_channel` asks Google to tell us of changes. All three are run
+by workers (`workers/appointments`), never in a request.
 
 WHICH SIDE WINS: the later change. Our own write comes back with the `etag` we stored and is passed
 over. A patch goes with the etag we last saw, so a change made in Google meanwhile refuses it (412),
@@ -34,6 +34,7 @@ from apps.api.core.settings import get_settings, is_public_callback_base
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.integrations.egress_guard import egress_client
+from apps.workers.google_sheets import asked_too_often
 
 log = get_logger(__name__)
 
@@ -81,7 +82,7 @@ async def _token(
 def _problem_of(response: httpx.Response) -> str:
     """A refusal that waiting cannot lift, as a code; raises for one it can."""
     status = response.status_code
-    if status == 429 or status >= 500 or execution.asked_too_often(response):
+    if status == 429 or status >= 500 or asked_too_often(response):
         raise CalendarUnavailableError
     return {401: "reconnect", 403: "read_only", 404: "not_found"}.get(status, "refused")
 
@@ -397,7 +398,10 @@ async def _row_of(
     found = await session.scalar(
         text(
             "SELECT id FROM appointments WHERE (calendar_id = :cal AND event_id = :event) "
-            "OR id = :booking ORDER BY (event_id = :event) DESC NULLS LAST LIMIT 1"
+            # By our mark only while we hold no event for it: a copy made in the calendar carries
+            # the mark too, and is another booking.
+            "OR (id = :booking AND event_id IS NULL) "
+            "ORDER BY (event_id = :event) DESC NULLS LAST LIMIT 1"
         ),
         {"cal": calendar.calendar_id, "event": event.id, "booking": event.booking_id},
     )
@@ -455,9 +459,8 @@ async def _apply(
     if event.cancelled:
         if row.state == "cancelled":
             return 0
-        await service.cancel(
-            session, row, tenant_id=tenant_id, by=service.CALENDAR, etag=event.etag or row.event_etag
-        )
+        etag = event.etag or row.event_etag
+        await service.cancel(session, row, tenant_id=tenant_id, by=service.CALENDAR, etag=etag)
         return 1
     if event.starts_at is None or event.ends_at is None:
         return 0
@@ -533,9 +536,8 @@ async def _missing(
         )
         row = await service.get(session, UUID(str(row_id)), lock=True)
         if response.status_code in (404, 410):
-            await service.cancel(
-                session, row, tenant_id=tenant_id, by=service.CALENDAR, etag=row.event_etag or "gone"
-            )
+            etag = row.event_etag or "gone"
+            await service.cancel(session, row, tenant_id=tenant_id, by=service.CALENDAR, etag=etag)
             changed += 1
             continue
         if response.status_code != 200:
@@ -573,9 +575,7 @@ def hashed(secret: str) -> str:
     return hashlib.sha256(secret.encode()).hexdigest()
 
 
-async def channel_named(
-    session: AsyncSession, *, channel_id: UUID, secret: str
-) -> UUID | None:
+async def channel_named(session: AsyncSession, *, channel_id: UUID, secret: str) -> UUID | None:
     """The calendar a notice is about, when its secret is the one we gave that channel."""
     found = (
         await session.execute(
@@ -631,7 +631,7 @@ async def keep_channel(tenant_id: UUID, channel_row_id: UUID) -> str:
             log.info("calendar_channel_refused", extra={"status": response.status_code})
             return _problem_of(response)
         body = _body(response)
-        expires = body.get("expiration") if isinstance(body, dict) else None
+        expires = str(body.get("expiration") or "") if isinstance(body, dict) else ""
         await session.execute(
             text(
                 "UPDATE calendar_channels SET channel_id = :channel, token_hash = :hash, "
@@ -643,7 +643,7 @@ async def keep_channel(tenant_id: UUID, channel_row_id: UUID) -> str:
                 "hash": hashed(secret),
                 "resource": str(body.get("resourceId") or "") if isinstance(body, dict) else "",
                 "expires": datetime.fromtimestamp(int(expires) / 1000, UTC)
-                if str(expires or "").isdigit()
+                if expires.isdigit()
                 else now + 2 * _RENEW_BEFORE,
             },
         )

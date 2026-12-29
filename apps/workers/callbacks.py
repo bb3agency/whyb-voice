@@ -19,9 +19,9 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import ist_wall_clock
 
-from apps.api.appointments import calls as appointment_calls
 from apps.api.agents.dial_through import dial_through, hold_for_dial
 from apps.api.agents.service import DialUnconfirmedError, dispatch_call
+from apps.api.appointments import calls as appointment_calls
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded

@@ -40,7 +40,7 @@ _COLUMNS: Final = (
     "id, lead_id, name, phone_e164, starts_at, ends_at, with_whom, state, wanted_at, "
     "wanted_words, asked_at, answered_at, arrived_at, cancelled_at, source, agent_id, "
     "source_call_id, version, call_kind, call_attempt, next_call_at, call_booked_at, "
-    "no_call_reason, calls_made, credential_id, calendar_id, event_id, event_etag, "
+    "call_by_person, no_call_reason, calls_made, credential_id, calendar_id, event_id, event_etag, "
     "event_synced_version, calendar_problem, created_at, updated_at"
 )
 
@@ -69,6 +69,7 @@ class Row:
     call_attempt: int
     next_call_at: datetime | None
     call_booked_at: datetime | None
+    call_by_person: bool
     no_call_reason: str | None
     calls_made: int
     credential_id: UUID | None
@@ -223,9 +224,7 @@ async def note(
 # --- the next call -------------------------------------------------------------------------
 
 
-async def replan(
-    session: AsyncSession, row: Row, resolved: own.Resolved, *, now: datetime
-) -> None:
+async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now: datetime) -> None:
     """Work the next call out again. A call already booked for this version is left to finish."""
     if row.call_booked_at is not None:
         return
@@ -264,7 +263,8 @@ async def _set_plan(
     await session.execute(
         text(
             "UPDATE appointments SET call_kind = :kind, call_attempt = :attempt, "
-            "next_call_at = :at, call_booked_at = NULL, no_call_reason = :why WHERE id = :id"
+            "next_call_at = :at, call_booked_at = NULL, call_by_person = false, "
+            "no_call_reason = :why WHERE id = :id"
         ),
         {
             "id": appointment_id,
@@ -367,11 +367,11 @@ async def create(
     in_step = new.event_id is not None and new.source == "calendar"
     await session.execute(
         text(
-            "INSERT INTO appointments (id, tenant_id, lead_id, name, phone_e164, starts_at, ends_at, "
-            "with_whom, source, agent_id, source_call_id, created_by, credential_id, calendar_id, "
-            "event_id, event_etag, event_synced_version) VALUES (:id, :tid, :lead, :name, :phone, "
-            ":starts, :ends, :whom, :source, :agent, :call, :user, :cred, :cal, :event, :etag, "
-            ":synced)"
+            "INSERT INTO appointments (id, tenant_id, lead_id, name, phone_e164, starts_at, "
+            "ends_at, with_whom, source, agent_id, source_call_id, created_by, credential_id, "
+            "calendar_id, event_id, event_etag, event_synced_version) VALUES (:id, :tid, :lead, "
+            ":name, :phone, :starts, :ends, :whom, :source, :agent, :call, :user, :cred, :cal, "
+            ":event, :etag, :synced)"
         ),
         {
             "id": appointment_id,
@@ -520,9 +520,11 @@ async def move(
     etag: str | None = None,
     also: dict[str, Any] | None = None,
 ) -> Row:
-    """To another time. They have to be asked about the new one, unless they chose it."""
-    chose = by.kind == "caller"
+    """To another time. They have to be asked about the new one, unless they chose it themselves
+    just now for later the same day."""
     moment = now or datetime.now(UTC)
+    chose = by.kind == "caller"
+    settled = chose and ist_wall_clock(starts_at).date() == ist_wall_clock(moment).date()
     return await _changed(
         session,
         row,
@@ -534,7 +536,7 @@ async def move(
         sets={
             "starts_at": starts_at,
             "ends_at": ends_at,
-            "state": "booked",
+            "state": "coming" if settled else "booked",
             "wanted_at": None,
             "wanted_words": None,
             "arrived_at": None,
@@ -640,6 +642,23 @@ async def said_coming(session: AsyncSession, row: Row, *, tenant_id: UUID, by: A
     return await get(session, row.id)
 
 
+async def call_at(session: AsyncSession, row: Row, *, now: datetime) -> Row:
+    """A call a person asked for, placed by the next tick whatever has been said or made so far.
+    One whose time has passed is asked where they are; any other is asked if they are coming."""
+    kind: CallKind = "late" if row.starts_at <= now else "reminder"
+    await session.execute(
+        text(
+            "UPDATE appointments SET state = CASE WHEN state = 'arrived' THEN state ELSE 'booked' "
+            "END, call_kind = :kind, call_attempt = 0, next_call_at = :now, call_by_person = true, "
+            "no_call_reason = NULL, version = version + 1, "
+            "event_synced_version = CASE WHEN event_synced_version = version "
+            "THEN version + 1 ELSE event_synced_version END, updated_at = now() WHERE id = :id"
+        ),
+        {"id": row.id, "kind": kind, "now": now},
+    )
+    return await get(session, row.id)
+
+
 #: As much of their own words about the time they want as is kept.
 WANTED_WORDS_MAX: Final = 120
 
@@ -713,6 +732,7 @@ __all__ = [
     "Actor",
     "New",
     "Row",
+    "call_at",
     "cancel",
     "create",
     "day_bounds",
@@ -733,4 +753,3 @@ __all__ = [
     "today",
     "wants_time",
 ]
-

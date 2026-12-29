@@ -93,9 +93,7 @@ NAME_CHECK_KEY: Final = "outbound_name_check"
 #: an enquiry. Said before the opening's question (`engine.with_why`), so one saved opening serves
 #: every call placed through it and claims nothing about the person itself. Empty until a native
 #: speaker writes it; the opening then says only who is calling, and the model says why.
-CallWhy = Literal[
-    "asked", "missed", "cut_short", "follow_up", "new_lead", "booking_reminder", "booking_late"
-]
+CallWhy = Literal["asked", "missed", "cut_short", "follow_up", "new_lead"]
 WHY_PREFIX: Final = "why_"
 
 #: Bounds on what an edit may hold, so a typo cannot blow the prompt budget.
@@ -1126,6 +1124,15 @@ def why_line_in(tag: str | None, why: CallWhy | None) -> str:
     return (style.openings or {}).get(f"{WHY_PREFIX}{why}", "").strip() if style is not None else ""
 
 
+def booking_line_in(tag: str | None, kind: str, *, booking: str, when: str) -> str:
+    """What an agent says of somebody's booking on a `reminder` or a `late` call, once it knows it
+    is them: `{booking}` is the business's own word and `{when}` its day and time. "" while no
+    line is approved in this language."""
+    style = style_for(tag)
+    line = (style.openings or {}).get(f"booking_{kind}", "").strip() if style is not None else ""
+    return line.replace("{booking}", booking).replace("{when}", when)
+
+
 def _exchanges_for(style: LanguageStyle, business_type: str | None, count: int) -> list[str]:
     # The business's own type, then the neutral set, and never another trade's: a free app's
     # script writer shown a shop's "how many kilos?" writes a shop's lines.
@@ -1239,6 +1246,7 @@ __all__ = [
     "StyleEntry",
     "SwapForm",
     "amounts_rule",
+    "booking_line_in",
     "caller_guidance",
     "candidate_prompt_examples",
     "default_entries",

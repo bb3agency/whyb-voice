@@ -43,7 +43,6 @@ from apps.api.actions.execution import (
 from apps.api.actions.jobs import in_call_tool
 from apps.api.actions.schema import SheetsConfig
 from apps.api.actions.service import LoadedTool
-from apps.api.appointments.from_call import keep as keep_booking
 from apps.api.actions.whatsapp import SPOKEN_CONSENT_ARGS, spoken_consent_from_args
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.logging import get_logger
@@ -428,6 +427,9 @@ async def _run_in_call_action(
             budget_s=LOOKUP_BUDGET_S if tool.kind == "caller_lookup" else IN_CALL_BUDGET_S,
         )
         if result.status == "booked":
+            # Deferred: bookings reach this module through the actions their agents carry.
+            from apps.api.appointments.from_call import keep as keep_booking
+
             await keep_booking(session, tool=tool, payload=result.payload, args=args, call=call)
     if not result.ok and result.status in NOTHING_SENT:
         await _give_back_limit(tool, call)

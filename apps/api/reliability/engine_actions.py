@@ -50,13 +50,11 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import SELECTABLE_ENGINES, EngineName
-from whyb_shared.voice_session import ARRANGE_CALL, LOOK_UP_PUBLIC
+from whyb_shared.voice_session import ANSWER_BOOKING, ARRANGE_CALL, LOOK_UP_PUBLIC
 
 from apps.api.actions.jobs import in_call_tools
 from apps.api.actions.schema import CALLER_AGREED_ARG, CALLER_WORDS_ARG, ParamSpec
 from apps.api.actions.service import LoadedTool
-from apps.api.appointments.in_call import TOOL_NAME as BOOKING_ACTION_NAME
-from apps.api.appointments.in_call import offered_on as keeps_bookings
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.alerting import alert
 from apps.api.core.console_links import DOMAIN
@@ -226,7 +224,7 @@ _BOOKING_DESCRIPTION = (
 def booking_definition(engine: str, engine_agent_ref: str) -> ActionDefinition:
     """The caller's booking (D-1332), for an account that keeps its bookings with us."""
     return ActionDefinition(
-        name=BOOKING_ACTION_NAME,
+        name=ANSWER_BOOKING,
         description=_BOOKING_DESCRIPTION,
         url=_url(engine, engine_agent_ref, BOOKING),
         parameters=(
@@ -683,7 +681,7 @@ def _platform_names(engine: str) -> frozenset[str]:
     if hosted_agent_limits(engine).knowledge_is_ours:
         names |= {KNOWLEDGE_ACTION_NAME}
     # On every engine, so one that held it loses it when the agent moves to another.
-    return names | {LOOK_UP_PUBLIC, BOOKING_ACTION_NAME}
+    return names | {LOOK_UP_PUBLIC, ANSWER_BOOKING}
 
 
 async def _looks_up_public(session: AsyncSession, engine: str, agent_id: UUID | None) -> bool:
@@ -699,6 +697,9 @@ async def _looks_up_public(session: AsyncSession, engine: str, agent_id: UUID | 
 
 
 async def _keeps_bookings(session: AsyncSession, agent_id: UUID | None) -> bool:
+    # Deferred: the bookings reach this module through the leads they keep.
+    from apps.api.appointments.in_call import offered_on as keeps_bookings
+
     if agent_id is None:
         return False
     tenant_id = await session.scalar(

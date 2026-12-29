@@ -16,8 +16,9 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, clock_words, ist_wall_clock
-from whyb_shared.spoken_style import CallWhy
+from whyb_shared.spoken_style import booking_line_in
 
+from apps.api.actions.execution import agent_language, spoken_time
 from apps.api.appointments import rules, service
 from apps.api.appointments import settings as own
 from apps.api.appointments.models import CALL_KINDS, CallKind
@@ -26,6 +27,7 @@ from apps.api.compliance.service import PERSON_LEVEL_REFUSALS
 from apps.api.core.logging import get_logger
 from apps.api.crm.outcomes import unserved_sql
 from apps.api.db.base import uuid7
+from apps.api.tenancy.own_words import words_for
 
 log = get_logger(__name__)
 
@@ -37,9 +39,6 @@ STALE_REASON: Final = "The booking changed, so this call was not needed."
 #: A late call booked but not dialled within this long of its moment is no longer worth placing:
 #: they have come, or are not coming.
 LATE_CALL_LASTS: Final = timedelta(minutes=30)
-
-#: Why the agent rings, per kind: `spoken_style`'s sentence of that name.
-WHY: Final[dict[CallKind, CallWhy]] = {"reminder": "booking_reminder", "late": "booking_late"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,7 +103,7 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         row = await service.get(session, appointment_id)
         kind = row.call_kind
         assert kind is not None and row.phone_e164 is not None
-        if kind == "late" and not marks_arrivals:
+        if kind == "late" and not (marks_arrivals or row.call_by_person):
             await _no_call(session, appointment_id, "off")
             continue
         if resolved.agent_id is None:
@@ -164,33 +163,43 @@ async def still_wanted(session: AsyncSession, ref: CallRef, *, now: datetime | N
     if found is None or found[0] != ref.version or found[1] in rules.OVER or found[3] is None:
         return False
     if ref.kind == "reminder":
-        return found[1] == "booked" and moment < found[2]
-    return found[1] != "wants_time" and moment - found[3] <= LATE_CALL_LASTS
+        return bool(found[1] == "booked" and moment < found[2])
+    return bool(found[1] != "wants_time" and moment - found[3] <= LATE_CALL_LASTS)
 
 
-async def why_we_ring(session: AsyncSession, ref: CallRef) -> tuple[CallWhy, str]:
-    """What the agent is told this call is for. The day and time and nothing of what the visit is
-    about: whoever picks up may not be the person."""
+async def what_for(session: AsyncSession, ref: CallRef, *, agent_id: UUID) -> str:
+    """What the agent is told this call is for: the day and time, and nothing of what the visit is
+    about, because whoever picks up may not be the person."""
     row = await service.get(session, ref.appointment_id)
-    return WHY[ref.kind], brief(row, ref.kind, now=datetime.now(UTC))
+    language = await agent_language(session, agent_id)
+    booking = (await words_for(session, await _tenant(session))).booking
+    line = booking_line_in(
+        language, ref.kind, booking=booking, when=spoken_time(row.starts_at, language)
+    )
+    return brief(row, ref.kind, booking=booking, line=line, now=datetime.now(UTC))
 
 
-def brief(row: service.Row, kind: CallKind, *, now: datetime) -> str:
+async def _tenant(session: AsyncSession) -> UUID:
+    return UUID(str(await session.scalar(text("SELECT current_setting('app.tenant_id')"))))
+
+
+def brief(row: service.Row, kind: CallKind, *, booking: str, line: str, now: datetime) -> str:
     at = row.starts_at.astimezone(IST)
-    today = ist_wall_clock(now).date()
-    days = (at.date() - today).days
+    days = (at.date() - ist_wall_clock(now).date()).days
     day = {0: "today", 1: "tomorrow"}.get(days, f"on {at:%A} {at.day} {at:%B}")
     when = f"{day} at {clock_words(at)}"
     whom = f" It is with {row.with_whom}." if row.with_whom else ""
     asks = (
-        f"They have a booking {when}.{whom} Remind them and ask only if they are coming."
+        f"Their {booking} is {when}.{whom} Remind them and ask only if they are coming."
         if kind == "reminder"
-        else f"They had a booking {when} and have not come.{whom} Ask only if they are on the way."
+        else f"Their {booking} was {when} and they have not come.{whom} Ask only if they are on "
+        "the way."
     )
+    said = f' Say it like this: "{line}"' if line else ""
     return (
-        f"{asks} First make sure it is them; to anyone else say only that you will call again, "
-        "and never what the booking is for. Record their answer with answer_booking. "
-        "Do nothing else from your script."
+        f"First make sure it is them. {asks}{said} Record their answer with answer_booking. To "
+        f"anyone else say only that you will call again, and never what the {booking} is for. "
+        "Nothing else from your script."
     )
 
 
@@ -290,13 +299,9 @@ async def _record(
         )
     if ended in ("missed", "failed"):
         planned = rules.Planned(ref.kind, row.call_booked_at or now, ref.attempt)
-        again = rules.next_try(
-            planned, starts_at=row.starts_at, figures=resolved.figures, now=now
-        )
+        again = rules.next_try(planned, starts_at=row.starts_at, figures=resolved.figures, now=now)
         if again is not None and row.state == "booked":
-            await service.note(
-                session, row.id, f"{ref.kind}_tried", by, tenant_id=tenant_id
-            )
+            await service.note(session, row.id, f"{ref.kind}_tried", by, tenant_id=tenant_id)
             await session.execute(
                 text(
                     "UPDATE appointments SET call_kind = :kind, call_attempt = :attempt, "
@@ -339,5 +344,5 @@ __all__ = [
     "parse_key",
     "settle",
     "still_wanted",
-    "why_we_ring",
+    "what_for",
 ]

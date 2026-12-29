@@ -80,6 +80,7 @@ from whyb_shared.worker_api import (
 
 from apps.api.actions.execution import CallFacts, agent_language
 from apps.api.actions.in_call import run_in_call_action
+from apps.api.appointments.in_call import answer as answer_booking
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.alerting import alert
 from apps.api.core.auth import client_request_ip
@@ -101,7 +102,6 @@ from apps.api.engine.in_call_client import InCallClient, in_call_client
 from apps.api.forwarding.service import published_numbers
 from apps.api.forwarding.testing import classify_caller
 from apps.api.ingest.service import normalize_phone
-from apps.api.appointments.in_call import answer as answer_booking
 from apps.api.public_lookup.lookup import look_up_public
 from apps.api.reliability.engine_actions import (
     ACTION_ENGINES,

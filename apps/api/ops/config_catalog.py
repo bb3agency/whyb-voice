@@ -3808,7 +3808,9 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "trial_studio_minutes": ControlHint(unit="minutes"),
     "callback_offer_round_minutes": ControlHint(unit="minutes", help="1 to 60."),
     "appointment_reminder_minutes": ControlHint(unit="minutes", help="15 to 2880 (2 days)."),
-    "appointment_evening_hour": ControlHint(unit="o'clock, 24-hour", help="16 (4 pm) to 20 (8 pm)."),
+    "appointment_evening_hour": ControlHint(
+        unit="o'clock, 24-hour", help="16 (4 pm) to 20 (8 pm)."
+    ),
     "appointment_tries": ControlHint(unit="calls", help="0 to 3."),
     "appointment_retry_minutes": ControlHint(unit="minutes", help="10 to 240."),
     "appointment_late_minutes": ControlHint(unit="minutes", help="5 to 120."),

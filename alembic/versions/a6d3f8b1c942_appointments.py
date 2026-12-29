@@ -1,7 +1,7 @@
 """appointments, their history, each client's settings for them, and Google's channels
 
 Revision ID: a6d3f8b1c942
-Revises: e4b9d1f7a362
+Revises: a6c4e1d8b273
 Create Date: 2026-12-29 18:00:00.000000
 
 D-1332 and D-1333 (founder, 29 Dec 2026), docs/APPOINTMENTS.md.
@@ -9,7 +9,8 @@ D-1332 and D-1333 (founder, 29 Dec 2026), docs/APPOINTMENTS.md.
 * `appointments`, `appointment_steps` (INSERT-only), `appointment_settings`, `calendar_channels`:
   four tenant tables, each with FORCEd `tenant_isolation` (hard rule 1); the history gets
   `whyb_forbid_mutation` and `whyb_forbid_truncate`, ENABLE ALWAYS (hard rule 4).
-* `appointment_scan()`: the minute tick's worklist in one statement, `follow_up_scan`'s shape.
+* `appointment_scan()`, `calendar_scan()`: the two ticks' worklists, one statement each,
+  `follow_up_scan`'s shape.
 """
 
 from collections.abc import Sequence
@@ -18,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a6d3f8b1c942"
-down_revision: str | None = "e4b9d1f7a362"
+down_revision: str | None = "a6c4e1d8b273"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -74,6 +75,27 @@ END;
 $$
 """
 
+_CALENDAR_SCAN = """
+CREATE OR REPLACE FUNCTION calendar_scan()
+RETURNS TABLE (scanned_tenant_id uuid)
+LANGUAGE plpgsql
+VOLATILE
+SECURITY INVOKER
+AS $$
+DECLARE
+    entry_tenant text := current_setting('app.tenant_id', true);
+    t uuid;
+BEGIN
+    FOR t IN SELECT o.id FROM organizations o WHERE o.deleted_at IS NULL ORDER BY 1 LOOP
+        PERFORM set_config('app.tenant_id', t::text, true);
+        RETURN QUERY SELECT t WHERE EXISTS (
+            SELECT 1 FROM integration_credentials c WHERE c.kind = 'google_calendar');
+    END LOOP;
+    PERFORM set_config('app.tenant_id', coalesce(entry_tenant, ''), true);
+END;
+$$
+"""
+
 def upgrade() -> None:
     op.create_table(
         "appointments",
@@ -101,6 +123,7 @@ def upgrade() -> None:
         sa.Column("call_attempt", sa.Integer(), nullable=False, server_default="0"),
         _at("next_call_at"),
         _at("call_booked_at"),
+        sa.Column("call_by_person", sa.Boolean(), nullable=False, server_default=sa.text("false")),
         sa.Column("no_call_reason", sa.Text(), nullable=True),
         sa.Column("calls_made", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("credential_id", sa.UUID(), nullable=True),
@@ -266,9 +289,11 @@ def upgrade() -> None:
         "ALTER TABLE appointment_steps ENABLE ALWAYS TRIGGER appointment_steps_forbid_truncate"
     )
     op.execute(_SCAN)
+    op.execute(_CALENDAR_SCAN)
 
 
 def downgrade() -> None:
+    op.execute("DROP FUNCTION IF EXISTS calendar_scan()")
     op.execute("DROP FUNCTION IF EXISTS appointment_scan()")
     for table in ("calendar_channels", "appointment_settings", "appointment_steps", "appointments"):
         op.drop_table(table)

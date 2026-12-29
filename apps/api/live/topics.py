@@ -19,6 +19,7 @@ Topic = Literal[
     "account",
     "agents",
     "alerts",
+    "appointments",
     "assistant",
     "callbacks",
     "calls",
@@ -47,6 +48,7 @@ TENANT_TOPICS: Final[frozenset[Topic]] = frozenset(
     {
         "account",
         "agents",
+        "appointments",
         "assistant",
         "callbacks",
         "calls",
@@ -81,6 +83,10 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     # Follow-ups (D-940) live under Leads; a run moving or a step recorded changes the Runs tab.
     "follow_ups": "leads",
     "follow_up_runs": "leads",
+    "appointments": "appointments",
+    "appointment_steps": "appointments",
+    "appointment_settings": "appointments",
+    "calendar_channels": "appointments",
     "follow_up_run_events": "leads",
     "lead_field_drafts": "leads",
     "lead_saved_views": "leads",

@@ -67,7 +67,9 @@ class Resolved:
 @cache
 def choices() -> Mapping[str, tuple[Any, ...]]:
     raw = json.loads(
-        resources.files(whyb_shared).joinpath("appointment_choices.json").read_text(encoding="utf-8")
+        resources.files(whyb_shared)
+        .joinpath("appointment_choices.json")
+        .read_text(encoding="utf-8")
     )
     return {key: tuple(values) for key, values in raw.items()}
 
@@ -110,7 +112,8 @@ async def resolve(session: AsyncSession, *, tenant_id: UUID) -> Resolved:
         shown=bool(shown),
         agent_id=await _agent(session, row["agent_id"]),
         calendar=calendar,
-        take_new_events=platform.appointment_calendar_new_events and row["take_new_events"] is not False,
+        take_new_events=platform.appointment_calendar_new_events
+        and row["take_new_events"] is not False,
         own=frozenset(column for column in COLUMNS if row[column] is not None),
     )
 

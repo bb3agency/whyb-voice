@@ -33,15 +33,14 @@ class Openings:
     offers: tuple[datetime, ...]
 
 
-async def _hours(
-    session: AsyncSession, calendar: CalendarRef, lasts: timedelta
-) -> CalendarConfig:
+async def _hours(session: AsyncSession, calendar: CalendarRef, lasts: timedelta) -> CalendarConfig:
     """The booking hours of the action that books in this calendar, else the business's own week."""
     raw = await session.scalar(
         text(
             "SELECT config FROM action_tools WHERE kind = 'calendar' AND credential_id = :cred "
             "AND config->>'operation' = 'book' "
-            "AND coalesce(config->>'calendar_id', 'primary') = :cal ORDER BY enabled DESC, id LIMIT 1"
+            "AND coalesce(config->>'calendar_id', 'primary') = :cal "
+            "ORDER BY enabled DESC, id LIMIT 1"
         ),
         {"cred": calendar.credential_id, "cal": calendar.calendar_id},
     )

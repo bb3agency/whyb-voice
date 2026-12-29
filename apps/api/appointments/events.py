@@ -20,7 +20,7 @@ from apps.api.ingest.service import normalize_phone
 #: A run of digits long enough to be a number somebody typed, with the marks people put in one.
 _NUMBER: Final = re.compile(r"\+?\d(?:[\s\-().]*\d){9,14}")
 #: What is left around a name once the number is taken out.
-_EDGES: Final = " \t\r\n-–,;:|()/"
+_EDGES: Final = " \t\r\n-\u2013,;:|()/"
 NAME_MAX: Final = 120
 
 

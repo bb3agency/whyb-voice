@@ -42,7 +42,9 @@ _CLOCK_IN: Final = re.compile(
 )
 _NUMERIC_DAY: Final = re.compile(r"(?<!\d)(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{2,4}))?(?!\d)")
 _ISO_DAY: Final = re.compile(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
-_NAMED_DAY: Final = re.compile(r"(?<!\d)(\d{1,2})(?:st|nd|rd|th)?[\s\-]+([a-z]{3,9})\.?(?:[\s,\-]+(\d{4}))?", re.I)
+_NAMED_DAY: Final = re.compile(
+    r"(?<!\d)(\d{1,2})(?:st|nd|rd|th)?[\s\-]+([a-z]{3,9})\.?(?:[\s,\-]+(\d{4}))?", re.I
+)
 _MONTHS: Final = (
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 )  # fmt: skip
@@ -152,7 +154,7 @@ def read(
     person: str | None,
     columns: Mapping[Part, int | None] | None = None,
 ) -> Read:
-    """`day`: the day the list is for, when its rows name none. `columns`: as the person set them."""
+    """`day`: the day the list is for, when its rows name none. `columns`: as a person set them."""
     where = dict(columns) if columns is not None else _guess(table, person=person)
     today = ist_wall_clock(now).date()
     bookings: list[Booking] = []
@@ -176,14 +178,19 @@ def read(
         clock = time_in(cell(row, "time")) or time_in(cell(row, "day")) or time_in(rest)
         on = day_in(cell(row, "day") or rest, today=today) or day
         why: LeftOut | None = (
-            "no_phone" if not phones else "no_time" if clock is None else "no_day" if on is None
+            "no_phone"
+            if not phones
+            else "no_time"
+            if clock is None
+            else "no_day"
+            if on is None
             else None
         )
         if why is not None or clock is None or on is None:
             left.append(Skipped(number, why or "no_time", said))
             continue
         starts_at = datetime.combine(on, clock, IST).astimezone(UTC)
-        phone = str(phones[0])
+        phone = phones[0].e164
         if starts_at <= now:
             left.append(Skipped(number, "past", said))
             continue
@@ -192,9 +199,22 @@ def read(
             continue
         seen.add((phone, starts_at))
         bookings.append(
-            Booking(number, cell(row, "name") or None, phone, starts_at, cell(row, "with_whom") or None)
+            Booking(
+                number, cell(row, "name") or None, phone, starts_at, cell(row, "with_whom") or None
+            )
         )
     return Read(tuple(table.columns), where, tuple(bookings), tuple(left))
 
 
-__all__ = ["MAX_BOOKINGS", "PARTS", "Booking", "LeftOut", "Part", "Read", "Skipped", "day_in", "read", "time_in"]
+__all__ = [
+    "MAX_BOOKINGS",
+    "PARTS",
+    "Booking",
+    "LeftOut",
+    "Part",
+    "Read",
+    "Skipped",
+    "day_in",
+    "read",
+    "time_in",
+]

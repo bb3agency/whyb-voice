@@ -334,7 +334,11 @@ async def why_we_ring(session: AsyncSession, callback: DueCallback) -> WhyWeRing
     source = callback.source_execution_id
     of_booking = appointment_calls.parse_key(source)
     if of_booking is not None:
-        return WhyWeRing(*await appointment_calls.why_we_ring(session, of_booking))
+        # Whoever picks up may not be the person, so its reason is never among the first words.
+        return WhyWeRing(
+            None,
+            await appointment_calls.what_for(session, of_booking, agent_id=callback.agent_id),
+        )
     if source is not None and source.startswith(CLIENT_SCHEDULE_PREFIX):
         return WhyWeRing(None, context_note(callback.requested_at, callback.note, source=source))
     if new_lead_attempt(source) is not None:

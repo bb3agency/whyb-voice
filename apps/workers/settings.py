@@ -154,6 +154,17 @@ from apps.workers.api_requests import (
     SWEEP_MINUTE as API_REQUESTS_SWEEP_MINUTE,
 )
 from apps.workers.api_requests import flush_api_requests, sweep_api_requests
+from apps.workers.appointments import (
+    CALENDAR_TICK_MINUTES,
+    CALENDAR_TICK_SECOND,
+    appointment_tick,
+    calendar_tick,
+    pull_calendar,
+    push_appointment,
+)
+from apps.workers.appointments import (
+    TICK_SECOND as APPOINTMENT_TICK_SECOND,
+)
 from apps.workers.auth_email import deliver_auth_email
 from apps.workers.balances import (
     BALANCES_MINUTES,
@@ -832,6 +843,9 @@ FUNCTIONS: list[Any] = [
         # D-940. Follow-ups: one run moved on, and what a finished call means for them.
         drive_follow_up_run,
         follow_up_call_ended,
+        # D-1333. Bookings kept the same here and in the client's Google Calendar.
+        push_appointment,
+        pull_calendar,
         # D-23: the client's CRM hears about leads and calls through the same outbox as
         # every other side effect, so a delivery cannot outlive a rolled-back write.
         deliver_outbound_webhook,
@@ -1743,6 +1757,29 @@ CRON_JOBS = [
             "the last one handled"
         ),
         second={FOLLOW_UP_TICK_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1332: bookings whose call is due, and what became of the last one. Every minute, for the
+    # reason a Follow-up's is: a call before a booking is promised to the minute.
+    _cron(
+        traced_job(appointment_tick),
+        walk=bounded(
+            "one admin read (`appointment_scan`, an in-database loop), then one tenant_session "
+            "per account with a call due or to read back, resuming after the last one handled"
+        ),
+        second={APPOINTMENT_TICK_SECOND},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # D-1333: Google's channels renewed before they end, and each calendar read again on its own
+    # timer, because some of Google's notices never arrive.
+    _cron(
+        traced_job(calendar_tick),
+        walk=bounded(
+            "one admin read (`calendar_scan`, an in-database loop), then one tenant_session per "
+            "account with a Google Calendar, resuming after the last one handled"
+        ),
+        minute=set(range(2, 60, CALENDAR_TICK_MINUTES)),
+        second={CALENDAR_TICK_SECOND},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-1036: the outcome of each step no save has given one, Pip's to write (scripts saved

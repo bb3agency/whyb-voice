@@ -84,6 +84,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
 from apps.api.core.redis import get_redis, release_lease
+from apps.api.core.settings import get_settings
 from apps.api.core.storable import storable
 from apps.api.crm.note_language import callers_words, shown_note
 from apps.api.ingest.service import normalize_phone
