@@ -59,7 +59,11 @@ _BROKEN: Final = (
 )
 _OF_THIS_CALL: Final = "(s.source_call_id = c.id OR s.source_execution_id = c.engine_call_id)"
 _WHEN: Final = "to_char({at} AT TIME ZONE 'Asia/Kolkata', 'Dy FMDD Mon, FMHH12:MI am')"
-_NOT_MADE: Final = f"'Call them back (we missed ' || {_WHEN.format(at='b.broken_at')} || ')'"
+#: One whose account closed before its time came was never missed.
+_NOT_MADE: Final = (
+    "'Call them back (' || CASE WHEN b.broken_at > now() THEN 'due ' ELSE 'we missed ' END || "
+    f"{_WHEN.format(at='b.broken_at')} || ')'"
+)
 
 #: `to_char` writes the time as `reading_truth.slot_words` does: "Fri 4 Dec, 1:33 pm".
 _RESTATE: Final = (

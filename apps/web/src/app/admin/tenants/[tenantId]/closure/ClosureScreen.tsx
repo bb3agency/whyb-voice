@@ -184,7 +184,8 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
             <Panel className="space-y-3">
               <p className="text-body text-ink-muted">
                 Reopening cancels the erasure and emails the client. Their campaigns, Follow-ups and
-                calls about bookings stay off until they start them.{" "}
+                calls about bookings stay off until they start them. Call-backs that were waiting are
+                not made.{" "}
                 <InfoTip label="reopening">
                   <p>
                     One click and no confirmation, deliberately: reopening destroys nothing,
