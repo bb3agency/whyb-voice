@@ -1,16 +1,17 @@
 "use client";
 
 /**
- * WHAT IT KNOWS (the Training tab until 28 Nov 2026, a row of the agent's page since) — two cards
- * (founder, 26 Dec 2026; the order is D-893 §6 and D-825):
+ * WHAT IT KNOWS (the Training tab until 28 Nov 2026, a row of the agent's page since), redrawn on
+ * 29 Dec 2026 (D-1331, founder: "needs a bigger screen space"):
  *
  * 1. Questions to answer: what callers asked that it could not answer, what practice callers need
  *    and what setup leaves open, most asked first, each answered in place. Real calls first
  *    (D-826): it is the part that names something already going wrong, and the row's chip counts it.
- * 2. One sentence each: Try it, on the business alone or on one of its jobs (`./tryOn`); the
- *    mistakes on real calls (D-949); what it knows; and its tests (one run of every test, the
- *    owner's own among them, D-970). The tests open by themselves while a run or suggested fixes
- *    are waiting, so a fix Pip prepared is never hidden.
+ * 2. The mistakes on real calls (D-949), the largest panel; beside it Try it, on the business alone
+ *    or on one of its jobs (`./tryOn`), and a tile each for what it knows and its tests (one run of
+ *    every test, the owner's own among them, D-970). What a card or tile opens stands under it
+ *    (`OpenedPart`). The tests open by themselves while a run or suggested fixes are waiting, so a
+ *    fix Pip prepared is never hidden.
  *
  * The practice-call number on a trial and, while open, the tests each declare what they own to the
  * assistant, which sees them merged with the rest of the page (`AgentWorkspace`).
@@ -18,21 +19,12 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { BookOpen, ListChecks, Pin } from "lucide-react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
+import { ChevronDown, ChevronRight, Pin, RotateCcw } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import {
-  OpenUnder,
-  RowCards,
-  RowOpener,
-  SentenceCard,
-  SentenceRow,
-  useOpenRow,
-  ValueChip,
-} from "@/components/callSentence";
+import { RowCards, useOpenRow } from "@/components/callSentence";
 import { PanelSections } from "@/components/console/panel";
-import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { CallMistakes } from "@/components/improvement/CallMistakes";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
@@ -50,6 +42,7 @@ import { QUESTION_PARAM } from "@/lib/api/teachQuestions";
 import { activeTrial, useWallet } from "@/lib/api/wallet";
 import { PRACTICE_CALLERS_ANCHOR } from "@/lib/copilot/handoff";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+import type { Place } from "@/lib/places";
 import { asText } from "@/lib/copilot/types";
 
 import { knowledgeTally } from "../../../knowledge/WhatItKnows";
@@ -57,7 +50,7 @@ import { countsOf, lastRunScore } from "../test/testCopy";
 import { TestSection } from "../test/TestSection";
 import { KnownFactsPanel } from "./knownFacts";
 import { useRowSurface } from "../../rowSurface";
-import { BUSINESS, TryRow, type TryPart } from "./tryOn";
+import { BUSINESS, OpenedPart, TryCard, type TryPart } from "./tryOn";
 
 /** Pinned facts shown before "and N more"; the full list is on the Knowledge page. */
 const FACTS_SHOWN = 5;
@@ -103,23 +96,27 @@ export function TrainingTab({ agent, slug }: { agent: Agent; slug: string }) {
   return (
     <RowCards>
       <QuestionsToAnswer agentId={agent.id} focus={focus} headingLevel={3} brief />
-      <SentenceCard title="Try it, and how it does">
-        <TryRow
-          agent={agent}
-          slug={slug}
-          value={tryOn}
-          onChange={setTryOn}
-          part={part}
-          onPart={setPart}
-          canChat={tryAccess.allowed}
-          onTrial={onTrial}
-          number={testNumber}
-          onNumber={setTestNumber}
-        />
-        <CallMistakes agentId={agent.id} />
-        <WhatItKnows slug={slug} agentId={agent.id} />
-        <TestYourAgent agent={agent} slug={slug} canWrite={tryAccess.allowed} />
-      </SentenceCard>
+      <section aria-label="How it does" className="@container">
+        <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-[1.45fr_0.5fr_0.5fr] @3xl:grid-rows-[auto_1fr]">
+          <div className="col-span-2 @3xl:col-span-1 @3xl:row-span-2">
+            <CallMistakes agentId={agent.id} />
+          </div>
+          <TryCard
+            agent={agent}
+            slug={slug}
+            value={tryOn}
+            onChange={setTryOn}
+            part={part}
+            onPart={setPart}
+            canChat={tryAccess.allowed}
+            onTrial={onTrial}
+            number={testNumber}
+            onNumber={setTestNumber}
+          />
+          <WhatItKnows slug={slug} agentId={agent.id} />
+          <TestYourAgent agent={agent} slug={slug} canWrite={tryAccess.allowed} />
+        </div>
+      </section>
     </RowCards>
   );
 }
@@ -210,40 +207,96 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
   }
 
   return (
-    <SentenceRow
-      icon={BookOpen}
-      place="garden"
-      end={
-        <Link href={href(`/c/${slug}/knowledge`)} className={`${TEXT_ACTION} mx-0 -mr-2`}>
-          {teach.allowed ? "Teach it" : "See all"}
-          <span className="sr-only">: Knowledge</span>
+    <>
+      <Tile place="garden" title="It knows">
+        <TileFigure name="Facts and answers" open={open} onPress={() => setOpen(!open)} long={!/^\d/.test(line)}>
+          {line}
+        </TileFigure>
+        <Link href={href(`/c/${slug}/knowledge`)} className={TILE_END}>
+          <span>
+            {teach.allowed ? "Teach it" : "See all"}
+            <span className="sr-only">: Knowledge</span>
+          </span>
+          <ChevronRight aria-hidden className="size-4 shrink-0" />
         </Link>
-      }
-    >
-      {line === UNREAD ? "What it knows: " : "Knows "}
-      <ValueChip name="Facts and answers" verb="Open" open={open} onPress={() => setOpen(!open)}>
-        {line.charAt(0).toLowerCase() + line.slice(1)}
-      </ValueChip>
-      <OpenUnder open={open}>
+      </Tile>
+      <OpenedPart open={open}>
         <div className="space-y-6">
           {knows.data && knows.error ? <ReadAgainFailed what="Knowledge did not load again." read={knows} /> : null}
           {body}
           {/* The pinned facts above, then which of the others this agent answers at once. */}
           <KnownFactsPanel agentId={agentId} />
         </div>
-      </OpenUnder>
-    </SentenceRow>
+      </OpenedPart>
+    </>
   );
 }
 
+/** A tile of one figure and one thing to do, in its place's colour. */
+function Tile({
+  ref,
+  id,
+  place,
+  title,
+  children,
+}: {
+  ref?: Ref<HTMLElement>;
+  id?: string;
+  place: Place;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section ref={ref} id={id} data-place={place} className="flex min-h-32 min-w-0 scroll-mt-24 flex-col rounded-card bg-(--place-tint) p-3.5">
+      <h3 className="text-meta font-normal! text-ink-muted">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** The tile's figure, which opens what it counts. */
+function TileFigure({
+  name,
+  open,
+  long = false,
+  onPress,
+  children,
+}: {
+  name: string;
+  open: boolean;
+  /** Words rather than a figure, so a size that fits half a phone. */
+  long?: boolean;
+  onPress?: () => void;
+  children: ReactNode;
+}) {
+  const look = `font-semibold text-(--place) [overflow-wrap:anywhere] ${long ? "text-heading" : "text-[1.625rem] leading-8 tracking-tight tabular-nums"}`;
+  if (!onPress) return <p className={look}>{children}</p>;
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-label={`${open ? "Close" : "Open"}: ${name}`}
+      onClick={onPress}
+      className={`press -mx-1.5 flex items-center justify-between gap-1 rounded-md px-1.5 text-left hover:bg-surface/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 ${look}`}
+    >
+      <span className="min-w-0">{children}</span>
+      <ChevronDown aria-hidden className={`size-4 shrink-0 opacity-70 ${open ? "rotate-180" : ""}`} strokeWidth={2.5} />
+    </button>
+  );
+}
+
+/** The one thing to do, along the tile's foot. */
+const TILE_END =
+  "press -mx-1.5 -mb-1.5 mt-auto flex min-h-9 items-center justify-between gap-1 rounded-md px-1.5 text-left text-body font-semibold text-ink hover:bg-surface/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11";
+
 /**
- * ITS TESTS, one row: one run of every test, one result per test (D-970). A run asks the
+ * ITS TESTS, one tile: one run of every test, one result per test (D-970). A run asks the
  * questions real callers asked, the owner's own tests and the rules every agent keeps
  * (`agents/test_conversations.compose_set`), so the owner's tests are listed here to make,
  * read and delete, never run on their own. Founder, 5 Nov 2026: "practice callers" and
  * "saved tests" were two rows with two run buttons for what the server runs as one set.
- * The row states the last result as a fact (UX-DOCTRINE §3) and how many of the
- * tests are the owner's, "Test again" at its end asks the same tests once more, and it opens by itself while a run is going or suggested fixes wait.
+ * The tile states the last result as a fact (UX-DOCTRINE §3) and how many of the
+ * tests are the owner's, "Test again" at its foot asks the same tests once more, and it opens by itself while a run is going or suggested fixes wait.
  */
 function TestYourAgent({ agent, slug, canWrite }: { agent: Agent; slug: string; canWrite: boolean }) {
   const session = useClientSession();
@@ -264,7 +317,7 @@ function TestYourAgent({ agent, slug, canWrite }: { agent: Agent; slug: string; 
   // by itself.
   const [open, setOpen] = useState<boolean | null>(null);
   // Where Pip's hand-off after "Suggest fixes" lands (`copilot/handoff.ts`).
-  const [named, setNamed, row] = useOpenRow(PRACTICE_CALLERS_ANCHOR);
+  const [named, setNamed, row] = useOpenRow<HTMLElement>(PRACTICE_CALLERS_ANCHOR);
   useEffect(() => {
     if (!named) return;
     setNamed(false);
@@ -278,11 +331,6 @@ function TestYourAgent({ agent, slug, canWrite }: { agent: Agent; slug: string; 
 
   const counts = latest?.status === "done" && !busy ? countsOf(latest.results) : null;
   const score = counts ? lastRunScore(counts) : null;
-  const chip = (words: string) => (
-    <ValueChip name="Test your agent" verb="Open" open={shown} onPress={() => setOpen(!shown)}>
-      {words}
-    </ValueChip>
-  );
   // The owner's own tests are counted only once read; a failed read says so inside.
   const more = [
     counts && counts.unchecked > 0 ? `${counts.unchecked} to check` : null,
@@ -296,61 +344,58 @@ function TestYourAgent({ agent, slug, canWrite }: { agent: Agent; slug: string; 
     write.allowed &&
     withheld === null;
 
+  let said: string;
+  if (!tests.data) said = "Could not be read";
+  else if (busy) said = latest?.improving === true ? `${ASSISTANT_NAME} is fixing them` : "Running now";
+  else if (latest?.status === "failed") said = "Did not finish";
+  else if (score) said = score.of === 0 ? "Nothing to score" : `${score.right} of ${score.of} right`;
+  else said = "Not tested";
+  const never = tests.data !== undefined && latest === null;
+
   return (
-    <SentenceRow
-      ref={row}
-      id={PRACTICE_CALLERS_ANCHOR}
-      icon={ListChecks}
-      place="festival"
-      end={
-        again ? (
+    <>
+      <Tile ref={row} id={PRACTICE_CALLERS_ANCHOR} place="festival" title="Its tests">
+        {!tests.data && !tests.error ? (
+          <Skeleton rows={1} label="Checking its tests" />
+        ) : (
+          <TileFigure name="Test your agent" open={shown} long onPress={never ? undefined : () => setOpen(!shown)}>
+            {said}
+          </TileFigure>
+        )}
+        {waiting ? (
+          <p className="mt-1">
+            <StatusPill tone="warn">Fixes ready</StatusPill>
+          </p>
+        ) : null}
+        {more.length > 0 ? <p className="mt-0.5 mb-1 text-meta text-ink-muted">{more.join(", ")}</p> : null}
+        {again ? (
           <button
             type="button"
-            className={`${TEXT_ACTION} mx-0 -mr-2`}
+            className={TILE_END}
             onClick={() => {
               setOpen(true);
               run.mutate({ retest_of: latest.id, auto_improve: latest.auto_improve });
             }}
           >
             Test again
+            <RotateCcw aria-hidden className="size-3.5 shrink-0" />
           </button>
-        ) : tests.data && latest === null ? (
-          <RowOpener label="Test it" about="this agent" open={shown} onPress={() => setOpen(!shown)} />
-        ) : undefined
-      }
-    >
-      {!tests.data ? (
-        tests.error ? (
-          <>Its tests {chip("could not be read")}</>
-        ) : (
-          <Skeleton rows={1} label="Checking its tests" />
-        )
-      ) : busy ? (
-        <>Its tests: {chip(latest?.improving === true ? `${ASSISTANT_NAME} is fixing them` : "running now")}</>
-      ) : latest?.status === "failed" ? (
-        <>Its last test {chip("did not finish")}</>
-      ) : score ? (
-        score.of === 0 ? (
-          <>Its tests had {chip("nothing to score")}</>
-        ) : (
-          <>Passed {chip(`${score.right} of ${score.of} ${score.of === 1 ? "test" : "tests"}`)}</>
-        )
-      ) : (
-        "Not tested yet"
-      )}
-      {waiting ? (
-        <>
-          {" "}
-          <StatusPill tone="warn">Fixes ready</StatusPill>
-        </>
-      ) : null}
-      {more.length > 0 ? <span className="block text-meta leading-snug text-ink-muted">{more.join(", ")}</span> : null}
-      <OpenUnder open={shown}>
+        ) : never ? (
+          <button type="button" aria-expanded={shown} className={TILE_END} onClick={() => setOpen(!shown)}>
+            <span>
+              {shown ? "Close" : "Test it"}
+              <span className="sr-only">: this agent</span>
+            </span>
+            <ChevronDown aria-hidden className={`size-4 shrink-0 ${shown ? "rotate-180" : ""}`} />
+          </button>
+        ) : null}
+      </Tile>
+      <OpenedPart open={shown}>
         <PanelSections>
           <TestSection agent={agent} slug={slug} declare={shown} run={run} />
           <SavedTests agentId={agent.id} slug={slug} canWrite={canWrite} />
         </PanelSections>
-      </OpenUnder>
-    </SentenceRow>
+      </OpenedPart>
+    </>
   );
 }

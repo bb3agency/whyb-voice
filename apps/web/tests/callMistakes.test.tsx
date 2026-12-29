@@ -5,7 +5,6 @@ import { ToastProvider } from "@/components/arc/toast";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import CallMistakesPage from "@/app/admin/ops/call-mistakes/page";
 import { boardSummary, workLine } from "@/app/admin/ops/call-mistakes/boardWords";
-import { SentenceList } from "@/components/callSentence";
 import { CallMistakes } from "@/components/improvement/CallMistakes";
 import type { Me } from "@/lib/api/client";
 import {
@@ -77,19 +76,25 @@ function mistake(over: Partial<AgentMistake> = {}): AgentMistake {
 }
 
 async function renderCard(items: AgentMistake[], extra: Routes = {}, shown = 10) {
-  const view = await renderClientPage(<SentenceList><CallMistakes agentId="agent-1" /></SentenceList>, {
+  const view = await renderClientPage(<CallMistakes agentId="agent-1" />, {
     "/v1/me": OWNER,
     [agentMistakesPath("agent-1")]: { items, window_days: 30, shown },
     ...extra,
   });
-  if (items.length > 0) fireEvent.click(await screen.findByRole("button", { name: "Open: Mistakes on real calls" }));
+  if (items.length > 0) fireEvent.click(await screen.findByRole("button", { name: /^See (all|it)/ }));
   return view;
 }
+
+/** Every row of the drawer, whichever tab it stands under. */
+const allRows = async () =>
+  within(await screen.findByRole("list", { name: "Every mistake on real calls" })).getAllByRole("listitem", { hidden: true });
+const tab = (name: RegExp) => fireEvent.click(within(screen.getByRole("dialog")).getByRole("radio", { name }));
 
 describe("the Training tab's mistakes on real calls", () => {
   it("says so in one line when there were none", async () => {
     await renderCard([]);
-    expect(await screen.findByText("No mistakes found on real calls in the last 30 days")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "No mistakes on real calls" })).toBeTruthy();
+    expect(screen.getByText("Last 30 days")).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Mistakes on real calls" })).toBeNull();
   });
 
@@ -111,36 +116,50 @@ describe("the Training tab's mistakes on real calls", () => {
         mistake({ kind: `k${n}`, label: `M${n}`, state, clean_calls: 8, fixed_at: "2026-12-02T10:00:00Z" }),
       ),
     );
-    const rows = within(await screen.findByRole("list", { name: "Mistakes on real calls" })).getAllByRole("listitem");
+    const rows = await allRows();
     expect(rows).toHaveLength(states.length);
     states.forEach(([, words], n) => expect(rows[n]!.textContent).toContain(words));
     // The owner is asked only for what only they can give.
-    expect(within(rows[0]!).getByRole("link", { name: "Answer it: M0" }).getAttribute("href")).toBe(
+    expect(within(rows[0]!).getByRole("link", { name: "Answer it: M0", hidden: true }).getAttribute("href")).toBe(
       "/c/acme/knowledge?tab=questions",
     );
-    expect(within(rows[1]!).getByRole("button", { name: "Turn on Pip: M1" })).toBeTruthy();
+    expect(within(rows[1]!).getByRole("button", { name: "Turn on Pip: M1", hidden: true })).toBeTruthy();
     for (const row of rows.slice(2)) {
-      expect(within(row).queryByRole("link", { name: /Answer it/ })).toBeNull();
-      expect(within(row).queryByRole("button", { name: /Turn on/ })).toBeNull();
+      expect(within(row).queryByRole("link", { name: /Answer it/, hidden: true })).toBeNull();
+      expect(within(row).queryByRole("button", { name: /Turn on/, hidden: true })).toBeNull();
     }
   });
 
-  it("shows the console's number of rows, in the server's order, the rest behind Show all", async () => {
+  it("shows the console's number of rows on the page, in the server's order, and all of them in the list", async () => {
     await renderCard(
       ["A", "B", "C", "D"].map((label) => mistake({ kind: label, label, state: "agent_testing" })),
       {},
       2,
     );
-    const heads = () =>
-      within(screen.getByRole("list", { name: "Mistakes on real calls" }))
-        .getAllByRole("listitem")
-        .map((r) => r.querySelector("h4")?.textContent);
-    const all = await screen.findByRole("button", { name: "Show all 4" });
-    expect(all.getAttribute("aria-expanded")).toBe("false");
-    expect(heads()).toEqual(["A", "B"]);
-    fireEvent.click(all);
-    expect(heads()).toEqual(["A", "B", "C", "D"]);
-    expect(screen.getByRole("button", { name: "Show fewer" }).getAttribute("aria-expanded")).toBe("true");
+    const onPage = within(screen.getByRole("list", { name: "Mistakes on real calls", hidden: true })).getAllByRole("listitem", { hidden: true });
+    expect(onPage.map((r) => r.querySelector("button")?.textContent)).toEqual(["A", "B"]);
+    expect((await allRows()).map((r) => r.querySelector("h3")?.textContent)).toEqual(["A", "B", "C", "D"]);
+  });
+
+  it("opens the list on whose turn the pressed mistake is", async () => {
+    await renderClientPage(<CallMistakes agentId="agent-1" />, {
+      "/v1/me": OWNER,
+      [agentMistakesPath("agent-1")]: {
+        items: [
+          mistake({ kind: "a", label: "A", state: "owner_question" }),
+          mistake({ kind: "b", label: "B", state: "agent_testing" }),
+          mistake({ kind: "c", label: "C", state: "script_live" }),
+        ],
+        window_days: 30,
+        shown: 3,
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "B" }));
+    const drawer = await screen.findByRole("dialog", { name: "Mistakes on real calls" });
+    expect((within(drawer).getByRole("radio", { name: "Being fixed 1" }) as HTMLInputElement).checked).toBe(true);
+    expect(within(drawer).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["B"]);
+    tab(/^Fixed/);
+    expect(within(drawer).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["C"]);
   });
 
   it("words each script fix as what is true of the agent (D-985)", async () => {
@@ -151,7 +170,7 @@ describe("the Training tab's mistakes on real calls", () => {
       mistake({ kind: "e", label: "E", state: "script_undone" }),
       mistake({ kind: "f", label: "F", state: "script_fixed", clean_calls: 6, fixed_at: "2026-11-12T10:00:00Z" }),
     ]);
-    const rows = within(await screen.findByRole("list", { name: "Mistakes on real calls" })).getAllByRole("listitem");
+    const rows = await allRows();
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringContaining("Came back · we put your script back"),
       expect.stringContaining("Fixing it in your script"),
@@ -160,22 +179,23 @@ describe("the Training tab's mistakes on real calls", () => {
       expect.stringContaining("Fixed in your script · not seen in 6 calls"),
     ]);
     // Undo is offered only where the server says the fix can be undone.
-    expect(within(rows[2]!).getByRole("button", { name: "Undo our fix: D" })).toBeTruthy();
+    expect(within(rows[2]!).getByRole("button", { name: "Undo our fix: D", hidden: true })).toBeTruthy();
     for (const row of [rows[0]!, rows[1]!, rows[3]!, rows[4]!]) {
-      expect(within(row).queryByRole("button", { name: /Undo/ })).toBeNull();
+      expect(within(row).queryByRole("button", { name: /Undo/, hidden: true })).toBeNull();
     }
   });
 
-  it("says on the shut row how many need the owner, before how many are fixed", async () => {
-    const first = await renderCard([
+  it("counts whose turn each one is, and leaves out a turn nobody has", async () => {
+    await renderCard([
       mistake({ kind: "a", label: "A", state: "needs_pip" }),
       mistake({ kind: "b", label: "B", state: "agent_fixed" }),
+      // Looked at already, so it asks nothing more of the owner.
+      mistake({ kind: "c", label: "C", state: "script_proposed", fix_waiting: false }),
     ]);
-    expect(first.container.textContent).toContain("Got 2 things wrong on real calls");
-    expect(screen.getByText("1 needs you")).toBeTruthy();
-    first.unmount();
-    await renderCard([mistake({ kind: "b", label: "B", state: "agent_fixed" })]);
-    expect(screen.getByText("1 fixed")).toBeTruthy();
+    const turns = () =>
+      within(screen.getByRole("list", { name: "Whose turn", hidden: true })).getAllByRole("listitem", { hidden: true }).map((r) => r.textContent);
+    expect(turns()).toEqual(["1 needs you", "1 being fixed", "1 fixed"]);
+    expect(screen.getByRole("heading", { name: "3 mistakes on real calls", hidden: true })).toBeTruthy();
   });
 
   it("words every status a call's mistake can have", () => {
@@ -204,19 +224,19 @@ describe("the Training tab's mistakes on real calls", () => {
       }),
       mistake({ kind: "c", label: "C", state: "script_proposed", fix_waiting: false }),
     ]);
-    const rows = within(await screen.findByRole("list", { name: "Mistakes on real calls" })).getAllByRole("listitem");
+    const rows = await allRows();
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringContaining("A fix is ready for you to review"),
       expect.stringContaining("A fix is ready for you to review"),
       expect.stringContaining("You looked at our fix"),
     ]);
-    expect(within(rows[0]!).getByRole("link", { name: "Review our fix on Front desk: A" }).getAttribute("href")).toBe(
+    expect(within(rows[0]!).getByRole("link", { name: "Review our fix on Front desk: A", hidden: true }).getAttribute("href")).toBe(
       "/c/acme/inbound/line-1",
     );
-    expect(within(rows[1]!).getByRole("link", { name: "Review our fix on Site visits: B" }).getAttribute("href")).toBe(
+    expect(within(rows[1]!).getByRole("link", { name: "Review our fix on Site visits: B", hidden: true }).getAttribute("href")).toBe(
       "/c/acme/campaigns/camp-1",
     );
-    expect(within(rows[2]!).queryByRole("link", { name: /Review our fix/ })).toBeNull();
+    expect(within(rows[2]!).queryByRole("link", { name: /Review our fix/, hidden: true })).toBeNull();
   });
 
   it("says where a fix came from when no call showed the mistake (D-989)", async () => {
@@ -231,11 +251,11 @@ describe("the Training tab's mistakes on real calls", () => {
         can_undo: true,
       }),
     ]);
-    const row = within(await screen.findByRole("list", { name: "Mistakes on real calls" })).getByRole("listitem");
+    const row = (await allRows())[0]!;
     expect(row.textContent).toContain("Found in your script before any call");
     expect(row.textContent).not.toContain("0 calls");
-    expect(within(row).queryByRole("link", { name: /^Hear the last one/ })).toBeNull();
-    expect(within(row).getByRole("button", { name: "Undo our fix: Said the same line again" })).toBeTruthy();
+    expect(within(row).queryByRole("link", { name: /^Hear the last one/, hidden: true })).toBeNull();
+    expect(within(row).getByRole("button", { name: "Undo our fix: Said the same line again", hidden: true })).toBeTruthy();
   });
 
   it("undoes our fix and reads the list again", async () => {
@@ -272,24 +292,18 @@ describe("the Training tab's mistakes on real calls", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("cannot be undone on its own");
   });
 
-  it("keeps what it should do behind a tap", async () => {
+  it("says in the list what it should do instead", async () => {
     await renderCard([mistake({ state: "script_fixing" })]);
-    const toggle = await screen.findByRole("button", { name: /^What it should do: / });
-    const advice = screen.getByText(/ask once in other words/);
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(advice.hidden).toBe(true);
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(advice.hidden).toBe(false);
+    expect((await allRows())[0]!.textContent).toContain("Instead: With no clear reply, ask once in other words");
   });
 
   it("says the list did not load rather than showing an empty one", async () => {
-    await renderClientPage(<SentenceList><CallMistakes agentId="agent-1" /></SentenceList>, {
+    await renderClientPage(<CallMistakes agentId="agent-1" />, {
       "/v1/me": OWNER,
       [agentMistakesPath("agent-1")]: problem(500, { title: "Something went wrong" }),
     });
     expect((await screen.findByRole("alert")).textContent).toContain("The mistakes on real calls did not load");
-    expect(screen.queryByText(/No mistakes found/)).toBeNull();
+    expect(screen.queryByText(/No mistakes/)).toBeNull();
   });
 });
 
@@ -699,7 +713,7 @@ describe("Ops > Call mistakes", () => {
     );
     expect(rows[1]!.textContent).toContain("Came back");
     expect(rows[1]!.textContent).toContain("1 agent testing a fix.");
-    const link = within(rows[0]!).getByRole("link", { name: "Open the call, line 9: Said the same line again" });
+    const link = within(rows[0]!).getByRole("link", { name: "Open the call, line 9: Said the same line again", hidden: true });
     expect(link.textContent).toBe("Open the call, line 9");
     expect(link.getAttribute("href")).toBe("/admin/view-as?slug=rytu&path=%2Fcalls%2Fcall-9");
 

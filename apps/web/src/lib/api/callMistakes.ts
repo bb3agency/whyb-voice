@@ -310,7 +310,66 @@ export function clientStateLine(
   }
 }
 
-function callsWord(calls: number): string {
+export type MistakeBucket = "you" | "fixing" | "fixed";
+
+/**
+ * Whose turn it is: the owner's, ours, or nobody's any more. A draft the owner has already looked at
+ * asks nothing more of them.
+ */
+export function mistakeBucket(mistake: Pick<AgentMistake, "state" | "fix_waiting">): MistakeBucket {
+  switch (mistake.state) {
+    case "owner_question":
+    case "needs_pip":
+      return "you";
+    case "script_proposed":
+      return mistake.fix_waiting ? "you" : "fixing";
+    case "fixed":
+    case "earlier":
+    case "script_live":
+    case "script_fixed":
+    case "agent_watching":
+    case "agent_fixed":
+      return "fixed";
+    default:
+      return "fixing";
+  }
+}
+
+/** The same states in two or three words, for the few rows on the agent's page; the list says the rest. */
+export function shortStateLine(mistake: Pick<AgentMistake, "state" | "fix_waiting">, fixedOn: string | null): string {
+  switch (mistake.state) {
+    case "owner_question":
+      return "Needs your answer";
+    case "needs_pip":
+      return `Needs ${ASSISTANT_NAME} on`;
+    case "script_proposed":
+      return mistake.fix_waiting ? "Check our fix" : "You looked at our fix";
+    case "script_fixing":
+      return "Fixing it";
+    case "agent_testing":
+      return "Testing a fix";
+    case "agent_unseen":
+    case "agent_waiting":
+      return "Watching calls";
+    case "script_live":
+    case "agent_watching":
+      return fixedOn ? `Fixed ${fixedOn}` : "Fixed";
+    case "script_fixed":
+    case "agent_fixed":
+    case "fixed":
+      return "Fixed";
+    case "earlier":
+      return "Not seen since";
+    case "script_rolled_back":
+      return "Came back";
+    case "script_undone":
+      return "Your old script is back";
+    case "with_team":
+      return "Our team is looking";
+  }
+}
+
+export function callsWord(calls: number): string {
   return `${formatCount(calls)} ${calls === 1 ? "call" : "calls"}`;
 }
 

@@ -19,7 +19,7 @@
     "Open [[Agents]], then the agent, and press [[Try it]].",
     "Press [[Chat]] and type what a caller would say.",
     "To hear it, press [[Call me]], type your number, tick [[This number is my own]] and press [[Call me]] again.",
-    "To hear a line's or campaign's own script, choose it beside Try it on and press [[Open its test call]].",
+    "To hear a line's or campaign's own script, choose it under Try it yourself and press [[Open its test call]].",
     "To check many questions at once, press [[Test it]], then [[Run the tests]]."
   ],
   "needs": [

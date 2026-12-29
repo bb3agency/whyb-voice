@@ -598,7 +598,7 @@ describe("which voice callers are actually hearing", () => {
     // a loaded machine runs past the default one second.
     // The server's own digits, prefixed and never parsed (hard rule 7).
     const rate = await screen.findByRole("button", { name: "About this rate" }, { timeout: 5000 });
-    expect(rate.closest("p")?.textContent).toContain("Studio voice, ₹8.00 a minute");
+    expect(rate.closest("h3")?.parentElement?.textContent).toContain("Studio voice, ₹8.00 a minute");
     // The rate is on screen; how it is struck is one tap away, behind the ⓘ.
     fireEvent.click(screen.getByRole("button", { name: "About this rate" }));
     expect(
@@ -663,7 +663,7 @@ describe("which voice callers are actually hearing", () => {
     );
 
     const rate = await screen.findByRole("button", { name: "About this rate" });
-    expect(rate.closest("p")?.textContent).toContain("Studio voice, ₹8.00 a minute");
+    expect(rate.closest("h3")?.parentElement?.textContent).toContain("Studio voice, ₹8.00 a minute");
     expect(container.textContent).not.toContain("5.0000");
   });
 
@@ -2278,12 +2278,12 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
 
     const knows = await screen.findByRole("button", { name: "Open: Facts and answers" });
     fireEvent.click(knows);
-    const panel = knows.closest("li") as HTMLElement;
+    const panel = screen.getByRole("region", { name: "How it does" });
     await within(panel).findAllByText("Red chilli powder is ₹120 for 250 g.");
     // Folded to one line (D-893 §6), counted as the Knowledge page counts it: one pinned,
     // one fact, three things learned from the file, three from business details.
     expect(knows.textContent).toBe("8 things");
-    const facts = within(within(panel).getAllByRole("list")[0]!)
+    const facts = within(within(panel).getByRole("heading", { name: "Pinned, in every call" }).closest("section")!)
       .getAllByRole("listitem")
       .map((row) => row.textContent);
     // "We deliver in Kukatpally." is in the lists under it: known by heart, or looked up.
@@ -2300,19 +2300,19 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
         "/v1/agents/agent-1/script/tests": problem(503, { title: "Upstream unavailable" }),
       }),
     );
-    expect((await screen.findByRole("button", { name: "Open: Test your agent" })).textContent).toBe("could not be read");
-    expect(screen.queryByText(/Not tested yet/)).toBeNull();
+    expect((await screen.findByRole("button", { name: "Open: Test your agent" })).textContent).toBe("Could not be read");
+    expect(screen.queryByText("Not tested")).toBeNull();
   });
 
   it("says which facts this agent knows by heart and how many it looks up", async () => {
     await renderClientPage(page, routes(TRAINING_READS));
-    // Under the row that counts them, so the page stays one line per part.
+    // Behind the figure that counts them.
     const knows = await screen.findByRole("button", { name: "Open: Facts and answers" });
     expect(screen.queryByRole("heading", { name: "Knows by heart" })).toBeNull();
     fireEvent.click(knows);
     const heading = await screen.findByRole("heading", { level: 4, name: "Knows by heart" });
     const known = heading.closest("section") as HTMLElement;
-    expect(knows.closest("li")?.contains(known)).toBe(true);
+    expect(screen.getByRole("region", { name: "How it does" }).contains(known)).toBe(true);
     await within(known).findByText("1 fact, answered at once.");
     expect(known.textContent).toContain("Looks up 1 fact when asked");
   });
@@ -2863,20 +2863,16 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
   const order = () =>
     screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent?.trim() ?? "");
 
-  it("leads with the questions to answer, then one row each to try it, its mistakes, what it knows and its tests", async () => {
+  it("leads with the questions to answer, then its mistakes, trying it, what it knows and its tests (D-1331)", async () => {
     await renderClientPage(page, routes({ ...TRAINING_READS, ...OPEN_QUESTION }));
     await screen.findByText("When are you open?");
-    expect(order().slice(0, 2)).toEqual(["1 question to answer", "Try it, and how it does"]);
-    // One row runs every test (D-970): no separate saved tests or practice callers.
-    const rows = within(screen.getByRole("list", { name: "Try it, and how it does" })).getAllByRole("listitem");
+    // One tile runs every test (D-970): no separate saved tests or practice callers.
     await waitFor(() =>
-      expect(rows.map((one) => one.textContent)).toEqual([
-        expect.stringContaining("Try it on just the business"),
-        expect.stringContaining("No mistakes found on real calls"),
-        expect.stringContaining("Knows 8 things"),
-        expect.stringContaining("Not tested yet"),
-      ]),
+      expect(order().slice(0, 5)).toEqual(["1 question to answer", "No mistakes on real calls", "Try it yourself", "It knows", "Its tests"]),
     );
+    const parts = screen.getByRole("region", { name: "How it does" });
+    await waitFor(() => expect(parts.textContent).toContain("8 things"));
+    expect(parts.textContent).toContain("Not tested");
     // The row's chip counts the same list.
     expect(row("What it knows").textContent).toContain("1 question");
   });
@@ -2918,7 +2914,7 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
     await renderClientPage(page, routes({ ...TRAINING_READS, "/v1/agents/agent-1/script/tests": () => answer }));
     const chip = () => screen.getByRole("button", { name: /^(Open|Close): Test your agent$/ });
     await waitFor(() => expect(chip().getAttribute("aria-expanded")).toBe("true"));
-    expect(chip().textContent).toBe("running now");
+    expect(chip().textContent).toBe("Running now");
     answer = run("done");
     // The tab polls while a run is going; the finished run is what the owner opened it to read.
     await waitFor(() => expect(screen.queryByText("running now")).toBeNull(), { timeout: 6000 });
@@ -2946,7 +2942,7 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
     fireEvent.click(again);
     await waitFor(() => expect(calls.some((call) => call.method === "POST")).toBe(true));
     expect(JSON.parse(calls.find((call) => call.method === "POST")?.body ?? "{}")).toEqual({ retest_of: "run-1", auto_improve: false });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Close: Test your agent" }).textContent).toBe("running now"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Close: Test your agent" }).textContent).toBe("Running now"));
   });
 
   it("does not offer Test again to an operator viewing the account, and says why inside", async () => {
@@ -3131,7 +3127,7 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
 
   it("says when no Inbound line or campaign uses it yet", async () => {
     await renderClientPage(page, routes(TRAINING_READS));
-    const card = await screen.findByRole("list", { name: "Try it, and how it does" });
+    const card = await screen.findByRole("region", { name: "How it does" });
     expect(await within(card).findByText("No Inbound line or campaign uses it yet.")).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "What to try" })).toBeNull();
   });

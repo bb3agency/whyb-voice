@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { SECONDARY_BUTTON_SM } from "@/components/ui";
+import { PRIMARY_BUTTON_SM, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 import { knowledgeQuestionsHref } from "@/lib/api/teachQuestions";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
@@ -14,11 +14,26 @@ import { say } from "@/lib/words/say";
  * so a fix can be tested. Nothing for any other state, because every other one is being worked on
  * without them.
  */
-export function MistakeAction({ need, label, slug }: { need: string; label: string; slug: string }) {
+export function MistakeAction({
+  need,
+  label,
+  slug,
+  main = false,
+  onAsk,
+}: {
+  need: string;
+  label: string;
+  slug: string;
+  /** The row's own main button. */
+  main?: boolean;
+  /** Runs before Pip opens: a drawer over the page would stand over it. */
+  onAsk?: () => void;
+}) {
+  const look = main ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM;
   const { href } = useClientRealm();
   if (need === "owner_question") {
     return (
-      <Link href={href(knowledgeQuestionsHref(slug))} className={SECONDARY_BUTTON_SM} aria-label={say("Answer it: {label}", { label })}>
+      <Link href={href(knowledgeQuestionsHref(slug))} className={look} aria-label={say("Answer it: {label}", { label })}>
         {say("Answer it")}
       </Link>
     );
@@ -27,9 +42,12 @@ export function MistakeAction({ need, label, slug }: { need: string; label: stri
     return (
       <button
         type="button"
-        className={SECONDARY_BUTTON_SM}
+        className={look}
         aria-label={say("Turn on {pip}: {label}", { pip: ASSISTANT_NAME, label })}
-        onClick={() => openAssistant()}
+        onClick={() => {
+          onAsk?.();
+          openAssistant();
+        }}
       >
         {say("Turn on {pip}", { pip: ASSISTANT_NAME })}
       </button>

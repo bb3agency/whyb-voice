@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ImprovementReview } from "@/app/c/[slug]/agents/[agentId]/script/ImprovementReview";
-import { SentenceList } from "@/components/callSentence";
 import { CallMistakes } from "@/components/improvement/CallMistakes";
 import { agentMistakesPath, mistakeUndoPath, type AgentMistake } from "@/lib/api/callMistakes";
 import type { Me } from "@/lib/api/client";
@@ -83,9 +82,7 @@ describe("the owner's Undo of our fix on Mistakes on real calls", () => {
     };
     const { calls } = await renderClientPage(
       <>
-        <SentenceList>
-          <CallMistakes agentId="agent-1" />
-        </SentenceList>
+        <CallMistakes agentId="agent-1" />
         <ScriptProbe />
       </>,
       {
@@ -98,7 +95,7 @@ describe("the owner's Undo of our fix on Mistakes on real calls", () => {
     expect(await screen.findByText("Script read: yes")).toBeTruthy();
     const reads = () => calls.filter((c: ApiCall) => c.method === "GET" && c.path === "/v1/agents/agent-1/script").length;
     const before = reads();
-    fireEvent.click(await screen.findByRole("button", { name: "Open: Mistakes on real calls" }));
+    fireEvent.click(await screen.findByRole("button", { name: "See it" }));
     const undo = await screen.findByRole("button", { name: "Undo our fix: Said the same line again" });
     await waitFor(() => expect((undo as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(undo);
