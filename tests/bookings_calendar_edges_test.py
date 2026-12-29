@@ -63,6 +63,23 @@ async def test_a_list_read_before_our_change_does_not_undo_it(
     assert await history(tenant_id, row.id) == ["booked", "moved"]
 
 
+async def test_signing_in_to_another_google_account_calls_nobody_off(google: Calendar) -> None:
+    """Reconnect, and pick the clinic's account in place of the owner's: "primary" is another
+    calendar now, which never held these events. A deleted event would answer as cancelled."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    row, _ = await _in_google(tenant_id, google)
+    google.events.clear()
+    pulled = await calendar_sync.pull(tenant_id, await _channel(tenant_id))
+    after = await held(tenant_id, row.id)
+    assert (pulled.changed, after.state) == (0, "booked")
+    assert after.next_call_at == row.next_call_at
+    assert await _push(tenant_id, row.id) == "written"
+    (event,) = google.events.values()
+    assert datetime.fromisoformat(event["start"]["dateTime"]) == soon()
+    await calendar_sync.pull(tenant_id, await _channel(tenant_id))
+    assert await history(tenant_id, row.id) == ["booked"]
+
+
 async def test_the_desks_own_notes_stay_on_the_event(google: Calendar) -> None:
     tenant_id, _, _ = await clinic(calendar=True)
     row = await _typed(tenant_id, google, description="Bring the X-ray. Paid 500.")

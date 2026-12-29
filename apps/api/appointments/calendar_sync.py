@@ -35,6 +35,7 @@ from apps.api.core.settings import get_settings, is_public_callback_base
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.integrations.egress_guard import EgressRefusedError, egress_client
+from apps.api.reliability.service import enqueue_outbox
 from apps.workers.google_sheets import asked_too_often
 
 log = get_logger(__name__)
@@ -579,7 +580,12 @@ async def _missing(
         row = await service.get(session, UUID(str(row_id)), lock=True)
         if row.event_etag != event_etag:
             continue
-        if response.status_code in (404, 410):
+        if response.status_code == 404:
+            # Never in this calendar, since a deleted event answers as cancelled
+            # (`actions/calendar`): another account was signed in to. It is written there.
+            await _write_again(session, row, tenant_id=tenant_id)
+            continue
+        if response.status_code == 410:
             etag = row.event_etag or "gone"
             await service.cancel(session, row, tenant_id=tenant_id, by=service.CALENDAR, etag=etag)
             changed += 1
@@ -591,6 +597,17 @@ async def _missing(
         if event is not None:
             changed += await _meet(session, row, event, tenant_id=tenant_id)
     return changed
+
+
+async def _write_again(session: AsyncSession, row: service.Row, *, tenant_id: UUID) -> None:
+    await session.execute(
+        text("UPDATE appointments SET event_synced_version = NULL WHERE id = :id"), {"id": row.id}
+    )
+    await enqueue_outbox(
+        session,
+        job=service.PUSH_JOB,
+        payload={"tenant_id": str(tenant_id), "appointment_id": str(row.id)},
+    )
 
 
 # --- the channel ----------------------------------------------------------------------------
