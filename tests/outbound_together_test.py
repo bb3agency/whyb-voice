@@ -17,8 +17,9 @@ import pytest
 from apps.api.agents import lifecycle as agents
 from apps.api.callbacks import service as callbacks
 from apps.api.compliance import service as compliance
+from apps.api.crm import service as crm
 from apps.api.crm import swipe
-from apps.api.crm.attention import blocked_leads
+from apps.api.crm.attention import block_remedy, blocked_leads
 from apps.api.db.session import tenant_session
 from apps.api.engine.dial_lines import LINES_BUSY_RULE
 from apps.api.follow_ups import runner
@@ -326,4 +327,11 @@ async def test_somebody_who_enquired_twice_is_not_said_not_to_be_called() -> Non
         assert (await blocked_leads(session)).total == 0, "the Follow-up is calling them"
         run = UUID(str((await _run(tenant, follow_up))["id"]))
         await runner.end_run(session, run, reason="max_days")
-        assert (await blocked_leads(session)).total == 1
+        (item,) = (await blocked_leads(session)).items
+        assert item.detail.endswith("It ended without another call.")
+        told = [
+            e
+            for e in (await crm.lead_timeline(session, lead)).items
+            if e.title.startswith("Got in")
+        ]
+        assert [e.detail for e in told] == [block_remedy("follow_up_already_in")]

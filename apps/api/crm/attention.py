@@ -121,6 +121,9 @@ WINDOW_DAYS = 14
 # allows (1..100), not just at the default.
 DEFAULT_LIMIT = 50
 
+#: A new enquiry from somebody a Follow-up is already with (`ingest.service.ingest_lead`).
+ALREADY_IN_RULE: Final = "follow_up_already_in"
+
 # Rules the CLIENT can do something about, mapped to what they should do. A rule
 # missing from here still appears — with its raw name — because silently dropping an
 # item is worse than showing one whose copy we have not written yet.
@@ -241,9 +244,8 @@ BLOCK_REMEDIES: dict[str, str] = {
     "follow_up_not_again": "Your follow-up has already been through this person, and does not "
     "start again for them.",
     "follow_up_not_live": "Your follow-up was switched off as this enquiry came in.",
-    # Read once that Follow-up is over (`blocked_leads`): until then it is looking after them.
-    "follow_up_already_in": "They got in touch again while your follow-up was with them, and it "
-    "has ended without another call.",
+    # Their page says this of every time; the queue adds that it is over (`blocked_leads`).
+    ALREADY_IN_RULE: "They got in touch again while your follow-up was with them.",
 }
 
 
@@ -315,12 +317,12 @@ async def blocked_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) ->
                 "ORDER BY e.lead_id, e.created_at DESC, e.id DESC) b "
                 "WHERE NOT EXISTS (SELECT 1 FROM calls c WHERE c.lead_id = b.lead_id "
                 "  AND c.created_at > b.created_at AND c.not_placed_reason IS NULL) "
-                "AND NOT (b.payload->>'rule' = 'follow_up_already_in' AND EXISTS (SELECT 1 "
+                "AND NOT (b.payload->>'rule' = :already_in AND EXISTS (SELECT 1 "
                 "  FROM follow_up_runs r WHERE r.lead_id = b.lead_id "
                 "  AND r.status IN ('running', 'waiting'))) "
                 "ORDER BY b.created_at DESC, b.id DESC LIMIT :limit"
             ),
-            {"limit": limit},
+            {"limit": limit, "already_in": ALREADY_IN_RULE},
         )
     ).all()
     items: list[AttentionItem] = []
@@ -336,7 +338,8 @@ async def blocked_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) ->
                 kind="lead_blocked",
                 id=str(row[1]),
                 title=f"{who} was not called",
-                detail=block_remedy(rule),
+                detail=block_remedy(rule)
+                + (" It ended without another call." if rule == ALREADY_IN_RULE else ""),
                 rule=rule,
                 occurred_at=row[3],
                 href=f"/leads/{row[1]}",

@@ -70,7 +70,7 @@ export function LeadCaptured({ session, leadId }: { session: Session; leadId: st
               <div key={field.key} className="min-w-0">
                 <dt className="text-meta text-ink-muted">
                   {field.label}
-                  {!field.current && <span className="text-ink-faint"> · No longer asked</span>}
+                  {!field.current && <span className="text-ink-faint"> · Not asked on calls</span>}
                 </dt>
                 <dd className="break-words text-body font-semibold text-ink">
                   {field.key === open ? (
