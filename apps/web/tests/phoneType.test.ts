@@ -29,4 +29,11 @@ describe("text on a phone (D-1328)", () => {
     expect(css).toContain("--type-trim: 0px;");
     expect(css).toContain("@media (max-width: 39.9375rem) { :root { --type-trim: 2px; } }");
   });
+
+  // The sign-in and sign-up boxes ask for `text-base!`, which beats the 16px floor: trimmed, they
+  // were 14px and an iPhone zoomed into each one.
+  it("takes nothing off a box somebody types into, whatever size it forces", () => {
+    const css = readFileSync(path.join(WEB, "src/app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ");
+    expect(css).toContain('select, textarea { font-size: max(16px, 1rem); --type-trim: 0px; }');
+  });
 });
