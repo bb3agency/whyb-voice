@@ -67,7 +67,7 @@ export function CallAgainOneByOne() {
   return (
     <div>
       <p className="text-body font-semibold text-ink">{say("Call again the ones who did not answer")}</p>
-      <p className="text-meta text-ink-muted">This campaign plays a message. Open a call and press Call back to play it to them again.</p>
+      <p className="text-meta text-ink-muted">It plays a message. To play it again, call each one back.</p>
     </div>
   );
 }

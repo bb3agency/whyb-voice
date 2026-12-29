@@ -806,7 +806,7 @@ describe("calling the unanswered again from one campaign's calls", () => {
       "/v1/calls?campaign_id=cmp-1&outcome=missed&limit=100": [call({ outcome_tag: "missed" })],
     });
     fireEvent.click(await screen.findByRole("radio", { name: /^Missed/ }));
-    expect(await screen.findByText("This campaign plays a message. Open a call and press Call back to play it to them again.")).toBeTruthy();
+    expect(await screen.findByText("It plays a message. To play it again, call each one back.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Call again" })).toBeNull();
   });
 

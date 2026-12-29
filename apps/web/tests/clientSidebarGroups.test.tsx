@@ -131,7 +131,8 @@ describe("the full sidebar", () => {
 
   it("shows while the trial read is in flight, so no screen hides on a guess", async () => {
     await renderShell({ "/v1/trial": stillLoading(), "/v1/legal/readiness": LEGAL_READY });
-    expect(linkNames()).toEqual(TWELVE);
+    // The account's own word for its people arrives a moment after the shell.
+    await vi.waitFor(() => expect(linkNames()).toEqual(TWELVE));
     expect(screen.queryByRole("button", { name: "Show everything" })).toBeNull();
   });
 
