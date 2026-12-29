@@ -77,6 +77,31 @@ _SPOKEN_SQL: Final = text(
     f"AND cut.created_at < k.created_at AND {_SPOKE}"
 )
 
+#: `k` was a conversation with the contact `cc` after its last try, the call `was`, that leaves its
+#: campaign nothing to ring them for: they rang us, or it was the campaign's own (a call back about
+#: that try among them). Somebody else's call to them is `campaigns.skip_recent_days`' to judge, and
+#: talking to an agent does not play them a message they have not heard.
+_SETTLES_THEIR_TRY: Final = (
+    "cc.attempts > 0 AND was.id = cc.last_call_id AND was.played_s IS NULL "
+    "AND was.created_at < k.created_at "
+    "AND (k.direction = 'inbound' OR k.campaign_id = cc.campaign_id "
+    "  OR k.callback_of_call_id = was.id) "
+    f"AND cc.phone_e164 = {_PARTY} AND {_SPOKE}"
+)
+_WAITING_SPOKEN_SQL: Final = text(
+    "UPDATE campaign_contacts cc SET status = 'connected', next_attempt_at = NULL, "
+    "waiting_rule = NULL, waiting_reason = NULL, updated_at = now() FROM calls k, calls was "
+    "WHERE k.id = :call AND cc.tenant_id = k.tenant_id AND cc.status = 'pending' "
+    f"AND {_SETTLES_THEIR_TRY}"
+)
+_SPOKEN_SINCE_SQL: Final = text(
+    "UPDATE campaign_contacts cc SET status = 'connected', next_attempt_at = NULL, "
+    "updated_at = now() WHERE cc.id = :contact AND cc.status = 'dialing' AND EXISTS ("
+    "SELECT 1 FROM calls was JOIN calls k ON k.tenant_id = was.tenant_id "
+    "WHERE (k.to_e164 = cc.phone_e164 OR k.from_e164 = cc.phone_e164 OR k.caller_id_hidden) "
+    f"AND {_SETTLES_THEIR_TRY})"
+)
+
 #: The try's time is the call's, so a claim that made a call never reads as one that made none
 #: (`campaign_dispatch._GIVE_BACK_UNDIALLED_SQL`).
 _CLAIM_SQL: Final = text(
@@ -204,8 +229,17 @@ async def settle_answered(session: AsyncSession, call_id: UUID) -> str | None:
 
 async def settle_spoken(session: AsyncSession, call_id: UUID) -> int:
     """`call_id` was a conversation, in either direction: whoever it was with is reached, on
-    every campaign whose call to them we had cut short before it."""
-    return rowcount_of(await session.execute(_SPOKEN_SQL, {"call": call_id}))
+    every campaign whose call to them we had cut short before it, and on one that was still to
+    try them again (`_SETTLES_THEIR_TRY`)."""
+    settled = rowcount_of(await session.execute(_SPOKEN_SQL, {"call": call_id}))
+    return settled + rowcount_of(await session.execute(_WAITING_SPOKEN_SQL, {"call": call_id}))
+
+
+async def spoken_since(session: AsyncSession, contact_id: UUID) -> bool:
+    """The contact's try reached nobody, and they have been spoken with since it: reached, and
+    nothing more is owed. `settle_spoken` asked while the try was not filed yet, as it is when
+    they ring back within the minute."""
+    return bool(rowcount_of(await session.execute(_SPOKEN_SINCE_SQL, {"contact": contact_id})))
 
 
 async def claim_for_call(session: AsyncSession, *, cut: UUID, call_id: UUID) -> UUID | None:
@@ -238,4 +272,5 @@ __all__ = [
     "put_back",
     "settle_answered",
     "settle_spoken",
+    "spoken_since",
 ]

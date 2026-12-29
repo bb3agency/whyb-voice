@@ -1942,7 +1942,12 @@ async def resolve_campaign_contact(
         "campaign_contact_unanswered",
         extra={"tenant_id": str(tenant_id), "call_status": call_status},
     )
-    return "failed" if spent else "pending"
+    if spent:
+        return "failed"
+    status = await session.scalar(
+        text("SELECT status FROM campaign_contacts WHERE id = :id"), {"id": contact_id}
+    )
+    return str(status)
 
 
 #: Statuses on which the carrier refused the request for something in it rather than about
@@ -2886,6 +2891,10 @@ async def _record_failure(
     if await _number_is_gone(session, contact_id):
         # No try is left to make, and no message either: nobody is there to read it.
         return await _exhaust_contact(session, contact_id, tenant_id=None, campaign_id=None)
+    if await cut_short.spoken_since(session, contact_id):
+        # They rang back, or were called back, before this try was filed: no further try, and no
+        # message saying that we could not reach them.
+        return False
     if attempts >= max_attempts or await _campaign_is_over(session, contact_id):
         return await _exhaust_contact(
             session, contact_id, tenant_id=tenant_id, campaign_id=campaign_id
