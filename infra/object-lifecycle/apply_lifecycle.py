@@ -124,6 +124,13 @@ UNBOUNDED_PREFIXES: dict[str, str] = {
         "voice: bounded by the number of such voices. It is the evidence the voice may be "
         "offered at all, so an expiry would silently delete the record the offer rests on."
     ),
+    "campaign-messages/": (
+        "The sound a campaign plays instead of its agent talking (D-1335): at most a minute of "
+        "speech each, in the client's own words, holding no caller's data. A paused campaign may "
+        "be resumed months later and a played call keeps its message, so an expiry would make it "
+        "ring people with nothing to play. The account's erasure deletes them "
+        "(`workers/retention`)."
+    ),
     "copilot-uploads/": (
         "Not in THIS bucket: Pip's uploads (D-781) live in a bucket of their own, bounded by "
         "`copilot-uploads-policy.json` (expire after 30 days, abort an unfinished upload after "

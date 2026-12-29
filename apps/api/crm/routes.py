@@ -593,7 +593,7 @@ async def get_recording(
     from apps.workers.storage import presigned_url
 
     ttl_s = recording_link_ttl_s(ref.duration_s)
-    # `inline`, EXPLICITLY, and it is the only call site that asks for it. The browser
+    # `inline`, EXPLICITLY: only sound that is played asks for it. The browser
     # PLAYS this URL — `components/callAudioPlayer.tsx` puts it in an `<audio src>` — so
     # the default `attachment` risks a player that downloads instead of playing, and
     # whether a browser honours the header on a media subresource is not something this

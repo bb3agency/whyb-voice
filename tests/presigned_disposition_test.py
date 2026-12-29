@@ -85,13 +85,15 @@ def test_the_disposition_is_inside_the_signature_and_not_merely_appended(
     assert _query(ours)["X-Amz-Signature"] != _query(bare)["X-Amz-Signature"]
 
 
-def test_the_recording_player_asks_for_inline_and_nothing_else_does() -> None:
-    """The one exception, pinned at the CALL SITE rather than trusted to a comment.
+def test_only_sound_that_is_played_asks_for_inline() -> None:
+    """The exceptions, pinned at the CALL SITE rather than trusted to a comment.
 
-    `crm/routes` feeds a recording's URL to an `<audio src>`, so it asks for `inline`;
-    every other caller takes the `attachment` default. Asserted over the SOURCE because
+    `crm/routes` feeds a recording's URL to an `<audio src>`. The other three play a campaign's
+    message (D-1335), whose bytes our own code encodes as WAV: on its campaign, on the call that
+    played it, and to the carrier that plays it. Every other caller takes the `attachment`
+    default. Asserted over the SOURCE because
     the alternative — importing three routers — drags their dependency trees into a test
-    about one keyword argument. If a second call site ever needs `inline`, this fails and
+    about one keyword argument. If another call site ever needs `inline`, this fails and
     the next person has to argue it rather than inherit it.
     """
     import pathlib
@@ -102,8 +104,13 @@ def test_the_recording_player_asks_for_inline_and_nothing_else_does() -> None:
         for path in root.joinpath("apps").rglob("*.py")
         if 'disposition="inline"' in path.read_text(encoding="utf-8")
     }
-    assert asking == {"apps/api/crm/routes.py"}, (
-        "only the call-recording link is played rather than downloaded; a new caller "
+    assert asking == {
+        "apps/api/crm/routes.py",
+        "apps/api/crm/service.py",
+        "apps/api/campaigns/message_routes.py",
+        "apps/api/engine/pipecat.py",
+    }, (
+        "only recordings and campaign messages are played rather than downloaded; a new caller "
         f"asking for `inline` needs its own argument. Found: {sorted(asking)}"
     )
 

@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
-from apps.api.appointments import calls, in_call, service
+from apps.api.appointments import calls, in_call, rules, service
 from apps.api.appointments import settings as own
 from apps.api.compliance import dnc
 from apps.api.crm import attention
@@ -28,10 +28,10 @@ from tests.appointments_support import (
     history,
     soon,
 )
-from tests.callback_dispatch_test import _dialable_tenant
+from tests.callback_dispatch_test import _daytime, _dialable_tenant
 from whyb_shared.engine import CallContext
 
-__all__ = ["google"]
+__all__ = ["_daytime", "google"]
 
 PERSON = service.Actor("person")
 
@@ -101,7 +101,11 @@ async def test_a_reminder_is_placed_once_and_the_agent_knows_what_for(
     assert await history(tenant_id, row.id) == ["booked", "reminder_answered"]
 
 
-async def test_one_nobody_answers_is_tried_again_then_left_to_the_owner() -> None:
+async def test_one_nobody_answers_is_tried_again_then_left_to_the_owner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The next try is timed from the real clock, and near closing time there rightly is none.
+    monkeypatch.setattr(rules, "within_window", lambda _at: True)
     tenant_id, _, _ = await clinic(tries=1, retry_minutes=20)
     row = await book(tenant_id, soon())
     await _ring(tenant_id, row.id)
