@@ -62,6 +62,8 @@ _TIME: Final = (
     r"(?<![\w.,/:₹])(?<![\dmM][-\u2013])(?P<hour>1[0-2]|[1-9])(?::(?P<minute>[0-5]\d))?(?![\d:])"
     r"(?:\s*(?P<half>[ap])(?:\.\s?m\.|m(?![A-Za-z])))?(?![-\u2013]\d)"
 )
+#: The hour that opens a range, in front of a bare one that closes it ("10 - 12 o'clock").
+_FROM_AN_HOUR: Final = re.compile(r"(?<![\w.,/:₹])\d{1,2}\s[-\u2013]\s$")
 #: A vowel sign or another mark written on the letter before it, in any script of India. It is no
 #: letter to `re`, so without it a short word "ends" in the middle of a longer one.
 _VOWEL_SIGN: Final = (
@@ -172,7 +174,9 @@ class SpokenTimes:
             # An "at" word as long as "o'clock" makes a bare figure a time; the case ending alone
             # ("4 కి") may follow any count.
             clock_word = found["at"] is not None and found["at"] in self._hour_words
-            if found["minute"] is None and found["half"] is None and not clock_word:
+            bare = found["minute"] is None and found["half"] is None
+            # The end of a range is said with its beginning (`spoken_numbers._bare_range`).
+            if bare and (not clock_word or _FROM_AN_HOUR.search(text, 0, found.start())):
                 return found[0]
             hour, minute = int(found["hour"]) % 12, int(found["minute"] or 0)
             near = [

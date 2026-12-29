@@ -131,10 +131,18 @@ def test_amounts_are_written_out_only_where_the_words_are_on_file() -> None:
         ("5:20 बजे से 6:10 बजे तक", "पाँच बजकर बीस मिनट से छह बजकर दस मिनट तक"),
         ("16:10 पर, 5 PM पराठा", "शाम चार बजकर दस मिनट पर, शाम पाँच बजे पराठा"),
         ("22 December को, Monday को", "बाईस दिसंबर को, सोमवार को"),
+        ("सुबह 10 - 12 बजे तक", "सुबह दस से बारह बजे तक"),
+        ("10:00 - 12:00 बजे", "दस बजे - बारह बजे"),
+        ("फ्लैट नंबर 12-14, सेक्टर 15-16", "फ्लैट नंबर 12-14, सेक्टर 15-16"),
     ],
 )
 def test_hindi_says_its_own_numbers_times_and_days(written: str, said: str) -> None:
     assert spoken_figures(written, "hi-IN") == said
+
+
+def test_a_telugu_house_number_is_no_range() -> None:
+    assert spoken_figures("ఫ్లాట్ నంబర్ 12-14", "te-IN") == "ఫ్లాట్ నంబర్ 12-14"
+    assert spoken_figures("10 - 12 గంటలకు", "te-IN") == "ten to twelve గంటలకు"
 
 
 def test_a_short_word_after_a_time_is_not_the_start_of_a_longer_one() -> None:

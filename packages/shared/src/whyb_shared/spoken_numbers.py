@@ -351,7 +351,8 @@ def _bare_range() -> re.Pattern[str]:
 
 
 def _bare_range_said(found: re.Match[str], words: _Words) -> str:
-    before = re.findall(r"[^\W\d_]+", found.string[: found.start()])
+    # Whole words of any script: a vowel sign is no letter to a pattern.
+    before = re.findall(r"[^\s\d.,:;()#/_-]+", found.string[: found.start()])
     if before and before[-1].casefold() in _data()["not_a_range_after"]:
         return found[0]
     # "05-12" is a date's shape.
