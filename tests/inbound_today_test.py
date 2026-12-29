@@ -241,6 +241,47 @@ async def test_the_owed_list_is_one_row_per_person_still_waiting() -> None:
     assert datetime.fromisoformat(rows[asked]["call_back_at"]) == booked_at
 
 
+async def test_a_message_played_to_them_is_not_the_call_back_they_are_owed() -> None:
+    """They rang and nobody answered; a campaign's message was then played to them, and later a
+    fault of ours ended a call before the agent spoke. Nobody has talked with them yet."""
+    tenant_id, agent_id, _token = await _tenant()
+    line_id = await _line(tenant_id, agent_id)
+    now, phone = datetime.now(UTC), _phone()
+    await _call(
+        tenant_id, agent_id, line_id, phone=phone, status="no_answer", at=now - timedelta(hours=3)
+    )
+    played = await _call(
+        tenant_id,
+        agent_id,
+        None,
+        phone=phone,
+        status="completed",
+        direction="outbound",
+        at=now - timedelta(hours=2),
+    )
+    cut = await _call(
+        tenant_id,
+        agent_id,
+        None,
+        phone=phone,
+        status="completed",
+        direction="outbound",
+        at=now - timedelta(hours=1),
+    )
+    async with tenant_session(tenant_id) as session:
+        for change, call_id in (
+            ("played_s = 12.0", played),
+            ('ending = \'{"how": "provider_failed", "agent_spoke": false}\'', cut),
+        ):
+            await session.execute(
+                text(f"UPDATE calls SET {change} WHERE id = :id"), {"id": call_id}
+            )
+        _since, owed = await today.owed(session, line_id)
+        _day, counts = await today.lines_today(session)
+    assert [one.phone_e164 for one in owed] == [phone]
+    assert [one.waiting for one in counts] == [1]
+
+
 async def test_the_switch_is_the_lines_own_follow_up_and_reads_back() -> None:
     tenant_id, agent_id, token = await _tenant()
     line_id = await _line(tenant_id, agent_id)

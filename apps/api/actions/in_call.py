@@ -259,6 +259,8 @@ def say_for(result: ExecutionResult, *, now: datetime | None = None) -> str:
     hours = result.payload.get("hours")
     if result.status == "outside_hours" and isinstance(hours, str):
         said = f"{said} It takes bookings {hours}."
+        if result.payload.get("closed_that_day"):
+            said = f"{said} It is closed on the day they asked for: offer another day."
     if result.status in TIME_REFUSALS:
         said = f"{said} {today_in_india(now or datetime.now(UTC))}"
     return said
@@ -369,7 +371,7 @@ async def _tell_the_team(
 
 
 #: Kept for our own records: the agent says the time from `say`.
-_NOT_FOR_THE_AGENT: Final = frozenset({"error", "starts_at", "ends_at"})
+_NOT_FOR_THE_AGENT: Final = frozenset({"error", "starts_at", "ends_at", "closed_that_day"})
 
 
 async def _run_in_call_action(

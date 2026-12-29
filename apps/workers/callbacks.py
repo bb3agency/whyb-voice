@@ -407,7 +407,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     agent_id=agent_id,
                     lead_id=callback.lead_id,
                     phone_e164=callback.phone_e164,
-                    lead_name=origin.name,
+                    lead_name=reason.name or origin.name,
                     context_note=reason.note,
                     why=reason.why,
                     on_reserved=(

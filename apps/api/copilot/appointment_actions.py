@@ -90,8 +90,11 @@ async def _appointments_list(
     if not rows:
         return f"Nobody is booked on {day:%a} {day.day} {day:%b}."
     needs = sum(row.state in rules.NEEDS_OWNER for row in rows)
+    off = sum(row.state == "cancelled" for row in rows)
     lines = [
-        f"{day:%a} {day.day} {day:%b}: {len(rows)} booked, {needs} waiting on the owner.",
+        f"{day:%a} {day.day} {day:%b}: {len(rows) - off} booked"
+        + (f", {off} cancelled" if off else "")
+        + f", {needs} waiting on the owner.",
         *(
             _clean(
                 f"- {clock_words(row.starts_at.astimezone(IST))} · {row.name or 'no name'} · "

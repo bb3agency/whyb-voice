@@ -21,6 +21,7 @@ from apps.api.actions.credentials import CredentialUnusableError, resolve_creden
 from apps.api.actions.schema import CalendarConfig
 from apps.api.appointments.settings import CalendarRef
 from apps.api.integrations.egress_guard import EgressRefusedError, egress_client
+from apps.api.tenancy.closed_days import closed_on
 
 #: How long the question may take while somebody waits on the phone: with the wait for another
 #: booking of the same calendar (`in_call.TURN_WAIT_S`), an in-call action's six seconds.
@@ -69,7 +70,7 @@ async def look(
 ) -> Openings | None:
     """None when the calendar could not say. `own` and `own_id`: the slot of the booking being
     moved, which is busy with itself."""
-    config = await _hours(session, calendar, lasts)
+    config, closed = await _hours(session, calendar, lasts), await closed_on(session)
     try:
         cred = await resolve_credential(
             session, tenant_id=tenant_id, credential_id=calendar.credential_id
@@ -110,7 +111,7 @@ async def look(
         window_end=day_ends,
         minutes=int(lasts.total_seconds() // 60),
         busy=taken,
-        allowed=lambda start, end: execution.within_booking_hours(config, start, end),
+        allowed=lambda start, end: execution.takes_booking(config, closed, start, end),
     )
     free = bool(slots) and slots[0] == starts_at
     return Openings(free=free, offers=tuple(s for s in slots if s != starts_at))

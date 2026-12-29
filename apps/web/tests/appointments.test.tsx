@@ -231,6 +231,23 @@ describe("one person", () => {
     );
   });
 
+  it("has a name put right after its day has passed, and stays on that day", async () => {
+    const missed = booking({ late: true, starts_at: at("16:30", "2026-12-28") });
+    const { calls } = await show(dayOf([missed]), {
+      [`GET ${ROOT}/ap-1`]: detail(missed),
+      [`GET ${ROOT}/next-call?starts_at=${encodeURIComponent(missed.starts_at)}`]: { at: null, kind: null, agent_name: "Asha", reason: "answered" },
+      [`PATCH ${ROOT}/ap-1`]: { ...missed, name: "Ravi Kiran" },
+      [`GET ${ROOT}?day=2026-12-28`]: dayOf([missed], { day: "2026-12-28" }),
+    });
+    await press("Ravi Kumar");
+    await press("Change");
+    type("Name", "Ravi Kiran");
+    await press("Save");
+    await waitFor(() =>
+      expect(sent(calls, "PATCH", `${ROOT}/ap-1`)).toEqual([{ expected_updated_at: missed.updated_at, name: "Ravi Kiran" }]),
+    );
+  });
+
   it("is cancelled only after a question that says what stops", async () => {
     const { calls } = await show(dayOf([ravi]), {
       [`GET ${ROOT}/ap-1`]: detail(ravi),

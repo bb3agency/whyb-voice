@@ -33,7 +33,7 @@ import hashlib
 import json
 import secrets
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
@@ -1125,6 +1125,24 @@ def within_booking_hours(config: CalendarConfig, start: datetime, end: datetime)
     return opens <= local_start and local_end <= closes
 
 
+def takes_booking(
+    config: CalendarConfig, closed: Collection[date], start: datetime, end: datetime
+) -> bool:
+    """`within_booking_hours`, on a day the business is not shut. `closed`: its holidays, once its
+    callers are told of them (`tenancy/closed_days.closed_on`). The evening before one may still
+    run past midnight; the holiday's own may not begin."""
+    from apps.api.tenancy.closed_days import hours_in_force
+
+    day = start.astimezone(IST).date()
+    if closed and config.hours is None and day in closed:
+        return False
+    if config.hours is not None and (day in closed or day - timedelta(days=1) in closed):
+        config = config.model_copy(
+            update={"hours": hours_in_force(cast("Any", config.hours), closed, at=start)}
+        )
+    return within_booking_hours(config, start, end)
+
+
 def _hour_text(stored: str, language: str | None) -> str:
     """ "18:00", as an action keeps it, the way it is said in the language of the sentence."""
     said = clock_words(clock.fromisoformat(stored))
@@ -1236,6 +1254,13 @@ async def opening_hours(session: AsyncSession) -> dict[str, Any] | None:
     return found if isinstance(found, dict) else None
 
 
+async def _closed_on(session: AsyncSession) -> frozenset[date]:
+    # Imported here: the business's details reach this module through the agents they are sent to.
+    from apps.api.tenancy.closed_days import closed_on
+
+    return await closed_on(session)
+
+
 async def _run_calendar(
     session: AsyncSession,
     *,
@@ -1280,8 +1305,13 @@ async def _run_calendar(
     # is not bookable however free the diary is.
     language = await agent_language(session, tool.agent_id)
     config = inside_the_sittings(config, await opening_hours(session))
-    if config.operation == "book" and not within_booking_hours(config, start_at, end_at):
-        return _refused("outside_hours", hours=booking_hours_text(config, language))
+    closed = await _closed_on(session)
+    if config.operation == "book" and not takes_booking(config, closed, start_at, end_at):
+        return _refused(
+            "outside_hours",
+            hours=booking_hours_text(config, language),
+            closed_that_day=within_booking_hours(config, start_at, end_at),
+        )
 
     cred = await _credential(session, tool)
     if cred is None:
@@ -1317,7 +1347,7 @@ async def _run_calendar(
         window_end=end_at,
         minutes=minutes,
         busy=busy + kept,
-        allowed=lambda start, end: within_booking_hours(config, start, end),
+        allowed=lambda start, end: takes_booking(config, closed, start, end),
     )
     return ExecutionResult(
         ok=True,

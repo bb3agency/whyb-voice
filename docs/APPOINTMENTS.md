@@ -60,6 +60,9 @@ calendar_id, channel_id, token_hash, resource_id, expires_at, last_pulled_at, la
    arrived or cancelled, and only on a day somebody has marked at least one arrival: a desk
    that marks nobody would have everyone in its waiting room rung.
 
+A booking made while no agent could call, or while calls were off, is planned within ten minutes of
+that changing (`bookings_catch_up`).
+
 The minute tick books a due call as a `scheduled_callbacks` row keyed
 `appointment:<id>:<version>:<kind>:<attempt>`, and the call-back tick dials it. There is no second
 dial path: calling hours, Do not call, credit, the halt, KYC, the line budget and the notices are the
@@ -75,7 +78,7 @@ if they are coming, and answers with the in-call tool `answer_appointment`
 (`coming`, `new_time` with a day and time, `cancel`).
 
 A new time is taken on the spot when the client's calendar is connected, the time is inside its
-booking hours (else the business's own week) and free, counting bookings Google has not been given
+booking hours (else the business's own week), on no holiday callers are told it is shut, and free, counting bookings Google has not been given
 yet; otherwise it is kept as `wanted_at` and the owner decides. The same tool
 serves a caller who rings in about their booking, found by the number they ring from.
 
@@ -120,7 +123,8 @@ the same read also runs on a timer (`appointment_calendar_poll_minutes`).
 
 **What is read.** `events.list` from today to `appointment_calendar_days` ahead, asked only for
 events carrying our own mark, so nothing else in the calendar is read. An event of ours that is no longer
-listed is asked for by id before it is taken as cancelled. Unless the client
+listed is asked for by id before it is taken as cancelled. One Google never held (404) is not
+cancelled: another account was signed in to, and it is written there. Unless the client
 turns it off (`take_new_events`) or an operator does for everyone
 (`appointment_calendar_new_events`), the whole window is read instead and events with a phone number
 in them are brought in as well (founder, 29 Dec 2026); the rest are read past and never stored.

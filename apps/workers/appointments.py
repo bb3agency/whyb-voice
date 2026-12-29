@@ -4,6 +4,7 @@
   back (`appointment_scan`); each is handled in its own tenant session.
 * `push_appointment`: one booking to Google, from the outbox.
 * `pull_calendar`: one calendar read, queued by Google's notice or by the timer.
+* `bookings_catch_up`: plans the calls of bookings made while nobody could place them.
 * `calendar_tick`: keeps each connected calendar's channel alive, and reads those not read for
   `appointment_calendar_poll_minutes`, because some of Google's notices are lost.
 
@@ -22,6 +23,7 @@ from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.appointments import calendar_sync, calls, service
 from apps.api.appointments import settings as own
+from apps.api.campaigns.engine_numbers import live_tenants
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.settings import get_settings
@@ -43,6 +45,8 @@ TICK_SECOND: Final = 5
 #: How often the calendars are looked over; each is read only when its own turn has come.
 CALENDAR_TICK_MINUTES: Final = 5
 CALENDAR_TICK_SECOND: Final = 40
+#: How often bookings nobody could be called about are looked at again.
+CATCH_UP_MINUTES: Final = 10
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (30.0, 180.0)
 
 assert PUSH_JOB == service.PUSH_JOB and PULL_JOB == calendar_sync.PULL_JOB
@@ -76,6 +80,29 @@ async def appointment_tick(ctx: dict[str, Any]) -> str:
         extra={"tenants": len(tenants), "booked": booked, "settled": settled, "failed": failed},
     )
     return f"booked={booked} settled={settled} failed={failed}"
+
+
+async def bookings_catch_up(ctx: dict[str, Any]) -> str:
+    """Bookings made before the account had an agent that calls, or while its page was off, are
+    planned once that has changed: an agent put live, a business judged to take bookings or a
+    console value says so to nobody else."""
+    del ctx
+    planned = failed = 0
+    tenants = await live_tenants()
+    async for tenant_id in resumed_walk("bookings_catch_up", tenants, WalkBudget(TICK_BUDGET)):
+        try:
+            async with tenant_session(tenant_id) as session:
+                if await account_is_open(session, tenant_id):
+                    planned += await service.replan_stopped(
+                        session, tenant_id=tenant_id, now=datetime.now(UTC)
+                    )
+        except Exception as exc:
+            failed += 1
+            log.warning(
+                "bookings_catch_up_tenant_failed",
+                extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+            )
+    return f"planned={planned} failed={failed}"
 
 
 async def push_appointment(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -209,8 +236,10 @@ async def calendar_tick(ctx: dict[str, Any]) -> str:
 __all__ = [
     "CALENDAR_TICK_MINUTES",
     "CALENDAR_TICK_SECOND",
+    "CATCH_UP_MINUTES",
     "TICK_SECOND",
     "appointment_tick",
+    "bookings_catch_up",
     "calendar_tick",
     "pull_calendar",
     "push_appointment",

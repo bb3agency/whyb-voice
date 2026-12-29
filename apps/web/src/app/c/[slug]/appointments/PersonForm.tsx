@@ -36,13 +36,14 @@ export interface Typed {
 
 export const emptyTyped = (day: ISODate): Typed => ({ name: "", phone: "", when: { day, time: "" }, withWhom: "" });
 
-export function typedOf(item: Appointment, today: ISODate): Typed {
+/** `moving`: it is about to be given a time, and one that has passed is none, so its day starts at
+ *  today. Any other change leaves it on its own day, passed or not. */
+export function typedOf(item: Appointment, today: ISODate, moving = true): Typed {
   const [day = today, time = ""] = formatISTInput(item.starts_at).split("T");
-  // A time that has passed is no time to move it to, so its day starts at today.
   return {
     name: item.name ?? "",
     phone: item.phone_e164 ? formatPhone(item.phone_e164) : "",
-    when: day < today ? { day: today, time: "" } : { day, time },
+    when: moving && day < today ? { day: today, time: "" } : { day, time },
     withWhom: item.with_whom ?? "",
   };
 }
@@ -68,7 +69,7 @@ export function PersonForm({
 }) {
   const { session } = useClientRealm();
   const formId = useId();
-  const [own, setOwn] = useState<Typed>(() => typed ?? (change ? typedOf(change, today) : emptyTyped(today)));
+  const [own, setOwn] = useState<Typed>(() => typed ?? (change ? typedOf(change, today, only === "time") : emptyTyped(today)));
   const now = typed ?? own;
   const set = (patch: Partial<Typed>) => (onTyped ?? setOwn)({ ...now, ...patch });
   const [asked, setAsked] = useState(false);

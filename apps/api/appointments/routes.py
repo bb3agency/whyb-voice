@@ -16,6 +16,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import ist_wall_clock, next_window_opening, within_window
 
 from apps.api.actions.execution import agent_language
 from apps.api.appointments import calendar_sync, calls, lists, rules, service
@@ -30,6 +31,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.upload_route import UploadRoute
+from apps.api.crm.lead_dial import calling_hours_reason
 from apps.api.crm.one_call import normalised_phone
 from apps.api.db.session import tenant_session
 from apps.api.ingest.service import PUBLISHED_AGENT
@@ -893,6 +895,12 @@ async def call_now(
         )
     if row.call_booked_at is not None:
         raise ProblemError.conflict("appointment_being_called", "They are being called already.")
+    local = ist_wall_clock(now)
+    if not within_window(local):
+        raise ProblemError.conflict(
+            "appointment_outside_calling_hours",
+            calling_hours_reason(next_window_opening(local), now=now, verb="call"),
+        )
     called = await service.call_at(session, row, now=now)
     await _audit(session, request, principal, "called_now", object_id=row.id)
     return await _one(session, called)

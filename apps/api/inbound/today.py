@@ -15,7 +15,9 @@ WHO IS STILL OWED A CALL (`waiting`, and the list behind it). One row per person
 caller's number, or the call-back number a hidden-caller forward gave, D-746) whose latest
 call to the line in the last `OWED_WINDOW_DAYS` was missed, a hang-up (`hung_up_early`) or
 a request, unless a later call with that number, either way, connected to a conversation,
-or the call was marked handled. Somebody who said no is owed nothing, however short the call.
+or the call was marked handled. A message a campaign played to them, or a call a fault of ours
+ended before the agent spoke, is no conversation. Somebody who said no is owed nothing, however
+short the call.
 
 WHAT "MISSED" CANNOT SEE. Whether the engine reports a caller who rang off before the agent
 answered as a call at all is not documented, so such a caller may be absent; the screen says
@@ -34,7 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 
 from apps.api.crm.lens import CALL_AT, CALL_STATUS_GROUPS, CALLED_SINCE_SQL, day_start
-from apps.api.crm.outcomes import said_no_sql
+from apps.api.crm.outcomes import said_no_sql, unserved_sql
 
 #: The `calls.status` values of a call that never connected: the call log's "missed".
 NOT_REACHED: Final = CALL_STATUS_GROUPS["missed"]
@@ -102,6 +104,7 @@ WHERE o.follow_up_state IS DISTINCT FROM 'resolved'
         -- A campaign's message played to them is nobody talking with them.
         AND k.played_s IS NULL
         AND (k.outcome_tag IS DISTINCT FROM '{HUNG_UP}' OR {said_no_sql("k")})
+        AND k.played_s IS NULL AND NOT {unserved_sql("k")}
         AND NOT k.trial_call AND NOT k.paid_test_call
         AND ((k.direction = 'inbound' AND k.from_e164 = o.phone)
              OR (k.direction = 'outbound' AND k.to_e164 = o.phone)))
