@@ -34,8 +34,8 @@ export const page: ContentPageCopy = {
             { who: "Agent", says: "Yes, we cover Patamata. Please close the tap that feeds it for now." },
             { who: "Caller", says: "How much will it cost?" },
             { who: "Agent", says: "The visit charge is 300 rupees, and the technician tells you the cost of any part before fitting it. Shall I put you down for this evening, between five and seven?" },
-            { who: "Caller", says: "Yes. Am I talking to a computer?" },
-            { who: "Agent", says: "Yes, I am an AI assistant for the service centre. I have your visit for this evening. Is this number the right one for the technician to call?" },
+            { who: "Caller", says: "Yes, this evening is fine." },
+            { who: "Agent", says: "Noted for this evening. Is this number the right one for the technician to call?" },
           ],
         },
         {

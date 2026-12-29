@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import Home from "@/app/page";
 import RoiPage from "@/app/roi/page";
+import SecurityPage from "@/app/security/page";
 import { HOME } from "@/components/marketing/home/band";
 import { TryLine } from "@/components/marketing/home/tryLine";
 import { formatINRExact } from "@/lib/numberDisplay";
@@ -344,8 +345,14 @@ describe("the landing page's claims", () => {
     // unqualified form the page had; the surviving sentence says what cannot be
     // overridden and names the thing it is about.
     expect(text).not.toMatch(/no (configuration|setting) that turns it off/i);
-    expect(text).toContain("Says it is an AI when asked");
-    expect(text).toMatch(/you choose whether it says so at the start of a call/i);
+    // The home page leaves the subject out (D-1322); the page about the rules says it.
+    expect(text).not.toMatch(/says it is an ai|i am an ai|this call is recorded/i);
+  });
+
+  it("says on the security page that the agent tells the truth when asked, and who chooses the rest", async () => {
+    const { container } = render(await SecurityPage());
+    expect(container.textContent).toContain("Says it is an AI when asked");
+    expect(container.textContent).toMatch(/you choose whether it says so at the start of a call/i);
   });
 
   it("does not advertise a self-serve door the deployment has switched off", async () => {

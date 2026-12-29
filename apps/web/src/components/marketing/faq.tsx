@@ -43,7 +43,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 
-import { COMPLIANCE_INVARIANTS, DATA_PROMISES } from "@/lib/marketing/compliance";
+import { DATA_PROMISES, HOME_RULES } from "@/lib/marketing/compliance";
 
 import { INLINE_LINK } from "./classes";
 import { FOLD_MARK } from "./fold";
@@ -158,7 +158,7 @@ export function Faq() {
       ))}
       {/* The two disclosures, whole and from the one definition `/security` renders. */}
       <Question q="What rules apply to every call?">
-        <Terms items={COMPLIANCE_INVARIANTS.map(({ title, body }) => ({ term: title, detail: body }))} />
+        <Terms items={HOME_RULES.map(({ title, body }) => ({ term: title, detail: body }))} />
         <p>
           <Link href="/trust" className={INLINE_LINK}>
             How each rule works

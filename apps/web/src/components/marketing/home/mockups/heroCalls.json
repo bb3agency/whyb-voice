@@ -1,5 +1,5 @@
 {
-  "_owner": "Founder-owned spoken lines for the home page's example calls, one for each kind of business, in the order they play, in the languages an agent speaks (D-1314). Edit the lines here; code never hand-writes them. `heard` marks the words, counted from 0, that put a detail on the lead; move it with the words. `clinic_in_telugu` is the call the city pages and the Telugu guide show.",
+  "_owner": "Founder-owned spoken lines for the home page's example calls, one for each kind of business, in the order they play, in the languages an agent speaks (D-1314). Each opens as a person picks up the phone: an agent says the AI and recording notices only when its client switches them on (D-669). Edit the lines here; code never hand-writes them. `heard` marks the words, counted from 0, that put a detail on the lead; move it with the words. `clinic_in_telugu` is the call the city pages and the Telugu guide show.",
   "calls": [
     {
       "trade": "Clinic",
@@ -9,8 +9,8 @@
         {
           "who": "Agent",
           "lang": "hi",
-          "says": "नमस्ते। मैं एक AI असिस्टेंट हूँ, और यह कॉल रिकॉर्ड की जा रही है। मैं आपकी क्या मदद कर सकती हूँ?",
-          "en": "Namaste. I am an AI assistant, and this call is being recorded. How can I help you?"
+          "says": "नमस्ते जी, बताइए।",
+          "en": "Hello, how can I help?"
         },
         {
           "who": "Caller",
@@ -41,8 +41,8 @@
         {
           "who": "Agent",
           "lang": "te",
-          "says": "నమస్కారం. నేను AI అసిస్టెంట్‌ని, ఈ కాల్ రికార్డ్ చేయబడుతోంది. మీకు ఎలా సహాయం చేయగలను?",
-          "en": "Namaskaram. I am an AI assistant, and this call is recorded. How can I help?"
+          "says": "నమస్కారం అండి, చెప్పండి.",
+          "en": "Hello, how can I help?"
         },
         {
           "who": "Caller",
@@ -75,7 +75,7 @@
         {
           "who": "Agent",
           "lang": "en",
-          "says": "Hello. I am an AI assistant, and this call is recorded. How can I help?"
+          "says": "Good evening, this is Riya. How can I help?"
         },
         {
           "who": "Caller",
@@ -105,8 +105,8 @@
         {
           "who": "Agent",
           "lang": "hi",
-          "says": "नमस्ते। मैं एक AI असिस्टेंट हूँ, और यह कॉल रिकॉर्ड की जा रही है। मैं आपकी क्या मदद कर सकती हूँ?",
-          "en": "Namaste. I am an AI assistant, and this call is being recorded. How can I help you?"
+          "says": "नमस्ते जी, बताइए।",
+          "en": "Hello, how can I help?"
         },
         {
           "who": "Caller",

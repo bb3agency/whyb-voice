@@ -54,12 +54,6 @@ const POINTS: readonly { title: string; body: string }[] = [
       "others it may use. An agent you give only Telugu stays in Telugu.",
   },
   {
-    title: "When asked if it is an AI",
-    body:
-      "On a Telugu call it answers in Telugu, and the same when asked whether the call is " +
-      "recorded. Those sentences are written ahead for each language.",
-  },
-  {
     title: "Your name in Telugu script",
     body:
       "Type your business name as your customers write it. We then ask for a web address in " +
