@@ -39,8 +39,9 @@ from apps.api.billing.engine_minutes import (
     own_voice_rate_key,
 )
 from apps.api.billing.own_model_prompt import floor_prompt_basis
-from apps.api.billing.rates import PREMIUM_VOICE_TIER, FloorInputs
+from apps.api.billing.rates import FloorInputs
 from apps.api.billing.tts_speaking_rate import fleet_speaking_rate
+from apps.api.billing.tts_volume import PLAN_BILLED_VOICE
 from apps.api.core.fx import UsdInrRate, usd_inr_rate_now
 from apps.api.core.settings import get_settings
 from apps.api.ops.model_pricing import attested_tts_prices
@@ -93,7 +94,7 @@ async def floor_inputs(
         else {}
     )
     hosting_inr = hosting.value * fx.rate if loop_hosted and hosting is not None else None
-    studio_voice = (await attested_tts_prices(session, at=at)).get(PREMIUM_VOICE_TIER)
+    studio_voice = (await attested_tts_prices(session, at=at)).get(PLAN_BILLED_VOICE)
     model = await floor_prompt_basis()
     return FloorInputs(
         speaking_rate=(await fleet_speaking_rate(session)).basis(),
