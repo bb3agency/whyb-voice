@@ -150,7 +150,7 @@ _OUTCOMES_SQL = (
     "WHEN c.inbound_line_id IS NOT NULL THEN (SELECT ol.extraction_fields "
     "FROM inbound_lines ol WHERE ol.id = c.inbound_line_id) END AS job_fields "
     "FROM calls c LEFT JOIN call_extractions e ON e.call_id = c.id "
-    "WHERE c.agent_id = :aid AND c.status = 'completed' "
+    "WHERE c.agent_id = :aid AND c.status = 'completed' AND c.played_s IS NULL "
     "AND c.ended_at >= :since AND c.ended_at < :until "
     f"AND c.erased_subject_ref IS NULL AND {REAL_CALL_SQL} "
     "ORDER BY c.ended_at"

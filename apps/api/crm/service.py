@@ -17,6 +17,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Final, Literal, NamedTuple, get_args
 from uuid import UUID
 
@@ -128,6 +129,7 @@ from apps.api.crm.schemas import (
     LeadStatus,
     LeadTimelineEventOut,
     LeadTimelineOut,
+    PlayedCallOut,
     SummaryState,
     TimelineNoteOut,
     TranscriptTurnOut,
@@ -158,6 +160,7 @@ from apps.workers.caller_name import is_own_name
 from apps.workers.extraction import MODEL_FAILURE
 from apps.workers.moments import field_backed
 from apps.workers.redaction import redact
+from apps.workers.storage import presigned_url
 
 MAX_PAGE = 200
 
@@ -344,7 +347,7 @@ async def list_calls(
                 "c.business_outcome, c.business_outcome_label, c.follow_up_state, c.created_at, "
                 f"{CALL_OUTCOMES_SQL}, {_LIVE_STATE} AS live_state, {_BUSINESS_NAME_COLUMN}, "
                 f"cb.source_execution_id, cb.next_attempt_at, {_HOLDER_COLUMNS}, "
-                f"{cut_short_sql('c')} "
+                f"{cut_short_sql('c')}, c.played_s "
                 "FROM page JOIN calls c ON c.id = page.id JOIN agents a ON a.id = c.agent_id "
                 f"{_CALLBACK_JOIN} {_HOLDER_JOIN} "
                 f"ORDER BY page.live DESC, {_CALL_AT} DESC, c.id DESC"
@@ -393,9 +396,27 @@ async def list_calls(
             created_at=r[26],
             live_state=r[28],
             cut_short=bool(r[36]),
+            played=_played_out(r[37], status=r[4], duration_s=r[8]),
         )
         for r in rows
     ]
+
+
+def _played_out(
+    played_s: Decimal | None, *, status: str, duration_s: int | None, audio_key: str | None = None
+) -> PlayedCallOut | None:
+    if played_s is None:
+        return None
+    # Imported here: `campaigns.played_message` reaches this module through billing.
+    from apps.api.campaigns.played_message import heard_all
+
+    return PlayedCallOut(
+        seconds=float(played_s),
+        heard_all=heard_all(duration_s=duration_s, played_s=played_s)
+        if status == "completed"
+        else None,
+        audio_url=presigned_url(audio_key, disposition="inline") if audio_key else None,
+    )
 
 
 #: What the call took from the balance: its `usage` debit, keyed by the call id
@@ -826,7 +847,8 @@ async def get_call(
                 "c.next_step_by, c.goal_reason, c.goal_reached, "
                 "(SELECT g.goal FROM campaigns g WHERE g.id = c.campaign_id), "
                 f"{_LIST_NAME_COLUMN}, c.tenant_id, {_HOLDER_COLUMNS}, {_LIST_COLUMNS_COLUMN}, "
-                f"{local_notes_sql('c')}, "
+                f"{local_notes_sql('c')}, c.played_s, "
+                "(SELECT m.audio_key FROM campaign_messages m WHERE m.id = c.played_message_id), "
                 "c.campaign_id IS NOT NULL "
                 f"FROM calls c JOIN agents a ON a.id = c.agent_id {_CALLBACK_JOIN} "
                 f"{_HOLDER_JOIN} "
@@ -990,6 +1012,7 @@ async def get_call(
         timeline=_timeline_out(row[41]) if operator else None,
         ending=await read_ending(session, call_id) if operator else None,
         cut_short=await was_cut_short(session, call_id),
+        played=_played_out(row[58], status=row[4], duration_s=row[8], audio_key=row[59]),
         signals=_signals_out(signals, row[31]),
         transcript=[
             TranscriptTurnOut(
@@ -3675,7 +3698,8 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
             text(
                 "SELECT "
                 "  count(*) AS calls_7d, "
-                "  avg(duration_s) FILTER (WHERE status = 'completed') AS avg_duration, "
+                "  avg(duration_s) FILTER (WHERE status = 'completed' AND played_s IS NULL) "
+                "    AS avg_duration, "
                 # IST by name, not by a fixed offset: EXTRACT on a timestamptz renders
                 # it in the session's TimeZone, so `+ interval '5:30'` is only IST on a
                 # database that happens to be set to UTC (same fix as performance.py).

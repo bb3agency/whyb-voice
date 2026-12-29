@@ -151,6 +151,11 @@ _TEAM_JOB = BoundedByConstruction(
     )
 )
 
+#: What a campaign plays (D-1335).
+_CAMPAIGN_MESSAGE = BoundedByConstruction(
+    by="ONE campaign's two messages, each drawn with `phone_sound.BARS` bars."
+)
+
 #: Bookings (D-1332).
 _BOOKING_SETTINGS = BoundedByConstruction(
     by=(
@@ -492,6 +497,10 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/campaigns/{campaign_id}/script/copy-sources": BoundedByConstruction(
         by="at most `campaigns/workspace.COPY_SOURCES_MAX` scripts, cut in `copy_sources`."
     ),
+    "GET /v1/campaigns/{campaign_id}/message": _CAMPAIGN_MESSAGE,
+    "POST /v1/campaigns/{campaign_id}/message": _CAMPAIGN_MESSAGE,
+    "POST /v1/campaigns/{campaign_id}/message/recording": _CAMPAIGN_MESSAGE,
+    "PUT /v1/campaigns/{campaign_id}/plays": _CAMPAIGN_MESSAGE,
     "GET /v1/appointments": BoundedByConstruction(
         by="ONE day's bookings, cut at `appointments/service.DAY_LIMIT` (500) in its query."
     ),

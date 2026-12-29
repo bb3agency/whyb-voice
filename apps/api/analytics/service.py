@@ -253,6 +253,7 @@ _GROUP_SOURCES: Final[dict[str, str]] = {
 
 _DURATIONS_FROM = (
     "FROM calls c WHERE c.status = 'completed' AND c.duration_s IS NOT NULL "
+    "AND c.played_s IS NULL "
     "AND c.started_at >= :start AND c.started_at < :end "
     "AND (CAST(:aid AS uuid) IS NULL OR c.agent_id = CAST(:aid AS uuid)) "
     "AND (CAST(:test AS boolean) OR NOT (c.trial_call OR c.paid_test_call)) "
@@ -503,11 +504,12 @@ async def campaign_timelines(
 #: answered CALLS would mix a person count with a call count.
 _BAND_SQL: Final = (
     f"WITH c AS MATERIALIZED (SELECT started_at >= :mid AS now, lead_id, status, duration_s, "
-    f"{CONNECTED_SQL} AS connected FROM calls WHERE {CALLS_IN_RANGE}), "
+    f"played_s, {CONNECTED_SQL} AS connected FROM calls WHERE {CALLS_IN_RANGE}), "
     f"bl AS MATERIALIZED (SELECT * FROM {_LEADS_FROM}), "
     "figures AS (SELECT now, count(*) AS calls, count(*) FILTER (WHERE connected) AS answered, "
-    "avg(duration_s) FILTER (WHERE status = 'completed') AS avg_duration, "
-    "COALESCE(sum(duration_s) FILTER (WHERE connected), 0) AS talk_s FROM c GROUP BY now), "
+    "avg(duration_s) FILTER (WHERE status = 'completed' AND played_s IS NULL) AS avg_duration, "
+    "COALESCE(sum(duration_s) FILTER (WHERE connected AND played_s IS NULL), 0) AS talk_s "
+    "FROM c GROUP BY now), "
     "leads AS (SELECT bl.became_lead_at >= :mid AS now, count(*) AS leads, "
     "count(*) FILTER (WHERE bl.status = ANY(:hot)) AS hot "
     f"FROM bl WHERE {_LEADS_IN_RANGE} GROUP BY 1), "

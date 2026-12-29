@@ -313,7 +313,8 @@ async def _line_calls(
             await session.execute(
                 text(
                     "SELECT count(*), max(created_at) FROM calls WHERE agent_id = :a "
-                    "AND NOT trial_call AND created_at >= CAST(:since AS timestamptz) "
+                    "AND NOT trial_call AND played_s IS NULL "
+                    "AND created_at >= CAST(:since AS timestamptz) "
                     "- interval '1 day' AND (CAST(:until AS timestamptz) IS NULL "
                     "OR created_at <= :until) AND (status = 'failed' OR (status = 'completed' "
                     "AND coalesce(duration_s, 0) < :short))"

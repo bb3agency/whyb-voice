@@ -58,6 +58,8 @@ class Round:
     #: People who did not answer and are called again.
     again: int
     tries: int
+    #: Who heard the whole message, on a campaign that plays one; None when its agent talks.
+    heard_all: int | None = None
 
 
 async def mark(session: AsyncSession, *, campaign_id: UUID) -> datetime | None:
@@ -101,7 +103,9 @@ async def queue_whatsapp(
 def figures(result: dict[str, Any], *, again: int, tries: int) -> Round:
     """From `campaigns/results.summary`."""
     tags = result.get("outcome_tags") or {}
+    played = result.get("played")
     return Round(
+        heard_all=int(played["heard_all"]) if played else None,
         calls=int(result.get("calls") or 0),
         called=int(result.get("tried") or 0),
         answered=int(result.get("people_answered") or 0),
@@ -118,6 +122,11 @@ def label(name: str) -> str:
 
 
 def title(name: str, said: Round, words: CallerWords) -> str:
+    if said.heard_all is not None:
+        return (
+            f"{label(name)}: everyone called once. {counted(said.answered, 'person', 'people')} "
+            f"answered, {display_count(said.heard_all)} heard the whole message."
+        )
     return (
         f"{label(name)}: everyone called once. {counted(said.answered, 'person', 'people')} "
         f"answered, {counted(said.interested, words.new_lead, words.new_leads)}, "
@@ -137,11 +146,18 @@ def tiles(said: Round) -> list[tuple[str, str]]:
     return [
         (display_count(said.called), "person called" if said.called == 1 else "people called"),
         (display_count(said.answered), "answered"),
-        (display_count(said.call_backs), "call-back" if said.call_backs == 1 else "call-backs"),
+        (display_count(said.call_backs), "call-back" if said.call_backs == 1 else "call-backs")
+        if said.heard_all is None
+        else (display_count(said.heard_all), "heard it all"),
     ]
 
 
 def facts(said: Round, words: CallerWords) -> list[tuple[str, str]]:
+    if said.heard_all is not None:
+        return [
+            ("Calls made", display_count(said.calls)),
+            ("To call again", display_count(said.again)),
+        ]
     new_leads = words.new_leads
     return [
         ("Calls made", display_count(said.calls)),

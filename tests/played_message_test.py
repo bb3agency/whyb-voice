@@ -701,3 +701,125 @@ async def test_one_business_never_sees_anothers_message() -> None:
 
 def test_the_route_for_a_played_call_is_a_carriers() -> None:
     assert any(getattr(r, "path", "").endswith("/plivo/play") for r in carrier_routes.router.routes)
+
+
+# --- what the rest of the console makes of one ---------------------------------------------------
+
+
+async def _played(
+    account: Account, campaign: UUID, lasted: int, *, status: str = "completed"
+) -> UUID:
+    """A call of `campaign` that played its 24 second message."""
+    call, message = uuid.uuid4(), await _message(account.tenant_id, campaign)
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, campaign_id, engine_call_id, "
+                "direction, status, to_e164, duration_s, played_s, played_message_id, "
+                "started_at, ended_at, created_at, updated_at) VALUES (:id, :t, :a, :c, :e, "
+                "'outbound', :s, '+919876500011', :d, 24.0, :m, now(), now(), now(), now())"
+            ),
+            {
+                "id": call,
+                "t": account.tenant_id,
+                "a": account.agent_id,
+                "c": campaign,
+                "e": f"local:{call}",
+                "s": status,
+                "d": lasted,
+                "m": message,
+            },
+        )
+    return call
+
+
+async def test_the_calls_pages_say_how_much_was_heard(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps.api.crm import service as crm
+
+    monkeypatch.setattr(crm, "presigned_url", lambda key, **_: f"https://s3.test/{key}")
+    account = await _account()
+    campaign = await _campaign(account)
+    calls = {
+        await _played(account, campaign, 23): True,
+        await _played(account, campaign, 5): False,
+        await _played(account, campaign, 0, status="no_answer"): None,
+    }
+    async with tenant_session(account.tenant_id) as session:
+        listed = {c.id: c.played for c in await crm.list_calls(session)}
+        pages = {call: await crm.get_call(session, call) for call in calls}
+        found = await played_message.results(session, campaign)
+        band = await crm.dashboard(session)
+    assert found == played_message.PlayedResults(2, 1, 1, 14)
+    for call, heard in calls.items():
+        row, page = listed[call], pages[call].played
+        assert row is not None and page is not None
+        assert (row.seconds, row.heard_all, row.audio_url) == (24.0, heard, None)
+        assert page.heard_all is heard and (page.audio_url or "").endswith("/message.wav")
+    assert band.avg_duration_s_7d is None, "a message is not how long an agent talks"
+
+
+async def test_the_healer_never_takes_a_short_one_for_a_broken_agent() -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from apps.api.healer.health import calls_since
+
+    account = await _account()
+    campaign = await _campaign(account)
+    for _ in range(3):
+        await _played(account, campaign, 2)
+    async with tenant_session(account.tenant_id) as session:
+        since = datetime.now(UTC) - timedelta(hours=1)
+        assert await calls_since(session, agent_id=account.agent_id, since=since) == (0, 0)
+
+
+async def test_pip_reads_what_a_campaign_plays() -> None:
+    from apps.api.copilot.console_reads import _campaign_detail
+    from apps.api.copilot.tools import ToolContext
+
+    account = await _account()
+    campaign = await _campaign(account)
+    await _message(account.tenant_id, campaign)
+    async with tenant_session(account.tenant_id) as session:
+        said = await _campaign_detail(
+            session,
+            ToolContext(tenant_id=account.tenant_id, role="owner"),
+            {"campaign_id": str(campaign)},
+        )
+    assert WORDS in said and "24 seconds" in said and "Why it calls" not in said
+
+
+def test_the_emails_say_who_heard_it() -> None:
+    from apps.api.notifications import campaign_finished, campaign_round
+    from apps.api.tenancy.caller_words import CallerWords
+
+    result = {
+        "tried": 240,
+        "calls": 260,
+        "people_answered": 109,
+        "played": {"answered": 109, "heard_all": 88, "hung_up_early": 21, "average_s": 21},
+    }
+    heard = campaign_finished.heard(result)
+    assert heard is not None
+    assert campaign_finished.heard_title("Holiday", heard) == (
+        "Holiday finished: 240 people called, 109 answered, 88 heard the whole message."
+    )
+    said = campaign_round.figures(result, again=30, tries=3)
+    words = CallerWords.__new__(CallerWords)
+    assert campaign_round.title("Holiday", said, words).endswith("88 heard the whole message.")
+    assert campaign_round.tiles(said)[-1] == ("88", "heard it all")
+    assert [label for label, _ in campaign_round.facts(said, words)] == [
+        "Calls made",
+        "To call again",
+    ]
+
+
+def test_an_end_is_worked_out_from_the_messages_length() -> None:
+    from apps.api.campaigns.finish_shapes import HOLD_EDGES, CallShape
+
+    shape = CallShape()
+    for bin_ in (3, 12, 17):
+        shape.add(hour=11, answered=True, bin_=bin_, calls=10)
+    shape.add(hour=11, answered=False, bin_=6, calls=5)
+    shape.all_held_for(39.0)
+    assert shape.held[1][HOLD_EDGES.index(40)] == 30 == sum(shape.held[1])
+    assert shape.held[0][6] == 5 and shape.calls == 35

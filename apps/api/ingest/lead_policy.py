@@ -754,6 +754,7 @@ async def retry_still_wanted(
             text(
                 f"SELECT EXISTS (SELECT 1 FROM calls c WHERE {match} "
                 f"AND status = 'completed' AND created_at >= :since AND NOT {unserved_sql('c')} "
+                "AND played_s IS NULL "
                 "AND NOT (direction = 'inbound' "
                 f"AND NOT {said_no_sql('c')} "
                 f"AND (outcome_tag IS NOT DISTINCT FROM 'hung_up_early' OR {cut_short_sql('c')})))"

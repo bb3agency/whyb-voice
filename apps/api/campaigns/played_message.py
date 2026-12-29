@@ -420,7 +420,8 @@ async def results(session: AsyncSession, campaign_id: UUID) -> PlayedResults | N
         await session.execute(
             text(
                 "SELECT count(*) AS played, count(*) FILTER (WHERE k.status = 'completed') AS ok, "
-                f"count(*) FILTER (WHERE k.status = 'completed' AND {heard_all_sql('k')}) AS heard, "
+                f"count(*) FILTER (WHERE k.status = 'completed' AND {heard_all_sql('k')}) "
+                "AS heard, "
                 "round(avg(k.duration_s) FILTER (WHERE k.status = 'completed')) AS average "
                 "FROM calls k WHERE k.campaign_id = :cid AND k.played_s IS NOT NULL"
             ),

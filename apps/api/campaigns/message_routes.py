@@ -1,4 +1,4 @@
-"""The message a campaign plays instead of its agent talking (D-1335, `campaigns/played_message`)."""
+"""The message a campaign plays instead of its agent talking (`campaigns/played_message`, D-1335)"""
 
 from __future__ import annotations
 

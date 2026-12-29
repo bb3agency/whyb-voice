@@ -53,10 +53,11 @@ def party_sql(alias: str) -> str:
 
 
 def spoke_sql(alias: str) -> str:
-    """The `calls` row `alias` was a conversation: somebody stayed on it, and we did not break it
-    too."""
+    """The `calls` row `alias` was a conversation: somebody stayed on it, we did not break it
+    too, and an agent was on it and not a message."""
     return (
-        f"{alias}.status = 'completed' AND ({alias}.outcome_tag IS DISTINCT FROM 'hung_up_early' "
+        f"{alias}.status = 'completed' AND {alias}.played_s IS NULL "
+        f"AND ({alias}.outcome_tag IS DISTINCT FROM 'hung_up_early' "
         f"OR {said_no_sql(alias)}) "
         f"AND NOT {alias}.trial_call AND NOT {alias}.paid_test_call AND NOT {cut_short_sql(alias)}"
     )

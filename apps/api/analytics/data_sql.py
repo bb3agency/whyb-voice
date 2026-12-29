@@ -211,10 +211,13 @@ _COLUMNS: Final[dict[Measure, str]] = {
         ", count(DISTINCT person) FILTER (WHERE status = 'completed' AND NOT cut "
         "AND last_of_group) AS people_answered"
     ),
-    "talk_minutes": ", COALESCE(sum(duration_s) FILTER (WHERE connected), 0) AS talk_s",
+    # Of calls an agent was on: one that played a message lasted as long as the message.
+    "talk_minutes": (
+        ", COALESCE(sum(duration_s) FILTER (WHERE connected AND played_s IS NULL), 0) AS talk_s"
+    ),
     "average_seconds": (
-        ", avg(duration_s) FILTER (WHERE status = 'completed') AS average_s, "
-        "count(duration_s) FILTER (WHERE status = 'completed') AS averaged"
+        ", avg(duration_s) FILTER (WHERE status = 'completed' AND played_s IS NULL) AS average_s, "
+        "count(duration_s) FILTER (WHERE status = 'completed' AND played_s IS NULL) AS averaged"
     ),
     "leads": "",
     "reached_goal": ", count(*) FILTER (WHERE status = ANY(:goal_band)) AS reached_goal",
@@ -271,7 +274,7 @@ _LATEST_IN: Final[dict[tuple[bool, bool], str]] = {
 _CALL_COLUMNS: Final = (
     "id, agent_id, campaign_id, inbound_line_id, lead_id, direction, status, duration_s, "
     "started_at, to_e164, outcome_tag, business_outcome, business_outcome_label, goal_reached, "
-    "sentiment, summary_language"
+    "sentiment, summary_language, played_s"
 )
 _BECAME_JOIN: Final = " LEFT JOIN became b ON b.id = c.lead_id"
 _IS_LEAD: Final = "COALESCE(b.became_lead_at < :end, false)"

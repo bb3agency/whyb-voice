@@ -11,6 +11,7 @@ pseudo-counts).
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -81,6 +82,13 @@ class CallShape:
                 with_theirs(self.held[1], other.held[1]),
             ),
         )
+
+    def all_held_for(self, seconds: float) -> None:
+        """Every answered call held its line for this long: one that plays a message."""
+        answered = self.held[1]
+        total = sum(answered)
+        answered[:] = [0.0] * len(answered)
+        answered[bisect_left(HOLD_EDGES, seconds)] = total
 
     def answer_rate(self, hour: int) -> float:
         calls = self.calls
