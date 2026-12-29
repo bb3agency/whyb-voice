@@ -241,7 +241,9 @@ BLOCK_REMEDIES: dict[str, str] = {
     "follow_up_not_again": "Your follow-up has already been through this person, and does not "
     "start again for them.",
     "follow_up_not_live": "Your follow-up was switched off as this enquiry came in.",
-    "follow_up_already_in": "They are already in your follow-up, which goes on calling them.",
+    # Read once that Follow-up is over (`blocked_leads`): until then it is looking after them.
+    "follow_up_already_in": "They got in touch again while your follow-up was with them, and it "
+    "has ended without another call.",
 }
 
 
@@ -296,7 +298,8 @@ async def blocked_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) ->
 
     One line a person, for the latest refusal: somebody who filled the form twice was two
     people to call. And none once a call with them has gone out since, answered or not: a
-    person who did not pick up stays `new`, and "was not called" was no longer true.
+    person who did not pick up stays `new`, and "was not called" was no longer true. Nor for one who
+    enquired again while their Follow-up is still with them: nobody has to do anything.
     """
     rows = (
         await session.execute(
@@ -312,6 +315,9 @@ async def blocked_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) ->
                 "ORDER BY e.lead_id, e.created_at DESC, e.id DESC) b "
                 "WHERE NOT EXISTS (SELECT 1 FROM calls c WHERE c.lead_id = b.lead_id "
                 "  AND c.created_at > b.created_at AND c.not_placed_reason IS NULL) "
+                "AND NOT (b.payload->>'rule' = 'follow_up_already_in' AND EXISTS (SELECT 1 "
+                "  FROM follow_up_runs r WHERE r.lead_id = b.lead_id "
+                "  AND r.status IN ('running', 'waiting'))) "
                 "ORDER BY b.created_at DESC, b.id DESC LIMIT :limit"
             ),
             {"limit": limit},

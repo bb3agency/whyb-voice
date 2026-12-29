@@ -161,9 +161,10 @@ LIVE_STATUSES: Final[frozenset[str]] = frozenset({"scheduled", "dialing"})
 #: one.
 TERMINAL_STATUSES: Final[frozenset[str]] = frozenset(STATUSES) - LIVE_STATUSES
 
-#: What a client is told when we ran out of time without the gate ever saying anything: every
+#: What a client is told when we ran out of time and nothing of theirs was in the way: every
 #: line was in use all along, calling was halted or in maintenance, or the worker was down.
-#: It names none of them, because the row does not know which.
+#: It names none of them: what the row was told while it waited (`_ours_to_wait_for`) promised a
+#: call that is not coming now.
 UNATTEMPTED_REASON: Final[str] = (
     "We could not place this call in time, and nobody was rung. The fault was not yours. "
     "Please call them back."
@@ -534,6 +535,27 @@ async def replace_earlier_promises(
     return len(replaced)
 
 
+def _ours_to_wait_for() -> list[str]:
+    """The refusals a call-back waits out that no client can end: their sentences say it will be
+    tried again."""
+    # Imported here: `compliance.service` and the account's lines import this module.
+    from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE
+    from apps.api.compliance.service import BIG_RED_SWITCH_RULE, MAINTENANCE_DRAIN_RULE
+    from apps.api.engine.outage import ENGINE_DOWN_CODES
+    from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
+
+    return [
+        BIG_RED_SWITCH_RULE,
+        MAINTENANCE_DRAIN_RULE,
+        PERSON_ON_A_CALL_RULE,
+        CALL_LINES_BUSY_RULE,
+        LINES_BUSY_CODE,
+        DIAL_REFUSED_RULE,
+        "engine_rate_limited",
+        *sorted(ENGINE_DOWN_CODES),
+    ]
+
+
 async def expire_stale(session: AsyncSession, *, now: datetime | None = None) -> int:
     """Settle every promise that has gone past saving. Returns how many.
 
@@ -542,8 +564,8 @@ async def expire_stale(session: AsyncSession, *, now: datetime | None = None) ->
     `tests/dispatch_refusal_settlement_test.py` records were all rules nobody had thought
     about, and a bound that only catches the rules somebody remembered would have caught
     none of them. Two hours after the promised time a callback ends, and the client is
-    told the last thing the gate said — or, if nothing ever refused it, that it simply did
-    not go out.
+    told the last thing the gate said, or, where nothing of theirs was in the way, that it
+    simply did not go out.
 
     A `dialing` row is deliberately NOT expired here: it is either ringing or already rang,
     and `settle_dialled` is what ends it. Nor is one its campaign's pause holds (D-914):
@@ -552,8 +574,8 @@ async def expire_stale(session: AsyncSession, *, now: datetime | None = None) ->
     result = await session.execute(
         text(
             "UPDATE scheduled_callbacks s SET status = 'missed', settled_at = now(), "
-            "  last_refusal_reason = coalesce(s.last_refusal_reason, :fallback), "
-            "  updated_at = now() "
+            "  last_refusal_reason = CASE WHEN s.last_refusal_rule = ANY(:ours) THEN :fallback "
+            "    ELSE coalesce(s.last_refusal_reason, :fallback) END, updated_at = now() "
             "WHERE s.status = 'scheduled' "
             "  AND greatest(s.requested_at, coalesce(s.grace_from, s.requested_at)) "
             f"    < CAST(:now AS timestamptz) - {_GRACE_SQL} "
@@ -563,6 +585,7 @@ async def expire_stale(session: AsyncSession, *, now: datetime | None = None) ->
             "now": now or datetime.now(UTC),
             "default_grace_minutes": int(GRACE.total_seconds() // 60),
             "fallback": UNATTEMPTED_REASON,
+            "ours": _ours_to_wait_for(),
             "held": CAMPAIGN_PAUSED_RULE,
         },
     )

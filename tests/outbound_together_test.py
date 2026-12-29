@@ -18,11 +18,13 @@ from apps.api.agents import lifecycle as agents
 from apps.api.callbacks import service as callbacks
 from apps.api.compliance import service as compliance
 from apps.api.crm import swipe
+from apps.api.crm.attention import blocked_leads
 from apps.api.db.session import tenant_session
+from apps.api.engine.dial_lines import LINES_BUSY_RULE
 from apps.api.follow_ups import runner
 from apps.api.follow_ups.runner import settle_orphans
 from apps.api.ingest.service import next_allowed_dial
-from apps.workers.callbacks import dispatch_due_callbacks
+from apps.workers.callbacks import ON_A_CALL_REASON, dispatch_due_callbacks
 from sqlalchemy import text
 from tests.callback_dispatch_test import _book, _dialable_tenant, _fake_engine, _row
 from tests.campaign_engine_agents_test import _campaign
@@ -280,3 +282,48 @@ async def test_a_follow_ups_call_whose_agent_was_deleted_is_decided_by_its_step_
             text("SELECT agent_id FROM scheduled_callbacks WHERE status = 'scheduled'")
         )
     assert booked == second
+
+
+@pytest.mark.parametrize(
+    ("rule", "waited_with", "told"),
+    [
+        (compliance.BIG_RED_SWITCH_RULE, compliance.BIG_RED_SWITCH_REASON, None),
+        (LINES_BUSY_RULE, callbacks.LINES_BUSY_REASON, None),
+        (compliance.PERSON_ON_A_CALL_RULE, ON_A_CALL_REASON, None),
+        ("no_credits", compliance.NO_CREDITS_REASON, compliance.NO_CREDITS_REASON),
+    ],
+)
+async def test_a_call_back_that_ran_out_of_time_does_not_say_it_will_be_tried_again(
+    rule: str, waited_with: str, told: str | None
+) -> None:
+    """A halt of ours, or busy lines, for longer than a call back may be late."""
+    tenant, agent = await _dialable_tenant()
+    promised = await _book(tenant, agent)
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            text(
+                "UPDATE scheduled_callbacks SET requested_at = now() - interval '3 hours', "
+                "last_refusal_rule = :rule, last_refusal_reason = :reason"
+            ),
+            {"rule": rule, "reason": waited_with},
+        )
+        assert await callbacks.expire_stale(session) == 1
+    row = await _row(tenant, promised)
+    assert row["last_refusal_reason"] == (told or callbacks.UNATTEMPTED_REASON)
+
+
+async def test_somebody_who_enquired_twice_is_not_said_not_to_be_called() -> None:
+    tenant, _, follow_up, lead, _ = await _new_person()
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            text(
+                "INSERT INTO lead_events (id, tenant_id, lead_id, type, payload, actor) VALUES "
+                '(gen_random_uuid(), :t, :l, \'note\', \'{"kind": "blocked", '
+                '"rule": "follow_up_already_in"}\', \'system\')'
+            ),
+            {"t": tenant, "l": lead},
+        )
+        assert (await blocked_leads(session)).total == 0, "the Follow-up is calling them"
+        run = UUID(str((await _run(tenant, follow_up))["id"]))
+        await runner.end_run(session, run, reason="max_days")
+        assert (await blocked_leads(session)).total == 1
