@@ -251,6 +251,26 @@ async def test_a_person_who_heard_nothing_is_a_failed_call_nobody_pays_for(
     assert left["call"].status == "completed" and len(left["debits"]) == 1
 
 
+@pytest.mark.parametrize("cause", ["Error Reaching Answer URL", "Invalid Answer XML"])
+async def test_a_person_the_phone_company_had_nothing_to_play_to_is_not_charged_for(
+    line_priced: None, our_engine: None, place: Place, cause: str
+) -> None:
+    # It asked three times or for a minute, longer than the message is.
+    left = await _over(await _plays(place), 58, cause=cause)
+    assert left["call"].status == "failed" and left["debits"] == []
+
+
+async def test_a_message_of_three_seconds_is_not_heard_in_no_time(
+    line_priced: None, our_engine: None, place: Place
+) -> None:
+    left = await _over(await _plays(place, seconds="2.6"), 1, cause="End Of XML Instructions")
+    assert left["call"].status == "failed" and left["debits"] == []
+    assert not played_message.heard_all(duration_s=1, played_s=Decimal("2.6"))
+    assert played_message.heard_all(duration_s=2, played_s=Decimal("2.6"))
+    left = await _over(await _plays(place, seconds="2.6"), 3, cause="End Of XML Instructions")
+    assert left["call"].status == "completed" and len(left["debits"]) == 1
+
+
 async def test_nobody_answering_costs_nothing(
     line_priced: None, our_engine: None, place: Place
 ) -> None:

@@ -319,6 +319,16 @@ async def test_a_plivo_dial_names_where_plivo_goes_when_our_answer_fails() -> No
     assert CALLER[3:] not in asked["fallback_url"]
 
 
+async def test_a_played_call_whose_answer_failed_is_asked_for_its_message_again() -> None:
+    sent: list[httpx.Request] = []
+    plivo = _plivo(201, {"request_uuid": "r-1"}, sent)
+    await plivo.dial(**WAY, answer="play")
+    asked = json.loads(sent[0].content)
+    # The usual fallback says our trouble line and hangs up, which reads as a message heard.
+    assert asked["fallback_url"] == asked["answer_url"]
+    assert "/plivo/play?" in asked["answer_url"]
+
+
 # --- a number Plivo will not call from -----------------------------------------------------------
 
 

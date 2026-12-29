@@ -429,8 +429,11 @@ class PlayedResults:
 
 
 def heard_all_sql(alias: str) -> str:
-    """Whether a played call lasted as long as its message, less the console's slack (`:slack`)."""
-    return f"({alias}.duration_s >= {alias}.played_s - :slack)"
+    """`heard_all` over a row of `calls`; `:slack` is the console's."""
+    return (
+        f"({alias}.duration_s >= {alias}.played_s "
+        f"- LEAST(CAST(:slack AS numeric), {alias}.played_s / 2))"
+    )
 
 
 async def results(session: AsyncSession, campaign_id: UUID) -> PlayedResults | None:
@@ -458,7 +461,9 @@ async def results(session: AsyncSession, campaign_id: UUID) -> PlayedResults | N
 
 
 def heard_all(*, duration_s: int | None, played_s: Decimal) -> bool:
-    slack = get_settings().played_message_heard_slack_seconds
+    """Whether a played call lasted as long as its message, less the console's slack: never more
+    than half of it, or a message of three seconds would be heard in no time at all."""
+    slack = min(get_settings().played_message_heard_slack_seconds, played_s / 2)
     return (duration_s or 0) >= played_s - slack
 
 

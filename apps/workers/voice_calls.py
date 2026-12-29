@@ -33,6 +33,7 @@ from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.events import CallStatus
 from whyb_shared.voice_session import CarrierName
 
+from apps.api.campaigns import played_message
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
@@ -54,6 +55,7 @@ from apps.api.engine.carriers import (
     refused_for_account_lines,
     refused_for_balance,
     refused_for_our_account,
+    was_told_nothing,
 )
 from apps.api.engine.dial_lines import start_dial_backoff
 from apps.api.engine.health import count_engine_failure
@@ -596,21 +598,22 @@ async def _close_played(
     session: AsyncSession, row: CallRow, event: CarrierEvent, plays: PlayedFacts
 ) -> None:
     """A call that played a message, over with the phone company's word alone: our loop was never
-    on it. One that ended by itself before the message could have was a person who heard silence:
-    ours, so it is a failed call, charged to nobody, and its campaign waits for a while instead of
-    ringing its whole list to say nothing."""
+    on it. One that ended by itself before the message could have, or for which the phone company
+    got nothing from us to play, was a person who heard silence: ours, so it is a failed call,
+    charged to nobody, and its campaign waits for a while instead of ringing its whole list to say
+    nothing."""
     seconds = event.duration_s or 0
-    silent = (
+    silent = was_told_nothing(event) or (
         ended_by_itself(event)
-        and seconds < plays.seconds - get_settings().played_message_heard_slack_seconds
+        and not played_message.heard_all(duration_s=seconds, played_s=plays.seconds)
     )
     if silent:
         alert(
             "WORKER_TERMINAL",
             "played_message_not_heard",
             detail="somebody picked up a call that plays a message and the phone company ended it "
-            "before the message was over: they heard nothing, or only part. Check that the phone "
-            "company can fetch the sound from our storage.",
+            "before the message was over: they heard nothing, or only part. Check that "
+            "voice-runtime answers and that the phone company can fetch the sound from our storage.",
             episode="played_message_not_heard",
             tenant_id=str(row.tenant_id),
             call_id=str(row.id),

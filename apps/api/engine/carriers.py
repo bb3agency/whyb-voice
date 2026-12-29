@@ -302,6 +302,9 @@ _PLIVO_NO_SUCH_NUMBER_CAUSES: Final = frozenset(
 #: The call ran out of things to do and nobody hung up ("No more XML instructions to execute", the
 #: same page): how a call that plays a message ends when the person hears it to the end.
 _PLIVO_RAN_OUT_CAUSE: Final = "end of xml instructions"
+#: Our answer address gave nothing it could use (7011 and 8011, the same page), after as long as a
+#: minute of asking (`fallback_url`, `voice/api/calls.md`), with the person on the line.
+_PLIVO_NO_ANSWER_CAUSES: Final = frozenset({"error reaching answer url", "invalid answer xml"})
 #: `HangupCauseCode` of every cause named above, read when the name is not sent (the same page).
 _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
     "1010": "Canceled (Out Of Credits)",
@@ -354,6 +357,11 @@ def lines_were_full(carrier: CarrierName | str | None, cause: str | None) -> boo
 def ended_by_itself(event: CarrierEvent) -> bool:
     """Did the call end because its document had nothing more to do, with nobody hanging up?"""
     return event.carrier == "plivo" and event.cause.strip().lower() == _PLIVO_RAN_OUT_CAUSE
+
+
+def was_told_nothing(event: CarrierEvent) -> bool:
+    """Did the phone company get no document from us for this call, however long it lasted?"""
+    return event.carrier == "plivo" and event.cause.strip().lower() in _PLIVO_NO_ANSWER_CAUSES
 
 
 def refused_for_account_lines(cause: str | None, ours: str) -> bool:
@@ -807,8 +815,11 @@ class PlivoCarrier:
                 "hangup_url": callback_address(base, "plivo", "hangup", ref=ref),
                 "hangup_method": "POST",
                 # Asked when `answer_url` fails after 3 retries or 60 s (`voice/api/calls.md`, read
-                # 11 Dec 2026), so a person who picked up is not left in silence.
-                "fallback_url": callback_address(base, "plivo", "answer-fallback", ref=ref),
+                # 11 Dec 2026), so a person who picked up is not left in silence. For a message, the
+                # message again: the trouble line and its hang-up would read as one heard.
+                "fallback_url": callback_address(
+                    base, "plivo", "play" if answer == "play" else "answer-fallback", ref=ref
+                ),
                 "fallback_method": "POST",
                 "ring_timeout": get_settings().own_loop_ring_seconds,
                 "time_limit": time_limit_s,
