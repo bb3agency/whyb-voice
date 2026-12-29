@@ -236,8 +236,8 @@ _OUTBOUND_AGENT: Final = (
 
 async def contact_agent(session: AsyncSession, lead_id: UUID, requested: UUID | None) -> UUID:
     """Which agent contacts this lead: the one asked for; else the lead's own agent when it
-    places calls; else the account's first live agent that does; else the lead's own (and
-    the gate then says why it cannot)."""
+    places calls and is not retired; else the account's first live agent that does; else the
+    lead's own (and the gate then says why it cannot)."""
     if requested is not None:
         found = (
             await session.execute(
@@ -251,7 +251,8 @@ async def contact_agent(session: AsyncSession, lead_id: UUID, requested: UUID | 
     own = (
         await session.execute(
             text(
-                "SELECT l.agent_id, a.direction FROM leads l JOIN agents a ON a.id = l.agent_id "
+                "SELECT l.agent_id, a.direction, a.status FROM leads l "
+                "JOIN agents a ON a.id = l.agent_id "
                 "WHERE l.id = :lid AND l.deleted_at IS NULL"
             ),
             {"lid": lead_id},
@@ -259,7 +260,7 @@ async def contact_agent(session: AsyncSession, lead_id: UUID, requested: UUID | 
     ).first()
     if own is None:
         raise ProblemError.not_found("Person")
-    if own.direction != "inbound":
+    if own.direction != "inbound" and own.status != "archived":
         return UUID(str(own.agent_id))
     other = (await session.execute(text(_OUTBOUND_AGENT))).scalar_one_or_none()
     return UUID(str(other)) if other is not None else UUID(str(own.agent_id))

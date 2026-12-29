@@ -431,6 +431,22 @@ async def _booked(tenant_id: uuid.UUID, lead_id: uuid.UUID, hour: int) -> str:
     return str(booked.callback_id)
 
 
+async def test_somebody_a_retired_agent_called_is_called_by_one_that_still_works() -> None:
+    tenant_id, _headers, lead_id, _phone = await _tenant()
+    retired = await _outbound_agent(tenant_id)
+    works = await _outbound_agent(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE leads SET agent_id = :a WHERE id = :l"), {"a": retired, "l": lead_id}
+        )
+        assert await swipe.contact_agent(session, lead_id, None) == retired
+        await session.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :a"),
+            {"a": retired},
+        )
+        assert await swipe.contact_agent(session, lead_id, None) == works
+
+
 async def test_two_bookings_of_one_lead_at_once_make_one_call_back() -> None:
     """Two people (or a person and Pip) booking the same lead at the same moment book one
     call-back between them; the second moves it rather than ringing the person twice."""
