@@ -177,17 +177,19 @@ _CATEGORY_ORDER: Final[tuple[str, ...]] = (
 )
 
 _CATEGORY_DETAIL: Final[dict[str, str]] = {
-    "unspecified": "the unspecified address (0.0.0.0 or ::), which names no host",
-    "loopback": "a loopback address, which is this server itself rather than yours",
-    "link_local": ("a link-local address — the range cloud instance-metadata services answer on"),
-    "private": "a private address on an internal network (RFC 1918 / RFC 4193)",
-    "multicast": "a multicast address, which is not a single destination",
-    "reserved": "an address in a reserved block that is not routed on the internet",
-    "not_globally_routable": (
-        "an address that is not routable on the public internet (for example carrier-"
-        "grade NAT, RFC 6598)"
-    ),
+    "unspecified": "no computer at all (the unspecified address)",
+    "loopback": "our own server rather than yours (a loopback address)",
+    "link_local": "an address only one network can see (a link-local address)",
+    "private": "a private address inside somebody's own network",
+    "multicast": "many computers at once (a multicast address)",
+    "reserved": "an address nobody on the internet can use (a reserved one)",
+    "not_globally_routable": "an address nobody can reach from the internet (it is not routable)",
 }
+
+#: What to do about a name nobody answers for.
+_NOT_FOUND_FIX: Final = (
+    "Check that the address is spelled correctly. If it is new, wait an hour and try again."
+)
 
 
 class EgressRefusedError(ProblemError):
@@ -458,10 +460,10 @@ async def assert_public_http_url(raw_url: str, *, field: str = "url") -> VettedD
         raise EgressRefusedError(
             code="webhook_url_scheme_not_allowed",
             detail=(
-                "Only http:// and https:// destinations can be used; "
-                f"'{scheme or 'no scheme'}' cannot."
+                "The address must start with https:// or http://"
+                + (f", not {scheme}:." if scheme else ".")
             ),
-            remediation="Use the https:// URL of your endpoint.",
+            remediation="Copy the full https:// address and paste it again.",
             rule="scheme",
             field=field,
         )
@@ -479,16 +481,16 @@ async def assert_public_http_url(raw_url: str, *, field: str = "url") -> VettedD
     except ValueError as exc:
         raise EgressRefusedError(
             code="webhook_url_port_not_allowed",
-            detail="That URL does not carry a usable port number.",
-            remediation="Leave the port off the URL to use the default for the scheme.",
+            detail="The number after the colon in that address cannot be used.",
+            remediation="Leave out the colon and the number after it.",
             rule="port",
             field=field,
         ) from exc
     if not host:
         raise EgressRefusedError(
             code="webhook_url_host_missing",
-            detail="That URL names no host to deliver to.",
-            remediation="Include the full address of your endpoint, host and all.",
+            detail="That address is not complete.",
+            remediation="Paste the full address, such as https://example.com/enquiries.",
             rule="host",
             field=field,
         )
@@ -516,16 +518,16 @@ async def assert_public_http_url(raw_url: str, *, field: str = "url") -> VettedD
         )
         raise EgressRefusedError(
             code="webhook_url_unresolvable",
-            detail=f"'{host}' could not be resolved to an address.",
-            remediation=("Check the hostname is spelled correctly and is published in public DNS."),
+            detail=f"We could not find '{host}' on the internet.",
+            remediation=_NOT_FOUND_FIX,
             rule="dns",
             field=field,
         ) from exc
     if not addresses:
         raise EgressRefusedError(
             code="webhook_url_unresolvable",
-            detail=f"'{host}' resolved to no addresses at all.",
-            remediation="Check the hostname is published in public DNS.",
+            detail=f"We could not find '{host}' on the internet.",
+            remediation=_NOT_FOUND_FIX,
             rule="dns",
             field=field,
         )
@@ -542,10 +544,10 @@ async def assert_public_http_url(raw_url: str, *, field: str = "url") -> VettedD
         log.warning("egress_refused", extra={"host": host, "port": port, "reason": category})
         raise EgressRefusedError(
             code="webhook_url_not_public",
-            detail=f"'{host}' resolves to {_CATEGORY_DETAIL[category]}.",
+            detail=f"'{host}' leads to {_CATEGORY_DETAIL[category]}.",
             remediation=(
-                "Give us an address reachable from the public internet. Endpoints inside "
-                "your own network cannot receive our deliveries."
+                "Give an address anybody on the internet can open. We cannot reach one "
+                "inside your own network."
             ),
             rule=category,
             field=field,
@@ -561,12 +563,11 @@ async def assert_public_http_url(raw_url: str, *, field: str = "url") -> VettedD
         raise EgressRefusedError(
             code="webhook_url_ambiguous",
             detail=(
-                f"'{host}' is not the destination that URL would actually be sent to — "
-                "two standards-compliant readings of it name two different addresses."
+                f"The address '{host}' can be read in two ways, so it could reach the wrong place."
             ),
             remediation=(
-                "Send the plain ASCII form of your endpoint's address. If the domain has "
-                "non-ASCII characters in it, use its punycode (xn--…) spelling."
+                "Use an address with English letters only. If the name has other letters in it, "
+                "use its form that starts with xn--."
             ),
             rule="ambiguous",
             field=field,
@@ -580,8 +581,8 @@ async def assert_public_http_url(raw_url: str, *, field: str = "url") -> VettedD
             code="webhook_url_port_not_allowed",
             detail=f"Port {port} cannot be used; we send to 80 or 443 only.",
             remediation=(
-                "Publish your endpoint on the standard http or https port, behind the "
-                "reverse proxy or load balancer you already use."
+                "Leave the port off the address, or ask whoever runs it to answer on the "
+                "usual https port."
             ),
             rule="port",
             field=field,

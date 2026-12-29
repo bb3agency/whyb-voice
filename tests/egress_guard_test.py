@@ -318,6 +318,9 @@ async def test_a_label_too_long_to_encode_is_refused_and_is_not_a_500(
     with pytest.raises(EgressRefusedError) as excinfo:
         await assert_public_http_url(f"https://{too_long}.example/hook")
     assert excinfo.value.code == "webhook_url_unresolvable"
+    assert "on the internet" in excinfo.value.detail and "DNS" not in str(
+        excinfo.value.as_problem()
+    )
 
 
 async def test_what_was_vetted_is_the_string_that_is_requested(

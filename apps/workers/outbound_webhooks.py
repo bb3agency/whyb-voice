@@ -56,7 +56,7 @@ from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.integrations import leadsquared, service
-from apps.api.integrations.breaker import HELD, KEY_MAKER_LEFT
+from apps.api.integrations.breaker import HELD, KEY_MAKER_LEFT, still_paused
 from apps.api.reliability.service import outbox_message_id
 from apps.workers import leadsquared_sync, sheets_sync, storage
 
@@ -152,6 +152,7 @@ async def _deliver_to_endpoint(
     payload_occurred_at: Any,
     event_id: Any = None,
     test: bool = False,
+    waited: bool = False,
 ) -> service.DeliveryResult:
     """One attempt at one endpoint, whatever kind it is.
 
@@ -189,7 +190,7 @@ async def _deliver_to_endpoint(
             event=event,
             data=data,
             delivery_id=delivery_id,
-            attempt=attempt,
+            waited=waited,
         )
 
     if kind == service.WEBHOOK_KIND:
@@ -318,6 +319,9 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
     # A scheduled retry or a "Send again" (`retry_outbound_deliveries`) names its attempt; the
     # outbox's own run counts with arq, which runs a job again when a worker stopped under it.
     attempt = int(payload.get("attempt") or 1) + arq_try - 1
+    # Not the attempt's number: one held or left alone before it was ever sent waited too, and
+    # is still attempt 1.
+    waited = arq_try > 1 or payload.get("attempt") is not None
     # The outbox message holding this body, recorded so a later retry can re-read it.
     # None for a sweep-run attempt, whose row already names it.
     message_id = outbox_message_id(JOB_NAME, ctx.get("job_id"))
@@ -352,7 +356,7 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         # erasure cannot delete them, and its certificate says nothing waiting is sent. A first
         # try is let through: the end of a call that was on when the person was erased is still
         # told, once.
-        subject = service.body_subject(data) if attempt > 1 and not is_test else None
+        subject = service.body_subject(data) if waited and not is_test else None
         erased = subject is not None and await was_emptied(
             session, kind=subject[0], record_id=subject[1]
         )
@@ -388,22 +392,28 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         # rather than sent to a receiver that has failed for three days, or to the program of
         # somebody who left the team. Not an attempt, so the count stays at the attempts made.
         async with tenant_session(tenant_id) as session:
+            still = await still_paused(session, endpoint_id=endpoint_id)
             await service.record_delivery(
                 session,
                 delivery_id=delivery_id,
                 endpoint_id=endpoint_id,
                 event=event,
-                status=HELD,
+                status=HELD if still else service.RETRYING,
                 attempts=attempt - 1,
                 status_code=None,
                 reason=(
-                    "endpoint_maker_left"
+                    None
+                    if not still
+                    else "endpoint_maker_left"
                     if endpoint["pause_reason"] == KEY_MAKER_LEFT
                     else "endpoint_paused"
                 ),
+                # Resumed since it was read above: Resume has let go what was held by then, so
+                # this one goes back by itself.
+                next_attempt_at=None if still else datetime.now(UTC),
                 outbox_message_id=message_id,
             )
-        return "held"
+        return "held" if still else "resumed meanwhile"
 
     if already_delivered:
         # A sheet cannot deduplicate for us and a duplicate row in a document a human is
@@ -482,6 +492,7 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         attempt=attempt,
         payload_occurred_at=payload.get("occurred_at"),
         event_id=payload.get("event_id"),
+        waited=waited,
     )
     await _note_answer(endpoint_id, result, time.monotonic() - began)
     # Object storage is a network round trip of its own, and it is best-effort by

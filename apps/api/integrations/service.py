@@ -1352,6 +1352,10 @@ async def deactivate_endpoint(session: AsyncSession, *, endpoint_id: UUID) -> bo
     )
     if rowcount_of(result) == 1:
         await _forget_leadsquared_keys(session, endpoint_id=endpoint_id)
+        # Local: `breaker` is written on this module.
+        from apps.api.integrations.breaker import put_away_notice
+
+        await put_away_notice(session, endpoint_id=endpoint_id)
         return True
     exists = (
         await session.execute(

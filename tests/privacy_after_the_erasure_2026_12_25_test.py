@@ -13,6 +13,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.document import engine_document
 from apps.api.integrations import service
 from apps.workers import pipeline, retention, storage
+from apps.workers.outbound_webhooks import deliver_outbound_webhook
 from apps.workers.retention import execute_deletion_request
 from sqlalchemy import text
 from tests.campaigns_test import _ready_campaign
@@ -180,6 +181,28 @@ async def test_a_call_document_that_lands_after_the_erasure_does_not_stay(
         assert len(s3.objects) == 1
         await _erase()
     assert s3.objects == {}
+
+
+async def test_a_first_try_that_was_held_does_not_send_what_was_erased_since(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A destination was paused or left alone: what waited for it has not been tried yet."""
+    tenant_id, endpoint_id = await _tenant_with_endpoint()
+    lead_id, _call, request_id = await _erasure_fixture(tenant_id, _phone())
+    seen = _receiver(monkeypatch)
+    await execute_deletion_request({}, {"tenant_id": str(tenant_id), "request_id": str(request_id)})
+    outcome = await deliver_outbound_webhook(
+        {"job_try": 1},
+        {
+            "tenant_id": str(tenant_id),
+            "endpoint_id": str(endpoint_id),
+            "event": "lead.created",
+            "data": {"lead_id": str(lead_id), "name": "Priya"},
+            "delivery_id": str(uuid.uuid4()),
+            "attempt": 1,
+        },
+    )
+    assert (outcome, seen) == ("skipped person_erased", [])
 
 
 async def test_a_second_try_does_not_send_what_was_erased_since(

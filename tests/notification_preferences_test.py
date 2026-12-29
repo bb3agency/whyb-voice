@@ -266,6 +266,29 @@ async def test_the_thirteenth_email_of_a_day_is_folded(monkeypatch: pytest.Monke
     assert sent.mails[0]["subject"] == "2 more alerts that waited"
 
 
+async def test_what_a_phone_was_not_told_in_a_day_waits_for_the_morning() -> None:
+    """Quiet hours are off until asked for, so at midnight it woke the owner of a busy account."""
+    tenant_id, _slug, _token = await _make_tenant()
+    noon = _ist(date(2026, 11, 21), 12)
+    async with tenant_session(tenant_id) as session:
+        answers = [
+            await preferences.gate(
+                session,
+                tenant_id=tenant_id,
+                kind="hot_lead",
+                channel="phone",
+                dedupe_key=f"phone:lead_hot:{n}",
+                title="Ravi",
+                now=noon + timedelta(minutes=n),
+            )
+            for n in range(13)
+        ]
+    assert answers[-1] == "folded"
+    late, morning = noon + timedelta(hours=13), noon + timedelta(hours=21)
+    assert await notifications.release_one(tenant_id, now=late) == "nothing_due"
+    assert await notifications.release_one(tenant_id, now=morning) == "released"
+
+
 async def test_the_release_sweep_reaches_every_due_account_when_more_than_a_tick_holds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -86,12 +86,10 @@ _ATTENTION_TONE: Final[dict[str, Tone]] = {
     "booking_needs_you": "warning",
 }
 
-#: A "needs you" call, told apart (W4.3): what it becomes on the bell and the end of its title.
+#: A "needs you" call where the caller asked to be called back says so (W4.3). The others keep
+#: the queue's own words: most left no message, the agent could not finish what they rang about.
 _NEEDS_YOU_SUFFIX: Final = " needs you"
-_SPLIT: Final[dict[str, tuple[str, str]]] = {
-    "callback_asked": ("callback_asked", " asked for a call-back"),
-    "message_left": ("message_left", " left you a message"),
-}
+_ASKED_SUFFIX: Final = " asked for a call-back"
 
 
 class NotificationOut(BaseModel):
@@ -289,9 +287,9 @@ async def feed(
         row = preferences.ATTENTION_KIND.get(kind)
         if kind == "call_needs_you":
             row = "callback_asked" if UUID(str(item["id"])) in asked else "message_left"
-            kind, suffix = _SPLIT[row]
-            if title.endswith(_NEEDS_YOU_SUFFIX):
-                title = title.removesuffix(_NEEDS_YOU_SUFFIX) + suffix
+            kind = row
+            if row == "callback_asked" and title.endswith(_NEEDS_YOU_SUFFIX):
+                title = title.removesuffix(_NEEDS_YOU_SUFFIX) + _ASKED_SUFFIX
         if row is not None and not on_bell(row):
             continue
         items.append(

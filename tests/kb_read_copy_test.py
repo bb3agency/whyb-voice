@@ -648,6 +648,36 @@ async def test_a_note_is_written_replaced_removed_and_put_back_through_the_page_
     assert any(item.name == "Parking" and item.state == "in_use" for item in items)
 
 
+async def test_a_note_changed_since_its_card_is_not_written_over(s3: FakeS3) -> None:
+    tenant_id, _agent = await _tenant_with_published_agent()
+    actor = _actor(tenant_id)
+
+    async def _saved(body: str) -> uuid.UUID:
+        async with tenant_session(tenant_id) as session:
+            made = await kb_service.submit_source(
+                session, tenant_id=tenant_id, name="Parking", body=body, auto_approve=True
+            )
+        return uuid.UUID(str(made["id"]))
+
+    first = await _saved("Parking is free behind the shop.")
+    ask = {"item": f"note:{first}", "text": "Parking is free for two hours behind the shop."}
+    async with tenant_session(tenant_id) as session:
+        shown = await KNOWLEDGE_NOTE_SAVE.plan(session, actor, ask)
+    second = await _saved("Parking is closed this month. Use the school ground.")
+
+    for act in (KNOWLEDGE_NOTE_SAVE.execute, KNOWLEDGE_NOTE_SAVE.plan):
+        with pytest.raises(WriteRefusedError, match="changed since"):
+            async with tenant_session(tenant_id) as session:
+                await act(session, actor, shown.args)
+
+    # Asked for again, the card is about the note as it is.
+    async with tenant_session(tenant_id) as session:
+        anew = await KNOWLEDGE_NOTE_SAVE.plan(session, actor, ask)
+        assert anew.args["item"] == f"note:{second}"
+        assert anew.current and "school ground" in anew.current
+        assert (await KNOWLEDGE_NOTE_SAVE.execute(session, actor, anew.args)).applied
+
+
 async def test_a_file_is_corrected_by_a_note_and_never_rewritten(s3: FakeS3) -> None:
     tenant_id, _agent = await _tenant_with_published_agent()
     row = await _pdf_upload(tenant_id, _pdf(PRICE_PAGE))

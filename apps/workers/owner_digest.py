@@ -7,9 +7,10 @@ For each account with the switch on and that slot chosen, the IST day summarised
 is claimed with a compare-and-set on `organizations.owner_digest_sent_on` before anything is
 sent, so a doubled tick or a retry sends one summary; when nothing was delivered the claim is
 put back and the run raises `Retry`, which re-walks the list and reaches only the accounts
-still unclaimed. A day with nothing in it (no call, no
-lead, nothing waiting, nothing spent) sends nothing: a summary of zeros every evening teaches
-the owner to ignore it.
+still unclaimed. What the summary covers is stamped apart (`owner_digest_covered_to`), once it
+has gone: a worker stopped between the two leaves those hours to the next summary. A day with
+nothing in it (no call, no lead, nothing waiting, nothing spent) sends nothing: a summary of
+zeros every evening teaches the owner to ignore it.
 
 Email to the owners and billing address (`account_recipients`), sender purpose NOTIFICATIONS
 (`docs/EMAILS.md` N11). WhatsApp only through WHYB Voice's own account, only while
@@ -69,11 +70,17 @@ _OPTED_IN = text(
     "SELECT id FROM organizations WHERE deleted_at IS NULL AND status <> 'churned' "
     "AND owner_digest_enabled AND owner_digest_slot = :slot ORDER BY id"
 )
-#: The claim: only the first run of the day moves the stamp.
+#: The claim: only the first run of the day moves the stamp. Where the hours owed begin is kept
+#: with it, so the next summary has them if this one is never sent.
 _CLAIM = text(
-    "UPDATE organizations SET owner_digest_sent_on = :day, owner_digest_covered_to = :end "
+    "UPDATE organizations SET owner_digest_sent_on = :day, "
+    "owner_digest_covered_to = COALESCE(owner_digest_covered_to, :start) "
     "WHERE deleted_at IS NULL AND owner_digest_enabled AND owner_digest_slot = :slot "
-    "AND owner_digest_sent_on IS DISTINCT FROM :day RETURNING owner_digest_sent_on"
+    "AND owner_digest_sent_on IS DISTINCT FROM :day RETURNING owner_digest_covered_to"
+)
+_COVERED = text(
+    "UPDATE organizations SET owner_digest_covered_to = :end "
+    "WHERE deleted_at IS NULL AND owner_digest_covered_to = :held"
 )
 #: The resumable walk of each slot; the evening keeps the name it had before mornings.
 _WALKS: Final[dict[str, str]] = {"evening": "owner_digests", "morning": "owner_digests_morning"}
@@ -140,7 +147,7 @@ async def send_one(tenant_id: UUID, *, day: date, slot: Slot = "evening") -> str
         previous, covered_to = held if held is not None else (None, None)
         window = window_for(day, slot, previous=previous, covered_to=covered_to)
         claimed = (
-            await session.execute(_CLAIM, {"day": day, "slot": slot, "end": window.end})
+            await session.execute(_CLAIM, {"day": day, "slot": slot, "start": window.start})
         ).first()
         if claimed is None:
             # Already claimed for that day, the switch is off, or the other slot is chosen.
@@ -155,6 +162,7 @@ async def send_one(tenant_id: UUID, *, day: date, slot: Slot = "evening") -> str
         recipients = await account_recipients(session, tenant_id=tenant_id)
         destination = await resolve_destination(session, tenant_id)
     if summary.quiet:
+        await _cover(tenant_id, held=claimed[0], end=window.end)
         return "quiet"
     delivered = await _send_email(summary, recipients) if recipients else 0
     settings = get_settings()
@@ -178,7 +186,14 @@ async def send_one(tenant_id: UUID, *, day: date, slot: Slot = "evening") -> str
                 _RELEASE, {"day": day, "previous": previous, "covered_to": covered_to}
             )
         return "undelivered"
+    await _cover(tenant_id, held=claimed[0], end=window.end)
     return "sent"
+
+
+async def _cover(tenant_id: UUID, *, held: datetime, end: datetime) -> None:
+    """The next summary starts where this one stopped."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(_COVERED, {"held": held, "end": end})
 
 
 async def send_owner_digests(ctx: dict[str, Any]) -> str:

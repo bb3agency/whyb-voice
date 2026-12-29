@@ -16,7 +16,6 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
-from urllib.parse import urlsplit
 from uuid import UUID
 
 from arq import Retry
@@ -24,7 +23,6 @@ from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.announcements import service as announcements
-from apps.api.announcements.models import MAX_MESSAGE_CHARS
 from apps.api.announcements.schemas import AnnouncementIn
 from apps.api.core.alerting import alert
 from apps.api.core.console_links import CONSOLE_BASE
@@ -34,7 +32,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.integrations import breaker
-from apps.api.integrations.service import sheet_name
+from apps.api.integrations.breaker import PAUSED_NOTICE_LINK, destination_words, paused_notice
 from apps.workers.account_closure import account_recipients
 from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
@@ -81,17 +79,6 @@ async def pause_failing_endpoints(ctx: dict[str, Any]) -> str:
     return f"paused={paused} failed={failed} probed={probed}"
 
 
-def destination_words(kind: str, url: str | None, *, name: str | None = None) -> str:
-    """How the client's notice names the destination. `name` is a spreadsheet's own: a business
-    may have one for each campaign and line (D-1178)."""
-    if kind == "google_sheets":
-        return f"your Google Sheet “{name}”" if name else "your Google Sheet"
-    if kind == "leadsquared":
-        return "your LeadSquared"
-    host = urlsplit(url or "").hostname
-    return f"your address at {host}" if host else "your webhook address"
-
-
 def compose(*, business: str, destination: str, since: datetime | None, slug: str) -> Email:
     """What stopped, that nothing is lost, and the one button."""
     started = f" since {ist_day(since)}" if since is not None else ""
@@ -113,15 +100,6 @@ def compose(*, business: str, destination: str, since: datetime | None, slug: st
     )
 
 
-def in_app_message(destination: str) -> str:
-    """The bell's words. A long spreadsheet or host name is cut, never what to do about it:
-    a message over the limit is refused, and the owner would then hear nothing at all."""
-    said = f"We paused sending to {destination}"
-    then = ". Nothing is lost: resume it on Integrations."
-    room = MAX_MESSAGE_CHARS - len(then)
-    return (said if len(said) <= room else f"{said[: room - 1]}…") + then
-
-
 async def notify_endpoint_paused(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     endpoint_id = UUID(str(payload["endpoint_id"]))
@@ -130,19 +108,19 @@ async def notify_endpoint_paused(ctx: dict[str, Any], payload: dict[str, Any]) -
         row = (
             await session.execute(
                 text(
-                    "SELECT w.kind, w.url, w.failing_since, w.paused_at, o.name, o.slug, w.mapping "
+                    "SELECT w.failing_since, w.paused_at, o.name, o.slug, w.kind, w.url, w.mapping "
                     "FROM outbound_webhooks w JOIN organizations o ON o.id = w.tenant_id "
                     "WHERE w.id = :id"
                 ),
                 {"id": endpoint_id},
             )
         ).first()
-        if row is None or row[3] is None:
+        if row is None or row[1] is None:
             # Resumed (or switched off) before the notice ran: there is nothing to tell.
             return "not_paused"
-        kind, url, since, _paused_at, business, slug, mapping = row
+        since, _paused_at, business, slug, kind, url, mapping = row
         recipients = await account_recipients(session, tenant_id=tenant_id)
-    destination = destination_words(str(kind), url, name=sheet_name(mapping or {}))
+    destination = destination_words(str(kind), url, mapping)
     email = compose(business=str(business), destination=destination, since=since, slug=str(slug))
 
     if attempt == 1:
@@ -150,8 +128,8 @@ async def notify_endpoint_paused(ctx: dict[str, Any], payload: dict[str, Any]) -
             await announcements.create(
                 session,
                 AnnouncementIn(
-                    message=in_app_message(destination),
-                    link_url="/integrations",
+                    message=paused_notice(destination),
+                    link_url=PAUSED_NOTICE_LINK,
                     link_label="Open Integrations",
                     tone="warning",
                     audience="tenant",
@@ -198,7 +176,6 @@ __all__ = [
     "BREAKER_SWEEP_MINUTE",
     "NOTICE_JOB",
     "compose",
-    "destination_words",
     "notify_endpoint_paused",
     "pause_failing_endpoints",
 ]
