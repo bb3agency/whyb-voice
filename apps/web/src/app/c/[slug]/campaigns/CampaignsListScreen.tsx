@@ -451,7 +451,7 @@ function CampaignRow({
               href={fix.href}
               title={fix.label}
               aria-label={`${fix.label}: ${campaign.name}`}
-              className="relative z-raised rounded-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="relative z-raised rounded-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:after:absolute touch:after:-inset-x-1 touch:after:-inset-y-3 touch:after:content-['']"
             >
               {state}
             </Link>

@@ -115,7 +115,7 @@ export function NoticePill({
             aria-label={dismissLabel}
             aria-disabled={busy || undefined}
             onClick={busy ? undefined : onDismiss}
-            className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:size-10"
+            className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:size-11"
           >
             <X aria-hidden className="size-4" />
           </button>

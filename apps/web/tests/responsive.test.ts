@@ -196,6 +196,37 @@ describe("tap targets", () => {
     expect(field).toContain("touch:[&:not(textarea)]:min-h-11");
     expect(field.split(/\s+/)).not.toContain("touch:min-h-11");
   });
+
+  /**
+   * Controls whose drawn size is small on purpose, so nothing above measures them. Each was under
+   * 44px in one direction on a phone, some only since phone text became 2px smaller (D-1328).
+   */
+  it("gives a control that is drawn small a full 44px to press", () => {
+    const REACH: [string, RegExp][] = [
+      ["components/callSentence.tsx", /\[data-chip\]\]:after:-inset-y-2\.5 /],
+      ["components/noticePill.tsx", /aria-label=\{dismissLabel\}[\s\S]{0,400}touch:size-11/],
+      ["components/passwordInput.tsx", /touch:min-h-11 touch:min-w-11/],
+      ["components/arc/money-input.tsx", /touch:min-h-11 touch:min-w-11/],
+      ["app/c/[slug]/campaigns/OnTheCall.tsx", /touch:min-h-11 sm:px-3\.5/],
+      ["app/c/[slug]/campaigns/CampaignsListScreen.tsx", /aria-label=\{`\$\{fix\.label\}[\s\S]{0,200}touch:after:-inset-y-3/],
+      ["app/c/[slug]/leads/useLeadRowKit.tsx", /calls\/\$\{lead\.last_call_id\}[\s\S]{0,350}touch:py-3/],
+      ["app/c/[slug]/settings/alerts/AlertTable.tsx", /touch:after:-top-2 touch:after:-bottom-4[^>]*onClick=\{whatsAppWaits\.onSetUp\}/],
+    ];
+    expect(REACH.filter(([file, wanted]) => !wanted.test(read(join(SRC, file)))).map(([file]) => file)).toEqual([]);
+    const words = read(join(SRC, "components/console/textAction.ts")).match(/touch:min-h-11 touch:min-w-11"/g) ?? [];
+    expect(words).toHaveLength(2);
+  });
+
+  it("forces a small size on a box somebody types into only for a mouse", () => {
+    const forced = FILES.flatMap((file) =>
+      read(file)
+        .split("\n")
+        // A link's words may be any size.
+        .filter((line) => /(?<!pointer-fine:)\btext-(?:meta|xs|sm)!/.test(line) && !line.includes("TEXT_ACTION"))
+        .map(() => rel(file)),
+    );
+    expect(forced).toEqual([]);
+  });
 });
 
 

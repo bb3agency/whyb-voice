@@ -52,7 +52,7 @@ export function OnTheCall({
             return (
               <label
                 key={label}
-                className={`press flex min-w-0 items-center justify-center gap-1.75 rounded-[9px] px-3 py-1.75 max-[22.5rem]:gap-1 max-[22.5rem]:px-2 text-center text-body transition-colors duration-(--duration-fast) select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong touch:min-h-10 sm:px-3.5 ${
+                className={`press flex min-w-0 items-center justify-center gap-1.75 rounded-[9px] px-3 py-1.75 max-[22.5rem]:gap-1 max-[22.5rem]:px-2 text-center text-body transition-colors duration-(--duration-fast) select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong touch:min-h-11 sm:px-3.5 ${
                   held ? "cursor-not-allowed" : "cursor-pointer"
                 } ${on ? "bg-surface font-semibold text-brand-strong shadow-[0_1px_2px_rgb(12_31_23/0.14)]" : "text-ink-muted"}`}
               >

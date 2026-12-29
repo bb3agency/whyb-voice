@@ -209,7 +209,7 @@ function Places({
             {whatsAppWaits && row.key === firstOnWhatsApp ? (
               <p role="cell" className="basis-full text-meta text-ink">
                 WhatsApp is not on yet: {whatsAppWaits.why}.{" "}
-                <button type="button" className={INLINE_LINK} onClick={whatsAppWaits.onSetUp}>
+                <button type="button" className={`${INLINE_LINK} relative touch:after:absolute touch:after:-inset-x-2 touch:after:-top-2 touch:after:-bottom-4 touch:after:content-['']`} onClick={whatsAppWaits.onSetUp}>
                   Set it up
                 </button>
               </p>

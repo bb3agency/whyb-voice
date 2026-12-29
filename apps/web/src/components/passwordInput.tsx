@@ -113,7 +113,7 @@ import { FIELD } from "@/components/controls";
 const TOGGLE =
   "absolute bottom-0 right-0 top-1 flex items-center rounded-r-md px-3 text-ink-muted " +
   "outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-strong " +
-  "touch:min-h-11";
+  "touch:min-h-11 touch:min-w-11 touch:justify-center";
 
 export interface PasswordInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "spellCheck"> {
