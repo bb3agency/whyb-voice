@@ -12,7 +12,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import EngineName
 
@@ -157,7 +157,7 @@ class EngineSwitchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     to: EngineName
-    reason: str = Field(min_length=3, max_length=300)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
 
 
 class SwitchRetryIn(BaseModel):

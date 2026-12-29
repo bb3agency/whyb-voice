@@ -46,7 +46,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
-from pydantic import Field
+from pydantic import StringConstraints
 
 from apps.api.admin.service import organization_on_record
 from apps.api.compliance import tenant_erasure
@@ -85,7 +85,7 @@ class TenantErasureIn(Strict):
     # reason the lifecycle switch requires one on a suspend: "why was this client's data
     # destroyed" is a question somebody will have to answer years later, and an empty
     # answer is the ticket nobody can close.
-    reason: str = Field(min_length=3, max_length=500)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
 
 
 class TenantErasureScopeOut(Strict):

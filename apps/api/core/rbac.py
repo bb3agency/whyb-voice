@@ -63,7 +63,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
 from types import MappingProxyType
-from typing import Final, Literal, cast, get_args
+from typing import Any, Final, Literal, cast, get_args
 
 from fastapi import FastAPI
 from fastapi.dependencies.models import Dependant
@@ -783,6 +783,15 @@ STAFF_SWITCHES: Final[Mapping[str, Permission]] = MappingProxyType(
         "staff_may_play_recordings": "recordings:play",
     }
 )
+
+
+def switched_on(role: str | None, switches: Mapping[Any, Any]) -> frozenset[str]:
+    """What an account's owner switched on for this member, from the `STAFF_SWITCHES` columns."""
+    return frozenset(
+        permission
+        for column, permission in STAFF_SWITCHES.items()
+        if role == "staff" and switches[column]
+    )
 
 
 def holds(principal: Principal, permission: Permission) -> bool:

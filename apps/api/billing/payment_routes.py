@@ -66,7 +66,7 @@ from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1550,7 +1550,7 @@ class RefundIn(Strict):
 
     payment_id: str = Field(min_length=1, max_length=64)
     amount_inr: Decimal | None = Field(default=None, max_digits=10, decimal_places=2)
-    reason: str = Field(min_length=1, max_length=280)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=280)]
 
     @field_validator("amount_inr", mode="before")
     @classmethod

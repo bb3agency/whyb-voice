@@ -122,9 +122,15 @@ def _missing_id(key: str, where: str) -> str:
 
 def _principal(context: ToolContext) -> Principal:
     """The narrow principal a ROUTE FUNCTION needs when this module calls it directly
-    (`list_numbers`, `list_endpoints`, `list_members`, `list_voices`): the tenant and the
-    role, nothing else."""
-    return Principal(realm="client", user_id=None, tenant_id=context.tenant_id, role=context.role)
+    (`list_numbers`, `list_endpoints`, `list_members`, `list_voices`): the tenant, the role
+    and what the owner switched on for staff."""
+    return Principal(
+        realm="client",
+        user_id=None,
+        tenant_id=context.tenant_id,
+        role=context.role,
+        granted=context.granted,
+    )
 
 
 def _date(value: Any) -> str:

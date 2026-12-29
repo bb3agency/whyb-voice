@@ -114,7 +114,7 @@ from apps.api.core.stepup import ClientActionCode, account_code_check
 from apps.api.crm.assist import ASSIST_FEATURE_COPILOT, meter_assist
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.tenancy.members import acting_member_role
+from apps.api.tenancy.members import acting_member
 
 log = get_logger(__name__)
 
@@ -257,11 +257,14 @@ async def _store_question(
 
 async def _still_answerable(*, tenant_id: UUID, principal: Principal) -> None:
     """What `ask_copilot` was admitted on, read again before each further model call: Pip is
-    on for the account, and the person holds the role this answer reads and acts with."""
+    on for the account, and the person still may do all this answer reads and acts with."""
     async with tenant_session(tenant_id) as session:
         await require_consent(session, tenant_id=tenant_id)
         person = principal.client_user_id
-        if person is not None and await acting_member_role(session, person) != principal.role:
+        if person is None:
+            return
+        now = await acting_member(session, person)
+        if now is None or now.role != principal.role or not principal.granted <= now.granted:
             raise ProblemError(
                 kind="permission",
                 code="copilot_access_changed",

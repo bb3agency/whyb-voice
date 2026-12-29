@@ -246,6 +246,7 @@ describe("tap targets", () => {
       ["components/improve/account/CompareCard.tsx", /overflow-wrap:anywhere\] touch:relative touch:after:absolute touch:after:-inset-y-4/],
       ["components/controls.ts", /export const PRIMARY_BUTTON =[^;]*touch:min-w-11[^;]*;[\s\S]*export const SECONDARY_BUTTON =[^;]*touch:min-w-11/],
       ["app/c/[slug]/go-live/GoLiveGuide.tsx", /href=\{agentHref\}[^>]*touch:after:-inset-y-3/],
+      ["app/admin/QueueRow.tsx", /export const NAME_LINK =[^;]*touch:-my-3 touch:inline-block touch:py-3/],
       ["components/arc/money-input.tsx", /touch:min-h-11 touch:min-w-11/],
       ["app/c/[slug]/campaigns/OnTheCall.tsx", /touch:min-h-11 sm:px-3\.5/],
       ["app/c/[slug]/campaigns/CampaignsListScreen.tsx", /aria-label=\{`\$\{fix\.label\}[\s\S]{0,200}touch:after:-inset-y-4/],

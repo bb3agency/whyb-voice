@@ -328,12 +328,13 @@ function ReviewCard({
             review.mutate(
               deciding === "approve"
                 ? {
+                    submitted_at: record.submitted_at,
                     decision: "approve",
                     document_ref: documentRef.trim() || null,
                     reason: null,
                     pan_checked: documentReview && panChecked,
                   }
-                : { decision: "reject", document_ref: null, reason: reason.trim(), pan_checked: false },
+                : { submitted_at: record.submitted_at, decision: "reject", document_ref: null, reason: reason.trim(), pan_checked: false },
               {
                 onSuccess: () => {
                   setDeciding(null);

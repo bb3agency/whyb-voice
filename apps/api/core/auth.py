@@ -104,11 +104,11 @@ from apps.api.core.owner_text import ist_day
 from apps.api.core.ratelimit import Decision, consume, profile_for, too_many_requests
 from apps.api.core.rbac import (
     MUTATING_PERMISSIONS,
-    STAFF_SWITCHES,
     VIEW_AS_WITHHELD_ACTS,
     Permission,
     holds,
     role_has,
+    switched_on,
     withheld_from_view_as,
 )
 from apps.api.core.redis import get_redis
@@ -495,11 +495,7 @@ async def _client_principal(
         user_id=verified.subject_id,
         tenant_id=rows[0].tenant_id,
         role=rows[0].role,
-        granted=frozenset(
-            permission
-            for column, permission in STAFF_SWITCHES.items()
-            if rows[0].role == "staff" and rows[0]._mapping[column]
-        ),
+        granted=switched_on(rows[0].role, rows[0]._mapping),
     )
 
 

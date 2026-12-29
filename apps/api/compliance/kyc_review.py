@@ -135,12 +135,23 @@ async def decide_kyc_review(
     reason: str | None,
     pan_checked: bool,
     admin_id: UUID,
+    submitted_at: datetime | None = None,
 ) -> KycReviewOutcome:
     """Approve or reject, under the tenant's own session. D-696: approving a manual-path
     record needs `pan_checked` — the reviewer's statement that the PAN, name and date of
-    birth matched at Income Tax — and stores who checked and when."""
+    birth matched at Income Tax — and stores who checked and when.
+
+    `submitted_at` names the submission the reviewer read. A client turned down by one
+    reviewer sends new papers, and a page another reviewer had open since would otherwise
+    approve files nobody has looked at. None from a page that does not say."""
     await lock_kyc(scoped, tenant_id=tenant_id)
     record = await assert_awaiting_review(scoped, tenant_id=tenant_id)
+    if submitted_at is not None and submitted_at != record.submitted_at:
+        raise ProblemError.conflict(
+            "kyc_submission_changed",
+            "This client has sent their papers again since you opened them.",
+            remediation="Reload the page and check what they sent now.",
+        )
     documents = await current_documents(scoped, tenant_id=tenant_id)
     business = documents.get("business")
     if decision == "approve":

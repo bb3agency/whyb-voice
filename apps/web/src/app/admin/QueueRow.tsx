@@ -8,7 +8,7 @@ export const WHOLE_ROW_LINK =
   "font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 after:transition-colors after:duration-(--duration-fast) after:content-[''] hover:after:bg-ink/[0.03] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand";
 /** The client's name where the row's button goes somewhere else. */
 export const NAME_LINK =
-  "rounded-sm font-semibold text-ink underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-my-2.5 touch:inline-block touch:py-2.5";
+  "rounded-sm font-semibold text-ink underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-my-3 touch:inline-block touch:py-3";
 
 /** What pressing the whole row does, drawn as the button it looks like: no second stop for a keyboard. */
 export function RowFace({ children }: { children: ReactNode }) {

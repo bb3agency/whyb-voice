@@ -30,13 +30,13 @@ from uuid import UUID
 from sqlalchemy import text
 
 from apps.api.copilot import plans
-from apps.api.copilot.actions import ToolActor, may_act
+from apps.api.copilot.actions import ToolActor, actor_for, may_act
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.reliability.service import enqueue_outbox
-from apps.api.tenancy.members import acting_member_role
+from apps.api.tenancy.members import acting_member
 from apps.workers.set_aside import set_aside, set_aside_ids
 
 log = get_logger(__name__)
@@ -59,10 +59,8 @@ _STALLED_SQL: Final = (
 
 async def _actor(tenant_id: UUID, user_id: UUID) -> ToolActor | None:
     async with tenant_session(tenant_id) as session:
-        role = await acting_member_role(session, user_id)
-    if role is None:
-        return None
-    return ToolActor(tenant_id=tenant_id, user_id=user_id, role=role, impersonating=False)
+        person = await acting_member(session, user_id)
+    return None if person is None else actor_for(person)
 
 
 async def _approver(tenant_id: UUID, user_id: UUID, tool_name: str) -> ToolActor | tuple[str, str]:
@@ -76,7 +74,7 @@ async def _approver(tenant_id: UUID, user_id: UUID, tool_name: str) -> ToolActor
     async with tenant_session(tenant_id) as session:
         allowed = tool is not None and await may_act(session, actor, tool.permission)
     if not allowed:
-        return "forbidden", "The approver's role no longer allows this."
+        return "forbidden", "The person who approved it may no longer do this."
     return actor
 
 

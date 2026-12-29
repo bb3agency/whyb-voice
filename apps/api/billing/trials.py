@@ -254,6 +254,10 @@ _SELECT = (
 _NEWEST = f"{_SELECT} WHERE tenant_id = :tid ORDER BY started_at DESC, id DESC LIMIT 1"
 
 
+#: How long the same trial asked for again is the same request (`just_started_alike`).
+SAME_TRIAL_WITHIN: Final = timedelta(minutes=10)
+
+
 @dataclass(frozen=True, slots=True)
 class TrialState:
     """One trial, as every surface reads it. No money and no personal data."""
@@ -848,6 +852,34 @@ async def end_if_used_before(session: AsyncSession, *, tenant_id: UUID, user_id:
 REPLACED_REASON: Final = "Replaced by the trial WHYB Voice set for this account."
 
 
+async def just_started_alike(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    days: int,
+    free_minutes: int,
+    erasure_grace_days: int,
+    at: datetime,
+) -> TrialState | None:
+    """The trial already running on exactly these terms since a moment ago, or None.
+
+    A second press of the same form, or a retry of one whose answer was lost, asks for the
+    trial it already made: replacing it would mail the client that their trial had started
+    again. The caller holds the trial lock, so the second of two at once sees the first's."""
+    trial = await read_trial(session, tenant_id=tenant_id)
+    if (
+        trial is None
+        or not trial.is_active(at=at)
+        or trial.origin != TRIAL_ORIGIN_OPERATOR
+        or at - trial.started_at > SAME_TRIAL_WITHIN
+        or (trial.days, trial.free_minutes) != (days, free_minutes)
+        or trial.erase_after is None
+        or trial.erase_after - trial.ends_at != timedelta(days=erasure_grace_days)
+    ):
+        return None
+    return trial
+
+
 async def replace_open_trial(
     session: AsyncSession, *, tenant_id: UUID, at: datetime | None = None
 ) -> TrialState | None:
@@ -1106,6 +1138,7 @@ __all__ = [
     "counter_epoch",
     "end_trial",
     "gift_trial_in_month",
+    "just_started_alike",
     "lock_tenant_trial",
     "mark_erasure_filed",
     "minutes_of",

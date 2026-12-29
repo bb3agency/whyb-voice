@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Final
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
+from whyb_shared.calling_window import IST
 
 #: The largest `offset` a list route accepts: Postgres types `OFFSET` as `bigint`, so a
 #: larger number is refused by the database as `NumericValueOutOfRange`, a 500, rather
@@ -16,13 +17,15 @@ MAX_OFFSET: Final = 2**63 - 1
 
 def _has_a_utc_instant(value: datetime) -> datetime:
     try:
-        value.astimezone(UTC)
+        # And one in India: every date is shown there, and the last hours of the year 9999 are
+        # past what `datetime` holds.
+        value.astimezone(UTC).astimezone(IST)
     except OverflowError:
         raise ValueError("that date is out of range") from None
     return value
 
 
-#: A request time: aware, and with a UTC twin. `AwareDatetime` alone admits
+#: A request time: aware, and with a UTC and an India twin. `AwareDatetime` alone admits
 #: `9999-12-31T23:59:59-12:00` and `0001-01-01T00:00:00+14:00`, whose UTC instants fall
 #: outside what `datetime` holds: the first raises `OverflowError` in any `astimezone`
 #: (a 500), and the second is stored by Postgres as a year-1-BC `timestamptz` that psycopg

@@ -72,9 +72,9 @@ class AnnouncementIn(Strict):
             raise ValueError("say something a client can read")
         return value
 
-    @field_validator("headline")
+    @field_validator("headline", "link_label")
     @classmethod
-    def _headline(cls, value: str | None) -> str | None:
+    def _words_or_none(cls, value: str | None) -> str | None:
         return " ".join((value or "").split()) or None
 
     @field_validator("link_url")
@@ -122,9 +122,9 @@ class AnnouncementUpdateIn(Strict):
             raise ValueError("say something a client can read")
         return value
 
-    @field_validator("headline")
+    @field_validator("headline", "link_label")
     @classmethod
-    def _headline(cls, value: str | None) -> str | None:
+    def _words_or_none(cls, value: str | None) -> str | None:
         return " ".join((value or "").split()) or None
 
     @field_validator("link_url")

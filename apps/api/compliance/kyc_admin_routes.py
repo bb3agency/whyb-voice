@@ -67,6 +67,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import admin_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
+from apps.api.core.schemas import Instant
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 
@@ -323,6 +324,9 @@ class KycReviewIn(BaseModel):
     # D-696: the reviewer matched the PAN, full name and date of birth at the Income Tax
     # "Verify Your PAN" service. Required to approve a manual-path record; ignored on reject.
     pan_checked: bool = False
+    # The `submitted_at` of the record on the reviewer's screen, so a decision made on papers
+    # the client has since replaced is refused.
+    submitted_at: Instant | None = None
 
 
 @router.post(
@@ -362,6 +366,7 @@ async def review_kyc(
             document_ref=body.document_ref,
             reason=body.reason,
             pan_checked=body.pan_checked,
+            submitted_at=body.submitted_at,
             admin_id=principal.user_id,
         )
         await write_audit(

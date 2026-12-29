@@ -62,6 +62,8 @@ from apps.api.billing.trials import (
     TRIAL_HUMAN_OUTCOMES,
     TrialState,
     end_trial,
+    just_started_alike,
+    lock_tenant_trial,
     minutes_of,
     read_trial,
     replace_open_trial,
@@ -297,10 +299,22 @@ async def open_trial(
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> TrialOut:
     step_up.require(x_confirm_action, start_trial_confirmation(tenant_id, payload.days))
-    at = datetime.now(UTC)
     async with tenant_session(tenant_id) as scoped:
         await _assert_tenant_exists(tenant_id, scoped)
         await assert_account_open(scoped, tenant_id=tenant_id)
+        await lock_tenant_trial(scoped, tenant_id)
+        # After the lock, so a trial started while this waited began before `at`.
+        at = datetime.now(UTC)
+        again = await just_started_alike(
+            scoped,
+            tenant_id=tenant_id,
+            days=payload.days,
+            free_minutes=payload.free_minutes,
+            erasure_grace_days=payload.erasure_grace_days,
+            at=at,
+        )
+        if again is not None:
+            return _out(again, at=at)
         # The operator's terms REPLACE a running trial rather than being refused or
         # stacked beside it (founder, 22 Oct 2026, D-853), in one transaction.
         replaced = await replace_open_trial(scoped, tenant_id=tenant_id, at=at)
