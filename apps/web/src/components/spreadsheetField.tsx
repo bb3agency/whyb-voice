@@ -221,7 +221,7 @@ export function SheetLink({ id, name }: { id: string; name: string }) {
   return (
     <a
       // Words in a line of text and not a button's label, so a name wraps as text does.
-      className="rounded-sm font-emphasis text-brand-strong outline-none [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-brand dark:text-brand-bright touch:-my-2.5 touch:inline-block touch:py-2.5"
+      className="rounded-sm font-emphasis text-brand-strong outline-none [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-brand dark:text-brand-bright touch:-my-3 touch:inline-block touch:py-3"
       href={sheetUrl(id)}
       target="_blank"
       rel="noreferrer"
