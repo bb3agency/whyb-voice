@@ -210,3 +210,30 @@ async def test_one_that_may_have_rung_is_not_tried_again() -> None:
     await _callback_ends(tenant_id, "failed", "queued")
     after = await held(tenant_id, row.id)
     assert (after.state, after.next_call_at) == ("no_answer", None)
+
+
+async def test_a_late_call_held_up_for_long_is_not_placed_days_after() -> None:
+    """The account was closed, or our workers were down, when its minute came."""
+    tenant_id, _, _ = await clinic(late_on=True, late_minutes=10)
+    row = await book(tenant_id, soon())
+    here = await book(tenant_id, soon(clock="17:30"), phone="+919876543211")
+    async with tenant_session(tenant_id) as session:
+        await service.mark_arrived(
+            session,
+            await service.get(session, here.id, lock=True),
+            arrived=True,
+            tenant_id=tenant_id,
+            by=PERSON,
+        )
+        await session.execute(
+            text(
+                "UPDATE appointments SET call_kind = 'late', "
+                "starts_at = now() - interval '2 days', "
+                "ends_at = now() - interval '47 hours', next_call_at = now() - interval '2 days' "
+                "WHERE id = :id"
+            ),
+            {"id": row.id},
+        )
+    await appointment_tick({})
+    assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 0
+    assert (await held(tenant_id, row.id)).next_call_at is None

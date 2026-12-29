@@ -108,6 +108,10 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         if kind == "late" and not (marks_arrivals or row.call_by_person):
             await _no_call(session, appointment_id, "off")
             continue
+        assert row.next_call_at is not None
+        if kind == "late" and now - row.next_call_at > LATE_CALL_LASTS:
+            await _no_call(session, appointment_id, "answered")
+            continue
         if not (row.call_by_person or _switched_on(resolved, kind)):
             await _no_call(session, appointment_id, "off")
             continue
