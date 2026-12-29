@@ -249,7 +249,6 @@ describe("the platform voice picker", () => {
       expect((screen.getByRole("radio", { name: /Kiran/ }) as HTMLInputElement).disabled).toBe(true),
     );
     expect(screen.queryByText(/choose this agent's voice/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /saying your opening/ })).toBeNull();
   });
 
   it("says so when nothing names the agent's voice any more", async () => {
@@ -337,7 +336,7 @@ describe("the voice preview", () => {
   });
 
   it("reads the clip through the client's own session only when asked, then plays it", async () => {
-    const clipPath = previewUrl(CLIENT_PREVIEW_PATH, "engine:3b7e");
+    const clipPath = previewUrl(CLIENT_PREVIEW_PATH, "engine:3b7e", "te-IN");
     const { calls } = await renderClientPage(<Picker />, {
       [ENGINE_CATALOGUE_PATH]: CATALOGUE,
       [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT }),
@@ -361,7 +360,7 @@ describe("the voice preview", () => {
   });
 
   it("says plainly when a voice has no stored clip", async () => {
-    const clipPath = previewUrl(CLIENT_PREVIEW_PATH, "engine:3b7e");
+    const clipPath = previewUrl(CLIENT_PREVIEW_PATH, "engine:3b7e", "te-IN");
     await renderClientPage(<Picker />, {
       [ENGINE_CATALOGUE_PATH]: CATALOGUE,
       [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT }),

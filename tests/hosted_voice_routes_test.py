@@ -399,7 +399,7 @@ async def test_add_then_enable_puts_a_voice_on_offer(
     assert added.status_code == 201, added.text
     body = added.json()
     assert body["voice"]["added"] and not body["voice"]["offered"]
-    assert body["voice"]["rung"] == "clear" and "preview" in body["next_step"]
+    assert body["voice"]["rung"] == "clear" and "sample is being made" in body["next_step"]
     assert enabled.json()["voice"]["offered"] is True
     assert "can now be chosen" in enabled.json()["next_step"]
     assert "can no longer be chosen" in disabled.json()["next_step"]

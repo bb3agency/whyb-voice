@@ -9,14 +9,13 @@ import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
-  CLEAR_SAMPLE_NOTE,
   NEXT_CALL_NOTE,
   RUNGS,
-  VoiceAudition,
   loadedState,
   saveControl,
   savedWords,
   shortReason,
+  useVoiceSurcharge,
   type SaveControl,
 } from "@/components/engineCatalogueList";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
@@ -31,14 +30,12 @@ import {
   type EngineCatalogueVoice,
 } from "@/lib/api/engineCatalogue";
 import { useWriteAccess } from "@/lib/api/hooks";
-import { agentInForceSurcharge, agentLlmView, useOrganizationLlmDefaults } from "@/lib/api/llmModels";
-import { CLIENT_PREVIEW_PATH } from "@/lib/api/voicePreview";
+import { CLIENT_PREVIEW_PATH, type PreviewLanguage } from "@/lib/api/voicePreview";
 import { languageName } from "@/lib/languageNames";
-import { compareRates } from "@/lib/llmRates";
 import { formatINRExact } from "@/lib/numberDisplay";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { FREE_ON_TRIAL, priceWords, useVoiceMinutePrices, type VoiceMinutePrice } from "@/lib/voiceMinutePrice";
-import { ANY, matchesShelf, openingLanguage, shelfFacts, unspokenNote } from "@/lib/voiceShelf";
+import { ANY, heardLanguage, matchesShelf, openingLanguage, shelfFacts, unspokenNote } from "@/lib/voiceShelf";
 
 /** Rows of one kind on screen at first; the rest open in place. */
 const SHOWN_FIRST = 4;
@@ -48,7 +45,7 @@ const SHOWN_FIRST = 4;
  * voice's own line lies flat until that voice is really heard, and choosing is the rest of the row.
  *
  * The rules are `EngineVoiceList`'s and its pieces are used here (what can be chosen, the held
- * voice, the save and its refusal, the audition). Only the drawing differs: that list is a settings
+ * voice, the save and its refusal). Only the drawing differs: that list is a settings
  * screen of cards with filters, and this is the one moment a voice is met for the first time, so it
  * shows the voices of the agent's own language and links to the full list.
  */
@@ -83,10 +80,7 @@ export function VoiceChoice({
   const language = agent.data?.language_primary ?? null;
   const held = useHeldVoiceRead(session, clientCatalogueAudience(session), agentId, voiceId, catalogue.data);
   const price = useVoiceMinutePrices(session);
-  const surcharged = agent.data?.llm_surcharged === true;
-  const llm = useOrganizationLlmDefaults(session, surcharged);
-  const inForce = agent.data && surcharged && llm.data ? agentInForceSurcharge(agentLlmView(agent.data), llm.data) : null;
-  const surcharge = inForce !== null && compareRates(inForce, "0") === "dearer" ? inForce : null;
+  const surcharge = useVoiceSurcharge(session, agent.data);
 
   const [picked, setPicked] = useState<string | null>(null);
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
@@ -132,7 +126,7 @@ export function VoiceChoice({
       key={voice.voice_id}
       voice={voice}
       session={session}
-      auditionAgent={lockReason === null ? agentId : null}
+      language={heardLanguage(spoken, language)}
       checked={selected === voice.voice_id}
       current={voiceId === voice.voice_id}
       disabled={locked || !voice.offerable}
@@ -228,9 +222,6 @@ export function VoiceChoice({
                   Show {voices.length - listed.length} more
                 </button>
               ) : null}
-              {rung.value === "clear" && lockReason === null && listed.some((voice) => voice.preview_available) ? (
-                <p className="mt-2 text-meta text-ink-muted">{CLEAR_SAMPLE_NOTE}</p>
-              ) : null}
             </div>
           );
         })
@@ -281,8 +272,8 @@ function KindHeading({
 }
 
 /**
- * The play control at the size a voice deserves. `VoiceAudition` and `VoicePreviewButton` own the
- * sound, its refusals and the day's limit, and take no look of their own, so theirs is set here: a
+ * The play control at the size a voice deserves. `VoicePreviewButton` owns the sound and
+ * its refusals and takes no look from here but this one: a
  * round button without its word (its name says it), and what went wrong on a line under the row.
  */
 const LEAD_PLAY =
@@ -297,7 +288,7 @@ const PLAY_SOUNDING = "[&_button]:bg-brand-strong! [&_button]:text-white! [&_but
 function VoiceRow({
   voice,
   session,
-  auditionAgent,
+  language,
   checked,
   current,
   disabled,
@@ -309,8 +300,8 @@ function VoiceRow({
 }: {
   voice: EngineCatalogueVoice;
   session: Session;
-  /** The agent whose opening a Studio voice says; null for someone who may not spend a sample. */
-  auditionAgent: string | null;
+  /** The language its sample is played in. */
+  language: PreviewLanguage | null;
   checked: boolean;
   /** The voice callers hear now. */
   current: boolean;
@@ -328,8 +319,7 @@ function VoiceRow({
     onSounding(on ? voice.label : null);
   };
   const offPicker = voice.standing !== "offered";
-  const opening = auditionAgent !== null && voice.rung === "studio" && voice.offerable;
-  const heard = opening || voice.preview_available;
+  const heard = voice.preview_available;
   const facts = shelfFacts(voice);
   const reason = offPicker || voice.offerable ? null : voice.reason;
   const short = reason ? shortReason(reason) : null;
@@ -348,18 +338,15 @@ function VoiceRow({
     >
       {heard ? (
         <div data-lead="" className={`${LEAD_PLAY} ${sounding ? PLAY_SOUNDING : checked ? PLAY_ON_CHOSEN : PLAY_STILL}`}>
-          {opening ? (
-            <VoiceAudition control={{ session, agentId: auditionAgent }} voice={voice} />
-          ) : (
-            <VoicePreviewButton
-              session={session}
-              path={CLIENT_PREVIEW_PATH}
-              voiceId={voice.voice_id}
-              label={voice.label}
-              compact
-              noteBelow
-            />
-          )}
+          <VoicePreviewButton
+            session={session}
+            path={CLIENT_PREVIEW_PATH}
+            voiceId={voice.voice_id}
+            label={voice.label}
+            language={language}
+            compact
+            noteBelow
+          />
         </div>
       ) : (
         <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full border border-dashed border-ink/25 text-ink-faint">

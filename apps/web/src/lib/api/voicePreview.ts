@@ -8,7 +8,7 @@
  *   GET /v1/ops/voices/hosted/preview?voice_id=…         `ops:manage`, realm ADMIN
  *       — the Voices page, which has no tenant to view as and so cannot use the first.
  *
- * The clip is served by WHYB Voice, never as a vendor link, so it is read through
+ * The clip is one we made once and keep, never a vendor link, so it is read through
  * `apiRequest` like everything else (the session cookie, the view-as grant, problem+json on
  * a 404) and handed to an `<audio>` element as an object URL. It is fetched only when
  * somebody presses play: a picker of twenty voices must not download twenty clips.
@@ -28,10 +28,13 @@ export const OPS_PREVIEW_PATH = "/v1/ops/voices/hosted/preview" satisfies keyof 
 export type ClientPreviewQuery = operations["engine_voice_preview_v1_agents_engine_catalogue_preview_get"]["parameters"]["query"];
 export type OpsPreviewQuery = operations["hosted_voice_preview_v1_ops_voices_hosted_preview_get"]["parameters"]["query"];
 
-/** The query string both routes take. Voice ids carry `:` and vendor alphabets. */
-export function previewUrl(path: string, voiceId: string): string {
+export type PreviewLanguage = NonNullable<ClientPreviewQuery["language"]>;
+
+/** The query string both routes take, and the client's own `language`. Voice ids carry `:` and vendor alphabets. */
+export function previewUrl(path: string, voiceId: string, language?: PreviewLanguage | null): string {
   const query: ClientPreviewQuery & OpsPreviewQuery = { voice_id: voiceId };
-  return `${path}${path.includes("?") ? "&" : "?"}voice_id=${encodeURIComponent(query.voice_id)}`;
+  const spoken = language ? `&language=${encodeURIComponent(language)}` : "";
+  return `${path}${path.includes("?") ? "&" : "?"}voice_id=${encodeURIComponent(query.voice_id)}${spoken}`;
 }
 
 /**
@@ -45,11 +48,12 @@ export function useVoicePreview(
   path: string,
   voiceId: string,
   enabled: boolean,
+  language: PreviewLanguage | null = null,
 ): UseQueryResult<Blob> {
   return useQuery({
-    queryKey: ["voice-preview", session.orgSlug, path, voiceId] as const,
+    queryKey: ["voice-preview", session.orgSlug, path, voiceId, language] as const,
     queryFn: () =>
-      apiRequest<Blob>(session, previewUrl(path, voiceId), { responseType: "blob" }),
+      apiRequest<Blob>(session, previewUrl(path, voiceId, language), { responseType: "blob" }),
     enabled,
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,

@@ -1198,6 +1198,11 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "span: `platform_tts_volume`'s shape and reason. Holds totals and a day: no call, no "
         "tenant, no text and no PII. NOT append-only: a reading older than a year is deleted."
     ),
+    "platform_voice_samples": (
+        "platform-scoped (D-1330): our own copy of each catalogue voice speaking each language, "
+        "`platform_voice_catalog`'s shape and reason. Holds a voice, a language and where the clip "
+        "is: no tenant, no call and no PII. NOT append-only: a clip is made again over the old one."
+    ),
     "platform_call_costs": (
         "platform-scoped, admin realm only (D-1325). What the calls of one IST day cost us and the "
         "minutes they were sold for, by voice: `platform_speaking_rate`'s shape and reason, "

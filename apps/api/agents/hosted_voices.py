@@ -47,7 +47,7 @@ from whyb_shared.languages import find_language, language_of_tag
 
 from apps.api.agents.languages import BUILT_LANGUAGES
 from apps.api.agents.llm_models import LlmReasonAudience
-from apps.api.agents.models import PlatformVoiceCatalogEntry
+from apps.api.agents.models import PlatformVoiceCatalogEntry, PlatformVoiceSample
 from apps.api.agents.voice_curation import VoiceUse, use_of
 from apps.api.agents.voice_names import client_voice_name, next_client_number
 from apps.api.agents.voices import (
@@ -93,6 +93,7 @@ from apps.api.engine.clear_companies import (
     speaks_language,
 )
 from apps.api.engine.own_stack import CLEAR_PROVIDER
+from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
 
@@ -686,6 +687,11 @@ class HostedVoiceRow:
         return next((tag for tag in BUILT_LANGUAGES if tag.split("-")[0] == base), None)
 
     @property
+    def own_language(self) -> str | None:
+        """What a sample speaks when nobody named a language: its own, else the first it speaks."""
+        return self.native_language or next(iter(self.languages), None)
+
+    @property
     def clone_cleared(self) -> bool:
         """Not a person's clone, or one with a consent record (`clone_offer_refusal`)."""
         return not self.person_clone or self.consent is not None
@@ -1204,12 +1210,45 @@ async def record_preview(
     return await read_hosted_voice(session, voice_id)
 
 
+async def record_sample(
+    session: AsyncSession, *, voice_id: str, language: str, object_key: str, content_type: str
+) -> None:
+    """Keep this clip as what the voice sounds like in `language` (D-1330)."""
+    made = insert(PlatformVoiceSample).values(
+        voice_id=voice_id, language=language, object_key=object_key, content_type=content_type
+    )
+    await session.execute(
+        made.on_conflict_do_update(
+            index_elements=["voice_id", "language"],
+            set_={
+                "object_key": made.excluded.object_key,
+                "content_type": made.excluded.content_type,
+                "made_at": func.now(),
+            },
+        )
+    )
+
+
+#: `workers/voice_samples.make_voice_samples`.
+VOICE_SAMPLES_JOB: Final = "make_voice_samples"
+
+
+async def ask_for_samples(session: AsyncSession, *, voice_id: str) -> None:
+    """Have the voice's missing samples made, once the caller's change is committed."""
+    await enqueue_outbox(session, job=VOICE_SAMPLES_JOB, payload={"voice_id": voice_id})
+
+
 async def preview_object(
-    session: AsyncSession, *, voice_id: str, offered_only: bool, tenant_id: UUID | None = None
+    session: AsyncSession,
+    *,
+    voice_id: str,
+    offered_only: bool,
+    tenant_id: UUID | None = None,
+    language: str | None = None,
 ) -> tuple[str, str]:
-    """`(object key, content type)` of a voice's stored preview. A client reaches only a
-    voice on offer to its account; anything else, and a voice with no preview, is a 404, so the
-    route does not say which voices exist off the picker."""
+    """`(object key, content type)` of our copy of a voice, in `language` where we hold one. A
+    client reaches only a voice on offer to its account; anything else, and a voice with no
+    preview, is a 404, so the route does not say which voices exist off the picker."""
     if parse_hosted_voice_id(voice_id) is None:
         raise ProblemError.not_found("Voice preview")
     entry = (
@@ -1224,6 +1263,13 @@ async def preview_object(
         or (offered_only and not row_of(entry).offered_to(tenant_id))
     ):
         raise ProblemError.not_found("Voice preview")
+    sample = (
+        await session.get(PlatformVoiceSample, (voice_id, language))
+        if language is not None
+        else None
+    )
+    if sample is not None:
+        return sample.object_key, sample.content_type
     return entry.preview_object_key, entry.preview_content_type
 
 
@@ -1318,6 +1364,7 @@ __all__ = [
     "agent_voice_withdrawn",
     "agents_on_hosted_voice",
     "agents_without_their_voice",
+    "ask_for_samples",
     "clear_company",
     "clone_consent_missing",
     "clone_offer_refusal",
@@ -1338,6 +1385,7 @@ __all__ = [
     "read_hosted_voice",
     "record_clone_consent",
     "record_preview",
+    "record_sample",
     "rung_of_source",
     "rungs_awaiting_setup",
     "set_hosted_curation",

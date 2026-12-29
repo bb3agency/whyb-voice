@@ -88,7 +88,9 @@ export function VoiceNow({
   published,
   creditHref,
   warning = null,
-  actions,
+  facts = null,
+  lead = null,
+  action,
 }: {
   state: PendingState;
   published: boolean;
@@ -96,7 +98,11 @@ export function VoiceNow({
   creditHref?: string;
   /** What is wrong with the voice itself, said while the list of voices is shut too. */
   warning?: string | null;
-  actions?: ReactNode;
+  /** What the voice sounds like, as tagged: "Woman, calm". */
+  facts?: string | null;
+  /** The voice's play control, before its name. */
+  lead?: ReactNode;
+  action?: ReactNode;
 }) {
   const voice = state.voice;
   // Absent on an older API build; a missing fact is honest, an invented one is not.
@@ -106,7 +112,7 @@ export function VoiceNow({
   // calling system's default, which is not a voice we can name — but it is not "unknown".
   const noneSet = voice.live === null && voice.configured === null;
   const [title, detail] = voice.live
-    ? [`Callers hear ${clientVoiceName(voice.live)}`, null]
+    ? [clientVoiceName(voice.live), null]
     : noneSet
       ? ["No voice yet", voice.headline]
       : published
@@ -114,16 +120,32 @@ export function VoiceNow({
         : ["Chosen, used once switched on", voice.headline];
   const tier = voiceTierRate(state.voice_tier_rates, voice.live?.voice_tier);
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      <span aria-hidden data-place="evening" className="flex size-12 shrink-0 items-center justify-center rounded-[0.9375rem] bg-(--place-tint) text-(--place)">
-        <AudioLines className="size-6" />
-      </span>
-      <div className="min-w-0 flex-1 basis-56">
-        <h3 className="text-[1.1875rem] leading-snug font-semibold text-ink [overflow-wrap:anywhere]">{title}</h3>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
+      {lead ?? (
+        <span aria-hidden data-place="evening" className="flex size-[2.875rem] shrink-0 items-center justify-center rounded-full bg-(--place-tint) text-(--place)">
+          <AudioLines className="size-5.5" />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <h3 className="text-heading text-ink [overflow-wrap:anywhere]">
+          {voice.live ? <><span className="sr-only">Callers hear</span> </> : null}
+          {title}
+          {tier ? (
+            <InfoTip label="this rate">
+              <p>
+                {tier.inr_per_min === null
+                  ? "Your next credit pack sets the rate."
+                  : tier.further_open_lots === 0
+                    ? "One minute on this voice, at your credit's rate."
+                    : `One minute, at your oldest credit's rate. ${tier.further_open_lots} later ${tier.further_open_lots === 1 ? "pack keeps its" : "packs keep their"} own rate.`}
+              </p>
+            </InfoTip>
+          ) : null}
+        </h3>
         {detail ? <p className="text-body text-ink-muted">{detail}</p> : null}
         {tier ? (
           <p className="text-body text-ink-muted">
-            {tier.label} voice
+            {facts || `${tier.label} voice`}
             {tier.inr_per_min === null ? ". No credit left, so no rate yet." : `, ${formatINRExact(tier.inr_per_min)} a minute`}
             {tier.inr_per_min === null && creditHref ? (
               <>
@@ -133,15 +155,6 @@ export function VoiceNow({
                 </Link>
               </>
             ) : null}
-            <InfoTip label="this rate" afterWords>
-              <p>
-                {tier.inr_per_min === null
-                  ? "Your next credit pack sets the rate."
-                  : tier.further_open_lots === 0
-                    ? "One minute on this voice, at your credit's rate."
-                    : `One minute, at your oldest credit's rate. ${tier.further_open_lots} later ${tier.further_open_lots === 1 ? "pack keeps its" : "packs keep their"} own rate.`}
-              </p>
-            </InfoTip>
           </p>
         ) : null}
         {voice.unnamed_note ? (
@@ -153,13 +166,13 @@ export function VoiceNow({
             New voice waiting: <span className="font-semibold text-ink">{clientVoiceName(voice.configured)}</span>. Not on calls yet.
           </p>
         ) : null}
-        {warning ? (
-          <p role="status" className="text-meta text-warn">
-            {warning}
-          </p>
-        ) : null}
       </div>
-      {actions}
+      {action}
+      {warning ? (
+        <p role="status" className="basis-full text-meta text-warn">
+          {warning}
+        </p>
+      ) : null}
     </div>
   );
 }

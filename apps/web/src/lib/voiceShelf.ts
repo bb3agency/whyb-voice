@@ -1,4 +1,5 @@
 import type { EngineCatalogueVoice } from "@/lib/api/engineCatalogue";
+import type { PreviewLanguage } from "@/lib/api/voicePreview";
 import { languageName } from "@/lib/languageNames";
 
 /**
@@ -103,6 +104,20 @@ export function shelfGroups(voices: readonly EngineCatalogueVoice[], language: s
     { key: "too" as const, title: `Speaks ${name} too`, voices: too },
     { key: "held" as const, title: "In use now", voices: held },
   ].filter((group) => group.voices.length > 0);
+}
+
+/** The language a voice is heard in: the one the shelf shows, else the agent's own. */
+export function heardLanguage(shelf: string, agentLanguage: string | null): PreviewLanguage | null {
+  return (shelf || agentLanguage || null) as PreviewLanguage | null;
+}
+
+/** "Woman, calm, warm": the same tags as one plain line; "" when nothing is tagged. */
+export function voiceFacts(voice: EngineCatalogueVoice): string {
+  const words = [voice.gender ? GENDER_LABELS[voice.gender] : null, ...voice.tones.map((tone) => TONE_LABELS[tone])]
+    .filter((word) => word !== null)
+    .join(", ")
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** "Woman · Calm, warm": what the card says under the name; "" when nothing is tagged. */

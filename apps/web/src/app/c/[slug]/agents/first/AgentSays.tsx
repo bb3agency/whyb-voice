@@ -60,7 +60,7 @@ export function AgentSays({
         sound.playable ? (
           <FirstWordsButton sound={sound} short />
         ) : voice?.preview_available ? (
-          <VoicePreviewButton session={session} path={CLIENT_PREVIEW_PATH} voiceId={voice.voice_id} label={voice.label} />
+          <VoicePreviewButton session={session} path={CLIENT_PREVIEW_PATH} voiceId={voice.voice_id} label={voice.label} language={agent.language_primary} />
         ) : null
       }
       strip={<VoiceBars live={sound.playing} flat={!agent.engine_voice_id} bars={60} className="h-10" />}

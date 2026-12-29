@@ -20,8 +20,8 @@
   "answer": "Both are on the agent's page. The voice is under Voice, and the languages are under Settings.",
   "steps": [
     "Open [[Agents]], then the agent, and open [[Voice]].",
-    "Press [[Change voice]] and choose [[Clear]] or [[Studio]]. The price a minute shows there.",
-    "Play a few voices, choose one and press [[Use this voice]].",
+    "Press [[Change]] and choose [[Clear]] or [[Studio]]. The price a minute shows there.",
+    "Play a few voices, choose one and press the green button, which says the name of the voice.",
     "For languages, open [[Settings]] on the agent's page and find [[What it is]].",
     "Press the language after Speaks to change the main one. Press the next one to add others it replies in.",
     "Press [[Save]]."
@@ -43,7 +43,7 @@
     "apps/web/src/app/c/[slug]/agents/[agentId]/sections/settingsTab.tsx",
     "apps/web/src/app/c/[slug]/agents/panels/delivery.tsx",
     "apps/web/src/app/c/[slug]/agents/panels/voiceTuning.tsx",
-    "apps/web/src/components/engineCatalogueList.tsx",
+    "apps/web/src/app/c/[slug]/agents/panels/VoicePicker.tsx",
     "apps/web/src/app/c/[slug]/agents/AgentIdentity.tsx",
     "apps/web/src/lib/clientNav.ts",
     "apps/api/agents/routes.py"

@@ -568,6 +568,8 @@ from apps.workers.voice_levels import measure_voice_levels
 from apps.workers.voice_loop_watch import READ_SECONDS as VOICE_LOOP_READ_SECONDS
 from apps.workers.voice_loop_watch import WATCH_MINUTES as VOICE_LOOP_WATCH_MINUTES
 from apps.workers.voice_loop_watch import read_voice_loop, watch_voice_loop
+from apps.workers.voice_samples import SWEEP_MINUTES as VOICE_SAMPLE_MINUTES
+from apps.workers.voice_samples import make_voice_samples, sweep_voice_samples
 from apps.workers.voice_server_watch import WATCH_MINUTES as VOICE_SERVER_WATCH_MINUTES
 from apps.workers.voice_server_watch import watch_voice_server
 from apps.workers.wallet_alerts import notify_low_balance
@@ -912,6 +914,7 @@ FUNCTIONS: list[Any] = [
         # D-1326. An offer of a lower price and what became of it, from the outbox
         # (`billing/commitments`).
         tell_about_commitment,
+        make_voice_samples,
         # D-1168. An outside service is running out, has run out or answers again, from the outbox
         # (`ops/service_changes.settle`).
         send_service_warning,
@@ -1281,6 +1284,12 @@ CRON_JOBS = [
         traced_job(sweep_voice_calls),
         walk=bounded("one scan function over open calls, capped, plus a read per due call"),
         minute=VOICE_CALL_SWEEP_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(sweep_voice_samples),
+        walk=bounded("ten samples at most, each one spoken line and two writes"),
+        minute=VOICE_SAMPLE_MINUTES,
         max_tries=WORKER_MAX_TRIES,
     ),
     _cron(

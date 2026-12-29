@@ -97,7 +97,6 @@ const NOT_FOLLOWED: Record<string, string> = {
  */
 const PLAYED = "played by the voice preview button, which is handed the address as a prop";
 const UNCALLED: Record<string, string> = {
-  "GET /v1/agents/engine-catalogue/preview": PLAYED,
   "GET /v1/ops/voices/hosted/preview": PLAYED,
   "GET /v1/ops/engine-setup/{engine}/voices/sample": PLAYED,
   "POST /v1/agents/{agent_id}/script/opening-line/put-back":

@@ -71,6 +71,7 @@ from apps.api.agents.hosted_voices import (
     add_hosted_voice,
     agents_on_hosted_voice,
     agents_without_their_voice,
+    ask_for_samples,
     clone_offer_refusal,
     consent_document_key,
     count_hosted_voices,
@@ -82,6 +83,7 @@ from apps.api.agents.hosted_voices import (
     record_clone_consent,
     record_level,
     record_preview,
+    record_sample,
     rung_of_source,
     set_hosted_curation,
     set_person_clone,
@@ -647,7 +649,7 @@ def sniff_preview_type(data: bytes) -> str | None:
 
 
 async def _store_preview(
-    session: AsyncSession, *, voice_id: str, data: bytes, source: str
+    session: AsyncSession, *, voice_id: str, data: bytes, source: str, language: str | None
 ) -> HostedVoiceRow:
     content_type = sniff_preview_type(data)
     if content_type is None:
@@ -663,6 +665,15 @@ async def _store_preview(
     key = await store_voice_preview(
         key=voice_preview_key(voice_id), data=data, content_type=content_type
     )
+    if language is not None:
+        # What an operator chose is what a client hears in that language too.
+        await record_sample(
+            session,
+            voice_id=voice_id,
+            language=language,
+            object_key=key,
+            content_type=content_type,
+        )
     return await record_preview(
         session, voice_id=voice_id, object_key=key, content_type=content_type, source=source
     )
@@ -747,6 +758,7 @@ async def add_hosted(
 ) -> HostedVoiceWriteOut:
     engine = _hosting_engine()
     row = await add_hosted_voice(session, voice_id=payload.voice_id)
+    await ask_for_samples(session, voice_id=row.voice_id)
     await _audit(
         session,
         request,
@@ -762,7 +774,7 @@ async def add_hosted(
             + (
                 "Enable it to offer it to clients."
                 if row.preview_available
-                else "Give it a preview, then enable it to offer it to clients."
+                else "Its sample is being made. Enable it to offer it to clients."
             )
         ),
     )
@@ -788,6 +800,8 @@ async def set_hosted_state(
 ) -> HostedVoiceWriteOut:
     engine = _hosting_engine()
     row = await set_hosted_curation(session, voice_id=payload.voice_id, state=payload.state)
+    if row.state == "enabled":
+        await ask_for_samples(session, voice_id=row.voice_id)
     out = await _out(session, row, engine=engine.name)
     await _audit(
         session,
@@ -1106,9 +1120,11 @@ async def upload_preview(
     sample: Annotated[UploadFile, File()],
 ) -> HostedVoiceWriteOut:
     engine = _hosting_engine()
-    await read_hosted_voice(session, voice_id)
+    voice = await read_hosted_voice(session, voice_id)
     data = await _read_upload(sample, what="preview")
-    row = await _store_preview(session, voice_id=voice_id, data=data, source="upload")
+    row = await _store_preview(
+        session, voice_id=voice_id, data=data, source="upload", language=voice.own_language
+    )
     await _audit(
         session,
         request,
@@ -1138,13 +1154,16 @@ async def fetch_preview(
 ) -> HostedVoiceWriteOut:
     engine = _hosting_engine()
     row = await read_hosted_voice(session, payload.voice_id)
+    language = payload.language or row.own_language
     audio = await engine.preview_own_key_voice(
-        voice_id=row.vendor_id, text=payload.text, language=payload.language
+        voice_id=row.vendor_id, text=payload.text, language=language
     )
     data = audio.data
     if audio.speech_level_db is not None:
         await record_level(session, voice_id=row.voice_id, level_db=audio.speech_level_db)
-    row = await _store_preview(session, voice_id=row.voice_id, data=data, source="vendor")
+    row = await _store_preview(
+        session, voice_id=row.voice_id, data=data, source="vendor", language=language
+    )
     await _audit(
         session,
         request,

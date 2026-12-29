@@ -565,6 +565,8 @@ class TestRlsCoverage:
             # why a voice the vendor stops listing is stamped `withdrawn_at` instead of
             # being deleted.
             "platform_voice_catalog",
+            # D-1330: our own copy of each of those voices, by language.
+            "platform_voice_samples",
             # D-946: an operator's blind listening rounds between our own Cartesia and
             # Sarvam voice accounts. No client's voice, call or caller is in them.
             "platform_voice_comparison_rounds",

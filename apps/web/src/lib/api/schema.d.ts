@@ -4642,7 +4642,7 @@ export interface paths {
         };
         /**
          * Play one voice's preview clip
-         * @description The stored preview audio for one voice, served by WHYB Voice (never a link to the voice platform). A client may play a voice on offer; an admin impersonating a client may play any voice that has a preview. A voice with no preview, or one the reader may not see, is a 404. The ops console plays from `GET /v1/ops/voices/hosted/preview`.
+         * @description The stored preview audio for one voice, served by WHYB Voice (never a link to the voice platform), in `language` where that sample is held and in the voice's own otherwise. A client may play a voice on offer; an admin impersonating a client may play any voice that has a preview. A voice with no preview, or one the reader may not see, is a 404. The ops console plays from `GET /v1/ops/voices/hosted/preview`.
          */
         get: operations["engine_voice_preview_v1_agents_engine_catalogue_preview_get"];
         put?: never;
@@ -5217,7 +5217,7 @@ export interface paths {
         put?: never;
         /**
          * Hear what callers hear first on one of this agent's works, without a call
-         * @description The words `GET` reads, with the audio in the agent's Studio voice and its saved settings: one part per 200 characters at most, cut between sentences, to be played in order. Counts as one sample against the 20 a day the voice samples share, only when something new is spoken. A Clear voice answers `playable: false` with `first_words_needs_studio_voice`; a work with no script yet, `first_words_not_written`. With `voice_id` (an offered voice), the words are spoken in that voice instead, to audition it before choosing it; the work may then be left out, and the agent's own opening is used. Nothing is saved.
+         * @description The words `GET` reads, with the audio in the agent's Studio voice and its saved settings: one part per 200 characters at most, cut between sentences, to be played in order. Counts as one sample against the 20 a day the voice samples share, only when something new is spoken. A Clear voice answers `playable: false` with `first_words_needs_studio_voice`; a work with no script yet, `first_words_not_written`. Nothing is saved.
          */
         post: operations["hear_first_words_v1_agents__agent_id__first_words_post"];
         delete?: never;
@@ -32528,16 +32528,13 @@ export interface components {
         };
         /**
          * FirstWordsIn
-         * @description Which of the agent's works: its inbound line or its campaign. With `voice_id`, a work
-         *     may be left out: the voice shelf auditions a voice in the agent's own opening (D-1053).
+         * @description Which of the agent's works: its inbound line or its campaign.
          */
         FirstWordsIn: {
             /** Campaign Id */
             campaign_id?: string | null;
             /** Line Id */
             line_id?: string | null;
-            /** Voice Id */
-            voice_id?: string | null;
         };
         /** FirstWordsOut */
         FirstWordsOut: {
@@ -61614,6 +61611,7 @@ export interface operations {
         parameters: {
             query: {
                 voice_id: string;
+                language?: ("te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN") | null;
             };
             header?: never;
             path?: never;

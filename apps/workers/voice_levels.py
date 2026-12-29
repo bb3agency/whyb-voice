@@ -51,7 +51,7 @@ async def _measure(engine: HostsVoices, voice_id: str) -> bool:
     try:
         # The line an operator's own press speaks, so the sample clients hear stays the same one.
         audio = await engine.preview_own_key_voice(
-            voice_id=voice.vendor_id, text=None, language=None
+            voice_id=voice.vendor_id, text=None, language=voice.own_language
         )
     except ProblemError as exc:
         log.warning("voice_not_measured", extra={"voice_id": voice_id, "reason": exc.code})

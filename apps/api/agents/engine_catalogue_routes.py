@@ -334,7 +334,8 @@ def _own_model_rows() -> list[EngineCatalogueModelOut]:
     summary="Play one voice's preview clip",
     description=(
         "The stored preview audio for one voice, served by WHYB Voice (never a link to the "
-        "voice platform). A client may play a voice on offer; an admin impersonating a "
+        "voice platform), in `language` where that sample is held and in the voice's own "
+        "otherwise. A client may play a voice on offer; an admin impersonating a "
         "client may play any voice that has a preview. A voice with no preview, or one the "
         "reader may not see, is a 404. The ops console plays from "
         "`GET /v1/ops/voices/hosted/preview`."
@@ -344,21 +345,33 @@ def _own_model_rows() -> list[EngineCatalogueModelOut]:
 async def engine_voice_preview(
     principal: CatalogueReader,
     voice_id: Annotated[str, Query(min_length=1, max_length=255)],
+    language: Annotated[Language | None, Query()] = None,
 ) -> Response:
     return await stored_preview_response(
-        voice_id, offered_only=not principal.is_admin, tenant_id=principal.tenant_id
+        voice_id,
+        offered_only=not principal.is_admin,
+        tenant_id=principal.tenant_id,
+        language=language,
     )
 
 
 async def stored_preview_response(
-    voice_id: str, *, offered_only: bool, tenant_id: UUID | None = None
+    voice_id: str,
+    *,
+    offered_only: bool,
+    tenant_id: UUID | None = None,
+    language: str | None = None,
 ) -> Response:
     """THE ONE READ of a voice's stored preview, for this route and the ops console's
     (`ops/hosted_voice_routes.hosted_voice_preview`). `offered_only` limits it to a voice on
     `tenant_id`'s picker; a voice outside it, with no preview, or whose object is gone, is 404."""
     async with untenanted_session() as session:
         key, content_type = await preview_object(
-            session, voice_id=voice_id, offered_only=offered_only, tenant_id=tenant_id
+            session,
+            voice_id=voice_id,
+            offered_only=offered_only,
+            tenant_id=tenant_id,
+            language=language,
         )
     from apps.workers.storage import read_voice_preview
 

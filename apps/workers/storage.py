@@ -1092,7 +1092,8 @@ async def read_engine_payload(key: str) -> bytes | None:
 
 # --- voice previews (D-687) ----------------------------------------------------
 
-#: Where a hosted voice's preview clip lives: one object per catalogue voice, served by our
+#: Where a hosted voice's preview clip lives: one object per catalogue voice
+#: and one for each language it is offered in (D-1330), served by our
 #: own authenticated route so a vendor link never reaches a browser. Platform-scoped, like
 #: the catalogue row it belongs to: a voice sample is not a data principal's data.
 VOICE_PREVIEW_PREFIX = "voice-previews"
@@ -1102,6 +1103,11 @@ def voice_preview_key(voice_id: str) -> str:
     """The object key for one catalogue voice's preview. A digest of the id, because a
     voice id is partly a vendor's alphabet and a key segment should not have to trust it."""
     return f"{VOICE_PREVIEW_PREFIX}/{hashlib.sha256(voice_id.encode()).hexdigest()}"
+
+
+def voice_sample_key(voice_id: str, language: str) -> str:
+    """The object key for one catalogue voice speaking one language (D-1330)."""
+    return voice_preview_key(f"{voice_id}\x1f{language}")
 
 
 async def store_voice_preview(*, key: str, data: bytes, content_type: str) -> str:

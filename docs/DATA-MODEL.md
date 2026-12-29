@@ -645,6 +645,10 @@ platform_voice_catalog gains client_number INT NULL, UNIQUE(tts_model, client_nu
 platform_voice_catalog gains speech_level_db NUMERIC(5,2) NULL and speech_level_at TIMESTAMPTZ NULL
   -- (D-1242, migration d3a6e9c1f4b8): how loud the voice speaks, in decibels under full scale, and
   -- when a sample of it was measured. A call lifts each voice from this to one common level.
+platform_voice_samples(voice_id TEXT FK platform_voice_catalog, language TEXT, object_key TEXT,
+  content_type TEXT, made_at TIMESTAMPTZ, PRIMARY KEY (voice_id, language))
+  -- (D-1330, migration e4b9d1f7a362): our own copy of the voice speaking that language, which every
+  -- play button plays. No tenant: a voice sounds the same to every client.
 ```
 
 `extraction_schemas.fields` shape (validated by Pydantic on write). `reason` is the

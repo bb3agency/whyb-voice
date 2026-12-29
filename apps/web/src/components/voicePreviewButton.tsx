@@ -6,7 +6,7 @@ import { Pause, Play } from "lucide-react";
 import { ActionButton } from "@/components/arc/feedback";
 import { quietOthers } from "@/lib/quietOthers";
 import { ApiProblem, type Session } from "@/lib/api/client";
-import { useVoicePreview } from "@/lib/api/voicePreview";
+import { useVoicePreview, type PreviewLanguage } from "@/lib/api/voicePreview";
 
 /** 36px round, 44px on touch (WCAG 2.5.8), so a row's play target stays reachable. */
 /** The round icon-only shape, on top of `ActionButton`'s secondary-sm look. */
@@ -19,37 +19,19 @@ export const COMPACT_BUTTON = "h-9 w-9 shrink-0 rounded-full! px-0! py-0! touch:
 let playing: HTMLAudioElement | null = null;
 
 /**
- * Play / pause one voice's preview clip.
+ * One voice's preview clip, for whatever draws the play control (`VoicePreviewButton`, `VoiceDisc`).
  *
  * The bytes are read on the first press only, through the authenticated transport, and
- * handed to a hidden `<audio>` as an object URL that is revoked when the button unmounts or
- * the clip changes. The control is a real button whose accessible name says which voice it
- * plays and whether pressing it plays or pauses.
+ * handed to a hidden `<audio>` as an object URL that is revoked when the control unmounts or
+ * the clip changes. Render `sound` beside the control.
  */
-export function VoicePreviewButton({
-  session,
-  path,
-  voiceId,
-  label,
-  compact = false,
-  noteBelow = false,
-}: {
-  session: Session;
-  path: string;
-  voiceId: string;
-  /** The voice's name, for the button's accessible name. */
-  label: string;
-  /** A round icon-only button, for a row in a long list. The name stays in the label. */
-  compact?: boolean;
-  /** The row it stands in wraps (`flex-wrap`): what went wrong takes a line of its own under it. */
-  noteBelow?: boolean;
-}) {
+export function useVoiceClip(session: Session, path: string, voiceId: string, language: PreviewLanguage | null = null) {
   const [requested, setRequested] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [src, setSrc] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
-  const clip = useVoicePreview(session, path, voiceId, requested);
+  const clip = useVoicePreview(session, path, voiceId, requested, language);
 
   // One object URL per blob, revoked when the blob changes or the button goes away.
   useEffect(() => {
@@ -122,6 +104,54 @@ export function VoicePreviewButton({
           ? "Ready. Tap again to listen."
           : null;
 
+  return {
+    isPlaying,
+    loading,
+    failure,
+    toggle,
+    sound: (
+      /* eslint-disable-next-line jsx-a11y/media-has-caption -- The clip exists to be HEARD:
+         its content is what the voice sounds like, a sensory experience no caption can carry
+         (WCAG 1.2.1's sensory exception). The voice's name and language are on the row. */
+      <audio
+        ref={audio}
+        src={src ?? undefined}
+        preload="none"
+        className="hidden"
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onEnded={() => setIsPlaying(false)}
+      />
+    ),
+  };
+}
+
+/**
+ * Play / pause one voice's preview clip: a real button whose accessible name says which voice it
+ * plays and whether pressing it plays or pauses.
+ */
+export function VoicePreviewButton({
+  session,
+  path,
+  voiceId,
+  label,
+  compact = false,
+  noteBelow = false,
+  language = null,
+}: {
+  session: Session;
+  path: string;
+  voiceId: string;
+  /** The voice's name, for the button's accessible name. */
+  label: string;
+  /** A round icon-only button, for a row in a long list. The name stays in the label. */
+  compact?: boolean;
+  /** The row it stands in wraps (`flex-wrap`): what went wrong takes a line of its own under it. */
+  noteBelow?: boolean;
+  /** The language to hear it in, where we hold that sample; else the voice's own. */
+  language?: PreviewLanguage | null;
+}) {
+  const { isPlaying, loading, failure, toggle, sound } = useVoiceClip(session, path, voiceId, language);
   return (
     <span className={noteBelow ? "contents" : `inline-flex flex-col gap-1 ${compact ? "items-end" : "items-start"}`}>
       <ActionButton
@@ -143,18 +173,7 @@ export function VoicePreviewButton({
           {failure}
         </span>
       )}
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- The clip exists to be HEARD:
-          its content is what the voice sounds like, a sensory experience no caption can carry
-          (WCAG 1.2.1's sensory exception). The voice's name and language are on the row. */}
-      <audio
-        ref={audio}
-        src={src ?? undefined}
-        preload="none"
-        className="hidden"
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
-      />
+      {sound}
     </span>
   );
 }

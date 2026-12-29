@@ -2,7 +2,7 @@
 
 /**
  * VOICE — how it sounds, as two cards (founder, 26 Dec 2026): the voice callers hear, with the
- * voices to choose from behind Change voice, and under it one sentence each for its speed, loudness
+ * voices to choose from behind Change, and under it one sentence each for its speed, loudness
  * and emotion, the background sound, the languages it speaks and what it was taught.
  *
  * The languages are shown here and changed in Settings, What it is: a main-language change rewrites

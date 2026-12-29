@@ -22,7 +22,7 @@
  * open this screen, so the server's 403 rendered by `ProblemNotice` is the enforcement.
  */
 
-import { useId, useRef, useState } from "react";
+import { useState } from "react";
 import { Volume2 } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -40,8 +40,8 @@ import { RowInfo, SentenceRow } from "@/components/callSentence";
 import { Panel } from "@/components/console/panel";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap } from "@/components/ui";
-import { ClientEngineVoices, VoiceAudition } from "@/components/engineCatalogueList";
-import { VoicePreviewButton } from "@/components/voicePreviewButton";
+import { SilentDisc, VoiceDisc, voiceLight } from "@/components/voiceDisc";
+import { useVoiceClip } from "@/components/voicePreviewButton";
 import type { Agent } from "@/lib/api/agents";
 import {
   callsFollow,
@@ -50,19 +50,22 @@ import {
   useOrganizationCallHandling,
   useSaveCallHandling,
 } from "@/lib/api/callHandling";
-import { clientCatalogueAudience, useEngineCatalogue, useHeldVoiceRead } from "@/lib/api/engineCatalogue";
+import type { Session } from "@/lib/api/client";
+import { clientCatalogueAudience, useEngineCatalogue, useHeldVoiceRead, type EngineCatalogueVoice } from "@/lib/api/engineCatalogue";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useLanes, useSetMyCallCap, type PendingState } from "@/lib/api/publishing";
 import { useClientSession } from "@/lib/api/session";
 import { CLIENT_PREVIEW_PATH } from "@/lib/api/voicePreview";
-import { unspokenNote } from "@/lib/voiceShelf";
+import type { LightName } from "@/lib/light/palettes";
+import { unspokenNote, voiceFacts } from "@/lib/voiceShelf";
 
 import { useRowSurface } from "../rowSurface";
 import { VoiceNow } from "./publishing";
+import { VoicePicker } from "./VoicePicker";
 
 /**
- * THE VOICE: what callers hear, a way to listen to it, and, once asked for, the voices to choose
- * from (`ClientEngineVoices`), whose save closes them. An agent without a voice opens on them.
+ * THE VOICE: what callers hear, to be played, and Change, which opens the voices in a drawer
+ * (`VoicePicker`) whose save closes it.
  */
 export function VoiceChoice({ agent, state, creditHref }: { agent: Agent; state: PendingState; creditHref: string }) {
   const session = useClientSession();
@@ -74,12 +77,10 @@ export function VoiceChoice({ agent, state, creditHref }: { agent: Agent; state:
   const held = useHeldVoiceRead(session, clientCatalogueAudience(session), agentId, voiceId, catalogue.data);
   const saved = held.voice ?? catalogue.data?.voices.find((entry) => entry.voice_id === voiceId) ?? null;
   const toChoose = voiceId === null || held.unnamed;
-  const [asked, setAsked] = useState<boolean | null>(null);
-  const open = asked ?? toChoose;
-  const [made, setMade] = useState(open);
-  if (open && !made) setMade(true);
-  const opener = useRef<HTMLButtonElement>(null);
-  const listId = useId();
+  const [open, setOpen] = useState(false);
+  // The voice the title names: the one on calls, which a choice not published yet is not.
+  const liveId = state.voice?.live?.voice_id ?? null;
+  const heard = (liveId !== null ? catalogue.data?.voices.find((entry) => entry.voice_id === liveId) : null) ?? saved;
   const warning = saved
     ? [saved.standing === "offered" ? null : saved.reason, unspokenNote(saved, agent.language_primary)].filter(Boolean).join(" ") || null
     : held.unnamed
@@ -114,41 +115,65 @@ export function VoiceChoice({ agent, state, creditHref }: { agent: Agent; state:
         published={agent.published}
         creditHref={creditHref}
         warning={warning}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {saved && saved.rung === "studio" && saved.offerable && write.reason === null && !write.unknown ? (
-              <VoiceAudition key={saved.voice_id} control={{ session, agentId }} voice={saved} />
-            ) : saved?.preview_available ? (
-              <VoicePreviewButton key={saved.voice_id} session={session} path={CLIENT_PREVIEW_PATH} voiceId={saved.voice_id} label={saved.label} noteBelow />
-            ) : null}
-            <button
-              ref={opener}
-              type="button"
-              aria-expanded={open}
-              aria-controls={listId}
-              className={open || !mayChoose ? SECONDARY_BUTTON_SM : PRIMARY_BUTTON_SM}
-              onClick={() => setAsked(!open)}
-            >
-              {open ? "Close" : !mayChoose ? "See the voices" : toChoose ? "Choose a voice" : "Change voice"}
-            </button>
-          </div>
+        facts={heard ? voiceFacts(heard) : null}
+        lead={
+          heard ? (
+            <HeardVoice
+              key={heard.voice_id}
+              session={session}
+              voice={heard}
+              light={voiceLight(heard, catalogue.data?.voices ?? [])}
+              language={agent.language_primary}
+            />
+          ) : null
+        }
+        action={
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            className={toChoose && mayChoose ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM}
+            onClick={() => setOpen(true)}
+          >
+            {!mayChoose ? "See voices" : toChoose ? "Choose" : "Change"}
+            {mayChoose ? <> <span className="sr-only">the voice</span></> : null}
+          </button>
         }
       />
-      <div id={listId} hidden={!open} className="mt-4 rounded-card bg-app p-3 sm:p-4 [&_.settings-enter]:bg-app">
-        {made ? (
-          <ClientEngineVoices
-            session={session}
-            agentId={agentId}
-            oneRung
-            onSaved={() => {
-              setAsked(false);
-              // The save bar held the keyboard's place and goes with the list.
-              opener.current?.focus({ preventScroll: true });
-            }}
-          />
-        ) : null}
-      </div>
+      <VoicePicker
+        open={open}
+        onClose={() => setOpen(false)}
+        session={session}
+        agent={agent}
+        held={held.voice}
+        lockReason={write.unknown ? null : write.reason}
+      />
     </Panel>
+  );
+}
+
+/** The voice on the card, played in the agent's own language. */
+function HeardVoice({
+  session,
+  voice,
+  light,
+  language,
+}: {
+  session: Session;
+  voice: EngineCatalogueVoice;
+  light: LightName;
+  language: Agent["language_primary"];
+}) {
+  const clip = useVoiceClip(session, CLIENT_PREVIEW_PATH, voice.voice_id, language);
+  return (
+    <>
+      {voice.preview_available ? <VoiceDisc clip={clip} light={light} label={voice.label} /> : <SilentDisc light={light} />}
+      {clip.sound}
+      {clip.failure ? (
+        <p role="status" className="order-last basis-full text-meta text-warn">
+          {clip.failure}
+        </p>
+      ) : null}
+    </>
   );
 }
 

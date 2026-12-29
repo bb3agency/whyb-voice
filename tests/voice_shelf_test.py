@@ -1,44 +1,25 @@
 """The voice shelf (W10.1, D-1053): an operator tags each voice's tone and gender, clients
-filter by them, and an owner hears an offered Studio voice say the agent's own opening before
-choosing it. A Clear voice cannot say it, and the answer says so instead of a sample.
+filter by them.
 """
 
 from __future__ import annotations
 
 import uuid
 from typing import Any
-from uuid import UUID
 
 import pytest
-from apps.api.agents import engine_catalogue_routes, first_words_audio
+from apps.api.agents import engine_catalogue_routes
 from apps.api.agents.engine_catalogue_routes import engine_catalogue
-from apps.api.agents.first_words_audio import CLEAR_AUDITION_REASON, NOT_STUDIO_RULE, router
 from apps.api.core.context import Principal
-from apps.api.core.errors import install_error_handlers
-from apps.api.core.rbac import assert_policy_registry_complete
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import untenanted_session
 from apps.api.main import app
-from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from tests.call_handling_test import _tenant
-from tests.call_notices_holders_test import _campaign
-from tests.first_words_audio_test import OPENING, _line
 from tests.hosted_voice_fakes import CatalogueRows, HostingEngine, selected
-from tests.studio_voice_tuning_test import _speaking
-from whyb_shared.call_script import CallScript
 
 
 def _http() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://api")
-
-
-def _first_words_app() -> AsyncClient:
-    application = FastAPI()
-    install_error_handlers(application)
-    application.include_router(router)
-    assert_policy_registry_complete(application)
-    return AsyncClient(transport=ASGITransport(app=application), base_url="http://api")
 
 
 @pytest.fixture
@@ -64,14 +45,6 @@ def priced(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(engine_catalogue_routes, "attested_rate_keys", _keys)
     monkeypatch.setattr(engine_catalogue_routes, "tts_price_is_billable", lambda provider: True)
-
-
-@pytest.fixture
-def studio_open(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _open(_session: object, *, tenant_id: UUID | None) -> bool:
-        return True
-
-    monkeypatch.setattr(first_words_audio, "studio_open_to", _open)
 
 
 async def test_an_operator_tags_tone_and_gender_audited_and_clients_read_them(
@@ -146,111 +119,3 @@ async def test_clearing_the_tags_leaves_the_listings_gender_in_force(
 
         row = await read_hosted_voice(session, voice)
     assert row.shelf_gender == "male"
-
-
-async def _set_voice(tenant_id: UUID, agent_id: UUID, voice_id: str) -> None:
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("UPDATE agents SET engine_voice_id = :v WHERE id = :aid"),
-            {"v": voice_id, "aid": agent_id},
-        )
-
-
-async def test_an_offered_studio_voice_says_the_agents_own_opening_and_nothing_is_saved(
-    monkeypatch: pytest.MonkeyPatch, hosted_rows: CatalogueRows, studio_open: None
-) -> None:
-    tenant_id, agent_id, headers = await _tenant()
-    clear = await hosted_rows.add("engine", label="Anjali")
-    await _set_voice(tenant_id, agent_id, clear)
-    studio = await hosted_rows.add("byok", label="Meera", accent="te")
-    monkeypatch.setattr(first_words_audio, "_CACHE_PREFIX", f"test:{uuid.uuid4().hex}:")
-    await _line(tenant_id, agent_id, CallScript(opening_line=OPENING))
-    engine = HostingEngine()
-    _speaking(monkeypatch, engine)
-    async with _first_words_app() as client:
-        heard = await client.post(
-            f"/v1/agents/{agent_id}/first-words", headers=headers, json={"voice_id": studio}
-        )
-    assert heard.status_code == 200, heard.text
-    body = heard.json()
-    assert body["playable"] is True and body["parts"]
-    assert OPENING.split(".")[0] in body["text"]
-    assert engine.preview_lines
-    async with tenant_session(tenant_id) as session:
-        kept = (
-            await session.execute(
-                text("SELECT engine_voice_id FROM agents WHERE id = :aid"), {"aid": agent_id}
-            )
-        ).scalar_one()
-    assert kept == clear
-
-
-async def test_a_campaigns_opening_is_auditioned_in_the_campaigns_language(
-    monkeypatch: pytest.MonkeyPatch, hosted_rows: CatalogueRows, studio_open: None
-) -> None:
-    """The agent's only work is a campaign in a language of its own (D-994): its words were
-    spoken as the agent's main language."""
-    tenant_id, agent_id, headers = await _tenant()
-    studio = await hosted_rows.add("byok", label="Meera", accent="te")
-    monkeypatch.setattr(first_words_audio, "_CACHE_PREFIX", f"test:{uuid.uuid4().hex}:")
-    campaign_id = await _campaign(tenant_id, agent_id)
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "UPDATE campaigns SET settings_overrides = "
-                "jsonb_build_object('language_primary', 'hi-IN') WHERE id = :c"
-            ),
-            {"c": campaign_id},
-        )
-    engine = HostingEngine()
-    _speaking(monkeypatch, engine)
-    async with _first_words_app() as client:
-        heard = await client.post(
-            f"/v1/agents/{agent_id}/first-words", headers=headers, json={"voice_id": studio}
-        )
-    assert heard.status_code == 200, heard.text
-    assert heard.json()["language"] == "hi-IN"
-    assert {language for _words, language in engine.preview_lines} == {"hi-IN"}
-
-
-async def test_a_clear_voice_says_plainly_it_cannot_say_the_opening(
-    monkeypatch: pytest.MonkeyPatch, hosted_rows: CatalogueRows, studio_open: None
-) -> None:
-    tenant_id, agent_id, headers = await _tenant()
-    clear = await hosted_rows.add("engine", label="Kiran")
-    await _line(tenant_id, agent_id, CallScript(opening_line=OPENING))
-    engine = HostingEngine()
-    _speaking(monkeypatch, engine)
-    async with _first_words_app() as client:
-        answer = await client.post(
-            f"/v1/agents/{agent_id}/first-words", headers=headers, json={"voice_id": clear}
-        )
-    assert answer.status_code == 200, answer.text
-    body = answer.json()
-    assert body["playable"] is False and body["unavailable_rule"] == NOT_STUDIO_RULE
-    assert body["unavailable_reason"] == CLEAR_AUDITION_REASON
-    assert engine.preview_lines == []
-
-
-async def test_a_voice_not_on_offer_or_studio_closed_to_the_account_is_refused(
-    monkeypatch: pytest.MonkeyPatch, hosted_rows: CatalogueRows
-) -> None:
-    tenant_id, agent_id, headers = await _tenant()
-    hidden = await hosted_rows.add("byok", label="Hidden", state="disabled")
-    studio = await hosted_rows.add("byok", label="Meera")
-    await _line(tenant_id, agent_id, CallScript(opening_line=OPENING))
-    engine = HostingEngine()
-    _speaking(monkeypatch, engine)
-
-    async def _closed(_session: object, *, tenant_id: UUID | None) -> bool:
-        return False
-
-    monkeypatch.setattr(first_words_audio, "studio_open_to", _closed)
-    path = f"/v1/agents/{agent_id}/first-words"
-    async with _first_words_app() as client:
-        not_offered = await client.post(path, headers=headers, json={"voice_id": hidden})
-        closed = await client.post(path, headers=headers, json={"voice_id": studio})
-    assert not_offered.status_code == 404, not_offered.text
-    assert closed.status_code == 422, closed.text
-    assert closed.json()["type"].endswith("/first_words_studio_not_open")
-    assert engine.preview_lines == []

@@ -1925,6 +1925,23 @@ class PlatformVoiceCatalogEntry(Base):
     gender_tag: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+class PlatformVoiceSample(Base):
+    """Our own copy of one catalogue voice speaking one language (D-1330), which is what every
+    play button plays. Made by `workers/voice_samples`; platform data, as the voice itself is."""
+
+    __tablename__ = "platform_voice_samples"
+
+    voice_id: Mapped[str] = mapped_column(
+        ForeignKey("platform_voice_catalog.voice_id", ondelete="CASCADE"), primary_key=True
+    )
+    language: Mapped[str] = mapped_column(Text, primary_key=True)
+    object_key: Mapped[str] = mapped_column(Text, nullable=False)
+    content_type: Mapped[str] = mapped_column(Text, nullable=False)
+    made_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class PipecatAgent(PKMixin, TimestampMixin, Base):
     """One agent as our own call loop holds it (D-1097): one record per holder, which is an
     agent, an inbound line, a campaign, a test copy or an experiment arm. Written only by
