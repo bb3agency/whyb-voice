@@ -1289,6 +1289,12 @@ async def cancel_one(session: AsyncSession, callback_id: UUID, *, reason: str) -
     return True
 
 
+#: Whether the call-back aliased `s` plays its campaign's message and no agent talks: it is about a
+#: call that played one, and the campaign still does (`campaigns/played_message.again`).
+_PLAYS: Final = (
+    "EXISTS (SELECT 1 FROM calls pk JOIN campaigns pc ON pc.id = pk.campaign_id "
+    "WHERE pk.id = s.source_call_id AND pk.played_s IS NOT NULL AND pc.plays_message)"
+)
 #: What the client's list and detail read of a call-back aliased `s`, with the Follow-up whose
 #: call step booked it (`follow_ups.runner.CALLBACK_PREFIX`, D-940) when one did. The run id is
 #: cast only once the key has a Follow-up's shape, so the join uses the run's primary key and
@@ -1298,7 +1304,8 @@ async def cancel_one(session: AsyncSession, callback_id: UUID, *, reason: str) -
 _CLIENT_COLUMNS: Final = (
     "s.id, s.agent_id, s.phone_e164, s.requested_at, s.status, s.attempts, "
     "s.last_refusal_rule, s.last_refusal_reason, s.last_call_id, s.lead_id, s.note, "
-    f"s.settled_at, {_HELD} AS held, f.id AS follow_up_id, f.name AS follow_up_name, "
+    f"s.settled_at, {_HELD} AS held, {_PLAYS} AS plays_message, "
+    "f.id AS follow_up_id, f.name AS follow_up_name, "
     "(SELECT ln.name FROM leads ln WHERE ln.id = s.lead_id AND ln.deleted_at IS NULL) "
     "AS lead_name, "
     "(SELECT a.name FROM agents a WHERE a.id = s.agent_id) AS agent_name, "

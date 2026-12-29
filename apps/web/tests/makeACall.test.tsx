@@ -412,6 +412,34 @@ describe("arriving from a lead or a call", () => {
   });
 });
 
+describe("calling back somebody a campaign's message was played to (D-1335)", () => {
+  const about = (callback: Record<string, unknown>) =>
+    routes({
+      "/v1/calls/c1": { id: "c1", lead_name: null, caller_e164: "+919876543210", lead_id: null },
+      "/v1/calls/c1/callback": { eligible: true, reason: null, rule: null, follow_up_number: 1, plays_message: true, ...callback },
+      "POST /v1/one-calls": { status: "queued", call_id: "call-3", lead_id: null, follow_up_number: 1 },
+      "/v1/calls/live?ids=call-3": [],
+    });
+
+  it("says before the press that they hear the message and no agent talks", async () => {
+    arriveAt("?call=c1");
+    await renderClientPage(page, about({}));
+    expect(await screen.findByText("They hear this campaign's message again. No agent talks to them.")).toBeTruthy();
+    expect(screen.queryByText(/picks up where the last call stopped/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Call now" }));
+    expect(await screen.findByText("Playing")).toBeTruthy();
+    expect(screen.queryByText("Talking")).toBeNull();
+  });
+
+  it("holds the button, for later too, while there is no message to play", async () => {
+    arriveAt("?call=c1&when=later");
+    const reason = "This campaign has no message to play. Add one to the campaign first.";
+    await renderClientPage(page, about({ eligible: false, rule: "message_missing", reason }));
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Book the call" })).toHaveProperty("disabled", true);
+  });
+});
+
 describe("the recent list and who may use the screen", () => {
   it("lists the calls people made, each linked to its call", async () => {
     await renderClientPage(page, routes({ [RECENT]: [recentCall()] }));

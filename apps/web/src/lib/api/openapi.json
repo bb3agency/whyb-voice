@@ -17239,6 +17239,11 @@
             ],
             "title": "Opens At"
           },
+          "plays_message": {
+            "default": false,
+            "title": "Plays Message",
+            "type": "boolean"
+          },
           "reason": {
             "anyOf": [
               {
@@ -75115,6 +75120,11 @@
           "phone_e164": {
             "title": "Phone E164",
             "type": "string"
+          },
+          "plays_message": {
+            "default": false,
+            "title": "Plays Message",
+            "type": "boolean"
           },
           "requested_at": {
             "format": "date-time",

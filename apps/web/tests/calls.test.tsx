@@ -795,12 +795,28 @@ describe("calling the unanswered again from one campaign's calls", () => {
     }
   });
 
+  it("offers no agent's plan for a campaign that plays a message", async () => {
+    window.history.replaceState(null, "", "/?campaign_id=cmp-1");
+    await renderClientPage(page, {
+      "/v1/me": { ...ME, permissions: ["calls:read", "leads:read", "leads:dispatch", "calls:place"] },
+      "/v1/agents": [agentRow({ id: "agent-out", direction: "outbound" })],
+      "/v1/calls/views": { items: [] }, "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] },
+      "/v1/campaigns/cmp-1": { status: "paused", plays_message: true },
+      "/v1/calls?campaign_id=cmp-1&limit=100": [call()],
+      "/v1/calls?campaign_id=cmp-1&outcome=missed&limit=100": [call({ outcome_tag: "missed" })],
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Missed/ }));
+    expect(await screen.findByText("This campaign plays a message. Open a call and press Call back to play it to them again.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Call again" })).toBeNull();
+  });
+
   it("plans over that campaign's people, not every unanswered person on the account", async () => {
     window.history.replaceState(null, "", "/?campaign_id=cmp-1");
     const { calls } = await renderClientPage(page, {
       "/v1/me": { ...ME, permissions: ["calls:read", "leads:read", "leads:dispatch", "calls:place"] },
       "/v1/agents": [agentRow({ id: "agent-out", direction: "outbound" })],
       "/v1/calls/views": { items: [] }, "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] },
+      "/v1/campaigns/cmp-1": { status: "paused", plays_message: false },
       "/v1/calls?campaign_id=cmp-1&limit=100": [call()],
       "/v1/calls?campaign_id=cmp-1&outcome=missed&limit=100": [call({ outcome_tag: "missed" })],
       "/v1/calls?campaign_id=cmp-1&outcome=missed&follow_up=not_done&limit=100": [call({ outcome_tag: "missed" })],

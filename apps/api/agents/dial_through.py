@@ -165,6 +165,8 @@ class DialThrough:
 
     holder: CampaignDial | LineDial | None = None
     own: bool = False
+    #: With `own`, the number of the campaign that calls through its agent (`campaign_through`).
+    own_number_id: UUID | None = None
     lapsed: LapsedCampaign | None = None
 
     @property
@@ -186,6 +188,8 @@ class DialThrough:
         """The number a campaign holder calls from, for the gate and the dial alike."""
         if self.lapsed is not None:
             return self.lapsed.number_id
+        if self.own:
+            return self.own_number_id
         return self.holder.number_id if isinstance(self.holder, CampaignDial) else None
 
     @property
@@ -235,6 +239,39 @@ async def _line_dial(
     )
 
 
+async def campaign_through(
+    session: AsyncSession, *, agent_id: UUID, campaign_id: UUID
+) -> DialThrough:
+    """The way the campaign's own calls go, from its own number, and no other: its own engine
+    agent, held or to be held for the call, or its agent's where it calls through that. For a call
+    that plays the campaign's message, which a line or another agent has nothing to do with."""
+    # Imported here: it imports `agents.service` at load, as this module does.
+    from apps.api.campaigns.engine_agent import needs_its_own
+
+    campaign = await campaign_holder(session, agent_id=agent_id, campaign_id=campaign_id)
+    if campaign is not None:
+        return DialThrough(holder=campaign)
+    lapsed = await _lapsed(session, agent_id=agent_id, campaign_id=campaign_id)
+    if lapsed is None:
+        return DialThrough()
+    if not await needs_its_own(session, campaign_id):
+        return DialThrough(own=True, own_number_id=lapsed.number_id)
+    return DialThrough(lapsed=lapsed)
+
+
+async def _lapsed(
+    session: AsyncSession, *, agent_id: UUID, campaign_id: UUID
+) -> LapsedCampaign | None:
+    row = (
+        await session.execute(text(_LAPSED_CAMPAIGN_SQL), {"cid": campaign_id, "aid": agent_id})
+    ).first()
+    if row is None:
+        return None
+    return LapsedCampaign(
+        campaign_id=campaign_id, number_id=UUID(str(row[0])) if row[0] is not None else None
+    )
+
+
 async def dial_through(
     session: AsyncSession,
     *,
@@ -267,14 +304,7 @@ async def dial_through(
         campaign = await campaign_holder(session, agent_id=agent_id, campaign_id=campaign_id)
         if campaign is not None:
             return DialThrough(holder=campaign)
-        row = (
-            await session.execute(text(_LAPSED_CAMPAIGN_SQL), {"cid": campaign_id, "aid": agent_id})
-        ).first()
-        if row is not None:
-            lapsed = LapsedCampaign(
-                campaign_id=campaign_id,
-                number_id=UUID(str(row[0])) if row[0] is not None else None,
-            )
+        lapsed = await _lapsed(session, agent_id=agent_id, campaign_id=campaign_id)
     if origin_line is not None:
         line = await _line_dial(session, agent_id=agent_id, line_id=origin_line)
         if line is not None:
@@ -319,6 +349,7 @@ __all__ = [
     "DialThrough",
     "LapsedCampaign",
     "campaign_holder",
+    "campaign_through",
     "dial_through",
     "hold_for_dial",
     "holder_resolves_sql",

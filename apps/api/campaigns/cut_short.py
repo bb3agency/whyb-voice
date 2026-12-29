@@ -93,7 +93,9 @@ _PUT_BACK_SQL: Final = text(
     "attempts = greatest(cc.attempts - 1, 0), last_call_id = cut.id, "
     "last_attempt_at = cut.created_at, updated_at = now() "
     "FROM calls k JOIN calls cut ON cut.id = k.callback_of_call_id "
-    "WHERE k.id = :call AND cc.last_call_id = k.id AND cc.status = 'dialing'"
+    # A call that plays a message again takes a campaign's own try and is handed back as one.
+    "WHERE k.id = :call AND cc.last_call_id = k.id AND cc.status = 'dialing' "
+    "AND k.played_s IS NULL"
 )
 
 #: Not for a stopped or archived campaign, which rings nobody; nor for a person who has asked,

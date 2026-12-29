@@ -15,6 +15,10 @@ const NOT_NEEDED = "callback_not_needed";
 /** The eligibility rule for "a test call": the owner rang themselves, so nothing is said. */
 const TEST_CALL = "callback_test_call";
 
+/** What a call back does for somebody a campaign's message was played to (D-1335). In English for every
+ *  account until its Telugu is given. */
+export const HEARS_IT_AGAIN = "They hear this campaign's message again. No agent talks to them.";
+
 /**
  * THE ONE THING THIS SCREEN OFFERS TO DO, and why it cannot when it cannot.
  *
@@ -117,6 +121,8 @@ export function CallBackAction({
   const picksUp = !write.allowed ? (
     // Beside the button, wherever that stands.
     buttonAbove ? null : <RestrictionNote reason={write.reason} />
+  ) : eligibility.data.plays_message ? (
+    <p className="text-meta text-ink-muted">{HEARS_IT_AGAIN}</p>
   ) : spoke ? (
     <p className="text-meta text-ink-muted">{say("Call back and your agent picks up where this call stopped.")}</p>
   ) : null;

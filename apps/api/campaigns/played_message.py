@@ -80,6 +80,26 @@ _REASONS: Final[Mapping[str, str]] = {
     ),
 }
 
+CAMPAIGN_DELETED: Final = "message_campaign_deleted"
+CAMPAIGN_ARCHIVED: Final = "message_campaign_archived"
+CAMPAIGN_STOPPED: Final = "message_campaign_stopped"
+#: Why the message cannot be played to somebody again, and what to do; a rule not here has its
+#: sentence in `_REASONS`.
+_NOT_AGAIN: Final[Mapping[str, str]] = {
+    CAMPAIGN_DELETED: (
+        "This campaign was deleted, so there is no message to play. To have your agent talk to "
+        "them, use Make a call."
+    ),
+    CAMPAIGN_ARCHIVED: (
+        "This campaign is archived, so its message is not played. Restore the campaign first."
+    ),
+    CAMPAIGN_STOPPED: (
+        "This campaign was stopped, so its message is not played. Start the campaign again first."
+    ),
+    MESSAGE_MISSING: "This campaign has no message to play. Add one to the campaign first.",
+    MESSAGE_MAKING: "This campaign's message is still being made. Try again in a minute.",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class Message:
@@ -422,6 +442,93 @@ async def blockers(
 
 
 @dataclass(frozen=True, slots=True)
+class Again:
+    """What a call placed because of an earlier played call does: play this to them."""
+
+    campaign_id: UUID
+    #: Whose call it is, for the gate and the call's own row; nobody talks on it.
+    agent_id: UUID
+    message: PlayedMessage
+
+
+#: The played call `:call` and its campaign as that stands now. By the message too: a call placed
+#: before the campaign was written on it still names what it played.
+_PLAYED_CALL_SQL: Final = text(
+    "SELECT c.id, c.agent_id, c.plays_message, c.status, c.archived_at IS NOT NULL AS archived, "
+    "c.classification FROM calls k LEFT JOIN campaign_messages m ON m.id = k.played_message_id "
+    "LEFT JOIN campaigns c ON c.id = COALESCE(k.campaign_id, m.campaign_id) "
+    "WHERE k.id = :call AND k.direction = 'outbound' AND k.played_s IS NOT NULL"
+)
+
+
+async def was_played(session: AsyncSession, call_id: UUID) -> bool:
+    return (await session.execute(_PLAYED_CALL_SQL, {"call": call_id})).first() is not None
+
+
+async def plays_again(session: AsyncSession, call_id: UUID) -> bool:
+    """Would a call back about `call_id` play a message, or be refused for want of one, rather
+    than have an agent talk? For what a screen says before anybody presses anything."""
+    row = (await session.execute(_PLAYED_CALL_SQL, {"call": call_id})).first()
+    return row is not None and (row.id is None or bool(row.plays_message))
+
+
+async def again(session: AsyncSession, *, tenant_id: UUID, call_id: UUID) -> Again | None:
+    """What a call placed because of the call `call_id` plays (founder, 29 Dec 2026: "they should
+    hear the message again"): the campaign's message of now, not the one that call played. None
+    when no message was played on it, or the campaign's agent talks since, who talks here too.
+
+    Raises, in words for the person who pressed, when there is no message to play: an agent they
+    did not expect must never ring the person instead."""
+    row = (await session.execute(_PLAYED_CALL_SQL, {"call": call_id})).first()
+    if row is None or (row.id is not None and not row.plays_message):
+        return None
+    closed = (
+        CAMPAIGN_DELETED
+        if row.id is None
+        else CAMPAIGN_ARCHIVED
+        if row.archived
+        else CAMPAIGN_STOPPED
+        if row.status == "cancelled"
+        else None
+    )
+    if closed is not None:
+        raise ProblemError.business_rule(closed, _NOT_AGAIN[closed])
+    campaign_id = UUID(str(row.id))
+    held = await blockers(
+        session, tenant_id=tenant_id, campaign_id=campaign_id, classification=row.classification
+    )
+    if held:
+        rule, reason = held[0]
+        raise ProblemError.business_rule(rule, _NOT_AGAIN.get(rule, reason))
+    _, message = await to_play(session, campaign_id)
+    if message is None:
+        raise ProblemError.business_rule(MESSAGE_MISSING, _NOT_AGAIN[MESSAGE_MISSING])
+    return Again(campaign_id=campaign_id, agent_id=UUID(str(row.agent_id)), message=message)
+
+
+#: A person still waiting for one of the campaign's own tries has it now: rung by hand and again by
+#: the campaign, they would hear the message once more than its tries allow.
+_TAKE_THEIR_TRY_SQL: Final = text(
+    "UPDATE campaign_contacts cc SET status = 'dialing', attempts = cc.attempts + 1, "
+    "last_call_id = k.id, last_attempt_at = k.created_at, next_attempt_at = NULL, "
+    "waiting_rule = NULL, waiting_reason = NULL, updated_at = now() FROM calls k "
+    "WHERE k.id = :call AND cc.campaign_id = :cid AND cc.phone_e164 = k.to_e164 "
+    "AND cc.status = 'pending' AND cc.included AND cc.attempts > 0"
+)
+
+
+async def file_again(session: AsyncSession, *, campaign_id: UUID, call_id: UUID) -> None:
+    """The call `call_id`, being placed, is the campaign's: its results, its spending and, for
+    somebody it was still to try, that try, settled as any other
+    (`campaign_dispatch.resolve_campaign_contact`)."""
+    await session.execute(
+        text("UPDATE calls SET campaign_id = :cid WHERE id = :call"),
+        {"cid": campaign_id, "call": call_id},
+    )
+    await session.execute(_TAKE_THEIR_TRY_SQL, {"cid": campaign_id, "call": call_id})
+
+
+@dataclass(frozen=True, slots=True)
 class PlayedResults:
     answered: int
     heard_all: int
@@ -527,19 +634,26 @@ async def asked(session: AsyncSession, message_id: UUID) -> Mapping[str, Any] | 
 
 
 __all__ = [
+    "CAMPAIGN_ARCHIVED",
+    "CAMPAIGN_DELETED",
+    "CAMPAIGN_STOPPED",
     "MAKE_JOB",
+    "MESSAGE_CANNOT_PLAY",
     "MESSAGE_MAKING",
     "MESSAGE_MISSING",
     "MESSAGE_NEEDS_CREDIT",
     "PROBLEMS",
+    "Again",
     "Message",
     "PlayedResults",
     "Problem",
     "View",
+    "again",
     "asked",
     "blockers",
     "can_play",
     "copy_to",
+    "file_again",
     "heard_all",
     "heard_all_sql",
     "make_recording",
@@ -549,9 +663,11 @@ __all__ = [
     "most_a_call_costs",
     "most_upload_bytes",
     "notice_for",
+    "plays_again",
     "read_view",
     "refuse_unplayable",
     "results",
     "set_plays",
     "to_play",
+    "was_played",
 ]

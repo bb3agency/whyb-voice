@@ -61,6 +61,17 @@ export type CallAgainScope = {
   callbackOpen?: boolean;
 };
 
+/** In place of `CallAgain` for a campaign that plays a message: a plan made there would have an agent
+ *  talk to them. Each call's own Call back plays it. */
+export function CallAgainOneByOne() {
+  return (
+    <div>
+      <p className="text-body font-semibold text-ink">{say("Call again the ones who did not answer")}</p>
+      <p className="text-meta text-ink-muted">This campaign plays a message. Open a call and press Call back to play it to them again.</p>
+    </div>
+  );
+}
+
 export function CallAgain({
   session,
   scope,

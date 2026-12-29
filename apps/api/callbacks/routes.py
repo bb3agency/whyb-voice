@@ -122,6 +122,8 @@ class ScheduledCallbackOut(BaseModel):
     #: Waiting, and on hold because its campaign is paused (D-914): it is called once the
     #: campaign resumes, at the next moment the calling hours allow.
     held: bool
+    #: It plays its campaign's message, so no agent talks on it.
+    plays_message: bool = False
     #: The Follow-up whose call step booked this (D-940); null for one a caller asked for
     #: or a person booked.
     follow_up: CallbackFollowUpOut | None
@@ -160,6 +162,7 @@ def _view(row: dict[str, object]) -> ScheduledCallbackOut:
         settled_at=row["settled_at"],  # type: ignore[arg-type]
         note=str(row["note"]) if row["note"] else None,
         held=held,
+        plays_message=bool(row.get("plays_message")),
         follow_up=(
             CallbackFollowUpOut(id=UUID(str(row["follow_up_id"])), name=str(row["follow_up_name"]))
             if row.get("follow_up_id")

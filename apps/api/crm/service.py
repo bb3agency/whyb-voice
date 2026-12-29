@@ -3866,7 +3866,8 @@ CALLBACK_STATUSES: tuple[CallStatus, ...] = ("no_answer", "busy", "voicemail", "
 class CallbackPlan:
     """Everything the dispatch needs, plus the reason it is allowed."""
 
-    lead_id: UUID
+    #: None for somebody a campaign's message was played to: nobody spoke, so no lead was made.
+    lead_id: UUID | None
     agent_id: UUID
     phone_e164: str
     lead_name: str | None
@@ -3903,7 +3904,9 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
                 "  (c.trial_call OR c.paid_test_call), "
                 "  c.created_at, c.callback_of_call_id, l.phone_e164, l.name, a.direction, "
                 f"  {cut_short_sql('c')}, c.direction, c.next_step, c.next_step_by, "
-                f"  {said_no_sql('c')} "
+                f"  {said_no_sql('c')}, c.played_s IS NOT NULL, c.to_e164, "
+                "  (SELECT cc.name FROM campaign_contacts cc WHERE cc.campaign_id = c.campaign_id "
+                "   AND cc.phone_e164 = c.to_e164) "
                 "FROM calls c "
                 "LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
                 "JOIN agents a ON a.id = c.agent_id "
@@ -3931,7 +3934,13 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         next_step,
         next_step_by,
         refused,
+        played,
+        rung,
+        listed_name,
     ) = row
+    if played and phone is None:
+        # The person is on the campaign's list; None once they were erased.
+        phone, lead_name = rung, (listed_name or "").strip() or None
 
     # The owner ringing their own agent: there is nobody to follow up, and the dial gate's
     # reason for a real call back ("not working anywhere that can place this call") read as
@@ -3943,12 +3952,13 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
     # THE BOOKED CALL BACK IS READ FIRST (F-4): a call that ended with one is followed up
     # by it, and the panel says so — when it is due, or why it could not be placed.
     owed = await _refuse_when_call_back_booked(session, call_id)
-    if lead_id is None or phone is None:
+    if (lead_id is None and not played) or phone is None:
         raise ProblemError.business_rule(
             "callback_no_lead",
             "Nobody was saved from this call, so there is no one to call back.",
         )
-    if status not in CALLBACK_STATUSES:
+    # A played call that failed was picked up by somebody who heard nothing.
+    if status not in CALLBACK_STATUSES and not (played and status == "failed"):
         raise ProblemError.business_rule(
             "callback_call_unfinished",
             "This call has not finished yet.",
@@ -3970,8 +3980,12 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
             "callback_not_needed",
             _NOT_NEEDED_REASON.get(current, "This call needs no call-back."),
         )
-    if direction == "inbound" and not await _calls_through_a_line(
-        session, agent_id=UUID(str(agent_id)), lead_id=UUID(str(lead_id)), call_id=call_id
+    if (
+        direction == "inbound"
+        and lead_id is not None
+        and not await _calls_through_a_line(
+            session, agent_id=UUID(str(agent_id)), lead_id=UUID(str(lead_id)), call_id=call_id
+        )
     ):
         # An agent that only answers calls places one only through a live line in its voice
         # (D-1019), as the dial gate reads it.
@@ -4026,12 +4040,19 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
         # Said by the note itself.
         cut=False,
     )
-    why = why_after(
-        direction=str(call_direction), status=str(status), outcome=outcome, cut=bool(cut)
+    # Nobody spoke on a played call, so there is no talk for the agent to follow up.
+    why = (
+        None
+        if played
+        else why_after(
+            direction=str(call_direction), status=str(status), outcome=outcome, cut=bool(cut)
+        )
     )
     note = (
         "Our fault cut the last call with them short."
         if cut
+        else "The last call to them played a recorded message and nobody talked."
+        if played
         else "They rang us and we did not take their call. This is our call back."
         if why == "missed"
         else "This is a follow-up to an earlier call."
@@ -4041,7 +4062,7 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
     if told:
         note = f"{note} {told}"
     return CallbackPlan(
-        lead_id=UUID(str(lead_id)),
+        lead_id=UUID(str(lead_id)) if lead_id is not None else None,
         agent_id=UUID(str(agent_id)),
         phone_e164=str(phone),
         lead_name=lead_name,

@@ -918,7 +918,20 @@ describe("a call that played a message (D-1335)", () => {
     expect(screen.queryByRole("region", { name: "Conversation" })).toBeNull();
     expect(document.getElementById("call-verdict")).toBeNull();
     expect(screen.queryByText("What they told you")).toBeNull();
-    expect(callBackControls()).toEqual([]);
+  });
+
+  it("calls them back to hear the message again, and never says that an agent talks", async () => {
+    const owner = me();
+    await renderClientPage(
+      page,
+      routes(played(), {
+        "/v1/me": me({ permissions: [...owner.permissions, "calls:place"] }),
+        "/v1/calls/c1/callback": { eligible: true, reason: null, rule: null, follow_up_number: 1, opens_at: null, plays_message: true },
+      }),
+    );
+    expect(await screen.findByText("They hear this campaign's message again. No agent talks to them.")).toBeTruthy();
+    expect(callBackControls()).not.toEqual([]);
+    expect(screen.queryByText(/picks up where/)).toBeNull();
   });
 
   it("says so when the message is no longer kept", async () => {

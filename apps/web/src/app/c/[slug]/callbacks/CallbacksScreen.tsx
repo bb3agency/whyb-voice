@@ -320,6 +320,7 @@ export function CallbacksScreen() {
   const [phoneOrder, setPhoneOrder] = useState<(typeof PHONE_ORDERS)[number]["id"]>("");
   const [choosing, setChoosing] = useState(false);
   const agentOf = (row: ScheduledCallback) => {
+    if (row.plays_message) return <span>Plays a message</span>;
     const agent = agents?.find((each) => each.id === row.agent_id);
     return agent ? (
       <span title={agent.name}>
@@ -436,7 +437,7 @@ export function CallbacksScreen() {
       ...(row.name?.trim()
         ? [{ label: "Number", value: <MonoValue className="tabular-nums">{formatPhone(row.phone_e164)}</MonoValue> }]
         : []),
-      ...(agent ? [{ label: "Agent", value: agent }] : []),
+      ...(agent ? [{ label: row.plays_message ? "On the call" : "Agent", value: agent }] : []),
       ...(row.explanation && !dueSoon(row, now)?.overdue ? [{ label: "What happens", value: row.explanation }] : []),
       ...(row.note ? [{ label: "Note", value: row.note }] : []),
       ...(row.follow_up

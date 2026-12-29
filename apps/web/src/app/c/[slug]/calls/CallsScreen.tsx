@@ -48,7 +48,7 @@ import { LoadMore } from "@/components/interior/load-more";
 import { FIELD, PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, istDateStamp } from "@/components/ui";
 import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
-import { useCampaigns } from "@/lib/api/campaigns";
+import { useCampaignProgress, useCampaigns } from "@/lib/api/campaigns";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import type { CallSummary } from "@/lib/api/client";
 import {
@@ -93,7 +93,7 @@ import { describeViewDays, endsToday, fromViewDays, toViewDays } from "@/lib/vie
 
 import { CampaignTop } from "../campaigns/CampaignTop";
 
-import { CallAgain, type CallAgainScope } from "./CallAgain";
+import { CallAgain, CallAgainOneByOne, type CallAgainScope } from "./CallAgain";
 import { RetentionLine } from "./RetentionLine";
 import { callColumns, liveOf } from "./callColumns";
 import { CallsPhoneList } from "./CallsPhoneList";
@@ -258,6 +258,7 @@ const targetOf = (call: CallSummary): FollowUpTarget => ({
   phone: call.caller_e164,
   leadId: call.lead_id ?? null,
   callId: call.id,
+  played: call.played != null,
   followUpState: call.follow_up_state as FollowUpTarget["followUpState"],
   agentId: call.agent_id,
 });
@@ -639,6 +640,7 @@ export function CallsScreen({ slug }: { slug: string }) {
      as well, the list is shorter than the people it would ring. */
   const showsMissed =
     outcome === "missed" ? status === undefined || status === "missed" : outcome === undefined && status === "missed";
+  const ofCampaign = useCampaignProgress(session, showsMissed && campaignId ? campaignId : null);
   const againScope: CallAgainScope = {
     direction,
     fromDay: dates?.start,
@@ -787,12 +789,18 @@ export function CallsScreen({ slug }: { slug: string }) {
       {showsMissed && dispatch.allowed && (calls.data ? rows.length > 0 : !calls.error) ? (
         // A plan waiting for an answer brings a frame of its own.
         <Panel className="has-[[data-pip=decide]]:border-0 has-[[data-pip=decide]]:p-0">
-          <CallAgain
-            session={session}
-            dialers={dialers}
-            dialersUnread={agents.error != null && !agents.data}
-            scope={againScope}
-          />
+          {ofCampaign.isLoading ? (
+            <Skeleton rows={1} label="Loading the campaign" />
+          ) : campaignId && ofCampaign.data?.plays_message ? (
+            <CallAgainOneByOne />
+          ) : (
+            <CallAgain
+              session={session}
+              dialers={dialers}
+              dialersUnread={agents.error != null && !agents.data}
+              scope={againScope}
+            />
+          )}
         </Panel>
       ) : null}
       <ListCard>

@@ -22,6 +22,31 @@ A played call has no transcript, no summary, no outcome, no lead, no follow-up a
   so.
 - Price, seconds in a step, longest message and most characters are console settings.
 
+## Calling them again
+
+Founder, 29 Dec 2026: "they should hear the message again thats it". A call we place to somebody
+because of a call that played a message plays the campaign's message too. `played_message.again`
+decides, by the campaign as it is then:
+
+- It still plays a message: its message of now, not the one that call played.
+- Its agent talks since: the agent talks, as on any other call back.
+- There is none to play (none made, still being made, an offer in it, a notice missing; the campaign
+  archived, stopped or deleted): refused, with what to do. Never an agent in its place.
+
+It is the same dial as the campaign's (`dispatch_call(plays=...)`), through the campaign's own number
+and the same gate, price and settling. Somebody the campaign was still to try has that try used, so
+they are not rung beside it; refused before it rang, the try is given back. At most two calls back
+follow one call. Two presses, or a job that runs twice, ring them once, as on every call back.
+
+The doors: Call back on the call's page and in the call lists, now or at a time (`crm/lead_dial`,
+`crm/one_call`; a booked one is a `scheduled_callbacks` row on that call, `workers/callbacks`), Pip's
+`call_back`, and the public API's `follow_up_of`. `GET /v1/calls/{id}/callback` and a listed
+call-back say `plays_message`, so that no screen names an agent who will not talk.
+
+Not these: somebody who rings us, and a call started from elsewhere (Make a call by number or from a
+person's page, another campaign, a Follow-up). "Call again the ones who did not answer" has an agent
+talk, so it is not offered on the calls of a campaign that plays a message.
+
 ## The path of one call
 
 1. `workers/campaign_dispatch` claims a person and passes every gate, unchanged. It reads the

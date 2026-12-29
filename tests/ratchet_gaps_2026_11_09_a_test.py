@@ -98,6 +98,15 @@ async def test_call_back_outside_calling_hours_says_when_it_can_ring(
     monkeypatch.setattr(lead_dial, "dial_through", through_own)
     monkeypatch.setattr(lead_dial, "check_dispatch", after_hours)
 
+    async def an_agent_talks(*_args: object, **_kwargs: object) -> bool:
+        return False
+
+    async def no_message(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(lead_dial.played_message, "plays_again", an_agent_talks)
+    monkeypatch.setattr(lead_dial.played_message, "again", no_message)
+
     out = await lead_dial.call_back_check(
         object(),  # type: ignore[arg-type]
         tenant_id=uuid.uuid4(),

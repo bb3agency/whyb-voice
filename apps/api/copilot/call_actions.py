@@ -51,6 +51,7 @@ from apps.api.copilot.id_kinds import unread_id
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.core.owner_text import counted
+from apps.api.core.settings import get_settings
 from apps.api.crm import lead_dial, lead_message, swipe, translation
 from apps.api.crm import lens as crm_lens
 from apps.api.crm import service as crm_service
@@ -88,11 +89,15 @@ async def _plan_call_back(session: AsyncSession, actor: ToolActor, args: Mapping
             f"{check.reason}. Tell the person exactly this",
             plain=check.reason,
         )
+    settings = get_settings()
     person = (
         await session.execute(
             text(
-                "SELECT l.name, l.phone_e164 FROM calls c JOIN leads l ON l.id = c.lead_id "
-                "AND l.deleted_at IS NULL WHERE c.id = :id"
+                "SELECT COALESCE(l.name, cc.name), COALESCE(l.phone_e164, c.to_e164) FROM calls c "
+                "LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
+                "LEFT JOIN campaign_contacts cc ON c.lead_id IS NULL "
+                "  AND cc.campaign_id = c.campaign_id AND cc.phone_e164 = c.to_e164 "
+                "WHERE c.id = :id"
             ),
             {"id": parsed.call_id},
         )
@@ -101,13 +106,20 @@ async def _plan_call_back(session: AsyncSession, actor: ToolActor, args: Mapping
         object_id=str(parsed.call_id),
         title="Call back about this call",
         summary=(
-            "The agent on this call rings the same person now, with a short summary of this "
+            "They hear this campaign's message again. No agent talks to them."
+            if check.plays_message
+            else "The agent on this call rings the same person now, with a short summary of this "
             "call so it carries on where it left off."
         ),
         current=None,
         proposed=f"Call-back #{check.follow_up_number}"
         + ("" if person is None else f" to {on_card(person[0], str(person[1]))}"),
-        cost=_BILLED,
+        cost=(
+            f"₹{settings.played_message_step_inr:f} for each started "
+            f"{settings.played_message_step_seconds} seconds, up to the message's length."
+            if check.plays_message
+            else _BILLED
+        ),
         reversal="A call cannot be taken back once it has started ringing.",
         args={"call_id": str(parsed.call_id)},
     )

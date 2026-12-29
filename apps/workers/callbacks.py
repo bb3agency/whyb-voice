@@ -12,6 +12,7 @@ post-call pipeline. Both write through `apps/api/callbacks/service.book`.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Final
 from uuid import UUID
@@ -19,10 +20,11 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import ist_wall_clock
 
-from apps.api.agents.dial_through import dial_through, hold_for_dial
+from apps.api.agents.dial_through import campaign_through, dial_through, hold_for_dial
 from apps.api.agents.service import DialUnconfirmedError, dispatch_call
 from apps.api.appointments import calls as appointment_calls
 from apps.api.callbacks import service as callbacks
+from apps.api.campaigns import played_message
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
 from apps.api.compliance.optout import DETECTED_POST_CALL, record_call_optout
@@ -125,6 +127,12 @@ CANCELLED_BY_CALLER_REASON = "The caller asked us not to ring them back."
 #: Ended at the promised time with the gate's own sentence, which names the fix, rather than
 #: retried for two hours and shown as run out of time.
 _SETUP_REFUSALS = frozenset({NO_ASSIGNMENT_RULE, REGULATED_NUMBER_RULE})
+
+
+#: What holds a message back for a while and not for good, so the call-back waits for it.
+_MESSAGE_WAITS: Final = frozenset(
+    {played_message.MESSAGE_MAKING, played_message.MESSAGE_CANNOT_PLAY}
+)
 
 
 async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
@@ -243,12 +251,42 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 lead_id=callback.lead_id,
                 phone_e164=callback.phone_e164,
             )
-            via = await dial_through(
-                session,
-                agent_id=callback.agent_id,
-                lead_id=callback.lead_id,
-                origin_call_id=callback.source_call_id,
-                campaign_id=origin.campaign_id,
+            # About a call that played a message: the same person hears the campaign's message
+            # again, or, with none to play, is not rung. Never an agent in its place.
+            again = None
+            if callback.source_call_id is not None:
+                try:
+                    again = await played_message.again(
+                        session, tenant_id=tenant_id, call_id=callback.source_call_id
+                    )
+                except ProblemError as unplayable:
+                    if unplayable.code in _MESSAGE_WAITS:
+                        await callbacks.defer(
+                            session, callback.id, rule=unplayable.code, reason=unplayable.detail
+                        )
+                    else:
+                        await callbacks.settle(
+                            session,
+                            callback.id,
+                            status="refused",
+                            rule=unplayable.code,
+                            reason=unplayable.detail,
+                        )
+                    blocked += 1
+                    continue
+            agent_id = callback.agent_id if again is None else again.agent_id
+            via = (
+                await dial_through(
+                    session,
+                    agent_id=callback.agent_id,
+                    lead_id=callback.lead_id,
+                    origin_call_id=callback.source_call_id,
+                    campaign_id=origin.campaign_id,
+                )
+                if again is None
+                else await campaign_through(
+                    session, agent_id=again.agent_id, campaign_id=again.campaign_id
+                )
             )
             if (await get_platform_status(force_refresh=True)).outbound_halted:
                 decision = DispatchDecision(
@@ -258,7 +296,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 decision = await check_dispatch(
                     session,
                     tenant_id=tenant_id,
-                    agent_id=callback.agent_id,
+                    agent_id=agent_id,
                     phone_e164=callback.phone_e164,
                     # Read fresh three lines up, once per call-back.
                     halt_read_by_caller=True,
@@ -355,6 +393,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             link = callbacks.link_callback_to_call(
                 callback.id, phone_e164=callback.phone_e164, campaign_id=origin.campaign_id
             )
+            filed = None if again is None else _PlaysAgain(link, again.campaign_id)
             try:
                 # THE ONE OUTBOUND ENTRY POINT. Not a parallel dial path: everything a dial
                 # is supposed to inherit — the A/B arm, the resolved DLT header, the intent
@@ -365,7 +404,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 await dispatch_call(
                     session,
                     tenant_id=tenant_id,
-                    agent_id=callback.agent_id,
+                    agent_id=agent_id,
                     lead_id=callback.lead_id,
                     phone_e164=callback.phone_e164,
                     lead_name=origin.name,
@@ -376,12 +415,13 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                             step_call.run_id, step_call.attempt, then=link
                         )
                         if step_call is not None
-                        else link
+                        else filed or link
                     ),
                     contact_details=origin.details,
                     campaign=via.campaign,
                     number_id=via.number_id,
                     line=via.line,
+                    plays=None if again is None else again.message,
                 )
             except callbacks.CallbackNoLongerClaimedError:
                 # Settled by another writer since the claim (an erasure, in practice).
@@ -418,6 +458,13 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 # what stops that being for ever. A failure that may have rung somebody is
                 # `DialUnconfirmedError`, handled above, and is never retried.
                 code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
+                if filed is not None and filed.call_id is not None:
+                    # Imported here: the dialler runs this pass.
+                    from apps.workers.campaign_dispatch import settle_recalled_contact
+
+                    await settle_recalled_contact(
+                        session, call_id=filed.call_id, rule=callbacks.DIAL_REFUSED_RULE
+                    )
                 if code in _WAIT_REFUSALS:
                     await callbacks.defer(
                         session,
@@ -440,6 +487,23 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             dialled += 1
     await _give_back_after_calls(tenant_id)
     return {"dialled": dialled, "blocked": blocked, "settled": settled}
+
+
+class _PlaysAgain:
+    """`link_callback_to_call` for a call-back that plays a message: also the campaign's own try
+    (`campaigns/played_message.file_again`), and the call's id for giving that try back."""
+
+    def __init__(
+        self, link: Callable[[AsyncSession, UUID], Awaitable[None]], campaign_id: UUID
+    ) -> None:
+        self.call_id: UUID | None = None
+        self._link = link
+        self._campaign_id = campaign_id
+
+    async def __call__(self, session: AsyncSession, call_id: UUID) -> None:
+        await self._link(session, call_id)
+        await played_message.file_again(session, campaign_id=self._campaign_id, call_id=call_id)
+        self.call_id = call_id
 
 
 async def _refused_after_all(

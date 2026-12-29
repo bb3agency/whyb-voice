@@ -156,6 +156,15 @@ describe("the actions that reach a person", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("calls back about the call itself when it played a message, with nobody saved and no agent", async () => {
+    const played = call({ lead_id: null, played: { seconds: 24, heard_all: false, audio_url: null, bars: [] } });
+    await renderClientPage(page, routes({ "/v1/calls?limit=100": [played] }));
+    await openMenuItem(/^Call back$/);
+    expect(navigation.push).toHaveBeenCalledWith("/c/acme/make-a-call?call=c1");
+    await openMenuItem(/Call back later/);
+    expect(navigation.push).toHaveBeenCalledWith("/c/acme/make-a-call?call=c1&when=later");
+  });
+
   it("gives the server's reason when no WhatsApp message may be sent, and offers no Send", async () => {
     await renderClientPage(
       page,

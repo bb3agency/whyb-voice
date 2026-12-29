@@ -538,11 +538,12 @@ export function CallDetailScreen({
             phone: detail.caller_e164,
             leadId: detail.lead_id ?? null,
             callId: detail.id,
+            played: detail.played != null,
             followUpState: (detail.follow_up_state ?? null) as "resolved" | "needs_you" | null,
             agentId: detail.agent_id,
           })
           // Nobody is called back while they are still on the line.
-          .filter((action) => action.id !== "call" && !((live || detail.played) && action.id === "later")),
+          .filter((action) => action.id !== "call" && !(live && action.id === "later")),
         ...(look && !viewing
           ? [{ id: "link", label: SHARE_LABEL(), icon: <Link2 aria-hidden className="h-4 w-4" />, onSelect: () => void copyLink() }]
           : []),
@@ -620,11 +621,23 @@ export function CallDetailScreen({
             words={embedded ? callOutcome(detail).words : null}
             onExpired={async () => (await call.refetch()).data?.played?.audio_url ?? null}
           >
-            {leadHref ? (
-              <Link href={leadHref} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
-                {leadLabel}
-              </Link>
-            ) : null}
+            {live ? (
+              leadHref ? (
+                <Link href={leadHref} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+                  {leadLabel}
+                </Link>
+              ) : null
+            ) : (
+              <CallBackAction
+                eligibility={eligibility}
+                callHref={callHref}
+                write={write}
+                leadHref={leadHref}
+                leadLabel={leadLabel}
+                spoke={false}
+              />
+            )}
+            {detail.callback && write.allowed ? <CallbackControls session={session} callback={detail.callback} /> : null}
           </PlayedMessagePanel>
           {notes}
         </>
