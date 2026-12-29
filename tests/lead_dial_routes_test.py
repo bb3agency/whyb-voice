@@ -565,6 +565,24 @@ async def test_a_press_after_the_call_back_ended_says_so_and_rings_nobody() -> N
     await _settle_calls(tenant_id)
 
 
+async def test_a_press_after_the_call_back_failed_places_a_new_one() -> None:
+    tenant_id, agent_id, _slug, headers = await _dialable_tenant()
+    lead_id, phone = await _lead(tenant_id, agent_id)
+    parent = await _finished_call(tenant_id, agent_id, lead_id, phone)
+
+    async with _client() as http:
+        first = (await http.post(f"/v1/calls/{parent}/callback", headers=headers)).json()
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE calls SET status = 'failed', ended_at = now() WHERE id = :c"),
+                {"c": first["call_id"]},
+            )
+        again = (await http.post(f"/v1/calls/{parent}/callback", headers=headers)).json()
+
+    assert again["status"] == "queued" and again["call_id"] != first["call_id"], again
+    await _settle_calls(tenant_id)
+
+
 async def test_two_people_pressing_callback_on_one_call_place_one_call() -> None:
     tenant_id, agent_id, slug, headers = await _dialable_tenant()
     lead_id, phone = await _lead(tenant_id, agent_id)
