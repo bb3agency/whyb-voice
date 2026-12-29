@@ -21,6 +21,7 @@ import { expect } from "vitest";
 
 import { formatDateLong, todayIST } from "@/components/arc/ist-dates";
 
+import { messageView } from "./fixtures/campaignMessage";
 import { EMPTY_DIAGNOSIS, GIVE_TIME_ON } from "./fixtures/diagnosis";
 import { jobTeamAlert } from "./fixtures/sharedReads";
 import type { Routes } from "./harness";
@@ -277,6 +278,8 @@ export function detailRoutes(id: string = FIXTURE_CAMPAIGN_ID): Routes {
     [`/v1/campaigns/${id}/insights`]: insightsFixture(),
     // The Improve tab's Questions to answer, and its count on the tab: none yet.
     [`/v1/campaigns/${id}/questions`]: [],
+    // What the call does: the agent talks (D-1335).
+    [`/v1/campaigns/${id}/message`]: messageView(),
     // The Improve tab's Diagnose readings: no calls yet.
     [`/v1/campaigns/${id}/diagnosis`]: EMPTY_DIAGNOSIS,
     [`/v1/campaigns/${id}/give-callers-time`]: GIVE_TIME_ON,

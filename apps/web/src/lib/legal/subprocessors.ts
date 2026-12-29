@@ -482,8 +482,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "under your own terms with each company — they are your processors, not ours: Google " +
       "Sheets (writes each new lead, or a caller's answers, into a sheet you own, " +
       "looks a caller up in it, and reads the list of people you choose from it), Google " +
-      "Calendar (reads free time on a calendar you own " +
-      "and adds a booking to it as a calendar event), Zoho CRM and HubSpot (look a caller up by their " +
+      "Calendar (reads free time, bookings and events that have a phone number on a calendar you own, " +
+      "adds bookings to it, and changes or removes the ones booked here), Zoho CRM and HubSpot (look a caller up by their " +
       "number and create or update their record), Razorpay (creates a payment link on " +
       "your own Razorpay account, paid to you, which your agent sends on your WhatsApp), " +
       "and Meta Lead Ads (retrieves the answers a person submitted on your Facebook or " +

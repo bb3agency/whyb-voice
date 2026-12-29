@@ -68,7 +68,7 @@ import { MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION } from "./campaign
 import { CopyScript } from "./CopyScript";
 import { NoSourcesHint, PipNote, TonePick, type Tone } from "./PipScriptAsk";
 import { PipAskRefused, PipFailed, PipWriting, retryable } from "./PipScriptStatus";
-import { FoldSection } from "./FoldSection";
+import { FoldSection, useFoldHidden } from "./FoldSection";
 import { useTaskBox } from "./taskBox";
 import { SourcePicker, useChosenNames } from "./SourcePicker";
 import { CampaignFlow, FLOW_PART } from "./CampaignFlow";
@@ -122,6 +122,8 @@ export function CampaignWorkspace({
 }) {
   const { session } = useClientRealm();
   const space = useCampaignWorkspace(session, campaignId);
+  const hidden = useFoldHidden();
+  if (hidden && !space.data) return null;
   if (space.isLoading) return <Skeleton rows={4} label="Loading the campaign's work" />;
   if (!space.data) {
     return (

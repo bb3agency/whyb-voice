@@ -35,6 +35,7 @@ export function DraftPeople({
   total,
   stopped = false,
   live = false,
+  plays = false,
 }: {
   slug: string;
   campaignId: string;
@@ -48,6 +49,8 @@ export function DraftPeople({
   stopped?: boolean;
   /** Running or paused: each person's row follows the calls as they happen. */
   live?: boolean;
+  /** Its calls play a message (D-1335), which says the same to everybody. */
+  plays?: boolean;
 }) {
   const { session } = useClientRealm();
   const add = useWriteAccess(session, "leads:dispatch", "add people");
@@ -85,7 +88,7 @@ export function DraftPeople({
               <RestrictionNote reason={add.reason} />
             ) : (
               <div className="space-y-3">
-                <ScriptDetails campaignId={campaignId} />
+                {plays ? null : <ScriptDetails campaignId={campaignId} />}
                 <AddLists campaignId={campaignId} canWrite={canWrite} refusal={refusal} />
               </div>
             )}
@@ -109,6 +112,7 @@ export function DraftPeople({
                     refusal={refusal}
                     listId={listId}
                     onList={setListId}
+                    plays={plays}
                   />
                 )}
               </div>

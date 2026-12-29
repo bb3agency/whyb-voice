@@ -123,7 +123,7 @@ export const OUTCOME_DOT: Record<OutcomeKind, string> = {
 
 type OutcomeCall = Pick<
   CallSummary,
-  "status" | "outcome_tag" | "summary_state" | "business_outcome" | "business_outcome_label" | "business_outcome_lead_status"
+  "played" | "status" | "outcome_tag" | "summary_state" | "business_outcome" | "business_outcome_label" | "business_outcome_lead_status"
 >;
 
 /** The kind-of-ending dot alone, for a line that already says the outcome in words. */

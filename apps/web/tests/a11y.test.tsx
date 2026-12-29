@@ -137,6 +137,7 @@ import CampaignsPage from "@/app/c/[slug]/campaigns/page";
 import LineCallersPage from "@/app/c/[slug]/inbound/[lineId]/callers/page";
 import InboundLinePage from "@/app/c/[slug]/inbound/[lineId]/page";
 import InboundPage from "@/app/c/[slug]/inbound/page";
+import { messageView } from "./fixtures/campaignMessage";
 import type { InboundLine } from "@/lib/api/inboundLines";
 import { EMPTY_SCRIPT } from "@/lib/api/script";
 import DataRightsPage from "@/app/c/[slug]/data-rights/page";
@@ -3285,6 +3286,7 @@ const CLIENT_SCREENS: Screen[] = [
     ),
     routes: {
       "/v1/me": ME,
+      [`/v1/campaigns/${CAMPAIGN.id}/message`]: messageView(),
       [`/v1/analytics/campaigns?days=366&campaign_id=${CAMPAIGN.id}`]: {
         window: { ...ANALYTICS_WINDOW, days: 366 },
         campaigns: [

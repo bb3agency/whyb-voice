@@ -25,7 +25,7 @@ import { usePeRegistration } from "@/lib/api/dltRegistration";
 
 import { ConfirmConsentAgain, consentDay, ConsentProvenanceAnswer, ConsentProvenanceFields } from "./ConsentProvenance";
 import { FoldSection } from "./FoldSection";
-import { complianceCardId } from "./campaignSections";
+import { MESSAGE_SECTION, complianceCardId, useOpenCampaignSection } from "./campaignSections";
 import { LaunchConfirm } from "./LaunchConfirm";
 import { CONSENT_SOURCES } from "./choices";
 import { Why } from "@/components/why";
@@ -118,6 +118,7 @@ export function LaunchGate({
 }) {
   const { href, session } = useClientRealm();
   const from = useFromHere();
+  const openSection = useOpenCampaignSection();
   const declaration = useCallingNumbers(session);
   // Unknown (null) until the registration read lands: the rule's own copy stands meanwhile.
   const registration = usePeRegistration(session).data;
@@ -148,6 +149,10 @@ export function LaunchGate({
       inPage === "add-people" ? (
         <button type="button" className={SECONDARY_BUTTON_SM} disabled={!canWrite} title={refusal} onClick={onAddPeople}>
           Add people
+        </button>
+      ) : inPage === "message" ? (
+        <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => openSection(MESSAGE_SECTION)}>
+          Open the message
         </button>
       ) : inPage === "fix-script" ? (
         <ScriptFixActions holder={{ kind: "campaign", id: campaignId }} canWrite={canWrite} refusal={refusal} />

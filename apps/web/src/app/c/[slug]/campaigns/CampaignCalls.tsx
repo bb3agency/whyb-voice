@@ -27,8 +27,10 @@ import type { CallSummary } from "@/lib/api/client";
 import { endingLabel, outcomeWords } from "@/lib/callReview";
 
 /** What the call came to, in the business's own outcome where it has one (D-836). */
-function ending(call: { outcome_tag?: CallSummary["outcome_tag"]; business_outcome_label?: string | null; status: string }): string {
-  return outcomeWords({ outcome_tag: call.outcome_tag ?? null, business_outcome_label: call.business_outcome_label ?? null }) ?? endingLabel(call.status);
+function ending(
+  call: Pick<CallSummary, "played" | "outcome_tag"> & { business_outcome_label?: string | null; status: string },
+): string {
+  return outcomeWords({ played: call.played, outcome_tag: call.outcome_tag ?? null, business_outcome_label: call.business_outcome_label ?? null }) ?? endingLabel(call.status);
 }
 
 export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: string }) {
@@ -76,9 +78,11 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5 page-lg:flex-nowrap">
               <div className="min-w-0 basis-full page-lg:flex-1 page-lg:basis-0">
                 <p className="text-body font-emphasis text-ink">{call.lead_name || "Unknown caller"}</p>
-                <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-                  {call.headline || call.summary || "No summary yet"}
-                </p>
+                {call.played ? null : (
+                  <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
+                    {call.headline || call.summary || "No summary yet"}
+                  </p>
+                )}
               </div>
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-meta tabular-nums text-ink-muted page-lg:flex-none page-lg:flex-nowrap">
                 <span className="page-lg:w-40">

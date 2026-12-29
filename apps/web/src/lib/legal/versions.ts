@@ -1352,6 +1352,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:b46262edf8eb2360688b1c3ed6646a7a92b96bcb215c08fa2a2abd0e7eca26e2",
       },
+      // D-1333: the Google Calendar row says that we read bookings and events that have a phone
+      // number, and change or remove the bookings made here. NOT MATERIAL: Google receives nothing new.
+      {
+        revision: "34",
+        material: false,
+        contentHash: "sha256:61b6e66aa1a0ede7318a7eae446eaa836b86b8592c7906962924b2daa7ddc486",
+      },
     ],
     effectiveDate: "2026-12-29",
   },

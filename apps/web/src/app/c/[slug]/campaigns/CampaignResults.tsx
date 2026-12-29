@@ -34,6 +34,11 @@ export const OUTCOME_WORDS: Record<ContactOutcome, string> = {
   not_called: "Not called yet",
 };
 
+/** The same where a message plays and nobody speaks (D-1335). */
+export function personOutcomeWords(outcome: ContactOutcome, plays: boolean): string {
+  return plays && outcome === "connected" ? "Answered" : OUTCOME_WORDS[outcome];
+}
+
 /** The order outcomes are listed in: reached first, then the ways a call can miss. */
 export const OUTCOME_ORDER: ContactOutcome[] = [
   "connected",
@@ -111,6 +116,36 @@ export function ResultFigures({ results }: { results: ResultsRead }) {
       <Metric label="Opted out" place="sunrise" value={formatCount(r.opt_outs)} />
       <Metric label="Average" place="evening" value={formatDuration(r.average_call_s)} />
       <Metric label="Spent" place="garden" value={r.credits_spent_inr === null ? "—" : formatWholeINR(r.credits_spent_inr)} />
+    </section>
+  );
+}
+
+/** The figures of a campaign that plays a message (D-1335): nobody spoke, so no goal, lead or opt-out. */
+export function PlayedFigures({ results }: { results: ResultsRead }) {
+  if (results.isLoading) return <Skeleton rows={2} />;
+  if (!results.data) {
+    return (
+      <Panel>
+        <ProblemNotice
+          what="This campaign's results did not load."
+          error={results.error ?? new Error("This campaign's results did not load.")}
+          onRetry={() => results.refetch()}
+        />
+      </Panel>
+    );
+  }
+  const r = results.data;
+  const played = r.played ?? null;
+  return (
+    <section
+      aria-label="Campaign results"
+      className="grid grid-cols-2 gap-2.5 max-md:[&>*:last-child:nth-child(odd)]:col-span-2 md:grid-cols-5"
+    >
+      <Metric label="Picked up" place="green" value={r.pickup_rate === null ? "—" : shareText(r.outcomes.connected ?? 0, r.tried)} />
+      <Metric label="Heard it all" place="rose" value={formatCount(played?.heard_all ?? 0)} />
+      <Metric label="Hung up early" place="festival" value={formatCount(played?.hung_up_early ?? 0)} />
+      <Metric label="Average" place="evening" value={formatDuration(played?.average_s ?? null)} />
+      <Metric label="Spent" place="garden" value={played?.spent_inr ? formatWholeINR(played.spent_inr) : "—"} />
     </section>
   );
 }

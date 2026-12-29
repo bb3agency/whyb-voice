@@ -33,11 +33,14 @@ export function CampaignReceipt({
   campaignId,
   progress,
   startRefused,
+  plays = false,
 }: {
   campaignId: string;
   progress: CampaignProgress;
   /** The launch check refuses Start, so a line that is the reason is drawn red. */
   startRefused: boolean;
+  /** It plays a message (D-1335), whose cost is known and not estimated. */
+  plays?: boolean;
 }) {
   const { session } = useClientRealm();
   const open = useOpenCampaignSection();
@@ -57,12 +60,12 @@ export function CampaignReceipt({
   );
   const finish = people > 0 ? plannedFinish(progress.finish, progress.status, new Date(serverNow())) : null;
   const most = fastest(progress);
-  const amount = estimateAmount(estimate.data);
+  const amount = estimateAmount(estimate.data, plays);
   const cost = estimate.isError
     ? "Cost: could not be worked out just now."
     : estimate.isPending
       ? "Working out the cost…"
-      : (amount ?? estimateWords(estimate.data));
+      : (amount ?? estimateWords(estimate.data, plays));
   const sections: Record<ReceiptTarget, string> = {
     agent: agentSectionId(campaignId),
     people: peopleSectionId(campaignId),
@@ -89,7 +92,7 @@ export function CampaignReceipt({
         : row;
     }),
     // What it costs follows the people on the list, so that is what it opens.
-    ...(cost ? [{ key: "cost", label: "Cost, about", short: cost, target: "people" as const, problem: false, Icon: IndianRupee, strong: false }] : []),
+    ...(cost ? [{ key: "cost", label: plays ? "Cost" : "Cost, about", short: cost, target: "people" as const, problem: false, Icon: IndianRupee, strong: false }] : []),
   ];
   return (
     // Headed like an open section beside it, in the campaigns' own colour.
@@ -109,7 +112,9 @@ export function CampaignReceipt({
               {progress.finish.state === "ready" && progress.finish.based_on ? (
                 <p>The finish time updates by itself. It is worked out from {lookup(BASED_ON, progress.finish.based_on) ?? "past calls"}.</p>
               ) : null}
-              {estimate.data?.low_inr ? <p>The cost is worked out from your last {estimate.data.lookback_days} days of calls.</p> : null}
+              {plays ? (
+                amount ? <p>The cost is the most it can come to.</p> : null
+              ) : estimate.data?.low_inr ? <p>The cost is worked out from your last {estimate.data.lookback_days} days of calls.</p> : null}
             </InfoTip>
           </span>
           <button

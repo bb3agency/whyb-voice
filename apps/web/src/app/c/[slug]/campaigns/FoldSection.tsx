@@ -24,6 +24,7 @@
 
 import {
   Activity,
+  AudioLines,
   BarChart3,
   Bot,
   Check,
@@ -56,6 +57,19 @@ const FoldCommand = createContext<Command | null>(null);
 /** Set inside `FoldGroup rows`: each row says whether it is open, for the one button over them. */
 const FoldRows = createContext<((id: string, open: boolean | null) => void) | null>(null);
 
+const FoldHidden = createContext(false);
+
+/**
+ * Takes the sections inside it off the page and keeps them as they are, half-typed words included.
+ * Open all does not count them or move them while they are away.
+ */
+export function HideFolds({ hidden, children }: { hidden: boolean; children: ReactNode }) {
+  return <FoldHidden.Provider value={hidden}>{children}</FoldHidden.Provider>;
+}
+
+/** True inside `HideFolds hidden`, for what a section shows in place of its row. */
+export const useFoldHidden = () => useContext(FoldHidden);
+
 /** A folded row whose read failed: the reason and Try again are inside. */
 export const NOT_LOADED = () => say("Did not load");
 
@@ -86,6 +100,7 @@ function writeFold(key: string, open: boolean): void {
 export type FoldTone =
   | "task"
   | "materials"
+  | "message"
   | "generate"
   | "script"
   | "agent"
@@ -104,6 +119,8 @@ const TONE: Record<FoldTone, { place: Place; icon: LucideIcon }> = {
   materials: { place: "sea", icon: FileText },
   generate: { place: "festival", icon: Sparkles },
   script: { place: "evening", icon: ScrollText },
+  // Where the script stands, so in its colour.
+  message: { place: "evening", icon: AudioLines },
   agent: { place: "garden", icon: Bot },
   test: { place: "rose", icon: PhoneCall },
   compliance: { place: "festival", icon: ShieldCheck },
@@ -254,6 +271,7 @@ export function FoldSection({
 }) {
   const report = useContext(FoldRows);
   const row = report !== null;
+  const hidden = useFoldHidden();
   const [open, setOpenState] = useState(defaultOpen ?? !row);
   const command = useContext(FoldCommand);
   const bodyId = useId();
@@ -301,14 +319,14 @@ export function FoldSection({
     return () => window.removeEventListener(OPEN_SECTION_EVENT, show);
   }, [id, setOpen]);
   useEffect(() => {
-    report?.(bodyId, open);
-  }, [report, bodyId, open]);
+    report?.(bodyId, hidden ? null : open);
+  }, [report, bodyId, open, hidden]);
   useEffect(() => () => report?.(bodyId, null), [report, bodyId]);
   const lastCommand = useRef<Command | null>(command);
   useEffect(() => {
-    if (command && command !== lastCommand.current) setOpen(command.open);
+    if (command && command !== lastCommand.current && !hidden) setOpen(command.open);
     lastCommand.current = command;
-  }, [command, setOpen]);
+  }, [command, setOpen, hidden]);
   const look = TONE[tone];
   const Icon = icon ?? look.icon;
   // A phone has no room for both: what waits is said and not what is set, but a failed read is.
@@ -327,7 +345,7 @@ export function FoldSection({
   );
   if (row) {
     return (
-      <section ref={sectionRef} id={id} data-fold-row className="scroll-mt-24 border-line bg-surface">
+      <section ref={sectionRef} id={id} hidden={hidden} data-fold-row className="scroll-mt-24 border-line bg-surface">
         <div
           data-place={look.place}
           className={`relative flex min-h-14.5 items-center gap-x-3 rounded-[inherit] px-(--panel-x) py-2.5 ${open ? "rounded-b-none bg-(--place-tint)" : ""}`}
@@ -395,6 +413,7 @@ export function FoldSection({
     <section
       ref={sectionRef}
       id={id}
+      hidden={hidden}
       className="scroll-mt-24 rounded-card border border-line bg-surface"
     >
       {/* The button holds only the name, and its ::after stretches over the whole row so

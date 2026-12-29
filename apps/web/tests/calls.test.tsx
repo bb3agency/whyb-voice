@@ -377,6 +377,19 @@ describe("a call row", () => {
     window.matchMedia = original;
   });
 
+  it("says of a played message whether they heard it all, in place of an outcome (D-1335)", async () => {
+    await renderClientPage(
+      page,
+      routes([
+        call({ id: "c1", lead_name: "Lakshmi", outcome_tag: null, summary: null, headline: null, played: { seconds: 24, heard_all: true } }),
+        call({ id: "c2", lead_name: "Ravi", outcome_tag: null, summary: null, headline: null, played: { seconds: 24, heard_all: false } }),
+      ], { "/v1/calls/c1": noReply(), "/v1/calls/c2": noReply() }),
+    );
+    const row = async (name: string) => (await screen.findByRole("link", { name })).closest("tr, li")!;
+    expect((await row("Lakshmi")).textContent).toContain("Heard it all");
+    expect((await row("Ravi")).textContent).toContain("Hung up early");
+  });
+
   it("leads with the lead's name and the headline, never the last utterance", async () => {
     await renderClientPage(
       page,

@@ -30,8 +30,9 @@ import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
 import { useAnswersOnly } from "../CallingOutNotice";
-import { ANSWERS_ONLY_RULE, BLOCKER_COPY, blockerNote, isOurs } from "./blockerCopy";
+import { ANSWERS_ONLY_RULE, BLOCKER_COPY, blockerNote, isMessageRule, isOurs } from "./blockerCopy";
 import {
+  MESSAGE_SECTION,
   SCRIPT_SECTION,
   agentSectionId,
   complianceCardId,
@@ -45,6 +46,7 @@ import { reviewHoldsResume } from "./resumeHold";
 /** The section a launch rule is fixed in. */
 export function sectionFor(rule: string, campaignId: string): string {
   if (rule === "no_contacts" || rule === "all_contacts_dnc") return peopleSectionId(campaignId);
+  if (isMessageRule(rule)) return MESSAGE_SECTION;
   if (rule.startsWith("agent_") || rule === "disclosure_missing") return agentSectionId(campaignId);
   if (rule.startsWith("script_") || rule === "truthful_answer_drift") return SCRIPT_SECTION;
   return complianceCardId(campaignId);
@@ -69,6 +71,7 @@ export function StartCampaign({
   canWrite,
   refusal,
   quiet = false,
+  plays = false,
 }: {
   campaignId: string;
   status: string | null;
@@ -81,6 +84,8 @@ export function StartCampaign({
   refusal: string | undefined;
   /** Not the page's main act: an archived campaign is restored first. */
   quiet?: boolean;
+  /** It plays a message (D-1335). */
+  plays?: boolean;
 }) {
   const openSection = useOpenCampaignSection();
   const answersOnly = useAnswersOnly();
@@ -92,7 +97,7 @@ export function StartCampaign({
   const carryOn = resuming || status === "cancelled" || status === "completed";
   const action = resuming ? resume : launch;
   // Said again where it is pressed: on a phone the box that shows it is folded.
-  const cost = estimateWords(useCostEstimate(session, campaignId, asking && !carryOn).data);
+  const cost = estimateWords(useCostEstimate(session, campaignId, asking && !carryOn).data, plays);
 
   // The server's own refusal, rule by rule, when the start was refused after all.
   const refused: Problem[] =

@@ -1,5 +1,5 @@
 import type { NoticeTone } from "@/components/ui";
-import { type CampaignSummary, type PauseReason } from "@/lib/api/campaigns";
+import { type CampaignSummary, type LaunchCheck, type PauseReason } from "@/lib/api/campaigns";
 import { lookup } from "@/lib/lookup";
 
 /**
@@ -210,7 +210,35 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
     why: "One offer or sales line makes every call promotional, and we place service calls only. Take it out, or let Pip rewrite it.",
     owner: "client",
   },
+  // D-1335: a campaign that plays a message.
+  message_missing: { text: "Make the message first.", owner: "client" },
+  message_making: { text: "The message is still being made.", owner: "whyb" },
+  message_promotional: {
+    text: "The message talks about offers.",
+    why: "We place service calls only. Take the offer out and make it again.",
+    owner: "client",
+  },
+  message_needs_notice: {
+    text: "Make the message again.",
+    why: "It must start by saying that it is an AI, and this one was made before you turned that on.",
+    owner: "client",
+  },
+  message_cannot_play: {
+    text: "Your calls cannot play a message yet.",
+    why: "Choose Agent talks to start this campaign now.",
+    owner: "client",
+  },
 };
+
+/** Checks on what the agent says, which a campaign that plays a message does not use (D-1335). */
+const isScriptCheck = (rule: string) => rule.startsWith("script_") || rule === "truthful_answer_drift";
+
+export function withoutScriptChecks(check: LaunchCheck): LaunchCheck {
+  return { ...check, blockers: check.blockers.filter((blocker) => !isScriptCheck(blocker.rule)) };
+}
+
+/** A check on the message a campaign plays, cleared in its Message row. What its account owes is not. */
+export const isMessageRule = (rule: string) => rule.startsWith("message_") && rule !== "message_needs_credit";
 
 /** What "Ask Pip to rewrite it" writes in Pip's ask box. Names the agent, never a person. */
 export function rewritePrompt(agentName: string): string {
@@ -339,7 +367,8 @@ export function blockerDestination(
  */
 export function blockerInPage(
   rule: string,
-): "add-people" | "list-source" | "rewrite" | "fix-script" | undefined {
+): "add-people" | "list-source" | "rewrite" | "fix-script" | "message" | undefined {
+  if (isMessageRule(rule)) return "message";
   if (rule === "no_contacts" || rule === "all_contacts_dnc") return "add-people";
   if (rule === "script_promotional") return "rewrite";
   if (rule === "script_needs_fix") return "fix-script";

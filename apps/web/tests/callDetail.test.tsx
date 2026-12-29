@@ -896,3 +896,33 @@ describe("a poll that fails after the call has arrived", () => {
     expect(screen.getByText("My number is [redacted].")).toBeTruthy();
   });
 });
+
+describe("a call that played a message (D-1335)", () => {
+  const played = (over: Partial<CallDetail> = {}) =>
+    detail({
+      direction: "outbound",
+      outcome_tag: null,
+      summary: null,
+      transcript: [],
+      captured: [],
+      extraction: {},
+      duration_s: 9,
+      played: { seconds: 24, heard_all: false, audio_url: "https://sound.example/one.wav" },
+      ...over,
+    });
+
+  it("shows the message and whether they heard it all, and nothing of a conversation", async () => {
+    await renderClientPage(page, routes(played()));
+    expect(await screen.findByRole("button", { name: "Play the message" })).toBeTruthy();
+    expect(screen.getByText("0:24")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Conversation" })).toBeNull();
+    expect(document.getElementById("call-verdict")).toBeNull();
+    expect(screen.queryByText("What they told you")).toBeNull();
+    expect(callBackControls()).toEqual([]);
+  });
+
+  it("says so when the message is no longer kept", async () => {
+    await renderClientPage(page, routes(played({ played: { seconds: 24, heard_all: true, audio_url: null } })));
+    expect(await screen.findByText("This message is no longer kept.")).toBeTruthy();
+  });
+});

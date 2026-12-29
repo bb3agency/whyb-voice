@@ -1,7 +1,7 @@
 // The stand-in API. Same request and scenario, same answer. Usage: node mock.cjs <port>
 const http = require("http");
 const { spec, gen } = require("./generate.cjs");
-const { answer, emptied, KEEP_WHEN_EMPTY, ids } = require("./data.cjs");
+const { answer, emptied, messageOf, asPlayed, isPlaying, KEEP_WHEN_EMPTY, ids } = require("./data.cjs");
 const PORT = Number(process.argv.at(-1)) || 8071;
 const routes = Object.entries(spec.paths).map(([p, ops]) => ({ re: new RegExp("^" + p.replace(/\{[^}]+\}/g, "[^/]+") + "$"), p, ops }))
   .sort((a, b) => (a.p.match(/\{/g) || []).length - (b.p.match(/\{/g) || []).length);
@@ -16,6 +16,13 @@ const READS = /^\/v1\/(leads\/(search|facets)|find|dnc\/check|compliance\/messag
 // Nothing is kept: the next read answers as before.
 function handle(method, url, asked, sent) {
   const saves = asked.endsWith("+saves"), scenario = asked.replace(/\+saves$/, "");
+  // Answered by hand until openapi.json has them (D-1335).
+  const own = /^\/v1\/campaigns\/[^/]+\/(message|message\/recording|plays)$/.exec(url.pathname);
+  if (own) {
+    const as = own[1] === "plays" ? (sent?.plays_message ? "playing" : "paying") : method === "POST" ? "playing-making" : scenario;
+    if (scenario === "broken") return { status: 500, body: problem(500, "We could not load this") };
+    return { status: method === "POST" ? 202 : 200, body: JSON.stringify(messageOf(as, url.origin)) };
+  }
   const op = routes.find((x) => x.re.test(url.pathname) && x.ops[method.toLowerCase()]);
   if (!op) return { status: 404, body: problem(404, "Not found") };
   if (scenario === "broken" && !ALWAYS.test(url.pathname)) return { status: 500, body: problem(500, "We could not load this") };
@@ -43,18 +50,28 @@ function handle(method, url, asked, sent) {
   const ctx = { scenario, path: url.pathname };
   const schema = r[code].content?.["application/json"]?.schema;
   let body = schema ? answer(url, gen(schema, ctx), ctx) : null;
+  if (isPlaying(scenario)) body = asPlayed(url, body, url.origin);
   if (scenario === "empty" && !KEEP_WHEN_EMPTY.test(url.pathname)) body = emptied(body);
   return { status: Number(code), body: JSON.stringify(body) };
 }
 module.exports = { handle, READS };
+// 24 seconds of a soft tone that comes and goes, for a message's player.
+function sampleSound() {
+  const rate = 8000, n = rate * 24, out = Buffer.alloc(44 + n * 2);
+  out.write("RIFF", 0); out.writeUInt32LE(36 + n * 2, 4); out.write("WAVEfmt ", 8); out.writeUInt32LE(16, 16); out.writeUInt16LE(1, 20); out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(rate, 24); out.writeUInt32LE(rate * 2, 28); out.writeUInt16LE(2, 32); out.writeUInt16LE(16, 34); out.write("data", 36); out.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) out.writeInt16LE(Math.round(4000 * Math.sin((i / rate) * 2 * Math.PI * 220) * Math.abs(Math.sin((i / rate) * 3))), 44 + i * 2);
+  return out;
+}
 if (require.main === module) http.createServer(async (req, res) => {
-  const url = new URL(req.url, "http://x");
+  const url = new URL(req.url, `http://${req.headers.host || "x"}`);
   const head = { "x-sample-api": "1", "access-control-expose-headers": "x-sample-api", "access-control-allow-origin": req.headers.origin || "*", "access-control-allow-credentials": "true", "access-control-allow-methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS", "access-control-allow-headers": req.headers["access-control-request-headers"] || "*", "access-control-max-age": "600", vary: "origin" };
   if (req.method === "OPTIONS") { res.writeHead(204, head); return res.end(); }
   if ((req.headers.accept || "").includes("text/event-stream")) {
     res.writeHead(200, { ...head, "content-type": "text/event-stream", "cache-control": "no-cache" }); res.write(": open\n\n");
     const t = setInterval(() => res.write(": ping\n\n"), 15000); req.on("close", () => clearInterval(t)); return;
   }
+  if (url.pathname === "/sample-message.wav") { res.writeHead(200, { ...head, "content-type": "audio/wav" }); return res.end(sampleSound()); }
   const parts = []; for await (const c of req) parts.push(c);
   let out, sent; try { sent = JSON.parse(Buffer.concat(parts).toString() || "null"); } catch { sent = null; }
   try { out = handle(req.method, url, String(req.headers["x-ui-scenario"] || url.searchParams.get("ui-scenario") || "paying"), sent); } catch (e) { console.error("FAILED", req.url, e); out = { status: 500, body: problem(500, "The sample API itself failed") }; }

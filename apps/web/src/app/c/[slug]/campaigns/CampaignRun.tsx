@@ -31,7 +31,17 @@ import { BASED_ON, endWords, fastest, rangeWords, SPEED_WORDS } from "./finishTi
  * campaign change, D-774), except the names on a call, which are the people list filtered
  * to `calling` on a faster poll of their own.
  */
-export function CampaignRun({ progress, campaignId }: { progress: CampaignProgress; campaignId: string }) {
+export function CampaignRun({
+  progress,
+  campaignId,
+  plays = false,
+}: {
+  progress: CampaignProgress;
+  campaignId: string;
+  /** It plays a message (D-1335): people answer it, and nobody speaks. */
+  plays?: boolean;
+}) {
+  const spoke = plays ? "Answered" : "Spoke";
   const run = campaignRun(progress);
   const running = progress.status === "running";
   const live = running || progress.status === "paused";
@@ -94,7 +104,7 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
         {live ? (
           <>
             <Fact label="Not called" value={formatCount(run.notCalled)} flash={String(run.notCalled)} />
-            <Fact label="Spoke" value={formatCount(run.spoke)} flash={String(run.spoke)} />
+            <Fact label={spoke} value={formatCount(run.spoke)} flash={String(run.spoke)} />
             <Fact
               label="Next try"
               value={run.retriesWaiting > 0 && run.nextRetryAt ? capital(nextTryWords(progress, run.nextRetryAt)) : "None"}
@@ -104,14 +114,14 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
           </>
         ) : (
           <>
-            <Fact label="Spoke" value={formatCount(run.spoke)} />
+            <Fact label={spoke} value={formatCount(run.spoke)} />
             <Fact label="Never reached" value={formatCount(Math.max(0, run.callable - run.spoke))} />
             <Fact label="Started" value={formatIST(progress.launched_at)} />
             {finish.at ? <Fact label="Finished" value={formatIST(finish.at)} /> : null}
           </>
         )}
       </dl>
-      {onCall ? <OnACallNow campaignId={campaignId} count={run.onCallNow} /> : null}
+      {onCall ? <OnACallNow campaignId={campaignId} count={run.onCallNow} plays={plays} /> : null}
     </Panel>
   );
 }
@@ -212,7 +222,7 @@ function SpeedNow({
 }
 
 /** Who is on the phone now, each with how long the call has run and a way into it. */
-function OnACallNow({ campaignId, count }: { campaignId: string; count: number }) {
+function OnACallNow({ campaignId, count, plays }: { campaignId: string; count: number; plays: boolean }) {
   const { session } = useClientRealm();
   const now = useCallingNow(session, campaignId, true);
   // The list is a moment behind the count; it says so rather than showing an empty box.
@@ -230,7 +240,7 @@ function OnACallNow({ campaignId, count }: { campaignId: string; count: number }
       <h3 className="sr-only">On a call now</h3>
       <ul className="divide-y divide-line">
         {people.map((person) => (
-          <OnACallRow key={person.id} person={person} />
+          <OnACallRow key={person.id} person={person} opens={!plays} />
         ))}
       </ul>
       {count > people.length ? (
@@ -242,7 +252,7 @@ function OnACallNow({ campaignId, count }: { campaignId: string; count: number }
   );
 }
 
-function OnACallRow({ person }: { person: ContactResult }) {
+function OnACallRow({ person, opens }: { person: ContactResult; /** There is something to see on its page while it runs. */ opens: boolean }) {
   const { session, href } = useClientRealm();
   const elapsed = useElapsedSeconds(person.last_attempt_at);
   const who = person.name?.trim() || formatPhone(person.phone_e164);
@@ -253,7 +263,7 @@ function OnACallRow({ person }: { person: ContactResult }) {
         <span className="font-semibold text-ink [overflow-wrap:anywhere]" title={formatPhone(person.phone_e164)}>{who}</span>
         <span className="tabular-nums">{elapsed === null ? "Calling" : formatDuration(elapsed)}</span>
       </p>
-      {person.call_id ? (
+      {opens && person.call_id ? (
         <Link
           href={href(`/c/${session.orgSlug}/calls/${person.call_id}`)}
           className={SECONDARY_BUTTON_SM}

@@ -28,6 +28,7 @@ import {
   useUpdateCampaign,
 } from "@/lib/api/campaigns";
 import { useCampaignQuestions, useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
+import { useCampaignMessage, useSetPlaysMessage } from "@/lib/api/playedMessage";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { SHOW_FINDING_EVENT } from "@/lib/api/scriptChecks";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
@@ -46,7 +47,7 @@ import { CampaignNotes } from "./CampaignNotes";
 import { campaignRun, nextTryWords } from "./campaignProgress";
 import { CampaignHeaderActions } from "./CampaignHeaderActions";
 import { CampaignReceipt } from "./CampaignReceipt";
-import { CampaignResults, ResultFigures } from "./CampaignResults";
+import { CampaignResults, PlayedFigures, ResultFigures } from "./CampaignResults";
 import { CampaignSettings } from "./CampaignSettings";
 import { CampaignStateNotice } from "./CampaignStateNotice";
 import { CampaignWorkspace } from "./CampaignWorkspace";
@@ -59,12 +60,16 @@ import {
   campaignTabFor,
   linkedCampaignTab,
   markSections,
+  messageTabs,
   peopleSectionId,
   type CampaignTab,
 } from "./campaignSections";
 import { AfterCutShort } from "./CutShortPeople";
 import { CampaignTop } from "./CampaignTop";
-import { FoldGroup, FoldSection } from "./FoldSection";
+import { FoldGroup, FoldSection, HideFolds } from "./FoldSection";
+import { MessageSection } from "./MessageSection";
+import { OnTheCall } from "./OnTheCall";
+import { withoutScriptChecks } from "./blockerCopy";
 import { settingsLine } from "./campaignSummary";
 import { JobAlerts } from "./JobAlerts";
 import { JobIntegrations } from "./JobIntegrations";
@@ -101,10 +106,10 @@ const SET_UP_TABS: readonly CampaignTab[] = ["script", "people", "settings", "ch
 /** The open tab is lit in the campaigns' own colour, as the menu's row is (`data-place` round the tabs). */
 const TAB_ACCENT = "bg-(--place-tint) text-ink";
 
-function tabLabel(tab: CampaignTab, leads: string): string {
+function tabLabel(tab: CampaignTab, leads: string, plays: boolean): string {
   switch (tab) {
     case "script":
-      return "Script";
+      return plays ? "Message" : "Script";
     case "people":
       return "People";
     case "settings":
@@ -132,6 +137,8 @@ function tabLabel(tab: CampaignTab, leads: string): string {
  * - Launched: **Progress** first, because how it is going is what an owner comes back for,
  *   then **Leads** (who it won, and their CSV), **Calls**, the same set-up tabs, and **Improve** (questions to answer first).
  *
+ * A campaign that plays a message (D-1335) has Message in the script's place, and no Improve.
+ *
  * Why it is not calling, when it is not, sits above the tabs: a pause or a refusal is the
  * first thing the owner must act on. Every figure is the server's or is not shown.
  */
@@ -142,7 +149,16 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const pathname = usePathname();
   const params = useSearchParams();
   const progress = useCampaignProgress(session, campaignId);
-  const check = useLaunchCheck(session, campaignId);
+  const message = useCampaignMessage(session, campaignId);
+  const setPlays = useSetPlaysMessage(session, campaignId);
+  useActionFeedback(setPlays, { errorDisplay: "inline" });
+  // A press stands from the moment it is made; a refusal gives back what was there.
+  const known = message.data ?? progress.data;
+  const plays = setPlays.isPending ? setPlays.variables : known?.plays_message === true;
+  const check = useLaunchCheck(session, campaignId, plays ? withoutScriptChecks : undefined);
+  // Its section is made once it is first needed and then kept, so its typed words are too.
+  const [playedOnce, setPlayedOnce] = useState(false);
+  if (plays && !playedOnce) setPlayedOnce(true);
   const launch = useLaunchCampaign(session, campaignId);
   const setStatus = usePauseCampaign(session, campaignId);
   const schedule = useScheduleCampaign(session, campaignId);
@@ -190,7 +206,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const own = useOwnWords();
   const results = useCampaignResults(session, campaignId, live, launched);
   // The Improve tab counts them; a draft has no Improve tab, so it asks for none.
-  const questions = useCampaignQuestions(session, campaignId, launched);
+  const questions = useCampaignQuestions(session, campaignId, launched && !plays);
   const list = { href: href(`/c/${slug}/campaigns`), label: "All campaigns" };
   const fromList = params.get("from") === "list" ? `?${FROM_LIST}` : "";
   const back = jobBack({
@@ -202,8 +218,10 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   });
 
   // The open tab: the owner's choice, else the one the link names (`?tab=`), else the first.
-  const tabs = launched ? LAUNCHED_TABS : DRAFT_TABS;
-  const linked = linkedCampaignTab(params.get("tab"), launched);
+  const every = launched ? LAUNCHED_TABS : DRAFT_TABS;
+  const tabs = plays ? messageTabs(every, results.data?.interested_leads ?? 0) : every;
+  const asked = linkedCampaignTab(params.get("tab"), launched);
+  const linked = plays && asked && !tabs.includes(asked) ? null : asked;
   const [chosen, setChosen] = useState<CampaignTab | null>(null);
   const current: CampaignTab =
     chosen && (tabs.includes(chosen) || chosen === linked) ? chosen : (linked ?? tabs[0]);
@@ -269,6 +287,11 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
               value: data.not_calling.map((b) => b.rule).join(", ") || "nothing stops it",
             },
             { key: "people", label: "People on the list", value: String(data.total) },
+            {
+              key: "on_the_call",
+              label: "What its calls do",
+              value: plays ? "play a message; nobody talks, and the script is not used" : "the agent talks",
+            },
           ],
           apply: () => undefined,
         }
@@ -357,6 +380,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       canWrite={write.allowed}
       refusal={refusal}
       quiet={data.archived_at != null}
+      plays={plays}
     />
   );
   function selectAndMark(tab: CampaignTab, section: string) {
@@ -367,7 +391,21 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const panels: Record<CampaignTab, () => ReactNode> = {
     script: () => (
       <FoldGroup rows>
-        <CampaignWorkspace campaignId={campaignId} canWrite={write.allowed} refusal={refusal} judgedBy={data.goal} />
+        <OnTheCall view={message} set={setPlays} plays={plays} canWrite={write.allowed} refusal={refusal} />
+        {plays || playedOnce ? (
+          <HideFolds hidden={!plays}>
+            <MessageSection
+              campaignId={campaignId}
+              agentId={data.agent_id}
+              read={message}
+              canWrite={write.allowed}
+              refusal={refusal}
+            />
+          </HideFolds>
+        ) : null}
+        <HideFolds hidden={plays}>
+          <CampaignWorkspace campaignId={campaignId} canWrite={write.allowed} refusal={refusal} judgedBy={data.goal} />
+        </HideFolds>
         <AgentSection
           campaignId={campaignId}
           agentId={data.agent_id}
@@ -376,20 +414,23 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           canWrite={write.allowed}
           refusal={refusal}
         />
-        <CampaignNotes
-          slug={slug}
-          campaignId={campaignId}
-          status={status}
-          canWrite={write.allowed && changeable}
-          refusal={refusal}
-        />
-        {/* Last, because hearing it is how the owner proves the script above. */}
+        <HideFolds hidden={plays}>
+          <CampaignNotes
+            slug={slug}
+            campaignId={campaignId}
+            status={status}
+            canWrite={write.allowed && changeable}
+            refusal={refusal}
+          />
+        </HideFolds>
+        {/* Last, because hearing it is how the owner proves what is above. */}
         <TestCallSection
           slug={slug}
           campaignId={campaignId}
           canWrite={write.allowed}
           refusal={refusal}
           agentId={data.agent_id}
+          plays={plays}
         />
       </FoldGroup>
     ),
@@ -407,6 +448,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           canWrite={write.allowed}
           refusal={refusal}
           total={data.total}
+          plays={plays}
         />
       </FoldGroup>
     ),
@@ -460,10 +502,16 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     checks: () => (
       <FoldGroup rows>
         {launchGate}
-        <AnswersBeforeStart slug={slug} />
+        {/* What callers will ask is for an agent that answers. */}
+        {plays ? null : <AnswersBeforeStart slug={slug} />}
       </FoldGroup>
     ),
-    progress: () => (
+    progress: () => plays ? (
+      <div className="flex flex-col gap-5">
+        <CampaignRun progress={data} campaignId={campaignId} plays />
+        <PlayedFigures results={results} />
+      </div>
+    ) : (
       <FoldGroup rows>
         <AfterCutShort slug={slug} campaignId={campaignId}>
           {/* How far it has got and what came of it stand open; what explains them is folded. */}
@@ -533,7 +581,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   };
   const items: TabItem[] = shownTabs.map((tab) => ({
     value: tab,
-    label: tabLabel(tab, own.sales ? own.People : "Interested"),
+    label: tabLabel(tab, own.sales ? own.People : "Interested", plays),
     accent: TAB_ACCENT,
     after: counts[tab] ? <TabCount value={counts[tab]} /> : undefined,
   }));
@@ -638,6 +686,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
                 campaignId={campaignId}
                 progress={data}
                 startRefused={check.data !== undefined && !check.data.ready}
+                plays={plays}
               />
             </div>
           )}

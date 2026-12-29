@@ -15,11 +15,12 @@ import { LiveCallPanel } from "@/components/console/liveCallPanel";
 import { PageHeader } from "@/components/console/pageHeader";
 import { PageTop } from "@/components/console/pageTop";
 import { Panel } from "@/components/console/panel";
-import { TEXT_ACTION } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { copyText } from "@/components/interior/copy-button";
 import type { CallAudioPlayerHandle } from "@/components/callAudioPlayer";
 import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
+import type { CallDetail } from "@/lib/api/client";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
@@ -29,7 +30,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { MomentTag } from "@/components/calls/MomentTag";
 import { momentsByTurn, shownMoments } from "@/lib/callMoments";
-import { callTitle, verdictSaysNothingToDo } from "@/lib/callReview";
+import { callOutcome, callTitle, verdictSaysNothingToDo } from "@/lib/callReview";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useLook } from "@/lib/look";
 import { createPlayhead } from "@/lib/playhead";
@@ -37,6 +38,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { say } from "@/lib/words/say";
 
 import { RecordLoading } from "../../ClientPageTop";
+import { MessagePlayer } from "@/components/messagePlayer";
 import { fixDestination } from "../../campaigns/blockerCopy";
 import { isLive } from "../callColumns";
 
@@ -540,7 +542,7 @@ export function CallDetailScreen({
             agentId: detail.agent_id,
           })
           // Nobody is called back while they are still on the line.
-          .filter((action) => action.id !== "call" && !(live && action.id === "later")),
+          .filter((action) => action.id !== "call" && !((live || detail.played) && action.id === "later")),
         ...(look && !viewing
           ? [{ id: "link", label: SHARE_LABEL(), icon: <Link2 aria-hidden className="h-4 w-4" />, onSelect: () => void copyLink() }]
           : []),
@@ -558,7 +560,7 @@ export function CallDetailScreen({
   const callHref = href(makeCallHref(session.orgSlug, { call: callId }));
   // The page's one filled button, at the top under the look; why a call cannot be called back stays
   // with the verdict.
-  const buttonAbove = look && !live && eligibility.data?.eligible === true;
+  const buttonAbove = look && !live && !detail.played && eligibility.data?.eligible === true;
   // Why this person may not, said once and beside the actions: it stood in two panels, in two sentences.
   const bothHeld = buttonAbove && !write.allowed && !write.unknown && !rawAccess.allowed && turns.length > 0;
   const heldNote = bothHeld ? say("Call back and the full transcript are for account owners.") : buttonAbove ? write.reason : null;
@@ -611,6 +613,23 @@ export function CallDetailScreen({
         </CardBoundary>
       )}
 
+      {detail.played ? (
+        <>
+          <PlayedMessagePanel
+            played={detail.played}
+            words={embedded ? callOutcome(detail).words : null}
+            onExpired={async () => (await call.refetch()).data?.played?.audio_url ?? null}
+          >
+            {leadHref ? (
+              <Link href={leadHref} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+                {leadLabel}
+              </Link>
+            ) : null}
+          </PlayedMessagePanel>
+          {notes}
+        </>
+      ) : (
+      <>
       {/* F-3 (founder, 5 Nov 2026): the facts stay still while only the conversation
           moves. From `page-lg` the conversation is its own scrolling panel, held in view
           (sticky) at the height of `<main>`, and the facts sit beside it in the page's
@@ -783,6 +802,35 @@ export function CallDetailScreen({
           )}
         </aside>
       </div>
+      </>
+      )}
     </div>
+  );
+}
+
+/** A call that played a message (D-1335): what they heard. Nobody spoke, so there is nothing else to read. */
+function PlayedMessagePanel({
+  played,
+  words,
+  onExpired,
+  children,
+}: {
+  played: NonNullable<CallDetail["played"]>;
+  /** Whether they heard it all, where no header above says so. */
+  words: string | null;
+  onExpired: () => Promise<string | null>;
+  children?: ReactNode;
+}) {
+  return (
+    <Section panel title={say("Message")} headingLevel={2} action={words ? <span className="text-body text-ink-muted">{words}</span> : undefined}>
+      <div className="space-y-3">
+        {played.audio_url ? (
+          <MessagePlayer src={played.audio_url} seconds={played.seconds} bars={played.bars} onExpired={onExpired} />
+        ) : (
+          <p className="text-body text-ink-muted">{say("This message is no longer kept.")}</p>
+        )}
+        {children}
+      </div>
+    </Section>
   );
 }

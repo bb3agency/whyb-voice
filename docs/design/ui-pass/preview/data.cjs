@@ -286,6 +286,40 @@ function answer(url, body, ctx) {
   if (p === "/v1/admin/numbers/accounts") return [{ engine: "pipecat", label: "our own call loop", in_use: true, buying_blocked: null, answering_blocked: null, rent_currency: "USD" }, { engine: "bolna", label: "Bolna", in_use: false, buying_blocked: null, answering_blocked: null, rent_currency: "USD" }];
   return body;
 }
+// ---- a campaign that plays a message (D-1335)
+// Scenarios: "playing" (typed), "playing-own" (a recording), "playing-new" (none yet), "playing-making" and
+// "playing-failed" (another being made over a typed one). Any other scenario: the agent talks.
+const WORDS_TYPED = "Hello, this is Sri Clinic. We are closed on 1 January for New Year. We open again on 2 January at 9 in the morning. If your appointment is on that day, we will call you with a new time. Thank you.";
+let loud = 11;
+const BARS = many(90, () => { loud = (loud * 7 + 5) % 23; return 25 + loud * 3; });
+const isPlaying = (scenario) => /^playing/.test(scenario);
+function messageOf(scenario, origin) {
+  const typed = { id: uuid("message", 0), source: "typed", text: WORDS_TYPED, voice_id: "engine:clear-1", voice_name: "Clear 1", file_name: null, status: "ready", problem: null, seconds: 24, bars: BARS, audio_url: `${origin}/sample-message.wav`, created_at: ago(2) };
+  const own = { ...typed, id: uuid("message", 1), source: "recording", text: null, voice_id: null, voice_name: null, file_name: "new-year-holiday.mp3" };
+  const next = { ...typed, id: uuid("message", 2), seconds: null, bars: [], audio_url: null, status: "making" };
+  return {
+    plays_message: isPlaying(scenario),
+    message: scenario === "playing-new" || !isPlaying(scenario) ? null : scenario === "playing-own" ? own : typed,
+    making: scenario === "playing-making" ? next : scenario === "playing-failed" ? { ...next, status: "failed", problem: "The message talks about an offer. Take it out and make it again." } : null,
+    can_change: true, max_chars: 600, max_seconds: 60, max_upload_bytes: 2000000, step_seconds: 30, step_inr: "0.75", begins_with: null,
+  };
+}
+// The reads that change once a message plays.
+function asPlayed(url, body, origin) {
+  const p = url.pathname;
+  const played = (i) => ({ seconds: 24, heard_all: i % 4 !== 1, audio_url: null });
+  if (/^\/v1\/campaigns\/[^/]+$/.test(p) && body?.retry_policy) {
+    const running = body.status === "running";
+    return { ...body, plays_message: true, total: 240, to_call: 240, concurrency: 2, effective_concurrency: 2, speed: { ...body.speed, now: 2, up_to: 2, floor: 2, limited_by: "campaign_setting" }, contacts: running ? { pending: 92, dialing: 2, connected: 109, no_answer: 37 } : body.contacts };
+  }
+  if (/\/results$/.test(p)) return { ...body, contacts: 240, tried: 148, pickup_rate: 0.74, outcomes: { ...body.outcomes, connected: 109, no_answer: 37 }, interested_leads: 0, played: { answered: 109, heard_all: 88, hung_up_early: 21, average_s: 21, spent_inr: "82.00" } };
+  if (/\/cost-estimate$/.test(p)) return { ...body, unknown: null, low_inr: "180.00", high_inr: "180.00" };
+  const silent = { outcome_tag: null, business_outcome: null, business_outcome_label: null, business_outcome_lead_status: null, summary: null, headline: null, captured_preview: [], callback: null, follow_up_state: null, sentiment: null };
+  if (p === "/v1/calls") return body.map((c, i) => (c.direction === "outbound" && c.status === "completed" ? { ...c, ...silent, duration_s: played(i).heard_all ? 24 : 9, played: played(i) } : c));
+  if (/^\/v1\/calls\/[^/]+$/.test(p) && body?.transcript && body.direction === "outbound") return { ...body, ...silent, status: "completed", transcript: [], captured: [], mistakes: [], moments: [], steps: [], has_recording: false, duration_s: 24, played: { ...played(0), audio_url: `${origin}/sample-message.wav` } };
+  if (/\/test-calls$/.test(p)) return body.map((c, i) => ({ ...c, status: "completed", duration_s: 24, has_recording: false, can_end: false, played_seconds: 24 }));
+  return body;
+}
 // A client that has nothing yet: every list is empty and every count is nothing, but the account itself is real.
 function emptied(v, key = "") {
   if (Array.isArray(v)) return [];
@@ -295,6 +329,6 @@ function emptied(v, key = "") {
 }
 const KEEP_WHEN_EMPTY = /^\/v1\/(me|auth|public|legal|maintenance|trial$|go-live|first-run$|lead-stages$|business-profile|agents\/(languages|lanes|starters|engine-catalogue)|billing\/(wallet$|voice-tiers|topups\/(capability|packs))|copilot\/consent|notifications\/preferences|compliance\/(outbound-pledge|caller-notice)|organization|campaigns\/limits|admin|ops)/;
 module.exports = {
-  answer, emptied, KEEP_WHEN_EMPTY, TENANT, SCENARIOS: ["paying", "trial", "empty", "staff", "viewas", "broken"],
+  answer, emptied, messageOf, asPlayed, isPlaying, KEEP_WHEN_EMPTY, TENANT, SCENARIOS: ["paying", "trial", "empty", "staff", "viewas", "broken"],
   ids: { agentId: agentId(0), callId: uuid("call", 8), leadId: uuid("lead", 0), campaignId: uuid("campaign", 0), lineId: uuid("line", 0), tenantId: TENANT, sampleId: uuid("sample", 0), followUpId: uuid("followup", 0), pausedAgentId: agentId(2), missedCallId: uuid("call", 2), liveCallId: uuid("call", 0), finishedCampaignId: uuid("campaign", 2), draftCampaignId: uuid("campaign", 3) },
 };

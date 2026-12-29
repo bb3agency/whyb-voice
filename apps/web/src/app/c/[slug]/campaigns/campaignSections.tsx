@@ -24,6 +24,11 @@ export const DRAFT_TABS: readonly CampaignTab[] = ["script", "people", "settings
 /** A launched campaign: how it is going first, the set-up after it. */
 export const LAUNCHED_TABS: readonly CampaignTab[] = ["progress", "leads", "calls", "script", "people", "settings", "improve"];
 
+/** The tabs of a campaign that plays a message: nothing to improve, and nobody new to be interested. */
+export function messageTabs(tabs: readonly CampaignTab[], interested: number): readonly CampaignTab[] {
+  return tabs.filter((tab) => tab !== "improve" && (tab !== "leads" || interested > 0));
+}
+
 /**
  * Old `?tab=` values, so a saved link or a link from another screen still opens where its
  * content now lives: Set up became Script (its first section), and Questions to answer is
@@ -58,6 +63,8 @@ export function agentSectionId(campaignId: string): string {
 export const MAIN_TASK_SECTION = "campaign-main-task";
 export const MATERIALS_SECTION = "campaign-materials";
 export const SCRIPT_SECTION = "campaign-script";
+/** The message its calls play, in the script's place (D-1335). */
+export const MESSAGE_SECTION = "campaign-message";
 /** When it calls, calls at once, tries and the number (`OtherCallSettings`). */
 export const CALL_SETTINGS_SECTION = "campaign-call-settings";
 /** `jobAlertsAnchor("campaign")`, which alert emails and the Alerts screen link to. */
@@ -68,7 +75,7 @@ export const INTEGRATIONS_SECTION = "campaign-integrations";
 /** The tab that holds `sectionId`, or `null` for an id this page does not know. */
 export function campaignTabFor(sectionId: string, campaignId: string, launched: boolean): CampaignTab | null {
   if (
-    [MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION, CAMPAIGN_TEST_ANCHOR, agentSectionId(campaignId)].includes(
+    [MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION, MESSAGE_SECTION, CAMPAIGN_TEST_ANCHOR, agentSectionId(campaignId)].includes(
       sectionId,
     ) ||
     sectionId === `campaign-notes-${campaignId}`

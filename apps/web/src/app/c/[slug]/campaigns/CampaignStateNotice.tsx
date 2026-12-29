@@ -23,7 +23,8 @@ import { useFromHere } from "@/lib/useWayBack";
 import { lookup } from "@/lib/lookup";
 
 import { Why } from "@/components/why";
-import { BLOCKER_COPY, OUTAGE_WAIT, PAUSE_COPY, blockerDestination } from "./blockerCopy";
+import { BLOCKER_COPY, OUTAGE_WAIT, PAUSE_COPY, blockerDestination, isMessageRule } from "./blockerCopy";
+import { MESSAGE_SECTION, useOpenCampaignSection } from "./campaignSections";
 
 /**
  * WHY THIS CAMPAIGN IS NOT CALLING, when that is the case — one quiet left-rule notice.
@@ -53,6 +54,7 @@ export function CampaignStateNotice({
   const { href, session } = useClientRealm();
   const phoneServiceDown = usePhoneServiceDown(session);
   const from = useFromHere();
+  const openSection = useOpenCampaignSection();
   const at = (path: string) => from(href(`/c/${slug}${path}`));
 
   if (progress.status === "paused" && progress.pause_reason && progress.pause_reason !== "person") {
@@ -125,6 +127,11 @@ export function CampaignStateNotice({
                   <Link href={fix.href} className={SECONDARY_BUTTON_SM}>
                     {fix.label}
                   </Link>
+                )}
+                {isMessageRule(blocker.rule) && (
+                  <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => openSection(MESSAGE_SECTION)}>
+                    Open the message
+                  </button>
                 )}
                 {blocker.rule === "consent_too_old" && progress.consent_step === "confirm_again" && (
                   <button type="button" className={SECONDARY_BUTTON_SM} onClick={onConfirmConsent}>

@@ -75,7 +75,17 @@ export function sentimentWord(value: string | null | undefined): string {
   return value ? plainWords(value) : "—";
 }
 
-type OutcomeFields = Pick<CallSummary, "outcome_tag"> & { business_outcome_label?: string | null };
+type OutcomeFields = Pick<CallSummary, "outcome_tag"> & {
+  business_outcome_label?: string | null;
+  played?: CallSummary["played"];
+};
+
+/** An answered call that only played a message (D-1335) has no outcome: whether they heard it to its
+ *  end. Null for any other call, and where nobody answered. */
+function playedWords(played: CallSummary["played"]): string | null {
+  if (!played || played.heard_all === null) return null;
+  return played.heard_all ? say("Heard it all") : say("Hung up early");
+}
 
 /**
  * The words a call is filed under (D-836). What happened on the call comes first — Needs
@@ -84,6 +94,8 @@ type OutcomeFields = Pick<CallSummary, "outcome_tag"> & { business_outcome_label
  * only then the general "Answered". Null when nothing is known yet.
  */
 export function outcomeWords(call: OutcomeFields): string | null {
+  const heard = playedWords(call.played);
+  if (heard) return heard;
   if (call.outcome_tag && call.outcome_tag !== "answered") return outcomeLabel(call.outcome_tag);
   return call.business_outcome_label?.trim() || outcomeLabel(call.outcome_tag);
 }
@@ -357,6 +369,7 @@ const SAID_NO_KEY = "not_interested";
 // `outcome_tag` is any string, not the call log's enum: an Inbound line's list sends it
 // unnarrowed, and a tag this build does not know is printed in plain words, never refused.
 type CallOutcomeFields = Pick<CallSummary, "status"> & {
+  played?: CallSummary["played"];
   cut_short?: boolean;
   outcome_tag?: string | null;
   summary_state?: CallSummary["summary_state"];
@@ -394,6 +407,8 @@ export function callOutcome(call: CallOutcomeFields): { words: string; kind: Out
     return { words: plainWords(call.status), kind: "neutral" };
   }
   if (call.status === "in_progress") return { words: say("On the line"), kind: "neutral" };
+  const heard = playedWords(call.played);
+  if (heard) return { words: heard, kind: call.played?.heard_all ? "neutral" : "hung_up_early" };
   // Ahead of "Hung up early", which is how a call we broke would otherwise read.
   if (call.cut_short) return { words: CUT_SHORT_WORDS(), kind: "neutral" };
   const fact = lookup(FACT_KIND, call.outcome_tag);
@@ -522,8 +537,10 @@ export function callTitle(call: Pick<CallSummary, "lead_name" | "caller_e164">):
  * summary is still being written, a sentence that says so; never the last thing said.
  */
 export function callRowLine(
-  call: Pick<CallSummary, "headline" | "summary" | "summary_state" | "status">,
+  call: Pick<CallSummary, "headline" | "summary" | "summary_state" | "status" | "played">,
 ): { text: string; pending: boolean } {
+  // Nothing was said that could be summed up.
+  if (playedWords(call.played)) return { text: "", pending: false };
   if (call.status === "in_progress") return { text: say("On the line now"), pending: false };
   if (call.headline) return { text: call.headline, pending: false };
   if (call.summary) return { text: call.summary, pending: false };

@@ -1,10 +1,10 @@
 "use client";
 
 import clsx from "clsx";
-import { File as FileIcon, FileImage, FileSpreadsheet, FileText, Upload, X } from "lucide-react";
+import { ArrowUpFromLine, File as FileIcon, FileImage, FileSpreadsheet, FileText, Upload, X } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 
-import { PRIMARY_BUTTON, SECONDARY_BUTTON_SM, formatDecimal } from "@/components/ui";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, formatDecimal } from "@/components/ui";
 
 /**
  * THE ONE FILE CONTROL. Every place a person hands the product a file uses this, so the
@@ -45,6 +45,7 @@ export function FileDrop({
   className,
   compact = false,
   lead = false,
+  current,
   touchLabel,
 }: {
   /** The control's name, shown as the box's title and announced as the input's label. */
@@ -71,12 +72,15 @@ export function FileDrop({
   compact?: boolean;
   /** The screen's first act (a campaign's lists): one tinted row, its button the main one. */
   lead?: boolean;
+  /** The file that is in use already: the box is its card, with Change on it. */
+  current?: { name: string; icon: ReactNode; /** Said in place of Change while a new one is on its way. */ busy?: string | null };
   /** The title where nothing can be dropped: "Drop your lists here" says nothing on a phone. */
   touchLabel?: string;
 }) {
   const inputId = useId();
   const titleId = useId();
   const hintId = useId();
+  const changeId = useId();
   const errorId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -116,16 +120,20 @@ export function FileDrop({
           if (!disabled) take(event.dataTransfer.files);
         }}
         className={clsx(
-          lead
+          current
+            ? "flex flex-wrap items-center gap-3 px-3.75 py-3.25 text-left"
+            : lead
             ? "flex items-center gap-4 p-4 text-left max-sm:flex-col max-sm:items-stretch sm:p-5"
             : compact
               ? "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left"
               : "flex flex-col items-center gap-2 px-4 py-5 text-center",
           // Nothing more can be chosen until this one has gone; its own row says how far it is.
           sending && !multiple && "hidden",
-          "rounded-card border border-dashed transition-colors duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-app",
-          dragging ? "border-brand bg-brand-soft" : lead ? "border-brand/40 bg-brand/[0.04]" : "border-line bg-app",
-          disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+          current ? "rounded-xl" : "rounded-card border-dashed",
+          "border transition-colors duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-app",
+          dragging ? "border-brand bg-brand-soft" : current ? "border-line bg-surface" : lead ? "border-brand/40 bg-brand/[0.04]" : "border-line bg-app",
+          disabled ? "cursor-not-allowed" : "cursor-pointer",
+          disabled && !current?.busy && "opacity-60",
         )}
       >
         <input
@@ -136,12 +144,26 @@ export function FileDrop({
           accept={accept}
           multiple={multiple}
           disabled={disabled}
-          aria-labelledby={titleId}
+          aria-labelledby={current ? `${changeId} ${titleId}` : titleId}
           aria-describedby={problem ? `${hintId} ${errorId}` : hintId}
           aria-invalid={problem ? true : undefined}
           onChange={(event) => take(event.target.files)}
         />
-        {lead ? (
+        {current ? (
+          <>
+            {current.icon}
+            <span id={titleId} className="min-w-0 flex-1 basis-32 text-body font-semibold text-ink [overflow-wrap:anywhere]">
+              {current.name}
+            </span>
+            <span id={changeId} role={current.busy ? "status" : undefined} className={clsx(SECONDARY_BUTTON, "pointer-events-none")}>
+              {current.busy ? null : <ArrowUpFromLine aria-hidden className="size-3.75" />}
+              {current.busy ?? "Change"}
+            </span>
+            <span id={hintId} className="sr-only">
+              {hint}
+            </span>
+          </>
+        ) : lead ? (
           <>
             <span className="flex min-w-0 flex-1 items-center gap-4">
               <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-strong">

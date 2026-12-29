@@ -121,7 +121,16 @@ export function ImproveTab(props: Common & { status?: string | null }) {
   );
 }
 
-function HearItFirst({ slug, campaignId, canWrite, refusal, agentId, press, bare }: Common & { press?: number; bare?: boolean }) {
+function HearItFirst({
+  slug,
+  campaignId,
+  canWrite,
+  refusal,
+  agentId,
+  press,
+  bare,
+  firstWords = true,
+}: Common & { press?: number; bare?: boolean; firstWords?: boolean }) {
   const { session } = useClientRealm();
   const call = useCampaignTestCall(session, campaignId);
   useActionFeedback(call, { errorDisplay: "inline" });
@@ -137,6 +146,7 @@ function HearItFirst({ slug, campaignId, canWrite, refusal, agentId, press, bare
       canWrite={canWrite}
       refusal={refusal}
       ringsFrom={{ agentId, campaignId }}
+      firstWords={firstWords}
       press={press}
       bare={bare}
     />
@@ -173,8 +183,11 @@ export function TestCallForm({
   ringsFrom,
   press = 0,
   bare = false,
+  firstWords = true,
 }: {
   slug: string;
+  /** Offers the agent's first words to hear, which a played message has none of. */
+  firstWords?: boolean;
   /** The rows alone, where the place they stand in is a card already. */
   bare?: boolean;
   /** Each new value is a press of a Call me outside the form (the section's folded row). */
@@ -244,7 +257,7 @@ export function TestCallForm({
       bare={bare}
       label="Test call"
       foot={
-        ringsFrom?.agentId && hearWork ? (
+        firstWords && ringsFrom?.agentId && hearWork ? (
           <div className="border-t border-line py-3 empty:hidden">
             <FirstWordsPlayer session={session} agentId={ringsFrom.agentId} work={hearWork} version={null} />
           </div>
@@ -772,7 +785,7 @@ export function AgentSection({
  * calling number once the account has paid and holds one, else from our test number
  * (D-1020); the form says which before the call.
  */
-export function TestCallSection(props: Common) {
+export function TestCallSection({ plays = false, ...props }: Common & { /** It plays the message (D-1335). */ plays?: boolean }) {
   const { session } = useClientRealm();
   const saved = useTestNumbers(session, props.campaignId);
   const first = saved.data?.numbers[0];
@@ -782,8 +795,12 @@ export function TestCallSection(props: Common) {
       id={CAMPAIGN_TEST_ANCHOR}
       title="Test call"
       tone="test"
-      hint="The chosen agent rings your phone."
-      info="It rings with this campaign's own script and settings, so you hear exactly what people will hear. The agent's own script is not changed."
+      hint={plays ? "Your phone rings and the message plays." : "The chosen agent rings your phone."}
+      info={
+        plays
+          ? "It plays the message, so you hear exactly what people will hear."
+          : "It rings with this campaign's own script and settings, so you hear exactly what people will hear. The agent's own script is not changed."
+      }
       value={first ? formatPhone(first) : saved.error ? NOT_LOADED() : "Hear it on your phone"}
       reveal={press}
       actionWhileShut
@@ -806,7 +823,7 @@ export function TestCallSection(props: Common) {
       }
     >
       <RowCards>
-        <HearItFirst {...props} press={press} />
+        <HearItFirst {...props} press={press} firstWords={!plays} />
         <TestCallList {...props} />
       </RowCards>
     </FoldSection>

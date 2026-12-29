@@ -135,21 +135,29 @@ export function settingsLine(p: Hours & Pick<ReceiptInput, "retry_policy">): str
   return `${hours}, ${plural(p.retry_policy.max_attempts, "try", "tries")}`;
 }
 
-/** The estimate as an amount, or null where there is none to give (`estimateWords` says why). */
-export function estimateAmount(estimate: CostEstimate | undefined): string | null {
+/**
+ * The estimate as an amount, or null where there is none to give (`estimateWords` says why). A
+ * played message has a known length, so its figure is the most it can come to and not a guess.
+ */
+export function estimateAmount(estimate: CostEstimate | undefined, plays = false): string | null {
+  if (plays) return estimate?.high_inr ? `Up to ${formatINR(estimate.high_inr)}` : null;
   return estimate?.low_inr && estimate.high_inr ? `${formatWholeINR(estimate.low_inr)} to ${formatWholeINR(estimate.high_inr)}` : null;
 }
 
 /** The estimate as one line, or the reason there is none. Null when it is not the viewer's to see. */
-export function estimateWords(estimate: CostEstimate | undefined): string | null {
+export function estimateWords(estimate: CostEstimate | undefined, plays = false): string | null {
   if (!estimate) return null;
   if (estimate.unknown === "no_billing_access") return null;
+  const most = plays ? estimateAmount(estimate, true) : null;
+  if (most) return `${most} for this list`;
   if (estimate.low_inr && estimate.high_inr) {
     return `About ${formatINR(estimate.low_inr)} to ${formatINR(estimate.high_inr)} for this list`;
   }
   switch (estimate.unknown) {
     case "no_people":
       return "Add people to see what it may cost";
+    case "no_message":
+      return "Add a message first";
     case "too_few_calls":
       return "Cost: not known yet. We need more of your calls to estimate it.";
     case "no_credit":

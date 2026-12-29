@@ -32,7 +32,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
 import { GOAL_WORDS } from "@/lib/callReview";
 
-import { OUTCOME_ORDER, OUTCOME_WORDS } from "./CampaignResults";
+import { OUTCOME_ORDER, personOutcomeWords } from "./CampaignResults";
 import { ChosenPeople } from "./ChosenPeople";
 import { EditPersonRow } from "./EditPersonRow";
 
@@ -79,6 +79,7 @@ export function ContactResults({
   refusal,
   listId,
   onList,
+  plays = false,
 }: {
   slug: string;
   campaignId: string;
@@ -91,6 +92,8 @@ export function ContactResults({
   /** Only the people of this list. */
   listId: string | undefined;
   onList: (listId: string | undefined) => void;
+  /** Its calls play a message (D-1335). */
+  plays?: boolean;
 }) {
   const { session, href } = useClientRealm();
   const from = useFromHere();
@@ -152,7 +155,7 @@ export function ContactResults({
       return next;
     });
   const active = [
-    ...(outcome ? [{ id: "outcome", label: `Outcome: ${OUTCOME_WORDS[outcome]}`, onRemove: () => choose(undefined) }] : []),
+    ...(outcome ? [{ id: "outcome", label: `Outcome: ${personOutcomeWords(outcome, plays)}`, onRemove: () => choose(undefined) }] : []),
     ...(listId && lists.some((list) => list.id === listId)
       ? [{ id: "list", label: `List: ${lists.find((list) => list.id === listId)?.name}`, onRemove: () => pickList(undefined) }]
       : []),
@@ -256,7 +259,7 @@ export function ContactResults({
               value={outcome ?? null}
               onChange={(next) => choose((next ?? undefined) as ContactOutcome | undefined)}
               allLabel="Any status"
-              chips={shown.map((o) => ({ value: o, label: `${OUTCOME_WORDS[o]} ${formatCount(data?.counts[o] ?? 0)}` }))}
+              chips={shown.map((o) => ({ value: o, label: `${personOutcomeWords(o, plays)} ${formatCount(data?.counts[o] ?? 0)}` }))}
             />
             )}
             </div>
@@ -356,14 +359,14 @@ export function ContactResults({
                         ) : null}
                         {told ? <p className="line-clamp-2 text-meta text-ink-muted [overflow-wrap:anywhere]">{told}</p> : null}
                         <div className="mt-1.5 sm:hidden">
-                          <PersonOutcome row={row} maxAttempts={maxAttempts} nextTry={nextTry} />
+                          <PersonOutcome row={row} plays={plays} maxAttempts={maxAttempts} nextTry={nextTry} />
                         </div>
                       </th>
                       <td className={`${CELL} hidden whitespace-nowrap text-body tabular-nums text-ink-muted @4xl:table-cell`}>
                         {named ? formatPhone(row.phone_e164) : ""}
                       </td>
                       <td className={`${CELL} hidden sm:table-cell`}>
-                        <PersonOutcome row={row} maxAttempts={maxAttempts} nextTry={nextTry} />
+                        <PersonOutcome row={row} plays={plays} maxAttempts={maxAttempts} nextTry={nextTry} />
                       </td>
                       <td className={`${CELL} text-right`}>{action(row, who)}</td>
                     </tr>
@@ -404,10 +407,12 @@ function PickPage({ picked, here, onChange }: { picked: number; here: number; on
 /** What happened to one person: the outcome, the tries used, and what comes next. */
 function PersonOutcome({
   row,
+  plays,
   maxAttempts,
   nextTry,
 }: {
   row: ContactResult;
+  plays: boolean;
   maxAttempts: number;
   nextTry: (at: string) => string;
 }) {
@@ -427,7 +432,7 @@ function PersonOutcome({
   return (
     <div className="min-w-0 space-y-0.5">
       <StatusPill tone={OUTCOME_TONE[row.outcome]} dot={row.outcome === "not_called" ? STATE_DOT.draft : undefined}>
-        {OUTCOME_WORDS[row.outcome]}
+        {personOutcomeWords(row.outcome, plays)}
       </StatusPill>
       {details.length > 0 ? <p className="text-meta text-ink-muted">{details.join(" · ")}</p> : null}
       {row.number_gone ? <p className="text-meta text-ink-muted">This number does not exist. Check it.</p> : null}

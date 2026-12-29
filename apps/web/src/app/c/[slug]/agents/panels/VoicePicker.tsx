@@ -13,7 +13,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 
-import { ActionButton, retryCanCure, useActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, retryCanCure, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { PickChip } from "@/components/callSentence";
 import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -62,12 +62,12 @@ export function VoicePicker({
 }) {
   return (
     <FootedDrawer open={open} onClose={onClose} title="Choose a voice" width="md" initialFocus="container" dirty={false} fit>
-      <Voices {...rest} onSaved={onClose} />
+      <AgentVoices {...rest} onSaved={onClose} />
     </FootedDrawer>
   );
 }
 
-function Voices({
+function AgentVoices({
   session,
   agent,
   held,
@@ -80,13 +80,98 @@ function Voices({
   lockReason: string | null;
   onSaved: () => void;
 }) {
-  const formId = useId();
   const catalogue = useEngineCatalogue(session);
   const save = useUpdateAgent(session, agent.id);
   const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: savedWords(catalogue) });
   const control = saveControl(save, feedback.status, lockReason, "engine_voice_id", onSaved);
   const price = useVoiceMinutePrices(session);
   const surcharge = useVoiceSurcharge(session, agent);
+  return (
+    <Voices
+      session={session}
+      inUse={agent.engine_voice_id ?? null}
+      speaks={agent.language_primary}
+      held={held}
+      lockReason={lockReason}
+      price={price}
+      surcharge={surcharge}
+      status={control.status}
+      error={control.error}
+      onTouch={control.clear}
+      onUse={(voiceId) => control.onSave(voiceId, () => undefined)}
+    />
+  );
+}
+
+/**
+ * The same voices for something other than an agent, such as a campaign's message (D-1335). The
+ * choice is handed back rather than saved, and no price stands on it: a message costs the same in
+ * every voice.
+ */
+export function VoiceChooser({
+  open,
+  onClose,
+  onUse,
+  ...rest
+}: {
+  open: boolean;
+  onClose: () => void;
+  session: Session;
+  /** The voice it has now. */
+  inUse: string | null;
+  /** The language it is said in, which the list opens on. */
+  speaks: string;
+  onUse: (voiceId: string) => void;
+}) {
+  return (
+    <FootedDrawer open={open} onClose={onClose} title="Choose a voice" width="md" initialFocus="container" dirty={false} fit>
+      <Voices
+        {...rest}
+        held={null}
+        lockReason={null}
+        price={null}
+        surcharge={null}
+        status="idle"
+        error={null}
+        onTouch={() => undefined}
+        onUse={(voiceId) => {
+          onUse(voiceId);
+          onClose();
+        }}
+      />
+    </FootedDrawer>
+  );
+}
+
+function Voices({
+  session,
+  inUse,
+  speaks,
+  held,
+  lockReason,
+  price,
+  surcharge,
+  status,
+  error,
+  onTouch,
+  onUse,
+}: {
+  session: Session;
+  inUse: string | null;
+  speaks: string;
+  held: EngineCatalogueVoice | null;
+  lockReason: string | null;
+  /** Null where a minute's price is not what this voice costs. */
+  price: ((rung: Rung["value"]) => VoiceMinutePrice) | null;
+  surcharge: string | null;
+  status: FeedbackStatus;
+  error: unknown;
+  /** Another voice was picked, so what the last save came to is over. */
+  onTouch: () => void;
+  onUse: (voiceId: string) => void;
+}) {
+  const formId = useId();
+  const catalogue = useEngineCatalogue(session);
   const [picked, setPicked] = useState<string | null>(null);
   const [rungPick, setRungPick] = useState<Rung["value"] | null>(null);
   // Null until the reader moves a filter: the list then opens on the agent's language.
@@ -95,7 +180,6 @@ function Voices({
   const loaded = loadedState(catalogue, "voices");
   if (!loaded.data) return loaded.node;
   const data = loaded.data;
-  const inUse = agent.engine_voice_id ?? null;
   const selected = picked ?? inUse;
   const listed = held && !data.voices.some((voice) => voice.voice_id === held.voice_id) ? [...data.voices, held] : data.voices;
   const onOffer = listed.filter((voice) => voice.standing === "offered");
@@ -113,7 +197,7 @@ function Voices({
   const closed = rungNow === "studio" && !data.studio_available;
   const offered = closed ? [] : onOffer.filter((voice) => voice.rung === rungNow);
 
-  const chosen = filterPick ?? { ...ANY, language: openingLanguage(onOffer, agent.language_primary) };
+  const chosen = filterPick ?? { ...ANY, language: openingLanguage(onOffer, speaks) };
   const choices = shelfChoices(offered);
   // A filter this kind has no choice of is not on the screen, so it narrows nothing here.
   const filters: ShelfFilters = {
@@ -129,7 +213,7 @@ function Voices({
 
   const pick = listed.find((voice) => voice.voice_id === selected) ?? null;
   const changed = selected !== null && selected !== inUse;
-  const pending = control.status === "pending";
+  const pending = status === "pending";
   const locked = lockReason !== null || pending;
 
   return (
@@ -140,12 +224,12 @@ function Voices({
       onSubmit={(event) => {
         event.preventDefault();
         if (!changed || locked) return;
-        control.onSave(selected, () => undefined);
+        onUse(selected);
       }}
     >
       <ReadAgainFailed what="The voices did not load again." read={catalogue} />
       {rungs.length > 1 ? <RungTabs rungs={rungs} value={rungNow} price={price} onChange={setRungPick} /> : null}
-      <Extras price={price(rungNow)} figure={rungs.length < 2} surcharge={surcharge} />
+      {price ? <Extras price={price(rungNow)} figure={rungs.length < 2} surcharge={surcharge} /> : null}
       <Filters
         rung={rung}
         choices={choices}
@@ -168,14 +252,14 @@ function Voices({
               session={session}
               voice={voice}
               light={voiceLight(voice, listed)}
-              language={heardLanguage(filters.language, agent.language_primary)}
+              language={heardLanguage(filters.language, speaks)}
               withLanguages={filters.language === ""}
               checked={selected === voice.voice_id}
               current={inUse === voice.voice_id}
               disabled={locked || !voice.offerable}
-              unspoken={kept(voice) ? unspokenNote(voice, agent.language_primary) : null}
+              unspoken={kept(voice) ? unspokenNote(voice, speaks) : null}
               onPick={() => {
-                control.clear();
+                onTouch();
                 setPicked(voice.voice_id);
               }}
             />
@@ -191,21 +275,21 @@ function Voices({
           </p>
         ) : null}
       </div>
-      <FormFoot problem={control.error ? <ProblemNotice error={control.error} /> : null} busy={pending}>
+      <FormFoot problem={error ? <ProblemNotice error={error} /> : null} busy={pending}>
         {lockReason ? (
           <p className="text-left! text-meta text-ink-muted">{lockReason}</p>
         ) : (
           <>
             <span className="text-meta text-ink-muted max-sm:order-last max-sm:basis-full max-sm:text-center sm:mr-auto">
-              {changed && pick ? nextCallWords(price(pick.rung)) : null}
+              {changed && pick && price ? nextCallWords(price(pick.rung)) : null}
             </span>
             <ActionButton
               type="submit"
               form={formId}
               variant="primary"
               className="max-sm:basis-full"
-              status={control.status}
-              retryable={retryCanCure(control.error)}
+              status={status}
+              retryable={retryCanCure(error)}
               pendingLabel="Saving…"
               successLabel="Saved"
               disabled={!changed && !pending}
@@ -235,14 +319,14 @@ function RungTabs({
 }: {
   rungs: readonly Rung[];
   value: Rung["value"];
-  price: (rung: Rung["value"]) => VoiceMinutePrice;
+  price: ((rung: Rung["value"]) => VoiceMinutePrice) | null;
   onChange: (rung: Rung["value"]) => void;
 }) {
   const name = useId();
   return (
     <div role="radiogroup" aria-label="Clear or Studio" className="grid auto-cols-fr grid-flow-col gap-1 rounded-[0.8125rem] bg-app p-1">
       {rungs.map((rung) => {
-        const cost = price(rung.value);
+        const cost = price?.(rung.value);
         const on = rung.value === value;
         return (
           <label
@@ -253,7 +337,7 @@ function RungTabs({
           >
             <input type="radio" name={name} value={rung.value} checked={on} onChange={() => onChange(rung.value)} className="sr-only" />
             <span className={`block text-heading ${on ? "text-brand-strong" : "text-ink"}`}>{rung.label}</span>{" "}
-            {cost.kind === "lot" || cost.kind === "card" ? (
+            {cost?.kind === "lot" || cost?.kind === "card" ? (
               <span className="block text-meta text-ink-muted tabular-nums">{priceWords(cost)}</span>
             ) : null}
           </label>
