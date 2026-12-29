@@ -36,6 +36,8 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   lead_hot: { get label() { return say("Goal reached"); }, tone: "ok", get action() { return say("Open their page"); }, rank: 3 },
   // L3-03: a call that ended asking the business to act, not yet marked handled.
   call_needs_you: { get label() { return say("Needs you"); }, tone: "warn", get action() { return say("Open the call"); }, rank: 3 },
+  // D-1332: they want another time, or did not pick up the reminder.
+  booking_needs_you: { get label() { return say("Needs you"); }, tone: "warn", get action() { return say("See it"); }, rank: 2 },
   // D-1149: a campaign call we cut short. The row has its own buttons (`CutShortRow`).
   call_cut_short: { get label() { return say("Cut short by us"); }, tone: "warn", get action() { return say("Call again"); }, rank: 3 },
   call_failed: { get label() { return say("Call failed"); }, tone: "stop", get action() { return say("Open the call"); }, rank: 4 },

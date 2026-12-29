@@ -1135,6 +1135,26 @@ class Settings(BaseSettings):
     #: A call-back asked for "in ten minutes" is booked at the next this many minutes of the clock
     #: (`calling_window.slot_after`, D-1163).
     callback_wait_round_minutes: int = Field(default=5, ge=1, le=30)
+    #: The calls an appointment places (D-1332), for a business that chose nothing of its own:
+    #: whether each kind goes out, how long before or after the time, the evening before when
+    #: that would be outside calling hours (an hour on the 24-hour clock), and how a call nobody
+    #: answers is tried again.
+    appointment_reminder_on: bool = True
+    appointment_reminder_minutes: int = Field(default=120, ge=15, le=2880)
+    appointment_evening_hour: int = Field(default=19, ge=16, le=20)
+    appointment_tries: int = Field(default=1, ge=0, le=3)
+    appointment_retry_minutes: int = Field(default=20, ge=10, le=240)
+    appointment_late_on: bool = False
+    appointment_late_minutes: int = Field(default=10, ge=5, le=120)
+    #: How long a booking lasts when nobody says.
+    appointment_duration_minutes: int = Field(default=30, ge=5, le=480)
+    #: How far ahead a client's Google Calendar is read for its bookings, and how often it is read
+    #: anyway: Google says some of its notifications are lost.
+    appointment_calendar_days: int = Field(default=60, ge=7, le=365)
+    appointment_calendar_poll_minutes: int = Field(default=15, ge=5, le=1440)
+    #: Whether events a client types into Google themselves are brought in (D-1333), when they
+    #: carry a phone number. The founder's choice, 29 Dec 2026; each client can turn it off.
+    appointment_calendar_new_events: bool = True
     #: Answers from the other side, hellos left out, past which a call is never "Hung up early"
     #: whatever its reading says (`crm/outcomes`, D-1244).
     hung_up_early_max_answers: int = Field(default=3, ge=1, le=20)

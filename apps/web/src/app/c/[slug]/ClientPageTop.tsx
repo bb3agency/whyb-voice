@@ -117,7 +117,7 @@ const TWO_COLUMNS: ReadonlySet<string> = new Set([
   "alerts", "business", "call-notices", "lead-details", "line-protection", "team",
 ]);
 const LISTS: ReadonlySet<string> = new Set([
-  "agents", "attention", "callbacks", "calls", "campaigns", "follow-ups", "inbound", "integrations", "lead-sources", "leads",
+  "agents", "appointments", "attention", "callbacks", "calls", "campaigns", "follow-ups", "inbound", "integrations", "lead-sources", "leads",
 ]);
 
 type Shape = "list" | "columns" | "page";

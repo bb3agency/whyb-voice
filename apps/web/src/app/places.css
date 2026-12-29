@@ -112,3 +112,13 @@
 :root [data-campaign-top="list"] [data-slot="page-top"] h1 {
   font-size: 1.75rem;
 }
+
+/* `AppointmentsScreen`: named by the business's own word, which can be a long one. */
+@media (max-width: 39.99rem) {
+  :root [data-tight-top] [data-slot="page-top"] {
+    column-gap: 0.5rem;
+  }
+  :root [data-tight-top][data-campaign-top="list"] [data-slot="page-top"] h1 {
+    font-size: 1.625rem;
+  }
+}

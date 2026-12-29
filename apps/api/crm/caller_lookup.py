@@ -154,6 +154,7 @@ WHEN_TO_SAY_IT: Final = "Say so only if they bring it up"
 def _why_we_rang(rang: Any) -> str:
     """What our call was about, from what placed it; empty when nothing says."""
     # Imported here: all of these reach this package.
+    from apps.api.appointments.calls import KEY_PREFIX as APPOINTMENT_PREFIX
     from apps.api.callbacks.service import CLIENT_SCHEDULE_PREFIX
     from apps.api.follow_ups.runner import CALLBACK_PREFIX
     from apps.api.ingest.lead_policy import new_lead_attempt
@@ -163,6 +164,8 @@ def _why_we_rang(rang: Any) -> str:
         return "because they had rung us"
     if new_lead_attempt(source) is not None:
         return "about the enquiry they sent"
+    if source.startswith(APPOINTMENT_PREFIX):
+        return "about their booking"
     if source and not source.startswith((CALLBACK_PREFIX, CLIENT_SCHEDULE_PREFIX)):
         return "as they had asked"
     if rang.purpose:
@@ -174,7 +177,8 @@ async def _our_side(session: AsyncSession, *, phone_e164: str) -> tuple[str, str
     """(when this person is next promised a call back, how we last rang them), each empty when
     there is nothing to tell."""
     # Our own calls that wait, a Follow-up's and a new lead's with its retries, are nothing this
-    # person was told of. Imported here: both reach this package.
+    # person was told of; nor is a booking's own reminder. Imported here: all reach this package.
+    from apps.api.appointments.calls import KEY_PREFIX as APPOINTMENT_PREFIX
     from apps.api.follow_ups.runner import CALLBACK_PREFIX
     from apps.api.ingest.lead_policy import (
         LEAD_INGEST_PREFIX,
@@ -182,7 +186,13 @@ async def _our_side(session: AsyncSession, *, phone_e164: str) -> tuple[str, str
         LEAD_RETRY_PREFIX,
     )
 
-    ours = (CALLBACK_PREFIX, LEAD_INGEST_PREFIX, LEAD_RELEASE_PREFIX, LEAD_RETRY_PREFIX)
+    ours = (
+        APPOINTMENT_PREFIX,
+        CALLBACK_PREFIX,
+        LEAD_INGEST_PREFIX,
+        LEAD_RELEASE_PREFIX,
+        LEAD_RETRY_PREFIX,
+    )
     row = (
         await session.execute(
             _OUR_SIDE_SQL,

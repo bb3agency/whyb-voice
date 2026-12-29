@@ -17,6 +17,7 @@ import type { OwnWordsRead } from "@/lib/api/ownWords";
 import { SIGNUP_TERMS_PATH } from "@/lib/api/signup";
 
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
+import { NO_BOOKINGS_PAGE } from "./fixtures/appointments";
 import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
 import { requestOf } from "./requestPath";
 import { recordUnanswered } from "./unansweredRoutes";
@@ -433,6 +434,9 @@ export function stubApi(routes: Routes): ApiCall[] {
         // deployment until an operator switches it on: an agent's Actions area then shows nothing.
         if (/^GET \/v1\/agents\/[^/]+\/public-lookups$/.test(scoped)) return jsonResponse(NO_PUBLIC_LOOKUPS);
         if (scoped === "GET /v1/integrations/credentials/usage") return jsonResponse([]);
+        // THE BOOKINGS PAGE (D-1332), answered "not in the menu" by default: the menu, the phone's bar
+        // and Settings ask. A test about bookings names the route.
+        if (scoped === "GET /v1/appointments/settings") return jsonResponse(NO_BOOKINGS_PAGE);
         // WHAT THE BUSINESS SET UP FOR CALLS (D-1178), answered "nothing yet" by default: the
         // Integrations page reads it. A test about a set-up names the route.
         if (scoped === "GET /v1/action-setups") return jsonResponse([]);
@@ -450,7 +454,7 @@ export function stubApi(routes: Routes): ApiCall[] {
         if (/^GET \/v1\/campaigns\/[^/]+\/lists$/.test(scoped)) return jsonResponse({ lists: [] });
         if (scoped === "GET /v1/agents/languages") return jsonResponse(DEFAULT_AGENT_LANGUAGES);
         // THE WORKING ROSTER, answered "no agents" by default: the client shell reads it for
-        // whether every agent helps customers (`useLeadNouns`), and none keeps the lead words
+        // whether every agent helps customers (`useAllSupport`), which none does in what
         // every existing assertion was written against. A test about agents names the route.
         if (scoped === "GET /v1/agents") return jsonResponse([]);
         // WHAT EACH AGENT HAS DONE, answered "no calls" by default: the agent page's header

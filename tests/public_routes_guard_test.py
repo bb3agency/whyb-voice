@@ -286,8 +286,11 @@ class TestWiring:
         own login to another address. Session cookie and current password, then a code.
 
         RAISED 77 -> 79 for `/v1/auth/client/invitations` and its `/{id}/join`: a client user sees
-        and joins a business that invited their own verified address. Session cookie only."""
-        assert len(exempt) <= 79, sorted(exempt)
+        and joins a business that invited their own verified address. Session cookie only.
+
+        RAISED 79 -> 80 for `POST /hooks/v1/google/calendar`: Google's notice that a client's
+        calendar changed. Believed only with the secret of a channel we made."""
+        assert len(exempt) <= 80, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

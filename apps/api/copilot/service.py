@@ -58,6 +58,7 @@ from apps.api.copilot import (
     admin_actions,
     admin_screens,
     admin_tools,
+    appointment_actions,
     areas,
     ask_data,
     attachments,
@@ -1493,6 +1494,7 @@ def realm_read_tools(realm: CopilotRealm) -> tuple[tools_module.ReadTool, ...]:
         # D-943: appended, so every earlier tool keeps its place in the cached prefix.
         *console_reads.PROMO_READS,
         *follow_up_actions.FOLLOW_UP_READS,
+        *appointment_actions.APPOINTMENT_READS,
     )
 
 

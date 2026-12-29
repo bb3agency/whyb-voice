@@ -37,12 +37,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import OutcomeTag, ascii_digits
 
-from apps.api.copilot.screens import CLIENT_SCREENS, PEOPLE, Screen, spoken
+from apps.api.copilot.screens import CLIENT_SCREENS, Screen, called, spoken
 from apps.api.core.rbac import ROLE_PERMISSIONS
 from apps.api.crm.note_language import shown_note
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.crm.schemas import LeadStatus
 from apps.api.db.like import contains_pattern, escape_like
+from apps.api.tenancy.own_words import OwnWords
 
 #: Each Telugu letter and the skeleton letter it reads as. Every other Telugu character
 #: (vowels, vowel signs, the virama, the visarga, length marks, digits) is deleted.
@@ -256,15 +257,17 @@ def _named(called: str, words: str) -> bool:
     return words in heard or all(any(p.startswith(w) for p in parts) for w in words.split())
 
 
-def find_screens(term: str, *, role: str | None, limit: int, people: str = PEOPLE) -> list[Screen]:
+def find_screens(
+    term: str, *, role: str | None, limit: int, own: OwnWords | None = None
+) -> list[Screen]:
     """The console screens this role may open whose name or a client word for it matches.
-    `people` is what the account's menu calls the list of its people."""
+    `own` is what the account calls its people and its bookings, as its menu does."""
     words = spoken(term)
     if not words:
         return []
     held = ROLE_PERMISSIONS.get(role or "", frozenset())
     open_to_role = [s for s in CLIENT_SCREENS if s.permission is None or s.permission in held]
-    shown = [replace(s, name=people) if s.name == PEOPLE else s for s in open_to_role]
+    shown = [replace(s, name=called(s.name, own)) for s in open_to_role]
     named = [s for s in shown if _named(s.name, words)]
     aliased = [
         s

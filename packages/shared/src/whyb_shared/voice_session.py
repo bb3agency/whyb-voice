@@ -239,6 +239,8 @@ END_CALL_ASK: Final = (
 #: Our own call-back action's name on every engine (`reliability/engine_actions.ACTION_NAMES`), and
 #: what the model is answered when it would book one for a caller who said they will ring us.
 ARRANGE_CALL: Final = "arrange_return_call"
+#: What a person says about their own booking (D-1332).
+ANSWER_BOOKING: Final = "answer_booking"
 CALLER_WILL_CALL: Final = (
     "Nothing was booked: they said THEY will call. Tell them they can call any time. Book one "
     "only if they ask you to call them."
@@ -733,6 +735,7 @@ class CallReport(BaseModel):
 
 
 __all__ = [
+    "ANSWER_BOOKING",
     "ARRANGE_CALL",
     "CALLER_WILL_CALL",
     "EDITED_WORDS_MAX",

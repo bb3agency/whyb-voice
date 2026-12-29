@@ -205,6 +205,14 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_signature",
     ),
+    "POST /hooks/v1/google/calendar": PublicRoute(
+        why=(
+            "Google's notice that a client's calendar changed (D-1333). It has no body and Google "
+            "signs none: the channel's token, minted by us and held as a hash, is compared before "
+            "anything is queued, and what it queues only reads the calendar."
+        ),
+        credential="channel_named",
+    ),
     "POST /hooks/v1/resend": PublicRoute(
         why=(
             "Resend's bounce, complaint and suppression reports (D-1130). Body bounded, then "

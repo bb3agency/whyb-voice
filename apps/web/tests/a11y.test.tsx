@@ -36,6 +36,8 @@ import { ADMIN_FORWARDING, CODES, READY_TO_FORWARD, SETTLED_TEST, WITH_LINE } fr
 import { JOURNEYS, newNumber } from "./fixtures/newNumbers";
 import { CALLER_QUESTION, FULL_ACCOUNT_IMPROVE, WEEKLY_SUMMARY } from "./fixtures/accountImprove";
 import { FULL_DIAGNOSIS, GIVE_TIME_ON } from "./fixtures/diagnosis";
+import { BOOKINGS_SETTINGS, booking, dayOf } from "./fixtures/appointments";
+import { istDateStamp } from "@/lib/istTime";
 
 import type { AiQuota } from "@/lib/api/aiQuota";
 import type { CallOutcomes } from "@/lib/api/callOutcomes";
@@ -142,6 +144,7 @@ import BreachPlaybookPage from "@/app/c/[slug]/breach-playbook/page";
 import CallerNoticePage from "@/app/c/[slug]/caller-notice/page";
 import CallbacksPage from "@/app/c/[slug]/callbacks/page";
 import MakeCallPage from "@/app/c/[slug]/make-a-call/page";
+import AppointmentsPage from "@/app/c/[slug]/appointments/page";
 import FollowUpsPage from "@/app/c/[slug]/follow-ups/page";
 import FollowUpPage from "@/app/c/[slug]/follow-ups/[followUpId]/page";
 import AssistantPage from "@/app/c/[slug]/assistant/page";
@@ -3846,6 +3849,22 @@ const CLIENT_SCREENS: Screen[] = [
     realm: "client",
     element: () => <AssistantPage />,
     routes: { "/v1/me": ME, ...workspaceRoutes() },
+  },
+  {
+    // Somebody who needs the owner, somebody late and somebody who came.
+    file: "c/[slug]/appointments/page.tsx",
+    realm: "client",
+    element: () => <AppointmentsPage />,
+    routes: {
+      "/v1/me": { ...ME, permissions: [...ME.permissions, "leads:dispatch"] },
+      "/v1/appointments/settings": BOOKINGS_SETTINGS,
+      [`/v1/appointments/days?from=${istDateStamp()}&days=5`]: { days: [] },
+      [`/v1/appointments?day=${istDateStamp()}`]: dayOf([
+        booking({ id: "a", state: "wants_time", needs_you: true, wanted_at: "2026-12-30T05:30:00Z" }),
+        booking({ id: "b", name: null, late: true, next_call: { kind: "late", at: "2026-12-29T11:10:00Z" } }),
+        booking({ id: "c", name: "Meena K", state: "arrived", arrived_at: "2026-12-29T10:55:00Z" }),
+      ]),
+    },
   },
   {
     // One Follow-up of each state a row can show, with the ready-made ones under them.

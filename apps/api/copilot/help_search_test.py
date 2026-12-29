@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from apps.api.copilot.help_library import by_id
+from apps.api.copilot.help_library import by_id, worded
 from apps.api.copilot.help_search import WORDS_FILE, search
 
 QUESTIONS: list[dict[str, Any]] = json.loads(
@@ -55,9 +55,9 @@ def test_the_persons_words_with_the_same_in_english_find_it_nearly_always() -> N
 def test_every_question_an_article_lists_finds_it_and_the_first_finds_it_first() -> None:
     """The first is the one the panel offers to ask."""
     for article in by_id().values():
-        assert search(article.questions[0])[0][1].id == article.id, article.questions[0]
+        assert search(worded(article.questions[0]))[0][1].id == article.id, article.questions[0]
         for question in article.questions:
-            assert article.id in _found(question), (article.id, question)
+            assert article.id in _found(worded(question)), (article.id, question)
 
 
 def test_most_questions_about_something_else_find_nothing() -> None:

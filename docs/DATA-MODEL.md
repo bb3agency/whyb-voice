@@ -428,6 +428,28 @@ follow_up_run_events(id, tenant_id, run_id FK, step_id, attempt, kind <= 32, res
   -- `follow_up_scan(stale_s)` is the minute tick's per-tenant worklist (SECURITY INVOKER).
   -- The migration gives every organisation a live "Call new leads" (version 1) from its
   -- `lead_call_policies` agent, wait and retries; those four columns are no longer written.
+appointments(id, tenant_id, lead_id NULL FK leads, name, phone_e164, starts_at, ends_at (after
+  starts_at), with_whom, state IN (booked, coming, wants_time, no_answer, arrived, cancelled),
+  wanted_at, wanted_words, asked_at, answered_at, arrived_at, cancelled_at, source IN (call,
+  typed, list, calendar), agent_id NULL FK agents, source_call_id NULL FK calls, created_by NULL
+  FK users, version, call_kind NULL IN (reminder, late), call_attempt, next_call_at,
+  call_booked_at, call_by_person, no_call_reason, calls_made, credential_id NULL FK
+  integration_credentials, calendar_id, event_id, event_etag, event_synced_version,
+  calendar_problem, created_at, updated_at; UNIQUE(tenant_id, calendar_id, event_id))
+appointment_steps(id, tenant_id, appointment_id FK, kind <= 32, by_kind IN (person, agent,
+  caller, calendar, system), by_user, call_id (plain ids), from_at, to_at, at)   -- APPEND-ONLY
+appointment_settings(tenant_id PK, shown, agent_id, reminder_on, reminder_minutes, evening_at,
+  tries, retry_minutes, late_on, late_minutes, duration_minutes, credential_id, calendar_id,
+  take_new_events, created_at, updated_at)   -- NULL = the platform's setting
+calendar_channels(id, tenant_id, credential_id FK, calendar_id, channel_id, token_hash,
+  resource_id, expires_at, last_pulled_at, last_problem, created_at, updated_at;
+  UNIQUE(tenant_id, credential_id, calendar_id), UNIQUE(channel_id))
+  -- a6d3f8b1c942, D-1332 and D-1333 (docs/APPOINTMENTS.md). `version` moves with every change; a
+  -- call booked for an older one is stood down, and `event_synced_version` is the one Google
+  -- holds. All four FORCEd tenant_isolation; zero-rows proof `tests/appointments_calls_test.py`.
+  -- Both erasures call a booking off and forget who it was for (`retention._erase_appointments`).
+  -- `appointment_scan()` and `calendar_scan()` are the ticks' per-tenant worklists (SECURITY
+  -- INVOKER).
 prompt_versions(id, tenant_id, agent_id, version INT, body TEXT, compiled_t0_context TEXT,
   notes TEXT, created_by, published_at, UNIQUE(agent_id,version))   -- full history + rollback
   -- notes = operator-facing "why this version exists" ("rollback to v3", "new pricing").

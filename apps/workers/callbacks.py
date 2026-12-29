@@ -21,6 +21,7 @@ from whyb_shared.calling_window import ist_wall_clock
 
 from apps.api.agents.dial_through import dial_through, hold_for_dial
 from apps.api.agents.service import DialUnconfirmedError, dispatch_call
+from apps.api.appointments import calls as appointment_calls
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
@@ -163,7 +164,17 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
         # A Follow-up's call (D-940): dialled like any call-back, and its run is told what
         # became of it.
         step_call = follow_up_runner.parse_callback_key(callback.source_execution_id)
+        # A booking's own call (D-1332): stood down when the booking moved on since.
+        booking = appointment_calls.parse_key(callback.source_execution_id)
         async with tenant_session(tenant_id) as session:
+            if booking is not None and not await appointment_calls.still_wanted(session, booking):
+                await callbacks.settle(
+                    session,
+                    callback.id,
+                    status="cancelled",
+                    reason=appointment_calls.STALE_REASON,
+                )
+                continue
             if (
                 step_call is not None
                 and await follow_up_runner.callback_still_wanted(session, step_call) == "stale"
@@ -316,7 +327,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
 
             # Their own words on the call it was promised on, by today's rules (D-1264). Last
             # before the dial, so only a call back about to ring pays for reading them.
-            if step_call is None and attempt is None:
+            if step_call is None and attempt is None and booking is None:
                 refused = await refused_on_its_call(session, callback)
                 if refused is not None:
                     await _refused_after_all(session, tenant_id, callback, refused)

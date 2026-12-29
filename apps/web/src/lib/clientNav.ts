@@ -32,6 +32,7 @@ import {
   BookOpen,
   Bot,
   BrainCircuit,
+  CalendarCheck,
   CalendarClock,
   CaseSensitive,
   ClipboardList,
@@ -152,6 +153,15 @@ export function clientNavigation(slug: string): NavGroup[] {
         { href: `/c/${slug}/phone-number`, label: "Phone numbers", icon: Hash },
         // What happens to callers if an agent cannot take calls (D-701).
         { href: `/c/${slug}/settings/line-protection`, label: "If a line fails", icon: LifeBuoy },
+      ],
+    },
+    {
+      // D-1332: who is coming and when. In the menu of a business that takes bookings, under its own
+      // word for them (`withBookings`, `inAccountWords`).
+      heading: null,
+      divider: true,
+      items: [
+        { href: `/c/${slug}/appointments`, label: "Bookings", icon: CalendarCheck },
       ],
     },
     {
@@ -319,7 +329,7 @@ export function showsTrialNav(trial: { on_trial: boolean; minutes_used: number }
 export function inAccountWords(groups: NavGroup[], slug: string, own: OwnWords): NavGroup[] {
   const words = new Map([
     [`/c/${slug}/leads`, own.People],
-    [`/c/${slug}/appointments`, own.Bookings],
+    [bookingsHref(slug), own.Bookings],
   ]);
   return groups.map((group) => {
     const word = words.get(group.items[0]?.href ?? "");
@@ -327,4 +337,16 @@ export function inAccountWords(groups: NavGroup[], slug: string, own: OwnWords):
     const [first, ...others] = group.items;
     return { ...group, heading: group.heading === null ? null : word, items: [{ ...first!, label: word }, ...others] };
   });
+}
+
+const bookingsHref = (slug: string) => `/c/${slug}/appointments`;
+
+/**
+ * The menu with the bookings page or without it. With it, the page leads the part Calls would begin,
+ * so the line over Calls moves up to it; without it, the menu is as it was before there was such a page.
+ */
+export function withBookings(groups: NavGroup[], slug: string, shown: boolean): NavGroup[] {
+  const at = groups.findIndex((group) => group.items[0]?.href === bookingsHref(slug));
+  if (!shown) return groups.filter((_, index) => index !== at);
+  return groups.map((group, index) => (index === at + 1 ? { ...group, divider: false } : group));
 }

@@ -25,6 +25,7 @@ from apps.api.copilot.account_actions import ACCOUNT_ACTIONS
 from apps.api.copilot.actions import WriteRefusedError
 from apps.api.copilot.agent_setup_actions import AGENT_SETUP_ACTIONS
 from apps.api.copilot.agent_tool_actions import AGENT_TOOL_ACTIONS
+from apps.api.copilot.appointment_actions import APPOINTMENT_ACTIONS
 from apps.api.copilot.call_actions import CALL_ACTIONS
 from apps.api.copilot.campaign_actions import (
     CAMPAIGN_ACTIONS,
@@ -98,6 +99,7 @@ def test_each_is_on_its_buttons_permission_and_only_the_form_filler_skips_the_cl
         + len(PIN_ACTIONS)
         # D-940: the Follow-up actions APPEND.
         + len(FOLLOW_UP_ACTIONS)
+        + len(APPOINTMENT_ACTIONS)
         # F-10: campaign archive and restore APPEND.
         + len(CAMPAIGN_ARCHIVE_ACTIONS)
         # The script draft APPENDS.

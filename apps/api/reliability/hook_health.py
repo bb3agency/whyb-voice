@@ -29,7 +29,14 @@ from apps.api.core.redis import get_redis
 log = get_logger(__name__)
 
 Hook = Literal[
-    "razorpay", "resend", "whatsapp", "kyc", "pipecat_cloud", "cloudflare", "plivo_heard"
+    "razorpay",
+    "resend",
+    "whatsapp",
+    "kyc",
+    "pipecat_cloud",
+    "cloudflare",
+    "plivo_heard",
+    "google_calendar",
 ]
 
 #: The `type` / `event` of our own self-test delivery. Verified and answered like any other and

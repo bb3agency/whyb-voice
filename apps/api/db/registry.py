@@ -10,6 +10,7 @@ from apps.api.agents import models as agents_models
 from apps.api.agents import phone_proof_models
 from apps.api.announcements import models as announcements_models
 from apps.api.api_keys import models as api_keys_models
+from apps.api.appointments import models as appointments_models
 from apps.api.authn import models as authn_models
 from apps.api.billing import models as billing_models
 from apps.api.billing import payment_models as billing_payment_models
@@ -59,6 +60,7 @@ __all__ = [
     "agents_models",
     "announcements_models",
     "api_keys_models",
+    "appointments_models",
     "authn_models",
     "billing_models",
     "billing_payment_models",
@@ -173,6 +175,11 @@ TENANT_TABLES = [
     "follow_up_versions",
     "follow_up_runs",
     "follow_up_run_events",
+    # Bookings, what happened to each, a client's settings for them and Google's channels (D-1332).
+    "appointments",
+    "appointment_steps",
+    "appointment_settings",
+    "calendar_channels",
     # Example-line steps the platform changed for an owner, so the change undoes exactly
     # (migration `d7c2e9a4f6b1`).
     "script_line_changes",
@@ -1584,4 +1591,7 @@ APPEND_ONLY_TABLES = [
     # What happened at each step of a run (D-940): ids and short codes, the record a client
     # reads on the Runs tab and the key that makes a worker retry a no-op.
     "follow_up_run_events",
+    # What happened to a booking (D-1332): ids, codes and times, which the client reads as its
+    # history and the next call is planned from.
+    "appointment_steps",
 ]

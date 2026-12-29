@@ -20,6 +20,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import Settings
 
+from apps.api.appointments.calendar_sync import HOOK_PATH as CALENDAR_PATH
 from apps.api.billing.payments import SUBSCRIBED_EVENTS, payment_capability
 from apps.api.billing.payments import sign_webhook as sign_razorpay
 from apps.api.compliance.kyc_providers import available_provider
@@ -41,6 +42,7 @@ log = get_logger(__name__)
 HookKey = Literal[
     "razorpay",
     "resend",
+    "google_calendar",
     "whatsapp",
     "kyc",
     "plivo",
@@ -170,6 +172,18 @@ HOOKS: Final[tuple[HookDefinition, ...]] = (
         events=RESEND_EVENTS,
         secret_key="resend_webhook_secret",
         testable=True,
+    ),
+    HookDefinition(
+        key="google_calendar",
+        name="Clients' Google Calendars",
+        purpose="Tells us when a booking is changed in a client's own calendar.",
+        host="api",
+        path=CALENDAR_PATH,
+        set_by="automatic",
+        where="We ask Google for each connected calendar, and again before it runs out.",
+        missing=lambda s: _unset(
+            s, "google_oauth_client_id", "google_oauth_client_secret", "engine_actions_base_url"
+        ),
     ),
     HookDefinition(
         key="pipecat_cloud",

@@ -96,7 +96,7 @@ from typing import Final
 
 from apps.api.copilot.identity import ASSISTANT_NAME
 from apps.api.core.rbac import ROLE_PERMISSIONS, Permission
-from apps.api.tenancy.own_words import capitalised, in_use
+from apps.api.tenancy.own_words import OwnWords, capitalised, in_use
 
 #: The sidebar entry a screen sits under, whose other screens are tabs or rows beside it (D-1205).
 #: `None` is a screen that is an entry of its own, described as "in the left sidebar" rather
@@ -106,8 +106,9 @@ Group = str | None
 KNOWLEDGE: Final = "Knowledge"
 INBOUND: Final = "Inbound"
 CALLS: Final = "Calls"
-#: The one entry a business reads under its own word for its people (`called`).
+#: The two entries a business reads under its own words (`called`).
 PEOPLE: Final = "People"
+BOOKINGS: Final = "Bookings"
 PERFORMANCE: Final = "Performance"
 BILLING: Final = "Billing"
 SETTINGS: Final = "Settings"
@@ -146,10 +147,14 @@ class Screen:
     formerly: tuple[str, ...] = ()
 
 
-def called(name: str) -> str:
-    """A screen's or an entry's name as this account's menu shows it: the one that lists its
-    people goes by the business's own word (`clientNav.inAccountWords`)."""
-    return capitalised(in_use().people) if name == PEOPLE else name
+def called(name: str, words: OwnWords | None = None) -> str:
+    """A screen's or an entry's name as this account's menu shows it: its people and its
+    bookings go by the business's own words (`clientNav.inAccountWords`). `words` when they are
+    not those of the run being answered."""
+    own = words or in_use()
+    if name == PEOPLE:
+        return capitalised(own.people)
+    return capitalised(own.bookings) if name == BOOKINGS else name
 
 
 def spoken(name: str) -> str:
@@ -278,6 +283,16 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         "calls go to, and anything that went wrong with a line lately.",
         aliases=("line protection", "backup number", "fallback phone", "line down", "outage"),
         formerly=("Line protection",),
+    ),
+    Screen(
+        route="/c/{slug}/appointments",
+        name=BOOKINGS,
+        group=None,
+        summary=(
+            "Who is coming and when, by day: who said yes, who has arrived, who needs you, the "
+            "calls before and after their time, and adding one person or a list."
+        ),
+        aliases=("appointments", "site visits", "who is coming", "visits", "arrivals"),
     ),
     Screen(
         route="/c/{slug}/calls",
@@ -485,7 +500,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         group=SETTINGS,
         summary="What this business calls its people and its bookings, and its name for each "
         "stage. The owner can change any of them.",
-        aliases=("rename leads", "stage names", "rename stages", "call them patients"),
+        aliases=("rename leads", "stage names", "rename stages", "what we call customers"),
     ),
     Screen(
         route="/c/{slug}/settings/team",

@@ -1,0 +1,878 @@
+"""`/v1/appointments` (D-1332), the client realm. The contract is docs/APPOINTMENTS.md §5.
+
+Reads are `leads:read` and changes `leads:dispatch`, as for a Follow-up, because a booking places
+calls; the settings are the owner's (`org:manage`). Every write is audited in its own transaction.
+Literal paths are declared before `/{appointment_id}`.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from datetime import UTC, date, datetime, timedelta
+from typing import Annotated, Any, Final, cast
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.actions.execution import agent_language
+from apps.api.appointments import calendar_sync, calls, lists, rules, service
+from apps.api.appointments import schemas as s
+from apps.api.appointments import settings as own
+from apps.api.appointments.models import CALL_KINDS
+from apps.api.compliance.audit import write_audit
+from apps.api.core.auth import client_request_ip, requires
+from apps.api.core.context import Principal
+from apps.api.core.deps import db
+from apps.api.core.errors import ProblemError
+from apps.api.core.logging import get_logger
+from apps.api.core.rbac import permission_meta
+from apps.api.crm.one_call import normalised_phone
+from apps.api.ingest.service import PUBLISHED_AGENT
+from apps.api.reliability.engine_actions import sync_client_actions_now
+from apps.api.teach.routes import read_bounded_upload
+from apps.api.tenancy.own_words import words_for
+
+log = get_logger(__name__)
+
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
+Reader = Annotated[Principal, Depends(requires("leads:read"))]
+Writer = Annotated[Principal, Depends(requires("leads:dispatch"))]
+Owner = Annotated[Principal, Depends(requires("org:manage"))]
+
+router = APIRouter(prefix="/v1/appointments", tags=["appointments"])
+
+#: How far back and ahead a day may be asked for.
+_REACH: Final = timedelta(days=400)
+LIST_MAX_BYTES: Final = 4 * 1024 * 1024
+#: A file is read while its owner waits, in a process that is stopped after this.
+LIST_READ_S: Final = 25.0
+LIST_WAIT_S: Final = 15.0
+_LIST_ENDINGS: Final = frozenset({"xlsx", "csv", "tsv", "txt", "docx", "pdf"})
+
+
+def _tenant(principal: Principal) -> UUID:
+    assert principal.tenant_id is not None
+    return principal.tenant_id
+
+
+def _actor(principal: Principal) -> service.Actor:
+    return service.Actor("person", user_id=principal.client_user_id)
+
+
+async def _audit(
+    session: AsyncSession,
+    request: Request,
+    principal: Principal,
+    what: str,
+    *,
+    object_id: UUID | None = None,
+    summary: dict[str, Any] | None = None,
+) -> None:
+    await write_audit(
+        session,
+        action=f"appointment.{what}",
+        actor=principal,
+        tenant_id=_tenant(principal),
+        object_type="appointment",
+        object_id=str(object_id) if object_id else None,
+        ip=client_request_ip(request),
+        summary=summary or {},
+    )
+
+
+# --- shaping --------------------------------------------------------------------------------
+
+_LAST_CALLS: Final = text(
+    "SELECT DISTINCT ON (appointment_id) appointment_id, kind, at FROM appointment_steps "
+    "WHERE appointment_id = ANY(:ids) AND kind IN ('reminder_answered', 'reminder_missed', "
+    "'reminder_tried', 'reminder_refused', 'late_answered', 'late_missed', 'late_refused') "
+    "ORDER BY appointment_id, at DESC, id DESC"
+)
+
+
+async def _shaped(
+    session: AsyncSession, rows: Sequence[service.Row], *, now: datetime
+) -> list[s.AppointmentOut]:
+    found = await session.execute(_LAST_CALLS, {"ids": [row.id for row in rows]})
+    last = {UUID(str(r[0])): (str(r[1]), r[2]) for r in found}
+    return [_out(row, last.get(row.id), now) for row in rows]
+
+
+def _out(row: service.Row, last: tuple[str, datetime] | None, now: datetime) -> s.AppointmentOut:
+    called = None
+    if last is not None:
+        kind, _, ended = last[0].partition("_")
+        called = s.LastCallOut(kind=cast(Any, kind), at=last[1], reached=ended == "answered")
+    if row.event_id is None and row.calendar_id is None:
+        calendar = None
+    elif row.calendar_problem is not None:
+        calendar = "problem"
+    else:
+        calendar = "in_step" if row.event_synced_version == row.version else "waiting"
+    return s.AppointmentOut(
+        id=row.id,
+        starts_at=row.starts_at,
+        ends_at=row.ends_at,
+        name=row.name,
+        phone_e164=row.phone_e164,
+        lead_id=row.lead_id,
+        with_whom=row.with_whom,
+        state=row.state,
+        needs_you=row.state in rules.NEEDS_OWNER,
+        late=rules.is_late(row.state, row.starts_at, now=now),
+        wanted_at=row.wanted_at,
+        wanted_words=row.wanted_words,
+        next_call=s.NextCallOut(kind=row.call_kind, at=row.next_call_at)
+        if row.call_kind is not None and row.next_call_at is not None
+        else None,
+        no_call_reason=cast(Any, row.no_call_reason),
+        last_call=called,
+        calls_made=row.calls_made,
+        answered_at=row.answered_at,
+        arrived_at=row.arrived_at,
+        source=row.source,
+        calendar=cast(Any, calendar),
+        updated_at=row.updated_at,
+    )
+
+
+async def _one(session: AsyncSession, row: service.Row) -> s.AppointmentOut:
+    return (await _shaped(session, [row], now=datetime.now(UTC)))[0]
+
+
+def _counts(rows: Sequence[service.Row]) -> s.BookingCountsOut:
+    """Each counted once, in the order the page reads them."""
+    standing = [row for row in rows if row.state != "cancelled"]
+    return s.BookingCountsOut(
+        total=len(standing),
+        arrived=sum(row.state == "arrived" for row in standing),
+        coming=sum(row.state == "coming" for row in standing),
+        needs_you=sum(row.state in rules.NEEDS_OWNER for row in standing),
+        not_asked=sum(row.state == "booked" for row in standing),
+        cancelled=len(rows) - len(standing),
+    )
+
+
+def _within_reach(day: date) -> None:
+    if abs(day - service.today()) > _REACH:
+        raise ProblemError(
+            kind="validation",
+            code="appointment_day_too_far",
+            title="That day is too far away",
+            detail="Choose a day within a year of today.",
+        )
+
+
+# --- reading --------------------------------------------------------------------------------
+
+
+@router.get(
+    "",
+    response_model=s.DayOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="One day's bookings, who has arrived and who needs you",
+)
+async def read_day(
+    session: Session,
+    _: Reader,
+    day: Annotated[date | None, Query(description="A day in India; today when left out.")] = None,
+) -> s.DayOut:
+    wanted, now = day or service.today(), datetime.now(UTC)
+    _within_reach(wanted)
+    rows = await service.of_day(session, wanted)
+    ahead = next(
+        (row for row in rows if row.starts_at >= now and row.state not in rules.OVER), None
+    )
+    return s.DayOut(
+        day=wanted,
+        today=service.today(),
+        counts=_counts(rows),
+        next=s.NextOut(
+            id=ahead.id, name=ahead.name, phone_e164=ahead.phone_e164, starts_at=ahead.starts_at
+        )
+        if ahead is not None
+        else None,
+        items=await _shaped(session, rows, now=now),
+    )
+
+
+@router.get(
+    "/days",
+    response_model=s.DaysOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="How many bookings each of the next days holds",
+)
+async def read_days(
+    session: Session,
+    _: Reader,
+    start: Annotated[date | None, Query(alias="from")] = None,
+    days: Annotated[int, Query(ge=1, le=62)] = 7,
+) -> s.DaysOut:
+    first = start or service.today()
+    _within_reach(first)
+    held = await service.per_day(session, first, days)
+    return s.DaysOut(
+        days=[
+            s.DayCountOut(day=on, total=held.get(on, (0, 0))[0], needs_you=held.get(on, (0, 0))[1])
+            for on in (first + timedelta(days=n) for n in range(days))
+        ]
+    )
+
+
+@router.get(
+    "/people",
+    response_model=s.PeopleOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="Whom bookings have been with, the most used first",
+)
+async def read_people(session: Session, _: Reader) -> s.PeopleOut:
+    return s.PeopleOut(with_whom=list(await service.names_with(session)))
+
+
+@router.get(
+    "/next-call",
+    response_model=s.NextCallPreviewOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="When a booking at this time would be called, before it is saved",
+)
+async def preview_next_call(
+    session: Session, principal: Reader, starts_at: Annotated[datetime, Query()]
+) -> s.NextCallPreviewOut:
+    if starts_at.tzinfo is None:
+        raise ProblemError(
+            kind="validation",
+            code="appointment_time_unclear",
+            title="Choose the time again",
+            detail="The time came without its time zone.",
+        )
+    _refuse_far(starts_at, datetime.now(UTC))
+    resolved = await own.resolve(session, tenant_id=_tenant(principal))
+    planned = rules.plan(
+        state="booked",
+        starts_at=starts_at,
+        figures=resolved.figures,
+        now=datetime.now(UTC),
+        has_number=True,
+        reminded=False,
+        called_late=False,
+    )
+    if isinstance(planned, rules.Planned) and resolved.agent_id is None:
+        planned = "no_agent"
+    going = planned if isinstance(planned, rules.Planned) else None
+    return s.NextCallPreviewOut(
+        kind=going.kind if going else None,
+        at=going.at if going else None,
+        agent_name=await _agent_name(session, resolved.agent_id),
+        reason=None if isinstance(planned, rules.Planned) else planned,
+    )
+
+
+async def _agent_name(session: AsyncSession, agent_id: UUID | None) -> str | None:
+    if agent_id is None:
+        return None
+    name = await session.scalar(text("SELECT name FROM agents WHERE id = :id"), {"id": agent_id})
+    return str(name) if name else None
+
+
+# --- the settings ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/settings",
+    response_model=s.AppointmentSettingsOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="When bookings place their calls, who calls, and the calendar they are kept in",
+)
+async def read_settings(session: Session, principal: Reader) -> s.AppointmentSettingsOut:
+    return await _settings(session, _tenant(principal))
+
+
+async def _settings(session: AsyncSession, tenant_id: UUID) -> s.AppointmentSettingsOut:
+    resolved = await own.resolve(session, tenant_id=tenant_id)
+    figures, offered = resolved.figures, own.choices()
+    agents = (
+        await session.execute(
+            text(
+                f"SELECT id, name FROM agents WHERE {PUBLISHED_AGENT} AND direction <> 'inbound' "
+                "ORDER BY created_at, id LIMIT 100"
+            )
+        )
+    ).all()
+
+    def with_own(key: str, value: Any) -> list[Any]:
+        """The values offered, with the one in force among them whoever set it."""
+        return sorted({*offered[key], value})
+
+    language = await agent_language(session, resolved.agent_id) if resolved.agent_id else None
+    # Said with a time of the coming hours, for the words on the screen only.
+    now = datetime.now(UTC)
+    says = {
+        kind: await calls.line_for(
+            session,
+            kind,
+            (now + timedelta(hours=2)).replace(minute=30),
+            tenant_id=tenant_id,
+            language=language,
+            now=now,
+        )
+        or None
+        for kind in CALL_KINDS
+    }
+    return s.AppointmentSettingsOut(
+        shown=resolved.shown,
+        reminder_on=figures.reminder_on,
+        reminder_minutes=figures.reminder_minutes,
+        evening_at=figures.evening_at,
+        tries=figures.tries,
+        retry_minutes=figures.retry_minutes,
+        late_on=figures.late_on,
+        late_minutes=figures.late_minutes,
+        duration_minutes=resolved.duration_minutes,
+        agent_id=resolved.agent_id,
+        agent_name=await _agent_name(session, resolved.agent_id),
+        own=sorted(resolved.own),
+        choices=s.ChoicesOut(
+            reminder_minutes=with_own("reminder_minutes", figures.reminder_minutes),
+            evening_at=with_own("evening_at", figures.evening_at.isoformat("minutes")),
+            tries=with_own("tries", figures.tries),
+            retry_minutes=with_own("retry_minutes", figures.retry_minutes),
+            late_minutes=with_own("late_minutes", figures.late_minutes),
+            duration_minutes=with_own("duration_minutes", resolved.duration_minutes),
+        ),
+        agents=[s.AgentChoiceOut(id=row[0], name=row[1]) for row in agents],
+        calendars=await _calendars(session, tenant_id),
+        calendar=await _calendar_state(session, resolved),
+        says=s.SaysOut(**says),
+    )
+
+
+async def _calendars(session: AsyncSession, tenant_id: UUID) -> list[s.CalendarChoiceOut]:
+    """Every calendar this account can keep bookings in: its connections' main ones, and any an
+    agent books in already."""
+    names = {
+        UUID(str(row[0])): str(row[1])
+        for row in await session.execute(
+            text(
+                "SELECT id, label FROM integration_credentials WHERE kind = 'google_calendar' "
+                "ORDER BY created_at, id LIMIT 50"
+            )
+        )
+    }
+    held = {(credential, "primary") for credential in names} | {
+        (ref.credential_id, ref.calendar_id)
+        for ref in await calendar_sync.calendars_in_use(session, tenant_id=tenant_id)
+        if ref.credential_id in names
+    }
+    return [
+        s.CalendarChoiceOut(
+            credential_id=credential,
+            calendar_id=calendar,
+            label=names[credential]
+            if calendar == "primary"
+            else f"{names[credential]}: {calendar}",
+        )
+        for credential, calendar in sorted(held, key=lambda one: (names[one[0]], one[1]))
+    ]
+
+
+async def _calendar_state(session: AsyncSession, resolved: own.Resolved) -> s.CalendarStateOut:
+    calendar = resolved.calendar
+    row = (
+        (
+            await session.execute(
+                text(
+                    "SELECT last_pulled_at, last_problem FROM calendar_channels "
+                    "WHERE credential_id = :cred AND calendar_id = :cal"
+                ),
+                {"cred": calendar.credential_id, "cal": calendar.calendar_id},
+            )
+        ).first()
+        if calendar is not None
+        else None
+    )
+    state = None
+    if calendar is not None:
+        state = (
+            "checking"
+            if row is None or row[0] is None
+            else "problem"
+            if row[1] is not None
+            else "in_step"
+        )
+    return s.CalendarStateOut(
+        credential_id=calendar.credential_id if calendar else None,
+        calendar_id=calendar.calendar_id if calendar else None,
+        state=cast(Any, state),
+        problem=str(row[1]) if row is not None and row[1] is not None else None,
+        last_checked_at=row[0] if row is not None else None,
+        take_new_events=resolved.take_new_events,
+    )
+
+
+@router.put(
+    "/settings",
+    response_model=s.AppointmentSettingsOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Change when bookings place their calls, who calls, or their calendar",
+)
+async def save_settings(
+    body: s.AppointmentSettingsIn, session: Session, request: Request, principal: Owner
+) -> s.AppointmentSettingsOut:
+    tenant_id = _tenant(principal)
+    changes = body.model_dump(exclude_unset=True)
+    if "calendar" in changes:
+        chosen = body.calendar
+        changes.pop("calendar")
+        if chosen is not None and not any(
+            (c.credential_id, c.calendar_id) == (chosen.credential_id, chosen.calendar_id)
+            for c in await _calendars(session, tenant_id)
+        ):
+            raise ProblemError.not_found("calendar")
+        changes["credential_id"] = chosen.credential_id if chosen else None
+        changes["calendar_id"] = chosen.calendar_id if chosen else None
+    if body.agent_id is not None:
+        callable_agent = await session.scalar(
+            text(
+                f"SELECT 1 FROM agents WHERE id = :id AND {PUBLISHED_AGENT} "
+                "AND direction <> 'inbound'"
+            ),
+            {"id": body.agent_id},
+        )
+        if callable_agent is None:
+            raise ProblemError.business_rule(
+                "appointment_agent_cannot_call",
+                "This agent cannot make calls.",
+                remediation="Choose an agent that is switched on and makes calls.",
+            )
+    before = (await own.resolve(session, tenant_id=tenant_id)).shown
+    await own.save(session, tenant_id=tenant_id, changes=changes)
+    await service.replan_all(session, tenant_id=tenant_id, now=datetime.now(UTC))
+    await calendar_sync.ensure_rows(session, tenant_id=tenant_id)
+    await _audit(
+        session, request, principal, "settings_changed", summary={"fields": sorted(changes)}
+    )
+    if (await own.resolve(session, tenant_id=tenant_id)).shown != before:
+        await _agents_follow(session)
+    return await _settings(session, tenant_id)
+
+
+async def _agents_follow(session: AsyncSession) -> None:
+    """The agents hold `answer_booking` only while the account keeps bookings here."""
+    rows = await session.execute(
+        text(f"SELECT id FROM agents WHERE {PUBLISHED_AGENT} ORDER BY id LIMIT 100")
+    )
+    for agent_id in rows.scalars().all():
+        await sync_client_actions_now(session, agent_id=UUID(str(agent_id)))
+
+
+# --- a list ---------------------------------------------------------------------------------
+
+
+def _columns(raw: str | None) -> dict[lists.Part, int | None] | None:
+    if not raw:
+        return None
+    try:
+        found = json.loads(raw)
+        return {part: None if found.get(part) is None else int(found[part]) for part in lists.PARTS}
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ProblemError(
+            kind="validation",
+            code="appointment_list_columns",
+            title="Choose the columns again",
+            detail="We could not read which column is which.",
+        ) from exc
+
+
+@router.post(
+    "/list/read",
+    response_model=s.ListReadOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Read a list of bookings from a file or pasted text. Nothing is saved.",
+)
+async def read_list(
+    session: Session,
+    principal: Writer,
+    file: Annotated[UploadFile | None, File()] = None,
+    pasted: Annotated[str | None, Form(max_length=200_000)] = None,
+    day: Annotated[date | None, Form()] = None,
+    columns: Annotated[str | None, Form(max_length=400)] = None,
+) -> s.ListReadOut:
+    table = await _table(file, pasted)
+    if len(table.rows) > lists.MAX_BOOKINGS:
+        raise ProblemError(
+            kind="validation",
+            code="appointment_list_too_long",
+            title="That list is too long",
+            detail=f"One list can hold up to {lists.MAX_BOOKINGS} rows.",
+            remediation="Split it and add each part.",
+        )
+    found = lists.read(
+        table,
+        now=datetime.now(UTC),
+        day=day,
+        person=(await words_for(session, _tenant(principal))).person,
+        columns=_columns(columns),
+    )
+    return s.ListReadOut(
+        headers=list(found.headers),
+        columns=s.ListColumnsOut.model_validate(found.columns),
+        rows=[
+            s.ListRowOut(
+                row=one.row,
+                name=one.name,
+                phone=one.phone_e164,
+                starts_at=one.starts_at,
+                with_whom=one.with_whom,
+            )
+            for one in found.bookings
+        ],
+        left_out=[
+            s.BookingLeftOutOut(row=one.row, why=one.why, said=one.said) for one in found.left_out
+        ],
+    )
+
+
+async def _table(file: UploadFile | None, pasted: str | None) -> Any:
+    from apps.api.campaigns.list_table import from_text
+
+    if file is None:
+        if not (pasted or "").strip():
+            raise ProblemError(
+                kind="validation",
+                code="appointment_list_empty",
+                title="There is nothing to read",
+                detail="Choose a file, or paste the list.",
+            )
+        return from_text(pasted or "")
+    from apps.workers.read_apart import NoPlaceError, ReadStoppedError, read_apart
+
+    ending = (file.filename or "").rpartition(".")[2].lower()
+    if ending not in _LIST_ENDINGS:
+        raise ProblemError(
+            kind="validation",
+            code="appointment_list_file",
+            title="We can't read that kind of file",
+            detail="Add an Excel, CSV, Word or PDF file, or paste the list.",
+        )
+    data = await read_bounded_upload(file, LIST_MAX_BYTES)
+    try:
+        table, _, _ = await read_apart(
+            "people_list", data, ending, seconds=LIST_READ_S, wait_s=LIST_WAIT_S
+        )
+    except NoPlaceError as busy:
+        raise ProblemError(
+            kind="transient",
+            code="appointment_list_readers_busy",
+            title="We are reading other files just now",
+            detail="Nothing is wrong with your file. Add it again in a minute.",
+            status=503,
+            headers={"Retry-After": "30"},
+        ) from busy
+    except ReadStoppedError as stopped:
+        raise _unreadable() from stopped
+    except ProblemError:
+        raise
+    except Exception as exc:
+        log.info("appointment_list_unreadable", extra={"error": type(exc).__name__})
+        raise _unreadable() from exc
+    return table
+
+
+def _unreadable() -> ProblemError:
+    return ProblemError(
+        kind="validation",
+        code="appointment_list_unreadable",
+        title="We could not read that file",
+        detail="Save a fresh copy and add it again, or paste the list.",
+    )
+
+
+@router.post(
+    "/list",
+    response_model=s.BookingListAddedOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Add the bookings of a list that was read and checked",
+)
+async def add_list(
+    body: s.ListIn, session: Session, request: Request, principal: Writer
+) -> s.BookingListAddedOut:
+    tenant_id, now = _tenant(principal), datetime.now(UTC)
+    resolved = await own.resolve(session, tenant_id=tenant_id)
+    added = there = left = 0
+    for one in body.rows:
+        if one.starts_at <= now or _too_far(one.starts_at, now):
+            left += 1
+            continue
+        try:
+            phone = normalised_phone(one.phone)
+        except ProblemError:
+            left += 1
+            continue
+        _, new = await service.create(
+            session,
+            service.New(
+                name=one.name,
+                phone_e164=phone,
+                starts_at=one.starts_at,
+                ends_at=one.starts_at + timedelta(minutes=resolved.duration_minutes),
+                source="list",
+                with_whom=one.with_whom,
+            ),
+            tenant_id=tenant_id,
+            by=_actor(principal),
+            now=now,
+            resolved=resolved,
+        )
+        added, there = added + new, there + (not new)
+    await _audit(session, request, principal, "list_added", summary={"added": added})
+    return s.BookingListAddedOut(added=added, already_there=there, left_out=left)
+
+
+# --- one booking ----------------------------------------------------------------------------
+
+
+@router.post(
+    "",
+    response_model=s.AppointmentOut,
+    status_code=201,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Add one person's booking",
+)
+async def add_one(
+    body: s.AppointmentIn, session: Session, request: Request, principal: Writer
+) -> s.AppointmentOut:
+    tenant_id, now = _tenant(principal), datetime.now(UTC)
+    _refuse_past(body.starts_at, now)
+    resolved = await own.resolve(session, tenant_id=tenant_id)
+    lasts = timedelta(minutes=body.duration_minutes or resolved.duration_minutes)
+    row, new = await service.create(
+        session,
+        service.New(
+            name=body.name,
+            phone_e164=normalised_phone(body.phone),
+            starts_at=body.starts_at,
+            ends_at=body.starts_at + lasts,
+            source="typed",
+            with_whom=body.with_whom,
+        ),
+        tenant_id=tenant_id,
+        by=_actor(principal),
+        now=now,
+        resolved=resolved,
+    )
+    if new:
+        await _audit(session, request, principal, "added", object_id=row.id)
+    return await _one(session, row)
+
+
+def _too_far(starts_at: datetime, now: datetime) -> bool:
+    return starts_at > now + _REACH
+
+
+def _refuse_far(starts_at: datetime, now: datetime) -> None:
+    if _too_far(starts_at, now):
+        raise ProblemError(
+            kind="validation",
+            code="appointment_day_too_far",
+            title="That day is too far away",
+            detail="Choose a day within a year of today.",
+            fields=[{"field": "starts_at", "rule": "near", "message": "too far ahead"}],
+        )
+
+
+def _refuse_past(starts_at: datetime, now: datetime) -> None:
+    _refuse_far(starts_at, now)
+    if starts_at <= now:
+        raise ProblemError(
+            kind="validation",
+            code="appointment_in_past",
+            title="That time has passed",
+            detail="Choose a time from now on.",
+            fields=[{"field": "starts_at", "rule": "future", "message": "in the past"}],
+        )
+
+
+@router.get(
+    "/{appointment_id}",
+    response_model=s.AppointmentDetailOut,
+    openapi_extra=permission_meta("leads:read"),
+    summary="One booking and what has happened to it",
+)
+async def read_one(appointment_id: UUID, session: Session, _: Reader) -> s.AppointmentDetailOut:
+    row = await service.get(session, appointment_id)
+    shaped = await _one(session, row)
+    return s.AppointmentDetailOut(
+        **shaped.model_dump(),
+        steps=[
+            s.StepOut(
+                kind=step["kind"],
+                at=step["at"],
+                by=step["by_kind"],
+                by_name=step["by_name"],
+                call_id=step["call_id"],
+                from_at=step["from_at"],
+                to_at=step["to_at"],
+            )
+            for step in await service.steps(session, appointment_id)
+        ],
+    )
+
+
+async def _held(session: AsyncSession, appointment_id: UUID) -> service.Row:
+    return await service.get(session, appointment_id, lock=True)
+
+
+@router.patch(
+    "/{appointment_id}",
+    response_model=s.AppointmentOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Move a booking, or change who it is for or with",
+)
+async def change_one(
+    appointment_id: UUID,
+    body: s.AppointmentEditIn,
+    session: Session,
+    request: Request,
+    principal: Writer,
+) -> s.AppointmentOut:
+    row = await _held(session, appointment_id)
+    if row.updated_at != body.expected_updated_at:
+        raise ProblemError.conflict(
+            "appointment_changed", "This changed since you opened it. Look again, then change it."
+        )
+    sets: dict[str, Any] = {}
+    if "name" in body.model_fields_set:
+        sets["name"] = body.name or None
+    if "with_whom" in body.model_fields_set:
+        sets["with_whom"] = body.with_whom or None
+    if body.phone is not None:
+        sets["phone_e164"] = normalised_phone(body.phone)
+    lasts = (
+        timedelta(minutes=body.duration_minutes)
+        if body.duration_minutes is not None
+        else row.ends_at - row.starts_at
+    )
+    starts_at = body.starts_at or row.starts_at
+    ends_at = starts_at + lasts
+    by, tenant_id = _actor(principal), _tenant(principal)
+    if (starts_at, ends_at) != (row.starts_at, row.ends_at):
+        _refuse_past(starts_at, datetime.now(UTC))
+        row = await service.move(
+            session,
+            row,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            tenant_id=tenant_id,
+            by=by,
+            also=sets,
+        )
+    elif sets:
+        row = await service.edit(session, row, tenant_id=tenant_id, by=by, sets=sets)
+    await _audit(session, request, principal, "changed", object_id=row.id)
+    return await _one(session, row)
+
+
+@router.post(
+    "/{appointment_id}/arrived",
+    response_model=s.AppointmentOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Mark somebody as arrived, or take it back",
+)
+async def mark_arrived(
+    appointment_id: UUID,
+    body: s.ArrivedIn,
+    session: Session,
+    request: Request,
+    principal: Writer,
+) -> s.AppointmentOut:
+    row = await service.mark_arrived(
+        session,
+        await _held(session, appointment_id),
+        arrived=body.arrived,
+        tenant_id=_tenant(principal),
+        by=_actor(principal),
+    )
+    await _audit(
+        session,
+        request,
+        principal,
+        "arrived" if body.arrived else "arrival_taken_back",
+        object_id=row.id,
+    )
+    return await _one(session, row)
+
+
+@router.post(
+    "/{appointment_id}/cancel",
+    response_model=s.AppointmentOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Cancel a booking and every call it would have placed",
+)
+async def cancel_one(
+    appointment_id: UUID, session: Session, request: Request, principal: Writer
+) -> s.AppointmentOut:
+    row = await service.cancel(
+        session,
+        await _held(session, appointment_id),
+        tenant_id=_tenant(principal),
+        by=_actor(principal),
+    )
+    await _audit(session, request, principal, "cancelled", object_id=row.id)
+    return await _one(session, row)
+
+
+@router.post(
+    "/{appointment_id}/take-wanted-time",
+    response_model=s.AppointmentOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Move a booking to the time they asked for",
+)
+async def take_wanted_time(
+    appointment_id: UUID, session: Session, request: Request, principal: Writer
+) -> s.AppointmentOut:
+    row = await _held(session, appointment_id)
+    if row.wanted_at is None:
+        raise ProblemError.conflict(
+            "appointment_no_wanted_time", "They are not asking for another time any more."
+        )
+    _refuse_past(row.wanted_at, datetime.now(UTC))
+    moved = await service.move(
+        session,
+        row,
+        starts_at=row.wanted_at,
+        ends_at=row.wanted_at + (row.ends_at - row.starts_at),
+        tenant_id=_tenant(principal),
+        by=_actor(principal),
+    )
+    await _audit(session, request, principal, "moved_to_wanted_time", object_id=row.id)
+    return await _one(session, moved)
+
+
+@router.post(
+    "/{appointment_id}/call-now",
+    response_model=s.AppointmentOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Have the agent call about this booking now",
+)
+async def call_now(
+    appointment_id: UUID, session: Session, request: Request, principal: Writer
+) -> s.AppointmentOut:
+    """Through the same tick as a planned one, so the gate decides it: within the minute."""
+    row, now = await _held(session, appointment_id), datetime.now(UTC)
+    resolved = await own.resolve(session, tenant_id=_tenant(principal))
+    if row.state in rules.OVER or row.phone_e164 is None or resolved.agent_id is None:
+        raise ProblemError.conflict(
+            "appointment_cannot_be_called",
+            "This one cannot be called: it is over, has no phone number, or no agent makes calls.",
+        )
+    if row.call_booked_at is not None:
+        raise ProblemError.conflict("appointment_being_called", "They are being called already.")
+    called = await service.call_at(session, row, now=now)
+    await _audit(session, request, principal, "called_now", object_id=row.id)
+    return await _one(session, called)
+
+
+__all__ = ["router"]

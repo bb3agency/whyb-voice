@@ -118,6 +118,7 @@ const NOT_THE_CONSOLES = /^\/(hooks|api|healthz)(\/|$)|^\/v1\/worker\//;
 
 const key = (route: Route) => `${route.method} ${route.path}`;
 
+
 describe("the app's requests against the routes the API serves", () => {
   let calls: ApiCall[] = [];
   let openTo: ReturnType<typeof openPaths>;
@@ -134,7 +135,8 @@ describe("the app's requests against the routes the API serves", () => {
 
   it("sends every request to a served route, with its method", () => {
     const lost = calls.filter(
-      (call) => routesOf(call).length === 0 && !hasKey(NOT_FOLLOWED, call.where.split(":")[0]!),
+      (call) =>
+        routesOf(call).length === 0 && !hasKey(NOT_FOLLOWED, call.where.split(":")[0]!),
     );
     expect(lost.map((call) => `${call.where} ${call.methods.join("|")} ${call.paths.join(" or ")}`)).toEqual([]);
   });

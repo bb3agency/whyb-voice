@@ -476,6 +476,8 @@ AREAS: tuple[Area, ...] = (
             # outcome of a Follow-up run, under the unique index that keeps a worker retry
             # from acting twice.
             "apps/api/follow_ups/models.py",
+            # `appointment_steps` (D-1332): the append-only history of a booking.
+            "apps/api/appointments/models.py",
         ),
         why=(
             "metering, credits, caps, rating and invoicing. Money arithmetic fails "

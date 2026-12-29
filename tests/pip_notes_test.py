@@ -297,8 +297,8 @@ async def test_the_panel_reads_marks_seen_and_dismisses_and_a_dismissed_note_sta
         note = mine[0]
         assert note["button"] == {
             "kind": "open",
-            "label": "Open leads",
-            "screen": "Leads",
+            "label": "Open the list",
+            "screen": "People",
             "route": "/c/{slug}/leads",
             "prompt": None,
         }

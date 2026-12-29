@@ -118,7 +118,7 @@ export function YourWordsScreen() {
       )}
       {filledIn ? (
         <p data-place="evening" className="rounded-card bg-(--place-tint) px-(--panel-x,1.25rem) py-3.5 text-body text-ink">
-          Filled in from your business details. Tap a word to change it.
+          Filled in from your business details. Change any of them.
         </p>
       ) : null}
     </PageStack>

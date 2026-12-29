@@ -320,6 +320,7 @@ RULES: tuple[Rule, ...] = (
     Rule("/hooks/v1/kyc/**", "webhook_verification"),
     Rule("/hooks/v1/meta/whatsapp", "webhook_meta"),
     Rule("/hooks/v1/resend", "webhook_email"),
+    Rule("/hooks/v1/google/calendar", "webhook_meta"),
     Rule("/hooks/v1/pipecat-cloud", "webhook_service"),
     Rule("/hooks/v1/cloudflare", "webhook_service"),
     Rule("/hooks/v1/plivo/heard/**", "webhook_heard"),

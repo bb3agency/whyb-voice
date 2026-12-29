@@ -82,6 +82,7 @@ _ATTENTION_TONE: Final[dict[str, Tone]] = {
     "save_number_charged": "info",
     "whatsapp_stopped": "warning",
     "papers_refused": "warning",
+    "booking_needs_you": "warning",
 }
 
 #: A "needs you" call, told apart (W4.3): what it becomes on the bell and the end of its title.

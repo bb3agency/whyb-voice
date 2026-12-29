@@ -305,9 +305,11 @@ def _index() -> _Index:
     return _Index(
         weights=tuple(weights),
         questions={
-            f" {' '.join(words(worded(question, _INDEXED)))} ": article.id
+            f" {' '.join(words(worded(question, called)))} ": article.id
             for article in articles()
             for question in article.questions
+            # The panel asks them back in the neutral words too, until an account has its own.
+            for called in (_INDEXED, OwnWords())
         },
         idf={
             word: math.log(1 + (len(weights) - count + 0.5) / (count + 0.5))

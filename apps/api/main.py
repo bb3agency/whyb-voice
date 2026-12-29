@@ -195,6 +195,8 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.announcements.routes import admin_router as announcements_admin_router
     from apps.api.announcements.routes import router as announcements_router
     from apps.api.api_keys.routes import router as api_keys_router
+    from apps.api.appointments.hook_routes import router as calendar_hook_router
+    from apps.api.appointments.routes import router as appointments_router
     from apps.api.authn.client_accounts_routes import router as client_accounts_router
     from apps.api.authn.email_change_routes import router as email_change_router
     from apps.api.authn.mobile_number_routes import router as mobile_number_router
@@ -501,6 +503,8 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(team_alerts_router)
     # Follow-ups (D-940): `/v1/follow-ups/...`, `/starters` declared before `/{id}`.
     application.include_router(follow_ups_router)
+    application.include_router(appointments_router)
+    application.include_router(calendar_hook_router)
     application.include_router(campaign_whatsapp_router)
     # How a Studio voice sounds (D-843): four- and five-segment agent paths, so mount order
     # is not load-bearing.

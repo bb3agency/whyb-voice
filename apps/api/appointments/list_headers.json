@@ -1,0 +1,5 @@
+{
+  "day": ["date", "day", "appointment date", "visit date", "booking date", "slot date", "తేదీ", "రోజు", "तारीख", "दिनांक", "दिन"],
+  "time": ["time", "slot", "appointment time", "visit time", "booking time", "timing", "at", "సమయం", "టైమ్", "समय", "टाइम"],
+  "with_whom": ["doctor", "dr", "consultant", "with", "staff", "stylist", "teacher", "trainer", "executive", "assigned to", "డాక్టర్", "डॉक्टर"]
+}

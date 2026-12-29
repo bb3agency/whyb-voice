@@ -28,7 +28,7 @@ from apps.api.analytics.service import MAX_RANGE_DAYS, resolve_window
 from apps.api.billing import service as billing
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.compliance.audit import write_audit
-from apps.api.copilot.screens import PEOPLE
+from apps.api.copilot.screens import called
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
@@ -122,7 +122,7 @@ from apps.api.crm.schemas import (
     UsagePanelOut,
 )
 from apps.api.reliability.service import require_idempotency_key
-from apps.api.tenancy.own_words import capitalised, words_here
+from apps.api.tenancy.own_words import words_here
 
 router = APIRouter(prefix="/v1", tags=["crm"])
 
@@ -1857,10 +1857,8 @@ async def find(
         if may_read_calls
         else []
     )
-    people_word = capitalised((await words_here(session)).people)
-    screens = find_module.find_screens(
-        payload.q, role=principal.role, limit=payload.limit, people=people_word
-    )
+    own = await words_here(session)
+    screens = find_module.find_screens(payload.q, role=principal.role, limit=payload.limit, own=own)
     return FindOut(
         people=[
             FindPersonOut(
@@ -1884,7 +1882,9 @@ async def find(
         ],
         screens=[
             FindScreenOut(
-                route=sc.route, name=sc.name, group=people_word if sc.group == PEOPLE else sc.group
+                route=sc.route,
+                name=sc.name,
+                group=None if sc.group is None else called(sc.group, own),
             )
             for sc in screens
         ],

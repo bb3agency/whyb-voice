@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clientNavigation, inAccountWords, sidebarEntries } from "@/lib/clientNav";
+import { clientNavigation, inAccountWords, sidebarEntries, withBookings } from "@/lib/clientNav";
 import { ownWordsOf } from "@/lib/ownWords";
 
 import shown from "./fixtures/homePicturesMenu.json";
@@ -13,10 +13,10 @@ import shown from "./fixtures/homePicturesMenu.json";
 describe("the home page's pictures of the console", () => {
   it("show the menu the console has now", () => {
     expect(shown, "Take the pictures again: scripts/home-pictures.mjs").toEqual(
-      // The pictures are of a business that calls its people leads.
-      sidebarEntries(inAccountWords(clientNavigation("sri-clinic"), "sri-clinic", ownWordsOf({ person: "lead", people: "leads" }))).map(
-        (entry) => entry.label,
-      ),
+      // They show a business that calls its people leads and keeps no bookings here.
+      sidebarEntries(
+        inAccountWords(withBookings(clientNavigation("sri-clinic"), "sri-clinic", false), "sri-clinic", ownWordsOf({ person: "lead", people: "leads" })),
+      ).map((entry) => entry.label),
     );
   });
 });

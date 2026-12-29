@@ -624,6 +624,28 @@ async def build_subject_export(
         for row in follow_up_rows
     ]
 
+    # THEIR BOOKINGS (D-1332), which §12 stops and forgets (`retention._erase_appointments`).
+    booking_rows = (
+        await session.execute(
+            text(
+                "SELECT name, starts_at, with_whom, state, wanted_words, created_at "
+                "FROM appointments WHERE phone_e164 = :phone ORDER BY starts_at ASC, id ASC"
+            ),
+            {"phone": phone_e164},
+        )
+    ).all()
+    bookings: list[dict[str, Any]] = [
+        {
+            "name": row[0],
+            "starts_at": _iso(row[1]),
+            "with_whom": row[2],
+            "state": str(row[3]),
+            "wanted_words": mask_foreign_numbers(row[4], subject_phone=phone_e164),
+            "made_at": _iso(row[5]),
+        }
+        for row in booking_rows
+    ]
+
     document: dict[str, Any] = {
         "phone_e164": phone_e164,
         "generated_at": datetime.now(UTC).isoformat(),
@@ -641,6 +663,7 @@ async def build_subject_export(
         "callbacks": callbacks,
         "handoffs": handoffs,
         "follow_ups": follow_ups,
+        "bookings": bookings,
         "counts": {
             "leads": len(lead_rows),
             "notes": len(notes),
@@ -653,6 +676,7 @@ async def build_subject_export(
             "callbacks": len(callbacks),
             "handoffs": len(handoffs),
             "follow_ups": len(follow_ups),
+            "bookings": len(bookings),
         },
     }
 

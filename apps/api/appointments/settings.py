@@ -1,0 +1,168 @@
+"""A client's own settings for its bookings and their calls, over the platform's (§1).
+
+A column left NULL follows the console's value, so a platform change reaches every client that
+never chose. `choices()` are the values the screen offers, kept in `appointment_choices.json`.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import time
+from functools import cache
+from importlib import resources
+from typing import Any, Final
+from uuid import UUID
+
+import whyb_shared
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.appointments.rules import Figures
+from apps.api.core.settings import get_settings
+from apps.api.ingest.service import PUBLISHED_AGENT, account_calling_agent
+from apps.api.tenancy.business_copy import capabilities_for
+
+#: The columns a client may set, which are also the names the API uses.
+COLUMNS: Final = (
+    "shown",
+    "agent_id",
+    "reminder_on",
+    "reminder_minutes",
+    "evening_at",
+    "tries",
+    "retry_minutes",
+    "late_on",
+    "late_minutes",
+    "duration_minutes",
+    "credential_id",
+    "calendar_id",
+    "take_new_events",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class CalendarRef:
+    credential_id: UUID
+    calendar_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class Resolved:
+    """What is in force, and which of it the client chose."""
+
+    figures: Figures
+    duration_minutes: int
+    #: The page is in the menu: the client's own switch, else what the business does.
+    shown: bool
+    #: The agent chosen, or the account's oldest that places calls; None when none can.
+    agent_id: UUID | None
+    calendar: CalendarRef | None
+    #: Events typed into Google are brought in: the client's switch and the platform's.
+    take_new_events: bool
+    own: frozenset[str]
+
+
+@cache
+def choices() -> Mapping[str, tuple[Any, ...]]:
+    raw = json.loads(
+        resources.files(whyb_shared)
+        .joinpath("appointment_choices.json")
+        .read_text(encoding="utf-8")
+    )
+    return {key: tuple(values) for key, values in raw.items()}
+
+
+async def _row(session: AsyncSession) -> dict[str, Any]:
+    found = (
+        (await session.execute(text(f"SELECT {', '.join(COLUMNS)} FROM appointment_settings")))
+        .mappings()
+        .first()
+    )
+    return dict(found) if found is not None else dict.fromkeys(COLUMNS)
+
+
+async def resolve(session: AsyncSession, *, tenant_id: UUID) -> Resolved:
+    """The tenant's own session."""
+    row, platform = await _row(session), get_settings()
+
+    def of(column: str, fallback: Any) -> Any:
+        return fallback if row[column] is None else row[column]
+
+    shown = row["shown"]
+    if shown is None:
+        shown = (await capabilities_for(session, tenant_id)).takes_bookings.applies is True
+    calendar = (
+        CalendarRef(UUID(str(row["credential_id"])), str(row["calendar_id"]))
+        if row["credential_id"] is not None
+        else await _booking_calendar(session)
+    )
+    return Resolved(
+        figures=Figures(
+            reminder_on=of("reminder_on", platform.appointment_reminder_on),
+            reminder_minutes=of("reminder_minutes", platform.appointment_reminder_minutes),
+            evening_at=of("evening_at", time(platform.appointment_evening_hour)),
+            tries=of("tries", platform.appointment_tries),
+            retry_minutes=of("retry_minutes", platform.appointment_retry_minutes),
+            late_on=of("late_on", platform.appointment_late_on),
+            late_minutes=of("late_minutes", platform.appointment_late_minutes),
+        ),
+        duration_minutes=of("duration_minutes", platform.appointment_duration_minutes),
+        shown=bool(shown),
+        agent_id=await _agent(session, row["agent_id"]),
+        calendar=calendar,
+        take_new_events=platform.appointment_calendar_new_events
+        and row["take_new_events"] is not False,
+        own=frozenset(column for column in COLUMNS if row[column] is not None),
+    )
+
+
+async def _booking_calendar(session: AsyncSession) -> CalendarRef | None:
+    """The calendar the agents book in, for a client that has not named one: connecting it is
+    already saying where bookings go."""
+    found = (
+        await session.execute(
+            text(
+                "SELECT credential_id, coalesce(config->>'calendar_id', 'primary') "
+                "FROM action_tools WHERE kind = 'calendar' AND credential_id IS NOT NULL "
+                "AND config->>'operation' = 'book' ORDER BY enabled DESC, created_at, id LIMIT 1"
+            )
+        )
+    ).first()
+    return None if found is None else CalendarRef(UUID(str(found[0])), str(found[1]))
+
+
+async def _agent(session: AsyncSession, chosen: UUID | None) -> UUID | None:
+    """The one chosen while it can still call, else the account's own calling agent."""
+    if chosen is not None:
+        found = await session.scalar(
+            text(
+                f"SELECT id FROM agents WHERE id = :id AND {PUBLISHED_AGENT} "
+                "AND direction <> 'inbound'"
+            ),
+            {"id": chosen},
+        )
+        if found is not None:
+            return UUID(str(found))
+    return await account_calling_agent(session)
+
+
+async def save(session: AsyncSession, *, tenant_id: UUID, changes: Mapping[str, Any]) -> None:
+    """Set the named columns; a NULL follows the platform again."""
+    named = [column for column in COLUMNS if column in changes]
+    if not named:
+        return
+    await session.execute(
+        text(
+            f"INSERT INTO appointment_settings (tenant_id, {', '.join(named)}) "
+            f"VALUES (:tenant_id, {', '.join(f':{c}' for c in named)}) "
+            "ON CONFLICT (tenant_id) DO UPDATE SET "
+            + ", ".join(f"{c} = EXCLUDED.{c}" for c in named)
+            + ", updated_at = now()"
+        ),
+        {"tenant_id": tenant_id, **{c: changes[c] for c in named}},
+    )
+
+
+__all__ = ["COLUMNS", "CalendarRef", "Resolved", "choices", "resolve", "save"]

@@ -34,6 +34,7 @@ from apps.api.copilot import action_log, console_actions, write_tools
 from apps.api.copilot.account_actions import ACCOUNT_ACTIONS
 from apps.api.copilot.agent_setup_actions import AGENT_SETUP_ACTIONS
 from apps.api.copilot.agent_tool_actions import AGENT_TOOL_ACTIONS
+from apps.api.copilot.appointment_actions import APPOINTMENT_ACTIONS
 from apps.api.copilot.assist_actions import ASSIST_ACTIONS
 from apps.api.copilot.call_actions import CALL_ACTIONS
 from apps.api.copilot.campaign_actions import (
@@ -193,6 +194,7 @@ def test_the_console_actions_are_appended_after_the_earlier_ones() -> None:
         + len(PIN_ACTIONS)
         # D-940: the Follow-up actions APPEND.
         + len(FOLLOW_UP_ACTIONS)
+        + len(APPOINTMENT_ACTIONS)
         # F-10: campaign archive and restore APPEND.
         + len(CAMPAIGN_ARCHIVE_ACTIONS)
         # The script draft APPENDS.

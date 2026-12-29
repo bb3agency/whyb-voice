@@ -74,6 +74,8 @@ RESERVED_ACTION_NAMES: frozenset[str] = frozenset(
         "request_human_handoff",
         # Tell my team (D-904, `team_alerts/service.TEAM_ACTION_NAME`).
         "tell_the_team",
+        # A person's own booking (D-1332, `appointments/in_call.TOOL_NAME`).
+        "answer_booking",
     }
     # What the call engine itself lets an agent do on the line.
     | LINE_TOOLS

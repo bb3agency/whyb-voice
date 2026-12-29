@@ -248,7 +248,7 @@ def test_a_business_that_sells_nothing_hears_about_interested_users_not_leads() 
         lead_id=uuid.uuid4(),
         words=app,
     ).text
-    assert "The full number is on the interested user's page." in body
+    assert "The full number is on their page." in body
     assert "Stage: Goal reached" in body
 
 
@@ -284,7 +284,7 @@ def test_a_selling_business_keeps_its_lead_words(words: CallerWords) -> None:
         lead_id=uuid.uuid4(),
         words=words,
     ).text
-    assert "The full number is on the lead's page." in body
+    assert "The full number is on their page." in body
 
 
 @pytest.mark.parametrize(

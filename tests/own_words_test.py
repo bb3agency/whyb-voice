@@ -17,9 +17,15 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from collections.abc import Iterator
 from typing import Any, get_args
 
 import pytest
+from apps.api.copilot.context import live_state_block
+from apps.api.copilot.help_library import passage
+from apps.api.copilot.help_search import search
+from apps.api.copilot.navigation import find_screen
+from apps.api.copilot.screens import CLIENT_SCREENS, PEOPLE, where_is
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.crm.lead_definition import STAGE_KEYS, STAGE_LABEL_MAX_CHARS
@@ -27,6 +33,7 @@ from apps.api.crm.stage_labels import stage_labels
 from apps.api.crm.stage_routes import router as stages_router
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.follow_ups.runner import ensure_call_new_leads
 from apps.api.tenancy.business_copy import (
     OWN_WORD_DRAFT_KEYS,
     STAGE_NAME_KEYS,
@@ -35,6 +42,7 @@ from apps.api.tenancy.business_copy import (
     explain_problem,
 )
 from apps.api.tenancy.own_words import (
+    IN_USE,
     WORD_KEYS,
     OwnWords,
     capitalised,
@@ -347,6 +355,67 @@ async def test_an_owner_may_take_the_usual_name_over_the_suggested_one_and_go_ba
     assert (await interested({"interested": ""}))["label"] == "Wants oil"
     code, body = await _call("PUT", "/v1/lead-stages", token, {"labels": {"new": "Wants oil"}})
     assert code == 422, body
+
+
+# --- Pip --------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def clinic() -> Iterator[None]:
+    held = IN_USE.set(OwnWords("patient", "patients", "appointment", "appointments"))
+    yield
+    IN_USE.reset(held)
+
+
+def test_pip_names_the_screens_as_this_accounts_menu_does(clinic: None) -> None:
+    people = next(s for s in CLIENT_SCREENS if s.name == PEOPLE)
+    assert where_is(people) == "Patients, in the left sidebar"
+    assert find_screen("patients") is people and find_screen("leads") is people
+    noted = next(s for s in CLIENT_SCREENS if s.name == "What is noted")
+    assert where_is(noted) == "What is noted, under Patients in the left sidebar"
+
+
+def test_the_help_articles_are_asked_for_and_read_in_the_accounts_words(clinic: None) -> None:
+    [_score, article] = search("How do I find a patient?")[0]
+    assert article.id == "find-a-lead"
+    said = passage(article)
+    assert "Find a patient" in said and "Patients" in said and "lead" not in said
+
+
+@pytest.mark.rls
+async def test_the_live_block_tells_pip_the_words() -> None:
+    tenant_id, _ = await _tenant("custom")
+    await _keep(tenant_id, _copy())
+    block = await live_state_block(tenant_id)
+    assert (
+        '<words person="customer" people="customers" booking="pickup" bookings="pickups"/>' in block
+    )
+
+
+@pytest.mark.rls
+async def test_the_one_follow_up_every_account_has_takes_the_word() -> None:
+    tenant_id, token = await _tenant("custom")
+
+    async def name() -> str:
+        async with tenant_session(tenant_id) as session:
+            await ensure_call_new_leads(session, tenant_id=tenant_id)
+            return str(
+                (
+                    await session.execute(
+                        text("SELECT name FROM follow_ups WHERE starter = 'call_new_leads'")
+                    )
+                ).scalar_one()
+            )
+
+    assert await name() == "Call new people"
+    await _keep(tenant_id, _copy())
+    assert await name() == "Call new customers"
+    await _call("PUT", "/v1/own-words", token, {"people": "guests"})
+    assert await name() == "Call new guests"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE follow_ups SET name = 'My own name'"))
+    await _call("PUT", "/v1/own-words", token, {"people": None})
+    assert await name() == "My own name"
 
 
 # --- the route --------------------------------------------------------------------------------

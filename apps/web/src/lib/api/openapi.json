@@ -3548,6 +3548,26 @@
         "title": "AgentChargeOut",
         "type": "object"
       },
+      "AgentChoiceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AgentChoiceOut",
+        "type": "object"
+      },
       "AgentCreateIn": {
         "additionalProperties": false,
         "description": "A new agent, in the three facts a business owner actually has at creation time.\n\nNO DISCLOSURE FIELDS, deliberately. Both sentences are generated from the language\ntemplates by `lifecycle.create_agent` and are not accepted from the caller: the create\nform is the one place a client is not yet thinking about TRAI, and a free-text field\ncalled \"AI disclosure\" on it is how an agent ends up announcing \"Hi there!\". Changing\nthe wording is a reviewed surface, not a text input on the new-agent screen.\n\nNO SCRIPT FIELD either. Without `starter` the agent is born with no script and\n`publish_agent` refuses to activate it by name (`agent_has_no_script`). With `starter`\n(D-705) the owner picked a job and the agent is born with that job's ready-made script\nfor the account's business type, still a draft for them to review.",
@@ -8111,6 +8131,886 @@
         "title": "ApplyScriptOut",
         "type": "object"
       },
+      "AppointmentDetailOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "arrived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrived At"
+          },
+          "calendar": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in_step",
+                  "waiting",
+                  "problem"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar"
+          },
+          "calls_made": {
+            "title": "Calls Made",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastCallOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "late": {
+            "title": "Late",
+            "type": "boolean"
+          },
+          "lead_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "boolean"
+          },
+          "next_call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextCallOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "no_call_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "too_late",
+                  "no_number",
+                  "answered",
+                  "over",
+                  "no_agent",
+                  "refused",
+                  "account"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Call Reason"
+          },
+          "phone_e164": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone E164"
+          },
+          "source": {
+            "enum": [
+              "call",
+              "typed",
+              "list",
+              "calendar"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "booked",
+              "coming",
+              "wants_time",
+              "no_answer",
+              "arrived",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "wanted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wanted At"
+          },
+          "wanted_words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wanted Words"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "id",
+          "starts_at",
+          "ends_at",
+          "name",
+          "phone_e164",
+          "lead_id",
+          "with_whom",
+          "state",
+          "needs_you",
+          "late",
+          "wanted_at",
+          "wanted_words",
+          "next_call",
+          "no_call_reason",
+          "last_call",
+          "calls_made",
+          "answered_at",
+          "arrived_at",
+          "source",
+          "calendar",
+          "updated_at",
+          "steps"
+        ],
+        "title": "AppointmentDetailOut",
+        "type": "object"
+      },
+      "AppointmentEditIn": {
+        "additionalProperties": false,
+        "description": "Only what is sent changes; an empty name or `with_whom` clears it.",
+        "properties": {
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "expected_updated_at": {
+            "format": "date-time",
+            "title": "Expected Updated At",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 6,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "expected_updated_at"
+        ],
+        "title": "AppointmentEditIn",
+        "type": "object"
+      },
+      "AppointmentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Phone",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "phone",
+          "starts_at"
+        ],
+        "title": "AppointmentIn",
+        "type": "object"
+      },
+      "AppointmentOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "arrived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrived At"
+          },
+          "calendar": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in_step",
+                  "waiting",
+                  "problem"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar"
+          },
+          "calls_made": {
+            "title": "Calls Made",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastCallOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "late": {
+            "title": "Late",
+            "type": "boolean"
+          },
+          "lead_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "boolean"
+          },
+          "next_call": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextCallOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "no_call_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "too_late",
+                  "no_number",
+                  "answered",
+                  "over",
+                  "no_agent",
+                  "refused",
+                  "account"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Call Reason"
+          },
+          "phone_e164": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone E164"
+          },
+          "source": {
+            "enum": [
+              "call",
+              "typed",
+              "list",
+              "calendar"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "booked",
+              "coming",
+              "wants_time",
+              "no_answer",
+              "arrived",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "wanted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wanted At"
+          },
+          "wanted_words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wanted Words"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "id",
+          "starts_at",
+          "ends_at",
+          "name",
+          "phone_e164",
+          "lead_id",
+          "with_whom",
+          "state",
+          "needs_you",
+          "late",
+          "wanted_at",
+          "wanted_words",
+          "next_call",
+          "no_call_reason",
+          "last_call",
+          "calls_made",
+          "answered_at",
+          "arrived_at",
+          "source",
+          "calendar",
+          "updated_at"
+        ],
+        "title": "AppointmentOut",
+        "type": "object"
+      },
+      "AppointmentSettingsIn": {
+        "additionalProperties": false,
+        "description": "Only what is sent changes; null follows WHYB Voice's own value again.",
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "calendar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "evening_at": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evening At"
+          },
+          "late_minutes": {
+            "anyOf": [
+              {
+                "maximum": 120.0,
+                "minimum": 5.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Minutes"
+          },
+          "late_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late On"
+          },
+          "reminder_minutes": {
+            "anyOf": [
+              {
+                "maximum": 2880.0,
+                "minimum": 15.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder Minutes"
+          },
+          "reminder_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder On"
+          },
+          "retry_minutes": {
+            "anyOf": [
+              {
+                "maximum": 240.0,
+                "minimum": 10.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Minutes"
+          },
+          "shown": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shown"
+          },
+          "take_new_events": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take New Events"
+          },
+          "tries": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tries"
+          }
+        },
+        "title": "AppointmentSettingsIn",
+        "type": "object"
+      },
+      "AppointmentSettingsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentChoiceOut"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "calendar": {
+            "$ref": "#/components/schemas/CalendarStateOut"
+          },
+          "calendars": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarChoiceOut"
+            },
+            "title": "Calendars",
+            "type": "array"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/ChoicesOut"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "evening_at": {
+            "format": "time",
+            "title": "Evening At",
+            "type": "string"
+          },
+          "late_minutes": {
+            "title": "Late Minutes",
+            "type": "integer"
+          },
+          "late_on": {
+            "title": "Late On",
+            "type": "boolean"
+          },
+          "own": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Own",
+            "type": "array"
+          },
+          "reminder_minutes": {
+            "title": "Reminder Minutes",
+            "type": "integer"
+          },
+          "reminder_on": {
+            "title": "Reminder On",
+            "type": "boolean"
+          },
+          "retry_minutes": {
+            "title": "Retry Minutes",
+            "type": "integer"
+          },
+          "says": {
+            "$ref": "#/components/schemas/SaysOut"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "boolean"
+          },
+          "tries": {
+            "title": "Tries",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shown",
+          "reminder_on",
+          "reminder_minutes",
+          "evening_at",
+          "tries",
+          "retry_minutes",
+          "late_on",
+          "late_minutes",
+          "duration_minutes",
+          "agent_id",
+          "agent_name",
+          "own",
+          "choices",
+          "agents",
+          "calendars",
+          "calendar",
+          "says"
+        ],
+        "title": "AppointmentSettingsOut",
+        "type": "object"
+      },
       "ApproveIn": {
         "additionalProperties": false,
         "properties": {
@@ -8189,6 +9089,20 @@
           "figures"
         ],
         "title": "AreaQuality",
+        "type": "object"
+      },
+      "ArrivedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "arrived": {
+            "title": "Arrived",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "arrived"
+        ],
+        "title": "ArrivedIn",
         "type": "object"
       },
       "AssignIn": {
@@ -8401,7 +9315,8 @@
               "save_number_stopped",
               "save_number_charged",
               "whatsapp_stopped",
-              "papers_refused"
+              "papers_refused",
+              "booking_needs_you"
             ],
             "title": "Kind",
             "type": "string"
@@ -9679,6 +10594,60 @@
         "title": "Body_post_recording_v1_first_run_recordings_post",
         "type": "object"
       },
+      "Body_read_list_v1_appointments_list_read_post": {
+        "properties": {
+          "columns": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columns"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "pasted": {
+            "anyOf": [
+              {
+                "maxLength": 200000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pasted"
+          }
+        },
+        "title": "Body_read_list_v1_appointments_list_read_post",
+        "type": "object"
+      },
       "Body_record_hosted_clone_consent_v1_ops_voices_hosted_clone_consent_post": {
         "properties": {
           "consented_on": {
@@ -9884,6 +10853,100 @@
           "file"
         ],
         "title": "Body_upload_source_v1_inbound_lines__line_id__sources_upload_post",
+        "type": "object"
+      },
+      "BookingCountsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "arrived": {
+            "title": "Arrived",
+            "type": "integer"
+          },
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "coming": {
+            "title": "Coming",
+            "type": "integer"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          },
+          "not_asked": {
+            "title": "Not Asked",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "arrived",
+          "coming",
+          "needs_you",
+          "not_asked",
+          "cancelled"
+        ],
+        "title": "BookingCountsOut",
+        "type": "object"
+      },
+      "BookingLeftOutOut": {
+        "additionalProperties": false,
+        "properties": {
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "said": {
+            "title": "Said",
+            "type": "string"
+          },
+          "why": {
+            "enum": [
+              "no_phone",
+              "no_time",
+              "no_day",
+              "past",
+              "twice"
+            ],
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "why",
+          "said"
+        ],
+        "title": "BookingLeftOutOut",
+        "type": "object"
+      },
+      "BookingListAddedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "integer"
+          },
+          "already_there": {
+            "title": "Already There",
+            "type": "integer"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "already_there",
+          "left_out"
+        ],
+        "title": "BookingListAddedOut",
         "type": "object"
       },
       "BootstrapConfirmIn": {
@@ -11220,6 +12283,135 @@
           "monthly_price_usd"
         ],
         "title": "BuyNumberIn",
+        "type": "object"
+      },
+      "CalendarChoiceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "calendar_id": {
+            "title": "Calendar Id",
+            "type": "string"
+          },
+          "credential_id": {
+            "format": "uuid",
+            "title": "Credential Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential_id",
+          "calendar_id",
+          "label"
+        ],
+        "title": "CalendarChoiceOut",
+        "type": "object"
+      },
+      "CalendarIn": {
+        "additionalProperties": false,
+        "properties": {
+          "calendar_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Calendar Id",
+            "type": "string"
+          },
+          "credential_id": {
+            "format": "uuid",
+            "title": "Credential Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential_id",
+          "calendar_id"
+        ],
+        "title": "CalendarIn",
+        "type": "object"
+      },
+      "CalendarStateOut": {
+        "additionalProperties": false,
+        "description": "The calendar bookings are kept in. `state` is null while none is connected.",
+        "properties": {
+          "calendar_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Id"
+          },
+          "credential_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in_step",
+                  "checking",
+                  "problem"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "take_new_events": {
+            "title": "Take New Events",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "credential_id",
+          "calendar_id",
+          "state",
+          "problem",
+          "last_checked_at",
+          "take_new_events"
+        ],
+        "title": "CalendarStateOut",
         "type": "object"
       },
       "CallBackOut": {
@@ -20480,6 +21672,64 @@
           "credit_pending"
         ],
         "title": "CheckoutCallbackOut",
+        "type": "object"
+      },
+      "ChoicesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_minutes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Duration Minutes",
+            "type": "array"
+          },
+          "evening_at": {
+            "items": {
+              "format": "time",
+              "type": "string"
+            },
+            "title": "Evening At",
+            "type": "array"
+          },
+          "late_minutes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Late Minutes",
+            "type": "array"
+          },
+          "reminder_minutes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Reminder Minutes",
+            "type": "array"
+          },
+          "retry_minutes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Retry Minutes",
+            "type": "array"
+          },
+          "tries": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reminder_minutes",
+          "evening_at",
+          "tries",
+          "retry_minutes",
+          "late_minutes",
+          "duration_minutes"
+        ],
+        "title": "ChoicesOut",
         "type": "object"
       },
       "ChunkOut": {
@@ -30189,6 +31439,31 @@
         "title": "DataWhere",
         "type": "object"
       },
+      "DayCountOut": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "total",
+          "needs_you"
+        ],
+        "title": "DayCountOut",
+        "type": "object"
+      },
       "DayHours": {
         "additionalProperties": false,
         "description": "One day of the week. `closed` is explicit: \"closed on Sunday\" and \"Sunday not\nanswered yet\" are different answers, and a day that is not closed needs both times.\n`opens` and `closes` are the first opening and the last closing; a day open twice also\ngives when it shuts in between and when it opens again.",
@@ -30264,6 +31539,50 @@
           "day"
         ],
         "title": "DayHours",
+        "type": "object"
+      },
+      "DayOut": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/BookingCountsOut"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AppointmentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "today",
+          "counts",
+          "next",
+          "items"
+        ],
+        "title": "DayOut",
         "type": "object"
       },
       "DayReplyTimes": {
@@ -30492,6 +31811,23 @@
           "day"
         ],
         "title": "DayReplyTimes",
+        "type": "object"
+      },
+      "DaysOut": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayCountOut"
+            },
+            "title": "Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "title": "DaysOut",
         "type": "object"
       },
       "DeadLetterJobOut": {
@@ -46485,6 +47821,35 @@
         "title": "LanguageSummaryOut",
         "type": "object"
       },
+      "LastCallOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "reminder",
+              "late"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reached": {
+            "title": "Reached",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "reached"
+        ],
+        "title": "LastCallOut",
+        "type": "object"
+      },
       "LastHourOut": {
         "additionalProperties": false,
         "properties": {
@@ -50607,6 +51972,95 @@
         "title": "ListColumnOut",
         "type": "object"
       },
+      "ListColumnsOut": {
+        "additionalProperties": false,
+        "description": "Which column each part was read from; null where the list has none.",
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "day",
+          "time",
+          "with_whom"
+        ],
+        "title": "ListColumnsOut",
+        "type": "object"
+      },
+      "ListIn": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ListRowIn"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "ListIn",
+        "type": "object"
+      },
       "ListOut": {
         "additionalProperties": false,
         "properties": {
@@ -50906,6 +52360,43 @@
         "title": "ListPersonOut",
         "type": "object"
       },
+      "ListReadOut": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "$ref": "#/components/schemas/ListColumnsOut"
+          },
+          "headers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Headers",
+            "type": "array"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/BookingLeftOutOut"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ListRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "headers",
+          "columns",
+          "rows",
+          "left_out"
+        ],
+        "title": "ListReadOut",
+        "type": "object"
+      },
       "ListRemovedOut": {
         "additionalProperties": false,
         "properties": {
@@ -50918,6 +52409,103 @@
           "people"
         ],
         "title": "ListRemovedOut",
+        "type": "object"
+      },
+      "ListRowIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Phone",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "phone",
+          "starts_at"
+        ],
+        "title": "ListRowIn",
+        "type": "object"
+      },
+      "ListRowOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "row",
+          "name",
+          "phone",
+          "starts_at",
+          "with_whom"
+        ],
+        "title": "ListRowOut",
         "type": "object"
       },
       "ListSizeOut": {
@@ -54144,6 +55732,147 @@
           "component"
         ],
         "title": "NewStatusPostIn",
+        "type": "object"
+      },
+      "NextCallOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "reminder",
+              "late"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ],
+        "title": "NextCallOut",
+        "type": "object"
+      },
+      "NextCallPreviewOut": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "reminder",
+                  "late"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "too_late",
+                  "no_number",
+                  "answered",
+                  "over",
+                  "no_agent",
+                  "refused",
+                  "account"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "agent_name",
+          "reason"
+        ],
+        "title": "NextCallPreviewOut",
+        "type": "object"
+      },
+      "NextOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone_e164": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone E164"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone_e164",
+          "starts_at"
+        ],
+        "title": "NextOut",
         "type": "object"
       },
       "NoteOut": {
@@ -58960,6 +60689,23 @@
           "stayed"
         ],
         "title": "PeopleMovedOut",
+        "type": "object"
+      },
+      "PeopleOut": {
+        "additionalProperties": false,
+        "properties": {
+          "with_whom": {
+            "items": {
+              "type": "string"
+            },
+            "title": "With Whom",
+            "type": "array"
+          }
+        },
+        "required": [
+          "with_whom"
+        ],
+        "title": "PeopleOut",
         "type": "object"
       },
       "PeopleRemovedOut": {
@@ -72703,6 +74449,40 @@
         "title": "SavedViewUpdateIn",
         "type": "object"
       },
+      "SaysOut": {
+        "additionalProperties": false,
+        "description": "What the agent says on each call, in its own language; null while no line is approved.",
+        "properties": {
+          "late": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late"
+          },
+          "reminder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder"
+          }
+        },
+        "required": [
+          "reminder",
+          "late"
+        ],
+        "title": "SaysOut",
+        "type": "object"
+      },
       "ScenarioClassCount": {
         "additionalProperties": false,
         "description": "One of the six scenario classes, counted, in the CLIENT's vocabulary.",
@@ -77896,6 +79676,89 @@
         "title": "StepExamples",
         "type": "object"
       },
+      "StepOut": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "enum": [
+              "person",
+              "agent",
+              "caller",
+              "calendar",
+              "system"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "from_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From At"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "to_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To At"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "by",
+          "by_name",
+          "call_id",
+          "from_at",
+          "to_at"
+        ],
+        "title": "StepOut",
+        "type": "object"
+      },
       "StepOutcome": {
         "additionalProperties": false,
         "description": "What step `step` of the call must reach, however the call goes (founder, 23 Nov 2026):\na state of the conversation that shows the step is done (\"The person says the app is\ninstalled and has opened it\"). A step is the `step` its scenarios share; the scenarios are\nexamples of how the call may reach it, not the only ways.",
@@ -78059,6 +79922,81 @@
           "note"
         ],
         "title": "StudioVoicesOut",
+        "type": "object"
+      },
+      "SubjectExportBookingOut": {
+        "additionalProperties": false,
+        "description": "A booking under this number (`appointments`), which \u00a712 stops and forgets.",
+        "properties": {
+          "made_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made At"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "wanted_words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wanted Words"
+          },
+          "with_whom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Whom"
+          }
+        },
+        "required": [
+          "name",
+          "starts_at",
+          "with_whom",
+          "state",
+          "wanted_words",
+          "made_at"
+        ],
+        "title": "SubjectExportBookingOut",
         "type": "object"
       },
       "SubjectExportCallOut": {
@@ -78403,6 +80341,10 @@
         "additionalProperties": false,
         "description": "What the document contains, stated in the document.\n\n`leads` is the TRUE number of lead rows this number matched while `lead` carries only\nthe most recently updated one, so a second row (a tenant running two agents) is\nvisible in the answer rather than silently dropped from it.",
         "properties": {
+          "bookings": {
+            "title": "Bookings",
+            "type": "integer"
+          },
           "callbacks": {
             "title": "Callbacks",
             "type": "integer"
@@ -78459,7 +80401,8 @@
           "remembered_facts",
           "callbacks",
           "handoffs",
-          "follow_ups"
+          "follow_ups",
+          "bookings"
         ],
         "title": "SubjectExportCountsOut",
         "type": "object"
@@ -78929,6 +80872,13 @@
         "additionalProperties": false,
         "description": "The whole disclosure, and therefore the whole output whitelist\n(BACKEND-PATTERNS \u00a71).",
         "properties": {
+          "bookings": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectExportBookingOut"
+            },
+            "title": "Bookings",
+            "type": "array"
+          },
           "callbacks": {
             "items": {
               "$ref": "#/components/schemas/SubjectExportCallbackOut"
@@ -79054,6 +81004,7 @@
           "callbacks",
           "handoffs",
           "follow_ups",
+          "bookings",
           "counts"
         ],
         "title": "SubjectExportOut",
@@ -91213,6 +93164,7 @@
             "enum": [
               "razorpay",
               "resend",
+              "google_calendar",
               "whatsapp",
               "kyc",
               "plivo",
@@ -95825,6 +97777,61 @@
         "summary": "Cloudflare's usage notifications, proved by our secret",
         "tags": [
           "ops"
+        ]
+      }
+    },
+    "/hooks/v1/google/calendar": {
+      "post": {
+        "operationId": "calendar_changed_hooks_v1_google_calendar_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Goog-Channel-ID",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "X-Goog-Channel-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Goog-Channel-Token",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "X-Goog-Channel-Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Goog-Resource-State",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 32,
+              "title": "X-Goog-Resource-State",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Google's notice that a client's calendar changed",
+        "tags": [
+          "appointments"
         ]
       }
     },
@@ -112927,6 +114934,616 @@
         ],
         "x-whyb-permission": "org:manage",
         "x-whyb-realm": "client"
+      }
+    },
+    "/v1/appointments": {
+      "get": {
+        "operationId": "read_day_v1_appointments_get",
+        "parameters": [
+          {
+            "description": "A day in India; today when left out.",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day in India; today when left out.",
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One day's bookings, who has arrived and who needs you",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:read"
+      },
+      "post": {
+        "operationId": "add_one_v1_appointments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add one person's booking",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/appointments/days": {
+      "get": {
+        "operationId": "read_days_v1_appointments_days_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 62,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaysOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "How many bookings each of the next days holds",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/appointments/list": {
+      "post": {
+        "operationId": "add_list_v1_appointments_list_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingListAddedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add the bookings of a list that was read and checked",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/appointments/list/read": {
+      "post": {
+        "operationId": "read_list_v1_appointments_list_read_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_read_list_v1_appointments_list_read_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListReadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Read a list of bookings from a file or pasted text. Nothing is saved.",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/appointments/next-call": {
+      "get": {
+        "operationId": "preview_next_call_v1_appointments_next_call_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "starts_at",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "title": "Starts At",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextCallPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "When a booking at this time would be called, before it is saved",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/appointments/people": {
+      "get": {
+        "operationId": "read_people_v1_appointments_people_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whom bookings have been with, the most used first",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/appointments/settings": {
+      "get": {
+        "operationId": "read_settings_v1_appointments_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "When bookings place their calls, who calls, and the calendar they are kept in",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:read"
+      },
+      "put": {
+        "operationId": "save_settings_v1_appointments_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Change when bookings place their calls, who calls, or their calendar",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/appointments/{appointment_id}": {
+      "get": {
+        "operationId": "read_one_v1_appointments__appointment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Appointment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "One booking and what has happened to it",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:read"
+      },
+      "patch": {
+        "operationId": "change_one_v1_appointments__appointment_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Appointment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentEditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Move a booking, or change who it is for or with",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/appointments/{appointment_id}/arrived": {
+      "post": {
+        "operationId": "mark_arrived_v1_appointments__appointment_id__arrived_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Appointment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrivedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Mark somebody as arrived, or take it back",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/appointments/{appointment_id}/call-now": {
+      "post": {
+        "description": "Through the same tick as a planned one, so the gate decides it: within the minute.",
+        "operationId": "call_now_v1_appointments__appointment_id__call_now_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Appointment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Have the agent call about this booking now",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/appointments/{appointment_id}/cancel": {
+      "post": {
+        "operationId": "cancel_one_v1_appointments__appointment_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Appointment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Cancel a booking and every call it would have placed",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/appointments/{appointment_id}/take-wanted-time": {
+      "post": {
+        "operationId": "take_wanted_time_v1_appointments__appointment_id__take_wanted_time_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Appointment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Move a booking to the time they asked for",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:dispatch"
       }
     },
     "/v1/attention": {
@@ -145071,6 +147688,7 @@
               "enum": [
                 "razorpay",
                 "resend",
+                "google_calendar",
                 "whatsapp",
                 "kyc",
                 "plivo",
