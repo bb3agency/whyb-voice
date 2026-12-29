@@ -37,7 +37,9 @@ _CHANNEL_MADE: Final = "sync"
 _TOGETHER_S: Final = 5
 
 
-@router.post("/calendar", status_code=204, include_in_schema=False)
+@router.post(
+    "/calendar", status_code=204, summary="Google's notice that a client's calendar changed"
+)
 async def calendar_changed(
     channel_id: Annotated[str, Header(alias="X-Goog-Channel-ID", max_length=64)] = "",
     token: Annotated[str, Header(alias="X-Goog-Channel-Token", max_length=256)] = "",

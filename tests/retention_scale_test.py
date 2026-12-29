@@ -734,6 +734,7 @@ async def test_every_derived_copy_is_governed_by_a_category_a_tenant_actually_ha
         # A Follow-up run's copy of the number it calls (D-940): the lead's number, so the
         # lead's clock.
         "follow_up_runs.phone_e164",
+        "appointments.phone_e164+name+wanted_words",
         "notification_deliveries.title+detail",
         "team_alerts.reasons",
         "outbox_messages.payload (failed)",

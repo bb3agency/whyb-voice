@@ -97779,6 +97779,61 @@
         ]
       }
     },
+    "/hooks/v1/google/calendar": {
+      "post": {
+        "operationId": "calendar_changed_hooks_v1_google_calendar_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Goog-Channel-ID",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 64,
+              "title": "X-Goog-Channel-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Goog-Channel-Token",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "X-Goog-Channel-Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Goog-Resource-State",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 32,
+              "title": "X-Goog-Resource-State",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Google's notice that a client's calendar changed",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
     "/hooks/v1/ingest/meta/{webhook_id}": {
       "get": {
         "description": "Meta GETs this when someone subscribes the callback URL, and will not accept the\nsubscription unless the challenge comes back verbatim as plain text with 200.\n\nThe failure answer is 403, which is what Meta's own guidance asks for and also the\ncorrect shape here: the caller authenticated nothing, they presented a token that\ndoes not match. Nothing is written on either path \u2014 a handshake is not a delivery.",
