@@ -49,7 +49,7 @@ export function ChangeSetCard({
   onDecided?: () => void;
   onDraft?: (draft: DraftFrame) => void;
 }) {
-  const confirm = useConfirmChanges(session);
+  const confirm = useConfirmChanges(session, changes);
   const feedback = useActionFeedback(confirm, { errorDisplay: "inline" });
   const card = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -114,6 +114,9 @@ export function ChangeSetCard({
   }
 
   const retryable = confirm.isError && canRetry(confirm.error);
+  // Some may have been made by the press nobody heard back from, so the ticks stay as they were
+  // sent: a change unticked now would read "left out" though it was made.
+  const unsure = outcomeUnknown(confirm.error);
   const consequential = ticked.some((change) => lookup(CONSEQUENTIAL, change.tool) ?? false);
   const label = `Make ${countOf(ticked.length)}`;
   return (
@@ -126,7 +129,7 @@ export function ChangeSetCard({
       className={`border-l-2 ${NOTICE_BAR.neutral} py-1 pl-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand`}
     >
       <p data-pip="decide-label" className="text-meta font-semibold text-ink-muted">
-        {outcomeUnknown(confirm.error)
+        {unsure
           ? "Suggestion. Some of it may have gone through."
           : "Suggestion. Nothing has happened yet."}
       </p>
@@ -145,7 +148,7 @@ export function ChangeSetCard({
                 id={`${id}-${index}`}
                 type="checkbox"
                 checked={!left.has(change.token)}
-                disabled={confirm.isPending || expired}
+                disabled={confirm.isPending || expired || unsure}
                 onChange={() => toggle(change.token)}
                 aria-describedby={`${id}-${index}-what`}
                 className="mt-[3px] shrink-0 touch:mt-0"
@@ -163,7 +166,9 @@ export function ChangeSetCard({
       </ul>
       {expired ? (
         <p className="mt-2 text-meta text-ink-muted">
-          These suggestions have expired and nothing was changed. Ask {ASSISTANT_NAME} again.
+          {unsure
+            ? `These suggestions have expired. Check which were made, then ask ${ASSISTANT_NAME} for the rest.`
+            : `These suggestions have expired and nothing was changed. Ask ${ASSISTANT_NAME} again.`}
         </p>
       ) : (
         (!confirm.isError || retryable) && (

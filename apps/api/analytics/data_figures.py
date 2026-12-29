@@ -39,7 +39,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.analytics.data_measures import MEASURE_DEFS, Source, Unit, sources_of
 from apps.api.analytics.data_names import Directory, Resolved, language_name, resolve
 from apps.api.analytics.data_query import (
-    ALL_TIME,
     CALENDAR,
     PREVIOUS,
     TIME_DIMENSIONS,
@@ -49,9 +48,11 @@ from apps.api.analytics.data_query import (
     Measure,
     days_before,
     hour_name,
+    is_all_time,
     resolve_days,
 )
 from apps.api.analytics.data_sql import (
+    FIRST_SQL,
     ISO_DAY,
     JOB_OUTCOMES_SQL,
     NAMES_SQL,
@@ -484,7 +485,8 @@ async def answer(session: AsyncSession, *, tenant_id: UUID, query: DataQuery) ->
     scope = await resolve(session, query)
     query = scope.query
     today = today_ist()
-    first = await _first_day(session) if ALL_TIME in (query.dates, query.compare) else None
+    everything = is_all_time(query.dates) or is_all_time(query.compare)
+    first = await _first_day(session, sources_of(query.measures)) if everything else None
     days = resolve_days(query.dates, today=today, first_day=first)
     notes = [days.note] if days.note else []
     dims, coarser = _fitted(_laid_out(query.by), days.window)
@@ -590,10 +592,11 @@ def _lined_up(raw: _Raw, dims: tuple[Dimension, ...], now: Window, then: Window)
     }
 
 
-async def _first_day(session: AsyncSession) -> date | None:
-    """The IST day of the account's first call."""
-    found = await session.scalar(text("SELECT min(started_at) FROM calls"))
-    return None if found is None else today_ist(found)
+async def _first_day(session: AsyncSession, sources: Sequence[Source]) -> date | None:
+    """The IST day of the first thing the question counts. Each source has its own: people are
+    added to the list, and credit leaves it, before an account's first call."""
+    firsts = [await session.scalar(text(FIRST_SQL[source])) for source in sources]
+    return min((today_ist(at) for at in firsts if at is not None), default=None)
 
 
 __all__ = [

@@ -936,8 +936,9 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
         args={
             "agent_id": str(parsed.agent_id),
             "enabled": parsed.enabled,
-            "trigger": trigger or None,
-            "members": members,
+            # Null for what was not mentioned: another change on the same card may set it first.
+            "trigger": None if parsed.trigger is None else trigger,
+            "members": None if parsed.members is None else members,
         },
     )
 
@@ -945,8 +946,14 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
 async def _execute_handover(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`handoff.replace_handoff`; a person already on the list keeps their own hours and note."""
+    """`handoff.replace_handoff`; a person already on the list keeps their own hours and note,
+    and a null `trigger` or `members` keeps what the agent has now."""
     agent_id = UUID(str(args["agent_id"]))
+    trigger = args["trigger"]
+    if trigger is None:
+        trigger = await session.scalar(
+            text("SELECT handoff_trigger FROM agents WHERE id = :aid"), {"aid": agent_id}
+        )
     kept = {
         m.contact_id: m
         for m in await handoff_service.roster(session, agent_id=agent_id)
@@ -963,14 +970,18 @@ async def _execute_handover(
             if UUID(str(m["contact_id"])) in kept
             else None,
         )
-        for m in list(args["members"])
+        for m in (
+            [{"contact_id": one, "active": held.active} for one, held in kept.items()]
+            if args["members"] is None
+            else list(args["members"])
+        )
     ]
     await handoff_service.replace_handoff(
         session,
         tenant_id=actor.tenant_id,
         agent_id=agent_id,
         enabled=bool(args["enabled"]),
-        trigger=None if args.get("trigger") is None else str(args["trigger"]),
+        trigger=str(trigger) if trigger else None,
         members=members,
     )
     return Executed(

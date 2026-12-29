@@ -175,9 +175,17 @@ def _parsed(raw: str) -> date:
         raise DataQueryError(f"There is no day {raw}. Dates are {DATES_HELP}.") from None
 
 
+def _said(phrase: str) -> str:
+    return "_".join(phrase.strip().lower().split())
+
+
+def is_all_time(phrase: str | None) -> bool:
+    return phrase is not None and _said(phrase) == ALL_TIME
+
+
 def resolve_days(phrase: str, *, today: date, first_day: date | None = None) -> Days:
     """The days `phrase` means on `today`. `first_day` is the account's first, for "all"."""
-    said = "_".join(phrase.strip().lower().split())
+    said = _said(phrase)
     monday = today - timedelta(days=today.weekday())
     january = today.replace(month=1, day=1)
     last_month = today.replace(day=1) - timedelta(days=1)
@@ -235,7 +243,7 @@ def days_before(phrase: str, window: Window) -> Window:
     before it, this month or week so far against the same days of the one before, and any other
     stretch against the same number of days just before (`Window.previous`, as the Performance
     screen compares)."""
-    said = "_".join(phrase.strip().lower().split())
+    said = _said(phrase)
     if said == ALL_TIME:
         raise DataQueryError("There is nothing before all time to compare with. Pick dates.")
     if said == "this_week":
@@ -302,5 +310,6 @@ __all__ = [
     "days_before",
     "hour_name",
     "hours_of",
+    "is_all_time",
     "resolve_days",
 ]

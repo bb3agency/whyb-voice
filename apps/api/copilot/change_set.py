@@ -106,8 +106,9 @@ def heading_of(card: CopilotProposalEvent) -> tuple[str, str]:
     return f"{len(titles)} changes", "; ".join(titles) + "."
 
 
-def _things(proposal: Any) -> frozenset[str]:
-    """Every record id a change names: its own object and the ids among its arguments."""
+def _things(proposal: Any, *, tenant_id: UUID) -> frozenset[str]:
+    """Every record id a change names: its own object and the ids among its arguments. Not the
+    account's own: every account setting names it, and they are different things."""
     found = {proposal.object_id}
 
     def walk(value: object) -> None:
@@ -124,7 +125,7 @@ def _things(proposal: Any) -> frozenset[str]:
                 return
 
     walk(proposal.args)
-    return frozenset(thing for thing in found if thing)
+    return frozenset(found - {"", str(tenant_id)})
 
 
 async def confirm_set(
@@ -144,7 +145,7 @@ async def confirm_set(
         try:
             if actor is not None:
                 proposal = write_tools.verify_proposal(token, actor=actor)
-                things = _things(proposal)
+                things = _things(proposal, tenant_id=tenant_id)
                 if proposal.own_card:
                     unmade |= things
                     results.append(CopilotSetResult(status="failed", detail=NOT_IN_A_SET))

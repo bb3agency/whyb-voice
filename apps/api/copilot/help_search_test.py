@@ -9,6 +9,7 @@ word that breaks a style of asking turns this red.
 
 from __future__ import annotations
 
+import difflib
 import json
 from collections import Counter
 from pathlib import Path
@@ -87,3 +88,19 @@ def test_an_article_named_in_the_word_list_exists() -> None:
     for language in ("en", "te", "hi"):
         named = {meaning[1:] for meaning in listed[language] if meaning.startswith("@")}
         assert named <= set(by_id()), language
+
+
+def test_a_long_pasted_text_does_not_hold_up_the_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Looking up one word's spelling reads every word of the library; 8,000 characters of
+    another subject took seconds in which nobody else was answered."""
+    looked_up: list[str] = []
+    close = difflib.get_close_matches
+
+    def counted(word: str, *args: Any, **kwargs: Any) -> list[str]:
+        looked_up.append(word)
+        return close(word, *args, **kwargs)
+
+    monkeypatch.setattr(difflib, "get_close_matches", counted)
+    pasted = " ".join(f"qz{chr(97 + n % 26)}x{chr(97 + n // 26)}vk" for n in range(600))
+    assert search(pasted) == []
+    assert len(looked_up) <= 30

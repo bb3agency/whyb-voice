@@ -37,6 +37,15 @@ _AT: Final[dict[Source, str]] = {
     "callbacks": "s.booked_at",
     "spend": "d.occurred_at",
 }
+#: The earliest instant each source holds anything at, for "all time".
+FIRST_SQL: Final[dict[Source, str]] = {
+    "calls": "SELECT min(started_at) FROM calls",
+    # Nobody shows interest before their record is made.
+    "leads": "SELECT min(created_at) FROM leads WHERE deleted_at IS NULL",
+    "contacts": "SELECT min(created_at) FROM leads WHERE deleted_at IS NULL",
+    "callbacks": "SELECT min(booked_at) FROM scheduled_callbacks",
+    "spend": "SELECT min(occurred_at) FROM credit_ledger WHERE delta < 0",
+}
 _LOCAL: Final = "({at} AT TIME ZONE '" + IST_ZONE + "')"
 _HOUR_OF: Final = "EXTRACT(HOUR FROM " + _LOCAL + ")::int"
 _DOW_OF: Final = "EXTRACT(ISODOW FROM " + _LOCAL + ")::int"
@@ -524,6 +533,7 @@ NAMES_SQL: Final[dict[str, str]] = {
 }
 
 __all__ = [
+    "FIRST_SQL",
     "ISO_DAY",
     "JOB_OUTCOMES_SQL",
     "NAMES_SQL",
