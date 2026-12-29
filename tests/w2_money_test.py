@@ -9,9 +9,10 @@ import pytest
 from apps.api.billing import payments, reconciliation
 from apps.api.billing.first_payment import has_paid
 from apps.api.billing.razorpay_api import ProviderRefundRow
-from apps.api.billing.service import get_balance
+from apps.api.billing.service import get_balance, record_entry
 from apps.api.billing.topup_band import topup_min_inr
 from apps.api.db.session import tenant_session
+from apps.workers import wallet_alerts
 from tests.auto_recharge_flow_test import _notices
 from tests.payment_operations_test import FakeApi, _id, _provider_payment, _tenant
 
@@ -81,3 +82,37 @@ async def test_a_payment_found_late_counts_only_what_of_it_we_still_hold(
         assert await _balance(tenant_id) == (amount if refund_status == "failed" else amount - back)
     # "Payment received" is said of money we hold, not of money that has gone back.
     assert await _notices(tenant_id, "payment_received") == int(share != "1" or paid)
+
+
+@pytest.mark.parametrize(
+    ("level", "then", "said"),
+    [
+        ("empty", "5000", False),
+        ("empty", "0", True),
+        ("low", "5000", False),
+        ("low", "0", True),
+    ],
+)
+async def test_nobody_is_told_their_calls_stopped_after_they_added_credit(
+    monkeypatch: pytest.MonkeyPatch, level: str, then: str, said: bool
+) -> None:
+    """The mail service was down for a minute and the owner topped up meanwhile. The second try
+    still said "Your credit has run out. Your agents have stopped answering"."""
+    sent: list[str] = []
+
+    class Transport:
+        def send(self, *, subject: str, **_: object) -> bool:
+            sent.append(subject)
+            return True
+
+    monkeypatch.setattr(wallet_alerts, "get_transport", lambda _purpose: Transport())
+    tenant_id = await _tenant()
+    held = Decimal("120") if level == "low" else Decimal("0")
+    for amount in (held, Decimal(then)):
+        if amount:
+            async with tenant_session(tenant_id) as session:
+                await record_entry(session, tenant_id=tenant_id, delta=amount, reason="topup")
+    outcome = await wallet_alerts.notify_low_balance(
+        {"job_try": 2}, {"tenant_id": str(tenant_id), "level": level, "balance_inr": str(held)}
+    )
+    assert (outcome == "sent", len(sent)) == (said, int(said)), outcome

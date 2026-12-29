@@ -63,6 +63,7 @@ from apps.api.billing.dispute_hold import dispute_hold_active
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import (
     WALLET_LEVEL_EMPTY,
+    get_balance,
     plan_tier_of,
 )
 from apps.api.billing.trials import trial_billing_active
@@ -228,6 +229,11 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         # announced by the console's trial strip and `trial_notices`' ending email instead.
         if await trial_billing_active(session, tenant_id=tenant_id):
             return "trial_active"
+        # Credit added since, while a mail that failed waited for its next try: both mails say
+        # what has stopped or is about to, and neither has.
+        now_holds = await get_balance(session, tenant_id=tenant_id)
+        if now_holds.amount_inr > 0 if level == WALLET_LEVEL_EMPTY else not now_holds.is_low:
+            return "credit_added"
         row = (
             await session.execute(
                 text(
