@@ -3940,7 +3940,10 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # there is no call to find them by and no lead either — which is exactly the row
         # that would have been dialled AFTER the certificate was issued.
         #
-        # Held first, in a statement of its own: a copy of the campaign being made holds them
+        # The rows of raw lists first: a list being added holds its rows and then writes the
+        # campaign's (`campaigns/lists.add_people`), so the statements after this see those.
+        listed_erased = await _erase_contact_list_rows(session, phone=phone)
+        # Held next, in a statement of its own: a copy of the campaign being made holds them
         # (`campaigns/controls.duplicate_campaign`), and only a statement that begins after
         # it is committed sees the copies.
         await session.execute(
@@ -3950,7 +3953,6 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             {"phone": phone},
         )
         contacts_erased = await _erase_campaign_contacts(session, phone=phone)
-        listed_erased = await _erase_contact_list_rows(session, phone=phone)
 
         # AND THE SAME REACH FOR A PROMISE NOBODY HAS KEPT YET (D-514). Keyed on the number
         # for the identical reason: a call-back has no lead (the extraction has not run when
