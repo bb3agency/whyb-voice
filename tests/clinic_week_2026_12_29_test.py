@@ -9,11 +9,14 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.appointments import calendar_sync, service
+from apps.api.crm import attention
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
 from tests.appointments_calendar_test import PERSON, _channel, _in_google, _move, _push
 from tests.appointments_support import (
+    RAVI,
     Calendar,
+    book,
     clinic,
     google,
     held,
@@ -22,6 +25,8 @@ from tests.appointments_support import (
 from tests.callback_dispatch_test import _daytime
 
 __all__ = ["_daytime", "google"]
+
+LAKSHMI = "+919876543211"
 
 
 async def _written_again_and_not_told(
@@ -97,3 +102,39 @@ async def test_one_deleted_there_twice_is_written_a_third_time(google: Calendar)
         event_id = str((await held(tenant_id, row.id)).event_id)
         assert _standing(google) == [soon(day)]
     assert len(google.events) == 3
+
+
+async def _put_right(tenant_id: UUID, row_id: UUID, phone: str) -> None:
+    async with tenant_session(tenant_id) as session:
+        await service.edit(
+            session,
+            await service.get(session, row_id, lock=True),
+            tenant_id=tenant_id,
+            by=PERSON,
+            sets={"phone_e164": phone},
+        )
+
+
+async def test_a_wrong_number_put_right_leaves_nobody_else_as_booked() -> None:
+    """FAILS IF: the person whose number was typed by mistake stays at the booked stage, and the
+    owner is told to follow them up."""
+    tenant_id, _, _ = await clinic()
+    row = await book(tenant_id, soon(), phone=LAKSHMI)
+    other = row.lead_id
+    await _put_right(tenant_id, row.id, RAVI)
+    async with tenant_session(tenant_id) as session:
+        stages = dict(
+            (await session.execute(text("SELECT phone_e164, status FROM leads"))).tuples().all()
+        )
+        waiting = await attention.hot_leads(session)
+    assert stages == {LAKSHMI: "new", RAVI: "hot"}
+    assert waiting.items == []
+
+    # Somebody with a booking of their own keeps the stage it gave them.
+    await book(tenant_id, soon(3), phone=LAKSHMI, name="Lakshmi")
+    twice = await book(tenant_id, soon(4), phone=LAKSHMI)
+    assert twice.lead_id == other
+    await _put_right(tenant_id, twice.id, RAVI)
+    async with tenant_session(tenant_id) as session:
+        stage = await session.scalar(text("SELECT status FROM leads WHERE id = :i"), {"i": other})
+    assert stage == "hot"

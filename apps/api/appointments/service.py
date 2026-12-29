@@ -608,9 +608,9 @@ async def _move_lead(
         await emit_lead_updated(session, [lead_id])
 
 
-async def _take_arrival_back(session: AsyncSession, lead_id: UUID | None) -> None:
-    """An arrival pressed by mistake: the stage it gave the person goes back to what it was, while
-    nothing has moved them since."""
+async def _take_stage_back(session: AsyncSession, lead_id: UUID | None, stage: str) -> None:
+    """The stage a booking gave somebody by mistake (an arrival pressed wrongly, a number that was
+    another person's) goes back to what it was, while nothing has moved them since."""
     if lead_id is None:
         return
     latest = (
@@ -618,19 +618,31 @@ async def _take_arrival_back(session: AsyncSession, lead_id: UUID | None) -> Non
             text(
                 "SELECT e.actor, e.payload->>'status', e.payload->'before'->>'status', "
                 "e.payload->'undone' IS NOT NULL FROM lead_events e "
-                "JOIN leads l ON l.id = e.lead_id AND l.deleted_at IS NULL AND l.status = 'won' "
+                "JOIN leads l ON l.id = e.lead_id AND l.deleted_at IS NULL AND l.status = :stage "
                 "WHERE e.lead_id = :id AND e.type = 'status_change' "
                 "ORDER BY e.created_at DESC, e.id DESC LIMIT 1"
             ),
-            {"id": lead_id},
+            {"id": lead_id, "stage": stage},
         )
     ).first()
-    if latest is None or latest[2] is None or latest[3] or latest[:2] != ("appointments", "won"):
+    if latest is None or latest[2] is None or latest[3] or latest[:2] != ("appointments", stage):
         return
     if await set_lead_status(
-        session, lead_id, status=str(latest[2]), expected_status="won", actor="appointments"
+        session, lead_id, status=str(latest[2]), expected_status=stage, actor="appointments"
     ):
         await emit_lead_updated(session, [lead_id])
+
+
+async def _has_a_booking(session: AsyncSession, lead_id: UUID | None) -> bool:
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM appointments WHERE lead_id = :id "
+                "AND state <> 'cancelled')"
+            ),
+            {"id": lead_id},
+        )
+    )
 
 
 #: What a call is about: a change of any of these is a new version, and a new question.
@@ -700,6 +712,8 @@ async def _changed(
         await replan(session, fresh, resolved, now=now)
     if renumbered and fresh.state not in rules.OVER:
         await _move_lead(session, fresh.lead_id, "booked", tenant_id=tenant_id)
+    if row.lead_id != fresh.lead_id and not await _has_a_booking(session, row.lead_id):
+        await _take_stage_back(session, row.lead_id, "hot")
     if etag is None:
         await tell_calendar(session, fresh, tenant_id=tenant_id)
     return await get(session, row.id)
@@ -815,7 +829,7 @@ async def mark_arrived(
     if arrived:
         await _move_lead(session, row.lead_id, "arrived", tenant_id=tenant_id)
     else:
-        await _take_arrival_back(session, row.lead_id)
+        await _take_stage_back(session, row.lead_id, "won")
     return done
 
 
