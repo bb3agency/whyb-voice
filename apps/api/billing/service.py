@@ -3900,6 +3900,10 @@ _DEBITS_SINCE_MONTH: Final = (
 #: debit is written minutes after its call; a later one is found by the call's own key.
 _SETTLING: Final = timedelta(days=3)
 
+#: `meta.kind` of the debit and the cost row of a call that played a message (D-1335).
+PLAYED_CALL_META_KIND: Final = "played_message"
+
+
 #: Every wallet split of the month's calls, summed by what a reader tells them apart by. One
 #: statement for the voices, the extra and the statement's lines, so the three are one reading.
 #: `on_call` says the split's row also carries a `call` split (`_lot_charges`, the extra).
@@ -3907,10 +3911,11 @@ _SPLIT_SUMS: Final = (
     "SELECT split->>'kind' AS kind, split->>'voice_tier' AS tier, "
     "(split->>'inr_per_min')::numeric AS rate, "
     """d.meta->'lots' @> '[{"kind": "call"}]' AS on_call, """
+    f"COALESCE(d.meta->>'kind', '') = '{PLAYED_CALL_META_KIND}' AS played, "
     "COALESCE(SUM((split->>'minutes')::numeric), 0) AS minutes, "
     "COALESCE(SUM((split->>'credits')::numeric), 0) AS charged "
     "FROM debits d, LATERAL jsonb_array_elements(d.meta->'lots') AS split "
-    "GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4"
+    "GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3, 4, 5"
 )
 _MONTH_SPLITS_SQL: Final = f"WITH {_CALL_IN_MONTH}, debits AS ({_DEBITS_SINCE_MONTH}) {_SPLIT_SUMS}"
 #: The same for a month that ended more than `_SETTLING` ago: the ledger is read up to
@@ -3935,6 +3940,8 @@ class _SplitSum:
     tier: str | None
     rate: Decimal | None
     on_call: bool
+    #: Off a call that played a message (`billing/played_calls`): rupees with no minutes.
+    played: bool
     minutes: Decimal
     charged: Decimal
 
@@ -3957,10 +3964,11 @@ async def _month_splits(
             tier=tier,
             rate=None if rate is None else Decimal(str(rate)),
             on_call=bool(on_call),
+            played=bool(played),
             minutes=Decimal(str(minutes or 0)),
             charged=Decimal(str(charged or 0)),
         )
-        for kind, tier, rate, on_call, minutes, charged in rows.all()
+        for kind, tier, rate, on_call, played, minutes, charged in rows.all()
     ]
 
 
@@ -3977,6 +3985,10 @@ async def _month_splits(
 #: the pair this figure is the second half of.
 def _call_extra(splits: Sequence[_SplitSum]) -> Decimal:
     return sum((s.charged for s in splits if s.kind == "ai_assist" and s.on_call), Decimal("0"))
+
+
+def _played_charges(splits: Sequence[_SplitSum]) -> Decimal:
+    return sum((s.charged for s in splits if s.played), Decimal("0"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -3999,6 +4011,8 @@ class LotCharges:
 
     by_voice: Mapping[str, VoiceUsage]
     extra_inr: Decimal
+    #: The part of `extra_inr` that paid for calls that played a message (D-1335).
+    played_inr: Decimal = Decimal("0")
     #: The sums the two above were made of, still apart by rate: a statement's lines.
     splits: Sequence[_SplitSum] = ()
 
@@ -4102,7 +4116,8 @@ def _lot_charges(month: str, splits: Sequence[_SplitSum]) -> LotCharges:
             tier: VoiceUsage(minutes=minutes[tier], charged_inr=charged[tier])
             for tier in VOICE_TIER_LABELS
         },
-        extra_inr=_call_extra(splits),
+        extra_inr=_call_extra(splits) + _played_charges(splits),
+        played_inr=_played_charges(splits),
         splits=splits,
     )
 
@@ -4160,15 +4175,22 @@ async def prepaid_call_statement_lines(
                     "amount_inr": amount,
                 }
             )
-    if extra != 0:
-        lines.append(
-            {
-                "description": "AI model upgrade on calls",
-                "qty": Decimal("1"),
-                "unit_inr": extra,
-                "amount_inr": extra,
-            }
-        )
+    played, upgrade = allocate_paise(
+        [charges.played_inr, charges.extra_inr - charges.played_inr], extra
+    )
+    for description, amount in (
+        ("Calls that played a message", played),
+        ("AI model upgrade on calls", upgrade),
+    ):
+        if amount != 0:
+            lines.append(
+                {
+                    "description": description,
+                    "qty": Decimal("1"),
+                    "unit_inr": amount,
+                    "amount_inr": amount,
+                }
+            )
     return lines
 
 

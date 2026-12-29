@@ -26,7 +26,7 @@ unit_cost_paid` is not read here).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from decimal import Decimal
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
@@ -37,6 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.rates import ROUNDING
 from apps.api.campaigns import complaint_spike
 from apps.api.campaigns.contact_details import contact_details_of
+from apps.api.campaigns.played_message import results as played_results
 from apps.api.campaigns.service import ON_THE_LIST_SQL
 from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.core.errors import ProblemError
@@ -583,6 +584,9 @@ async def summary(
         ],
         "opt_outs": optouts,
         "credits_spent_inr": spend_inr,
+        "played": asdict(played)
+        if (played := await played_results(session, campaign_id))
+        else None,
         "goal": await _goal_counts(session, campaign_id),
         **await _business_outcomes(session, campaign_id),
         "fields": await _field_breakdown(session, campaign_id),

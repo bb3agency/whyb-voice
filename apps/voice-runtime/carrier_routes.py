@@ -62,6 +62,7 @@ from apps.api.reliability.call_claims import (
     came_back_claim,
     inbound_claim,
     placed_claim,
+    played_message_key,
     plus,
     read_claim,
     stream_address,
@@ -702,6 +703,34 @@ async def plivo_answer(request: Request, tasks: BackgroundTasks, ref: _RefParam 
             _not_answerable("plivo", exc)
             if not ours:
                 document = await _plivo_instead(fields, call_id, tasks)
+    return _measure(Response(document, media_type=_XML), started)
+
+
+#: Nothing to play and nobody hanging up, so the phone company's word for how it ended is that it
+#: ran out of instructions, which `workers/voice_calls` knows as a person who heard nothing.
+_NOTHING: Final = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
+
+
+@router.api_route("/plivo/play", methods=["GET", "POST"], include_in_schema=False)
+async def plivo_play(request: Request, ref: _RefParam = "") -> Response:
+    """What somebody we rang to play a message hears (D-1335): the message, and nothing after it,
+    so the call ends with it. "Play ... MP3 or WAV" from an address (plivo.com/docs/voice/xml/
+    play)."""
+    started = time.perf_counter()
+    await _admit(request, "plivo")
+    document = _NOTHING
+    if ours := _known_ref(ref):
+        try:
+            async with asyncio.timeout(TRANSFER_LOOK_S):
+                address = await get_redis().get(played_message_key(ours))
+        except (RedisError, TimeoutError) as exc:
+            log.warning("played_message_unread", extra={"error": type(exc).__name__})
+        else:
+            if address:
+                document = (
+                    '<?xml version="1.0" encoding="UTF-8"?><Response>'
+                    f"<Play>{escape(str(address))}</Play></Response>"
+                )
     return _measure(Response(document, media_type=_XML), started)
 
 

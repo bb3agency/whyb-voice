@@ -129,6 +129,7 @@ from apps.api.billing.plans import (
     month_pricing_instant,
     plan_in_effect_sql,
 )
+from apps.api.billing.played_calls import meter_played_call
 from apps.api.billing.rates import (
     CACHED_TOKENS_PER_UNIT,
     MONEY_Q,
@@ -373,7 +374,7 @@ FOLLOW_UP_CALL_ENDED_JOB = "follow_up_call_ended"
 #: forwarding check is nobody's call and writes none; an erasure takes the event away, and
 #: running that call again would write its caller back.
 UNFINISHED_SQL: Final = (
-    "(c.status = 'completed' AND c.forwarding_test_id IS NULL "
+    "(c.status = 'completed' AND c.forwarding_test_id IS NULL AND c.played_s IS NULL "
     "AND c.erased_subject_ref IS NULL "
     "AND NOT EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id) "
     "AND NOT EXISTS (SELECT 1 FROM integration_events f WHERE f.call_id = c.id "
@@ -981,9 +982,10 @@ async def _upsert_call_row(
                     # D-987: the platform's `hangup` `before_agent`, the caller leaving in
                     # the silence before the agent spoke; None until a billing block is read.
                     # A call no agent of ours ever took is a failed one, not a caller who left.
+                    # On a call that played a message there was no agent to leave.
                     "before_agent": (snapshot.billing.carrier_only and snapshot.status != "failed")
                     or _left_unspoken_to(snapshot)
-                    if snapshot.billing is not None
+                    if snapshot.billing is not None and snapshot.played is None
                     else None,
                     "terminal": sorted(TERMINAL_STATUSES),
                 },
@@ -1800,6 +1802,9 @@ async def _run_post_call_stages(
         listed=listed,
     )
 
+    if snapshot.played is not None:
+        return await _played_call_stages(tenant_id, call_id, execution_id, snapshot)
+
     # A reading without the transcript (a listing row, a hint) is not evidence that nobody
     # spoke: the turns another run stored are the call's words. Without this, a run that
     # reached extraction after another had stored the turns took the no-words shortcut and
@@ -2266,6 +2271,71 @@ async def _run_post_call_stages(
     # `traced_job` span rather than a child, because it measures the whole job.
     set_span_attributes(_job_span(), pipeline_lag_ms=round(lag * 1000, 1), call_id=str(call_id))
     log.info("pipeline_complete", extra={"call_id": str(call_id), "duration_s": round(lag, 2)})
+    return "ok"
+
+
+async def _played_call_stages(
+    tenant_id: UUID, call_id: UUID, execution_id: str, snapshot: ExecutionSnapshot
+) -> str:
+    """All that a call which played a message leaves (D-1335): its record, its cost and charge, and
+    the person on the campaign's list. Nobody spoke, so there is nothing to read, note or tell."""
+    assert snapshot.played is not None
+    await _archive_engine_document(tenant_id, call_id, execution_id, snapshot)
+    from apps.workers.campaign_dispatch import resolve_campaign_contact
+
+    if _owes_usage(snapshot):
+        at = snapshot.ended_at or datetime.now(UTC)
+        if snapshot.cost is not None:
+            line_minutes = _ledger_minutes(Decimal(snapshot.duration_s or 0))
+            line_inr = _unit_price(snapshot.cost.total_inr, line_minutes)
+        else:
+            priced = await _engine_minute_cost(tenant_id, call_id, snapshot)
+            line_minutes, line_inr = priced.billed_minutes, priced.inr_per_min
+        async with tenant_session(tenant_id) as session:
+            await lock_call_writes(session, call_id)
+            charge = await meter_played_call(
+                session,
+                tenant_id=tenant_id,
+                call_id=call_id,
+                played=snapshot.played,
+                engine=snapshot.engine,
+                duration_s=snapshot.duration_s or 0 if snapshot.status == "completed" else 0,
+                line_minutes=line_minutes,
+                line_inr_per_min=line_inr,
+                began_at=snapshot.started_at or at,
+                at=at,
+            )
+            if charge is not None:
+                await lock_tenant_spend_state(session, tenant_id)
+                await _count_spend(
+                    session,
+                    tenant_id=tenant_id,
+                    call_id=call_id,
+                    month=ist_billing_month(at),
+                    minutes=Decimal(0),
+                    spend=charge.cost_inr,
+                    billed=charge.charged_inr,
+                )
+    if snapshot.status != "completed":
+        # The lists say why nobody was reached, in the words of every other call.
+        await _record_outcome(tenant_id, call_id, snapshot)
+    async with tenant_session(tenant_id) as session:
+        await lock_call_writes(session, call_id)
+        await session.execute(
+            text(
+                "UPDATE calls SET summary_state = 'empty', translation_state = 'not_needed', "
+                "updated_at = now() WHERE id = :cid"
+            ),
+            {"cid": call_id},
+        )
+        await resolve_campaign_contact(
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            call_status=snapshot.status,
+            not_placed=snapshot.not_placed_reason,
+        )
+    log.info("pipeline_complete", extra={"call_id": str(call_id), "played": True})
     return "ok"
 
 
@@ -6361,77 +6431,100 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         # after it counts paid calls only (`month_increment`, D-1023). What the trial gave
         # away is `usage_summary.trial_absorbed_inr`, computed there.
         billed = Decimal("0") if on_us else increment.billed_inr
-        counters = (
-            await session.execute(
-                text(_SPEND_STATE_UPSERT),
-                {
-                    "tid": tenant_id,
-                    "month": month,
-                    "minutes": increment.minutes,
-                    "spend": cost.total_inr,
-                    "billed": billed,
+        await _count_spend(
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            month=month,
+            minutes=increment.minutes,
+            spend=cost.total_inr,
+            billed=billed,
+        )
+    return len(rows)
+
+
+async def _count_spend(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    call_id: UUID,
+    month: str,
+    minutes: Decimal,
+    spend: Decimal,
+    billed: Decimal,
+) -> None:
+    """Move the counters the client's own cap is judged on, and say so when a call crosses it.
+    MUST be called with `lock_tenant_spend_state` held."""
+    counters = (
+        await session.execute(
+            text(_SPEND_STATE_UPSERT),
+            {
+                "tid": tenant_id,
+                "month": month,
+                "minutes": minutes,
+                "spend": spend,
+                "billed": billed,
+            },
+        )
+    ).first()
+    if counters is not None:
+        # The alarm OPERATIONS §4 promised and nothing implemented (R-2): a capped
+        # tenant's campaign stops dialling while the console still says "running",
+        # and the only trace was a `compliance_blocks` log line. Announced from the
+        # write that crosses the line, D-140's shape exactly.
+        #
+        # Fired INSIDE this transaction, like `ai_quota._announce_platform_headroom`
+        # and for the same reason: the alternative is threading a "say this after you
+        # commit" through every caller. The cost is bounded and stated — a rollback
+        # after this point means one alert about a call that did not meter, which is
+        # an operator reading a spend cap that is one call further away than it said.
+        minutes_after = Decimal(str(counters[0]))
+        billed_after = Decimal(str(counters[1]))
+        cap_min = Decimal(str(counters[2])) if counters[2] is not None else None
+        cap_spend = Decimal(str(counters[3])) if counters[3] is not None else None
+        # DID THIS CALL COUNT? The row's month after the write answers it (see the
+        # RETURNING note): anything other than this call's month means the counter is
+        # already on a LATER month and `_accumulate` left it alone, so the delta the
+        # crossing arithmetic subtracts is zero and no alarm can fire about a call
+        # that moved nothing.
+        counted = str(counters[4]) == month
+        applied_minutes = minutes if counted else Decimal("0")
+        applied_billed = billed if counted else Decimal("0")
+        if not counted:
+            # An operator reading a cap that did not move needs to know a call was
+            # deliberately not counted into it. Ids and months only — no rupees, no
+            # phone, no lead (hard rules 6 and the log discipline `warn_no_plan_in_
+            # effect` states). Not an `alert()`: around a month boundary this is the
+            # expected outcome, and an alarm that fires every rollover is a muted one.
+            log.info(
+                "spend_counter_skipped_closed_month",
+                extra={
+                    "tenant_id": str(tenant_id),
+                    "call_id": str(call_id),
+                    "call_month": month,
+                    "counter_month": str(counters[4]),
                 },
             )
-        ).first()
-        if counters is not None:
-            # The alarm OPERATIONS §4 promised and nothing implemented (R-2): a capped
-            # tenant's campaign stops dialling while the console still says "running",
-            # and the only trace was a `compliance_blocks` log line. Announced from the
-            # write that crosses the line, D-140's shape exactly.
-            #
-            # Fired INSIDE this transaction, like `ai_quota._announce_platform_headroom`
-            # and for the same reason: the alternative is threading a "say this after you
-            # commit" through every caller. The cost is bounded and stated — a rollback
-            # after this point means one alert about a call that did not meter, which is
-            # an operator reading a spend cap that is one call further away than it said.
-            minutes_after = Decimal(str(counters[0]))
-            billed_after = Decimal(str(counters[1]))
-            cap_min = Decimal(str(counters[2])) if counters[2] is not None else None
-            cap_spend = Decimal(str(counters[3])) if counters[3] is not None else None
-            # DID THIS CALL COUNT? The row's month after the write answers it (see the
-            # RETURNING note): anything other than this call's month means the counter is
-            # already on a LATER month and `_accumulate` left it alone, so the delta the
-            # crossing arithmetic subtracts is zero and no alarm can fire about a call
-            # that moved nothing.
-            counted = str(counters[4]) == month
-            applied_minutes = increment.minutes if counted else Decimal("0")
-            applied_billed = billed if counted else Decimal("0")
-            if not counted:
-                # An operator reading a cap that did not move needs to know a call was
-                # deliberately not counted into it. Ids and months only — no rupees, no
-                # phone, no lead (hard rules 6 and the log discipline `warn_no_plan_in_
-                # effect` states). Not an `alert()`: around a month boundary this is the
-                # expected outcome, and an alarm that fires every rollover is a muted one.
-                log.info(
-                    "spend_counter_skipped_closed_month",
-                    extra={
-                        "tenant_id": str(tenant_id),
-                        "call_id": str(call_id),
-                        "call_month": month,
-                        "counter_month": str(counters[4]),
-                    },
-                )
-            reached = announce_cap_headroom(
-                tenant_id=tenant_id,
-                month=month,
-                before=cap_fullness(
-                    minutes_used=minutes_after - applied_minutes,
-                    billed_inr=billed_after - applied_billed,
-                    cap_min=cap_min,
-                    cap_spend=cap_spend,
-                ),
-                after=cap_fullness(
-                    minutes_used=minutes_after,
-                    billed_inr=billed_after,
-                    cap_min=cap_min,
-                    cap_spend=cap_spend,
-                ),
+        reached = announce_cap_headroom(
+            tenant_id=tenant_id,
+            month=month,
+            before=cap_fullness(
+                minutes_used=minutes_after - applied_minutes,
+                billed_inr=billed_after - applied_billed,
+                cap_min=cap_min,
+                cap_spend=cap_spend,
+            ),
+            after=cap_fullness(
+                minutes_used=minutes_after,
+                billed_inr=billed_after,
+                cap_min=cap_min,
+                cap_spend=cap_spend,
+            ),
+        )
+        if reached:
+            await owe_spend_limit_notice(
+                session, tenant_id=tenant_id, month=month, cap_min=cap_min, cap_spend=cap_spend
             )
-            if reached:
-                await owe_spend_limit_notice(
-                    session, tenant_id=tenant_id, month=month, cap_min=cap_min, cap_spend=cap_spend
-                )
-    return len(rows)
 
 
 #: `meta.kind` of a row adding what a report that came after its call was metered says was used
@@ -6973,14 +7066,15 @@ PIPELINE_STALL_AFTER = timedelta(minutes=10)
 # alarm fired on healthy traffic twice an hour forever, which is how an alarm stops
 # being read before the first real stall arrives.
 EXTRACTION_OWED_SQL = (
-    "(EXISTS (SELECT 1 FROM transcript_turns t WHERE t.call_id = c.id) "
+    # A call that played a message has nothing to read out of it.
+    "(c.played_s IS NULL AND (EXISTS (SELECT 1 FROM transcript_turns t WHERE t.call_id = c.id) "
     # The call's job's list (D-1028), as `_load_call_context` picks it.
     "OR EXISTS (SELECT 1 FROM campaigns g WHERE g.id = c.campaign_id "
     "AND jsonb_array_length(g.extraction_fields) > 0) "
     "OR EXISTS (SELECT 1 FROM campaigns g WHERE c.campaign_id IS NULL "
     "AND c.id = ANY (g.test_call_ids) AND jsonb_array_length(g.extraction_fields) > 0) "
     "OR EXISTS (SELECT 1 FROM inbound_lines l WHERE l.id = c.inbound_line_id "
-    "AND jsonb_array_length(l.extraction_fields) > 0))"
+    "AND jsonb_array_length(l.extraction_fields) > 0)))"
 )
 
 
@@ -7034,6 +7128,9 @@ def _expected_artifacts(
         expected.append("transcript")
     if _owes_usage(snapshot):
         expected.append("usage")
+    if snapshot.played is not None:
+        # The message played, and nothing to read out of the call (`_played_call_stages`).
+        return tuple(expected)
     if extraction_owed:
         expected.append("extraction")
     # Step 8 gates on exactly this status, so this list does too — a call that did not

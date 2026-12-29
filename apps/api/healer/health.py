@@ -207,7 +207,8 @@ _COUNTS = text(
     " SELECT c.id, c.agent_id, c.engine_call_id, c.status, c.duration_s, c.outcome_tag,"
     " c.engine_quality, c.forwarded_to_phone, c.updated_at, c.ended_before_agent"
     " FROM calls c WHERE c.created_at >= :start AND c.created_at < :end"
-    " AND NOT c.trial_call AND c.status IN ('completed', 'failed')"
+    # A call that played a message says nothing of how an agent is.
+    " AND NOT c.trial_call AND c.played_s IS NULL AND c.status IN ('completed', 'failed')"
     " AND NOT " + TURNED_AWAY_SQL + " AND (CAST(:aid AS uuid) IS NULL OR c.agent_id = :aid))"
     " SELECT a.id, count(c.id),"
     " count(c.id) FILTER (WHERE c.status = 'completed' AND coalesce(c.duration_s, 0) < :short"
@@ -401,7 +402,7 @@ _SINCE = (
     "SELECT count(*), count(*) FILTER (WHERE c.status = 'failed' OR (c.status = 'completed' "
     "AND coalesce(c.duration_s, 0) < :short) OR " + HEARD_SQL + ") FROM calls c "
     "WHERE c.agent_id = :aid AND c.created_at >= :since AND NOT c.trial_call "
-    "AND c.status IN ('completed', 'failed')"
+    "AND c.played_s IS NULL AND c.status IN ('completed', 'failed')"
 )
 
 

@@ -9522,6 +9522,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campaigns/{campaign_id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether this campaign plays a message, and the message */
+        get: operations["read_message_v1_campaigns__campaign_id__message_get"];
+        put?: never;
+        /** Make a message from typed words, in one of our voices */
+        post: operations["type_message_v1_campaigns__campaign_id__message_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/message/recording": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use a recording as this campaign's message
+         * @description A WAV file: one channel, 16 bits, 8,000, 16,000 or 24,000 samples a second. The website turns any recording a browser can read into one before it sends it.
+         */
+        post: operations["upload_message_v1_campaigns__campaign_id__message_recording_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campaigns/{campaign_id}/notes": {
         parameters: {
             query?: never;
@@ -9639,6 +9677,26 @@ export interface paths {
          * @description Pause a running campaign. Idempotent: pausing a campaign that is already paused returns 204, so a second click and the retry of a request whose response was lost are both safe. 409 means the campaign is in some other state (cancelled, or still a draft) and the response names it. 404 means no campaign of yours has that id.
          */
         post: operations["pause_v1_campaigns__campaign_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/plays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Let the agent talk on this campaign's calls, or play the message instead
+         * @description Takes effect from the next call, whatever state the campaign is in. The goal, files, script and notes are kept as they are and used again when the agent talks.
+         */
+        put: operations["choose_plays_v1_campaigns__campaign_id__plays_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -23528,6 +23586,16 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** Body_upload_message_v1_campaigns__campaign_id__message_recording_post */
+        Body_upload_message_v1_campaigns__campaign_id__message_recording_post: {
+            /** File */
+            file: string;
+            /**
+             * File Name
+             * @default
+             */
+            file_name: string;
+        };
         /** Body_upload_preview_v1_ops_voices_hosted_preview_post */
         Body_upload_preview_v1_ops_voices_hosted_preview_post: {
             /** Sample */
@@ -24281,6 +24349,7 @@ export interface components {
             notes_language: string;
             /** Outcome Tag */
             outcome_tag?: ("call_back_booked" | "needs_you" | "answered" | "transferred" | "hung_up_early" | "missed") | null;
+            played?: components["schemas"]["PlayedCallOut"] | null;
             quality: components["schemas"]["CallQualityOut"] | null;
             /** Sentiment */
             sentiment?: string | null;
@@ -25359,6 +25428,7 @@ export interface components {
             live_state?: ("live" | "unreported") | null;
             /** Outcome Tag */
             outcome_tag?: ("call_back_booked" | "needs_you" | "answered" | "transferred" | "hung_up_early" | "missed") | null;
+            played?: components["schemas"]["PlayedCallOut"] | null;
             /** Sentiment */
             sentiment?: string | null;
             /** Started At */
@@ -26099,6 +26169,32 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** CampaignPlaysIn */
+        CampaignPlaysIn: {
+            /** Plays Message */
+            plays_message: boolean;
+        };
+        /** CampaignPlaysOut */
+        CampaignPlaysOut: {
+            /** Begins With */
+            begins_with: string | null;
+            /** Can Change */
+            can_change: boolean;
+            making: components["schemas"]["PlayedMessageOut"] | null;
+            /** Max Chars */
+            max_chars: number;
+            /** Max Seconds */
+            max_seconds: number;
+            /** Max Upload Bytes */
+            max_upload_bytes: number;
+            message: components["schemas"]["PlayedMessageOut"] | null;
+            /** Plays Message */
+            plays_message: boolean;
+            /** Step Inr */
+            step_inr: string;
+            /** Step Seconds */
+            step_seconds: number;
+        };
         /**
          * CampaignProposalIn
          * @description Empty for the whole script. With `part` and `language`: that one part, in that
@@ -26241,6 +26337,7 @@ export interface components {
             people_answered: number;
             /** Pickup Rate */
             pickup_rate: number | null;
+            played?: components["schemas"]["PlayedResultsOut"] | null;
             /** Recent Leads */
             recent_leads: components["schemas"]["CampaignLeadOut"][];
             /** Sentiment */
@@ -26399,6 +26496,8 @@ export interface components {
              * Format: date-time
              */
             placed_at: string;
+            /** Played Seconds */
+            played_seconds?: number | null;
             /** Status */
             status: string;
         };
@@ -29826,7 +29925,7 @@ export interface components {
             /** Tries */
             tries: number;
             /** Unknown */
-            unknown: ("no_people" | "too_few_calls" | "no_credit" | "no_billing_access") | null;
+            unknown: ("no_people" | "too_few_calls" | "no_credit" | "no_message" | "no_billing_access") | null;
             /**
              * Voice
              * @enum {string}
@@ -41746,6 +41845,72 @@ export interface components {
             woken_by: components["schemas"]["IncidentKindOut"][];
         };
         /**
+         * PlayedCallOut
+         * @description The campaign's message a call played instead of an agent talking (D-1335). Nobody spoke, so
+         *     such a call has no transcript, summary, outcome or recording.
+         */
+        PlayedCallOut: {
+            /** Audio Url */
+            audio_url: string | null;
+            /** Heard All */
+            heard_all: boolean | null;
+            /** Seconds */
+            seconds: number;
+        };
+        /** PlayedMessageOut */
+        PlayedMessageOut: {
+            /** Audio Url */
+            audio_url: string | null;
+            /** Bars */
+            bars: number[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Name */
+            file_name: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Problem */
+            problem: string | null;
+            /** Seconds */
+            seconds: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "typed" | "recording";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "making" | "ready" | "failed";
+            /** Voice Id */
+            voice_id: string | null;
+            /** Voice Name */
+            voice_name: string | null;
+            /** Words */
+            words: string | null;
+        };
+        /**
+         * PlayedResultsOut
+         * @description How the calls that played a message went (D-1335).
+         */
+        PlayedResultsOut: {
+            /** Answered */
+            answered: number;
+            /** Average S */
+            average_s: number | null;
+            /** Heard All */
+            heard_all: number;
+            /** Hung Up Early */
+            hung_up_early: number;
+        };
+        /**
          * PoliciesApplicableOut
          * @description Which of the script's `policies` switches apply to this business, keyed as
          *     `ScriptPolicies` is, so a screen can hide a switch that cannot matter.
@@ -42192,6 +42357,11 @@ export interface components {
             number_id: string | null;
             /** Pause Reason */
             pause_reason: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap" | "account_reopened") | null;
+            /**
+             * Plays Message
+             * @default false
+             */
+            plays_message: boolean;
             /** Purpose */
             purpose: string | null;
             /**
@@ -51074,6 +51244,13 @@ export interface components {
             voice_ms: number | null;
             /** Wait Before Decision Ms */
             wait_before_decision_ms: number | null;
+        };
+        /** TypedMessageIn */
+        TypedMessageIn: {
+            /** Voice Id */
+            voice_id: string;
+            /** Words */
+            words: string;
         };
         /**
          * UnattributedSpendOut
@@ -71581,6 +71758,107 @@ export interface operations {
             };
         };
     };
+    read_message_v1_campaigns__campaign_id__message_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignPlaysOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    type_message_v1_campaigns__campaign_id__message_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TypedMessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignPlaysOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    upload_message_v1_campaigns__campaign_id__message_recording_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_message_v1_campaigns__campaign_id__message_recording_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignPlaysOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     campaign_notes_read_v1_campaigns__campaign_id__notes_get: {
         parameters: {
             query?: never;
@@ -71796,6 +72074,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    choose_plays_v1_campaigns__campaign_id__plays_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignPlaysIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignPlaysOut"];
+                };
             };
             /** @description RFC-9457 problem+json */
             default: {

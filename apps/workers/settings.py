@@ -230,6 +230,7 @@ from apps.workers.campaign_finish import (
     learn_how_calls_go,
 )
 from apps.workers.campaign_improve import campaign_improve
+from apps.workers.campaign_messages import make_campaign_message
 from apps.workers.campaign_round import (
     notify_campaign_first_round,
     send_campaign_round_whatsapp,
@@ -929,6 +930,8 @@ FUNCTIONS: list[Any] = [
         # (`billing/commitments`).
         tell_about_commitment,
         make_voice_samples,
+        # What a campaign plays instead of its agent talking (D-1335), from the outbox.
+        make_campaign_message,
         # D-1168. An outside service is running out, has run out or answers again, from the outbox
         # (`ops/service_changes.settle`).
         send_service_warning,

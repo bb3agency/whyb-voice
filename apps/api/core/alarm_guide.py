@@ -107,6 +107,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Our call service is not picking up",
         "Every client on our own call service: people are connected to silence.",
     ),
+    "played_message_not_heard": _s(
+        "People heard nothing on calls that play a message",
+        "One client's campaign that plays a message: the people it rings hear silence.",
+    ),
     "voice_session_slow": _s(
         "Our call service could not get a call ready in time",
         "Callers on our own call service may hear nothing and be hung up on.",

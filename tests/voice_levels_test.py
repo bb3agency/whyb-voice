@@ -34,7 +34,7 @@ LOUD = 0.9
 
 def _clip(size: float, *, rate: int = 24000) -> bytes:
     said = [int(size * 32767 * math.sin(i * 0.1)) for i in range(rate * 2)]
-    return loudness._wav(rate, struct.pack(f"<{len(said)}h", *said))
+    return loudness.wav_file(rate, struct.pack(f"<{len(said)}h", *said))
 
 
 def _level(clip: bytes) -> float:

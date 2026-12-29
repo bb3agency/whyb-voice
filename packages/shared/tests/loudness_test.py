@@ -60,7 +60,7 @@ def test_a_gain_is_never_more_than_allowed_either_way() -> None:
 def test_a_quiet_voice_and_a_loud_one_end_alike() -> None:
     after = []
     for size in (0.1, 0.9):
-        clip = loudness._wav(RATE, _pcm(_speech(size)))
+        clip = loudness.wav_file(RATE, _pcm(_speech(size)))
         made, came_at = loudness.levelled_wav(clip, target=-18, most=24)
         assert came_at is not None
         assert len(made) == len(clip)
@@ -115,14 +115,14 @@ def test_half_a_sample_is_left_as_it_came() -> None:
 
 def test_a_streamed_file_is_given_its_true_length() -> None:
     sound = _pcm(_speech(0.3))
-    clip = bytearray(loudness._wav(RATE, sound))
+    clip = bytearray(loudness.wav_file(RATE, sound))
     clip[40:44] = b"\xff\xff\xff\xff"
     made, _ = loudness.levelled_wav(bytes(clip), target=-18, most=24)
     assert int.from_bytes(made[40:44], "little") == len(sound)
 
 
 def _header(*, kind: int = 1, channels: int = 1, bits: int = 16) -> bytes:
-    clip = bytearray(loudness._wav(RATE, _pcm(_speech(0.3))))
+    clip = bytearray(loudness.wav_file(RATE, _pcm(_speech(0.3))))
     struct.pack_into("<HH", clip, 20, kind, channels)
     struct.pack_into("<H", clip, 34, bits)
     return bytes(clip)
@@ -136,7 +136,7 @@ def _header(*, kind: int = 1, channels: int = 1, bits: int = 16) -> bytes:
         _header(kind=7),
         _header(channels=2),
         _header(bits=8),
-        loudness._wav(RATE, b"\0" * RATE * 2),
+        loudness.wav_file(RATE, b"\0" * RATE * 2),
         b"RIFF\x00\x00\x00\x00WAVE",
         b"RIFF\x00\x00\x00\x00WAVEfmt \x04\x00\x00\x00abcd",
         b"RIFF\x00\x00\x00\x00WAVEdata\x04\x00\x00\x00abcd",

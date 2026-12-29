@@ -53,6 +53,7 @@ _BROKEN: Final = (
     "  AND NOT (COALESCE(s.last_refusal_rule, '') = ANY(CAST(:person_rules AS text[]))))) "
     "AND NOT EXISTS (SELECT 1 FROM calls k WHERE k.status = 'completed' "
     "  AND k.created_at > c.created_at AND NOT k.trial_call AND NOT k.paid_test_call "
+    "  AND k.played_s IS NULL "
     f"  AND NOT {unserved_sql('k')} "
     "  AND (k.to_e164 = s.phone_e164 OR k.from_e164 = s.phone_e164))"
 )

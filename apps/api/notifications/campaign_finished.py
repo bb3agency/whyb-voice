@@ -14,6 +14,7 @@ the hot-lead template carries only a reason (`workers/whatsapp._compose_variable
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
@@ -63,6 +64,42 @@ def figures(result: dict[str, Any]) -> tuple[int, int, int]:
         int(result.get("interested_leads") or 0),
         int(tags.get("call_back_booked") or 0),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class Heard:
+    """What a campaign that played a message has to say: nobody spoke, so there is no more."""
+
+    called: int
+    answered: int
+    all_of_it: int
+
+
+def heard(result: dict[str, Any]) -> Heard | None:
+    played = result.get("played")
+    if not played:
+        return None
+    return Heard(
+        int(result.get("tried") or 0),
+        int(result.get("people_answered") or 0),
+        int(played["heard_all"]),
+    )
+
+
+def heard_title(name: str, said: Heard) -> str:
+    return (
+        f"{_label(name)} finished: {counted(said.called, 'person', 'people')} called, "
+        f"{display_count(said.answered)} answered, {display_count(said.all_of_it)} heard the "
+        "whole message."
+    )
+
+
+def heard_tiles(said: Heard) -> list[tuple[str, str]]:
+    return [
+        (display_count(said.called), "person called" if said.called == 1 else "people called"),
+        (display_count(said.answered), "answered"),
+        (display_count(said.all_of_it), "heard it all"),
+    ]
 
 
 def goal_reached(result: dict[str, Any]) -> int | None:
@@ -131,6 +168,9 @@ __all__ = [
     "dedupe_key",
     "figures",
     "goal_reached",
+    "heard",
+    "heard_tiles",
+    "heard_title",
     "lines",
     "queue",
     "tiles",

@@ -47,6 +47,7 @@ from apps.api.engine.carriers import (
     CarrierEvent,
     PlivoCarrier,
     carrier,
+    ended_by_itself,
     line_of_number,
     lines_were_full,
     read_event,
@@ -59,7 +60,7 @@ from apps.api.engine.health import count_engine_failure
 from apps.api.engine.line_events import ask_for_refill, lines_refused
 from apps.api.engine.outage import note_call_taken, note_call_untaken
 from apps.api.engine.vendor_http import EngineRejectedError
-from apps.api.engine.voice_records import CallFacts, CallRow
+from apps.api.engine.voice_records import CallFacts, CallRow, PlayedFacts
 from apps.api.integrations import service as integrations
 from apps.api.reliability.blocked_callers import count_ring, was_turned_away
 from apps.api.reliability.engine_intake_keys import open_delivery
@@ -553,6 +554,10 @@ async def _hold_after_refusal(session: AsyncSession, row: CallRow, cause: str) -
         with acting_on(records.ENGINE):
             await start_dial_backoff(seconds)
         return
+    await _hold_its_campaign(session, row, seconds)
+
+
+async def _hold_its_campaign(session: AsyncSession, row: CallRow, seconds: float) -> None:
     await session.execute(
         text(
             "UPDATE campaigns SET dial_held_until = now() + make_interval(secs => :held) "
@@ -566,6 +571,9 @@ async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEve
     """A call the loop never took: nobody picked up, or somebody did and was refused, or met
     silence. A refusal left its reason in `cause`, and only silence is an outage."""
     connected = event.status == "completed"
+    if connected and (plays := row.facts().plays) is not None:
+        await _close_played(session, row, event, plays)
+        return
     refused = row.cause
     if connected and not refused:
         _alarm_unanswered(row)
@@ -581,6 +589,40 @@ async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEve
         row,
         status="failed" if connected else event.status,
         cause=refused or ("loop_unreachable" if connected else event.cause),
+    )
+
+
+async def _close_played(
+    session: AsyncSession, row: CallRow, event: CarrierEvent, plays: PlayedFacts
+) -> None:
+    """A call that played a message, over with the phone company's word alone: our loop was never
+    on it. One that ended by itself before the message could have was a person who heard silence:
+    ours, so it is a failed call, charged to nobody, and its campaign waits for a while instead of
+    ringing its whole list to say nothing."""
+    seconds = event.duration_s or 0
+    silent = (
+        ended_by_itself(event)
+        and seconds < plays.seconds - get_settings().played_message_heard_slack_seconds
+    )
+    if silent:
+        alert(
+            "WORKER_TERMINAL",
+            "played_message_not_heard",
+            detail="somebody picked up a call that plays a message and the phone company ended it "
+            "before the message was over: they heard nothing, or only part. Check that the phone "
+            "company can fetch the sound from our storage.",
+            episode="played_message_not_heard",
+            tenant_id=str(row.tenant_id),
+            call_id=str(row.id),
+        )
+        await _hold_its_campaign(session, row, OUR_REFUSAL_HOLD.total_seconds())
+    await _close(
+        session,
+        row,
+        status="failed" if silent else "completed",
+        cause="message_not_heard" if silent else event.cause,
+        seconds=seconds,
+        ended_at=event.ended_at,
     )
 
 

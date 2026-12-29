@@ -145,6 +145,17 @@ class CallHolderRefOut(Strict):
     name: str
 
 
+class PlayedCallOut(Strict):
+    """The campaign's message a call played instead of an agent talking (D-1335). Nobody spoke, so
+    such a call has no transcript, summary, outcome or recording."""
+
+    seconds: float
+    #: Did they stay to the end of it? Null for a call nobody answered.
+    heard_all: bool | None
+    #: The message, for a short while; on the call's own page only.
+    audio_url: str | None
+
+
 class CallSummaryOut(Strict):
     id: UUID
     agent_id: UUID
@@ -170,6 +181,8 @@ class CallSummaryOut(Strict):
     live_state: Literal["live", "unreported"] | None = None
     #: A fault of ours ended this call before it had come to anything (`crm/cut_short`).
     cut_short: bool = False
+    #: Null on every call an agent was on.
+    played: PlayedCallOut | None = None
     duration_s: int | None = None
     #: DERIVED from facts after the call (`crm/outcomes.derive_outcome`); NULL until the
     #: pipeline has run or when nothing could be told. Never "resolved" any more.

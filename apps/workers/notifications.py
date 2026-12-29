@@ -779,7 +779,14 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
         figures = campaign_finished.figures(result)
         goal = campaign_finished.goal_reached(result)
         cut_short = int(result["outcomes"]["cut_short"])
-        title = campaign_finished.title(str(name), figures, words, goal=goal, cut_short=cut_short)
+        # A campaign can have talked first and played a message later. Its people were spoken to,
+        # so it is told of as one that talked.
+        heard = campaign_finished.heard(result) if not (any(figures[1:]) or cut_short) else None
+        title = (
+            campaign_finished.heard_title(str(name), heard)
+            if heard is not None
+            else campaign_finished.title(str(name), figures, words, goal=goal, cut_short=cut_short)
+        )
         href = f"/campaigns/{campaign_id}"
         await preferences.post_bell(
             session,
@@ -812,7 +819,9 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
         preheader=title,
         heading="Your campaign finished",
         lines=campaign_finished.lines(str(name), figures, cut_short=cut_short),
-        tiles=campaign_finished.tiles(figures, words, goal=goal),
+        tiles=campaign_finished.heard_tiles(heard)
+        if heard is not None
+        else campaign_finished.tiles(figures, words, goal=goal),
         cta="See the results",
         url=f"{CONSOLE_BASE}/c/{slug}{href}",
         reason="You got this because campaign alerts are on in your alert settings.",

@@ -68,7 +68,9 @@ _EVERYBODY: Final = "*"
 _CAMPAIGN_SQL: Final = text(
     f"SELECT c.status, c.concurrency, c.retry_policy, {effective_hours_sql('c')} AS hours, "
     "c.schedule->>'start_at' AS start_at, o.vertical_template AS kind, "
-    "(SELECT count(*) FROM campaign_contacts cc WHERE cc.campaign_id = c.id) AS listed "
+    "(SELECT count(*) FROM campaign_contacts cc WHERE cc.campaign_id = c.id) AS listed, "
+    "(SELECT m.seconds FROM campaign_messages m WHERE m.id = c.message_id "
+    "  AND c.plays_message) AS message_s "
     "FROM campaigns c JOIN organizations o ON o.id = c.tenant_id "
     "WHERE c.id = :cid AND c.archived_at IS NULL"
 )
@@ -144,6 +146,10 @@ async def estimate_one(tenant_id: UUID, campaign_id: UUID, *, now: datetime | No
         evidence, widening = await _evidence(
             session, tenant_id=tenant_id, campaign_id=campaign_id, kind=found.kind
         )
+        if evidence is not None and found.message_s is not None:
+            # Who picks up is learnt from everybody's calls; how long they are on the line is known.
+            ringing = cfg.own_loop_ring_seconds / 2
+            evidence.shape.all_held_for(ringing + float(found.message_s))
         running = found.status == "running"
         speed = await campaign_speed(
             session,

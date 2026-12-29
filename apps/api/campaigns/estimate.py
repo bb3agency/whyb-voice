@@ -33,6 +33,8 @@ from apps.api.billing.engine_minutes import client_voice_tier
 from apps.api.billing.lots import voice_tier_rates
 from apps.api.billing.rates import ROUNDING, VoiceTier, client_billed_minutes
 from apps.api.billing.service import PAISE
+from apps.api.campaigns import played_message
+from apps.api.campaigns.played_message import most_a_call_costs
 from apps.api.campaigns.service import retry_policy_view
 from apps.api.core.errors import ProblemError
 
@@ -47,7 +49,7 @@ SAMPLE_MAX: Final = 5000
 
 _ENDED: Final = ("completed", "failed", "no_answer", "busy", "voicemail")
 
-Unknown = Literal["no_people", "too_few_calls", "no_credit"]
+Unknown = Literal["no_people", "too_few_calls", "no_credit", "no_message"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,6 +152,22 @@ async def estimate_campaign_cost(session: AsyncSession, campaign_id: UUID) -> Co
     tier = await _voice_tier(
         session, tenant_id=tenant_id, campaign_id=campaign_id, agent_id=agent_id
     )
+    plays, message = await played_message.to_play(session, campaign_id)
+    if plays:
+        # A price for each step and a known length: the most it can come to is everybody hearing
+        # the message once, whatever this account's other calls were like.
+        most = None if message is None else _paise(people * most_a_call_costs(message.seconds))
+        return CostEstimate(
+            people=people,
+            tries=tries,
+            voice_tier=tier,
+            dials_sampled=0,
+            answered_sampled=0,
+            inr_per_min=None,
+            low_inr=most if people else None,
+            high_inr=most if people else None,
+            unknown="no_people" if not people else "no_message" if most is None else None,
+        )
     rate = next(
         (
             t.inr_per_min
@@ -164,6 +182,7 @@ async def estimate_campaign_cost(session: AsyncSession, campaign_id: UUID) -> Co
             text(
                 "SELECT status, duration_s, coalesce(ended_at, created_at) FROM calls "
                 "WHERE direction = 'outbound' AND NOT trial_call AND NOT paid_test_call "
+                "AND played_s IS NULL "
                 # A dial that rang nobody says nothing of who answers.
                 "AND not_placed_reason IS NULL "
                 "AND status = ANY(:ended) AND created_at >= :since "

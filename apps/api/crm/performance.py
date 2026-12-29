@@ -128,7 +128,8 @@ async def performance(
                 f"  count(*) FILTER (WHERE {CONNECTED_SQL}) AS connected, "
                 "  count(*) FILTER (WHERE direction = 'inbound') AS inbound, "
                 "  count(*) FILTER (WHERE direction = 'outbound') AS outbound, "
-                "  avg(duration_s) FILTER (WHERE status = 'completed') AS avg_duration "
+                "  avg(duration_s) FILTER (WHERE status = 'completed' AND played_s IS NULL) "
+                "    AS avg_duration "
                 f"FROM calls WHERE {_CALLS_IN_WINDOW}"
             ),
             params,

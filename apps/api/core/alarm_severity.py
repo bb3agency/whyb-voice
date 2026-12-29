@@ -416,6 +416,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # now; a call on the wrong instructions may not be able to say it is an AI (hard rule 5).
     "voice_call_not_answerable": "page",
     "voice_loop_did_not_answer": "page",
+    # A campaign may be ringing people to say nothing (`workers/voice_calls`, D-1335).
+    "played_message_not_heard": "page",
     "voice_prompt_mismatch": "page",
     "voice_provider_failed": "page",
     "voice_call_broke": "page",

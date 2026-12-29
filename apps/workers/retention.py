@@ -4788,6 +4788,9 @@ LIMIT 1
 #: The same question for the carrier compliance paperwork.
 _HAS_CARRIER_DOCUMENT_SQL: Final = "SELECT 1 FROM carrier_compliance_applications LIMIT 1"
 
+#: And for the messages its campaigns played (D-1335): the business's own words and voice.
+_HAS_CAMPAIGN_MESSAGE_SQL: Final = "SELECT 1 FROM campaign_messages LIMIT 1"
+
 #: And for the KYC documents a client uploaded (D-692).
 _HAS_KYC_DOCUMENT_SQL: Final = "SELECT 1 FROM kyc_documents LIMIT 1"
 
@@ -5140,6 +5143,14 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             if filed:
                 await storage.delete_objects(filed)
                 counts["uploaded_files_destroyed"] += len(filed)
+        if (await session.execute(text(_HAS_CAMPAIGN_MESSAGE_SQL))).first() is not None:
+            messages = await storage.keys_under(
+                storage.campaign_message_tenant_prefix(tenant_id=tenant_id)
+            )
+            if messages:
+                await storage.delete_objects(messages)
+                counts["uploaded_files_destroyed"] += len(messages)
+            await session.execute(text("DELETE FROM campaign_messages"))
         if (await session.execute(text(_HAS_KYC_DOCUMENT_SQL))).first() is not None:
             kyc_files = await storage.keys_under(storage.kyc_tenant_prefix(tenant_id=tenant_id))
             if kyc_files:

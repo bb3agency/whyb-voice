@@ -875,6 +875,14 @@ lead_saved_views(..., screen TEXT NOT NULL DEFAULT 'leads' CHECK IN (leads, call
 ## 6. Campaigns & Ingest
 
 ```
+-- What a campaign plays instead of its agent talking (D-1335, docs/PLAY-A-MESSAGE.md). A new one is a
+-- new row; `campaigns.plays_message` is the choice and `campaigns.message_id` the one calls play now.
+-- A call keeps `calls.played_message_id` and `calls.played_s`, its length, which alone says that it
+-- was a played call.
+campaign_messages(id, tenant_id, campaign_id FK CASCADE, source IN (typed, recording), state IN (making,
+  ready, failed), problem, body (the typed words, or what was heard), begins_with (the AI sentence),
+  voice_id, file_name, audio_key, seconds, bars SMALLINT[], created_by NULL FK users, created_at,
+  updated_at; a ready one has its sound, length and words)
 campaigns(id, tenant_id, agent_id, name, classification ENUM[promotional,transactional,service] NOT NULL,
     -- `transactional` stays in the CHECK for old rows; clients may file only promotional or
     -- service (D-773) and the launch gate refuses transactional (`classification_not_campaignable`).
@@ -2288,7 +2296,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `authn/models.py` | `auth_identities` |
 | `billing/models.py` | `koyal_usage_readings`, `monthly_fee_charges`, `monthly_fee_payments`, `platform_ai_spend`, `platform_ai_usage`, `platform_call_costs`, `platform_list_rate_cancellations`, `platform_list_rates`, `platform_public_lookups`, `platform_speaking_rate`, `platform_tts_volume` |
 | `billing/payment_models.py` | `auto_recharge_charges`, `auto_recharge_settings`, `payment_disputes`, `razorpay_object_routes` |
-| `campaigns/models.py` | `campaign_materials`, `campaign_sources`, `script_versions`, `weekly_summaries` |
+| `campaigns/models.py` | `campaign_materials`, `campaign_messages`, `campaign_sources`, `script_versions`, `weekly_summaries` |
 | `compliance/carrier_complaint_models.py` | `carrier_complaints` |
 | `compliance/models.py` | `data_rights_requests`, `processor_erasure_tasks`, `recording_erasure_holds`, `retention_worklist`, `whatsapp_alert_optin_ledger` |
 | `copilot/models.py` | `admin_copilot_actions`, `admin_copilot_answer_outcomes`, `admin_copilot_conversation_turns`, `admin_copilot_memories`, `admin_copilot_uploads`, `copilot_actions`, `copilot_answer_outcomes`, `copilot_conversation_turns`, `copilot_jobs`, `copilot_memories`, `copilot_uploads` |

@@ -1,0 +1,48 @@
+{
+  "id": "campaign-plays-a-message",
+  "title": "Play a message on a campaign's calls",
+  "kind": "how",
+  "questions": [
+    "Can a campaign play a recorded message?",
+    "How do I send one message to everyone by phone?",
+    "Can I use my own recording on the calls?",
+    "Can the calls just say something without the agent talking?",
+    "How do I change the message a campaign plays?"
+  ],
+  "also": [
+    "voice message to all my customers",
+    "announcement call",
+    "tell everyone we are closed",
+    "record my voice for the campaign"
+  ],
+  "answer": "A campaign can play one message to everyone it calls, in one of our voices or in your own recording. The agent does not talk on those calls.",
+  "steps": [
+    "Open the campaign, then [[Script]].",
+    "Under [[On the call]], choose [[Plays a message]].",
+    "In [[Message]], choose [[Type it]] and pick a voice, or choose [[Use my recording]].",
+    "Press play to hear it. [[Test call]] plays it on your own phone.",
+    "Press [[Start campaign]]."
+  ],
+  "notes": [
+    "Your goal, files and script stay as they are. Choose [[Agent talks]] to use them again.",
+    "These calls have no transcript or leads. [[Progress]] shows who heard it all.",
+    "Messages about offers or selling are not allowed."
+  ],
+  "screen": "/c/{slug}/campaigns",
+  "permission": "leads:dispatch",
+  "related": [
+    "create-a-campaign",
+    "campaign-test-call",
+    "change-a-running-campaign",
+    "campaign-results"
+  ],
+  "sources": [
+    "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/OnTheCall.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/MessageSection.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/StartCampaign.tsx",
+    "apps/web/src/app/c/[slug]/campaigns/CampaignRun.tsx",
+    "apps/api/campaigns/played_message.py",
+    "apps/web/src/lib/clientNav.ts"
+  ]
+}

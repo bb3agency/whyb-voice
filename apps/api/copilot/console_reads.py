@@ -52,6 +52,7 @@ from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import plan_tier_of
 from apps.api.billing.wallet import read_wallet
 from apps.api.callbacks import service as callbacks_service
+from apps.api.campaigns import played_message
 from apps.api.campaigns import results as campaign_results
 from apps.api.campaigns import service as campaigns_service
 from apps.api.compliance import promo_checks, rights_desk
@@ -995,8 +996,11 @@ async def _campaign_detail(
     except ProblemError:
         return await unread_id(session, "campaign_id", campaign_id)
     lines = [f"Status {owner_labels.words_of(progress['status'])}."]
-    lines.append(f"Why it calls: {progress['purpose'] or 'not said'}.")
-    lines.append(f"Goal: {progress['goal'] or 'not said'}.")
+    if progress["plays_message"]:
+        lines.extend(await _campaign_message(session, context.tenant_id, campaign_id))
+    else:
+        lines.append(f"Why it calls: {progress['purpose'] or 'not said'}.")
+        lines.append(f"Goal: {progress['goal'] or 'not said'}.")
     if progress["scheduled_start_at"]:
         lines.append(f"Scheduled to start {ist_stamp(progress['scheduled_start_at'])}.")
     if progress["recurrence"]:
@@ -1034,6 +1038,11 @@ async def _campaign_detail(
             session, campaign_id=campaign_id, include_spend=False
         )
         lines.extend(await _campaign_reach(session, campaign_id, found))
+        if (played := found["played"]) is not None:
+            lines.append(
+                f"Calls that played the message: {played['answered']} answered, "
+                f"{played['heard_all']} heard it all, {played['hung_up_early']} hung up early."
+            )
         lines.append("The counts below are people, each once, by their latest answered call.")
         if found["goal"] is not None:
             goal = found["goal"]
@@ -1072,6 +1081,26 @@ async def _campaign_detail(
             else "Cannot launch yet: " + "; ".join(b.reason for b in blockers)
         )
     return _clean("\n".join(lines)) + f"\n[campaign_id {campaign_id}]"
+
+
+async def _campaign_message(session: AsyncSession, tenant_id: UUID, campaign_id: UUID) -> list[str]:
+    """What a campaign plays instead of its agent talking (D-1335)."""
+    view = await played_message.read_view(session, tenant_id=tenant_id, campaign_id=campaign_id)
+    lines = [
+        "Its calls play a message; the agent does not talk, so there are no transcripts, leads "
+        "or outcomes. The person changes this under On the call on the campaign's page, and its "
+        "goal, files and script are kept for when the agent talks again."
+    ]
+    if view.message is not None:
+        said = f"{view.message.begins_with or ''} {view.message.body or ''}".strip()
+        lines.append(f"The message, {float(view.message.seconds or 0):g} seconds: {said}")
+    if view.making is not None:
+        lines.append(
+            "A new message is being made."
+            if view.making.problem is None
+            else f"The newest message failed: {played_message.PROBLEMS[view.making.problem]}"
+        )
+    return lines
 
 
 async def _campaign_landlines(

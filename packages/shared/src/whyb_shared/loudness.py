@@ -99,7 +99,7 @@ def lifted_samples(samples: Sequence[int], gain_db: float) -> array[int]:
     return array("h", map(_table(round(gain_db * 10)).__getitem__, samples))
 
 
-def _samples(pcm: bytes) -> array[int]:
+def samples_of(pcm: bytes) -> array[int]:
     samples = array("h")
     samples.frombytes(pcm)
     if sys.byteorder == "big":
@@ -107,7 +107,7 @@ def _samples(pcm: bytes) -> array[int]:
     return samples
 
 
-def _bytes(samples: array[int]) -> bytes:
+def bytes_of(samples: array[int]) -> bytes:
     if sys.byteorder == "big":
         samples = array("h", samples)
         samples.byteswap()
@@ -119,13 +119,13 @@ def lifted(pcm: bytes, gain_db: float | None) -> bytes:
     it comes back as it was."""
     if gain_db is None or not _changes(gain_db) or len(pcm) % 2:
         return pcm
-    return _bytes(lifted_samples(_samples(pcm), gain_db))
+    return bytes_of(lifted_samples(samples_of(pcm), gain_db))
 
 
 # -- whole clips -----------------------------------------------------------------------------
 
 
-def _wav_parts(clip: bytes) -> tuple[int, bytes] | None:
+def wav_parts(clip: bytes) -> tuple[int, bytes] | None:
     """`(sample rate, samples)` of a 16-bit one-channel WAV file; None for anything else."""
     if clip[:4] != b"RIFF" or clip[8:12] != b"WAVE":
         return None
@@ -148,7 +148,7 @@ def _wav_parts(clip: bytes) -> tuple[int, bytes] | None:
     return None
 
 
-def _wav(rate: int, sound: bytes) -> bytes:
+def wav_file(rate: int, sound: bytes) -> bytes:
     return (
         struct.pack("<4sI4s", b"RIFF", 36 + len(sound), b"WAVE")
         + struct.pack("<4sIHHIIHH", b"fmt ", 16, 1, 1, rate, rate * 2, 2, 16)
@@ -160,14 +160,14 @@ def _wav(rate: int, sound: bytes) -> bytes:
 def levelled_wav(clip: bytes, *, target: float, most: float) -> tuple[bytes, float | None]:
     """`clip` at `target`, with its true length in its header, and the level it came at. A clip
     this cannot read, or with no speech in it, comes back as it is, with None."""
-    found = _wav_parts(clip)
+    found = wav_parts(clip)
     if found is None:
         return clip, None
     rate, sound = found
-    level = speech_level(_samples(sound), rate)
+    level = speech_level(samples_of(sound), rate)
     if level is None:
         return clip, None
-    return _wav(rate, lifted(sound, gain_for(level, target=target, most=most))), level
+    return wav_file(rate, lifted(sound, gain_for(level, target=target, most=most))), level
 
 
 # -- the phone line's own sound --------------------------------------------------------------
@@ -204,12 +204,16 @@ def levelled_mulaw(sound: bytes, sample_rate: int, *, target: float, most: float
 
 
 __all__ = [
+    "bytes_of",
     "gain_for",
     "levelled_mulaw",
     "levelled_wav",
     "lifted",
     "lifted_samples",
     "prepare",
+    "samples_of",
     "speech_level",
     "volume_db",
+    "wav_file",
+    "wav_parts",
 ]

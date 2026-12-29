@@ -10806,6 +10806,26 @@
         "title": "Body_upload_document_v1_kb_uploads_post",
         "type": "object"
       },
+      "Body_upload_message_v1_campaigns__campaign_id__message_recording_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "file_name": {
+            "default": "",
+            "maxLength": 300,
+            "title": "File Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_message_v1_campaigns__campaign_id__message_recording_post",
+        "type": "object"
+      },
       "Body_upload_preview_v1_ops_voices_hosted_preview_post": {
         "properties": {
           "sample": {
@@ -13315,6 +13335,16 @@
               }
             ],
             "title": "Outcome Tag"
+          },
+          "played": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayedCallOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "quality": {
             "anyOf": [
@@ -16576,6 +16606,16 @@
             ],
             "title": "Outcome Tag"
           },
+          "played": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayedCallOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sentiment": {
             "anyOf": [
               {
@@ -18767,6 +18807,99 @@
         "title": "CampaignPageOut",
         "type": "object"
       },
+      "CampaignPlaysIn": {
+        "additionalProperties": false,
+        "properties": {
+          "plays_message": {
+            "title": "Plays Message",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plays_message"
+        ],
+        "title": "CampaignPlaysIn",
+        "type": "object"
+      },
+      "CampaignPlaysOut": {
+        "additionalProperties": false,
+        "properties": {
+          "begins_with": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Begins With"
+          },
+          "can_change": {
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "making": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayedMessageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_chars": {
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "max_seconds": {
+            "title": "Max Seconds",
+            "type": "integer"
+          },
+          "max_upload_bytes": {
+            "title": "Max Upload Bytes",
+            "type": "integer"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayedMessageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plays_message": {
+            "title": "Plays Message",
+            "type": "boolean"
+          },
+          "step_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Step Inr",
+            "type": "string"
+          },
+          "step_seconds": {
+            "title": "Step Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plays_message",
+          "message",
+          "making",
+          "can_change",
+          "begins_with",
+          "max_chars",
+          "max_seconds",
+          "max_upload_bytes",
+          "step_seconds",
+          "step_inr"
+        ],
+        "title": "CampaignPlaysOut",
+        "type": "object"
+      },
       "CampaignProposalIn": {
         "additionalProperties": false,
         "description": "Empty for the whole script. With `part` and `language`: that one part, in that\nlanguage. `tone` and `instruction` say how either is written (D-1004).",
@@ -19199,6 +19332,16 @@
             ],
             "title": "Pickup Rate"
           },
+          "played": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayedResultsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "recent_leads": {
             "items": {
               "$ref": "#/components/schemas/CampaignLeadOut"
@@ -19611,6 +19754,17 @@
             "format": "date-time",
             "title": "Placed At",
             "type": "string"
+          },
+          "played_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Played Seconds"
           },
           "status": {
             "title": "Status",
@@ -28891,6 +29045,7 @@
                   "no_people",
                   "too_few_calls",
                   "no_credit",
+                  "no_message",
                   "no_billing_access"
                 ],
                 "type": "string"
@@ -63405,6 +63560,214 @@
         "title": "PlaybookOut",
         "type": "object"
       },
+      "PlayedCallOut": {
+        "additionalProperties": false,
+        "description": "The campaign's message a call played instead of an agent talking (D-1335). Nobody spoke, so\nsuch a call has no transcript, summary, outcome or recording.",
+        "properties": {
+          "audio_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Url"
+          },
+          "heard_all": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heard All"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "seconds",
+          "heard_all",
+          "audio_url"
+        ],
+        "title": "PlayedCallOut",
+        "type": "object"
+      },
+      "PlayedMessageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "audio_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Url"
+          },
+          "bars": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Bars",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "source": {
+            "enum": [
+              "typed",
+              "recording"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "making",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "voice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Id"
+          },
+          "voice_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Name"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "status",
+          "problem",
+          "words",
+          "voice_id",
+          "voice_name",
+          "file_name",
+          "seconds",
+          "bars",
+          "audio_url",
+          "created_at"
+        ],
+        "title": "PlayedMessageOut",
+        "type": "object"
+      },
+      "PlayedResultsOut": {
+        "additionalProperties": false,
+        "description": "How the calls that played a message went (D-1335).",
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "average_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average S"
+          },
+          "heard_all": {
+            "title": "Heard All",
+            "type": "integer"
+          },
+          "hung_up_early": {
+            "title": "Hung Up Early",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answered",
+          "heard_all",
+          "hung_up_early",
+          "average_s"
+        ],
+        "title": "PlayedResultsOut",
+        "type": "object"
+      },
       "PoliciesApplicableOut": {
         "additionalProperties": false,
         "description": "Which of the script's `policies` switches apply to this business, keyed as\n`ScriptPolicies` is, so a screen can hide a switch that cannot matter.",
@@ -64924,6 +65287,11 @@
               }
             ],
             "title": "Pause Reason"
+          },
+          "plays_message": {
+            "default": false,
+            "title": "Plays Message",
+            "type": "boolean"
           },
           "purpose": {
             "anyOf": [
@@ -88738,6 +89106,29 @@
           "model_asked_ms"
         ],
         "title": "TurnTimingOut",
+        "type": "object"
+      },
+      "TypedMessageIn": {
+        "additionalProperties": false,
+        "properties": {
+          "voice_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Voice Id",
+            "type": "string"
+          },
+          "words": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "voice_id"
+        ],
+        "title": "TypedMessageIn",
         "type": "object"
       },
       "UnattributedSpendOut": {
@@ -123560,6 +123951,145 @@
         "x-whyb-permission": "leads:dispatch"
       }
     },
+    "/v1/campaigns/{campaign_id}/message": {
+      "get": {
+        "operationId": "read_message_v1_campaigns__campaign_id__message_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPlaysOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whether this campaign plays a message, and the message",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:read"
+      },
+      "post": {
+        "operationId": "type_message_v1_campaigns__campaign_id__message_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TypedMessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPlaysOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Make a message from typed words, in one of our voices",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/message/recording": {
+      "post": {
+        "description": "A WAV file: one channel, 16 bits, 8,000, 16,000 or 24,000 samples a second. The website turns any recording a browser can read into one before it sends it.",
+        "operationId": "upload_message_v1_campaigns__campaign_id__message_recording_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_message_v1_campaigns__campaign_id__message_recording_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPlaysOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Use a recording as this campaign's message",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
     "/v1/campaigns/{campaign_id}/notes": {
       "get": {
         "operationId": "campaign_notes_read_v1_campaigns__campaign_id__notes_get",
@@ -123869,6 +124399,57 @@
           }
         },
         "summary": "Stop dialling now \u2014 idempotent, so a panicked double-click is not an error",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/plays": {
+      "put": {
+        "description": "Takes effect from the next call, whatever state the campaign is in. The goal, files, script and notes are kept as they are and used again when the agent talks.",
+        "operationId": "choose_plays_v1_campaigns__campaign_id__plays_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignPlaysIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPlaysOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Let the agent talk on this campaign's calls, or play the message instead",
         "tags": [
           "campaigns"
         ],

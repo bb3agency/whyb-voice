@@ -36,6 +36,7 @@ from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.campaigns import (
     diagnose,
     notes_live,
+    played_message,
     script_draft,
     script_history,
     script_merge,
@@ -1418,7 +1419,11 @@ async def campaign_test_call(
         own_number_attested=payload.number_is_mine,
         # A campaign that says only what its agent says is heard through the agent itself,
         # while that agent holds an engine agent of its own (D-1019).
-        campaign_id=campaign_id if await needs_its_own(session, campaign_id) else None,
+        # What it plays is the campaign's own.
+        campaign_id=campaign_id
+        if await needs_its_own(session, campaign_id)
+        or (await played_message.to_play(session, campaign_id))[0]
+        else None,
     )
     if result.call_id is not None:
         await remember_test_number(session, payload.number)
@@ -1540,6 +1545,8 @@ class CampaignTestCallItem(_Out):
     duration_s: int | None
     #: A recording of our own exists; it is played through `/v1/calls/{id}/recording`.
     has_recording: bool
+    #: The length of the message it played instead of the agent talking, in seconds; else null.
+    played_seconds: float | None = None
     #: Still on the line, and on an engine that lets us end it; without this the owner hangs
     #: up on their own phone.
     can_end: bool
@@ -1647,7 +1654,7 @@ async def campaign_test_calls(
     rows = await session.execute(
         text(
             "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL, "
-            f"k.engine_call_id, {OWN_LINE_SQL} "
+            f"k.engine_call_id, {OWN_LINE_SQL}, k.played_s "
             "FROM campaigns c JOIN calls k ON k.id = ANY (c.test_call_ids) "
             "WHERE c.id = :c ORDER BY k.created_at DESC, k.id DESC LIMIT :n"
         ),
@@ -1657,7 +1664,12 @@ async def campaign_test_calls(
             "platform_lines": await platform_line_digits(session),
         },
     )
-    return await test_call_items(rows)
+    listed = rows.all()
+    items = await test_call_items(row[:8] for row in listed)
+    return [
+        item.model_copy(update={"played_seconds": None if row[8] is None else float(row[8])})
+        for item, row in zip(items, listed, strict=True)
+    ]
 
 
 @router.delete(

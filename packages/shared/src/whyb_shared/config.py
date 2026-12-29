@@ -1155,6 +1155,17 @@ class Settings(BaseSettings):
     #: Whether events a client types into Google themselves are brought in (D-1333), when they
     #: carry a phone number. The founder's choice, 29 Dec 2026; each client can turn it off.
     appointment_calendar_new_events: bool = True
+    #: A campaign that plays a message instead of its agent talking (D-1335). A played call is
+    #: charged per started step, at the price fixed on it when it was dialled.
+    played_message_step_inr: Decimal = Field(default=Decimal("0.75"), gt=0, le=100)
+    played_message_step_seconds: int = Field(default=30, ge=6, le=60)
+    played_message_max_seconds: int = Field(default=60, ge=10, le=300)
+    played_message_max_chars: int = Field(default=1000, ge=100, le=5000)
+    #: Silence before the first word, for a phone on its way to an ear.
+    played_message_lead_in_seconds: float = Field(default=0.6, ge=0.0, le=3.0)
+    #: A call this many seconds short of the message still heard it all: the phone company counts
+    #: whole seconds, and people put the phone down on the last "thank you".
+    played_message_heard_slack_seconds: int = Field(default=3, ge=0, le=15)
     #: Answers from the other side, hellos left out, past which a call is never "Hung up early"
     #: whatever its reading says (`crm/outcomes`, D-1244).
     hung_up_early_max_answers: int = Field(default=3, ge=1, le=20)

@@ -114,6 +114,11 @@ class CarrierCharge:
     streams: VendorAmount | None = None
 
 
+#: What the phone company asks for when a person we rang picks up: where our loop takes the call,
+#: or the message to play them.
+AnswerDocument = Literal["answer", "play"]
+
+
 @dataclass(frozen=True, slots=True)
 class CarrierEvent:
     """What a carrier said about one call, in our words."""
@@ -294,6 +299,9 @@ _PLIVO_NO_SUCH_NUMBER_CAUSES: Final = frozenset(
         "user does not exist anywhere",
     }
 )
+#: The call ran out of things to do and nobody hung up ("No more XML instructions to execute", the
+#: same page): how a call that plays a message ends when the person hears it to the end.
+_PLIVO_RAN_OUT_CAUSE: Final = "end of xml instructions"
 #: `HangupCauseCode` of every cause named above, read when the name is not sent (the same page).
 _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
     "1010": "Canceled (Out Of Credits)",
@@ -318,6 +326,7 @@ _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
     "3120": "User does not exist anywhere",
     "3130": "Spam block",
     "3140": "DNO Caller ID",
+    "4010": "End Of XML Instructions",
     "5000": "Network Error",
     "5010": "Internal Error",
     "5020": "Routing Error",
@@ -340,6 +349,11 @@ def _plivo_cause(name: object, code: object, raw: object = None) -> str:
 def lines_were_full(carrier: CarrierName | str | None, cause: str | None) -> bool:
     """Did the carrier drop this call before it rang because the account's lines were full?"""
     return carrier == "plivo" and (cause or "").strip().lower() in _PLIVO_LINES_FULL_CAUSES
+
+
+def ended_by_itself(event: CarrierEvent) -> bool:
+    """Did the call end because its document had nothing more to do, with nobody hanging up?"""
+    return event.carrier == "plivo" and event.cause.strip().lower() == _PLIVO_RAN_OUT_CAUSE
 
 
 def refused_for_account_lines(cause: str | None, ours: str) -> bool:
@@ -477,7 +491,14 @@ class Carrier(Protocol):
     def ready(self) -> bool: ...
 
     async def dial(
-        self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
+        self,
+        *,
+        to: E164,
+        caller_id: E164,
+        ref: str,
+        time_limit_s: int,
+        movable: bool,
+        answer: AnswerDocument = "answer",
     ) -> str:
         """`movable`: this caller may be put through to a person, so the call must be placed in a
         way that allows it."""
@@ -761,7 +782,14 @@ class PlivoCarrier:
         )
 
     async def dial(
-        self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
+        self,
+        *,
+        to: E164,
+        caller_id: E164,
+        ref: str,
+        time_limit_s: int,
+        movable: bool,
+        answer: AnswerDocument = "answer",
     ) -> str:
         settings = get_settings()
         base = settings.webhook_base_url
@@ -774,7 +802,7 @@ class PlivoCarrier:
             json={
                 "from": _digits(caller_id),
                 "to": _digits(to),
-                "answer_url": callback_address(base, "plivo", "answer", ref=ref),
+                "answer_url": callback_address(base, "plivo", answer, ref=ref),
                 "answer_method": "POST",
                 "hangup_url": callback_address(base, "plivo", "hangup", ref=ref),
                 "hangup_method": "POST",
@@ -1368,7 +1396,14 @@ class ExotelCarrier:
         )
 
     async def dial(
-        self, *, to: E164, caller_id: E164, ref: str, time_limit_s: int, movable: bool
+        self,
+        *,
+        to: E164,
+        caller_id: E164,
+        ref: str,
+        time_limit_s: int,
+        movable: bool,
+        answer: AnswerDocument = "answer",
     ) -> str:
         """Straight into our stream, or through the flow that can also put a caller through. A
         call in a flow is known by the phone company's own id when its stream opens, and Exotel

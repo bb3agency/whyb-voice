@@ -6248,6 +6248,16 @@ class HandoffLeg(BaseModel):
     cost_reported: bool = False
 
 
+class PlayedCall(BaseModel):
+    """What a call played instead of an agent talking (D-1335), and its price as it was dialled."""
+
+    message_id: UUID
+    seconds: Decimal
+    #: The client pays `step_inr` for each started `step_seconds` of the call.
+    step_seconds: int
+    step_inr: Decimal
+
+
 class ExecutionSnapshot(BaseModel):
     """The authenticated fetch that is the TRUTH (D-31: webhooks are hints).
 
@@ -6304,6 +6314,8 @@ class ExecutionSnapshot(BaseModel):
     quality: CallQuality | None = None
     #: How a call of our own loop ended and why; None on another engine.
     ending: CallEnding | None = None
+    #: The message it played; None on every call an agent was on.
+    played: PlayedCall | None = None
     #: The mistakes our own loop stopped before the caller heard them; empty on another engine.
     speech_stops: list[SpeechStop] = Field(default_factory=list)
     #: The thinking lines our own loop said, which the transcript holds and the model never wrote.

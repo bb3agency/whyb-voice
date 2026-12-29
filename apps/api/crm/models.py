@@ -216,6 +216,11 @@ class Call(PKMixin, TimestampMixin, Base):
             "forwarding_test_id",
             postgresql_where=text("forwarding_test_id IS NOT NULL"),
         ),
+        Index(
+            "ix_calls_played_message",
+            "played_message_id",
+            postgresql_where=text("played_message_id IS NOT NULL"),
+        ),
         # Calls whose English is still to be made (`workers/call_translation`).
         Index(
             "ix_calls_translation_open",
@@ -456,6 +461,12 @@ class Call(PKMixin, TimestampMixin, Base):
     forwarded_to_phone: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=false()
     )
+    #: The campaign's message this call played instead of an agent talking (D-1335), and how long
+    #: it was, in seconds. The length alone says that a call was a played one.
+    played_message_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("campaign_messages.id", ondelete="SET NULL")
+    )
+    played_s: Mapped[Decimal | None] = mapped_column(Numeric(6, 1))
     #: A call the engine held for later that never rang, and why, as our code
     #: (`whyb_shared.events.NotPlacedReason`, D-842). Never the engine's own words.
     not_placed_reason: Mapped[str | None] = mapped_column(Text)

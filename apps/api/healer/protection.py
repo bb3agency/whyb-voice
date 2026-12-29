@@ -286,7 +286,7 @@ async def restore_agent(
                         "GREATEST(cc.attempts - 1, 0), next_attempt_at = now(), updated_at = "
                         "now() FROM calls c, campaigns k WHERE cc.last_call_id = c.id AND "
                         "cc.campaign_id = k.id AND k.agent_id = :aid AND c.created_at >= "
-                        ":since AND k.status <> 'completed' "
+                        ":since AND k.status <> 'completed' AND c.played_s IS NULL "
                         "AND cc.status IN ('pending', 'no_answer', 'failed') AND "
                         "(c.status = 'failed' OR (c.status = 'completed' AND "
                         "coalesce(c.duration_s, 0) < :short)) RETURNING cc.included AND "

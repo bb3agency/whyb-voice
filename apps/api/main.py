@@ -241,6 +241,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.campaigns.engine_number_routes import router as own_numbers_router
     from apps.api.campaigns.improve_routes import router as campaign_improve_router
     from apps.api.campaigns.list_routes import router as campaign_lists_router
+    from apps.api.campaigns.message_routes import router as campaign_message_router
     from apps.api.campaigns.new_number_routes import admin_router as new_numbers_admin_router
     from apps.api.campaigns.new_number_routes import router as new_number_router
     from apps.api.campaigns.number_pricing_routes import (
@@ -528,6 +529,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(regulated_caller_router)
     application.include_router(campaigns_router)
     application.include_router(campaign_workspace_router)
+    application.include_router(campaign_message_router)
     # Under `/v1/campaigns/{id}/lists`, a literal no route above takes at that place.
     application.include_router(campaign_lists_router)
     application.include_router(campaign_improve_router)
