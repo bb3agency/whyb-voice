@@ -528,6 +528,22 @@ describe("the business profile screen", () => {
     expect(sent[6]).toEqual({ day: "sun", closed: false, opens: "10:00", closes: "13:00" });
   });
 
+  it("says when a closing time is the next morning, which 07:00 chosen for 7pm is", async () => {
+    await renderClientPage(<SetupWizard />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": profile({ hours: [{ day: "mon", opens: "09:00", closes: "19:00", closed: false }] }),
+    });
+    await screen.findByRole("heading", { name: "Opening hours" });
+    const closes = screen.getByLabelText("Monday, closes");
+    expect(screen.queryByText(/past midnight/)).toBeNull();
+    fireEvent.change(closes, { target: { value: "07:00" } });
+    expect(screen.getByText("Open past midnight, until 7am the next day.")).toBeTruthy();
+    fireEvent.change(closes, { target: { value: "00:00" } });
+    expect(screen.queryByText(/past midnight/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open 24 hours, every day" }));
+    expect(screen.queryByText(/past midnight/)).toBeNull();
+  });
+
   it("offers a second opening to nobody without hours, and reads a saved one back", async () => {
     const day = { day: "tue", opens: "10:00", closes: "21:00", shut_from: "13:00", opens_again: "17:00", closed: false } as const;
     const draft = draftFromProfile(profile({ hours: [day] }) as never);
