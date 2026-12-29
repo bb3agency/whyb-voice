@@ -302,6 +302,13 @@ async def settle(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> in
     waiting = [UUID(str(row)) for row in rows]
     if not waiting:
         return 0
+    # Imported here: the call-back tick reaches this module.
+    from apps.workers.callbacks import CANCELLED_BY_CALLER_REASON
+
+    said_no: dict[str, rules.NoCall] = {
+        CALLBACK_SUPPRESSED_REASON: "refused",
+        CANCELLED_BY_CALLER_REASON: "answered",
+    }
     resolved = await own.resolve(session, tenant_id=tenant_id)
     done = 0
     for appointment_id in waiting:
@@ -317,7 +324,7 @@ async def settle(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> in
                 session,
                 row,
                 ref,
-                person=found.last_refusal_reason == CALLBACK_SUPPRESSED_REASON,
+                said_no=said_no.get(str(found.last_refusal_reason)),
                 resolved=resolved,
                 tenant_id=tenant_id,
                 now=now,
@@ -354,19 +361,20 @@ async def _called_off(
     row: service.Row,
     ref: CallRef,
     *,
-    person: bool,
+    said_no: rules.NoCall | None,
     resolved: own.Resolved,
     tenant_id: UUID,
     now: datetime,
 ) -> None:
     """Stopped before it was dialled. By what changed here: planned again as the booking stands
-    now. By a do-not-call entry: that person is not planned again."""
+    now. By the person, who may not be called or told us on a call of theirs not to ring back:
+    they are not planned again, and `said_no` is why."""
     await _read_back(session, row, calls=-1)
-    if person:
+    if said_no is not None:
         await service.note(
             session, row.id, f"{ref.kind}_refused", service.SYSTEM, tenant_id=tenant_id
         )
-        await _no_call(session, row.id, "refused")
+        await _no_call(session, row.id, said_no)
         return
     await service.replan(session, await service.get(session, row.id), resolved, now=now)
 

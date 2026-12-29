@@ -8,21 +8,26 @@ from uuid import UUID
 
 import httpx
 import pytest
+from apps.api.appointments import routes as appointment_routes
 from apps.api.appointments import service
+from apps.api.callbacks import service as callbacks
 from apps.api.copilot.appointment_actions import APPOINTMENTS_LIST
 from apps.api.copilot.tools import ToolContext
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.ingest.service import normalize_phone
-from apps.workers.appointments import bookings_catch_up
+from apps.workers.appointments import appointment_tick, bookings_catch_up
+from apps.workers.callbacks import CANCELLED_BY_CALLER_REASON, dispatch_due_callbacks
 from sqlalchemy import text
 from tests.appointments_calls_test import PERSON, _ring, _says
+from tests.appointments_routes_test import BASE
 from tests.appointments_support import (
     RAVI,
     Calendar,
     book,
     clinic,
+    due_now,
     google,
     held,
     soon,
@@ -31,6 +36,7 @@ from tests.bookings_on_a_call_test import _agent_books
 from tests.business_profile_test import _owner
 from tests.callback_dispatch_test import _daytime
 from tests.closed_days_test import _put
+from tests.lead_columns_test import _client
 from tests.own_call_loop_test import SECRET, Place, carrier, loop, place, rings
 from whyb_shared.engine import CallContext
 
@@ -172,20 +178,19 @@ async def test_bookings_kept_while_the_page_was_off_are_reminded_once_it_is_on()
     assert (after.no_call_reason, after.call_kind) == (None, "reminder")
 
 
-async def test_pip_counts_who_is_booked_and_not_who_cancelled() -> None:
+async def test_somebody_who_said_not_to_ring_back_is_not_planned_again() -> None:
+    """Their reminder was waiting for a line when they rang in themselves."""
     tenant_id, _, _ = await clinic()
     row = await book(tenant_id, soon())
-    await book(tenant_id, soon(clock="17:30"), phone=LAKSHMI, name="Lakshmi")
+    await due_now(tenant_id, row.id)
+    await appointment_tick({})
     async with tenant_session(tenant_id) as session:
-        await service.cancel(
-            session,
-            await service.get(session, row.id, lock=True),
-            tenant_id=tenant_id,
-            by=PERSON,
+        cancelled = await callbacks.cancel_for_phones(
+            session, phones=[RAVI], reason=CANCELLED_BY_CALLER_REASON
         )
-        told = await APPOINTMENTS_LIST.run(
-            session,
-            ToolContext(tenant_id=tenant_id, role="client_owner"),
-            {"day": f"{soon():%Y-%m-%d}"},
-        )
-    assert "1 booked" in told and "1 cancelled" in told
+    assert cancelled == 1
+    await appointment_tick({})
+    after = await held(tenant_id, row.id)
+    assert (after.next_call_at, after.call_booked_at, after.state) == (None, None, "booked")
+    await appointment_tick({})
+    assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 0
