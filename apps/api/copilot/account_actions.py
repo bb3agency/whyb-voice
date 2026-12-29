@@ -1603,6 +1603,7 @@ async def _plan_calling_rules(
             "days": list(proposed.days),
             "after_hours": proposed.after_hours,
             "detect_machines": proposed.detect_machines,
+            "changed": sorted(changes),
         },
     )
 
@@ -1610,19 +1611,22 @@ async def _plan_calling_rules(
 async def _execute_calling_rules(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`lead_policy.save_and_apply` — `PUT /v1/lead-calling`'s call. Everything the card showed
-    is written as shown; the holidays, which this action never changes, stay as they are now."""
+    """`lead_policy.save_and_apply` — `PUT /v1/lead-calling`'s call. The rules this change names
+    are written as shown; every other, the holidays among them, stays as it is now, because
+    another change on the same card may have just set it."""
+    from dataclasses import replace
+
     from apps.api.ingest import lead_policy
 
+    shown: dict[str, Any] = {
+        "hours_start": time.fromisoformat(str(args["hours_start"])),
+        "hours_end": time.fromisoformat(str(args["hours_end"])),
+        "days": tuple(str(day) for day in args["days"]),
+        "after_hours": str(args["after_hours"]),
+        "detect_machines": bool(args["detect_machines"]),
+    }
     held = await lead_policy.load_plan(session)
-    plan = lead_policy.LeadCallPlan(
-        hours_start=time.fromisoformat(str(args["hours_start"])),
-        hours_end=time.fromisoformat(str(args["hours_end"])),
-        days=tuple(str(day) for day in args["days"]),
-        holidays=held.holidays,
-        after_hours=str(args["after_hours"]),
-        detect_machines=bool(args["detect_machines"]),
-    )
+    plan = replace(held, **{name: shown[name] for name in args.get("changed", shown)})
     stored, updating = await lead_policy.save_and_apply(
         session, tenant_id=actor.tenant_id, plan=plan, user_id=actor.user_id
     )
@@ -2318,9 +2322,14 @@ async def _plan_caps(session: AsyncSession, actor: ToolActor, args: Mapping[str,
         proposed=proposed,
         cost=None,
         reversal="Change it again on Billing.",
+        # Null for the one not mentioned: another change on the same card may set it first.
         args={
-            "cap_spend_inr": _LIFT if spend is None else str(spend),
-            "cap_minutes": _LIFT if minutes is None else minutes,
+            "cap_spend_inr": None
+            if parsed.cap_spend_inr is None
+            else _LIFT
+            if spend is None
+            else str(spend),
+            "cap_minutes": parsed.cap_minutes,
         },
     )
 
@@ -2329,12 +2338,14 @@ async def _execute_caps(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
     """`caps.apply_client_caps` — `PUT /v1/billing/caps`'s call."""
-    from apps.api.billing.caps import apply_client_caps
+    from apps.api.billing.caps import apply_client_caps, read_caps
 
-    # The card's whole pair is written. A card minted before `_LIFT` spelled it null.
-    lifted = (None, _LIFT)
-    spend = None if args["cap_spend_inr"] in lifted else Decimal(str(args["cap_spend_inr"]))
-    minutes = None if args["cap_minutes"] in lifted else int(args["cap_minutes"])
+    held = await read_caps(session, tenant_id=actor.tenant_id)
+    spend, minutes = held.client_cap_spend, held.client_cap_min
+    if args["cap_spend_inr"] is not None:
+        spend = None if args["cap_spend_inr"] == _LIFT else Decimal(str(args["cap_spend_inr"]))
+    if args["cap_minutes"] is not None:
+        minutes = None if args["cap_minutes"] == _LIFT else int(args["cap_minutes"])
     result = await apply_client_caps(
         session, tenant_id=actor.tenant_id, cap_min=minutes, cap_spend=spend
     )
