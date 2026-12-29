@@ -390,6 +390,19 @@ async def test_an_offer_that_cannot_stand_is_refused(clear: str, studio: str, co
     assert _code(refused) == code
 
 
+async def test_a_closed_account_is_not_sent_an_offer() -> None:
+    operator = await _operator()
+    tenant_id, _owner = await _prepaid()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET status = 'churned', closed_at = now() WHERE id = :t"),
+            {"t": tenant_id},
+        )
+    refused = await _offer(operator, tenant_id)
+    assert refused.status_code == 409, refused.text
+    assert _code(refused) == "account_closed"
+
+
 async def test_an_invoiced_account_has_no_commitment() -> None:
     operator = await _operator()
     tenant_id, _agent, _owner = await _tenant()

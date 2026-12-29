@@ -23,7 +23,7 @@ from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.compliance.deletion import subject_ref
+from apps.api.compliance.export import subject_ref
 from apps.api.compliance.worklist import register_planned_work
 from apps.api.core.errors import ProblemError
 from apps.api.core.schemas import Strict

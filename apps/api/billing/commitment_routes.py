@@ -59,6 +59,7 @@ from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.client_requests import settle_with_offer, waiting_since
+from apps.api.tenancy.closure import CLOSED_STATUS
 
 router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/commitment", tags=["admin"])
 client_router = APIRouter(prefix="/v1/billing/commitment", tags=["billing"])
@@ -330,6 +331,19 @@ async def _client_out(
     )
 
 
+async def _refuse_closed(session: AsyncSession, tenant_id: UUID) -> None:
+    """Nobody can sign in to a closed account to answer, and its owner would be emailed an offer."""
+    status = await session.scalar(
+        text("SELECT status FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+    )
+    if status == CLOSED_STATUS:
+        raise ProblemError.conflict(
+            "account_closed",
+            "This account is closed, so it cannot be sent an offer.",
+            remediation="Undo the closure on the client's page first, then send it.",
+        )
+
+
 async def _business(session: AsyncSession, tenant_id: UUID) -> str:
     name = await session.scalar(
         text("SELECT name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
@@ -452,6 +466,7 @@ async def offer_commitment(
     async with tenant_session(tenant_id) as scoped:
         await _assert_exists(scoped, tenant_id)
         await lock_tenant_credits(scoped, tenant_id)
+        await _refuse_closed(scoped, tenant_id)
         at = datetime.now(UTC)
         if await plan_tier_of(scoped, tenant_id) not in PREPAID_TIERS:
             raise ProblemError.business_rule(

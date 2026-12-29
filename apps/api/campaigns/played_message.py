@@ -464,7 +464,7 @@ async def results(session: AsyncSession, campaign_id: UUID) -> PlayedResults | N
 def heard_all(*, duration_s: int | None, played_s: Decimal) -> bool:
     """Whether a played call lasted as long as its message, less the console's slack: never more
     than half of it, or a message of three seconds would be heard in no time at all."""
-    slack = min(get_settings().played_message_heard_slack_seconds, played_s / 2)
+    slack = min(Decimal(get_settings().played_message_heard_slack_seconds), played_s / 2)
     return (duration_s or 0) >= played_s - slack
 
 
