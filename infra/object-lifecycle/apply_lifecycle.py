@@ -110,8 +110,8 @@ CARRIER_DOCUMENTS_PREFIX = "carrier-compliance/"
 UNBOUNDED_PREFIXES: dict[str, str] = {
     "voice-previews/": (
         "One short clip per catalogue voice (D-687) and language (D-1330), keyed by both, so a "
-        "re-fetch overwrites rather than adds: the prefix is bounded by the catalogue's size, not by "
-        "time, and holds no caller's or client's data. An expiry would silently take a live "
+        "re-fetch overwrites rather than adds: the prefix is bounded by the catalogue's size, not "
+        "by time, and holds no caller's or client's data. An expiry would silently take a live "
         "voice's preview off the picker."
     ),
     "voice-clone-samples/": (
