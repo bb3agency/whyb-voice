@@ -30,8 +30,9 @@ event_etag, event_synced_version, calendar_problem, created_at, updated_at`.
 * `state`: `booked` (nobody has answered yet), `coming`, `wants_time`, `no_answer`, `arrived`,
   `cancelled`. Whether somebody is late, or was asked and gave no clear answer, is read from the
   times, never stored.
-* `version` goes up on every change of time, person or state that a call or the calendar must
-  follow. A call booked for an older version is stood down before it is dialled.
+* `version` goes up on every change of time, number or state. A call booked for an older version is
+  stood down before it is dialled. A change of the name, whom it is with or how long it takes keeps
+  the version, so nobody is rung again for it; `event_synced_version` is emptied to send it.
 * `source`: `call`, `typed`, `list`, `calendar`.
 
 `appointment_steps` (INSERT-only): `appointment_id, kind, at, by_kind (person, agent, caller,
@@ -53,7 +54,8 @@ calendar_id, channel_id, token_hash, resource_id, expires_at, last_pulled_at, la
    evening before at `evening_at`; if that has passed, the next minute allowed before the start.
    Added too close to the time for either, there is no reminder and the page says so.
 2. **Not reached**: `tries` more, `retry_minutes` apart, while the time has not come. Then
-   `no_answer`, which needs the owner.
+   `no_answer`, which needs the owner. A try that rang nobody (no credit, a refusal) is not one
+   they did not answer: the page says calls are stopped.
 3. **Late call**: `starts_at + late_minutes`, only with `late_on`, only while nobody marked them
    arrived or cancelled, and only on a day somebody has marked at least one arrival: a desk
    that marks nobody would have everyone in its waiting room rung.
@@ -61,8 +63,9 @@ calendar_id, channel_id, token_hash, resource_id, expires_at, last_pulled_at, la
 The minute tick books a due call as a `scheduled_callbacks` row keyed
 `appointment:<id>:<version>:<kind>:<attempt>`, and the call-back tick dials it. There is no second
 dial path: calling hours, Do not call, credit, the halt, KYC, the line budget and the notices are the
-gate's, exactly as for a call back. `callback_still_wanted` stands a call down when the version
-moved, the state no longer asks for it, or the time has passed for a reminder.
+gate's, exactly as for a call back. `calls.still_wanted` stands a call down when the version moved,
+the state no longer asks for it, the time has passed for a reminder, or calls of its kind or the
+whole page were switched off. While the page is off nobody is called.
 
 ## 4. What the agent may say
 
@@ -72,7 +75,8 @@ if they are coming, and answers with the in-call tool `answer_appointment`
 (`coming`, `new_time` with a day and time, `cancel`).
 
 A new time is taken on the spot when the client's calendar is connected, the time is inside its
-booking hours and free; otherwise it is kept as `wanted_at` and the owner decides. The same tool
+booking hours (else the business's own week) and free, counting bookings Google has not been given
+yet; otherwise it is kept as `wanted_at` and the owner decides. The same tool
 serves a caller who rings in about their booking, found by the number they ring from.
 
 ## 5. HTTP (`/v1/appointments`, client realm)
@@ -122,7 +126,8 @@ turns it off (`take_new_events`) or an operator does for everyone
 in them are brought in as well (founder, 29 Dec 2026); the rest are read past and never stored.
 
 **Which side wins.** The later change. Our own write comes back with the `etag` we stored and is
-ignored. A patch refused 412 reads the event and compares `updated` with ours. A calendar nobody
+ignored, and so is a list read before that write. Before a patch the event is read, its `updated`
+compared with ours, and the desk's own notes on it kept; a 412 after that is tried again. A calendar nobody
 can reach any more marks the appointments `problem`; the page and the calls go on.
 
 ## 7. Leaving

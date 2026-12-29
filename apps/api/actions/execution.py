@@ -1483,7 +1483,7 @@ async def _book(
         if config.summary_param and values.get(config.summary_param)
         else "Booking"
     )
-    description = "Booked on a phone call by your WHYB Voice agent."
+    description = gcal.BOOKED_ON_A_CALL
     if call.caller_e164:
         description += f" Caller: {call.caller_e164}"
     response = await _send(

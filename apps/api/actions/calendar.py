@@ -141,6 +141,10 @@ def build_get_event(*, calendar_id: str, event_id: str, access_token: str) -> Pr
 #: `events.list` is filtered by, the second names the booking.
 MARK: Final = "whyb"
 BOOKING_MARK: Final = "whyb_booking"
+#: And the lines we wrote in its description, so that a desk's own notes after them are kept.
+SAID_MARK: Final = "whyb_said"
+#: The first words of the description of an event an agent books on a call.
+BOOKED_ON_A_CALL: Final = "Booked on a phone call by your WHYB Voice agent."
 #: The most events one page of `events.list` may hold (…/v3/reference/events/list).
 EVENTS_PER_PAGE: Final = 2500
 
@@ -242,10 +246,12 @@ def build_stop(*, channel_id: str, resource_id: str, access_token: str) -> Prepa
 
 
 __all__ = [
+    "BOOKED_ON_A_CALL",
     "BOOKING_MARK",
     "CALENDAR_SCOPES",
     "CALENDAR_TIME_ZONE",
     "MARK",
+    "SAID_MARK",
     "booking_event_id",
     "build_book",
     "build_delete_event",

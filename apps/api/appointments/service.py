@@ -336,23 +336,49 @@ class New:
 
 
 async def _already(session: AsyncSession, new: New) -> Row | None:
-    """The same person at the same time, or the same calendar event, is one booking."""
+    """The same calendar event, or the same person at the same time, is one booking."""
     if new.event_id is not None and new.calendar is not None:
-        clause = "calendar_id = :calendar AND event_id = :event"
-    elif new.phone_e164 is not None:
-        clause = "phone_e164 = :phone AND starts_at = :at AND state <> 'cancelled'"
-    else:
+        held = await _held_as(
+            session,
+            "calendar_id = :calendar AND event_id = :event",
+            {"calendar": new.calendar.calendar_id, "event": new.event_id},
+        )
+        if held is not None:
+            return held
+    if new.phone_e164 is None:
         return None
+    held = await _held_as(
+        session,
+        "phone_e164 = :phone AND starts_at = :at AND state <> 'cancelled'",
+        {"phone": new.phone_e164, "at": new.starts_at},
+    )
+    if held is None or held.event_id is not None or new.event_id is None or new.calendar is None:
+        return held
+    # Written down in both places before either was told: the event there is this booking's.
+    await session.execute(
+        text(
+            "UPDATE appointments SET credential_id = :cred, calendar_id = :cal, event_id = :event, "
+            "event_etag = NULL, event_synced_version = NULL WHERE id = :id"
+        ),
+        {
+            "id": held.id,
+            "cred": new.calendar.credential_id,
+            "cal": new.calendar.calendar_id,
+            "event": new.event_id,
+        },
+    )
+    return await get(session, held.id)
+
+
+async def _held_as(session: AsyncSession, clause: str, params: dict[str, Any]) -> Row | None:
     found = (
         (
             await session.execute(
-                text(f"SELECT {_COLUMNS} FROM appointments WHERE {clause} LIMIT 1 FOR UPDATE"),
-                {
-                    "calendar": new.calendar.calendar_id if new.calendar else None,
-                    "event": new.event_id,
-                    "phone": new.phone_e164,
-                    "at": new.starts_at,
-                },
+                text(
+                    f"SELECT {_COLUMNS} FROM appointments WHERE {clause} "
+                    "ORDER BY id LIMIT 1 FOR UPDATE"
+                ),
+                params,
             )
         )
         .mappings()
@@ -380,6 +406,8 @@ async def create(
     )
     held = await _already(session, new)
     if held is not None:
+        if new.event_id is not None and held.event_id == new.event_id:
+            await _tell_calendar(session, held, tenant_id=tenant_id)
         return held, False
     calendar = new.calendar or settings.calendar
     lead_id = await _lead_for(session, new, tenant_id=tenant_id, agent_id=settings.agent_id)

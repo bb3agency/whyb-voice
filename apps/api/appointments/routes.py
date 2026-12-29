@@ -107,7 +107,7 @@ def _out(row: service.Row, last: tuple[str, datetime] | None, now: datetime) -> 
     if last is not None:
         kind, _, ended = last[0].partition("_")
         called = s.LastCallOut(kind=cast(Any, kind), at=last[1], reached=ended == "answered")
-    if row.event_id is None and row.calendar_id is None:
+    if row.credential_id is None:
         calendar = None
     elif row.calendar_problem is not None:
         calendar = "problem"
@@ -394,20 +394,32 @@ async def _calendar_state(session: AsyncSession, resolved: own.Resolved) -> s.Ca
         if calendar is not None
         else None
     )
+    problem = str(row[1]) if row is not None and row[1] is not None else None
+    if calendar is not None and problem is None:
+        # A calendar that may be read and not written in reads well, and holds none of ours.
+        refused = await session.scalar(
+            text(
+                "SELECT calendar_problem FROM appointments WHERE credential_id = :cred "
+                "AND calendar_id = :cal AND calendar_problem IS NOT NULL AND starts_at > now() "
+                "ORDER BY starts_at, id LIMIT 1"
+            ),
+            {"cred": calendar.credential_id, "cal": calendar.calendar_id},
+        )
+        problem = str(refused) if refused is not None else None
     state = None
     if calendar is not None:
         state = (
-            "checking"
+            "problem"
+            if problem is not None
+            else "checking"
             if row is None or row[0] is None
-            else "problem"
-            if row[1] is not None
             else "in_step"
         )
     return s.CalendarStateOut(
         credential_id=calendar.credential_id if calendar else None,
         calendar_id=calendar.calendar_id if calendar else None,
         state=cast(Any, state),
-        problem=str(row[1]) if row is not None and row[1] is not None else None,
+        problem=problem,
         last_checked_at=row[0] if row is not None else None,
         take_new_events=resolved.take_new_events,
     )
