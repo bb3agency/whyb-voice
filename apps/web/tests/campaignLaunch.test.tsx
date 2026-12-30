@@ -556,6 +556,23 @@ describe("launching", () => {
     expect(await within(box).findByText("About ₹2,915 to ₹4,180 for this list.")).toBeTruthy();
   });
 
+  it("names only the people still to be called where the campaign has called before", async () => {
+    // A repeat between two runs: 100 people, 95 of them called on the run before.
+    await openLaunchPanel(check(), ME, {
+      [`/v1/campaigns/${CAMPAIGN_ID}`]: {
+        ...PROGRESS,
+        status: "scheduled",
+        launched_at: "2026-12-22T04:30:00Z",
+        contacts: { connected: 95, pending: 5 },
+        total: 100,
+        to_call: 5,
+      },
+    });
+    const box = await openStart();
+    expect(within(box).getByText("5 people are still to be called.")).toBeTruthy();
+    expect(within(box).queryByText(/It calls the/)).toBeNull();
+  });
+
   it("says why a launch from the checks card was refused, beside the button", async () => {
     await openLaunchPanel(check(), ME, {
       [`/v1/campaigns/${CAMPAIGN_ID}`]: READY_PROGRESS,

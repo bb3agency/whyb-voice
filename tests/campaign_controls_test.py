@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 from apps.api.billing.service import current_billing_month, record_entry
-from apps.api.campaigns import controls
+from apps.api.campaigns import controls, results
 from apps.api.campaigns import service as campaigns
 from apps.api.campaigns.routes import router as campaigns_router
 from apps.api.compliance.optout import DETECTED_IN_CALL, OptOutSignal, record_call_optout
@@ -920,6 +920,18 @@ async def test_results_count_outcomes_from_the_calls_and_spend_in_rupees() -> No
     assert item["will_retry"] is True and item["next_attempt_at"] is not None
     assert item["call_id"] == str(busy)
     assert summary["pickup_rate"] == 0.5
+    # A third person's first call is on now: nobody knows yet whether they picked up.
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE campaign_contacts SET status = 'dialing', attempts = 1, last_call_id = :k "
+                "WHERE id = (SELECT id FROM campaign_contacts WHERE campaign_id = :c "
+                "AND attempts = 0 LIMIT 1)"
+            ),
+            {"k": busy, "c": campaign_id},
+        )
+        now = await results.summary(session, campaign_id=campaign_id, include_spend=False)
+    assert (now["tried"], now["pickup_rate"]) == (2, 0.5)
     assert summary["average_call_s"] == 90
     assert Decimal(summary["credits_spent_inr"]) == Decimal("7.50")
 

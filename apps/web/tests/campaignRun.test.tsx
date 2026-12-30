@@ -105,6 +105,13 @@ describe("where a campaign is in its run", () => {
     expect(runSentence(progress, run)).toBe("Holiday today. Calls go on after it.");
   });
 
+  it("does not say nobody is being called while calls are on after Stop", () => {
+    const stopped = progressFixture({ ...LAUNCHED, status: "paused", contacts: { pending: 2, dialing: 2 }, total: 4 });
+    expect(runSentence(stopped, campaignRun(stopped))).toBe("Paused. 2 calls are still on.");
+    const quiet = progressFixture({ ...LAUNCHED, status: "paused", contacts: { pending: 4 }, total: 4 });
+    expect(runSentence(quiet, campaignRun(quiet))).toBe("Paused. Nobody is being called.");
+  });
+
   it("holds a paused or blocked campaign on its step instead of spinning", () => {
     const paused = campaignRun(
       progressFixture({ ...LAUNCHED, status: "paused", pause_reason: "out_of_credit", contacts: { pending: 5 }, total: 5 }),

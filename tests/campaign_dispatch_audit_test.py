@@ -895,6 +895,13 @@ async def test_a_pause_landing_mid_batch_stops_the_contacts_behind_it(
         ("pending", 0),
     ], "the two behind it wait, unpenalised — a pause is not a failed attempt"
 
+    # Started again a moment later it carries on with them, not half an hour after that.
+    async with tenant_session(tenant_id) as session:
+        await campaigns.set_campaign_status(
+            session, campaign_id=campaign_id, to_status="running", from_statuses=("paused",)
+        )
+    assert (await _tick_one_campaign(tenant_id, campaign_id))["dialled"] == 2
+
 
 async def test_a_campaign_window_that_closed_before_the_dial_stops_the_batch(
     monkeypatch: pytest.MonkeyPatch,

@@ -46,7 +46,7 @@ export function CampaignRun({
   const running = progress.status === "running";
   const live = running || progress.status === "paused";
   const calling = run.hold === undefined && running && run.onCallNow > 0;
-  const onCall = running && run.onCallNow > 0;
+  const onCall = live && run.onCallNow > 0;
   const now = new Date(serverNow());
   const finish = progress.finish;
   // Its end is said only while it calls: a paused or waiting campaign says that instead.

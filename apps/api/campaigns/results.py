@@ -423,8 +423,10 @@ async def summary(
     """The campaign's totals: reach, how the conversations went, leads, and spend.
 
     `pickup_rate` is connected people over people tried at least once, None until somebody
-    has been tried. `average_call_s` covers connected calls only, because an unanswered
-    ring has no length worth averaging. Spend is None for a role that may not see billing.
+    has been tried. Somebody on their first call is not counted yet: whether they picked up is
+    not known, and counting them read "0%" while people were talking. `average_call_s` covers
+    connected calls only, because an unanswered ring has no length worth averaging. Spend is
+    None for a role that may not see billing.
     Calls, talk time and spend are totals over every call, call-backs included; what the
     conversations came to counts people (D-913, the module docstring).
     """
@@ -449,7 +451,7 @@ async def summary(
             await session.execute(
                 text(
                     "SELECT count(*) FROM campaign_contacts WHERE campaign_id = :cid "
-                    "AND last_call_id IS NOT NULL"
+                    "AND last_call_id IS NOT NULL AND NOT (status = 'dialing' AND attempts <= 1)"
                 ),
                 {"cid": campaign_id},
             )
