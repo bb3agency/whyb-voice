@@ -8,6 +8,7 @@ is read past and never kept.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
@@ -19,6 +20,13 @@ from apps.api.ingest.service import normalize_phone
 
 #: A run of digits long enough to be a number somebody typed, with the marks people put in one.
 _NUMBER: Final = re.compile(r"\+?\d(?:[\s\-().]*\d){9,14}")
+#: Where an invitation to a call begins in an event: the numbers after it dial into a meeting.
+_MEETING: Final = re.compile(
+    r"\b(?:zoom\.(?:us|com)|meet\.google\.com|tel\.meet|teams\.(?:microsoft|live)\.com"
+    r"|webex\.com|gotomeet|join (?:zoom|with google meet|microsoft teams)|one tap mobile"
+    r"|or dial\b|dial by your location|is inviting you to a)",
+    re.I,
+)
 #: What is left around a name once the number is taken out.
 _EDGES: Final = " \t\r\n-\u2013,;:|()/"
 NAME_MAX: Final = 120
@@ -63,10 +71,27 @@ def _stamp(raw: Any) -> datetime | None:
 def _number_in(text: str) -> tuple[str | None, str]:
     """The first phone number in `text`, and `text` without it."""
     for found in _NUMBER.finditer(text):
-        phone = normalize_phone(found.group(0))
-        if phone is not None:
-            return phone, text[: found.start()] + text[found.end() :]
+        for start, end in _spans(found):
+            phone = normalize_phone(text[start:end])
+            if phone is not None:
+                return phone, text[:start] + text[end:]
     return None, text
+
+
+def _spans(run: re.Match[str]) -> Iterator[tuple[int, int]]:
+    """What in a run of digits may be the number: all of it, else a stretch of its parts, for an
+    age, a token or a day written beside it ("Ravi 45 98765 43210")."""
+    yield run.span()
+    parts = [(p.start(), p.end()) for p in re.finditer(r"\+?\d+", run.group())]
+    for first, (start, _) in enumerate(parts):
+        for _, end in reversed(parts[first:]):
+            if sum(char.isdigit() for char in run.group()[start:end]) >= 10:
+                yield run.start() + start, run.start() + end
+
+
+def _before_a_meeting(text: str) -> str:
+    found = _MEETING.search(text)
+    return text[: found.start()] if found is not None else text
 
 
 def read(raw: Any) -> Event | None:
@@ -77,7 +102,8 @@ def read(raw: Any) -> Event | None:
     phone, left = _number_in(title)
     if phone is None:
         for field in ("description", "location"):
-            phone, _ = _number_in(re.sub(r"<[^>]+>", " ", str(raw.get(field) or "")))
+            said = _before_a_meeting(str(raw.get(field) or ""))
+            phone, _ = _number_in(re.sub(r"<[^>]+>", " ", said))
             if phone is not None:
                 break
     marks = (raw.get("extendedProperties") or {}).get("private") or {}
