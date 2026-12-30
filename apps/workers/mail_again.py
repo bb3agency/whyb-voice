@@ -65,6 +65,7 @@ JOBS: Final = frozenset(
         "send_payment_notice",
         "tell_about_commitment",
         "tell_our_team",
+        "tell_urgent_missed",
     }
 )
 #: The sign-in emails that are still worth having hours later.

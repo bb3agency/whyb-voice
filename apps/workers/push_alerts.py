@@ -245,6 +245,8 @@ class Alert:
     href: str | None
     key: str
     occurred_at: datetime
+    #: Shared by messages of which only the newest is true: it replaces the others on the screen.
+    tag: str | None = None
 
 
 def _device(row: Any) -> Device:
@@ -270,6 +272,7 @@ def _alert(row: Any) -> Alert:
         occurred_at=datetime.fromisoformat(occurred)
         if occurred
         else datetime.min.replace(tzinfo=UTC),
+        tag=ref.get("tag"),
     )
 
 
@@ -281,7 +284,7 @@ def compose(alerts: list[Alert], *, slug: str) -> PushMessage:
             title=alert.title,
             body=alert.detail or "Open your dashboard to see it.",
             url=f"/c/{slug}{alert.href or '/attention'}",
-            tag=alert.key,
+            tag=alert.tag or alert.key,
             urgent=True,
         )
     more = len(alerts) - 1
@@ -316,6 +319,9 @@ async def _targets(
     if not alerts:
         return []
     rows = (await session.execute(_DEVICES, {"now": now, "lim": MAX_DEVICES_PER_SEND})).all()
+    only = payload.get("user_ids")
+    if only is not None:
+        rows = [r for r in rows if str(r[1]) in only]
     choices: dict[UUID, preferences.Preferences] = {}
     out: list[tuple[Device, PushMessage]] = []
     for device in (_device(r) for r in rows):
@@ -328,7 +334,10 @@ async def _targets(
             if prefs.allows(a.kind, "phone") and device.created_at <= a.occurred_at
         ]
         if mine:
-            out.append((device, compose(mine, slug=slug)))
+            message = compose(mine, slug=slug)
+            if (ttl_s := payload.get("ttl_s")) is not None:
+                message = replace(message, ttl_s=int(ttl_s))
+            out.append((device, message))
     return out
 
 
@@ -338,7 +347,8 @@ _KEY_REFUSED: Final = frozenset({401, 403})
 
 async def send_push(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Send one phone alert (or the several that waited, or a test) to every device that
-    should hear it."""
+    should hear it. `user_ids` limits it to those people, and `ttl_s` is how long the push service
+    keeps it, for news that is soon untrue (`workers/handoff_messages`)."""
     attempt = job_try(ctx)
     vapid = push.vapid_from(get_settings())
     if vapid is None:

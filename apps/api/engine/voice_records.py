@@ -345,6 +345,8 @@ class CallFacts(BaseModel):
     values: dict[str, str] = Field(default_factory=dict)
     #: The message it plays; our loop is never on such a call. None when an agent talks.
     plays: PlayedFacts | None = None
+    #: The phone company said in time that a voicemail picked it up, so it was stopped.
+    machine: bool = False
     #: The company whose voice spoke when the call opened (`own_stack.ran_on`).
     spoken_by: str = ""
     #: The company whose voice the present part began with: Sarvam's, once a voice of another

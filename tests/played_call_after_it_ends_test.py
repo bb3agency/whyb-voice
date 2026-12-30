@@ -61,27 +61,35 @@ async def test_somebody_erased_while_it_played_is_erased_again(engine: _Remember
     assert len(await _open_requests(tenant)) == 1
 
 
-async def test_a_message_nobody_picked_up_is_told_like_any_call_nobody_picked_up(
-    engine: _Remembers, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("status", ["no_answer", "voicemail"])
+async def test_a_message_nobody_heard_is_told_and_tried_again_like_any_such_call(
+    engine: _Remembers, monkeypatch: pytest.MonkeyPatch, status: str
 ) -> None:
     tenant, campaign = await _running(PHONE)
     await subscribe(tenant, ["call.not_connected", "call.completed"])
     call = await _rung(tenant, campaign)
     read = FakeEngine.get_execution
 
-    async def unanswered(self: FakeEngine, call_id: str) -> Any:
-        return (await read(self, call_id)).model_copy(update={"status": "no_answer"})
+    async def unheard(self: FakeEngine, call_id: str) -> Any:
+        return (await read(self, call_id)).model_copy(update={"status": status})
 
-    monkeypatch.setattr(_Remembers, "get_execution", unanswered, raising=False)
+    monkeypatch.setattr(_Remembers, "get_execution", unheard, raising=False)
     await _ended(tenant, call)
     await _ended(tenant, call)
     [told] = await _events("call.not_connected", {"call_id": str(call.id)})
     assert (told["reason"], told["campaign_id"], told["lead_id"]) == (
-        "no_answer",
+        status,
         str(campaign),
         None,
     )
     assert await _events("call.completed", {"call_id": str(call.id)}) == []
+    [person] = await _all(
+        tenant,
+        "SELECT status, attempts, next_attempt_at > now() AS later FROM campaign_contacts "
+        "WHERE campaign_id = :c",
+        c=campaign,
+    )
+    assert (person.status, person.attempts, person.later) == ("pending", 1, True)
 
 
 async def test_a_message_that_was_heard_tells_other_systems_nothing(engine: _Remembers) -> None:

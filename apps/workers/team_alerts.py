@@ -236,7 +236,7 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
             )
             return "cancelled"
         destination = _destination(destination_row)
-        phone = await _caller_phone(
+        phone = await caller_phone(
             session,
             direction=str(direction),
             from_e164=from_e164,
@@ -331,7 +331,7 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     return f"exhausted after {attempt}"
 
 
-async def _caller_phone(
+async def caller_phone(
     session: AsyncSession,
     *,
     direction: str,
@@ -481,6 +481,7 @@ def _without_blank_lines(value: str) -> str:
 
 __all__ = [
     "ALERT_SUBJECT",
+    "caller_phone",
     "compose_alert",
     "compose_code",
     "deliver_team_alert",

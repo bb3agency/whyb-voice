@@ -1878,6 +1878,26 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Seconds short that still count as heard",
         "A call this close to the end of the message counts as Heard it all.",
     ),
+    "played_message_detect_voicemail": _m(
+        "calling-limits",
+        "messages",
+        "Stop a message played to a voicemail",
+        "On: the call ends, costs the client nothing, and the person is tried again.",
+        details="Turn it on only after test calls: a person taken for a voicemail is cut off.",
+    ),
+    "played_message_detect_ms": _m(
+        "calling-limits",
+        "messages",
+        "How long to listen for a voicemail",
+        "Plivo listens this long after somebody picks up.",
+    ),
+    "played_message_detect_until_seconds": _m(
+        "calling-limits",
+        "messages",
+        "Latest a message is stopped",
+        "Told of a voicemail later than this, the message plays on.",
+        details="Counted from when the message starts. Such a call is charged as usual.",
+    ),
     "appointment_reminder_on": _m(
         "calling-limits",
         "appointments",
@@ -3102,6 +3122,41 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Template telling an owner a new number's next step.",
         details="Must be approved. Empty: not sent.",
     ),
+    "whatsapp_template_urgent_ringing": _m(
+        "notifications",
+        "whatsapp",
+        "Urgent caller template name",
+        "Sent to a client's people while their phones ring for an urgent caller.",
+        details="Must be approved. Empty: not sent.",
+    ),
+    "whatsapp_template_caller_ringing": _m(
+        "notifications",
+        "whatsapp",
+        "Caller put through template name",
+        "Sent to a client's person while their phone rings for a caller.",
+        details="Must be approved. Empty: not sent.",
+    ),
+    "whatsapp_template_urgent_taken": _m(
+        "notifications",
+        "whatsapp",
+        "Urgent call taken template name",
+        "Tells the others who has taken an urgent caller.",
+        details="Must be approved. Empty: not sent.",
+    ),
+    "whatsapp_template_urgent_missed": _m(
+        "notifications",
+        "whatsapp",
+        "Urgent caller missed template name",
+        "Tells a client's people to ring an urgent caller nobody answered.",
+        details="Must be approved. Empty: not sent. Email and phone alerts go either way.",
+    ),
+    "hand_over_message_late_seconds": _m(
+        "voice-engine",
+        "hand-over",
+        "How late a ringing message may go",
+        "A message about a ringing phone is dropped after this.",
+        details="Sent after the ringing, it would tell people of a call that is over.",
+    ),
     "whatsapp_template_line_restored": _m(
         "notifications",
         "whatsapp",
@@ -3874,6 +3929,12 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "played_message_max_chars": ControlHint(unit="characters", help="100 to 5000."),
     "played_message_lead_in_seconds": ControlHint(unit="seconds", help="0 to 3."),
     "played_message_heard_slack_seconds": ControlHint(unit="seconds", help="0 to 15."),
+    "played_message_detect_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="2,000 to 10,000."
+    ),
+    "played_message_detect_until_seconds": ControlHint(
+        kind="duration", unit="seconds", help="3 to 30."
+    ),
     "appointment_reminder_minutes": ControlHint(unit="minutes", help="15 to 2880 (2 days)."),
     "appointment_evening_hour": ControlHint(
         unit="o'clock, 24-hour", help="16 (4 pm) to 20 (8 pm)."
@@ -4004,6 +4065,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "plivo_price_list_currency": _RUPEES_OR_DOLLARS,
     "plivo_price_drift_pct": ControlHint(unit="percent", help="1 to 100."),
     "hand_over_ring_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 60."),
+    "hand_over_message_late_seconds": ControlHint(kind="duration", unit="seconds", help="5 to 60."),
     "warm_hand_over_accept_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 90."),
     "own_loop_opening_wait_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 10,000."

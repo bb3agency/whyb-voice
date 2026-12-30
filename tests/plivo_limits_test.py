@@ -329,6 +329,25 @@ async def test_a_played_call_whose_answer_failed_is_asked_for_its_message_again(
     assert "/plivo/play?" in asked["answer_url"]
 
 
+async def test_only_a_played_call_listens_for_a_voicemail_and_only_when_switched_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent: list[httpx.Request] = []
+    plivo = _plivo(201, {"request_uuid": "r-1"}, sent)
+    await plivo.dial(**WAY, answer="play")
+    monkeypatch.setattr(get_settings(), "played_message_detect_voicemail", True)
+    monkeypatch.setattr(get_settings(), "played_message_detect_ms", 4000)
+    await plivo.dial(**WAY)
+    await plivo.dial(**WAY, answer="play")
+    off, talks, played = [json.loads(request.content) for request in sent]
+    assert not [name for name in (*off, *talks) if name.startswith("machine")]
+    assert (played["machine_detection"], played["machine_detection_time"]) == ("true", 4000)
+    told = urlsplit(played["machine_detection_url"])
+    query = dict(parse_qsl(told.query))
+    assert told.path.endswith("/plivo/machine") and played["machine_detection_method"] == "POST"
+    assert query["ref"] == WAY["ref"] and query["callback_key"] == engine_callback_secret("pipecat")
+
+
 # --- a number Plivo will not call from -----------------------------------------------------------
 
 
