@@ -907,10 +907,6 @@ async def campaign(world: World) -> None:
             "name": "Sofa offer",
             "classification": "service",
             "number_id": number,
-            "consent_provenance": {
-                "source": "web_form_optin",
-                "collected_at": (datetime.now(UTC) - timedelta(days=3)).isoformat(),
-            },
             "main_task": "Tell them their sofa is ready to collect.",
         },
     )
@@ -922,6 +918,10 @@ async def campaign(world: World) -> None:
     await world.outside.post("people", **{absent: {"answers": "busy"}})
     listed = [{"phone": here, "name": "Ravi"}, {"phone": absent, "name": "Sita"}]
     await me.ask("POST", f"{path}/contacts", {"contacts": listed})
+    words = (await me.ask("GET", path))["not_cold_calling"]["statement_version"]
+    await me.ask(
+        "POST", f"{path}/not-cold-calling", {"confirmed": True, "statement_version": words}
+    )
     check = await me.ask("GET", f"{path}/launch-check")
     must(check["ready"], f"launch-check: {check['blockers']}")
     await world.outside.post("script", replies=["Thank you. Come any time before nine."])

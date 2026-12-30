@@ -19,12 +19,12 @@ import pytest
 from apps.api.agents import service as agents_service
 from apps.api.agents.opening_notices import HOLDER_WEAVE_JOB
 from apps.api.agents.publishing import set_account_notices
-from apps.api.campaigns import service as campaigns
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines as inbound_lines
 from apps.workers import opening_line
 from apps.workers import opening_notices as weave_worker
 from sqlalchemy import text
+from tests.conftest import create_campaign_as_recorded
 from tests.dispatch_budget_test import _dlt_rows, _tenant
 from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
 from whyb_shared.invisible_text import plain_joins
@@ -60,7 +60,7 @@ async def _switch(tenant_id: uuid.UUID, *, ai: bool) -> None:
 async def _campaign(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> uuid.UUID:
     number_id, template_id = await _dlt_rows(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
-        campaign_id = await campaigns.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

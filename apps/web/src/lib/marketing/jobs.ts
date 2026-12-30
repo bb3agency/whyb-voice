@@ -11,7 +11,7 @@ import type { TeluguCopy } from "@/components/marketing/estate/blocks";
  *   call, no retries) and the per-line switch (`line-missed-call-back`);
  * - lead call: the `call_new_leads` and `qualify_new_leads` starters, lead sources
  *   (`docs/WEBHOOKS.md` §2);
- * - campaigns: the launch check (`campaigns/service`), source and consent date required;
+ * - campaigns: the launch check (`campaigns/service`), confirmed as no cold calling;
  * - reminders: `appointments/calls.plan` for a booking (how long before is a console setting, so
  *   the page gives no figure); `follow_ups/starters._reminders` for any other date (the day
  *   before at 10:00 and three hours later; a payment date two days before and a day later).
@@ -152,10 +152,10 @@ export const JOBS: readonly JobCopy[] = [
     lede: "Upload your list, and the agent works through it in calling hours.",
     runs: [
       {
-        title: "Say where the list came from",
+        title: "Confirm it is not cold calling",
         body:
-          "A campaign needs the list’s source and the date people agreed to be called. If either " +
-          "is missing, or the consent is too old, it does not start.",
+          "Before it starts, someone at your business confirms that everyone on the list is your " +
+          "customer, contacted you, or agreed to be called. Without that, it does not start.",
       },
       {
         title: "Check, then launch",

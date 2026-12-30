@@ -187,7 +187,7 @@ describe("client screens with values this build has no words for", () => {
       connected: 50,
       launched_at: "2026-08-11T05:00:00Z",
       created_at: "2026-08-10T06:00:00Z",
-      consent_provenance_blocker: null,
+      unconfirmed: false,
       pause_reason: null,
     };
     const { container } = await renderClientPage(listPage(), { "/v1/me": ME, [LIST_PATH]: pageFixture([campaign]) });

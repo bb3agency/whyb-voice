@@ -1127,7 +1127,7 @@ def test_the_acks_with_nothing_to_say_answer_204_rather_than_a_constant() -> Non
     for path, method in (
         ("/v1/campaigns/{campaign_id}/pause", "post"),
         ("/v1/campaigns/{campaign_id}/resume", "post"),
-        ("/v1/campaigns/{campaign_id}/consent-provenance", "post"),
+        ("/v1/campaigns/{campaign_id}/not-cold-calling", "post"),
         ("/v1/dnc/{entry_id}", "delete"),
     ):
         responses = spec["paths"][path][method]["responses"]

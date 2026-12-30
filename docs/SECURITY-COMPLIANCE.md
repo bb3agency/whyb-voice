@@ -191,7 +191,7 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
 >   tick beside the agreements' (§3).
 >
 > **UNCHANGED:** the DNC scrub on every dial, calling hours, the list-consent provenance
-> (purchased lists refused), the AI disclosure and the truthful answers (hard rule 5), the
+> (ticked as no cold calling, D-1379), the AI disclosure and the truthful answers (hard rule 5), the
 > agreements, money and the account state. (The Regulation 4 autodialer notice, which D-692
 > left standing, was removed by D-762 on 13 Oct 2026 and restored as the calling-number
 > declaration by D-941 on 30 Oct 2026, refusing from its enforcement date; see §3.) **No per-contact consent record is required**
@@ -364,19 +364,16 @@ cite the same string:
     daily, so loading them here would refuse lawful transactional traffic. A tenant
     session still cannot create a global row — the RLS `WITH CHECK` admits the new
     branch only for a session carrying no `app.tenant_id`.
-- Consent provenance recorded for the list (source + date) — a purchased list with no
-  consent artefacts is refused, in writing, as policy. **`consent_provenance_missing`**
-  when nobody has said (`campaigns.consent_source IS NULL`, which is what every campaign
-  predating the columns honestly reports) and **`consent_source_refused`** when the answer
-  is `purchased_list`. The enum deliberately INCLUDES `purchased_list`: the refusal this
-  bullet promises can only be written if the client can say the word, and an enum stocked
-  only with acceptable answers does not stop purchased lists — it hides them behind
-  whichever member sounds nearest. Declared through
-  `POST /v1/campaigns/{campaign_id}/consent-provenance` (audited) before the campaign starts.
-  Once it has started, the record may be confirmed again with a newer date only (D-1219,
-  `campaigns/consent_again.py`): a first record, an older date and a bought list are refused,
-  and the record replaced is kept in the audit chain as `campaign.consent_superseded`, its
-  `object_id` naming the old source and date.
+- The list confirmed as no cold calling (D-1379, founder, 30 Dec 2026), by one tick in the start
+  window: everyone on it is the client's customer, contacted them or agreed to be called, and it is
+  no bought list. `POST /v1/campaigns/{campaign_id}/not-cold-calling` (audited) keeps who ticked it,
+  when, and the version of the words (`campaigns/not_cold_calling.py`). **`consent_provenance_missing`**
+  refuses a start without it, **`consent_too_old`** one older than
+  `campaign_consent_max_age_days`, and **`consent_people_added`** a start or resume after people were
+  added; a start or repeat that fires by itself does not ask the last. It replaced a source and a
+  date for each list: the account's no-cold-calls pledge already refuses bought lists, and where a
+  list came from is the client's to show when a person complains. Answers given before the tick stand;
+  a list recorded as bought (`purchased_list`) is held until somebody ticks.
 - **Subscriber KYC verified** — `kyc_missing` (nothing filed) or `kyc_not_verified`
   (filed, not cleared; the string names the state, because `submitted` means we owe them
   a review and `rejected` means they owe us a document), plus `kyc_digilocker_required`

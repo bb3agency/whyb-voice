@@ -284,10 +284,8 @@ async def test_calls_recent_can_be_narrowed_to_the_calls_that_did_not_connect() 
     assert "1 calls with status no_answer" in missed
 
 
-async def test_campaigns_list_carries_the_launch_blocker_by_its_gate_name() -> None:
-    """`consent_provenance_blocker` is the launch gate's OWN rule name, which is what lets
-    the copilot answer "why can't I launch this?" in the same vocabulary the launch-check
-    screen uses instead of inventing a third one."""
+async def test_campaigns_list_says_which_draft_still_waits_for_the_tick() -> None:
+    """So "why can't I launch this?" is answered from the list, with the action that clears it."""
     tenant_id, agent_id = await _tenant()
     from apps.api.campaigns import service as campaigns_service
 
@@ -307,7 +305,7 @@ async def test_campaigns_list_carries_the_launch_blocker_by_its_gate_name() -> N
 
     assert "Diwali offers" in result
     assert "draft" in result
-    assert "consent_provenance_missing" in result
+    assert "not confirmed as no cold calling yet" in result
 
 
 async def test_agents_list_says_which_agents_exist_and_whether_each_is_published() -> None:

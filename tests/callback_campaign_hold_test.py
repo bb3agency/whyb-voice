@@ -16,7 +16,6 @@ import pytest
 from apps.api.callbacks import service as callbacks
 from apps.api.callbacks.routes import _view
 from apps.api.campaigns import controls
-from apps.api.campaigns import service as campaigns
 from apps.api.copilot import console_reads
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
@@ -24,6 +23,7 @@ from apps.api.engine import reset_engine_cache
 from apps.workers.callbacks import dispatch_due_callbacks
 from sqlalchemy import text
 from tests.callback_dispatch_test import _dialable_tenant
+from tests.conftest import create_campaign_as_recorded
 from whyb_shared.calling_window import IST
 
 pytestmark = pytest.mark.anyio
@@ -44,7 +44,7 @@ async def _campaign(
     tenant_id: uuid.UUID, agent_id: uuid.UUID, *, status: str, hours: Any = None
 ) -> uuid.UUID:
     async with tenant_session(tenant_id) as session:
-        campaign_id = await campaigns.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

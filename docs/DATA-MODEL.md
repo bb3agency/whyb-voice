@@ -909,22 +909,19 @@ campaigns(id, tenant_id, agent_id, name, classification ENUM[promotional,transac
   calling_hours JSONB, engine_campaign_ref TEXT, launched_at, first_round_at,  -- everyone called once (D-1315)
   consent_source TEXT NULL CHECK (consent_source IS NULL OR consent_source IN
     ('existing_customer','inbound_enquiry','web_form_optin','offline_form_optin',
-     'purchased_list')),
+     'purchased_list','client_confirmed')),
   consent_collected_at NULL,
-  CHECK ((consent_source IS NULL) = (consent_collected_at IS NULL)))
-  -- consent provenance for the LIST (SEC-COMP §3, migration b8e4c1d70f92): where these
-  -- numbers came from and when. An enum, not free text, so the gate can refuse a value
-  -- BY NAME (`consent_source_refused`) and the DPDP self-assessment is a GROUP BY.
-  -- `purchased_list` is deliberately IN the enum — §3 promises a refusal in writing and
-  -- a refusal can only be written if the client can say the word. Nullable with no
-  -- backfill: a campaign predating the columns says NULL, which is the truth (nobody
-  -- asked), and is BLOCKED at launch (`consent_provenance_missing`) rather than
-  -- defaulted into a consent nobody gave. Answered afterwards through
-  -- `POST /v1/campaigns/{id}/consent-provenance` before it starts; once started, only
-  -- confirmed again with a newer date (D-1219). Source and date travel
-  -- together or not at all — a date with no source names nothing.
+  consent_confirmed_by -> users ON DELETE SET NULL, consent_statement_version INT NULL,
+  CHECK ((consent_source IS NULL) = (consent_collected_at IS NULL)),
+  CHECK (consent_source <> 'client_confirmed' OR consent_statement_version IS NOT NULL))
+  -- on what word this LIST may be called (SEC-COMP §3, migrations b8e4c1d70f92, a4e7c2d9b6f1):
+  -- `client_confirmed` is the tick that it is not cold calling (D-1379), with when, by whom and
+  -- in which version of the words. The other five are the answers given before the tick: they
+  -- still stand, except `purchased_list`, which is held until somebody ticks. NULL says nobody
+  -- has confirmed it and is BLOCKED at launch (`consent_provenance_missing`), never defaulted.
+  -- Written by `POST /v1/campaigns/{id}/not-cold-calling`, before or after the start.
   -- launch is BLOCKED (`launch_blockers`) by named rules: the agent, the account (KYC, the
-  -- no-cold-calls pledge, agreements, money; D-692), consent provenance, the number's
+  -- no-cold-calls pledge, agreements, money; D-692), the tick above, the number's
   -- binding and carrier, the national DND scrub for promotional, and an empty or all-DNC list.
   -- dnc_scrubbed_at (migration a1c8e40f27b9): WHEN the tenant-list scrub ran, stamped by
   -- `launch_campaign` in the SAME statement as the transition to `running` — a second

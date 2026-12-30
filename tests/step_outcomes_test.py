@@ -16,7 +16,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from apps.api.campaigns import service as campaigns
 from apps.api.campaigns import step_outcomes as outcomes_api
 from apps.api.campaigns import workspace
 from apps.api.core.errors import ProblemError
@@ -31,6 +30,7 @@ from apps.workers.extraction import (
 )
 from apps.workers.script_assist import UnusableAnswerError
 from sqlalchemy import text
+from tests.conftest import create_campaign_as_recorded
 from tests.dispatch_budget_test import _dlt_rows, _tenant
 from whyb_shared.call_script import (
     SCRIPT_SCHEMA_VERSION,
@@ -162,7 +162,7 @@ def pip_on(monkeypatch: pytest.MonkeyPatch) -> None:
 async def _campaign(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> uuid.UUID:
     number_id, template_id = await _dlt_rows(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
-        return await campaigns.create_campaign(
+        return await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

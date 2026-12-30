@@ -1015,8 +1015,8 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("GET", "/v1/campaigns/{campaign_id}", {}, {}),
     (
         "POST",
-        "/v1/campaigns/{campaign_id}/consent-provenance",
-        {"source": "existing_customer", "collected_at": "2026-01-01T00:00:00+00:00"},
+        "/v1/campaigns/{campaign_id}/not-cold-calling",
+        {"confirmed": True, "statement_version": 1},
         {},
     ),
     ("POST", "/v1/campaigns/{campaign_id}/launch", {}, {}),

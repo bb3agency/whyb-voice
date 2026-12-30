@@ -28,11 +28,11 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 import httpx
+from apps.api.campaigns.not_cold_calling import STATEMENT_VERSION
 from sqlalchemy import text
 
 from scripts.seed_dev import OWNER_EMAIL, TENANT_SLUG, _refuse_unless_local
@@ -40,17 +40,14 @@ from scripts.seed_dev import OWNER_EMAIL, TENANT_SLUG, _refuse_unless_local
 #: The demo contact range. `+9199` followed by `00000` is not an allocated mobile series.
 DEMO_RANGE = "+91990000"
 
-#: (name, classification, consent source or None, contact count, calling hours or None)
-#: Three drafts covering the three launch-check stories: one answered and waiting only on
-#: the account's own setup, one with the list's origin unanswered, and one recorded as a
-#: bought list, which the gate refuses by name. Named for the seeded business, a property
-#: office (`seed_dev.DEMO_PROMPT`), so the demo never shows another trade's campaigns.
-#: All three are "service": creating a promotional campaign is refused outright
+#: (name, classification, confirmed as no cold calling, contact count, calling hours or None)
+#: Named for the seeded business, a property office (`seed_dev.DEMO_PROMPT`), so the demo never
+#: shows another trade's campaigns. All are "service": creating a promotional campaign is refused outright
 #: (`compliance/registration.PROMOTIONAL_UNAVAILABLE_RULE`), which ended the seed here.
-DEMO_CAMPAIGNS: tuple[tuple[str, str, str | None, int, dict[str, str] | None], ...] = (
-    ("Site-visit reminders for past enquiries", "service", "existing_customer", 24, None),
-    ("Gachibowli 2BHK enquiry follow-up", "service", None, 9, {"start": "10:00", "end": "18:00"}),
-    ("Diwali offer — purchased list", "service", "purchased_list", 12, None),
+DEMO_CAMPAIGNS: tuple[tuple[str, str, bool, int, dict[str, str] | None], ...] = (
+    ("Site-visit reminders for past enquiries", "service", True, 24, None),
+    ("Gachibowli 2BHK enquiry follow-up", "service", False, 9, {"start": "10:00", "end": "18:00"}),
+    ("Possession-day updates for buyers", "service", False, 12, None),
 )
 
 #: (kind, mapping, extra body). Meta brings the client's own App Secret; nothing is minted.
@@ -113,9 +110,8 @@ async def _seed_campaigns(http: httpx.AsyncClient, headers: dict[str, str]) -> l
     existing = {
         row["name"]: row for row in _ok(await http.get("/v1/campaigns", headers=headers), "listing")
     }
-    consent_day = (datetime.now(UTC) - timedelta(days=30)).replace(microsecond=0).isoformat()
     lines: list[str] = []
-    for index, (name, kind, source, count, hours) in enumerate(DEMO_CAMPAIGNS):
+    for index, (name, kind, confirmed, count, hours) in enumerate(DEMO_CAMPAIGNS):
         if name in existing:
             campaign_id = existing[name]["id"]
             lines.append(f"campaign   {name!r} already there ({existing[name]['status']})")
@@ -126,9 +122,6 @@ async def _seed_campaigns(http: httpx.AsyncClient, headers: dict[str, str]) -> l
                 "classification": kind,
                 "concurrency": 3,
                 "calling_hours": hours,
-                "consent_provenance": (
-                    {"source": source, "collected_at": consent_day} if source else None
-                ),
             }
             created = _ok(await http.post("/v1/campaigns", json=body, headers=headers), name)
             campaign_id = created["id"]
@@ -140,6 +133,15 @@ async def _seed_campaigns(http: httpx.AsyncClient, headers: dict[str, str]) -> l
                 ),
                 f"contacts for {name}",
             )
+            if confirmed:
+                _ok(
+                    await http.post(
+                        f"/v1/campaigns/{campaign_id}/not-cold-calling",
+                        json={"confirmed": True, "statement_version": STATEMENT_VERSION},
+                        headers=headers,
+                    ),
+                    f"confirming {name}",
+                )
             lines.append(f"campaign   {name!r} created, {added['added']} contacts")
         check = _ok(
             await http.get(f"/v1/campaigns/{campaign_id}/launch-check", headers=headers),

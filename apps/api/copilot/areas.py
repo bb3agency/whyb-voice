@@ -297,7 +297,7 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry(
         "calls_place_bulk",
         "calls",
-        "an agent calls many leads as a campaign, by `lens` or lead_ids; ask consent_source; "
+        "an agent calls many leads as a campaign, by `lens` or lead_ids; "
         "retry unanswered: lens last_outcome missed; one lead now: call_place",
     ),
     # D-893 lanes L4-L8: reads.

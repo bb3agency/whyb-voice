@@ -20,6 +20,7 @@ from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from uuid import UUID
 
 import pytest
 from apps.api.compliance.caller_memory import CALLER_MEMORY_ATTESTATION_VERSION
@@ -28,6 +29,7 @@ from apps.api.db.session import untenanted_session
 from apps.workers import storage
 from botocore.exceptions import ClientError
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def create_org_with_receptionist(*, language: str = "te-IN", **kwargs: Any) -> dict[str, Any]:
@@ -1477,3 +1479,29 @@ def tick_alone(monkeypatch: pytest.MonkeyPatch) -> None:
         return False
 
     monkeypatch.setattr("apps.api.agents.phone_proof.codes_can_go", cannot_go)
+
+
+async def create_campaign_as_recorded(
+    session: AsyncSession,
+    *,
+    consent_source: str | None = "existing_customer",
+    consent_collected_at: datetime | None = None,
+    **made: Any,
+) -> UUID:
+    """A draft whose list has an answer on file from before the tick (D-1379), as campaigns made
+    earlier have; None for one nobody has confirmed."""
+    from apps.api.campaigns.service import create_campaign
+
+    campaign_id = await create_campaign(session, **made)
+    if consent_source is not None:
+        await session.execute(
+            text(
+                "UPDATE campaigns SET consent_source = :s, consent_collected_at = :at WHERE id = :c"
+            ),
+            {
+                "s": consent_source,
+                "at": consent_collected_at or datetime.now(UTC) - timedelta(days=7),
+                "c": campaign_id,
+            },
+        )
+    return campaign_id

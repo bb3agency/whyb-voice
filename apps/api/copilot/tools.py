@@ -943,10 +943,8 @@ async def _campaigns_list(
 ) -> str:
     """`campaigns/service.list_campaigns`, rendered — including the blocker.
 
-    `consent_provenance_blocker` IS THE FIELD WORTH THE TOKENS. It is the launch gate's own
-    rule name (that function's docstring argues why it is named rather than boolean), so a
-    copilot asked "why can't I launch this?" can answer with the same vocabulary the
-    `/launch-check` screen uses instead of inventing a third one.
+    `unconfirmed` is worth its tokens: it is what a draft with a full list still waits for, so
+    "why can't I launch this?" is answered from the list.
     """
     # Tenancy is the RLS session this was handed, not an argument — see `_Executor`.
     del context
@@ -986,8 +984,8 @@ async def _campaigns_list(
                 # FINISHED": a completed campaign and a draft both sit at zero connected,
                 # and only one of them is a campaign that never went out.
                 "never launched" if row["launched_at"] is None else None,
-                f"blocked: {row['consent_provenance_blocker']}"
-                if row["consent_provenance_blocker"]
+                "not confirmed as no cold calling yet (`campaign_consent_set`)"
+                if row["unconfirmed"]
                 else None,
                 # The id every campaign action takes; without it a campaign the person
                 # names from the dashboard has nothing to act on.

@@ -257,8 +257,8 @@ export const TERMS_OF_SERVICE: LegalDocument = {
           kind: "list",
           items: [
             "Complying with the Acceptable Use Policy in full, including the calling " +
-              "hours, the outbound pledge, the suppression checks and the consent " +
-              "provenance rules.",
+              "hours, the outbound pledge, the suppression checks and the confirmation " +
+              "that a campaign's list was not bought.",
             "Making sure every telephone number your agents use is held in your " +
               "business's name. You warrant it for every number, and you tell us at once " +
               "if it stops being true — a call placed on a number held by somebody else " +

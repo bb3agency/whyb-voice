@@ -31,12 +31,12 @@ const ME: Me = {
 
 const LAUNCHED = { status: "running" as const, launched_at: "2026-10-14T04:30:00Z", total: 2, contacts: { pending: 2 } };
 
-/** Two checks the owner answers (where the list came from counts as one) and one we chase. */
+/** One check the owner answers; the tick is the start window's and people are the People tab's. */
 const BLOCKED = {
   ready: false,
   blockers: [
     { rule: "outbound_pledge_missing", reason: "Accept the promise." },
-    { rule: "consent_provenance_missing", reason: "Say where the list came from." },
+    { rule: "consent_provenance_missing", reason: "Confirm that this is not cold calling." },
     { rule: "no_contacts", reason: "Add people." },
   ],
 };
@@ -110,11 +110,11 @@ describe("checks left, said once", () => {
       campaignPage(),
       routes(progressFixture(), { [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: BLOCKED }),
     );
-    const tab = await screen.findByRole("tab", { name: "Checks 2" });
-    expect(screen.getByText("2 to answer")).toBeTruthy();
+    const tab = await screen.findByRole("tab", { name: "Checks 1" });
+    expect(screen.getByText("1 to answer")).toBeTruthy();
     expect(tab.getAttribute("aria-selected")).toBe("false");
     fireEvent.click(tab);
-    await waitFor(() => expect(selected()).toBe("Checks 2"));
+    await waitFor(() => expect(selected()).toBe("Checks 1"));
   });
 });
 
@@ -132,10 +132,10 @@ describe("going to a section on another tab", () => {
       campaignPage(),
       routes(progressFixture({ total: 2 }), { [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: BLOCKED }),
     );
-    await screen.findByRole("tab", { name: "Checks 2" });
+    await screen.findByRole("tab", { name: "Checks 1" });
     fireEvent.click(screen.getAllByRole("button", { name: "Start campaign" })[0]!);
     await screen.findByRole("dialog");
-    await waitFor(() => expect(selected()).toBe("Checks 2"));
+    await waitFor(() => expect(selected()).toBe("Checks 1"));
   });
 });
 

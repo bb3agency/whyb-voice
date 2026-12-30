@@ -59,7 +59,7 @@ function launchButtonDisabled(): boolean {
  *    bulleted and badged beside "upload your contacts". `PLATFORM_BLOCKER` is pulled
  *    out BEFORE render precisely so that cannot happen, and that is a structural claim
  *    a test can hold.
- * 4. The enum name leaks into the DOM. `consent_source_refused` is the gate's
+ * 4. The enum name leaks into the DOM. `outbound_pledge_missing` is the gate's
  *    vocabulary, not a sentence anyone can act on.
  *
  * Everything is asserted through the rendered panel rather than against the derivation,
@@ -347,19 +347,10 @@ describe("the launch panel with blockers outstanding", () => {
 
   it("keeps the enum names out of the DOM for the rules it does know", async () => {
     const { container } = await openLaunchPanel(
-      check({
-        rule: "consent_source_refused",
-        reason: "The list is recorded as purchased.",
-      }),
+      check({ rule: "outbound_pledge_missing", reason: "Accept the promise." }),
     );
-
-    expect(container.textContent).toContain(
-      "We don't call bought or rented lists.",
-    );
-    expect(container.textContent).not.toContain("consent_source_refused");
-    // This one the client CAN act on: the question is asked right there, marked mandatory.
-    expect(container.textContent).toContain("Where did this list come from?");
-    expect(container.textContent).toContain("Mandatory under TRAI's TCCCPR 2018 and the DPDP Act 2023");
+    expect(container.textContent).toContain("Accept the no-cold-calls promise.");
+    expect(container.textContent).not.toContain("outbound_pledge_missing");
   });
 });
 
@@ -684,7 +675,6 @@ describe("launching", () => {
       [`/v1/campaigns/${CAMPAIGN_ID}`]: {
         ...READY_PROGRESS,
         classification: "service",
-        consent_source: "web_form_optin",
       },
       [`/v1/compliance/call-purpose/campaigns/${CAMPAIGN_ID}`]: {
         campaign_id: CAMPAIGN_ID,

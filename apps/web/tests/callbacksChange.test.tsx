@@ -224,7 +224,7 @@ function Again({ dialers }: { dialers: Dialer[] | undefined }) {
 }
 
 describe("calling the unanswered again", () => {
-  it("asks how they agreed, then shows the plan; nobody is called before Approve", async () => {
+  it("shows the plan, whose approval confirms that it is not cold calling; nobody is called before Approve", async () => {
     const { calls } = await renderClientPage(<Again dialers={[DIALER]} />, {
       "/v1/me": OWNER,
       ...dltRegistrationRoute(),
@@ -235,13 +235,6 @@ describe("calling the unanswered again", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Call again" }));
     const dialog = await screen.findByRole("dialog", { name: "Call again" });
     await expectNoA11yViolations(dialog, "Call again");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Show me the plan" }));
-    expect(await within(dialog).findByText("Choose how they agreed to be called.")).toBeTruthy();
-    expect(calls.some((c) => c.method === "POST")).toBe(false);
-
-    fireEvent.change(within(dialog).getByLabelText(/How did these people agree/), {
-      target: { value: "inbound_enquiry" },
-    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Show me the plan" }));
 
     expect(await screen.findByRole("region", { name: /Plan:/ })).toBeTruthy();
@@ -258,7 +251,6 @@ describe("calling the unanswered again", () => {
         lead_ids: null,
         agent_id: DIALER.id,
         classification: "service",
-        consent_source: "inbound_enquiry",
       },
     });
     expect(calls.some((c) => c.path.endsWith("/approve"))).toBe(false);

@@ -42,6 +42,7 @@ from sqlalchemy import text
 from tests.conftest import (
     accept_agreements,
     bind_number_for_tests,
+    create_campaign_as_recorded,
     create_org_with_receptionist,
     fund_wallet,
     verify_kyc_and_pledge_for_tests,
@@ -147,17 +148,10 @@ async def _tenant() -> tuple[uuid.UUID, uuid.UUID]:
 
 
 async def _create_campaign(session: Any, **kwargs: Any) -> uuid.UUID:
-    """`create_campaign` with the consent provenance the launch gate now requires.
-
-    A default here rather than at eight call sites, and a default in the TEST rather
-    than in the service: the gate refusing a campaign that cannot say where its list
-    came from is the behaviour we want (SEC-COMP §3), so the fixtures supply an answer
-    instead of the requirement being softened to fit them. Any test that wants the
-    missing-provenance case passes `consent_source=None` explicitly.
-    """
+    """A campaign whose list is confirmed, which the launch gate requires; `consent_source=None`
+    is one nobody has confirmed."""
     kwargs.setdefault("consent_source", "existing_customer")
-    kwargs.setdefault("consent_collected_at", datetime.now(UTC) - timedelta(days=7))
-    return await service.create_campaign(session, **kwargs)
+    return await create_campaign_as_recorded(session, **kwargs)
 
 
 async def _number(
@@ -216,10 +210,6 @@ async def _ready_campaign(
             number_id=number_id,
             dlt_template_id=template_id,
             concurrency=concurrency,
-            # Where this list came from. The gate refuses a campaign that cannot say,
-            # and "existing_customer" is the honest answer for a fixture whose contacts
-            # are invented — not the most permissive value, but the one that matches
-            # what the test is pretending to be.
             consent_source="existing_customer",
             consent_collected_at=datetime.now(UTC) - timedelta(days=7),
         )

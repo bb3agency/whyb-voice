@@ -344,9 +344,9 @@ The rule names, from `launch_blockers` (`apps/api/campaigns/service.py`):
 | rule | What it means | Who clears it |
 |---|---|---|
 | `status` | Campaign is not `draft`/`scheduled` | n/a — it already launched |
-| `consent_provenance_missing` | Nobody has declared where this list came from | client: `POST /v1/campaigns/{id}/consent-provenance` (`leads:dispatch`, audited, **before the campaign starts**) |
-| `consent_source_refused` | The declared source is `purchased_list` — the only member of `REFUSED_CONSENT_SOURCES` | not clearable by re-declaring: the list itself is the problem |
-| `consent_too_old` | The consent on record is older than `campaign_consent_max_age_days` | client: asks the people again, then the same route with the new date, before or after the start (D-1219) |
+| `consent_provenance_missing` | Nobody has confirmed that this list is not cold calling, or an older answer calls it bought | client: the tick in the start window, or `POST /v1/campaigns/{id}/not-cold-calling` (`leads:dispatch`, audited; a person of the business, never an operator) |
+| `consent_people_added` | People were added since the tick. Asked at a start or resume by a person, never of one that fires by itself | client: the same tick |
+| `consent_too_old` | The tick is older than `campaign_consent_max_age_days` | client: the same tick, before or after the start |
 | `agent_not_live` / `agent_missing` / `agent_inbound_only` / `disclosure_missing` | The agent may not place calls | client publishes / fixes the agent |
 | `spend_cap` / `no_credits` / `kyc_…` / `outbound_pledge_…` / `agreements_not_accepted` / `payment_dispute` / `platform_fee_overdue` | The account's own: steps 2 to 4 | see above |
 | `script_needs_fix` | A line of its script would go wrong on every call | client, or us in view-as |

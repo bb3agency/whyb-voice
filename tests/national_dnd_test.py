@@ -62,6 +62,7 @@ from sqlalchemy.exc import DBAPIError
 from tests.conftest import (
     accept_agreements,
     bind_number_for_tests,
+    create_campaign_as_recorded,
     create_org_with_receptionist,
     fund_wallet,
 )
@@ -225,7 +226,7 @@ async def _campaign(
             ),
             {"id": uuid7(), "tid": tenant_id},
         )
-        campaign_id = await campaign_service.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

@@ -57,7 +57,10 @@ CONSENT_SOURCES = (
     "web_form_optin",  # explicit tick-box on the client's own web form
     "offline_form_optin",  # paper form, event registration, in-store signup
     "purchased_list",  # bought or rented from a broker — refused at the gate
+    "client_confirmed",  # the one tick that replaced the others (`campaigns/not_cold_calling`)
 )
+#: What every campaign records since D-1379; the rest are answers given before it.
+CLIENT_CONFIRMED = "client_confirmed"
 # Sources the launch gate refuses outright rather than merely recording.
 REFUSED_CONSENT_SOURCES = ("purchased_list",)
 CAMPAIGN_STATUSES = ("draft", "scheduled", "running", "paused", "completed", "cancelled")
@@ -118,6 +121,11 @@ class Campaign(PKMixin, TimestampMixin, Base):
         CheckConstraint(
             "(consent_source IS NULL) = (consent_collected_at IS NULL)",
             name="consent_provenance_complete",
+        ),
+        CheckConstraint(
+            "consent_source IS DISTINCT FROM 'client_confirmed' "
+            "OR consent_statement_version IS NOT NULL",
+            name="client_confirmed_says_which_words",
         ),
         CheckConstraint(
             f"auto_pause_reason IS NULL OR auto_pause_reason IN {AUTO_PAUSE_REASONS!r}",
@@ -375,6 +383,11 @@ class Campaign(PKMixin, TimestampMixin, Base):
     # gate has to ask before the first ring, about the list as a whole.
     consent_source: Mapped[str | None] = mapped_column(String)
     consent_collected_at: Mapped[datetime | None]
+    #: Who ticked that this is not cold calling, and which words they read (D-1379).
+    consent_confirmed_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    consent_statement_version: Mapped[int | None]
     #: When OUR OWN tenant-list DNC scrub last ran for this campaign — half of
     #: SEC-COMP §3's DNC bullet, and compliance EVIDENCE rather than a cache: it is what
     #: a client's `/campaigns/{id}` shows beside the national-DND run, and the pair is

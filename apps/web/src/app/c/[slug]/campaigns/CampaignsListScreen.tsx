@@ -598,8 +598,8 @@ function RowsSkeleton() {
 
 /**
  * The fix for a row that is stuck, as a button-styled link: the way out of an automatic
- * pause (add credit, raise the limit, review the opt-outs while the review is owed) or the
- * draft's missing consent answer, which is given on the campaign's own page.
+ * pause (add credit, raise the limit, review the opt-outs while the review is owed) or what
+ * the launch check names, on the campaign's own page.
  */
 function rowFix(
   campaign: CampaignSummary,
@@ -612,10 +612,6 @@ function rowFix(
     if (campaign.pause_reason === "spend_cap") return { href: at("/billing?tab=usage#spending-limit"), label: "Raise limit" };
     if (reviewOwed) return { href: detail, label: "Review" };
   }
-  // The row shows no question, so the button names what it asks for: "Answer" alone
-  // answered nothing the owner could see.
-  if (campaign.consent_provenance_blocker === "consent_provenance_missing") return { href: `${detail}&tab=checks`, label: "Add list source" };
-  if (campaign.consent_provenance_blocker === "consent_source_refused") return { href: `${detail}&tab=checks`, label: "Fix list source" };
   if ((campaign.launch_blockers ?? 0) > 0) return { href: `${detail}&tab=checks`, label: "See what to fix" };
   return null;
 }

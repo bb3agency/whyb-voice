@@ -1059,7 +1059,7 @@ const CAMPAIGN = {
   connected: 0,
   created_at: "2026-08-12T09:00:00Z",
   launched_at: null,
-  consent_provenance_blocker: null,
+  unconfirmed: false,
 };
 
 /**
@@ -6311,7 +6311,7 @@ const ADMIN_SCREENS: Screen[] = [
           status: "draft",
           contacts: 1200,
           connected: 0,
-          consent_provenance_blocker: null,
+          unconfirmed: false,
           created_at: "2026-09-18T05:00:00Z",
           launched_at: null,
         },

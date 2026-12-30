@@ -8630,12 +8630,7 @@ export interface paths {
         put?: never;
         /**
          * Create Campaign
-         * @description Create a draft, recording a consent declaration made with it.
-         *
-         *     The new-campaign flow asks where the list came from in the same step as the list, so
-         *     this is where most declarations now arrive. It writes the same audit row as
-         *     `declare_consent_provenance`, because the attributability that route argues for does
-         *     not depend on which request carried the answer.
+         * @description Create a draft.
          */
         post: operations["create_campaign_v1_campaigns_post"];
         delete?: never;
@@ -8851,26 +8846,6 @@ export interface paths {
          *     once: a second click is the same confirmation.
          */
         post: operations["complaint_review_v1_campaigns__campaign_id__complaint_review_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/campaigns/{campaign_id}/consent-provenance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Where this list's consent came from (SEC-COMP §3), or confirmed again once started
-         * @description Before the campaign starts: any source and date. Once it has started, the consent on record may be confirmed again with a newer date (`consent_not_newer` otherwise); a bought list is refused (`consent_source_refused`) and so is a first record (`campaign_not_draft`). `consent_step` on the campaign says which applies. A running campaign held only by old consent goes on by itself; a paused one waits for Resume.
-         */
-        post: operations["declare_consent_provenance_v1_campaigns__campaign_id__consent_provenance_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9554,6 +9529,26 @@ export interface paths {
          * @description A WAV file: one channel, 16 bits, 8,000, 16,000 or 24,000 samples a second. The website turns any recording a browser can read into one before it sends it.
          */
         post: operations["upload_message_v1_campaigns__campaign_id__message_recording_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaign_id}/not-cold-calling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm that calling this list is not cold calling, before it starts
+         * @description One tick, asked for before the first start, and again when people were added since or the last one is too old: `not_cold_calling.needed` on the campaign says when. Send the `statement_version` that was on the screen. A start or resume without it is refused.
+         */
+        post: operations["confirm_not_cold_calling_v1_campaigns__campaign_id__not_cold_calling_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -26510,17 +26505,8 @@ export interface components {
          * CampaignSummaryOut
          * @description One row of the campaign list.
          *
-         *     `consent_provenance_blocker` is the only DERIVED field here, and it is derived on
-         *     purpose (see `service.list_campaigns` for the full argument): it answers "what does
-         *     this row need" rather than "what did they answer", so the list cannot mistake a
-         *     purchased list — recorded, refused, unfixable — for an answered one. It is a named
-         *     rule rather than a boolean because the two values have different remedies: the
-         *     client can clear `consent_provenance_missing` in the provenance form, and nobody can
-         *     clear `consent_source_refused`. The names are the launch gate's own, so the list and
-         *     `/launch-check` explain the same fact with the same words.
-         *
-         *     NULL means "nothing to do here", which covers both an answered draft and every
-         *     campaign past the point where provenance can still be recorded.
+         *     `unconfirmed`: nobody has said yet that this list is no cold calling, which is ticked in the
+         *     start window. False once the campaign has started.
          */
         CampaignSummaryOut: {
             /** Archived At */
@@ -26529,8 +26515,6 @@ export interface components {
             classification: string;
             /** Connected */
             connected: number;
-            /** Consent Provenance Blocker */
-            consent_provenance_blocker?: ("consent_provenance_missing" | "consent_source_refused") | null;
             /** Contacts */
             contacts: number;
             /**
@@ -26555,6 +26539,11 @@ export interface components {
             scheduled_start_at?: string | null;
             /** Status */
             status: string;
+            /**
+             * Unconfirmed
+             * @default false
+             */
+            unconfirmed: boolean;
         };
         /** CampaignTestCallIn */
         CampaignTestCallIn: {
@@ -28634,27 +28623,6 @@ export interface components {
             status: string;
         };
         /**
-         * ConsentProvenanceIn
-         * @description Where this list's consent came from, and when (SEC-COMP §3).
-         *
-         *     `source` is a Literal, not a string: the wire type IS the enum, so the generated
-         *     TypeScript client offers a client the five real answers instead of a free-text box
-         *     somebody types "yes" into. `purchased_list` is offered because the gate has to be
-         *     able to refuse it by name — see campaigns/models.py.
-         */
-        ConsentProvenanceIn: {
-            /**
-             * Collected At
-             * Format: date-time
-             */
-            collected_at: string;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "existing_customer" | "inbound_enquiry" | "web_form_optin" | "offline_form_optin" | "purchased_list";
-        };
-        /**
          * ConsentWordsOut
          * @description One record the owner may share: what we are sent, what stays, and the sentence agreed.
          */
@@ -30118,7 +30086,6 @@ export interface components {
             classification: "promotional" | "service";
             /** Concurrency */
             concurrency?: number | null;
-            consent_provenance?: components["schemas"]["ConsentProvenanceIn"] | null;
             /** Dlt Template Id */
             dlt_template_id?: string | null;
             /** Goal */
@@ -39600,6 +39567,46 @@ export interface components {
              */
             starts_at: string;
         };
+        /**
+         * NotColdCallingIn
+         * @description The tick, and the version of the words that were on the screen.
+         */
+        NotColdCallingIn: {
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+            /** Statement Version */
+            statement_version: number;
+        };
+        /**
+         * NotColdCallingOut
+         * @description What the start window asks (D-1379), in the words that are recorded with the answer.
+         */
+        NotColdCallingOut: {
+            /** Confirmed At */
+            confirmed_at?: string | null;
+            /** Confirmed By */
+            confirmed_by?: string | null;
+            /**
+             * Detail
+             * @default Everyone on this list is our customer, contacted us, or agreed to be called. It is not a bought list.
+             */
+            detail: string;
+            /**
+             * Label
+             * @default This is not cold calling
+             */
+            label: string;
+            /** Needed */
+            needed: boolean;
+            /**
+             * Statement Version
+             * @default 1
+             */
+            statement_version: number;
+        };
         /** NoteOut */
         NoteOut: {
             /**
@@ -42442,12 +42449,6 @@ export interface components {
             complaint_reviewed_at: string | null;
             /** Concurrency */
             concurrency: number;
-            /** Consent Collected At */
-            consent_collected_at: string | null;
-            /** Consent Source */
-            consent_source: string | null;
-            /** Consent Step */
-            consent_step?: ("record" | "confirm_again") | null;
             /** Contacts */
             contacts: {
                 [key: string]: number;
@@ -42492,6 +42493,7 @@ export interface components {
             next_retry_at?: string | null;
             /** Not Calling */
             not_calling: components["schemas"]["BlockerOut"][];
+            not_cold_calling: components["schemas"]["NotColdCallingOut"];
             /** Number E164 */
             number_e164?: string | null;
             /** Number Id */
@@ -70666,39 +70668,6 @@ export interface operations {
             };
         };
     };
-    declare_consent_provenance_v1_campaigns__campaign_id__consent_provenance_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                campaign_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConsentProvenanceIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     contact_results_v1_campaigns__campaign_id__contacts_get: {
         parameters: {
             query?: {
@@ -72128,6 +72097,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CampaignPlaysOut"];
                 };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    confirm_not_cold_calling_v1_campaigns__campaign_id__not_cold_calling_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotColdCallingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {

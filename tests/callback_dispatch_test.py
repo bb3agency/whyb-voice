@@ -45,6 +45,7 @@ from tests.conftest import (
     _owner_of,
     accept_agreements,
     arm_agent_for_outbound,
+    create_campaign_as_recorded,
     create_org_with_receptionist,
     fund_wallet,
 )
@@ -564,7 +565,7 @@ async def test_a_call_back_from_a_campaign_call_keeps_the_person_and_counts_for_
 
     tenant_id, agent_id = await _dialable_tenant()
     async with tenant_session(tenant_id) as session:
-        campaign_id = await campaigns.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

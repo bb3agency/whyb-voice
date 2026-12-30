@@ -31,6 +31,7 @@ from tests.campaign_dispatch_audit_test import (
     _roomy_platform_pool,
     _tick_one_campaign,
 )
+from tests.conftest import create_campaign_as_recorded
 from tests.follow_ups_support import publish
 from tests.members_test import _colleague
 from tests.tenant_closure_test import _admin, _audit_actions, _client
@@ -58,7 +59,7 @@ async def _campaign_state(tenant_id: UUID, campaign_id: UUID) -> tuple[Any, ...]
 
 async def _another_campaign(tenant_id: UUID, agent_id: UUID, name: str) -> UUID:
     async with tenant_session(tenant_id) as session:
-        return await campaigns.create_campaign(
+        return await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

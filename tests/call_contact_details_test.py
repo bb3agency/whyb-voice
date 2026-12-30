@@ -15,7 +15,7 @@ from apps.api.crm.schemas import LeadLensIn
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
+from tests.conftest import create_campaign_as_recorded, create_org_with_receptionist
 from whyb_shared.engine import (
     CALL_REASON_MAX,
     CALL_VARIABLE_VALUE_MAX,
@@ -143,7 +143,7 @@ async def _tenant() -> tuple[uuid.UUID, uuid.UUID]:
 
 async def _campaign_with(tenant_id: uuid.UUID, agent_id: uuid.UUID, rows: list[dict]) -> uuid.UUID:  # type: ignore[type-arg]
     async with tenant_session(tenant_id) as session:
-        campaign_id = await campaigns.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
