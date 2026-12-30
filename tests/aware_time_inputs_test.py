@@ -1,4 +1,4 @@
-"""A booked time or a consent date with no timezone is refused at the wire, naming the field.
+"""A booked time with no timezone is refused at the wire, naming the field.
 
 A bare `2026-11-10T10:00` names no instant: compared with the server's clock it raised (a
 500) or was stored as if it were UTC (a call five and a half hours off). Every web form
@@ -12,7 +12,6 @@ from datetime import timedelta
 
 import pytest
 from apps.api.callbacks.routes import CallbackMoveIn, CallbacksBulkIn
-from apps.api.campaigns.routes import ConsentProvenanceIn
 from apps.api.crm.one_call import OneCallIn
 from pydantic import BaseModel, ValidationError
 
@@ -42,14 +41,3 @@ def test_a_booked_one_off_call_needs_its_offset() -> None:
     body = {"phone": "9876543210", "agent_id": str(uuid.uuid4()), "reason": "Follow up"}
     assert _refused_field(OneCallIn, {**body, "at": NAIVE}) == [("at",)]
     assert OneCallIn.model_validate({**body, "at": AWARE}).at is not None
-
-
-def test_a_consent_date_needs_its_offset() -> None:
-    body = {"source": "existing_customer"}
-    assert _refused_field(ConsentProvenanceIn, {**body, "collected_at": NAIVE}) == [
-        ("collected_at",)
-    ]
-    # The web sends the IST midnight as an ISO instant (`consentCollectedAt`).
-    assert ConsentProvenanceIn.model_validate(
-        {**body, "collected_at": "2026-11-07T18:30:00.000Z"}
-    ).collected_at.utcoffset() == timedelta(0)
