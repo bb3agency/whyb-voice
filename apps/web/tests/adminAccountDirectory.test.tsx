@@ -411,6 +411,8 @@ describe("the activity log", () => {
     ["admin.plan_tier_changed", "Plan tier changed"],
     ["billing.low_balance_alert.set", "Billing low balance alert set"],
     ["admin.tenant_read", "Looked at this client"],
+    ["admin.invitation_revoked:staff", "Invitation revoked: staff"],
+    ["admin.member_role_changed:staff->owner", "Member role changed: staff to owner"],
   ])("says %s in words", (action, words) => {
     expect(actionWords(action)).toBe(words);
   });
