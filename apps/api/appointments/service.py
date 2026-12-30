@@ -609,7 +609,7 @@ async def create(
     await replan(session, row, settings, now=moment)
     if not in_step:
         await tell_calendar(session, row, tenant_id=tenant_id)
-    await _move_lead(session, lead_id, "booked", tenant_id=tenant_id)
+    await _move_lead(session, lead_id, "booked", tenant_id=tenant_id, by=by)
     return await get(session, appointment_id), True
 
 
@@ -686,7 +686,7 @@ async def tell_calendar(session: AsyncSession, row: Row, *, tenant_id: UUID) -> 
 
 
 async def _move_lead(
-    session: AsyncSession, lead_id: UUID | None, what: str, *, tenant_id: UUID
+    session: AsyncSession, lead_id: UUID | None, what: str, *, tenant_id: UUID, by: Actor
 ) -> None:
     """Keep the person's stage with their booking, so nobody marks two places.
 
@@ -709,7 +709,11 @@ async def _move_lead(
     else:
         return
     if current != target and await set_lead_status(
-        session, lead_id, status=target, actor="appointments"
+        session,
+        lead_id,
+        status=target,
+        actor="appointments",
+        on_call=by.call_id if by.kind in ("agent", "caller") else None,
     ):
         # Left to its callers by `set_lead_status`: the client's CRM hears the move.
         await emit_lead_updated(session, [lead_id])
@@ -818,7 +822,7 @@ async def _changed(
     if resolved is not None:
         await replan(session, fresh, resolved, now=now)
     if renumbered and fresh.state not in rules.OVER:
-        await _move_lead(session, fresh.lead_id, "booked", tenant_id=tenant_id)
+        await _move_lead(session, fresh.lead_id, "booked", tenant_id=tenant_id, by=by)
     if row.lead_id != fresh.lead_id and not await _has_a_booking(session, row.lead_id):
         await _take_stage_back(session, row.lead_id, "hot")
     if etag is None:
@@ -936,7 +940,7 @@ async def mark_arrived(
         },
     )
     if arrived:
-        await _move_lead(session, row.lead_id, "arrived", tenant_id=tenant_id)
+        await _move_lead(session, row.lead_id, "arrived", tenant_id=tenant_id, by=by)
     else:
         await _take_stage_back(session, row.lead_id, "won")
     return done
