@@ -6,7 +6,6 @@ the call: what cannot be kept is logged, and the calendar's own read brings it i
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -22,6 +21,7 @@ from apps.api.appointments.events import NAME_MAX
 from apps.api.appointments.settings import CalendarRef
 from apps.api.core.logging import get_logger
 from apps.api.ingest.service import normalize_phone
+from apps.api.retrieval.query_terms import words
 
 log = get_logger(__name__)
 
@@ -61,8 +61,8 @@ def _whose(held: str | None, title: str | None) -> str | None:
     wrote, unless that title names somebody else: a mother booking for each of her children."""
     if held is None or title is None:
         return held or title
-    words = re.findall(r"\w+", title.casefold())
-    return held if held.casefold().split()[0].strip(".,") in words else title
+    first = words(held)[:1]
+    return held if not first or first[0] in words(title) else title
 
 
 async def _keep(

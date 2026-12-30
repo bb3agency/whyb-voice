@@ -497,3 +497,19 @@ async def test_a_call_waiting_to_go_out_is_not_counted_as_made() -> None:
     assert (await dispatch_due_callbacks(tenant_id, slots=5))["dialled"] == 1
     await _ends(tenant_id, spoke=False)
     assert (await held(tenant_id, row.id)).calls_made == 1
+
+
+@pytest.mark.parametrize(
+    ("held", "title", "whose"),
+    [
+        ("Ravi Kumar", "ravi, root canal", "Ravi Kumar"),
+        ("రవి కుమార్", "రవి, root canal", "రవి కుమార్"),
+        ("रवि", "रवि, root canal", "रवि"),
+        ("రవి", "లక్ష్మి, root canal", "లక్ష్మి, root canal"),
+        ("-", "Ravi", "-"),
+    ],
+)
+def test_the_held_name_is_known_in_any_script(held: str, title: str, whose: str) -> None:
+    """FAILS IF: a name in Telugu or Hindi is cut at its vowel signs, and the person's own booking
+    is listed as "రవి, root canal" beside their record."""
+    assert from_call._whose(held, title) == whose
