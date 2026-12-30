@@ -1,59 +1,26 @@
 "use client";
 
 /**
- * WHO TAKES THE CALL WHEN A CALLER ASKS FOR A PERSON (D-533).
+ * WHO A CALLER IS PUT THROUGH TO (D-533, D-1380): urgent callers, to everybody chosen for them at
+ * once, and callers who ask for a person, to one after another.
  *
- * ## What this screen has to be honest about, before anything else
+ * **WHETHER A CALL CAN BE PUT THROUGH AT ALL IS THE ENGINE'S ANSWER, NOT THIS PANEL'S (D-592).**
+ * `GET …/handoff` returns it as `unavailable_reason` with its `remediation`. Render the server's
+ * sentence.
  *
- * The founder asked for four things: one ordered hunt list, a spoken briefing to the human
- * before the call is bridged, trying the next number and then a call-back, and never
- * transferring outside business hours. **Two of the four are not possible on the platform
- * this product runs on**, and a screen that implied otherwise would be the worst kind of
- * defect — the client would sell a promise to their own callers on our word:
+ * The people come from the business profile (D-695), where their names and mobiles are kept once for
+ * every agent. One person may be on either list or both, with one note and one "away".
  *
- * * **Nobody is briefed in their ear.** Playing a message to the person answering, while
- *   the caller hears ringing, is a telephony feature that needs control of the caller's
- *   line. Our voice platform places the transfer on its own carrier account. What happens
- *   instead is that the handover is recorded and shown here the moment the call ends —
- *   and `docs/evidence/handoff-warm-transfer.md` records what would change that.
- * * **The list is not tried in turn DURING a call.** The platform allows one handover per
- *   conversation, so the person who is rung is chosen BEFORE the call from the order below
- *   — position one unless they are off duty or switched off — and a handover nobody answers
- *   becomes a call-back rather than a second attempt.
- *
- * The copy on this panel says both, in the client's words, once.
- *
- * **WHETHER A HANDOVER CAN HAPPEN AT ALL IS THE ENGINE'S ANSWER, NOT THIS PANEL'S
- * (D-592).** `GET …/handoff` asks `transfer_blocked_reason(get_engine())` and returns it
- * as `unavailable_reason` with its `remediation`. Render the server's sentence.
- *
- * ## The people come from the business profile (D-695)
- *
- * Names and mobiles are kept once, on the business profile, for every agent; this list
- * picks who of them THIS agent may put a caller through to, and in what order. A renamed
- * contact is renamed everywhere, and an agent can hand over to a subset.
- *
- * ## Why the whole list saves at once
- *
- * The ORDER is the product, so "move Priya above Ravi and switch Ravi off while he is
- * away" is one intention. Four requests over rows can half-apply into two people at the
- * same position or a roster that is briefly empty. One PUT, one draft, one Save.
+ * Everything here saves at once: "move Priya above Ravi and switch Ravi off while he is away" is one
+ * intention, and four requests over rows can half-apply into two people at the same position.
  */
 
 import Link from "next/link";
-import { History, Plus, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ListOrdered, MessageCircle, Users } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
-import {
-  OpenUnder,
-  PickChip,
-  RowCards,
-  RowInfo,
-  SentenceCard,
-  SentenceRow,
-  ValueChip,
-} from "@/components/callSentence";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { OpenUnder, RowCards, RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
@@ -65,106 +32,88 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
   ToggleSwitch,
-  formatIST,
   NOTICE_BAR,
   NOTICE_BASE,
 } from "@/components/ui";
-import {
-  useHandoff,
-  useSetHandoff,
-  type Agent,
-  type HandoffIn,
-  type HandoffOut,
-} from "@/lib/api/agents";
-import { setupHref, useBusinessProfile, type BusinessContact } from "@/lib/api/businessProfile";
+import { useHandoff, useSetHandoff, type Agent, type HandoffOut } from "@/lib/api/agents";
+import { setupHref, useBusinessProfile } from "@/lib/api/businessProfile";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-import { move, ontoLatest, toDraft, type HandoverDraft } from "./handoverDraft";
-import { HandoverRow } from "./handoverRow";
+import { isChanged, ontoLatest, toEdit, toSave, type HandoverEdit } from "./handoverDraft";
+import { FLUSH, PeopleChips, PeopleNotes, type HandoverTools } from "./handoverPeople";
+import { RecentHandovers } from "./handoverRecent";
+import { UrgentCard } from "./handoverUrgent";
+
+const PEOPLE = new Intl.ListFormat("en-IN", { type: "conjunction" });
 
 export function Handover({ agent }: { agent: Agent }) {
   const { session, href: realmHref } = useClientRealm();
   const handoff = useHandoff(session, agent.id);
   const profile = useBusinessProfile(session);
   const save = useSetHandoff(session, agent.id);
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "List saved" });
+  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Changes saved" });
   // `PUT /v1/agents/{id}/handoff` is `org:manage`; staff read this panel on `agents:read`.
   const write = useWriteAccess(session, "org:manage", "change who calls are put through to");
 
-  const [enabled, setEnabled] = useState(false);
-  const [rows, setRows] = useState<HandoverDraft[]>([]);
-  const [dirty, setDirty] = useState(false);
-  // The list the rows were opened on. A save names its digest, so one changed elsewhere since is
-  // refused rather than written over.
-  const [base, setBase] = useState<HandoffOut | null>(null);
-  const [showRecent, setShowRecent] = useState(false);
+  // What is being changed, and the answer it was opened on: a save names that answer's digest, so a
+  // list changed elsewhere since is refused rather than written over. Null follows the server, whose
+  // answer is read again every time the page is come back to.
+  const [draft, setDraft] = useState<{ began: HandoffOut; edit: HandoverEdit } | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const why = useId();
 
-  /*
-   * THE SERVER'S ANSWER SEEDS THE DRAFT, and only while the draft is clean. A refetch
-   * lands every thirty seconds (the verdict is a function of the clock), and one that
-   * overwrote a half-made change would lose an edit the owner is in the middle of.
-   */
-  useEffect(() => {
-    if (!handoff.data || dirty) return;
-    setBase(handoff.data);
-    setEnabled(handoff.data.enabled);
-    setRows(toDraft(handoff.data.members));
-  }, [handoff.data, dirty]);
-
+  const saved = handoff.data;
+  const asSaved = useMemo(() => (saved ? toEdit(saved) : null), [saved]);
+  const dirty = draft !== null && isChanged(draft.edit, draft.began);
   useUnsavedGuard(dirty);
+
+  // The AI's list arrives while something else is being changed: it joins the change, or the save
+  // would be refused as somebody else's.
+  useEffect(() => {
+    if (!saved || !draft?.began.urgent.writing || saved.urgent.writing) return;
+    setDraft({ began: saved, edit: ontoLatest(toEdit(draft.began), draft.edit, toEdit(saved)) });
+  }, [saved, draft]);
 
   // Read again each time the page is come back to: one that fails then must not take the list, and what is being
   // changed in it, off the screen.
   const unread = !handoff.data && handoff.error ? handoff : !profile.data && profile.error ? profile : null;
   if (handoff.isLoading || profile.isLoading || unread) {
-    return (
-      <>
-        {unread ? (
-          <ProblemNotice what="Who takes its calls did not load." error={unread.error} onRetry={() => void unread.refetch()} />
-        ) : (
-          <Skeleton rows={4} />
-        )}
-      </>
+    return unread ? (
+      <ProblemNotice what="Who takes its calls did not load." error={unread.error} onRetry={() => void unread.refetch()} />
+    ) : (
+      <Skeleton rows={4} />
     );
   }
-  if (!handoff.data || !profile.data) return null;
+  if (!saved || !asSaved || !profile.data) return null;
 
-  const data = handoff.data;
-  const contacts = new Map<string, BusinessContact>(profile.data.contacts.map((c) => [c.id, c]));
-  const available = profile.data.contacts.filter(
-    (c) => !rows.some((row) => row.contact_id === c.id),
-  );
-  const contactsHref = setupHref(
-    (path) => realmHref(`/c/${session.orgSlug}${path}`),
-    "contacts",
-  );
-  const change = (next: HandoverDraft[]) => {
-    setDirty(true);
-    setRows(next);
+  const began = draft?.began ?? saved;
+  const edit = draft?.edit ?? asSaved;
+  const change = (next: Partial<HandoverEdit>) => setDraft({ began, edit: { ...edit, ...next } });
+  const contacts = profile.data.contacts;
+  const contactsHref = setupHref((path) => realmHref(`/c/${session.orgSlug}${path}`), "contacts");
+  const tools: HandoverTools = {
+    contacts,
+    rows: edit.rows,
+    setRows: (rows) => change({ rows }),
+    open,
+    setOpen,
+    canChange: write.allowed,
   };
-  const began = base ?? data;
-  const payload: HandoffIn = {
-    enabled,
-    // The trigger stays as the account has it: this panel does not edit it.
-    trigger: began.trigger,
-    expected_digest: began.digest,
-    members: rows.map((row) => ({
-      contact_id: row.contact_id,
-      active: row.active,
-      note: row.note.trim() || null,
-      hours: row.hours,
-    })),
-  };
+
+  const send = () =>
+    save.mutate(toSave(edit, began), {
+      onSuccess: () => {
+        setDraft(null);
+        setOpen(null);
+      },
+    });
 
   const loadLatest = async () => {
     const latest = (await handoff.refetch({ throwOnError: true })).data;
     if (!latest) return;
-    const next = ontoLatest(began, { enabled, rows }, latest);
-    setBase(latest);
-    setEnabled(next.enabled);
-    setRows(next.rows);
+    setDraft({ began: latest, edit: ontoLatest(toEdit(began), edit, toEdit(latest)) });
     save.reset();
   };
 
@@ -174,19 +123,26 @@ export function Handover({ agent }: { agent: Agent }) {
    * quiet line at most. The two that need action: on with nobody switched on (judged on
    * the DRAFT, so it clears the moment someone is added) and hours the server cannot read.
    */
-  const nobodyChosen = enabled && !rows.some((row) => row.active);
-  const needsHours = enabled && !nobodyChosen && data.unavailable_reason === "hours_unknown";
+  const tried = edit.rows.filter((row) => row.calls);
+  const nobodyChosen = edit.enabled && !tried.some((row) => row.active);
+  const needsHours = edit.enabled && !nobodyChosen && saved.unavailable_reason === "hours_unknown";
   const quietNote =
-    data.unavailable_reason === "platform_cannot_transfer" ||
-    (enabled && !nobodyChosen && data.unavailable_reason === "outside_hours")
-      ? data.remediation
+    saved.unavailable_reason === "platform_cannot_transfer" ||
+    (edit.enabled && !nobodyChosen && saved.unavailable_reason === "outside_hours")
+      ? saved.remediation
       : null;
-  const onDuty = data.members.find((member) => member.id === data.on_duty_member_id)?.label;
+  const onDuty = saved.members.find((member) => member.id === saved.on_duty_member_id)?.label;
+  const listed = edit.rows.filter((row) => row.calls || row.urgent);
+  const agreed = new Set(began.members.flatMap((member) => (member.whatsapp_agreed ? [member.contact_id] : [])));
+  const unsaid = listed
+    .filter((row) => !agreed.has(row.contact_id))
+    .map((row) => contacts.find((contact) => contact.id === row.contact_id)?.label ?? "someone since removed");
+  const suggested = saved.urgent.suggested && !edit.urgent.enabled && !edit.rows.some((row) => row.urgent);
 
   // No switch or list where no call can be put through: both would save and change nothing.
   // The list is kept, and is back with the first line that can.
-  if (data.unavailable_reason === "platform_cannot_transfer" && data.recent.length === 0) {
-    return <p className="text-body text-ink-muted">{data.remediation}</p>;
+  if (saved.unavailable_reason === "platform_cannot_transfer" && saved.recent.length === 0) {
+    return <p className="text-body text-ink-muted">{saved.remediation}</p>;
   }
 
   return (
@@ -197,33 +153,47 @@ export function Handover({ agent }: { agent: Agent }) {
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (dirty) save.mutate(payload, { onSuccess: () => setDirty(false) });
+          if (dirty) send();
         }}
       >
+        {suggested ? (
+          <Panel className="py-3!">
+            <p className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
+              <span className="font-semibold">Your callers may have emergencies.</span> Choose who we ring.
+            </p>
+          </Panel>
+        ) : null}
         {/* Held while it saves: a change made then would be read over by the saved list. */}
         <fieldset disabled={!write.allowed || save.isPending} className="min-w-0 space-y-3">
-          <SentenceCard title="Transfer to a person">
+          {saved.urgent.available ? (
+            <UrgentCard
+              saved={began.urgent}
+              urgent={edit.urgent}
+              onChange={(next) => change({ urgent: { ...edit.urgent, ...next } })}
+              knowsHours={profile.data.hours.length > 0}
+              tools={tools}
+            />
+          ) : null}
+          <SentenceCard title="Callers who ask for a person">
             <SentenceRow
               icon={Users}
-              place="sea"
+              place="green"
               plain
               end={
                 <ToggleSwitch
-                  checked={enabled}
-                  onChange={(next) => {
-                    setDirty(true);
-                    setEnabled(next);
-                  }}
+                  checked={edit.enabled}
+                  onChange={(enabled) => change({ enabled })}
+                  describedBy={nobodyChosen ? why : undefined}
                   label={<span className="sr-only">Let callers reach your team</span>}
                 />
               }
             >
-              Callers who ask for a person reach your team
+              Callers who ask for a person reach your team{" "}
+              <span>in opening hours</span>
               <RowInfo about="transfers">
                 <ul className="list-disc space-y-1 pl-5">
-                  <li>The first free person is rung. If they miss it, the agent books a call-back.</li>
-                  <li>Callers go straight through. Your team member is not briefed first.</li>
-                  <li>Away? Switch them off. They keep their place.</li>
+                  <li>We ring one person after another, in this order. Whoever picks up gets the caller at once.</li>
+                  <li>Away? Open their name and switch them off. They keep their place and their note.</li>
                   <li>To pass to another agent, add its number to your profile.</li>
                 </ul>
                 <p>
@@ -235,24 +205,82 @@ export function Handover({ agent }: { agent: Agent }) {
                 </p>
               </RowInfo>
               <span className="mt-0.5 block text-meta text-ink-muted">
-                {enabled && !dirty && onDuty ? <span>Right now they reach {onDuty}. </span> : null}
-                <span>When off, they get a call-back.</span>
+                {!edit.enabled ? (
+                  "Off: they are offered a call-back."
+                ) : !dirty && onDuty ? (
+                  <>Right now {onDuty} is tried first.</>
+                ) : null}
               </span>
               {quietNote ? <span className="block text-meta text-ink-muted">{quietNote}</span> : null}
               <OpenUnder open={nobodyChosen}>
-                <p role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
-                  Nobody is chosen to take calls. Callers get a call-back.
+                <p id={why} role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
+                  {tried.length === 0
+                    ? "Nobody is chosen to take calls. Callers get a call-back."
+                    : "Everyone chosen is away. Callers get a call-back."}
                 </p>
               </OpenUnder>
-              <OpenUnder open={needsHours && !!data.remediation}>
+              <OpenUnder open={needsHours && !!saved.remediation}>
                 <p role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
-                  {data.remediation}
+                  {saved.remediation}
                 </p>
+              </OpenUnder>
+            </SentenceRow>
+            {contacts.length > 0 ? (
+              <SentenceRow icon={ListOrdered} place="green">
+                <span className={FLUSH}>
+                  Tries{" "}
+                  {tried.length === 0 && !write.allowed ? (
+                    "nobody yet"
+                  ) : (
+                    <PeopleChips list="calls" between="then" about="for callers who ask" tools={tools} />
+                  )}
+                </span>
+                <PeopleNotes list="calls" tools={tools} />
+                <span className="block text-meta leading-normal text-ink-muted">Nobody free? The agent offers a call-back.</span>
+              </SentenceRow>
+            ) : null}
+            <SentenceRow
+              icon={MessageCircle}
+              place="green"
+              plain
+              end={
+                <ToggleSwitch
+                  checked={edit.whatsapp}
+                  onChange={(whatsapp) => change({ whatsapp })}
+                  label={<span className="sr-only">Send the caller&apos;s details on WhatsApp</span>}
+                />
+              }
+            >
+              Send them the caller&apos;s details on WhatsApp
+              <RowInfo about="the WhatsApp message">
+                <p>Sent while the phones ring, to the people being rung: who is calling, their number and why.</p>
+              </RowInfo>
+              {edit.whatsapp && listed.length > 0 && unsaid.length === 0 ? (
+                <span className="mt-0.5 block text-meta text-ink-muted">{saved.whatsapp_notice.text}</span>
+              ) : null}
+              {/* On from the start, but nobody is messaged before a save has said the business's sentence. */}
+              <OpenUnder open={edit.whatsapp && unsaid.length > 0}>
+                <div className="space-y-3 leading-normal">
+                  <p className="text-body text-ink">
+                    <span className="font-semibold">Not sent to {PEOPLE.format(unsaid)} yet.</span>
+                    {session.impersonateOrg ? null : (
+                      <>
+                        {" "}
+                        {dirty ? "Saving says this is true:" : "Is this true?"} {saved.whatsapp_notice.text}
+                      </>
+                    )}
+                  </p>
+                  {session.impersonateOrg || dirty ? null : (
+                    <ActionButton variant="secondary-sm" status={saveFeedback.status} disabled={!write.allowed} onClick={send}>
+                      Yes, they have agreed
+                    </ActionButton>
+                  )}
+                </div>
               </OpenUnder>
             </SentenceRow>
           </SentenceCard>
 
-          {profile.data.contacts.length === 0 ? (
+          {contacts.length === 0 ? (
             <Panel>
               <EmptyState
                 illustration={<EmptySketch kind="numbers" />}
@@ -265,92 +293,29 @@ export function Handover({ agent }: { agent: Agent }) {
                 }
               />
             </Panel>
-          ) : (
-            <SentenceCard title="Who takes the call, in order">
-              {rows.map((row, index) => (
-                <HandoverRow
-                  key={row.key}
-                  row={row}
-                  index={index}
-                  last={index === rows.length - 1}
-                  contact={contacts.get(row.contact_id)}
-                  onChange={(patch) => change(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)))}
-                  onMove={(to) => change(move(rows, index, to))}
-                  onRemove={() => change(rows.filter((_, i) => i !== index))}
-                />
-              ))}
-              {available.length > 0 ? (
-                <li className="flex items-center gap-3 py-3 leading-9 text-ink">
-                  <span aria-hidden className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-app text-ink-muted">
-                    <Plus className="size-3.5" />
-                  </span>
-                  <span className="min-w-0">
-                    Add{" "}
-                    <PickChip
-                      label="Add someone"
-                      value=""
-                      onChange={(id) =>
-                        id &&
-                        change([
-                          ...rows,
-                          { key: `new-${id}-${rows.length}`, contact_id: id, active: true, note: "", hours: null },
-                        ])
-                      }
-                      options={[
-                        { value: "", label: "someone from your team" },
-                        ...available.map((contact) => ({ value: contact.id, label: contact.label })),
-                      ]}
-                    />
-                  </span>
-                </li>
-              ) : null}
-            </SentenceCard>
-          )}
+          ) : null}
         </fieldset>
         {(dirty || save.isPending) && (
           <Panel className="space-y-3">
             {isChangedElsewhere(save.error) && <LoadTheLatest onLoad={loadLatest} />}
             <SaveBar
-              label="Save the list"
+              carded
+              label="Save changes"
               status={saveFeedback.status}
               disabled={!write.allowed}
               title={write.reason ?? undefined}
               error={save.error}
               onCancel={() => {
                 save.reset();
-                setDirty(false);
+                setDraft(null);
+                setOpen(null);
               }}
             />
           </Panel>
         )}
       </form>
 
-      {data.recent.length > 0 && (
-        <SentenceCard title="Recent handovers">
-          <SentenceRow icon={History} place="evening">
-            Handovers lately:{" "}
-            <ValueChip name="Recent handovers" verb="Open" open={showRecent} onPress={() => setShowRecent(!showRecent)}>
-              {data.recent.length === 1 ? "1 call" : `${data.recent.length} calls`}
-            </ValueChip>
-            <OpenUnder open={showRecent}>
-              <ul className="-my-2.5 divide-y divide-line text-body leading-normal">
-                {data.recent.map((attempt) => (
-                  <li key={attempt.id} className="py-2.5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="font-semibold">{attempt.member ?? "Someone since removed"}</span>
-                      <span className="text-meta text-ink-muted">{formatIST(attempt.started_at)}</span>
-                    </div>
-                    <p className="mt-1 text-ink-muted">{attempt.explanation}</p>
-                    {attempt.second_recording_at_platform && (
-                      <p className="mt-1 text-meta text-ink-faint">Recorded separately. Kept like the rest of the call.</p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </OpenUnder>
-          </SentenceRow>
-        </SentenceCard>
-      )}
+      {saved.recent.length > 0 && <RecentHandovers recent={saved.recent} />}
     </RowCards>
   );
 }

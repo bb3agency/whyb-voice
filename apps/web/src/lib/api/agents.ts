@@ -462,6 +462,8 @@ export function useHandoff(session: Session, agentId: string): UseQueryResult<Ha
     // "Is anybody on duty" is a function of the clock: a five-minute window would show a
     // shop owner "Ravi is taking calls" for five minutes after Ravi's hours ended.
     staleTime: 30_000,
+    // What is urgent is being written for the first time: a few seconds' work.
+    refetchInterval: (query) => (query.state.data?.urgent.writing ? 5_000 : false),
   });
 }
 

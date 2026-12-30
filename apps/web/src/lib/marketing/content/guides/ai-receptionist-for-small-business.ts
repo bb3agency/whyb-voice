@@ -70,7 +70,7 @@ export const page: ContentPageCopy = {
           items: [
             { title: "You choose who may be called", body: "Pick up to ten people from your business contacts and put them in order. Each can have their own hours." },
             { title: "The agent decides when", body: "It hands over when a caller asks for a person, is upset, or raises money, a complaint or safety that you gave it no answer for." },
-            { title: "It calls one phone", body: "The first person on the list who is switched on and within their hours. It does not try everyone in turn." },
+            { title: "It calls one phone after another", body: "In your order, everyone who is switched on and within their hours. Whoever picks up gets the caller." },
             { title: "If nobody answers, the caller comes back", body: "They return to the same agent on the same call." },
             { title: "If they hang up while it rings", body: "A call back is booked for them in calling hours, where their number is known, and it appears in your list." },
           ],
@@ -78,7 +78,7 @@ export const page: ContentPageCopy = {
         {
           kind: "note",
           title: "Before you switch it on",
-          text: "The person who picks up is normally not told first what the call is about, so begin with “how can I help?”. Use a second mobile for these calls. The phone that forwards to the agent cannot be the phone the agent calls.",
+          text: "Whoever picks up gets the caller at once, so begin with “how can I help?”. Use a second mobile for these calls. The phone that forwards to the agent cannot be the phone the agent calls.",
         },
         {
           kind: "p",

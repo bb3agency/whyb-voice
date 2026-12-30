@@ -427,6 +427,24 @@ export const LANES = {
   call_cap_max_s: 3600,
 } satisfies Lanes;
 
+/** What a save with the hand-over's WhatsApp switch on says (`compliance/hand_over_optin`). */
+export const WHATSAPP_NOTICE: HandoffOut["whatsapp_notice"] = {
+  version: "hand-over-whatsapp-v1",
+  text: "The people listed have agreed to get these messages from WHYB Voice.",
+};
+
+/** Urgent callers, not open to the account. */
+export const URGENT_CLOSED: HandoffOut["urgent"] = {
+  enabled: false,
+  hours: "always",
+  signs: [],
+  writing: false,
+  help_number: null,
+  default_help_number: "112",
+  available: false,
+  suggested: false,
+};
+
 /** Handing calls to a person, switched off — `GET /v1/agents/{id}/handoff`. */
 export function handoffOff(agentId: string): HandoffOut {
   return {
@@ -437,6 +455,9 @@ export function handoffOff(agentId: string): HandoffOut {
     digest: "h1",
     spoken_line: "Okay, I am putting you through to someone from our team now.",
     members: [],
+    urgent: URGENT_CLOSED,
+    whatsapp: true,
+    whatsapp_notice: WHATSAPP_NOTICE,
     recent: [],
     on_duty_member_id: null,
     unavailable_reason: "disabled",

@@ -44,6 +44,8 @@ import {
   prepaidWallet,
   spendThisMonth,
   noVoiceNotes,
+  URGENT_CLOSED,
+  WHATSAPP_NOTICE,
 } from "./fixtures/sharedReads";
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { noneReady } from "./fixtures/actions";
@@ -328,6 +330,8 @@ function routes(over: Record<string, unknown> = {}) {
       spoken_line:
         "Okay, I am putting you through to someone from our team now.",
       members: [],
+      urgent: URGENT_CLOSED,
+      whatsapp: true, whatsapp_notice: WHATSAPP_NOTICE,
       recent: [],
       on_duty_member_id: null,
       unavailable_reason: "disabled",
@@ -1236,7 +1240,7 @@ describe("the order of the page (founder, 26 Dec 2026)", () => {
         "/v1/teach/questions?agent_id=agent-1": { items: [], open_count: 3 },
         "/v1/agents/agent-1/handoff": {
           agent_id: "agent-1", digest: "d", enabled: true, trigger: null, effective_trigger: "", spoken_line: "",
-          members: [], recent: [], on_duty_member_id: null, unavailable_reason: null, remediation: null, published: true,
+          members: [], urgent: URGENT_CLOSED, whatsapp: true, whatsapp_notice: WHATSAPP_NOTICE, recent: [], on_duty_member_id: null, unavailable_reason: null, remediation: null, published: true,
         },
       }),
     );

@@ -32,6 +32,7 @@ export function SaveBar({
   title,
   waitingFor = null,
   error = null,
+  carded = false,
 }: {
   /** The consequence, as the button says it ("Use this voice", "Save model"). */
   label: string;
@@ -48,11 +49,13 @@ export function SaveBar({
   /** Why the last save was refused: said in the bar, beside the button that was pressed,
    *  not at the top of a form scrolled out of view. */
   error?: unknown;
+  /** In a card of its own, whose edge and padding are the bar's. */
+  carded?: boolean;
 }) {
   const shown: FeedbackStatus = status ?? (saving ? "pending" : "idle");
   const busy = shown === "pending";
   return (
-    <div className="settings-enter sticky -bottom-4 z-sticky flex flex-wrap items-center gap-3 border-t border-line bg-surface py-3 lg:-bottom-8">
+    <div className={`settings-enter flex flex-wrap items-center gap-3 ${carded ? "" : "sticky -bottom-4 z-sticky border-t border-line bg-surface py-3 lg:-bottom-8"}`}>
       <div className="flex w-full gap-2 sm:w-auto">
         <ActionButton
           type="submit"

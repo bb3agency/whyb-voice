@@ -2913,6 +2913,10 @@ const CLIENT_SCREENS: Screen[] = [
         members: [
           {
             id: "member-1",
+            contact_id: "contact-1",
+            takes_calls: true,
+            takes_urgent: true,
+            whatsapp_agreed: false,
             label: "Reception desk",
             // A destination is somebody's personal mobile (hard rule 6). This is the
             // documentation range reserved by TRAI for examples, so a fixture can never
@@ -2925,9 +2929,23 @@ const CLIENT_SCREENS: Screen[] = [
             note: null,
           },
         ],
+        urgent: {
+          enabled: true,
+          hours: "always",
+          signs: [{ text: "Somebody is hurt", by: "ai" }],
+          writing: false,
+          help_number: null,
+          default_help_number: "112",
+          available: true,
+          suggested: false,
+        },
+        whatsapp: true,
+        whatsapp_notice: { version: "v1", text: "The people listed have agreed to get these messages." },
         recent: [
           {
             id: "attempt-1",
+            urgent: true,
+            rang: ["Reception desk"],
             member: "Reception desk",
             outcome: "connected",
             explanation:

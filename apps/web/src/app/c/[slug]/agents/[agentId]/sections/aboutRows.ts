@@ -14,7 +14,7 @@ export const ROW_ABOUT: Readonly<Record<AgentRow, { title: string; holds: string
       "the questions this agent needs answered, the mistakes it made on real calls (which WHYB Voice fixes), Try it (a chat and a test call on just the business: the company training and knowledge with no script; or a link to the own test call of one of its Inbound lines or campaigns), what the agents know, with a link to teach them more, and Test your agent: one run of the questions callers asked, the owner's own tests and the rules every agent keeps",
   },
   actions: { title: "actions", holds: "the integrations it may use on calls" },
-  handover: { title: "hand over to", holds: "who takes the call when a caller asks for a person, and the latest handovers" },
+  handover: { title: "hand over to", holds: "who is rung for an urgent caller and what counts as urgent, who takes the call when a caller asks for a person, and the latest handovers" },
   settings: {
     title: "settings",
     holds:
