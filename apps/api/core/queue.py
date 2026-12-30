@@ -139,6 +139,8 @@ BULK_JOBS: Final[frozenset[str]] = frozenset(
         "read_kb_upload",
         # A client's website, page after page, a second apart.
         "read_kb_site",
+        # An old description read by a model, with nobody waiting for it.
+        "read_first_run_left",
         # A client's sources read by a model, up to eight files of four requests each.
         "write_kb_digests",
         # Simulated test conversations and the improvement pass: many model turns each.

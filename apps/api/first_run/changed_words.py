@@ -5,7 +5,9 @@ reads both once, when it is drafted (`work.start_work`), so a price added or put
 afterwards would be saved on the run and reach no call. Here the change is carried on with no
 AI call: the pinned facts every call reads, the work's main task, a campaign's calling hours
 and the ready-made script. A script Pip wrote is left as it is, since its calls read the
-pinned facts, and rewriting it on every change would spend the account's AI allowance.
+pinned facts, and rewriting it on every change would spend the account's AI allowance. It is
+written again once, while the work is a draft and the script still Pip's, when the description is
+read for the first time and turns out to ask for something else (D-1357).
 """
 
 from __future__ import annotations
@@ -89,6 +91,12 @@ async def carry(
         reading=row.reading,
         answers=row.answers if same_brief else before.answers,
     )
+    # Its words were read since, and nothing else about them changed: a script written from the
+    # raw description is written from what they ask for.
+    read_since = (
+        same_brief and not stored_reading(before.reading).said and stored_reading(row.reading).said
+    )
+    goal_moved = False
     old, new = owner_statements(before), owner_statements(now)
     await unpin_pairs(session, tenant_id=tenant_id, pairs=[p for p in old if p not in new])
     await pin_pairs(
@@ -103,11 +111,13 @@ async def carry(
         task = _task_now(held, before=before, now=now, job="answer_calls")
         if task is not None:
             await lines.update_line(session, line_id, main_task=task)
+            goal_moved = True
     if campaign_id is not None:
         held = (await workspace.read_workspace(session, campaign_id)).main_task
         task = _task_now(held, before=before, now=now, job="call_leads")
         if task is not None:
             await workspace.save_main_task(session, campaign_id, task)
+            goal_moved = True
         hours, hours_before = calling_hours_of(now), calling_hours_of(before)
         if hours is not None and hours != hours_before:
             # Only a window nobody has set on the campaign's own page since.
@@ -120,10 +130,11 @@ async def carry(
                 {"now": json.dumps(hours), "was": json.dumps(hours_before), "cid": campaign_id},
             )
     await resave_ready_made(session, tenant_id=tenant_id, line_id=line_id, campaign_id=campaign_id)
-    if stored_reading(before.reading).calls_the_public and await drop_the_publics_notes(
+    # Its notes were written for a caller this business does not ring, and so was its script.
+    dropped = stored_reading(before.reading).calls_the_public and await drop_the_publics_notes(
         session, tenant_id=tenant_id, line_id=line_id, campaign_id=campaign_id
-    ):
-        # Its script was written for a caller this business does not ring.
+    )
+    if dropped or (read_since and goal_moved):
         await rewrite_first_work(session, tenant_id=tenant_id)
 
 

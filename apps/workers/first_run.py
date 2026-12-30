@@ -546,25 +546,20 @@ def questions_request(
     )
 
 
-async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    """Write the follow-up questions for one brief and store them on the run."""
-    del ctx
-    tenant_id = UUID(str(payload["tenant_id"]))
-    run_id = UUID(str(payload["run_id"]))
-    digest = payload.get("brief_hash")
+@dataclass(frozen=True, slots=True)
+class _Read:
+    """One description as the model read it, with the questions it leaves open."""
+
+    questions: list[Question]
+    reading: Reading
+    disclosure: str | None
+    spent: JsonAnswer[Any] | ProblemError
+
+
+async def read_and_ask(tenant_id: UUID, run_id: UUID, row: Any) -> _Read:
+    """The one request both jobs make of `row` (the run beside its account's type and name): the
+    fixed questions and no reading when the model could not answer."""
     async with tenant_session(tenant_id) as session:
-        row = (
-            await session.execute(
-                text(
-                    "SELECT r.brief, r.jobs, r.answers, r.questions_status, "
-                    "r.questions_brief_hash, o.vertical_template, o.name AS business "
-                    "FROM first_runs r JOIN organizations o ON o.id = r.tenant_id WHERE r.id = :id"
-                ),
-                {"id": run_id},
-            )
-        ).first()
-        if row is None or row.questions_status != "writing" or row.questions_brief_hash != digest:
-            return "not_pending"
         vertical = None if row.vertical_template is None else str(row.vertical_template)
         profile = await load_profile(session, tenant_id=tenant_id)
         words = await question_words(session, tenant_id=tenant_id)
@@ -609,6 +604,45 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
         questions, reading = answer.value.questions, answer.value.reading
         disclosure = answer.capability.disclosure
         spent = answer
+    return _Read(questions, reading, disclosure, spent)
+
+
+async def follow_the_reading(session: AsyncSession, *, tenant_id: UUID, before: Any) -> None:
+    """The description has just been read: what was written before anybody knew who these calls
+    are to is written again. `before`: the run as it stood."""
+    await queue_on_change(session, tenant_id=tenant_id)
+    await maybe_name_core_details(session, tenant_id=tenant_id)
+    await maybe_write_starter_steps(session, tenant_id=tenant_id)
+    await maybe_write_profile_wording(session, tenant_id=tenant_id)
+    # Work an owner in a hurry drafted before their words had been read.
+    try:
+        async with session.begin_nested():
+            await carry(session, tenant_id=tenant_id, before=before, user_id=None)
+    except ProblemError as refused:
+        # The work keeps the description itself; the questions are not lost for it.
+        log.info("first_run_reading_not_carried", extra={"reason": refused.code})
+
+
+async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    """Write the follow-up questions for one brief and store them on the run."""
+    del ctx
+    tenant_id = UUID(str(payload["tenant_id"]))
+    run_id = UUID(str(payload["run_id"]))
+    digest = payload.get("brief_hash")
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT r.brief, r.jobs, r.answers, r.questions_status, "
+                    "r.questions_brief_hash, o.vertical_template, o.name AS business "
+                    "FROM first_runs r JOIN organizations o ON o.id = r.tenant_id WHERE r.id = :id"
+                ),
+                {"id": run_id},
+            )
+        ).first()
+        if row is None or row.questions_status != "writing" or row.questions_brief_hash != digest:
+            return "not_pending"
+    read = await read_and_ask(tenant_id, run_id, row)
     # The charge and the questions are one transaction: a store that fails is retried by
     # the queue, and a charge committed before it would be taken again on that retry.
     async with tenant_session(tenant_id) as session:
@@ -617,26 +651,14 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
             session,
             run_id=run_id,
             brief_hash=None if digest is None else str(digest),
-            questions=questions,
-            disclosure=disclosure,
-            ask_one_thing=not given.tells_one_thing,
-            reading=reading,
+            questions=read.questions,
+            disclosure=read.disclosure,
+            ask_one_thing=not given_in(row.brief or "").tells_one_thing,
+            reading=read.reading,
         )
-        if stored and reading.said:
-            # The examples and the capability profile were written before anybody had read who
-            # these calls are to.
-            await queue_on_change(session, tenant_id=tenant_id)
-            await maybe_name_core_details(session, tenant_id=tenant_id)
-            await maybe_write_starter_steps(session, tenant_id=tenant_id)
-            await maybe_write_profile_wording(session, tenant_id=tenant_id)
-            # Work an owner in a hurry drafted before their words had been read.
-            try:
-                async with session.begin_nested():
-                    await carry(session, tenant_id=tenant_id, before=before, user_id=None)
-            except ProblemError as refused:
-                # The work keeps the description itself; the questions are not lost for it.
-                log.info("first_run_reading_not_carried", extra={"reason": refused.code})
-        await _meter(session, tenant_id, spent)
+        if stored and read.reading.said:
+            await follow_the_reading(session, tenant_id=tenant_id, before=before)
+        await _meter(session, tenant_id, read.spent)
     return "ready" if stored else "not_pending"
 
 
