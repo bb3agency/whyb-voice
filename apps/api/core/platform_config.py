@@ -607,6 +607,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "healer_paused_playbooks": AppliesRule(LIVE),
     "healer_founder_whatsapp": AppliesRule(LIVE),
     "agent_actions_warn_above": AppliesRule(LIVE),
+    # `workers/action_reach` reads it through `get_settings()` each time it asks (D-1347).
+    "agent_actions_away_minutes": AppliesRule(LIVE),
     # D-985: `workers/mistake_fix` reads all six through `get_settings()` on every step.
     "call_mistake_fix_max_attempts": AppliesRule(LIVE),
     "call_mistake_fix_wait_minutes": AppliesRule(LIVE),

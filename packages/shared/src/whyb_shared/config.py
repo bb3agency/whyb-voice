@@ -2057,6 +2057,9 @@ class Settings(BaseSettings):
     # Switched-on actions on one agent above which its page says there are many (D-1155). Vendors'
     # advice runs from fewer than 20 tools (OpenAI) to 10 to 20 (Gemini), read 19 Dec 2026.
     agent_actions_warn_above: int = Field(default=15, ge=3, le=30)
+    # How long an agent's in-call actions must go on not answering before anybody is told (D-1347).
+    # Below the half hour between two sweeps, so one outage is not watched twice at once.
+    agent_actions_away_minutes: int = Field(default=10, ge=2, le=25)
     # Fixing a mistake on real calls as a Pip draft on its line or campaign (D-985, D-1005,
     # playbook `call_mistake_fix`). Each is read per healer tick.
     # Drafts one mistake may get written before a person is asked.

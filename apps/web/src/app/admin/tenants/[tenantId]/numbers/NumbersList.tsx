@@ -183,6 +183,8 @@ export function NumbersList({ tenantId }: { tenantId: string }) {
               : `Give up ${formatPhone(releasing.number.e164)} for good?`
           }
           confirmLabel={releasing.keep ? "Take it back" : "Give it up"}
+          // The same press past the refusal: a number taken back stays ours, and is not given up.
+          anywayLabel={releasing.keep ? "Take it back anyway" : undefined}
           pendingLabel={releasing.keep ? "Taking it back…" : "Giving it up…"}
           status={releaseFeedback.status}
           error={release.error}

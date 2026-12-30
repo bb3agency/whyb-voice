@@ -143,8 +143,8 @@ class PipecatActions:
                     answer = await client.post(
                         tool.url, json=arguments, headers={SECRET_HEADER: secret}
                     )
-        except httpx.HTTPError:
-            return ActionTestResult(ok=False, status=0)
+        except httpx.HTTPError as exc:
+            return ActionTestResult(ok=False, status=0, error=type(exc).__name__)
         return ActionTestResult(ok=answer.is_success, status=answer.status_code)
 
     async def has_live_call(self, agent_ref: str) -> bool:

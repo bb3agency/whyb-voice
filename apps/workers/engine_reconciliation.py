@@ -108,6 +108,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine, sweeps_every_engine
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.reliability.engine_actions import check_agent_actions
+from apps.workers.action_reach import ask_again
 from apps.workers.set_aside import REFUSED_INPUT_SET_ASIDE, set_aside, set_aside_ids
 
 log = get_logger(__name__)
@@ -460,16 +461,11 @@ async def _reconcile_one(engine_name: str, candidate: DriftCandidate) -> str | N
             tenant_id=str(candidate.tenant_id),
         )
     elif actions == "probe_failed":
-        alert(
-            "WORKER_STALL",
-            "engine_actions_unreachable",
-            detail=(
-                f"engine={engine_name}: the voice platform's test call to this live agent's "
-                "in-call actions did not reach our API, so callers cannot opt out or book a "
-                "call-back mid-call. Check ENGINE_ACTIONS_BASE_URL and the /v1/worker/ route"
-            ),
-            agent_id=str(candidate.agent_id),
-            tenant_id=str(candidate.tenant_id),
+        await ask_again(
+            tenant_id=candidate.tenant_id,
+            agent_id=candidate.agent_id,
+            engine=engine_name,
+            engine_agent_ref=candidate.engine_agent_ref,
         )
 
     # THE AGENT'S OWN-VOICE-KEY SWITCH (D-688), REPAIRED rather than only recorded, and the

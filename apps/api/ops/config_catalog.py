@@ -3138,6 +3138,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="An agent with a long list picks the wrong action more often. Nothing is "
         "switched off.",
     ),
+    "agent_actions_away_minutes": _m(
+        "voice-engine",
+        "call-settings",
+        "Minutes an agent's actions may be away before a mail",
+        "One request that fails is asked again every 2 minutes until then.",
+        details="An action is what the agent does during a call: book, note a call-back, stop "
+        "calling somebody.",
+    ),
     "call_mistake_fix_max_attempts": _m(
         "healer",
         "script-fixes",
@@ -3869,6 +3877,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "callback_afternoon_hour": ControlHint(unit="o'clock, 24-hour", help="12 to 16 (4 pm)."),
     "callback_evening_hour": ControlHint(unit="o'clock, 24-hour", help="16 (4 pm) to 20 (8 pm)."),
     "agent_actions_warn_above": ControlHint(unit="actions", help="3 to 30."),
+    "agent_actions_away_minutes": ControlHint(unit="minutes", help="2 to 25."),
     "call_mistake_fix_max_attempts": ControlHint(unit="fixes"),
     "call_mistake_fix_wait_minutes": ControlHint(unit="minutes"),
     "call_mistake_fix_max_waits": ControlHint(unit="looks"),

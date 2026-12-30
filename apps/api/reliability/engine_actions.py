@@ -69,7 +69,7 @@ from apps.api.engine.hosted_platform import (
     PUBLIC_LOOKUP_ENGINES,
     hosted_agent_limits,
 )
-from apps.api.engine.in_call_actions import ActionDefinition, ActionParam
+from apps.api.engine.in_call_actions import ActionDefinition, ActionParam, ActionTestResult
 from apps.api.engine.in_call_client import InCallClient, WritesActionsTogether, in_call_client
 from apps.api.team_alerts import service as team_alerts
 
@@ -913,9 +913,9 @@ PROBE_TOOL: Final = CALLBACK_CANCEL
 
 async def probe_agent_actions(
     *, engine: str, engine_agent_ref: str, client: InCallClient | None = None
-) -> bool | None:
+) -> ActionTestResult | None:
     """Can the vendor reach our endpoint with this agent's header? None when not applicable
-    or the action is missing (the converge reports that); False is an alarm."""
+    or the action is missing (the converge reports that)."""
     if engine not in ACTION_ENGINES:
         return None
     actions = client or _client_for(engine)
@@ -923,8 +923,15 @@ async def probe_agent_actions(
     target = next((a for a in await actions.list_actions(engine_agent_ref) if a.name == name), None)
     if target is None:
         return None
-    result = await actions.test(engine_agent_ref, target.action_id, {})
-    return result.ok and result.status == 200
+    return await actions.test(engine_agent_ref, target.action_id, {})
+
+
+def not_reached(answer: ActionTestResult | None) -> str | None:
+    """What was wrong with the probe's answer, or None when the action was reached. "unanswered"
+    is an engine whose client does not say what kept its request from being answered."""
+    if answer is None or (answer.ok and answer.status == 200):
+        return None
+    return f"status {answer.status}" if answer.status else answer.error or "unanswered"
 
 
 ActionsDrift = Literal["in_sync", "repaired", "probe_failed", "unchecked"]
@@ -937,8 +944,8 @@ async def check_agent_actions(
 
     `repaired`: an action was missing, different, re-keyed or switched off at the vendor —
     a console edit, or a lost secret — and is ours again. `probe_failed`: the actions are in
-    shape but a real call through the vendor did not reach us with this agent's header (a
-    wrong `ENGINE_ACTIONS_BASE_URL`, a blocked route), so callers cannot use them.
+    shape but a real call through the vendor did not reach us with this agent's header. One
+    request failing is not yet an outage: `workers/action_reach` asks again before anybody is told.
     `unchecked`: the vendor or our settings could not be read; not evidence of drift.
     """
     if engine not in ACTION_ENGINES:
@@ -959,7 +966,7 @@ async def check_agent_actions(
         return "unchecked"
     if converged.changed_live_agent or converged.created:
         return "repaired"
-    if reachable is False:
+    if not_reached(reachable) is not None:
         return "probe_failed"
     return "in_sync"
 
@@ -991,6 +998,7 @@ __all__ = [
     "ensure_agent_actions",
     "is_client_action",
     "knowledge_definition",
+    "not_reached",
     "open_action_secret",
     "probe_agent_actions",
     "public_facts_definition",

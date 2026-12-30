@@ -191,6 +191,8 @@ class LiveCall:
 class ActionTestResult:
     ok: bool
     status: int
+    #: What kept the request from being answered at all; None when there was an answer.
+    error: str | None = None
 
 
 __all__ = [

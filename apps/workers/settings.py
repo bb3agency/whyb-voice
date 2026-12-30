@@ -128,6 +128,7 @@ from apps.workers.account_closure import (
 )
 from apps.workers.account_closure import notify_account_closed, sweep_due_erasures
 from apps.workers.action_audit import record_action_invocation
+from apps.workers.action_reach import ask_agent_actions_again
 from apps.workers.agent_engine_retirement import sweep_agent_engine_retirement
 from apps.workers.agent_test_conversations import (
     improve_agent_test_run,
@@ -797,6 +798,9 @@ FUNCTIONS: list[Any] = [
         # D-902. A call's per-turn timings, queued by the post-call pipeline. Unregistered,
         # every call would show its split as not timed while the engine held it.
         fetch_call_timeline,
+        # An agent's in-call actions that did not answer, asked again before anybody is told
+        # (D-1347), deferred by itself and first by the drift sweep.
+        ask_agent_actions_again,
         # D-808. One call's recording copied again, queued by the missing-recording sweep
         # and by the operator's per-call action. Unregistered, both would report a re-copy
         # requested while nothing ran, until the platform deleted the only copy.

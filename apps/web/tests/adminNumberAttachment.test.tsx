@@ -585,7 +585,7 @@ describe("taking back a number of our own account", () => {
     fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Take it back" }));
     const dialog = within(await screen.findByRole("dialog"));
     fireEvent.click(dialog.getByRole("button", { name: "Take it back" }));
-    fireEvent.click(await dialog.findByRole("button", { name: "Give it up anyway" }));
+    fireEvent.click(await dialog.findByRole("button", { name: "Take it back anyway" }));
 
     await waitFor(() => expect(presses).toBe(2));
     expect(dialog.getByText("Callers would reach nobody")).toBeTruthy();
