@@ -255,7 +255,7 @@ _SELECT = (
 )
 _SELECT_FOR_UPDATE = (
     "SELECT status, closed_at, erase_after, closure_reason, closed_by, deleted_at "
-    "FROM organizations WHERE id = :tid FOR UPDATE"
+    "FROM organizations WHERE id = :tid FOR NO KEY UPDATE"
 )
 
 

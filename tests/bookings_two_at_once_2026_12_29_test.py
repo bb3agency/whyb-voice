@@ -31,9 +31,10 @@ from apps.workers.appointments import (
     pull_calendar,
 )
 from apps.workers.callbacks import dispatch_due_callbacks
-from apps.workers.retention import _erase_appointments
+from apps.workers.retention import _erase_appointments, execute_deletion_request
 from arq import Retry
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.appointments_calendar_test import PERSON, _channel, _in_google, _push
 from tests.appointments_calls_test import _ends, _ring, _says
 from tests.appointments_routes_test import BASE
@@ -52,6 +53,7 @@ from tests.bookings_on_a_call_test import _agent_books
 from tests.business_profile_test import _owner
 from tests.callback_dispatch_test import _daytime
 from tests.lead_columns_test import _client
+from tests.two_at_once import beside
 
 __all__ = ["_daytime", "google"]
 
@@ -463,3 +465,40 @@ async def test_a_first_calendar_connected_is_not_chosen_for_them(google: Calenda
         )
         await actions.reconnect_lost(session, kind="google_calendar", credential_id=made.id)
         assert (await own.resolve(session, tenant_id=tenant_id)).calendar is None
+
+
+async def test_somebody_is_erased_while_the_desk_puts_their_booking_right() -> None:
+    """FAILS IF: the erasure holds the person's record and waits for the booking, which the desk
+    holds while it waits for the record: the desk's save is refused, or the erasure stops and
+    waits for the next look at stalled ones."""
+    tenant_id, _, _ = await clinic()
+    row = await book(tenant_id, soon())
+    async with _client() as http:
+        filed = await http.post(
+            "/v1/compliance/deletion-requests",
+            json={"phone": RAVI},
+            headers=await _owner(tenant_id),
+        )
+    job = {"tenant_id": str(tenant_id), "request_id": filed.json()["request_id"]}
+    found: list[service.Row] = []
+
+    async def opened(session: AsyncSession) -> None:
+        found.append(await service.get(session, row.id, lock=True))
+
+    async def saved(session: AsyncSession) -> None:
+        await service.edit(
+            session,
+            found[0],
+            tenant_id=tenant_id,
+            by=PERSON,
+            sets={"phone_e164": "+919876512345"},
+        )
+
+    outcome = await beside(tenant_id, opened, lambda: execute_deletion_request({}, job), then=saved)
+    assert outcome.startswith("erased")
+    assert (await held(tenant_id, row.id)).phone_e164 == "+919876512345"
+    async with tenant_session(tenant_id) as session:
+        left = await session.scalar(
+            text("SELECT count(*) FROM leads WHERE phone_e164 = :p"), {"p": RAVI}
+        )
+    assert left == 0

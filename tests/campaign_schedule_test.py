@@ -40,7 +40,8 @@ from datetime import UTC, datetime, time, timedelta, timezone
 from typing import Any
 
 import pytest
-from apps.api.campaigns import scheduling, service
+from apps.api.agents import caller_help
+from apps.api.campaigns import scheduling, service, workspace
 from apps.api.campaigns.scheduling import (
     GRACE,
     MAX_HORIZON,
@@ -58,6 +59,7 @@ from apps.api.engine import reset_engine_cache
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import ACTIVE_STATUSES, dispatch_campaign_tick
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import (
     accept_agreements,
     bind_number_for_tests,
@@ -67,6 +69,7 @@ from tests.conftest import (
     verify_kyc_and_pledge_for_tests,
 )
 from tests.national_dnd_test import record_test_scrub
+from tests.two_at_once import beside
 
 # 11:00 IST on 2026-08-11 — inside the platform window, so a refusal is never the clock.
 NOON_IST = datetime(2026, 8, 11, 5, 30, tzinfo=UTC)
@@ -1330,3 +1333,23 @@ async def test_a_tick_reads_no_budget_for_a_tenant_whose_only_start_was_refused(
             )
         ).scalar()
     assert dialing == 0, "a refused start dials nobody"
+
+
+async def test_a_start_and_a_save_of_the_campaign_do_not_wait_for_each_other() -> None:
+    """FAILS IF: the start holds the campaign and waits for its agent, which a save holds while it
+    waits for the campaign: at the minute of the start one of the two is thrown away."""
+    tenant_id, _, campaign_id = await _ready_campaign()
+    due = await _schedule_now(tenant_id, campaign_id)
+
+    async def saves(session: AsyncSession) -> None:
+        await caller_help.hold_agent(session, "campaign", campaign_id)
+
+    async def goes_on(session: AsyncSession) -> None:
+        await workspace.save_main_task(session, campaign_id, "Ask which day suits them.")
+
+    async def starts() -> str:
+        async with tenant_session(tenant_id) as session:
+            return await fire_schedule(session, tenant_id=tenant_id, due=due, now=datetime.now(UTC))
+
+    assert await beside(tenant_id, saves, starts, then=goes_on) == "fired"
+    assert (await _status(tenant_id, campaign_id))[0] == "running"

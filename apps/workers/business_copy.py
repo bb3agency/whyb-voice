@@ -1131,12 +1131,13 @@ async def _store(
             service_tier=answer.service_tier,
         )
         # An operator's capability decisions are written over the fresh verdicts, so a
-        # regeneration never reverts a correction (`admin/capability_overrides`).
+        # regeneration never reverts a correction (`admin/capability_overrides`). Held, or one made
+        # between this read and the write below would be written over.
         before = (
             await session.execute(
                 text(
                     "SELECT capability_overrides, generated FROM business_copies "
-                    "WHERE tenant_id = :tid"
+                    "WHERE tenant_id = :tid FOR UPDATE"
                 ),
                 {"tid": tenant_id},
             )

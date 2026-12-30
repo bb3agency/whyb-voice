@@ -5007,6 +5007,16 @@ async def _upsert_lead(
         # conflict keeps the existing row's id, so a re-run of the same call is never new.
         created = resolved_id == lead_id
         if resolved_id is not None:
+            # The call back booked on this call belongs to this lead (F-7). Booked during
+            # the call, before the lead existed, so it was written without one. Taken before the
+            # call's own row, as every change of a call back does (`callbacks/on_call.restate`).
+            await session.execute(
+                text(
+                    "UPDATE scheduled_callbacks SET lead_id = :lid, updated_at = now() "
+                    "WHERE lead_id IS NULL AND source_call_id = :cid"
+                ),
+                {"lid": resolved_id, "cid": call_id},
+            )
             await session.execute(
                 text(
                     "UPDATE calls SET lead_id = :lid, updated_at = now() "
@@ -5029,15 +5039,6 @@ async def _upsert_lead(
                     "cid": str(call_id),
                     "payload": _json({"call_id": str(call_id), "status": snapshot.status}),
                 },
-            )
-            # The call back booked on this call belongs to this lead (F-7). Booked during
-            # the call, before the lead existed, so it was written without one.
-            await session.execute(
-                text(
-                    "UPDATE scheduled_callbacks SET lead_id = :lid, updated_at = now() "
-                    "WHERE lead_id IS NULL AND source_call_id = :cid"
-                ),
-                {"lid": resolved_id, "cid": call_id},
             )
             connected = snapshot.status == "completed"
             goal_reached = call_row[5] if call_row is not None else None

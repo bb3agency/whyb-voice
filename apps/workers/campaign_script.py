@@ -125,6 +125,17 @@ async def _claim(holder: _Holder, ctx: Mapping[str, Any]) -> bool:
     return claimed is not None
 
 
+async def _hold(session: AsyncSession, holder: _Holder) -> None:
+    """Before anything of a finished draft locks the work itself: the first run, whose saves go on
+    to its agent and its work, then the agent (`caller_help.hold_agent`). In another order an owner
+    who changes a name or the description as the draft lands and the draft wait for each other,
+    and a script that was paid for is lost."""
+    await session.execute(text("SELECT 1 FROM first_runs FOR UPDATE"))
+    await caller_help.hold_agent(
+        session, "line" if holder.table == "inbound_lines" else "campaign", holder.holder_id
+    )
+
+
 async def _store(session: AsyncSession, holder: _Holder, update: dict[str, Any]) -> bool:
     """Write into the draft by compare-and-set on its id: a stopped draft stays stopped."""
     stored = (
@@ -363,6 +374,7 @@ async def _ready_made_if_asked(holder: _Holder) -> None:
     """After a failed draft: the ready-made script for a first-run holder still without one.
     The failed draft is cleared with it, since the holder now has a script to change."""
     async with tenant_session(holder.tenant_id) as session:
+        await _hold(session, holder)
         auto = (
             await session.execute(
                 text(
@@ -755,6 +767,7 @@ async def _write_draft(
     }
     # A completed run is money spent: metered in the same transaction that stores the draft.
     async with tenant_session(tenant_id) as session:
+        await _hold(session, holder)
         stored = await _store(session, holder, update)
         if stored:
             await _save_if_asked(session, holder, result.script)

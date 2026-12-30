@@ -50,7 +50,7 @@ async def write_language(session: AsyncSession, tenant_id: UUID, *, language: Ap
             status=422,
         )
     held = await session.scalar(
-        text("SELECT app_language FROM organizations WHERE id = :tid FOR UPDATE"),
+        text("SELECT app_language FROM organizations WHERE id = :tid FOR NO KEY UPDATE"),
         {"tid": tenant_id},
     )
     if held is None:

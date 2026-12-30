@@ -9,13 +9,15 @@ from uuid import UUID
 
 import pytest
 from apps.api.billing import auto_recharge, trial_routes
-from apps.api.billing.first_payment import on_payment_credited
+from apps.api.billing.first_payment import has_paid, on_payment_credited
 from apps.api.billing.service import lock_tenant_credits
 from apps.api.billing.trials import read_trial, start_trial
+from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError, unhandled_problem_response
 from apps.api.core.stepup import StepUp
 from apps.api.db.session import tenant_session
+from apps.api.tenancy import own_words
 from fastapi import Request
 from psycopg import errors as pg_errors
 from sqlalchemy import text
@@ -123,6 +125,27 @@ async def test_a_payment_and_an_operator_ending_the_trial_do_not_wait_for_each_o
     async with tenant_session(tenant_id) as session:
         via = await session.scalar(text("SELECT first_paid_via FROM organizations"))
     assert via == "wallet_topup"
+
+
+async def test_a_first_payment_lands_while_the_owner_saves_a_setting() -> None:
+    """FAILS IF: the payment has its turn on the record and waits for the account's row, which the
+    save holds while it waits for its turn: somebody who has just paid is told to try again."""
+    tenant_id = await _tenant()
+
+    async def saves(session: AsyncSession) -> None:
+        await own_words.save_own_words(
+            session, tenant_id=tenant_id, words={"person": "member", "people": "members"}
+        )
+
+    async def is_recorded(session: AsyncSession) -> None:
+        await write_audit(
+            session, action="organization.own_words", actor_type="system", tenant_id=tenant_id
+        )
+
+    await beside(tenant_id, saves, lambda: _paid(tenant_id, "5000"), then=is_recorded)
+    async with tenant_session(tenant_id) as session:
+        assert await has_paid(session, tenant_id=tenant_id)
+        assert (await own_words.words_for(session, tenant_id)).people == "members"
 
 
 def test_two_that_waited_for_each_other_is_try_again() -> None:

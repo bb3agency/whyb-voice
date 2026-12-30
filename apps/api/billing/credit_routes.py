@@ -1095,6 +1095,11 @@ async def record_topup(
             "lot_id": str(credited.lot_id) if credited.lot_id is not None else None,
             "repaid_overdraft_inr": str(credited.repaid_overdraft_inr),
         }
+        # THE ONE PAYMENT-CREDITED HOOK (D-697): a bank transfer credited here is a payment.
+        await on_payment_credited(
+            scoped, tenant_id=tenant_id, amount_inr=amount, via="manual_topup"
+        )
+        # After the hook, for `payments.credit_captured_payment`'s reason.
         await write_audit(
             scoped,
             action="credit.topup",
@@ -1104,10 +1109,6 @@ async def record_topup(
             object_id=str(written.entry_id),
             ip=client_request_ip(request),
             summary=summary,
-        )
-        # THE ONE PAYMENT-CREDITED HOOK (D-697): a bank transfer credited here is a payment.
-        await on_payment_credited(
-            scoped, tenant_id=tenant_id, amount_inr=amount, via="manual_topup"
         )
         await owe_payment_received_notice(scoped, tenant_id=tenant_id, amount_inr=amount)
         # THE RECEIPT NAMES THE OBJECT THIS CLICK CREATED, read back inside the same
@@ -1605,6 +1606,13 @@ async def record_restatement(
         # are the PURCHASE's, which are not the ones this request named.
         restated_lot = await _read_lot(scoped, lot_id=restated.lot_id)
 
+        # THE ONE PAYMENT-CREDITED HOOK (D-697), with the transfer's restated TOTAL: a
+        # transfer first recorded under the minimum is the first payment once it is stated
+        # correctly (D-859). Once per account, so a restatement of a later payment is a no-op.
+        await on_payment_credited(
+            scoped, tenant_id=tenant_id, amount_inr=corrected, via="manual_topup"
+        )
+
         # Same transaction as the insert: money never moves without its audit row.
         await write_audit(
             scoped,
@@ -1627,12 +1635,6 @@ async def record_restatement(
                 # credit on a client's wallet is actually looking for.
                 "reason": payload.reason,
             },
-        )
-        # THE ONE PAYMENT-CREDITED HOOK (D-697), with the transfer's restated TOTAL: a
-        # transfer first recorded under the minimum is the first payment once it is stated
-        # correctly (D-859). Once per account, so a restatement of a later payment is a no-op.
-        await on_payment_credited(
-            scoped, tenant_id=tenant_id, amount_inr=corrected, via="manual_topup"
         )
         await owe_payment_received_notice(scoped, tenant_id=tenant_id, amount_inr=added)
 

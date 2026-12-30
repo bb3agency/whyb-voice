@@ -308,10 +308,24 @@ CONTACT_LEFT_OUT_RULE: Final = "contact_left_out"
 #: which ends their tries, is known within the wait.
 JUST_SPOKEN_RULE: Final = "just_spoken"
 _STILL_INCLUDED_SQL = text("SELECT included FROM campaign_contacts WHERE id = :id")
+#: What the owner's Stop and their switch on one person say as the call is about to be placed.
+_CALLED_OFF_SQL = text(
+    "SELECT CASE WHEN c.status <> 'running' OR c.archived_at IS NOT NULL THEN :stopped "
+    "WHEN NOT cc.included THEN :left_out END FROM campaign_contacts cc "
+    "JOIN campaigns c ON c.id = cc.campaign_id WHERE cc.id = :id"
+)
 
 
 class ContactNoLongerClaimedError(Exception):
     """The contact was settled by another writer between the claim and the dial."""
+
+
+class DialCalledOffError(Exception):
+    """The campaign was stopped, or this person left out, while the gate was deciding."""
+
+    def __init__(self, rule: str) -> None:
+        super().__init__(rule)
+        self.rule = rule
 
 
 class TenantWork(NamedTuple):
@@ -1585,6 +1599,10 @@ async def _dispatch_for_campaign(
                 )
                 blocked += 1
                 continue
+            except DialCalledOffError as off:
+                await _refuse_contact(session, contact_id, rule=off.rule, prior=prior)
+                blocked += 1
+                continue
             except DialUnconfirmedError as unconfirmed:
                 # THE THIRD OUTCOME: the engine may have started this call. Not the
                 # ladder — a retry here is a second unsolicited call to somebody whose
@@ -2314,6 +2332,18 @@ def _link_contact_to_call(
         ).first()
         if linked is None:
             raise ContactNoLongerClaimedError(contact_id)
+        # Asked once more here, for the dispatcher asked before the gate, which takes seconds when
+        # the server is busy: the owner is told nobody more is called, and then a phone rings.
+        called_off = await session.scalar(
+            _CALLED_OFF_SQL,
+            {
+                "id": contact_id,
+                "stopped": CAMPAIGN_STOPPED_RULE,
+                "left_out": CONTACT_LEFT_OUT_RULE,
+            },
+        )
+        if called_off is not None:
+            raise DialCalledOffError(str(called_off))
         await session.execute(
             text("UPDATE calls SET campaign_id = :cid WHERE id = :call"),
             {"cid": campaign_id, "call": call_id},

@@ -3623,7 +3623,7 @@ async def set_tenant_status(
         # first time was never suspended, and must not be told that it was.
         before = (
             await scoped.execute(
-                text("SELECT status FROM organizations WHERE id = :tid FOR UPDATE"),
+                text("SELECT status FROM organizations WHERE id = :tid FOR NO KEY UPDATE"),
                 {"tid": tenant_id},
             )
         ).scalar_one()

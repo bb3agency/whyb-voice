@@ -8,10 +8,13 @@ was ringing was still called.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from apps.api.campaigns import controls
 from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
+from apps.workers import campaign_dispatch
 from sqlalchemy import text
 from tests.campaign_dispatch_audit_test import (  # noqa: F401 - autouse fixtures
     _calls_placed,
@@ -59,6 +62,42 @@ async def test_a_person_left_out_between_two_dials_is_not_rung(
         ).one()
     # Nobody rang, so the claim is undone whole, and switched off it is not claimed again.
     assert (status, attempts, included, last_call) == ("pending", 0, False, None)
+
+
+@pytest.mark.parametrize("change", ["stop", "leave out"])
+async def test_nobody_is_rung_after_a_change_made_while_the_gate_was_deciding(
+    monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """FAILS IF: Stop has answered, and the person whose gate was being asked is rung after it."""
+    tenant_id, _, campaign_id, _, _ = await _launched(phones=("9876670001",))
+    decide = campaign_dispatch.check_dispatch
+
+    async def slowly(*args: Any, **kwargs: Any) -> Any:
+        decision = await decide(*args, **kwargs)
+        async with tenant_session(tenant_id) as session:
+            if change == "stop":
+                await controls.stop_campaign(session, campaign_id=campaign_id)
+            else:
+                await controls.leave_out(
+                    session, tenant_id=tenant_id, campaign_id=campaign_id, phones=["9876670001"]
+                )
+        return decision
+
+    monkeypatch.setattr(campaign_dispatch, "check_dispatch", slowly)
+    await _tick_one_campaign(tenant_id, campaign_id)
+
+    assert await _calls_placed(tenant_id) == 0
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text("SELECT attempts, last_call_id, waiting_rule FROM campaign_contacts")
+            )
+        ).one()
+    rule = {
+        "stop": campaign_dispatch.CAMPAIGN_STOPPED_RULE,
+        "leave out": campaign_dispatch.CONTACT_LEFT_OUT_RULE,
+    }[change]
+    assert tuple(row) == (0, None, rule), "nobody rang, so the claim is undone whole"
 
 
 async def test_people_still_included_are_rung_as_before() -> None:
