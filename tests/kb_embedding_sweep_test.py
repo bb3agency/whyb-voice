@@ -30,12 +30,14 @@ from apps.api.db.session import tenant_session
 from apps.api.kb import service as kb_service
 from apps.api.kb.gloss import GLOSS_NOT_NEEDED, GLOSS_PENDING, GLOSS_READY
 from apps.api.retrieval.embedding import EMBEDDING_DIMS, EMBEDDING_MODEL
+from apps.api.retrieval.pgvector import PgVectorRetriever
 from apps.workers import gemini_native, kb_embeddings
 from apps.workers.chat import ChatLeg, TokenUsage
 from apps.workers.gemini_native import EmbeddingOutcome
 from sqlalchemy import text
 from tests.conftest import turn_pip_on_for_tests
 from tests.kb_workflow_test import _tenant_with_published_agent
+from whyb_shared.retrieval import RetrievalRequest
 
 _LEG = ChatLeg(
     url="https://example.invalid/embeddings", api_key="k", wire_model="d", dialect="openai"
@@ -239,6 +241,44 @@ async def test_knowledge_is_embedded_as_a_document_at_the_column_width(
     assert [(a["task"], a["dimensions"], a["titles"]) for a in asked] == [
         ("document", EMBEDDING_DIMS, ["Hours"])
     ]
+
+
+async def test_numbers_and_emails_in_a_passage_do_not_reach_the_model(
+    monkeypatch: pytest.MonkeyPatch, priced: Any
+) -> None:
+    """FAILS IF: a telephone number or an email address in what a client added is sent to buy its
+    vector, from the passage, its English line or its name. A question that holds the number still
+    finds the passage, by its words."""
+    tenant_id, _ = await _tenant_with_pending_chunk(
+        "Home visits: call 98480 12345 or write to care@clinic.example"
+    )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE kb_documents SET title = 'Desk 9848012345', gloss_state = :s, "
+                "gloss = 'Home visits on 98480 12345'"
+            ),
+            {"s": GLOSS_READY},
+        )
+    await _only_tenant(monkeypatch, tenant_id)
+    sent: list[str] = []
+    counting = _counting_embed([])
+
+    async def _recording(leg: ChatLeg, inputs: Sequence[str], **kwargs: Any) -> EmbeddingOutcome:
+        sent.extend([*inputs, *kwargs["titles"]])
+        return await counting(leg, inputs, **kwargs)
+
+    monkeypatch.setattr(gemini_native, "embed", _recording)
+    assert await kb_embeddings.embed_knowledge_chunks({}) == "embedded=1"
+    whole = " ".join(sent)
+    assert "Home visits" in whole
+    assert not [held for held in ("98480", "12345", "care@") if held in whole]
+
+    async with tenant_session(tenant_id) as session:
+        found = await PgVectorRetriever(session, words_only=True).retrieve(
+            RetrievalRequest(tenant_id=tenant_id, question="98480 12345", tier="t3")
+        )
+    assert [passage.text for passage in found.passages]
 
 
 async def test_the_sweep_waits_for_the_english_gloss(

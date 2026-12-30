@@ -112,6 +112,7 @@ from apps.api.retrieval.embedding import (
 from apps.workers import chat, gemini_native
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.kb_gloss import tenants_holding_knowledge
+from apps.workers.redaction import redact
 from apps.workers.set_aside import (
     CRASHED_SET_ASIDE,
     REFUSED_INPUT_SET_ASIDE,
@@ -230,8 +231,13 @@ def embedding_input(content: str, gloss: str) -> str:
     The gloss goes SECOND and is separated by a newline rather than by a label: the model is
     embedding meaning, and a word like "English:" in the text is a token that means nothing
     about the client's business competing with the ones that do.
+
+    Telephone numbers and email addresses are masked, as the data processing agreement says of
+    what a client adds (`apps/web/src/lib/legal/dpa.ts`), after the two are joined because the
+    gloss carries the passage's digits again. A question that holds a number still finds its
+    passage: the word search reads the stored text.
     """
-    return content if not gloss else f"{content}\n{gloss}"
+    return redact(content if not gloss else f"{content}\n{gloss}").text
 
 
 class _Claimed(NamedTuple):
@@ -261,7 +267,7 @@ async def _embed_batch(
             leg,
             [embedding_input(c.content, c.gloss) for c in claimed],
             task="document",
-            titles=[c.title for c in claimed],
+            titles=[redact(c.title).text if c.title else None for c in claimed],
             dimensions=EMBEDDING_DIMS,
             timeout_s=EMBED_TIMEOUT_S,
         )
