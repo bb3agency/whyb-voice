@@ -28,6 +28,12 @@ TODAY = datetime.now(IST).date()
 PUBLISHED = catalogue.DOCUMENTS
 
 
+@pytest.fixture(autouse=True)
+def _the_day_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A long run reads this file before midnight and can run it after."""
+    monkeypatch.setitem(globals(), "TODAY", datetime.now(IST).date())
+
+
 class Post:
     def __init__(self) -> None:
         self.sent: list[dict[str, str]] = []

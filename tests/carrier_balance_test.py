@@ -796,8 +796,13 @@ async def test_a_call_whose_facts_were_cleared_keeps_only_its_day(
 # --- the morning's comparison ---------------------------------------------------------------
 
 
-YESTERDAY = (datetime.now(IST) - timedelta(days=1)).date()
-NOON = datetime(YESTERDAY.year, YESTERDAY.month, YESTERDAY.day, 12, tzinfo=IST)
+def _noon_yesterday() -> datetime:
+    return (datetime.now(IST) - timedelta(days=1)).replace(
+        hour=12, minute=0, second=0, microsecond=0
+    )
+
+
+NOON = _noon_yesterday()
 
 
 @dataclass
@@ -807,10 +812,14 @@ class _Price:
 
 
 @pytest_asyncio.fixture
-async def day(confirm: Callable[..., None]) -> AsyncIterator[Callable[..., Any]]:
+async def day(
+    confirm: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Callable[..., Any]]:
     """Yesterday's ledger, on an account whose charges are confirmed to be rupees."""
     confirm(charge="INR")
-    key = carrier_charges.ledger_key(YESTERDAY)
+    # A long run reads this file before midnight and can run it after.
+    monkeypatch.setitem(globals(), "NOON", _noon_yesterday())
+    key = carrier_charges.ledger_key(NOON.date())
     await get_redis().delete(key)
 
     async def put(
