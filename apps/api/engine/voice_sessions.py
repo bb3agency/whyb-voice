@@ -11,7 +11,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal, cast
 from uuid import UUID
 
@@ -110,13 +110,14 @@ def call_prompt(agent: HeldAgent, *, number_hidden: bool = False) -> str:
     forwarded number is told on that call alone."""
     if agent.override is not None:
         return agent.override[1]
-    cfg = agent.config
-    if number_hidden and not cfg.forwarded_line:
-        composed = compose_engine_prompt(cfg.model_copy(update={"forwarded_line": True}))
+    withheld = number_hidden and not agent.config.forwarded_line
+    if withheld:
+        told = agent.config.model_copy(update={"forwarded_line": True})
+        agent = replace(agent, config=told)
+    composed = compose_engine_prompt(agent.config)
+    if withheld:
         composed = composed.replace(FORWARDED_LINE_RULE, WITHHELD_NUMBER_RULE)
-    else:
-        composed = compose_engine_prompt(cfg)
-    return with_call_frame(composed, cfg)
+    return with_call_frame(composed, agent.config)
 
 
 def first_words(agent: HeldAgent) -> str:

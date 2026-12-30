@@ -113,9 +113,12 @@ _OUTCOMES = (
     ("held:held", "mitigated"),
     ("held:unsupported", "mitigated"),
     ("probation", "mitigated"),
+    ("campaign_held", "mitigated"),
+    ("campaign_probation", "mitigated"),
     ("paused", "mitigated"),
     ("escalated", "escalated"),
     ("held_for_person", "escalated"),
+    ("campaign_held_for_person", "escalated"),
     ("verified", "resolved"),
     ("restored_by_person", "resolved"),
     # The script fix of a mistake on real calls (D-985, `apps/workers/mistake_fix.py`).
