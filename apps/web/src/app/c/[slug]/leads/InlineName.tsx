@@ -72,6 +72,9 @@ export function InlineName({
   const [draft, setDraft] = useState(lead.name ?? "");
   const input = useRef<HTMLInputElement>(null);
 
+  /** A name sent and not on the row yet: if the save is refused, the box opens on it again. */
+  const sent = useRef<string | null>(null);
+
   /** The box closed on a key: the keyboard goes back to the pencil it opened from. */
   const byKey = useRef(false);
   const pencil = useRef<HTMLButtonElement>(null);
@@ -87,15 +90,21 @@ export function InlineName({
   useEffect(() => {
     if (!editing) setDraft(lead.name ?? "");
   }, [editing, lead.name]);
+  // The row has a new name, ours or somebody else's: there is no refused one to go back to.
+  useEffect(() => {
+    sent.current = null;
+  }, [lead.name]);
 
   const commit = () => {
     setEditing(false);
     const next = draft.trim();
-    if (next === (lead.name ?? "")) return;
+    sent.current = next === (lead.name ?? "") ? null : next;
+    if (sent.current === null) return;
     onCommit(next);
   };
 
   const cancel = () => {
+    sent.current = null;
     setDraft(lead.name ?? "");
     setEditing(false);
   };
@@ -160,7 +169,9 @@ export function InlineName({
             aria-disabled={saving || undefined}
             aria-busy={saving || undefined}
             onClick={() => {
-              if (!saving) setEditing(true);
+              if (saving) return;
+              if (sent.current !== null) setDraft(sent.current);
+              setEditing(true);
             }}
             // Names the LEAD, like every other per-row control here: a screen reader
             // meeting a hundred buttons called "Edit" cannot tell which row it is on.
