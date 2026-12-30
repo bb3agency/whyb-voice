@@ -228,6 +228,12 @@ _NUMBER_IN_EMAILS: Final = (
     "their name and the call summary. The company that delivers our emails receives it too."
 )
 
+_CALLER_TOLD_TO_TEAM: Final = (
+    "When you switch it on, WHYB Voice also sends the people you choose to take calls a WhatsApp "
+    "message from its own number, through Meta, about a caller being put through to them: the "
+    "caller's name, number and the reason for the call."
+)
+
 _CALENDAR_BOTH_WAYS: Final = (
     "Connecting Google Calendar lets your agent see when you are free, add bookings to it, and "
     "keep them the same in both places: we read bookings and events that have a phone number, "
@@ -692,8 +698,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 30),
                 summary=_NUMBER_IN_EMAILS,
             ),
+            Revision(
+                "44",
+                True,
+                "D-1380: section 7 says that a client can have its own people told on WhatsApp, "
+                "from our number, who is being put through to them. MATERIAL: an existing "
+                "company receives more.",
+                notified_on=date(2026, 12, 31),
+                summary=_CALLER_TOLD_TO_TEAM,
+            ),
         ),
-        effective_date="2026-12-30",
+        effective_date="2026-12-31",
     ),
     LegalDocumentSpec(
         slug="terms",
@@ -1708,8 +1723,16 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 30),
                 summary=_NUMBER_IN_EMAILS,
             ),
+            Revision(
+                "38",
+                True,
+                "D-1380: the messaging row says that our own number tells a client's people who is "
+                "being put through to them. MATERIAL: an existing company receives more.",
+                notified_on=date(2026, 12, 31),
+                summary=_CALLER_TOLD_TO_TEAM,
+            ),
         ),
-        effective_date="2026-12-30",
+        effective_date="2026-12-31",
     ),
     LegalDocumentSpec(
         slug="refunds",

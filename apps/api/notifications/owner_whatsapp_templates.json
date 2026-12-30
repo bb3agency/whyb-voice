@@ -44,7 +44,7 @@
     "urgent_ringing": {
       "setting": "whatsapp_template_urgent_ringing",
       "proposed_name": "whyb_urgent_caller_v1",
-      "status": "not submitted to Meta; not sent while the setting is empty",
+      "status": "submitted to Meta 31 Dec 2026, in review; not sent while the setting is empty",
       "names_the_caller": true,
       "filled_by": "apps/workers/handoff_messages.py whatsapp_variables",
       "variables": ["Business name", "Caller's name", "Caller's number", "What they need"],
@@ -54,7 +54,7 @@
     "caller_ringing": {
       "setting": "whatsapp_template_caller_ringing",
       "proposed_name": "whyb_caller_waiting_v1",
-      "status": "not submitted to Meta; not sent while the setting is empty",
+      "status": "submitted to Meta 31 Dec 2026, in review; not sent while the setting is empty",
       "names_the_caller": true,
       "filled_by": "apps/workers/handoff_messages.py whatsapp_variables",
       "variables": ["Business name", "Caller's name", "Caller's number", "What they need"],
@@ -64,7 +64,7 @@
     "urgent_taken": {
       "setting": "whatsapp_template_urgent_taken",
       "proposed_name": "whyb_urgent_taken_v1",
-      "status": "not submitted to Meta; not sent while the setting is empty",
+      "status": "submitted to Meta 31 Dec 2026, in review; not sent while the setting is empty",
       "names_the_caller": true,
       "filled_by": "apps/workers/handoff_messages.py whatsapp_variables",
       "variables": ["Who took the call", "Caller's name"],
@@ -74,7 +74,7 @@
     "urgent_missed": {
       "setting": "whatsapp_template_urgent_missed",
       "proposed_name": "whyb_urgent_missed_v1",
-      "status": "not submitted to Meta; not sent while the setting is empty",
+      "status": "submitted to Meta 31 Dec 2026, in review; not sent while the setting is empty",
       "names_the_caller": true,
       "filled_by": "apps/workers/handoff_messages.py whatsapp_variables",
       "variables": ["Caller's name", "Business name", "Time of the call", "Caller's number", "What they need"],

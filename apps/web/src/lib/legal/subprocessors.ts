@@ -459,7 +459,10 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "Sends a WhatsApp message to a lead using an approved template — as a post-call " +
       "follow-up, or as an action the agent triggers during the call. Meta's WhatsApp " +
       "Business service directly, or AiSensy or Interakt as alternative WhatsApp Business " +
-      "Solution Providers carrying the in-call action on your behalf.",
+      "Solution Providers carrying the in-call action on your behalf. When you switch it on, " +
+      "WHYB Voice also sends the people you choose to take calls a WhatsApp message from its " +
+      "own number, through Meta, about a caller being put through to them: the caller's name, " +
+      "number and the reason for the call.",
     receives:
       "The recipient's phone number and the template's variables — whatever your action " +
       "was configured to fill them with. Never the recording or the transcript.",
@@ -473,7 +476,9 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "been chosen for it and the code refuses to send until one is. The in-call action " +
       "is client-enabled — it runs on a credential you supply for your own account with " +
       "the provider you choose. Either way a separate, recorded messaging opt-in is " +
-      "required for every recipient, and consent to be called never satisfies it.",
+      "required for every recipient, and consent to be called never satisfies it. The message " +
+      "to your own team is sent only while you have it switched on, and only to people you have " +
+      "told us agreed to it.",
   },
   {
     key: "client-integrations",
