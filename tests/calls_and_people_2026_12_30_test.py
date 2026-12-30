@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import uuid
+from collections import Counter
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID
 
 import httpx
 import pytest
 from apps.api.crm.caller_lookup import WHEN_TO_SAY_IT, caller_variables
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.healer import health, incidents
+from apps.workers import healer, healer_watch
 from sqlalchemy import text
+from tests.healer_flow_test import _call, _org
 from tests.one_caller_walk_2026_12_25_test import _our_loop_selected, place
 from tests.own_call_loop_test import CALLER, Place, carrier, loop, rings
 from whyb_shared.call_script import OUTBOUND_OPENING_HEADER
@@ -186,3 +193,212 @@ def test_a_sentence_that_says_more_than_the_business_stays(sentence: str) -> Non
 def test_the_business_is_kept_where_the_introduction_does_not_say_it() -> None:
     sentence = f"मैं {BUSINESS} से बोल रही हूँ।"
     assert sentence in _placed(f"नमस्ते जी, {sentence} {QUESTION}", ai="मैं एक एआई असिस्टेंट हूँ।")
+
+
+# --- 4. a campaign's people who end the call at once -----------------------------------------
+
+
+async def _campaign(tenant_id: UUID, agent_id: UUID) -> UUID:
+    campaign_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status, "
+                "created_at, updated_at) VALUES (:c, :t, :a, 'Reminders', 'service', 'running', "
+                "now(), now())"
+            ),
+            {"c": campaign_id, "t": tenant_id, "a": agent_id},
+        )
+    return campaign_id
+
+
+async def _hung_up(
+    tenant_id: UUID, agent_id: UUID, campaign_id: UUID, *, at: datetime, calls: int = 6
+) -> None:
+    """The campaign rang `calls` people, and each ended the call after four seconds."""
+    async with tenant_session(tenant_id) as session:
+        for n in range(calls):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    "to_e164, campaign_id, status, started_at, duration_s, created_at, updated_at) "
+                    "VALUES (:i, :t, :a, 'hung-' || :i, 'outbound', '+919000000073', :c, "
+                    "'completed', :at, 4, :at, now())"
+                ),
+                {
+                    "i": uuid.uuid4(),
+                    "t": tenant_id,
+                    "a": agent_id,
+                    "c": campaign_id,
+                    "at": at + timedelta(seconds=n),
+                },
+            )
+
+
+async def _statuses(tenant_id: UUID) -> dict[UUID, tuple[str, bool]]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text("SELECT id, status, paused_by_heal_id IS NOT NULL FROM campaigns")
+        )
+        return {r[0]: (r[1], r[2]) for r in rows}
+
+
+async def _held(tenant_id: UUID, agent_id: UUID) -> str | None:
+    async with tenant_session(tenant_id) as session:
+        reason = await session.scalar(
+            text("SELECT inbound_silence_reason FROM agents WHERE id = :a"), {"a": agent_id}
+        )
+    return None if reason is None else str(reason)
+
+
+async def test_a_campaign_people_hang_up_on_says_nothing_of_the_line() -> None:
+    tenant_id, agent_id, _ = await _org("hung")
+    campaign_id = await _campaign(tenant_id, agent_id)
+    start = health.window_start(datetime.now(UTC)) - health.WINDOW
+    await _hung_up(tenant_id, agent_id, campaign_id, at=start + timedelta(minutes=1))
+    async with tenant_session(tenant_id) as session:
+        assert await health.count_window(session, start=start) == []
+        assert await health.calls_since(session, agent_id=agent_id, since=start) == (0, 0)
+        assert await health.calls_since(
+            session, agent_id=agent_id, since=start, campaign_id=campaign_id
+        ) == (6, 6)
+        [found] = await health.campaigns_hung_up_on(session, start=start, end=start + health.WINDOW)
+    assert (found.agent_id, found.campaign_id) == (agent_id, campaign_id)
+
+
+async def test_a_call_a_fault_of_ours_ended_still_counts_against_the_line() -> None:
+    tenant_id, agent_id, _ = await _org("ours")
+    campaign_id = await _campaign(tenant_id, agent_id)
+    start = health.window_start(datetime.now(UTC)) - health.WINDOW
+    await _hung_up(tenant_id, agent_id, campaign_id, at=start + timedelta(minutes=1))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE calls SET ending = '{\"cut_short\": true}'"))
+        assert await health.calls_since(session, agent_id=agent_id, since=start) == (6, 6)
+        assert (
+            await health.campaigns_hung_up_on(session, start=start, end=start + health.WINDOW) == []
+        )
+
+
+async def test_callers_who_hang_up_on_the_line_itself_still_count_against_it() -> None:
+    tenant_id, agent_id, _ = await _org("callers")
+    start = health.window_start(datetime.now(UTC)) - health.WINDOW
+    for minute in range(6):
+        at = start + timedelta(minutes=minute)
+        await _call(tenant_id, agent_id, at=at, status="completed", seconds=4)
+    async with tenant_session(tenant_id) as session:
+        [mine] = await health.count_window(session, start=start)
+    assert (mine.calls, mine.short_calls) == (6, 6)
+
+
+@pytest.fixture
+def _agent_reads_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def live(*_: object) -> tuple[str, ...]:
+        return ("fake",)
+
+    async def no_keys(*_: object) -> bool:
+        return False
+
+    async def repaired(*_: object) -> str:
+        return "ok"
+
+    async def well(*_: object) -> bool:
+        return True
+
+    monkeypatch.setattr(healer, "_live_engines", live)
+    monkeypatch.setattr(healer, "_waits_for_keys", no_keys)
+    monkeypatch.setattr(healer, "repair_agent_plumbing", repaired)
+    monkeypatch.setattr(healer, "_reads_back_well", well)
+
+
+async def _next_step(key: str) -> Any:
+    """One more look of the healer's at the check."""
+    async with untenanted_session() as session:
+        incident = await incidents.open_for(session, key)
+    assert incident is not None
+    await healer._line_protection(incident)
+    async with untenanted_session() as session:
+        after = await incidents.read_incident(session, incident.id)
+    assert after is not None
+    return after
+
+
+async def test_only_the_campaign_they_were_on_is_held_back(
+    _agent_reads_back: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id, agent_id, _ = await _org("onlyit")
+    hung, other = await _campaign(tenant_id, agent_id), await _campaign(tenant_id, agent_id)
+    now = datetime.now(UTC)
+    latest = health.window_start(now) - health.WINDOW
+    await _hung_up(tenant_id, agent_id, hung, at=latest + timedelta(minutes=1))
+
+    async def one_pass() -> Counter[str]:
+        tally: Counter[str] = Counter()
+        scored = await healer._score_tenant(tenant_id, latest=latest, now=now, tally=tally)
+        for verdict in scored.verdicts:
+            await healer._open_for_verdict(tenant_id, verdict, tally)
+        await healer._act_on_calls(tenant_id, scored, tally)
+        return tally
+
+    tally = await one_pass()
+    assert tally["opened_campaign_check"] == 1 and not tally["opened_line_protection"]
+    assert not (await one_pass())["opened_campaign_check"], "one check of one campaign at a time"
+    key = incidents.campaign_key(agent_id, hung)
+
+    assert (await _next_step(key)).last_outcome == "repaired"
+    await _hung_up(tenant_id, agent_id, hung, at=datetime.now(UTC) + timedelta(seconds=1))
+    assert (await _next_step(key)).last_outcome == "campaign_held"
+    assert await _statuses(tenant_id) == {hung: ("paused", True), other: ("running", False)}
+    assert await _held(tenant_id, agent_id) is None, "the business's own callers are answered"
+
+    # It is not started again before the shortest hold is over, and then it is.
+    assert (await _next_step(key)).last_outcome == "campaign_held"
+    monkeypatch.setattr(healer, "MIN_HOLD", timedelta(0))
+    assert (await _next_step(key)).last_outcome == "campaign_probation"
+    assert (await _statuses(tenant_id))[hung] == ("running", False)
+
+    # Again: it waits for a person, whose word starts it.
+    await _hung_up(tenant_id, agent_id, hung, at=datetime.now(UTC) + timedelta(seconds=1))
+    again = await _next_step(key)
+    assert (again.state, again.last_outcome) == ("escalated", "campaign_held_for_person")
+    assert (await _statuses(tenant_id))[hung] == ("paused", True)
+    await healer.restore_by_person(again, actor_type="admin", actor_id=None)
+    assert (await _statuses(tenant_id))[hung] == ("running", False)
+    assert await _held(tenant_id, agent_id) is None
+
+
+async def test_a_campaign_its_owner_starts_again_is_left_to_them(_agent_reads_back: None) -> None:
+    tenant_id, agent_id, _ = await _org("owner")
+    hung = await _campaign(tenant_id, agent_id)
+    found = health.HungUpOn(agent_id=agent_id, campaign_id=hung, last_at=datetime.now(UTC))
+    await healer._open_campaign_check(tenant_id, found, Counter())
+    key = incidents.campaign_key(agent_id, hung)
+    await _next_step(key)
+    await _hung_up(tenant_id, agent_id, hung, at=datetime.now(UTC) + timedelta(seconds=1))
+    await _next_step(key)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE campaigns SET status = 'running', paused_by_heal_id = NULL")
+        )
+    closed = await _next_step(key)
+    assert (closed.state, closed.closed_reason) == ("resolved", "cause_gone")
+    assert (await _statuses(tenant_id))[hung] == ("running", False)
+
+
+async def test_somebody_ringing_back_after_ending_a_campaign_call_checks_no_line() -> None:
+    tenant_id, agent_id, _ = await _org("ringback")
+    campaign_id = await _campaign(tenant_id, agent_id)
+    now = datetime.now(UTC)
+    await _hung_up(tenant_id, agent_id, campaign_id, at=now - timedelta(minutes=5), calls=1)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, from_e164, "
+                "status, started_at, duration_s, created_at, updated_at) VALUES (:i, :t, :a, "
+                "'back-' || :i, 'inbound', '+919000000073', 'completed', :at, 60, :at, now())"
+            ),
+            {"i": uuid.uuid4(), "t": tenant_id, "a": agent_id, "at": now - timedelta(minutes=2)},
+        )
+        assert await healer_watch.repeat_callers(session) == {}
+        # The same after a short call that was no campaign's: the line is looked at.
+        await session.execute(text("UPDATE calls SET campaign_id = NULL"))
+        assert (await healer_watch.repeat_callers(session))[agent_id].calls == 1
