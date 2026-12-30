@@ -330,7 +330,11 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
         "agents",
         "how it sounds and handles calls, longest call, AI model, caller memory, screen guide",
     ),
-    AreaEntry("agent_handover_set", "agents", "who it may put a caller through to, in order"),
+    AreaEntry(
+        "agent_handover_set",
+        "agents",
+        "who it puts callers through to, and urgent calls",
+    ),
     AreaEntry("agent_action_set", "agents", "add (action_id null) or change an in-call action"),
     AreaEntry("agent_action_switch", "agents", "switch one in-call action, or all, on or off"),
     AreaEntry("agent_action_remove", "agents", "remove an in-call action"),

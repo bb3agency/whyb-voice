@@ -27,7 +27,7 @@ click it saves.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Final, Literal, get_args
 from uuid import UUID
@@ -41,6 +41,7 @@ from apps.api.agents import (
     call_handling,
     lifecycle,
     publishing,
+    urgent_calls,
     voice_tuning,
 )
 from apps.api.agents import handoff as handoff_service
@@ -863,6 +864,27 @@ class _Member(BaseModel):
     active: bool
 
 
+class _Urgent(BaseModel):
+    """What to change about urgent callers (D-1380); null leaves that part as it is."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool | None = None
+    hours: Literal["always", "open"] | None = None
+    signs: (
+        Annotated[
+            list[Annotated[str, Field(max_length=handoff_service.MAX_URGENT_SIGN_CHARS)]],
+            Field(max_length=handoff_service.MAX_URGENT_SIGNS),
+        ]
+        | None
+    ) = None
+    #: "" goes back to the platform's own number.
+    help_number: Annotated[str, Field(pattern=r"^([0-9]{3,12})?$")] | None = None
+    people: Annotated[list[UUID], Field(max_length=handoff_service.MAX_HANDOFF_MEMBERS)] | None = (
+        None
+    )
+
+
 class _HandoverArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -870,6 +892,58 @@ class _HandoverArgs(BaseModel):
     enabled: bool
     trigger: Annotated[str, Field(max_length=1000)] | None
     members: Annotated[list[_Member], Field(max_length=handoff_service.MAX_HANDOFF_MEMBERS)] | None
+    urgent: _Urgent | None = None
+
+
+def _urgent_after(
+    asked: _Urgent, held: handoff_service.UrgentChoice
+) -> handoff_service.UrgentChoice:
+    """`held` with what was asked. Every sign is offered as the AI's: the save keeps that only for
+    one that still reads as the AI wrote it (`handoff.replace_handoff`)."""
+    return handoff_service.UrgentChoice(
+        enabled=held.enabled if asked.enabled is None else asked.enabled,
+        hours=asked.hours or held.hours,
+        signs=held.signs
+        if asked.signs is None
+        else tuple((strip_invisible(sign), "ai") for sign in asked.signs),
+        help_number=held.help_number if asked.help_number is None else asked.help_number or None,
+    )
+
+
+def _urgent_words(
+    urgent: handoff_service.UrgentChoice, people: list[str], *, default_number: str
+) -> str:
+    if not urgent.enabled:
+        return "Urgent calls: off."
+    when = "day and night" if urgent.hours == "always" else "in opening hours"
+    signs = "; ".join(sign for sign, _by in urgent.signs or ())
+    return (
+        f"Urgent calls: on, {when}, ringing everybody at once: {', '.join(people) or 'nobody'}."
+        + (f" Urgent for this business: {signs}." if signs else "")
+        + f" Number told first to a caller in danger: {urgent.help_number or default_number}."
+    )
+
+
+def _urgent_people(
+    members: list[handoff_service.HandoffMemberWrite],
+    chosen: list[UUID],
+    on_list: Mapping[UUID, handoff_service.RosterMember],
+) -> list[handoff_service.HandoffMemberWrite]:
+    """`members` with exactly `chosen` rung for an urgent caller: anybody new is added for that
+    alone, and somebody who was there for nothing else goes."""
+    out = [
+        replace(m, takes_urgent=m.contact_id in chosen)
+        for m in members
+        if m.contact_id in chosen
+        or m.takes_calls
+        or (m.takes_calls is None and on_list[m.contact_id].takes_calls)
+    ]
+    listed = {m.contact_id for m in out}
+    return out + [
+        handoff_service.HandoffMemberWrite(contact_id=one, takes_calls=False, takes_urgent=True)
+        for one in dict.fromkeys(chosen)
+        if one not in listed
+    ]
 
 
 async def _contacts(session: AsyncSession) -> dict[UUID, str]:
@@ -881,16 +955,14 @@ async def _contacts(session: AsyncSession) -> dict[UUID, str]:
 
 
 async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
-    del actor
     parsed = parse_args(_HandoverArgs, args)
     name, _status = await _name_status(session, parsed.agent_id)
-    roster = [
-        m for m in await handoff_service.roster(session, agent_id=parsed.agent_id) if m.takes_calls
-    ]
+    everybody = await handoff_service.roster(session, agent_id=parsed.agent_id)
+    roster = [m for m in everybody if m.takes_calls]
     contacts = await _contacts(session)
     held = (
         await session.execute(
-            text("SELECT handoff_enabled, handoff_trigger FROM agents WHERE id = :aid"),
+            text(f"SELECT {handoff_service.HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
             {"aid": parsed.agent_id},
         )
     ).one()
@@ -921,6 +993,29 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
         return ", ".join(names) or "nobody"
 
     was = [{"contact_id": str(m.contact_id), "active": m.active} for m in roster if m.contact_id]
+    rung = [m.contact_id for m in everybody if m.takes_urgent and m.contact_id]
+    number = urgent_calls.help_number_of(None)
+    urgent_was = handoff_service.stored_choices(held).urgent
+    said_was = _urgent_words(urgent_was, [contacts[one] for one in rung], default_number=number)
+    said_now = ""
+    if parsed.urgent is not None:
+        if not urgent_calls.urgent_open_to(actor.tenant_id):
+            raise WriteRefusedError(
+                "urgent calls are not open for this account yet; say so and change nothing"
+            )
+        chosen = rung if parsed.urgent.people is None else parsed.urgent.people
+        if any(one not in contacts for one in chosen):
+            raise WriteRefusedError(
+                "a person in `urgent.people` is not one of this business's contacts; read them "
+                "with `agent_settings` part `handover`"
+            )
+        after = _urgent_after(parsed.urgent, urgent_was)
+        if after.enabled and not chosen:
+            raise WriteRefusedError(
+                "urgent calls are switched on but nobody is chosen; name who to ring in "
+                "`urgent.people`"
+            )
+        said_now = _urgent_words(after, [contacts[one] for one in chosen], default_number=number)
     return Plan(
         object_id=str(parsed.agent_id),
         title="Change who this agent hands callers to",
@@ -929,10 +1024,15 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
             + ("may put a caller through to a person" if parsed.enabled else "will not hand over")
             + f", trying in this order: {people(members)}."
             + (f" It hands over when: “{trigger}”." if trigger and trigger != held[1] else "")
+            + (f" {said_now}" if said_now else "")
             + " It applies from the next call."
         ),
-        current=("on: " if held[0] else "off: ") + people(was),
-        proposed=("on: " if parsed.enabled else "off: ") + people(members),
+        current=("on: " if held[0] else "off: ")
+        + people(was)
+        + (f". {said_was}" if said_now else ""),
+        proposed=("on: " if parsed.enabled else "off: ")
+        + people(members)
+        + (f". {said_now}" if said_now else ""),
         cost=None,
         reversal="Change the list again on the agent's Hand-over section.",
         args={
@@ -941,6 +1041,9 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
             # Null for what was not mentioned: another change on the same card may set it first.
             "trigger": None if parsed.trigger is None else trigger,
             "members": None if parsed.members is None else members,
+            "urgent": None
+            if parsed.urgent is None
+            else parsed.urgent.model_dump(mode="json", exclude_none=True),
         },
     )
 
@@ -988,6 +1091,18 @@ async def _execute_handover(
         for one, held in kept.items()
         if one not in named and held.takes_urgent
     ]
+    urgent = None
+    if args.get("urgent") is not None:
+        asked = _Urgent.model_validate(args["urgent"])
+        held_row = (
+            await session.execute(
+                text(f"SELECT {handoff_service.HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
+                {"aid": agent_id},
+            )
+        ).one()
+        urgent = _urgent_after(asked, handoff_service.stored_choices(held_row).urgent)
+        if asked.people is not None:
+            members = _urgent_people(members, asked.people, kept)
     await handoff_service.replace_handoff(
         session,
         tenant_id=actor.tenant_id,
@@ -995,6 +1110,7 @@ async def _execute_handover(
         enabled=bool(args["enabled"]),
         trigger=str(trigger) if trigger else None,
         members=members,
+        urgent=urgent,
     )
     return Executed(
         applied=True,
@@ -1015,7 +1131,9 @@ AGENT_HANDOVER_SET: Final = ActionTool(
         "agent_handover_set",
         "Propose who an agent may put a caller through to, in order. People are business "
         "contacts from `agent_settings` part `handover`; never ask for or repeat a phone "
-        "number." + PROPOSES_ONLY,
+        "number. Also urgent calls: a caller who cannot wait is connected to everybody chosen, all "
+        "at once. Read `handover` first and pass `enabled` as it is when only urgent calls change."
+        + PROPOSES_ONLY,
         {
             "agent_id": _ID,
             "enabled": {"type": "boolean", "description": "Hand callers over at all."},
@@ -1040,6 +1158,47 @@ AGENT_HANDOVER_SET: Final = ActionTool(
                     {"type": "null"},
                 ],
                 "description": "The whole list in order, or null to keep it.",
+            },
+            "urgent": {
+                "anyOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "enabled": {"type": ["boolean", "null"]},
+                            "hours": {
+                                "anyOf": [
+                                    {"type": "string", "enum": ["always", "open"]},
+                                    {"type": "null"},
+                                ],
+                                "description": "always: day and night. open: opening hours.",
+                            },
+                            "signs": {
+                                "anyOf": [
+                                    {"type": "array", "items": {"type": "string"}},
+                                    {"type": "null"},
+                                ],
+                                "description": "The whole list of what is urgent here, one "
+                                "situation each in the owner's plain words.",
+                            },
+                            "help_number": {
+                                "type": ["string", "null"],
+                                "description": "Told first to a caller in danger, digits only; "
+                                "empty for the standard one.",
+                            },
+                            "people": {
+                                "anyOf": [
+                                    {"type": "array", "items": {"type": "string"}},
+                                    {"type": "null"},
+                                ],
+                                "description": "contact_id of everybody to ring, the whole list.",
+                            },
+                        },
+                        "required": ["enabled", "hours", "signs", "help_number", "people"],
+                        "additionalProperties": False,
+                    },
+                    {"type": "null"},
+                ],
+                "description": "Urgent calls, null to leave them. Inside, null keeps that part.",
             },
         },
     ),

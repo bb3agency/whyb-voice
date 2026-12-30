@@ -7,13 +7,17 @@
     "Can my agent transfer a call to me?",
     "How do I add someone to take calls?",
     "Callers want to talk to a human",
-    "Why did a transfer not go through?"
+    "Why did a transfer not go through?",
+    "Can an urgent caller reach me at night?",
+    "What counts as an urgent call?"
   ],
   "also": [
     "customer wants to talk to a human",
     "transfer to my mobile",
     "call was not connected to me",
-    "speak to the manager"
+    "speak to the manager",
+    "emergency call from a customer",
+    "ring all of us at once"
   ],
   "answer": "Choose who takes the call on the agent's page. When a caller asks for a person, the agent rings the first one on the list who is free.",
   "steps": [
@@ -30,7 +34,9 @@
   ],
   "notes": [
     "Outside your hours, or if nobody picks up, the agent offers a call-back instead.",
-    "When someone is away, switch them off in the list. They keep their place."
+    "When someone is away, switch them off in the list. They keep their place.",
+    "For an urgent caller the agent rings everybody you choose at once, day and night. The first to pick up is connected.",
+    "You decide what is urgent. If the agent's page does not show urgent calls, they are not open for you yet."
   ],
   "screen": "/c/{slug}/agents",
   "permission": "org:manage",

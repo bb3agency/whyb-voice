@@ -53,6 +53,7 @@ from apps.api.agents import (
     speech_heal,
     test_conversations,
     trial_results,
+    urgent_calls,
     voice_tuning,
 )
 from apps.api.agents import handoff as handoff_service
@@ -493,15 +494,42 @@ async def _mistakes_part(session: AsyncSession, agent_id: UUID) -> list[str]:
     return lines
 
 
-async def _handover_part(session: AsyncSession, agent_id: UUID) -> list[str]:
+def _urgent_lines(
+    urgent: handoff_service.UrgentChoice,
+    roster: list[handoff_service.RosterMember],
+    tenant_id: UUID | None,
+) -> list[str]:
+    """Urgent callers (D-1380) as `agent_handover_set` takes them: who is rung, when, what counts
+    as urgent here and the number told first."""
+    if tenant_id is None or not urgent_calls.urgent_open_to(tenant_id):
+        return ["Urgent calls: not open for this account yet."]
+    when = "day and night" if urgent.hours == "always" else "in opening hours"
+    rung = "; ".join(
+        f"{m.label} ({'on' if m.active else 'off for now'}) [contact_id {m.contact_id}]"
+        for m in roster
+        if m.takes_urgent
+    )
+    signs = "; ".join(
+        f"{sign}{' (suggested by WHYB Voice)' if by == 'ai' else ''}"
+        for sign, by in urgent.signs or ()
+    )
+    number = urgent_calls.help_number_of(urgent.help_number)
+    return [
+        f"Urgent calls: {_on(urgent.enabled)}, {when}. Rung all at once: {rung or 'nobody'}",
+        "What is urgent for this business: "
+        + (signs or ("being worked out" if urgent.signs is None else "nothing listed"))
+        + f". Number told first to a caller in danger: {number}",
+    ]
+
+
+async def _handover_part(session: AsyncSession, context: ToolContext, agent_id: UUID) -> list[str]:
     held = (
         await session.execute(
-            text("SELECT handoff_enabled, handoff_trigger FROM agents WHERE id = :aid"),
+            text(f"SELECT {handoff_service.HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
             {"aid": agent_id},
         )
     ).one()
     roster = await handoff_service.roster(session, agent_id=agent_id)
-    urgent = [m for m in roster if m.takes_urgent]
     contacts = (
         await session.execute(text("SELECT id, label FROM business_contacts ORDER BY label"))
     ).all()
@@ -517,14 +545,7 @@ async def _handover_part(session: AsyncSession, agent_id: UUID) -> list[str]:
             )
             or "nobody"
         ),
-        *(
-            [
-                "Rung all at once for urgent calls: "
-                + "; ".join(f"{m.label} ({'on' if m.active else 'off for now'})" for m in urgent)
-            ]
-            if urgent
-            else []
-        ),
+        *_urgent_lines(handoff_service.stored_choices(held).urgent, roster, context.tenant_id),
         "Business contacts who can be added: "
         + ("; ".join(f"{r[1]} [contact_id {r[0]}]" for r in contacts) or "none yet"),
         *await _team_alert_lines(session, agent_id),
@@ -722,7 +743,7 @@ async def _agent_settings(
     elif part == "script":
         lines = await _script_part(session, agent_id)
     elif part == "handover":
-        lines = await _handover_part(session, agent_id)
+        lines = await _handover_part(session, context, agent_id)
     elif part == "actions":
         lines = await _actions_part(session, agent_id)
     elif part == "tests":
@@ -740,7 +761,7 @@ AGENT_SETTINGS_READ: Final = ReadTool(
         "One part of an agent's set-up: `settings` (voice, call handling, longest call, AI "
         "model, caller memory), `script` (its current script, to show or print), "
         "`handover` "
-        "(who it hands callers to, and contacts), `actions` (in-call actions and "
+        "(who it hands callers to, urgent calls, and contacts), `actions` (in-call actions and "
         "connections), `lead_fields` (what it writes down and suggestions), `tests` (latest "
         "practice "
         "tests) or `mistakes` (mistakes on real calls)."

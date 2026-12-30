@@ -467,7 +467,7 @@ async def test_the_job_attaches_findings_rewrites_the_step_once_and_meters(
     ask = _Ask(_labels())
     metered: list[Any] = []
     rewrites: list[dict[str, str]] = []
-    agent = SimpleNamespace(direction="outbound", known="", language="te-IN")
+    agent = SimpleNamespace(direction="outbound", known="", language="te-IN", urgent=None)
 
     async def fake_agent(*_a: Any) -> tuple[Any, None]:
         return agent, None
