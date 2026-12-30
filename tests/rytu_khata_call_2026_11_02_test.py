@@ -57,7 +57,7 @@ def _cfg(**over: Any) -> AgentConfig:
 def test_only_a_hello_or_yes_goes_on_and_a_no_asks_when_or_closes() -> None:
     rule = OPENING_CONTINUES_RULE
     assert "a word or two" not in rule.lower()
-    assert "first hello or yes, in any language, means they are there" in PLACED_CALL_HELLO_RULE
+    assert "first hello or yes, in any language: say why you call" in PLACED_CALL_HELLO_RULE
     assert "A no, busy or later? Ask when suits them, or close politely." in rule
     assert "re-ask if now suits" in rule, "asking when is not asking again whether now"
 

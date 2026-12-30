@@ -5,8 +5,8 @@ a voice and settings, with no script of its own. So the first run no longer buil
 from a written script. After "About your business":
 
 1. **Name and voice** (`save_agent`): the agent is made with the default agent's name
-   (`agents/default_agent`), its voice and its languages, and nothing else. Its AI notice is
-   switched on by a job, as the build's last step did for the agent it made (D-864). Making
+   (`agents/default_agent`), its voice and its languages, and nothing else. Both notices stay
+   off until the owner switches one on (D-1360). Making
    it queues Pip's company training in the background (`lifecycle.create_agent`, D-1034).
 2. **What first?** (`start_work`): "Answer my calls" drafts an inbound line in the agent's
    voice, with no number needed; "Call people" drafts a campaign. Either one's script is
@@ -39,7 +39,6 @@ from apps.api.core.logging import get_logger
 from apps.api.first_run.documents import read_documents
 from apps.api.first_run.names import identity_with_name
 from apps.api.first_run.service import RunState, ensure_run, live_work_ids, read_state
-from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.business_copy import queue_generation
 
 if TYPE_CHECKING:
@@ -49,9 +48,6 @@ log = get_logger(__name__)
 
 FirstWork = Literal["answer_calls", "call_leads"]
 FIRST_WORKS: Final[tuple[FirstWork, ...]] = ("answer_calls", "call_leads")
-
-#: The first agent's AI notice switched on (`workers/first_run.switch_on_first_notice`).
-NOTICE_JOB: Final = "switch_on_first_notice"
 
 #: What Pip writes from when the owner gave only files, not words: the work's own purpose.
 DEFAULT_TASK: Final[dict[FirstWork, str]] = {
@@ -150,11 +146,6 @@ async def save_agent(
                 voice_state = {"state": "done", **voice}
             except ProblemError as refused:
                 log.info("first_run_voice_refused", extra={"reason": refused.code})
-        await enqueue_outbox(
-            session,
-            job=NOTICE_JOB,
-            payload={"tenant_id": str(tenant_id), "agent_id": str(agent_id)},
-        )
         if may_spend_ai and (row.brief or "").strip():
             # The business's examples written again from the owner's own words, once, when its
             # first agent is made: the signup run had only the business type and name. The
@@ -774,7 +765,6 @@ __all__ = [
     "DEFAULT_TASK",
     "FIRST_CAMPAIGN_NAME",
     "FIRST_WORKS",
-    "NOTICE_JOB",
     "READY_MADE",
     "FirstWork",
     "resave_ready_made",

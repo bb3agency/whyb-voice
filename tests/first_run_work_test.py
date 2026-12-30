@@ -2,8 +2,8 @@
 
 1. "About your business": the owner's words become the company training's overview, until a
    training is saved.
-2. "Name and voice": the agent is made with no script of its own, its AI notice is switched
-   on by a job, and Pip's company training is queued in the background (D-1034).
+2. "Name and voice": the agent is made with no script of its own and both notices off,
+   and Pip's company training is queued in the background (D-1034).
 3. "What first?": a draft inbound line (no number) or a draft campaign, its main task the
    owner's words, Pip's script asked for with `auto_save`; the agent takes the work's
    direction while it is a draft.
@@ -24,7 +24,6 @@ from apps.api.agents import company_training
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.first_run import routes as first_run_routes
 from apps.api.first_run import work
-from apps.api.first_run.work import NOTICE_JOB
 from apps.api.inbound import lines
 from apps.workers import campaign_script
 from sqlalchemy import text
@@ -106,9 +105,6 @@ async def test_name_and_voice_makes_an_agent_with_no_script_and_asks_for_the_tra
     assert (agent.name, agent.direction, agent.status) == ("Anjali", "inbound", "draft")
     assert agent.system_prompt_id is None, "the agent has no script of its own"
     assert agent.languages_extra == ["en-IN"]
-    assert await _outbox(NOTICE_JOB, tenant_id) == [
-        {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
-    ]
     async with tenant_session(tenant_id) as session:
         training = await company_training.read_training(session, tenant_id)
         record = (
@@ -129,7 +125,6 @@ async def test_name_and_voice_makes_an_agent_with_no_script_and_asks_for_the_tra
     assert (await _one(tenant_id, "SELECT name FROM agents WHERE id = :a", a=agent_id)).name == (
         "Priya"
     )
-    assert len(await _outbox(NOTICE_JOB, tenant_id)) == 1
 
 
 async def test_what_first_drafts_a_line_with_no_number_and_pip_writes_it() -> None:

@@ -1,4 +1,4 @@
-"""The work behind "Meet your agent" (D-855), from the outbox: hear, ask, notice.
+"""The work behind "Meet your agent" (D-855), from the outbox: hear, ask.
 
 1. HEAR one spoken piece of the brief (`hear_first_run_recording`): speech-to-text with the
    owner's language as a hint, metered at our cost under its own feature, and the audio
@@ -9,9 +9,6 @@
    only through `first_run/questions.written_questions`, which drops any item that breaks a
    rule. Without a model, or with nothing left, the fixed questions for the profile's empty
    sections are asked instead: the step never stops for lack of AI.
-3. NOTICE (`switch_on_first_notice`): the first agent made on "Name and voice" gets its AI
-   notice switched on for the account (D-864, D-1021), unless the owner switched it off or a
-   greeting leaves no room for it.
 
 The model reads the owner's own words about their business (the tenant-authored class
 `script_assist` serves), never a caller's, and none of it is logged (hard rule 6). The
@@ -36,14 +33,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.business_frame import BUSINESS_FRAME
 
 from apps.api.agents.assist_leg import account_assist_leg
-from apps.api.agents.publishing import (
-    LEGACY_AGENT_AI_OFF_ACTION,
-    audit_action_for,
-    set_account_notices,
-)
 from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped
 from apps.api.billing.models import ASSIST_FEATURE_FIRST_RUN
-from apps.api.compliance.audit import write_audit
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
@@ -75,7 +66,6 @@ from apps.api.first_run.questions import (
     written_questions,
 )
 from apps.api.first_run.service import HEAR_JOB, QUESTIONS_JOB, store_questions
-from apps.api.first_run.work import NOTICE_JOB
 from apps.api.tenancy.business_profile import Profile, load_profile
 from apps.workers.redaction import redact
 from apps.workers.script_assist import (
@@ -89,9 +79,6 @@ log = get_logger(__name__)
 
 #: `usage_events.meta.feature` for hearing a spoken brief. Absorbed, as the teach box's is.
 ASSIST_FEATURE_FIRST_RUN_VOICE: Final = "first_run_voice"
-
-#: The switch the notice step turns on: the account's AI notice (D-1021).
-AI_NOTICE: Final = "ai_disclosure_enabled"
 
 #: How long the question writer waits for a document still being read before going on
 #: without it (D-918). Inside `WorkerSettings.job_timeout` (300 s) with the question writer's
@@ -562,82 +549,8 @@ async def _meter(
     )
 
 
-# --------------------------------------------------------------------------- notice
-
-
-async def _ai_notice_on_file(tenant_id: UUID, agent_id: UUID) -> tuple[str, bool]:
-    """(the agent's AI sentence, whether the owner ever switched the AI notice off: the
-    account's switch (D-1021), or this agent's before the switch moved to the account)."""
-    async with tenant_session(tenant_id) as session:
-        line = (
-            await session.execute(
-                text("SELECT ai_disclosure_line FROM agents WHERE id = :aid"), {"aid": agent_id}
-            )
-        ).scalar()
-        owner_off = (
-            await session.execute(
-                text(
-                    "SELECT 1 FROM audit_log WHERE (action = :account AND object_id = :t) "
-                    "OR (action = :agent AND object_id = :o) LIMIT 1"
-                ),
-                {
-                    "account": audit_action_for(AI_NOTICE, enabled=False),
-                    "t": str(tenant_id),
-                    "agent": LEGACY_AGENT_AI_OFF_ACTION,
-                    "o": str(agent_id),
-                },
-            )
-        ).first()
-    return (line or "").strip(), owner_off is not None
-
-
-async def _switch_on_ai_notice(tenant_id: UUID, agent_id: UUID) -> dict[str, Any]:
-    """Switch the account's AI notice on, so the first agent says it in its opening (D-864).
-
-    An account starts with both notices off (D-669), so without this the first run's agent
-    would open with no AI notice. The recording notice is left as it is: it is the owner's
-    choice (D-669, D-163). An owner who has switched the AI notice off keeps that choice.
-    Through `set_account_notices`, the one writer of the switch (D-1021), so every published
-    agent's greeting is checked (D-846) and the change reaches every live agent; audited as
-    the system, as the switch route audits the owner."""
-    line, owner_off = await _ai_notice_on_file(tenant_id, agent_id)
-    if not line:
-        return {"state": "missing"}
-    if owner_off:
-        return {"state": "off"}
-    try:
-        result = await set_account_notices(
-            tenant_id=tenant_id, ai_disclosure_enabled=True, recording_notice_enabled=None
-        )
-    except ProblemError as refused:
-        log.info("first_run_notice_refused", extra={"reason": refused.code})
-        return {"state": "no_room"}
-    if result.changed:
-        async with tenant_session(tenant_id) as session:
-            await write_audit(
-                session,
-                action=audit_action_for(AI_NOTICE, enabled=True),
-                tenant_id=tenant_id,
-                object_type="organization",
-                object_id=str(tenant_id),
-                summary={"agent_id": str(agent_id), "by": "first_run"},
-            )
-    return {"state": "done"}
-
-
-async def switch_on_first_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    """The first agent made on "Name and voice" (Phase 3b) gets its AI notice switched on
-    (D-864). An owner who switched it off keeps that choice."""
-    del ctx
-    tenant_id = UUID(str(payload["tenant_id"]))
-    agent_id = UUID(str(payload["agent_id"]))
-    state = await _switch_on_ai_notice(tenant_id, agent_id)
-    log.info("first_run_notice", extra={"agent_id": str(agent_id), "state": state["state"]})
-    return str(state["state"])
-
-
-#: The outbox job names, as `first_run/service.py` and `first_run/work.py` queue them.
-JOB_NAMES: Final = (HEAR_JOB, QUESTIONS_JOB, NOTICE_JOB)
+#: The outbox job names, as `first_run/service.py` queues them.
+JOB_NAMES: Final = (HEAR_JOB, QUESTIONS_JOB)
 
 __all__ = [
     "ASSIST_FEATURE_FIRST_RUN_VOICE",
@@ -647,6 +560,5 @@ __all__ = [
     "fenced_documents",
     "hear_first_run_recording",
     "owner_documents",
-    "switch_on_first_notice",
     "write_first_run_questions",
 ]

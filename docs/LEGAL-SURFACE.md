@@ -637,9 +637,9 @@ every agent and read back off the engine on every publish and drift sweep; no co
 script can withdraw it. The two volunteered notices are separate switches of the client account (D-1021, one each for every call),
 `organizations.notice_ai_enabled` and `organizations.notice_recording_enabled`, both off by default
 since D-669; the sentences are always on file and `calls.disclosure_played` records NULL,
-not `false`, on a call made while the AI notice was off. The first-run build switches the
-AI notice on for the account unless the owner has turned it off (D-864, kept by the
-founder on 28 Oct 2026, D-921).
+not `false`, on a call made while the AI notice was off. Signing up switches
+neither on: from D-864 until 30 December 2026 the first run switched the AI notice on by
+itself, and the founder ended that (D-1360).
 
 ### F-5 — Retention: the documents and the seed disagree, and I published the seed's numbers. **OURS, founder's call.**
 

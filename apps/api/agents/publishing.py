@@ -422,9 +422,6 @@ DISCLOSURE_TOGGLES: dict[str, str] = {
     "ai_disclosure_enabled": "organization.ai_disclosure",
     "recording_notice_enabled": "organization.recording_notice",
 }
-#: The action a flip of an agent's own switch wrote before D-1021; still read, so an owner
-#: who switched the AI notice off on an agent is not overruled by the first-run step.
-LEGACY_AGENT_AI_OFF_ACTION: Final = "agent.ai_disclosure_disabled"
 
 
 def audit_action_for(field: str, *, enabled: bool) -> str:
@@ -2129,7 +2126,6 @@ __all__ = [
     "DISCLOSURE_TOGGLES",
     "HOLDER_STATES_WORST_FIRST",
     "LANES",
-    "LEGACY_AGENT_AI_OFF_ACTION",
     "PRECEDENCE_RULE",
     "VOICE_NOT_IN_CATALOGUE_NOTE",
     "AgentVoice",
