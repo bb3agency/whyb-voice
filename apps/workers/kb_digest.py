@@ -388,14 +388,15 @@ async def sweep_kb_digests(ctx: dict[str, Any]) -> str:
     from apps.api.kb.digest import queue_digests
 
     queued = 0
-    for walk, statement, owed in (
-        ("kb_digests_left", _LEFT_SQL, None),
-        ("kb_digests_sites", _WITH_A_SITE_SQL, OWED_SITES_SQL),
+    for walk, statement, of_sites in (
+        ("kb_digests_left", _LEFT_SQL, False),
+        ("kb_digests_sites", _WITH_A_SITE_SQL, True),
     ):
         for tenant_id in await _look(walk, statement):
             async with tenant_session(tenant_id) as session:
                 if await account_is_open(session, tenant_id) and (
-                    owed is None or (await session.execute(text(owed))).first() is not None
+                    not of_sites
+                    or (await session.execute(text(OWED_SITES_SQL))).first() is not None
                 ):
                     await queue_digests(session, tenant_id=tenant_id)
                     queued += 1
