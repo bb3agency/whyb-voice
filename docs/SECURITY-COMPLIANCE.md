@@ -936,12 +936,18 @@ here rather than left to a code comment. What it rests on, and what it does NOT 
   scrubber masks email addresses by VALUE and not merely by key, and in-call opt-out
   evidence is redacted before it becomes a `consent_ledger` row — that table is append-only,
   so a number written there could never be corrected.
-- **Channels without a role check keep the mask.** The hot-lead alert email goes to
-  `organizations.billing_email`, which is a billing column and not a `memberships` row: no
-  role, routinely a shared alias or an outside accountant, and mail leaves our control
-  permanently. It carries the masked number and a deep link to the authenticated screen —
-  notification-plus-link, the shape current transactional-email guidance recommends. The
-  CSV export is unchanged: full numbers, `calls:read_raw`, audit row.
+- **Emails to a client's own people carry the whole number (D-1364, founder's yes of 30 Dec
+  2026).** The lead alert, the daily summary and the team alert say it as the screens do, so
+  that the owner can ring the person from the email. It was hidden until then, for a reason
+  that still holds and is accepted as the cost: the lead alert goes to
+  `organizations.billing_email`, a billing column and not a `memberships` row, so no role
+  stands behind its reader, the address may be a shared one or an accountant's, and mail
+  leaves our control for good: it cannot be taken back, and an erasure does not reach it. The
+  email company receives the number too, as section 8 of the Privacy Policy and the
+  sub-processor page say. Unchanged: a number said on the call stays hidden in the call
+  summary (hard rule 5), emails to our own team carry identifiers only, logs carry no number
+  (hard rule 6), and WhatsApp to the owner carries no caller's details. The CSV export:
+  full numbers, `calls:read_raw`, audit row.
 
 ## 5. Application & Infrastructure Security
 

@@ -223,6 +223,11 @@ _LIST_PHOTOS: Final = (
     "from a Google Sheet you choose."
 )
 
+_NUMBER_IN_EMAILS: Final = (
+    "The alerts and daily summaries we email you now have the caller's whole phone number, beside "
+    "their name and the call summary. The company that delivers our emails receives it too."
+)
+
 _CALENDAR_BOTH_WAYS: Final = (
     "Connecting Google Calendar lets your agent see when you are free, add bookings to it, and "
     "keep them the same in both places: we read bookings and events that have a phone number, "
@@ -677,6 +682,15 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 30),
                 summary=_ASSISTANT_ON,
                 instructs_assistant=True,
+            ),
+            Revision(
+                "43",
+                True,
+                "D-1364: section 8 says that the email-delivery provider receives, in a lead alert "
+                "or a daily summary, the lead's name, phone number and the call summary. MATERIAL: "
+                "an existing company receives more.",
+                notified_on=date(2026, 12, 30),
+                summary=_NUMBER_IN_EMAILS,
             ),
         ),
         effective_date="2026-12-30",
@@ -1685,6 +1699,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "company receives it without the owner's tick.",
                 notified_on=date(2026, 12, 30),
                 summary=_ASSISTANT_ON,
+            ),
+            Revision(
+                "37",
+                True,
+                "D-1364: the email-delivery row says that a lead alert or a daily summary carries "
+                "the lead's phone number, whole. MATERIAL: an existing company receives more.",
+                notified_on=date(2026, 12, 30),
+                summary=_NUMBER_IN_EMAILS,
             ),
         ),
         effective_date="2026-12-30",

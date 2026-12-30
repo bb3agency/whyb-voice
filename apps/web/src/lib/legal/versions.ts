@@ -491,6 +491,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:ba3a69c08d2b251bffc7668ec582b9302ea5a13ce9b36b81b265d7ac13457dfd",
       },
+      // D-1364: section 8 says that the email-delivery provider receives, in a lead alert or a daily
+      // summary, the lead's name, phone number and the call summary. MATERIAL: an existing company
+      // receives more.
+      {
+        revision: "43",
+        material: true,
+        contentHash: "sha256:4e85b56674f33e8cfec75846eb318c86101146fd7268a5d8a3afc38714d3ac3f",
+      },
     ],
     effectiveDate: "2026-12-30",
   },
@@ -1419,6 +1427,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "36",
         material: true,
         contentHash: "sha256:f02d5d8f5420e153444dd5f4088d30603ff849ad783d2c70f937e6364377bace",
+      },
+      // D-1364: the email-delivery row says that a lead alert or a daily summary carries the lead's
+      // phone number, whole. MATERIAL: an existing company receives more.
+      {
+        revision: "37",
+        material: true,
+        contentHash: "sha256:e3b6b241e4fd8cfb972584b2870d060f28678fa5f774c4a6994bb9117fe6d079",
       },
     ],
     effectiveDate: "2026-12-30",

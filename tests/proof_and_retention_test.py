@@ -176,8 +176,8 @@ def _summary(**overrides: Any) -> DailySummary:
         "leads": 4,
         "hot_leads": 2,
         "top_hot": (
-            HotLead(name="Sita Rao", phone_masked="[phone ••21]"),
-            HotLead(name=None, phone_masked="[phone ••09]"),
+            HotLead(name="Sita Rao", phone="+919876543221"),
+            HotLead(name=None, phone="+919876543209"),
         ),
         "spent_inr": Decimal("123.40"),
         "per_lead_inr": Decimal("30.85"),
@@ -188,8 +188,8 @@ def _summary(**overrides: Any) -> DailySummary:
 
 def test_the_email_names_hot_leads_with_masked_numbers_and_one_button() -> None:
     email = owner_digest.compose_email(_summary())
-    assert "Sita Rao (number ending 21)" in email.text
-    assert "Name not captured (number ending 09)" in email.text
+    assert "Sita Rao (+91 98765 43221)" in email.text
+    assert "Name not captured (+91 98765 43209)" in email.text
     assert "https://app." in email.text and "/c/ravi-dental" in email.text
     assert email.html is not None and email.html.count("Open your dashboard") >= 1
     assert "₹123.4" in email.text
@@ -663,7 +663,9 @@ class _Sent:
         return True
 
 
-async def test_one_summary_per_ist_day_with_masked_numbers(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_one_summary_per_ist_day_with_the_whole_number(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     tenant_id, _slug, _token = await _make_tenant()
     today = _today_ist()
     async with tenant_session(tenant_id) as session:
@@ -690,8 +692,8 @@ async def test_one_summary_per_ist_day_with_masked_numbers(monkeypatch: pytest.M
     assert await owner_digest.send_one(tenant_id, day=today) == "not_claimed"
     assert len(sent.mails) == first_run
     for mail in sent.mails:
-        assert "Sita Rao (number ending 21)" in mail["body"]
-        assert "9876543221" not in mail["body"] and "9876543221" not in (mail["html"] or "")
+        assert "Sita Rao (+91 98765 43221)" in mail["body"]
+        assert "+91 98765 43221" in (mail["html"] or "")
 
 
 async def test_the_summary_counts_missed_calls_as_the_call_log_does() -> None:

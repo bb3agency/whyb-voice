@@ -1173,7 +1173,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               term: "Transactional email and error monitoring",
               detail:
                 "Our email-delivery and error-monitoring providers are operated from " +
-                "outside India. The first receives email addresses; the second receives " +
+                "outside India. The first receives email addresses and, in a lead alert or a daily " +
+                "summary, the lead's name, phone number and the call summary; the second receives " +
                 "error reports that pass through a redaction hook before they leave the " +
                 "process. Sign-in is no longer on " +
                 "this list: it used to be operated by an overseas provider and is now " +

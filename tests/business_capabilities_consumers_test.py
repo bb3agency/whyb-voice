@@ -248,7 +248,7 @@ def test_a_business_that_sells_nothing_hears_about_interested_users_not_leads() 
         lead_id=uuid.uuid4(),
         words=app,
     ).text
-    assert "The full number is on their page." in body
+    assert "+91 90000 00001" in body and "full number is on" not in body
     assert "Stage: Goal reached" in body
 
 
@@ -284,7 +284,7 @@ def test_a_selling_business_keeps_its_lead_words(words: CallerWords) -> None:
         lead_id=uuid.uuid4(),
         words=words,
     ).text
-    assert "The full number is on their page." in body
+    assert "+91 90000 00001" in body and "full number is on" not in body
 
 
 @pytest.mark.parametrize(
@@ -300,8 +300,8 @@ def test_no_alert_or_summary_says_hot_to_any_business(words: CallerWords) -> Non
         **{
             **{f: getattr(summary, f) for f in summary.__dataclass_fields__},
             "top_hot": (
-                HotLead(name="Ravi", phone_masked="[phone ••01]", goal="App installed"),
-                HotLead(name="Sita", phone_masked="[phone ••02]"),
+                HotLead(name="Ravi", phone="+919000000001", goal="App installed"),
+                HotLead(name="Sita", phone="+919000000002"),
             ),
         }
     )

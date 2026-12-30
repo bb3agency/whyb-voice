@@ -31,6 +31,8 @@ _stub_storage = _stub_storage
 _BUSINESS = "+919900011122"
 #: The call-back number the caller gave on the call.
 _GIVEN = "+919876543210"
+#: The same number as the email writes it.
+_SHOWN = "+91 98765 43210"
 
 
 async def _publish(tenant_id: UUID, e164: str = _BUSINESS) -> None:
@@ -151,7 +153,7 @@ async def test_a_hidden_caller_who_gave_a_number_is_shown_by_that_number(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     body = await _in_call_alert_body(monkeypatch, hidden_marked=True, lead_phone=_GIVEN)
-    assert f"\n{_GIVEN}\n" in body
+    assert f"\n{_SHOWN}\n" in body
     assert _BUSINESS not in body
 
 
