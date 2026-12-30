@@ -88,6 +88,7 @@ from whyb_shared.spoken_style import (
     spelled_address,
     written_form,
 )
+from whyb_shared.voice_session import HAND_OVER, URGENT_HAND_OVER
 
 # Domain aliases.
 E164 = str
@@ -4172,6 +4173,68 @@ def _when_you_cannot_help_section(cfg: AgentConfig) -> str:
     )
 
 
+#: The first line of the urgent-callers block (D-1380).
+URGENT_HEADER: Final = "--- PLATFORM RULES: URGENT CALLERS ---"
+#: The longest one sign may be in the prompt, which is read on every turn of every call.
+URGENT_SIGN_MAX_CHARS: Final = 120
+#: At most this many signs are read on a call.
+URGENT_SIGNS_MAX: Final = 12
+
+
+def _urgent_signs(urgent: UrgentCalls) -> str:
+    """The business's own signs as one line. They stand outside the client fence, so each is one
+    plain phrase with nothing in it that could pass for a section marker (`_MARKER_SHAPES`)."""
+    said = (
+        " ".join(_MARKER_SHAPES.sub(" ", sign).split())[:URGENT_SIGN_MAX_CHARS].rstrip(" .;,")
+        for sign in urgent.signs
+    )
+    return "; ".join(dict.fromkeys(sign for sign in said if sign))
+
+
+def _urgent_section(cfg: AgentConfig) -> str:
+    """How the agent treats a caller who cannot wait, or nothing where its owner has not switched
+    urgent calls on.
+
+    What is urgent is stated as grounds to reason from and never as a list of cases: the only cases
+    named are the business's own (`UrgentCalls.signs`), as examples. It comes after the script and
+    the account rules, so a script's older "say the number and end the call" step is read under it
+    and loses to it; the confidentiality and truthful-answer blocks still come later.
+
+    Both tools are named because either may be missing on one call: the urgent one outside the hours
+    the owner chose, or on an engine with one hand-over tool only."""
+    urgent = cfg.urgent
+    if urgent is None:
+        return ""
+    signs = _urgent_signs(urgent)
+    known = (
+        f"- At this business, urgent looks like: {signs}. These are examples, not the limits: "
+        "anything clearly as urgent counts too.\n"
+        if signs
+        else ""
+    )
+    number = " ".join(digit for digit in urgent.help_number if digit.isdigit())
+    return (
+        f"{URGENT_HEADER}\n"
+        f"Help number, for a person in danger: {number}. Say it digit by digit.\n"
+        "- On every turn, notice when what they tell you cannot wait: a person's safety or health "
+        "is at risk now, harm or loss grows while they wait, or somebody is stuck and cannot get "
+        "out of it alone. Go by the meaning, in any language, also when it is said calmly, in "
+        "passing or about somebody else.\n"
+        f"{known}"
+        "- Wanting something soon, being annoyed or asking for a person is not urgent by itself.\n"
+        "- When it is urgent, leave the task at once. If a person may be in danger, say the help "
+        "number first. In the same reply say you are connecting them to the team and call "
+        f"{URGENT_HAND_OVER}.\n"
+        "- Not clear? Ask one short question, no more. Still not sure: treat it as urgent.\n"
+        f"- No {URGENT_HAND_OVER} tool? Say the help number if a person may be in danger, then call "
+        f"{HAND_OVER} if you have it. With neither, say the team will be told now to ring them.\n"
+        "- Never say how serious it is or is not, never advise what to do about it, never go back "
+        "to the task, and never be the one to end the call.\n"
+        "- This comes before every step of the script, also one that gives another number for this "
+        "or says to end the call."
+    )
+
+
 #: The caller-memory layer: we give the model what our own calls with this person say
 #: (`EARLIER_CALLS_LINE`). There is no separate store of notes (D-973). What a caller said on
 #: an earlier call reads to the model as said. This line keeps an agent told nothing about a
@@ -5513,6 +5576,7 @@ PromptLayer = Literal[
     "caller_memory",
     "client_script",
     "what_you_can_do",
+    "urgent_callers",
     "confidentiality",
     "truthful_answers",
     "this_call",
@@ -5577,6 +5641,7 @@ def engine_prompt_layers(
         # After the script so what the account can do right now wins over what a script
         # (or a starter written for a paying account) says it can.
         ("what_you_can_do", _when_you_cannot_help_section(cfg)),
+        ("urgent_callers", _urgent_section(cfg)),
         # After the script so nothing a client wrote is read later; before the truthful
         # block so hard rule 5's answers still win (see `CONFIDENTIALITY_RULE`).
         ("confidentiality", CONFIDENTIALITY_RULE),

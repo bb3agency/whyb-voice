@@ -60,6 +60,7 @@ LAYER_LABELS: Final[dict[PromptLayer, str]] = {
     "caller_memory": "Caller memory",
     "client_script": "Your script",
     "what_you_can_do": "What the agent can do",
+    "urgent_callers": "Urgent callers",
     "confidentiality": "Confidentiality",
     "truthful_answers": "Truthful answers (AI and recording)",
     "this_call": "Details filled in for each call",
