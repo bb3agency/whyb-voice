@@ -379,6 +379,9 @@ describe("the erasure panel", () => {
       "no skeleton in the erasure panel while the read is in flight",
     ).toBeGreaterThan(0);
     expect(screen.queryByRole("button", ERASE_BUTTON)).toBeNull();
+    // Nor days that are not left: it runs as soon as a worker takes it.
+    expect(screen.getByText("Closed. Their records are being erased now")).toBeTruthy();
+    expect(screen.getByText(/^only until the erasure starts/)).toBeTruthy();
     expect(container.textContent).not.toContain("Type the confirmation");
   });
 
