@@ -1,8 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { STUDIO_MINUTES_USED, TrialCallCard } from "@/app/c/[slug]/TrialCallPanel";
+import { STUDIO_MINUTES_USED, TrialCallCard, TrialCallPanel } from "@/app/c/[slug]/TrialCallPanel";
 import { TrialChipView, TrialStrip, trialView } from "@/app/c/[slug]/TrialBanner";
 import { TRIAL_LOCK_COPY } from "@/app/c/[slug]/TrialLockNotice";
 import {
@@ -15,6 +15,8 @@ import {
 } from "@/lib/api/trialCalls";
 
 import { OWNER_ME, activeTrialBlock, agentRow, prepaidWallet } from "./fixtures/sharedReads";
+import { putWords } from "@/lib/words/say";
+import { loadTelugu } from "@/lib/words/telugu";
 import { expectNoA11yViolations } from "./a11y";
 import { problem, renderClientPage } from "./harness";
 
@@ -25,6 +27,9 @@ import { problem, renderClientPage } from "./harness";
  */
 
 afterEach(cleanup);
+
+/** Placing a test call is the owner's (`core/rbac.py`). */
+const STAFF_ME = { ...OWNER_ME, role: "staff", permissions: ["org:read", "calls:read", "leads:read", "agents:read", "wallet:read"] };
 
 const CREDITS = "/c/acme/billing?tab=credits";
 const HREFS = {
@@ -317,8 +322,29 @@ describe("the test-call panel", () => {
     });
     expect(await screen.findByRole("meter", { name: "Free minutes" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Add credit" })).toBeNull();
+    expect(screen.getByText("Ask the account owner to add credit.")).toBeTruthy();
     // The bar fills with what is left, as its words say.
     expect(screen.getByRole("meter", { name: "Free minutes" }).getAttribute("aria-valuenow")).toBe("26");
+  });
+});
+
+describe("the card for someone who may not place a test call", () => {
+  it("says who may, in place of a form the server would refuse", async () => {
+    await renderClientPage(<TrialCallPanel slug="acme" trial={panel()} canAddCredit={false} />, {
+      "/v1/agents": [agentRow({ direction: "outbound" })],
+      "/v1/me": STAFF_ME,
+    });
+    expect(await screen.findByText("Only an account owner can place calls.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Call me" })).toBeNull();
+  });
+
+  it("does not tell them to add credit once the minutes are used", async () => {
+    const page = await renderClientPage(
+      <TrialCallCard trial={panel({ days_remaining: null, minutes_left: 0, minutes_used: 30, can_call: false })} {...HREFS} creditsHref={null} />,
+      { "/v1/agents": [agentRow({ direction: "outbound" })] },
+    );
+    expect(await screen.findByText("Your free minutes are used up.")).toBeTruthy();
+    expect(page.container.textContent).not.toContain("Free minutes used up. Add credit.");
   });
 });
 
@@ -340,22 +366,59 @@ describe("what is left of the trial, on its card", () => {
     expect(many.meter()?.getAttribute("aria-valuetext")).toBe("997 of 1,000 minutes left");
   });
 
-  it("counts one minute and one day as one", async () => {
-    const page = await shown({ free_minutes: 15, minutes_left: 1, days_remaining: 1 });
+  it("counts one minute as one", async () => {
+    await shown({ free_minutes: 15, minutes_left: 1 });
     expect(screen.getByRole("heading", { name: "1 free minute left" })).toBeTruthy();
-    expect(page.text()).toContain("Trial endsin 1 day");
+  });
+
+  it.each([
+    // 10:58 pm in India on the 10th is when it ends.
+    ["2026-10-10T13:00:00Z", "today"],
+    ["2026-10-09T18:00:00Z", "tomorrow"],
+  ])("on its last day names the day, as the strip over the page does (%s)", async (now, day) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    try {
+      const page = await shown({ days_remaining: 1 });
+      expect(page.text()).toContain(`Trial ends${day}`);
+      expect(page.text()).not.toContain("in 1 day");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says that the minutes are used up, and what comes next", async () => {
-    const page = await shown({ free_minutes: 15, minutes_left: 0 });
+    const page = await shown({ status: "expired", days_remaining: null, free_minutes: 15, minutes_left: 0, minutes_used: 15 });
     expect(screen.getByRole("heading", { name: "0 free minutes left" })).toBeTruthy();
     expect(page.text()).toContain("Free minutes used up. Add credit.");
+  });
+
+  it("offers no minutes once its days have run out, and does not say that they were used", async () => {
+    const page = await shown({ status: "expired", days_remaining: null, minutes_left: 26, minutes_used: 4, can_call: false });
+    expect(screen.getByRole("heading", { name: "0 free minutes left" })).toBeTruthy();
+    expect(page.meter()?.getAttribute("aria-valuenow")).toBe("0");
+    expect(page.text()).toContain("Trial ended");
+    expect(page.text()).not.toContain("used up");
+    fireEvent.click(screen.getByText("How test calls work"));
+    expect(page.text()).not.toContain("Your trial ends");
   });
 
   it("names no figure where the minutes have no limit", async () => {
     const page = await shown({ free_minutes: null, minutes_left: null });
     expect(screen.getByRole("heading", { name: "No minute limit" })).toBeTruthy();
     expect(page.meter()).toBeNull();
+  });
+
+  it("says why no call can be made in the account's own language", async () => {
+    const words = await loadTelugu();
+    putWords(words);
+    try {
+      const why = "Your free trial has ended. Add credit to continue.";
+      const page = await shown({ days_remaining: null, can_call: false, blocked_rule: "trial_ended", blocked_reason: why });
+      expect(page.text()).toContain(words.given[why]);
+      expect(page.text()).not.toContain(why);
+    } finally {
+      putWords(null);
+    }
   });
 
   it("says what adding credit opens", async () => {
@@ -383,6 +446,14 @@ describe("the test-call panel's agents (D-853)", () => {
     await renderClientPage(<TrialCallCard trial={panel()} {...HREFS} />, { "/v1/agents": [] });
     const link = await screen.findByRole("link", { name: "Build your first agent" });
     expect(link.getAttribute("href")).toBe("/c/acme/agents/first");
+  });
+
+  it("does the same when every agent has been deleted, rather than offer an empty list", async () => {
+    await renderClientPage(<TrialCallCard trial={panel()} {...HREFS} />, {
+      "/v1/agents": [agentRow({ status: "archived", published: false })],
+    });
+    expect(await screen.findByRole("link", { name: "Build your first agent" })).toBeTruthy();
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 
   it("gets a draft ready, then calls from it", async () => {
