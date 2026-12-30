@@ -35,9 +35,8 @@ ladder to reach the same verdict.
 
 Hard rule 6 applies with full force: a notification is the easiest place to
 accidentally put a phone number into a log line or a third-party API. The alerts below
-carry ids, never addresses; and the BODY keeps the caller's number masked and the call
-summary redacted even though D-436 unmasked both classes on the dashboard — `_compose`
-carries that decision and the reason it is not an inconsistency.
+carry ids, never addresses. The BODY has the person's whole number, for the owner to ring, and the
+call summary redacted (D-1364): `_compose` carries that decision and what it costs.
 
 **The owner's alert table decides first (D-1048, `notifications/preferences.gate`).** Before
 either channel is used the gate is asked: a cell the owner switched off sends nothing, quiet
@@ -65,9 +64,9 @@ from whyb_shared.calling_window import IST, clock_words
 
 from apps.api.campaigns import results as campaign_results
 from apps.api.core.alerting import alert
-from apps.api.core.email_layout import NO_NAME, hidden_number
+from apps.api.core.email_layout import NO_NAME
 from apps.api.core.logging import get_logger
-from apps.api.core.owner_text import shown_or
+from apps.api.core.owner_text import shown_or, shown_phone
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
@@ -477,52 +476,19 @@ def _compose(
     test_call: bool = False,
     never_ring: bool = False,
 ) -> Email:
-    """THE NUMBER STAYS MASKED HERE, AND D-436 IS THE REASON IT NEEDED RE-DECIDING.
+    """THE PERSON'S WHOLE NUMBER IS IN IT, SO THE OWNER CAN RING THEM FROM THE EMAIL (D-1364).
 
-    D-436 unmasked the client's own customer contact data on every SCREEN, on the
-    argument that a client who cannot read back their customer's number cannot ring
-    them. That argument is about a surface where somebody signed in: the dashboard's
-    full number sits behind an authenticated session, a role that holds `leads:read`,
-    RLS, and — for a WHYB Voice operator in a view-as session — a verified impersonation
-    grant and an `audit_log` row. Four controls.
+    The founder's yes of 30 Dec 2026, over D-436, which hid it here. The person is waiting, and
+    with a hidden number the owner had to sign in and find them first.
 
-    THIS EMAIL HAS NONE OF THE FOUR, and the deciding fact is about our own schema
-    rather than about email in general: the recipient is `organizations.billing_email`,
-    ONE column on the org row, collected to send invoices to. It is not a `memberships`
-    row. It carries no role, so nothing about it says its reader may see leads; it is
-    routinely a shared alias (accounts@, info@) or an accountant outside the business;
-    and it is the one address on this platform that a `leads:read` check has never been
-    applied to. Putting a consumer's phone number there is a disclosure to an
-    unauthenticated party that we chose, not one the client asked for.
+    WHAT IT COSTS. The dashboard shows a number behind a session, a role that holds `leads:read`
+    and RLS. This email has none of them: it goes to `organizations.billing_email`, which was
+    collected for invoices, carries no role, and may be a shared address or an accountant's. Mail
+    cannot be taken back or erased, and the company that delivers it receives the number too. The
+    Privacy Policy (section 8) and the sub-processor page say so.
 
-    Current guidance says the same thing from the other direction and it is what a
-    reviewer will check this against: transactional mail is held to data minimisation —
-    send the minimum the message needs — and the recommended shape for anything more is
-    a NOTIFICATION PLUS A LINK to a place the recipient must authenticate into, rather
-    than the data itself (kiteworks.com/gdpr-compliance/email-pii, "Best practices to
-    avoid sending PII"; the same pattern the DPDP Rules' breach-notice guidance assumes
-    for a fiduciary's own contact detail). Mail also leaves our control completely: we
-    cannot revoke it, we cannot see who forwarded it, and it is retained on a server we
-    do not hold — which is exactly the set of properties the dashboard does not have.
-
-    SO THE TWO SURFACES ARE CONSISTENT IN PRINCIPLE, WHICH IS THE ONLY CONSISTENCY
-    WORTH HAVING: the number is shown wherever a role check stands behind the reader,
-    and nowhere else. What was actually broken was not the mask — it was that the mask
-    had no way out. The body said "Open the lead in your WHYB Voice dashboard" and gave
-    no link, so honouring the alert meant finding the row by hand, which is how a
-    2-minute SLO turns into a five-minute one and how a masked number reads as an
-    obstruction rather than a control. It now carries the deep link, and the link lands
-    on the screen D-436 unmasked.
-
-    Rejected: sending the number and relying on the client's inbox security. That makes
-    the weakest link in the chain somebody else's mail provider for a benefit — a
-    tap-to-dial in a notification — that one extra tap already buys.
-
-    The summary stays redacted for a different rule entirely: it is transcript-derived
-    prose (`crm.service.redacted_summary`), hard rule 5, and D-436 does not touch it.
-    The NAME is sent whole, and deliberately: it is what makes the alert recognisable
-    at a glance, it is not a contact identifier — nobody can ring it — and an alert
-    that says only "a lead was marked hot" is one nobody opens.
+    The summary stays redacted: it is prose made from the transcript (`crm.service.
+    redacted_summary`), hard rule 5, so a number somebody SAID on the call is still hidden.
     """
     words = words or CallerWords()
     facts = [("Stage", stage_name(status, stages))]
@@ -544,11 +510,10 @@ def _compose(
         else GOAL_REACHED_NEVER_RING_DETAIL.rstrip(".")
         if never_ring
         else "Someone is waiting for you",
-        person=(shown_or(name, NO_NAME), hidden_number(redact(phone).text).capitalize()),
+        person=(shown_or(name, NO_NAME), shown_phone(phone)),
         lines=[f"This was a test call, so no {words.caller} is waiting."] if test_call else [],
         facts=facts,
         detail=("About the call", spoken) if spoken else None,
-        note="The full number is on their page.",
         cta="Open their page",
         url=f"{CONSOLE_BASE}/c/{slug}/leads/{lead_id}",
         reason=alerts_reason(business),

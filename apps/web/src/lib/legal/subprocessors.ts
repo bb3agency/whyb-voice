@@ -351,9 +351,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     named: [],
     does: "Transactional email: lead alerts and account notices to a client, and operator alerts.",
     receives:
-      "The recipient's email address; in a lead alert, the lead's name and " +
-      "the call summary. The phone number is masked before the email is composed. " +
-      "Operator alerts carry identifiers only.",
+      "The recipient's email address; in a lead alert or a daily summary, the lead's name and " +
+      "phone number and the call summary. Operator alerts carry identifiers only.",
     location: "United States.",
     status: "Core. An SMTP server of your own choosing is the alternative and is selectable.",
   },

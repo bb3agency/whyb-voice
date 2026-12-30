@@ -25,6 +25,11 @@ from whyb_shared.calling_window import IST
 #: into text, a JSON null, a JavaScript undefined.
 _EMPTY_WORDS: Final[frozenset[str]] = frozenset({"", "none", "null", "undefined", "nan"})
 
+#: `components/ui.formatPhone`'s own shapes, so an email and a screen write one number one way.
+_METRO_LANDLINE: Final = re.compile(r"^\+91(11|20|22|33|40|44)(\d{4})(\d{4})$")
+_OTHER_LANDLINE: Final = re.compile(r"^\+91((?!1[46]0)[1-5]\d{9})$")
+_MOBILE: Final = re.compile(r"^\+91(\d{5})(\d{5})$")
+
 _KEY_SEPARATORS: Final = re.compile(r"[_.\s]+")
 _MONTH: Final = re.compile(r"^(\d{4})-(\d{2})$")
 
@@ -40,6 +45,16 @@ def ist_day(value: datetime | date) -> str:
     """`10 Oct 2026`: an instant's IST calendar day, or a date as it stands."""
     day = value.astimezone(IST).date() if isinstance(value, datetime) else value
     return f"{day.day} {day:%b %Y}"
+
+
+def shown_phone(e164: str) -> str:
+    """`+91 98765 43210`, as the screens show it. What is not an Indian number in E.164, words that
+    stand for a missing one included, is returned as it came: grouped wrongly, it reads as another
+    number."""
+    for shape in (_METRO_LANDLINE, _OTHER_LANDLINE, _MOBILE):
+        if found := shape.match(e164):
+            return " ".join(("+91", *found.groups()))
+    return e164
 
 
 def group_indian(whole: str) -> str:

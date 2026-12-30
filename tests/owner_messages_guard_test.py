@@ -223,7 +223,7 @@ def _summary(slot: str) -> DailySummary:
         missed=2,
         leads=4,
         hot_leads=1,
-        top_hot=(HotLead(name=None, phone_masked="**10", goal=None),),
+        top_hot=(HotLead(name=None, phone="+919876543210", goal=None),),
         spent_inr=Decimal("212.50"),
         per_lead_inr=None,
         follow_ups_waiting=1,

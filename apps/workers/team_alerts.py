@@ -33,7 +33,7 @@ from apps.api.core.brand import PRODUCT
 from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.email_layout import NO_NAME
 from apps.api.core.logging import get_logger
-from apps.api.core.owner_text import shown_or
+from apps.api.core.owner_text import shown_or, shown_phone
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.crm.attention import GOAL_REACHED_NEVER_RING_DETAIL
@@ -417,6 +417,7 @@ def compose_alert(
     if problem:
         facts.append(("What the agent noted", _one_line(problem)))
     spoken = _without_blank_lines(summary) if summary else ""
+    ring = shown_phone(phone)
     return product_email(
         look="lead",
         tag=("Test call", "neutral") if test_call else None,
@@ -429,7 +430,7 @@ def compose_alert(
         heading=ALERT_SUBJECT,
         person=(
             shown_or(caller_name, NO_NAME),
-            phone[:1].upper() + phone[1:] or "Number not recorded",
+            ring[:1].upper() + ring[1:] or "Number not recorded",
         ),
         lines=[
             *([f"{TEST_CALL_WORDS}: nobody is waiting."] if test_call else []),

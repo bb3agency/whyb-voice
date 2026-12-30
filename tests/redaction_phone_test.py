@@ -163,14 +163,9 @@ def test_a_number_beside_a_phone_does_not_hide_the_phone(text: str) -> None:
     assert LAST_TWO in out, out
 
 
-def test_the_hot_lead_email_masks_the_number_it_was_given() -> None:
-    """The leak site itself, asserted end to end rather than through the primitive.
-
-    `_compose` is handed `leads.phone_e164` straight from the query in
-    `notifications.py`, so this is the exact value a client's inbox would have received.
-    An email is the most forwardable artifact this product creates: it leaves the
-    role-checked CRM by design, which is what its own docstring says the masking is for.
-    """
+def test_the_hot_lead_email_says_the_whole_number_it_was_given() -> None:
+    """D-1364: the owner rings the person from the email. `_compose` is handed
+    `leads.phone_e164` straight from the query in `notifications.py`."""
     body = _compose(
         name="Sri Clinic",
         phone=f"+91{NATIONAL}",
@@ -181,28 +176,28 @@ def test_the_hot_lead_email_masks_the_number_it_was_given() -> None:
         slug="sri-clinic",
         lead_id=LEAD_ID,
     ).text
-    assert NATIONAL not in body, body
-    assert f"+91{NATIONAL}" not in body, body
-    assert f"\nNumber ending {NATIONAL[-2:]}\n" in body, body
-    # The way out of the mask, and the reason the mask is affordable: one tap to the
-    # screen D-436 unmasked, where a role check stands behind the reader.
+    assert f"\n+91 {NATIONAL[:5]} {NATIONAL[5:]}\n" in body, body
+    assert "full number is on" not in body, body
     assert f"/c/sri-clinic/leads/{LEAD_ID}" in body, body
 
 
 def test_the_summary_in_that_email_is_redacted_too() -> None:
     """A caller who reads their number aloud puts it in the SUMMARY, not the phone field.
 
-    Two independent paths into one email; masking the structured field while passing the
-    prose through would leak the same digits one line lower.
+    Two independent paths into one email: the person's own number is said whole (D-1364), and what
+    was said on the call is not (hard rule 5).
     """
+    said = "9123456780"
     body = _compose(
         name=None,
         phone=f"+91{NATIONAL}",
         status="hot",
-        summary=f"Caller asked us to ring {NATIONAL} instead.",
+        summary=f"Caller asked us to ring {said} instead.",
         triggers=[],
         business="Sri Clinic",
         slug="sri-clinic",
         lead_id=LEAD_ID,
     ).text
-    assert NATIONAL not in body, body
+    assert f"+91 {NATIONAL[:5]} {NATIONAL[5:]}" in body, body
+    assert said not in body.replace(" ", ""), body
+    assert "[phone ••80]" in body, body
