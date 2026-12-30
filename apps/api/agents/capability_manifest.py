@@ -76,7 +76,7 @@ async def owner_facts(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID)
     lines = [
         *await profile_fact_lines(session, tenant_id=tenant_id),
         *(
-            f"{fact.question} {fact.answer}".strip()
+            f"{fact.question or ''} {fact.answer}".strip()
             for fact in await pinned_store.list_pinned(session)
         ),
         *await hot_facts.carried_texts(session, tenant_id=tenant_id, agent_id=agent_id),
