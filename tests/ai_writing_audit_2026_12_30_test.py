@@ -25,6 +25,7 @@ from apps.api.agents.script_plan import plan_from_playbook, skeleton
 from apps.api.agents.starters import build_starter
 from apps.api.campaigns import workspace
 from apps.api.core.errors import ProblemError
+from apps.api.crm.stage_labels import stage_names
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import GeneratedCopy
@@ -447,3 +448,46 @@ async def test_an_answer_the_owner_gave_stands_as_they_gave_it(
     assert f"Asked: Do you fit the kitchen? Answer: {answer}" in live and live.count(answer) == 1
     assert "Areas served: Guntur and Vijayawada." in live
     assert "specific regions" not in live and "river" not in live
+
+
+async def test_words_asked_for_before_the_reading_landed_settle_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: an answer asked for before the description was read, and stored after, keeps the
+    trade's words, its bookings and its stages from every later answer."""
+    tenant, headers, _ = await _described(monkeypatch)
+    trade = _copy(person="patient", people="patients", booking="appointment")
+    async with tenant_session(tenant) as session:
+        await keep_suggested(
+            session, tenant_id=tenant, copy=trade, earlier=None, knew_the_people=False
+        )
+        # As every account settled so far is marked.
+        await session.execute(
+            text(
+                "UPDATE organizations SET suggested_words = suggested_words || "
+                "'{\"by_reading\": true}' WHERE id = :t"
+            ),
+            {"t": tenant},
+        )
+    stages = {key: f"Shop {key}" for key in copy_dict()["stage_names"]}
+    raw = {**copy_dict(), "stage_names": stages}
+    raw["own_words"] = {"person": "clinic", "people": "clinics", "booking": None, "bookings": None}
+    assert (await _words_after(tenant, GeneratedCopy.model_validate(raw))).people == "clinics"
+    async with _client() as http:
+        shown = (await http.get("/v1/own-words", headers=headers)).json()
+    assert "patient" not in json.dumps(shown) and "appointment" not in json.dumps(shown)
+    async with tenant_session(tenant) as session:
+        assert (await stage_names(session, tenant_id=tenant)).suggested["hot"] == "Shop hot"
+
+
+async def test_a_company_that_sells_to_clinics_has_no_patients_on_its_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant, _, _ = await _described(monkeypatch)
+    inputs = await copy_worker.gather_inputs(tenant)
+    assert inputs.rings == "clinic owners"
+    patients = _copy(person="patient", people="patients")
+    assert len(copy_worker.people_problems(patients, inputs.rings)) == 2
+    clinics = _copy(person="clinic", people="clinics")
+    assert copy_worker.people_problems(clinics, inputs.rings) == []
+    assert copy_worker.people_problems(patients, None) == []

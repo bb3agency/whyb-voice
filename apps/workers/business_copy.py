@@ -114,13 +114,14 @@ from apps.api.tenancy.business_copy import (
     Trigger,
     copy_problems,
     health_allowed,
+    health_words_problem,
     missing_placeholders,
     parse_stored,
     profile_problems,
     screen_guide_problems,
 )
 from apps.api.tenancy.models import BUSINESS_COPY_TRIGGERS
-from apps.api.tenancy.own_words import keep_suggested
+from apps.api.tenancy.own_words import keep_suggested, people_read
 from apps.workers.campaign_script_ask import sourced_in
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.lead_fields_draft import READ_AS, business_context, without_reading
@@ -343,6 +344,12 @@ class Inputs:
     #: The lines of `description` that are the owner's own word on what the business does
     #: (`evidence_of`): what a capability verdict must quote.
     evidence: str = ""
+    #: Whom its calls are to, where its owner's description was read as calls to other businesses.
+    rings: str | None = None
+
+    @property
+    def knew_the_people(self) -> bool:
+        return self.rings is not None
 
     @property
     def starter_counts(self) -> dict[str, int]:
@@ -617,6 +624,7 @@ def answer_problems(
     problems += copy_problems(
         copy, health=health_allowed(copy), language=inputs.language, allowed=inputs.owner_words
     )
+    problems += people_problems(copy, inputs.rings)
     if "screen_guide" not in left_out:
         problems += screen_guide_problems(copy)
     problems += [
@@ -627,6 +635,23 @@ def answer_problems(
         if given != count and f"starter_lines.{job}" not in left_out:
             problems.append(f"starter_lines.{job}: exactly {count} lines, one per step")
     return copy, problems
+
+
+def people_problems(copy: GeneratedCopy, rings: str | None) -> list[str]:
+    """The word for a person, for a business that rings other businesses, may be a medical one only
+    where the people it rings are called so. "Patient" is allowed by an owner who sells to clinics
+    and says what their product does for patients, and nobody on their calls is one."""
+    if rings is None:
+        return []
+    words = copy.own_words.model_dump() if copy.own_words is not None else {}
+    said = [(f"own_words.{key}", word) for key, word in words.items() if word]
+    if copy.caller_noun is not None:
+        said.append(("caller_noun", copy.caller_noun))
+    return [
+        f"{path}: the people on its calls are {rings}, not its customers' own public"
+        for path, word in said
+        if health_words_problem(path, word, health=False, allowed=rings)
+    ]
 
 
 # --- keeping what passed ------------------------------------------------------------------------
@@ -881,6 +906,7 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
         noted = await account_fields(session)
         gaps = (await session.execute(text(_OPEN_GAPS), {"limit": MAX_GAPS})).all()
         fit = await business_fit(session, tenant_id)
+        rings = await people_read(session, tenant_id)
         recent = (
             (
                 await session.execute(
@@ -924,6 +950,7 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
         starter_steps=starter_steps,
         inputs_hash=inputs_hash(description=description, language=str(language), vertical=vertical),
         evidence=evidence_of(description),
+        rings=rings,
     )
 
 
@@ -1144,6 +1171,7 @@ async def _store(
                 tenant_id=tenant_id,
                 copy=GeneratedCopy.model_validate(generated),
                 earlier=parse_stored(before[1]) if before is not None else None,
+                knew_the_people=inputs.knew_the_people,
             )
     return stored is not None
 
