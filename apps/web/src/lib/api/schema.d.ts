@@ -4490,7 +4490,7 @@ export interface paths {
         put?: never;
         /**
          * Put a client on a trial — N days billed to nobody
-         * @description For the length of the trial, or until its free minutes are used, a client that has not paid may build agents and place outbound test calls from the shared trial number, billed to nobody (D-697); inbound, campaigns, numbers, KYC and live calling open on the first payment, which also ends the trial. Every minute is still METERED, and do-not-call, calling hours, the pledge, the agreements and the AI disclosure still apply. A trial already running, such as the one every new account starts with, is REPLACED: this one's days and minutes count from now (D-853). There is no spend ceiling beyond the minutes, so the header `X-Confirm-Action: start_trial:<tenant_id>:<days>` is required on every call and the read publishes what the trial is costing us.
+         * @description For the length of the trial, or until its free minutes are used, a client that has not paid may build agents and place outbound test calls from the shared trial number, billed to nobody (D-697); inbound, campaigns, numbers, KYC and live calling open on the first payment, which also ends the trial. A client that has paid keeps everything it had, and its trial ends on its date alone (D-1361). Every minute is still METERED, and do-not-call, calling hours, the pledge, the agreements and the AI disclosure still apply. A trial already running, such as the one every new account starts with, is REPLACED: this one's days and minutes count from now (D-853). There is no spend ceiling beyond the minutes, so the header `X-Confirm-Action: start_trial:<tenant_id>:<days>` is required on every call and the read publishes what the trial is costing us.
          */
         post: operations["open_trial_v1_admin_tenants__tenant_id__trial_post"];
         delete?: never;
@@ -51096,7 +51096,7 @@ export interface components {
              */
             erasure_grace_days: number;
             /** Free Minutes */
-            free_minutes: number;
+            free_minutes?: number | null;
             /** Reason */
             reason: string;
         };
