@@ -318,7 +318,7 @@ describe("one inbound line", () => {
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "PATCH", `/v1/inbound-lines/${LINE_ID}`)).toEqual({ main_task: "Book visits." });
     // The box closes on success: a toast says it was kept, and the keyboard goes on to Edit.
-    expect(await screen.findByText("Purpose saved")).toBeTruthy();
+    expect(await screen.findByText("Goal saved")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit" })));
     // Phone numbers names each number's line, so a change to the line reads that list again.
     const numberReads = () => rendered.calls.filter((c) => c.path === "/v1/campaigns/numbers").length;

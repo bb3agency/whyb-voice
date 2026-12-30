@@ -417,7 +417,7 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
   const placeholder = `For example: ${useVerticalExamples().callGoal}`;
   const { editing, setEditing, text, setText, reset } = useTaskBox(line.main_task);
   const save = useUpdateInboundLine(session, line.id);
-  useActionFeedback(save, { errorDisplay: "inline", successToast: "Purpose saved" });
+  useActionFeedback(save, { errorDisplay: "inline", successToast: "Goal saved" });
   const { ref: editButton, arrive } = useArrivalFocus<HTMLButtonElement>();
   const dirty = text.trim() !== line.main_task.trim();
   useUnsavedGuard(editing && dirty);
