@@ -80,6 +80,7 @@ export function StartTrialForm({
   start,
   status,
   write,
+  paid,
   replacing = false,
   onClose,
 }: {
@@ -88,6 +89,9 @@ export function StartTrialForm({
   /** The write's state, from the feedback made beside the mutation in `TrialPanel`. */
   status: FeedbackStatus;
   write: ReturnType<typeof useAdminAccess>;
+  /** Whether this client has ever paid, or null while that is not known. A paid one loses nothing by a
+   * trial and is never erased after it, so the form says the other things only of one that has not. */
+  paid: boolean | null;
   /** A trial is running, and this one replaces it (D-853). */
   replacing?: boolean;
   onClose?: () => void;
@@ -203,7 +207,9 @@ export function StartTrialForm({
         label="Free test-call minutes"
         id="trial-minutes"
         hint={`${MIN_FREE_MINUTES} to ${MAX_FREE_MINUTES} minutes.`}
-        why="The trial ends when these are used or on its last day, whichever comes first. A client that has never paid also ends it with its first payment; a paying client keeps it when it adds credit."
+        why={`The trial ends when these are used or on its last day, whichever comes first.${
+          paid ? " Adding credit does not end it." : " A client that has never paid also ends it with its first payment; a paying client keeps it when it adds credit."
+        }`}
         error={minutesProblem}
       >
         <input
@@ -239,25 +245,27 @@ export function StartTrialForm({
         />
       </Field>
 
-      <Field
-        label="If they do not buy, erase their data after (days)"
-        id="trial-grace"
-        hint="Counted from the trial's end. A client who buys keeps everything."
-        why={`Fixed when you press the button, so a later change to the default of ${DEFAULT_ERASURE_GRACE_DAYS} days cannot move it.`}
-        error={graceProblem}
-      >
-        <input
+      {paid !== true && (
+        <Field
+          label="If they do not buy, erase their data after (days)"
           id="trial-grace"
-          value={draft.grace}
-          disabled={!write.allowed}
-          onChange={(event) => set("grace", event.target.value)}
-          inputMode="numeric"
-          autoComplete="off"
-          aria-describedby={describedBy("trial-grace", graceProblem !== null)}
-          aria-invalid={graceProblem !== null}
-          className={FIELD}
-        />
-      </Field>
+          hint="Counted from the trial's end. A client who buys keeps everything."
+          why={`Fixed when you press the button, so a later change to the default of ${DEFAULT_ERASURE_GRACE_DAYS} days cannot move it.`}
+          error={graceProblem}
+        >
+          <input
+            id="trial-grace"
+            value={draft.grace}
+            disabled={!write.allowed}
+            onChange={(event) => set("grace", event.target.value)}
+            inputMode="numeric"
+            autoComplete="off"
+            aria-describedby={describedBy("trial-grace", graceProblem !== null)}
+            aria-invalid={graceProblem !== null}
+            className={FIELD}
+          />
+        </Field>
+      )}
 
       {/* WHAT THE BUTTON DOES, ABOVE THE BUTTON — the act, for how long, what it does NOT
           suspend, then that it is recorded. An operator who reads only the first line has
@@ -271,16 +279,22 @@ export function StartTrialForm({
         }
       >
           <p>
-            Test calls only, until their first top-up. Every minute is still counted.
+            {paid
+              ? "They keep everything they have. Nothing is taken from their wallet while it runs."
+              : paid === null
+                ? "A client that has not paid gets test calls only, until their first top-up."
+                : "Test calls only, until their first top-up. Every minute is still counted."}
           </p>
-          <Why label="What they can do" className="mt-1">
-            A client that has not paid builds agents and places test calls from the
-            shared trial number, nothing else: no incoming calls, campaigns, numbers,{" "}
-            <Term id="kyc" audience="operator" /> or live calling until their first top-up,
-            which also ends the trial. The trial ends on its last day or when the free
-            minutes are used, whichever comes first. The Credits page shows what it
-            has cost while it runs.
-          </Why>
+          {paid !== true && (
+            <Why label="What they can do" className="mt-1">
+              A client that has not paid builds agents and places test calls from the
+              shared trial number, nothing else: no incoming calls, campaigns, numbers,{" "}
+              <Term id="kyc" audience="operator" /> or live calling until their first top-up,
+              which also ends the trial. The trial ends on its last day or when the free
+              minutes are used, whichever comes first. The Credits page shows what it
+              has cost while it runs.
+            </Why>
+          )}
           <p className="mt-1">
             <span className="font-semibold">A trial is a billing state, not a licence.</span>
           </p>

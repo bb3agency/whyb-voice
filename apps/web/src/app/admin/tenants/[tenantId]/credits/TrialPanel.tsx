@@ -30,6 +30,8 @@ import {
   type TrialStatus,
 } from "@/lib/api/trials";
 
+import { usePaidStatus } from "@/lib/api/paidStatus";
+
 import { ClientRow, RowParts, shortDay } from "../clientRows";
 import { CostBreakdownList, costSoFar, unpricedLine } from "../CostBreakdownList";
 import { ROW } from "../tenantSections";
@@ -68,6 +70,7 @@ export function TrialRow({
   const trial = useTenantTrial(adminSession(), tenantId);
   const start = useStartTrial(adminSession(), tenantId);
   const end = useEndTrial(adminSession(), tenantId);
+  const paid = usePaidStatus(adminSession(), tenantId).data?.paid ?? null;
   // Each form's `WriteFailure` owns the refusal; the button carries the rest.
   const startFeedback = useActionFeedback(start, { errorDisplay: "inline" });
   const endFeedback = useActionFeedback(end, { errorDisplay: "inline" });
@@ -75,9 +78,9 @@ export function TrialRow({
   const write = useAdminAccess("admin:tenants", "put this client on a trial");
   // Fixed when the drawer opens, so a trial that starts inside it keeps showing its own
   // receipt rather than swapping to the end form the moment the re-read lands.
-  const [mode, setShown] = useState<"start" | "end" | null>(null);
+  const [mode, setShown] = useState<"start" | "replace" | "end" | null>(null);
   /** What the last write answered belongs to it, and would stand in an empty form's place. */
-  const setMode = (next: "start" | "end" | null) => {
+  const setMode = (next: "start" | "replace" | "end" | null) => {
     resetIfSettled(start);
     resetIfSettled(end);
     startedWhenOpened.current = trial.data?.started_at ?? null;
@@ -88,7 +91,7 @@ export function TrialRow({
   const { toast } = useToast();
   const startedWhenOpened = useRef<string | null>(null);
   const now = trial.data ?? null;
-  useLanded(start.error, mode === "start" && now?.active === true && now.started_at !== startedWhenOpened.current, () => {
+  useLanded(start.error, (mode === "start" || mode === "replace") && now?.active === true && now.started_at !== startedWhenOpened.current, () => {
     toast({ kind: "success", title: `${clientName} is on a trial until ${now ? formatIST(now.ends_at, { year: true }) : ""}` });
     setMode(null);
   });
@@ -174,7 +177,7 @@ export function TrialRow({
             type="button"
             className={SECONDARY_BUTTON_SM}
             disabled={write.reason !== null}
-            onClick={() => setMode("start")}
+            onClick={() => setMode("replace")}
           >
             Set new terms
           </button>
@@ -204,7 +207,7 @@ export function TrialRow({
       <Drawer
         open={mode !== null}
         onClose={() => setMode(null)}
-        title={mode === "end" ? "End this trial" : active ? "Set new trial terms" : "Start a trial"}
+        title={mode === "end" ? "End this trial" : mode === "replace" ? "Set new trial terms" : "Start a trial"}
         description={clientName}
         width="lg"
       >
@@ -222,7 +225,8 @@ export function TrialRow({
             start={start}
             status={startFeedback.status}
             write={write}
-            replacing={active}
+            paid={paid}
+            replacing={mode === "replace"}
             onClose={() => setMode(null)}
           />
         )}
