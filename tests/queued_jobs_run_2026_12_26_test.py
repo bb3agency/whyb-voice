@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
@@ -312,7 +312,8 @@ async def test_an_action_left_to_the_background_runs_as_the_call_asked(
     assert ran == [{"tool": tool_id, "args": {"order_id": "17"}, "ref": "a-call"}]
     told: list[str] = []
     monkeypatch.setattr(client_actions, "alert", lambda _stage, code, **_kw: told.append(code))
-    assert await _run(in_call.CLIENT_ACTION_JOB, payload, job_try=9) == "http_503"
+    a_day_ago = {**payload, "since": (datetime.now(UTC) - timedelta(hours=25)).isoformat()}
+    assert await _run(in_call.CLIENT_ACTION_JOB, a_day_ago, job_try=9) == "http_503"
     assert told == ["client_action_not_completed"]
     gone = {**payload, "tool_id": str(uuid.uuid4())}
     assert await _run(in_call.CLIENT_ACTION_JOB, gone) == "tool_gone" and len(ran) == 2

@@ -23,14 +23,24 @@ separate guard from the caps below: a repeat is answered without counting agains
 LIMITS PER CALL. Where an action reaches the caller or moves money we cap it: two WhatsApp
 messages and two payment links per action per call, counted in Redis. A counter we cannot read
 refuses those two (a message or a payment link sent twice is not undone) and admits the rest.
+
+LIMITS AT ONCE. An action keeps a database connection while the client's service answers, because
+a booking is kept in the transaction it was made in. So only some of the pool may wait like that,
+and one client's slow service only part of those (`_a_place`): pages and other clients' calls
+always have connections left.
 """
 
 from __future__ import annotations
 
+import asyncio
+import time
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
+from weakref import WeakKeyDictionary, WeakValueDictionary
 
 from whyb_shared.calling_window import today_in_india
 
@@ -48,6 +58,7 @@ from apps.api.campaigns.job_ref import Job
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
 from apps.api.core.redis import get_redis
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.reliability.in_call_once import once_per_call
 from apps.api.team_alerts import service as team_alerts
@@ -374,6 +385,38 @@ async def _tell_the_team(
 _NOT_FOR_THE_AGENT: Final = frozenset({"error", "starts_at", "ends_at", "closed_that_day"})
 
 
+#: Connections no waiting action may take.
+_POOL_LEFT: Final = 2
+#: How long an action waits for its place. It comes out of the action's own time, so the voice
+#: platform's ten seconds hold.
+PLACE_WAIT_S: Final = 2.0
+
+_places: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
+#: Weak, so a client's own places last as long as an action of theirs holds or waits for one.
+_client_places: WeakValueDictionary[tuple[int, UUID], asyncio.Semaphore] = WeakValueDictionary()
+
+
+@asynccontextmanager
+async def _a_place(tenant_id: UUID) -> AsyncIterator[bool]:
+    """A place to wait for an outside service with a connection in hand; False when none came
+    free in time. The client's own is taken first, so that waiting for it holds up nobody else."""
+    loop = asyncio.get_running_loop()
+    room = max(1, get_settings().db_pool_size - _POOL_LEFT)
+    everybody = _places.setdefault(loop, asyncio.Semaphore(room))
+    theirs = asyncio.Semaphore(max(1, room // 2))
+    theirs = _client_places.setdefault((id(loop), tenant_id), theirs)
+    async with AsyncExitStack() as held:
+        try:
+            async with asyncio.timeout(PLACE_WAIT_S):
+                await held.enter_async_context(theirs)
+                await held.enter_async_context(everybody)
+        except TimeoutError:
+            await held.aclose()
+            yield False
+            return
+        yield True
+
+
 async def _run_in_call_action(
     *,
     tenant_id: UUID,
@@ -412,27 +455,35 @@ async def _run_in_call_action(
                 },
             )
             return InCallAnswer("accepted", _ACCEPTED_SAY)
-        spoken = None
-        if tool.kind in MESSAGING_KINDS and call.direction != "test":
-            # The caller's answer to the agent's question travels apart from the template
-            # values, so it can never fill a blank in the message.
-            spoken = spoken_consent_from_args(
-                args, call_id=call.call_id, call_ref=call.call_ref, action_id=tool.id
-            )
-        result = await execute_action(
-            session,
-            tool=tool,
-            received={k: v for k, v in args.items() if k not in SPOKEN_CONSENT_ARGS},
-            spoken=spoken,
-            source="in_call",
-            call=call,
-            budget_s=LOOKUP_BUDGET_S if tool.kind == "caller_lookup" else IN_CALL_BUDGET_S,
+    spoken = None
+    if tool.kind in MESSAGING_KINDS and call.direction != "test":
+        # The caller's answer to the agent's question travels apart from the template
+        # values, so it can never fill a blank in the message.
+        spoken = spoken_consent_from_args(
+            args, call_id=call.call_id, call_ref=call.call_ref, action_id=tool.id
         )
-        if result.status == "booked":
-            # Deferred: bookings reach this module through the actions their agents carry.
-            from apps.api.appointments.from_call import keep as keep_booking
+    asked_at = time.monotonic()
+    async with _a_place(tenant_id) as free:
+        if not free:
+            log.warning("client_action_no_place", extra={**ids, "tool_id": str(tool.id)})
+            await _give_back_limit(tool, call)
+            return InCallAnswer("busy", NOT_AVAILABLE_SAY, asks_again=True)
+        async with tenant_session(tenant_id) as session:
+            result = await execute_action(
+                session,
+                tool=tool,
+                received={k: v for k, v in args.items() if k not in SPOKEN_CONSENT_ARGS},
+                spoken=spoken,
+                source="in_call",
+                call=call,
+                budget_s=(LOOKUP_BUDGET_S if tool.kind == "caller_lookup" else IN_CALL_BUDGET_S)
+                - (time.monotonic() - asked_at),
+            )
+            if result.status == "booked":
+                # Deferred: bookings reach this module through the actions their agents carry.
+                from apps.api.appointments.from_call import keep as keep_booking
 
-            await keep_booking(session, tool=tool, payload=result.payload, args=args, call=call)
+                await keep_booking(session, tool=tool, payload=result.payload, args=args, call=call)
     if not result.ok and result.status in NOTHING_SENT:
         await _give_back_limit(tool, call)
     if result.status in CONNECTION_BROKEN:

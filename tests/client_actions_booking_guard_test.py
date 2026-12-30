@@ -343,7 +343,7 @@ async def test_a_second_save_of_the_same_calls_row_waits_its_turn(
     assert result.status == "sheet_busy"
     assert asked == []
     # The background job tries it again rather than give up.
-    assert client_actions._transient(result.status, result.payload)
+    assert client_actions.failed_in_passing(result.status, result.payload)
 
 
 async def test_a_refused_access_token_is_not_used_again() -> None:
