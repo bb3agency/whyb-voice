@@ -46,6 +46,7 @@ from apps.api.kb.digest import (
     store_digest,
 )
 from apps.api.kb.models import DIGEST_FAILED, DIGEST_NO_ALLOWANCE, DIGEST_WRITING
+from apps.api.tenancy.members import account_is_open
 from apps.workers.campaign_script_ask import sourced_in
 from apps.workers.first_run import cleaned_documents, fenced_documents
 from apps.workers.fleet_walk import WalkCursor, rotating_page
@@ -329,6 +330,10 @@ async def write_kb_digests(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     from apps.api.kb.digest import queue_digests
 
     tenant_id = UUID(str(payload["tenant_id"]))
+    async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            # Its content waits out the grace period and is sent nowhere (`copilot/consent`).
+            return "account_closed"
     sources, more = await _claim(tenant_id)
     outcomes = [await _write_one(tenant_id, source) for source in sources]
     if "ready" in outcomes or more:
@@ -389,7 +394,9 @@ async def sweep_kb_digests(ctx: dict[str, Any]) -> str:
     ):
         for tenant_id in await _look(walk, statement):
             async with tenant_session(tenant_id) as session:
-                if owed is None or (await session.execute(text(owed))).first() is not None:
+                if await account_is_open(session, tenant_id) and (
+                    owed is None or (await session.execute(text(owed))).first() is not None
+                ):
                     await queue_digests(session, tenant_id=tenant_id)
                     queued += 1
             await WalkCursor(walk).reached(tenant_id)

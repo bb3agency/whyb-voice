@@ -335,3 +335,26 @@ async def test_clients_whose_digest_stays_left_do_not_keep_others_from_theirs(
         looked += await worker._look("kb_digests_test", worker._LEFT_SQL)
         await worker.WalkCursor("kb_digests_test").reached(looked[-1])
     assert set(tenants) <= set(looked) == set(every)
+
+
+async def test_a_closed_accounts_sources_are_not_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps.api.db.session import tenant_session
+    from apps.workers.fleet_walk import WalkCursor
+    from sqlalchemy import text
+    from tests.first_run_test import _tenant
+
+    asked: list[object] = []
+
+    async def ask(*args: Any, **_kwargs: Any) -> Any:
+        asked.append(args)
+        raise AssertionError
+
+    monkeypatch.setattr(worker, "ask_json", ask)
+    tenant_id = await _tenant()
+    await _site_owed(tenant_id, None)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE organizations SET status = 'churned'"))
+    assert await worker.write_kb_digests({}, {"tenant_id": str(tenant_id)}) == "account_closed"
+    await WalkCursor("kb_digests_sites").reached(uuid.UUID(int=tenant_id.int - 1))
+    await worker.sweep_kb_digests({})
+    assert (asked, await _queued(tenant_id)) == ([], 0)
