@@ -27,10 +27,12 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from typing import Any, Final, cast
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.business_frame import BUSINESS_KIND
 from whyb_shared.extraction import (
     ExtractionField,
@@ -41,6 +43,8 @@ from whyb_shared.extraction import (
 from whyb_shared.lead_fields import CORE_KEYS, CORE_LEAD_FIELDS, OUTPUT_KEYS, core_meaning
 
 from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.business_fit import business_fit
+from apps.api.agents.company_training import OVERVIEW_MAX
 from apps.api.agents.draft_checks import (
     asks_sensitive,
     carries_personal_data,
@@ -64,7 +68,13 @@ from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.crm.columns import FIXED_KEYS
 from apps.api.db.session import tenant_session
-from apps.api.first_run.reading import stored_reading
+from apps.api.first_run.reading import NOTHING_READ, Reading, stored_reading
+from apps.api.tenancy.business_copy import (
+    health_business_for,
+    health_words_problem,
+    provider_problem,
+    screen_text_problems,
+)
 from apps.api.tenancy.business_profile import load_profile
 from apps.workers.extraction import SpentRefusalError, TenantModelLeg
 from apps.workers.redaction import redact
@@ -93,6 +103,18 @@ MIN_DRAFTED_FIELDS: Final = 3
 MAX_CONTEXT_CHARS: Final = 6000
 #: The owner's brief inside it, so a long brief leaves room for the profile's own lines.
 MAX_BRIEF_CONTEXT_CHARS: Final = 1500
+
+#: What the owner last said their business is: the overview they keep under How they speak, once it
+#: is no longer the description it was copied from (`first_run/service._brief_as_overview`), which
+#: no screen lets them change after sign-up. Correlated on `r`, the `first_runs` row.
+OWNERS_WORDS_SQL: Final = (
+    "coalesce((SELECT btrim(t.overview) FROM company_trainings t WHERE t.tenant_id = r.tenant_id "
+    "AND btrim(t.overview) <> '' AND regexp_replace(btrim(t.overview), '\\s+', ' ', 'g') <> "
+    f"regexp_replace(btrim(left(btrim(r.brief), {OVERVIEW_MAX})), '\\s+', ' ', 'g')), r.brief)"
+)
+#: The line saying what the owner's description was read as (`first_run/reading`). A model wrote it,
+#: so nothing it says may stand as the owner's word (`without_reading`).
+READ_AS: Final = "Read from the owner's words (a guide, never to be quoted):"
 
 _CORE_LABELS = ", ".join(f.label.lower() for f in CORE_LEAD_FIELDS)
 
@@ -169,13 +191,40 @@ def _key_for(label: str, taken: set[str]) -> str | None:
     return key if _KEY_RE.match(key) else None
 
 
-def fields_from_model(raw: dict[str, Any]) -> list[ExtractionField]:
+@dataclass(frozen=True, slots=True)
+class Wording:
+    """What the text a client reads may say for one business (`screen_text_problems`): medical
+    words for one that gives care, and any word its own details use."""
+
+    health: bool = True
+    allowed: str = ""
+
+    def problems(self, path: str, label: str, *words: str) -> list[str]:
+        """What `label` breaks, and what the words beside it name; a choice may hold a symbol the
+        label may not ("< 5 lakh")."""
+        beside = " ".join(words)
+        found = (
+            provider_problem(path, beside, allowed=self.allowed),
+            health_words_problem(path, beside, health=self.health, allowed=self.allowed),
+        )
+        return [
+            *screen_text_problems(path, label, clinic=self.health, allowed=self.allowed),
+            *(problem for problem in found if problem),
+        ]
+
+
+ANY_WORDING: Final = Wording()
+
+
+def fields_from_model(raw: dict[str, Any], wording: Wording = ANY_WORDING) -> list[ExtractionField]:
     """The model's answer as fields the editor and the extractor accept, or fewer
     (`draft_fields` without the reasons)."""
-    return draft_fields(raw)[0]
+    return draft_fields(raw, wording)[0]
 
 
-def draft_fields(raw: dict[str, Any]) -> tuple[list[ExtractionField], list[str]]:
+def draft_fields(
+    raw: dict[str, Any], wording: Wording = ANY_WORDING
+) -> tuple[list[ExtractionField], list[str]]:
     """The fields that can stand, and why each dropped item was dropped, by its position
     and a rule, never its text (`script_assist.REPAIR_NOTE`).
 
@@ -213,6 +262,9 @@ def draft_fields(raw: dict[str, Any]) -> tuple[list[ExtractionField], list[str]]
         why = _dropped_because(label, kind, reason, choices, labels_seen)
         if why is not None:
             problems.append(f"fields[{n}]: {why}")
+            continue
+        if unfit := wording.problems(f"fields[{n}]", label, reason, *choices):
+            problems += unfit
             continue
         if kind == "enum" and len(choices) < 2:
             kind, choices = "text", []
@@ -320,20 +372,31 @@ async def business_context(
         ).all()
         # The owner's own description from "Meet your agent" (D-855): the richest thing we
         # know about the business, in their words.
-        run = (await session.execute(text("SELECT brief, reading FROM first_runs LIMIT 1"))).first()
-    brief, reading = (None, None) if run is None else (run.brief, run.reading)
+        run = (
+            await session.execute(
+                text(
+                    f"SELECT {OWNERS_WORDS_SQL} AS said, r.brief, r.reading "
+                    "FROM first_runs r LIMIT 1"
+                )
+            )
+        ).first()
+    said, reading = (None, NOTHING_READ) if run is None else (run.said, stored_reading(run.reading))
+    if run is not None and said != run.brief:
+        # Who is on its calls is still so; what the business is has been said again since.
+        reading = Reading(people=reading.people, people_kind=reading.people_kind)
     name = str(org[0]) if org else ""
     vertical = None if org is None or org[1] is None else str(org[1])
     lines = [f"Business name: {name}"]
     if include_type:
         lines.append(f"Business type: {business_type_label(vertical)}")
-    if brief:
+    if said:
         # Redacted whole, then cut: cut first, a phone number across the cut keeps too few
         # digits for `redact` to know it, and those reach the model unmasked.
-        lines.append(f"In the owner's words: {brief_excerpt(str(brief))}")
+        lines.append(f"In the owner's words: {brief_excerpt(str(said))}")
         # What those words were read as saying (D-1350): who is on its calls decides more than its
         # trade does.
-        lines += stored_reading(reading).lines()
+        if read_as := reading.lines():
+            lines.append(f"{READ_AS} {'; '.join(read_as)}")
     for item in profile.services[:40]:
         note = f" ({item.notes})" if item.notes else ""
         lines.append(f"Sells or offers: {item.name}{note}")
@@ -359,9 +422,31 @@ async def business_context(
     return description[:MAX_CONTEXT_CHARS], vertical
 
 
+def without_reading(description: str) -> str:
+    """`description` less what the owner's words were read as saying: the text a quote, or a word a
+    writer may use, is looked for in."""
+    return "\n".join(line for line in description.splitlines() if not line.startswith(READ_AS))
+
+
 def brief_excerpt(brief: str) -> str:
     """The owner's own description, redacted and then cut to its share of the context."""
     return redact(" ".join(brief.split())).text[:MAX_BRIEF_CONTEXT_CHARS]
+
+
+async def wording_for(
+    session: AsyncSession, tenant_id: UUID, vertical: str | None, description: str
+) -> Wording:
+    """`description` is `business_context`'s: its line on the type is ours, not the owner's."""
+    kept = (
+        line
+        for line in without_reading(description).splitlines()
+        if not line.startswith(("Business type:", "Phone agent "))
+    )
+    trade = (await business_fit(session, tenant_id)).own_trade(vertical)
+    return Wording(
+        health=await health_business_for(session, tenant_id, vertical=trade),
+        allowed="\n".join(kept),
+    )
 
 
 def seed_lines(vertical: str | None) -> str:
@@ -381,23 +466,25 @@ def seed_lines(vertical: str | None) -> str:
     )
 
 
-def _drafted_fields(raw: dict[str, Any]) -> list[ExtractionField] | None:
+def _drafted_fields(
+    raw: dict[str, Any], wording: Wording = ANY_WORDING
+) -> list[ExtractionField] | None:
     """The fields, or None when nothing usable came back, so the ladder's next leg gets its
     chance. When the checks dropped some and fewer than `MIN_DRAFTED_FIELDS` stand, the
     model is told which and why, once (`ask_json`'s repair); after that `_salvaged` keeps
     whatever stood. One clean field is a usable answer: nothing was wrong with it."""
-    kept, problems = draft_fields(raw)
+    kept, problems = draft_fields(raw, wording)
     if problems and len(kept) < MIN_DRAFTED_FIELDS:
         raise UnusableAnswerError("; ".join(problems))
     return kept or None
 
 
-def _salvaged(raw: dict[str, Any]) -> list[ExtractionField] | None:
-    return fields_from_model(raw) or None
+def _salvaged(raw: dict[str, Any], wording: Wording = ANY_WORDING) -> list[ExtractionField] | None:
+    return fields_from_model(raw, wording) or None
 
 
 async def _draft(
-    description: str, tenant_leg: TenantModelLeg | None
+    description: str, tenant_leg: TenantModelLeg | None, *, wording: Wording = ANY_WORDING
 ) -> JsonAnswer[list[ExtractionField]]:
     """The fields, on the dashboard AI ladder every assist uses (`script_assist.ask_json`):
     the account's Gemini leg or Azure, then the disclosed standby. Raises the ladder's
@@ -405,8 +492,8 @@ async def _draft(
     return await ask_json(
         description,
         SYSTEM_PROMPT,
-        parse=_drafted_fields,
-        salvage=_salvaged,
+        parse=lambda raw: _drafted_fields(raw, wording),
+        salvage=lambda raw: _salvaged(raw, wording),
         azure_format={
             "type": "json_schema",
             "json_schema": {"name": "lead_fields_draft", "strict": True, "schema": _DRAFT_SCHEMA},
@@ -496,8 +583,12 @@ async def draft_lead_fields(ctx: dict[str, Any], payload: dict[str, Any]) -> str
         description, vertical = await business_context(tenant_id)
         async with tenant_session(tenant_id) as session:
             tenant_leg = await account_assist_leg(session)
+            wording = await wording_for(session, tenant_id, vertical, description)
+            # What a trade usually notes, it notes of its own public.
+            public = (await business_fit(session, tenant_id)).calls_the_public
         try:
-            answer = await _draft(description + seed_lines(vertical), tenant_leg)
+            seed = seed_lines(vertical) if public else ""
+            answer = await _draft(description + seed, tenant_leg, wording=wording)
         except ProblemError as refused:
             await _fail(tenant_id, await _refused(tenant_id, refused))
             return "failed"
@@ -518,10 +609,15 @@ async def draft_lead_fields(ctx: dict[str, Any], payload: dict[str, Any]) -> str
 
 __all__ = [
     "JOB_NAME",
+    "OWNERS_WORDS_SQL",
+    "READ_AS",
     "SYSTEM_PROMPT",
+    "Wording",
     "brief_excerpt",
     "business_context",
     "draft_fields",
     "draft_lead_fields",
     "fields_from_model",
+    "without_reading",
+    "wording_for",
 ]

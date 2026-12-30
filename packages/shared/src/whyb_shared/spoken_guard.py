@@ -33,6 +33,7 @@ from whyb_shared.call_words import LivePattern as _LivePattern
 from whyb_shared.call_words import extend as _extend
 from whyb_shared.call_words import say as _say
 from whyb_shared.call_words import words as _words
+from whyb_shared.languages import find_language
 from whyb_shared.spoken_marks import INDIC_LETTER, bracket_in, without_glosses
 from whyb_shared.spoken_style import (
     caller_guidance,
@@ -185,6 +186,17 @@ def has_indic_letters(text: str) -> bool:
     return bool(INDIC_LETTER.search(text))
 
 
+def in_own_letters(text: str, tag: str) -> bool:
+    """Whether `text` has letters of the language `tag` is written in, and none of another Indian
+    script: a Hindi draft's line in Telugu letters is as wrong as one in English, and read as
+    Indian letters alone it passed. True for a language with no letters of its own."""
+    row = find_language(tag)
+    if row is None or row.script.char_class is None:
+        return True
+    own = re.compile(row.script.char_class)
+    return bool(own.search(text)) and all(own.match(c) for c in INDIC_LETTER.findall(text))
+
+
 #: The languages whose spoken lines write every word in the language's own letters, English
 #: words included (D-861): the rows of `spoken_style.json` marked `english_in_own_letters`.
 #: Hindi only: Telugu went back to English words in English letters (founder, 20 Nov 2026),
@@ -300,20 +312,20 @@ OWN_SCRIPT_RULE: Final = (
 def own_script_problem(
     where: str, text: str, language: str | None, *, names: Sequence[str] = ()
 ) -> str | None:
-    """In a call that is not in English, a line with none of its language's letters, or with
-    an English sentence in it (production, 26 Nov 2026: a Telugu opening came back as
-    romanised Telugu with "We are calling to help you install and start using the app.").
-    Single English words stay: the reviewed spoken style keeps some in Telugu (D-861's
-    20 Nov reversal). `latin_word_problem` is the stricter Hindi rule beside it. Here rather
-    than beside the opening writer because the script checks (`apps/api/agents/
-    script_checks`) read it too, and the writer imports those checks."""
+    """In a call that is not in English, a line with none of its language's letters, with those of
+    another Indian language (`in_own_letters`), or with an English sentence in it (production,
+    26 Nov 2026: a Telugu opening came back as romanised Telugu with "We are calling to help you
+    install and start using the app."). Single English words stay: the reviewed spoken style
+    keeps some in Telugu (D-861's 20 Nov reversal). `latin_word_problem` is the stricter Hindi
+    rule beside it. Here rather than beside the opening writer because the script checks
+    (`agents/script_checks`) read it too, and the writer imports those checks."""
     if not language or language.split("-")[0].lower() == "en":
         return None
     plain = re.sub(r"\{\{[^}]*\}\}", " ", text)
     for name in names:
         if name.strip():
             plain = plain.replace(name.strip(), " ")
-    if not has_indic_letters(plain) or ENGLISH_RUN.search(plain):
+    if not in_own_letters(plain, language) or ENGLISH_RUN.search(plain):
         return f"{where}: must be {OWN_SCRIPT_RULE}"
     return None
 
@@ -651,6 +663,7 @@ __all__ = [
     "honorific_count",
     "honorific_once",
     "honorific_said_twice",
+    "in_own_letters",
     "introduced_opening_problem",
     "latin_word_problem",
     "latin_words",

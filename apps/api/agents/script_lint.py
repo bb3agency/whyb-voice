@@ -2238,7 +2238,7 @@ def same_ending_problems(script: CallScript) -> list[str]:
             ending = line_ending(text, size, plain=True)
             if ending is not None:
                 endings.setdefault(ending, []).append((i, path))
-        for held in endings.values():
+        for ending, held in endings.items():
             if small_steps:
                 # Each small step is a turn of its own, so one step's actions count apart.
                 if len(held) < _SMALL_STEP_ENDING_REPEATS or 2 * len(held) < len(group):
@@ -2251,8 +2251,8 @@ def same_ending_problems(script: CallScript) -> list[str]:
                     continue
                 named = [path for i, path in held if i != held[0][0]]
             problems += [
-                f"{path}: ends with the same words as another step's line; the agent copies "
-                "them into every reply. End it where its point ends."
+                f"{path}: ends with the same words as another step's line, “{ending}”; the agent "
+                "copies them into every reply. End it where its point ends."
                 for path in named
             ]
     return problems

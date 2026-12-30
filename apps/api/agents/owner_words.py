@@ -133,6 +133,9 @@ _TRAILING_KEEP: Final = _listed("_TRAILING_KEEP")
 _LIST_JOINER: Final = _listed("_LIST_JOINER")
 #: A listed part that is a rule for the agent rather than a part of the call.
 _RULE_PART: Final = _listed("_RULE_PART")
+#: A listed part that says how to write the script. Held to a step, "Keep the steps plain, short and
+#: written as what the agent should do" left every draft with warnings no writer could clear.
+_HOW_WRITTEN: Final = _listed("_HOW_WRITTEN")
 
 
 def _listed_parts(text: str) -> list[str]:
@@ -162,7 +165,9 @@ def _kept_list(sentence: str) -> list[str]:
     else:
         return []
     parts = [
-        p for p in _listed_parts(listed) if not _NOT_A_STEP.search(p) and not _RULE_PART.match(p)
+        p
+        for p in _listed_parts(listed)
+        if not (_NOT_A_STEP.search(p) or _RULE_PART.match(p) or _HOW_WRITTEN.match(p))
     ]
     return parts if len(parts) >= 2 else []
 

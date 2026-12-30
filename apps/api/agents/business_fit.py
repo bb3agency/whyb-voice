@@ -75,6 +75,11 @@ class BusinessFit:
             return self
         return replace(self, sensitive=self.sensitive - PUBLIC_RAILS)
 
+    def own_trade(self, vertical: str | None) -> str | None:
+        """`vertical` where its words fit the people on the calls. A company that sells to clinics
+        is rightly filed under them, and a clinic's words are not for its own calls (D-1350)."""
+        return vertical if self.calls_the_public else None
+
     @property
     def books(self) -> bool | None:
         """Whether callers book or order anything: False only when both are judged False,

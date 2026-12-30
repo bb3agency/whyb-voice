@@ -261,7 +261,9 @@ DRAFTED = [
 
 
 async def _run_worker(tenant_id: uuid.UUID, monkeypatch: pytest.MonkeyPatch) -> str:
-    async def fake_draft(description: str, tenant_leg: object) -> JsonAnswer[list[ExtractionField]]:
+    async def fake_draft(
+        description: str, tenant_leg: object, **_kw: object
+    ) -> JsonAnswer[list[ExtractionField]]:
         assert "Raghava" in description
         return JsonAnswer(
             value=list(DRAFTED),
@@ -466,7 +468,9 @@ async def test_a_failed_draft_may_be_asked_for_again(monkeypatch: pytest.MonkeyP
     async with tenant_session(tenant_id) as session:
         await lead_fields.request_draft(session, tenant_id=tenant_id, requested_by=None)
 
-    async def nothing(description: str, tenant_leg: object) -> JsonAnswer[list[ExtractionField]]:
+    async def nothing(
+        description: str, tenant_leg: object, **_kw: object
+    ) -> JsonAnswer[list[ExtractionField]]:
         raise assist_unavailable(
             AssistCapability(available=False, reason=PROVIDER_UNAVAILABLE_REASON)
         )
@@ -546,7 +550,9 @@ async def test_a_known_business_type_is_drafted_from_its_standard_set_as_a_seed(
     assert [f["key"] for f in body["starting_fields"]] == standard
     seen: list[str] = []
 
-    async def fake_draft(description: str, tenant_leg: object) -> JsonAnswer[list[ExtractionField]]:
+    async def fake_draft(
+        description: str, tenant_leg: object, **_kw: object
+    ) -> JsonAnswer[list[ExtractionField]]:
         seen.append(description)
         return JsonAnswer(
             value=list(DRAFTED),

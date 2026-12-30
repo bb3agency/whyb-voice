@@ -57,6 +57,7 @@ from whyb_shared.spoken_guard import generation_guidance
 
 from apps.api.admin.capability_overrides import apply_overrides
 from apps.api.agents.assist_leg import google_assist_leg
+from apps.api.agents.business_fit import business_fit
 from apps.api.agents.languages import platform_default_language
 from apps.api.agents.starters import CATALOGUE, LINE_SETS, vertical_of
 from apps.api.billing.ai_quota import (
@@ -113,16 +114,17 @@ from apps.api.tenancy.business_copy import (
     Trigger,
     copy_problems,
     health_allowed,
+    health_words_problem,
     missing_placeholders,
     parse_stored,
     profile_problems,
     screen_guide_problems,
 )
 from apps.api.tenancy.models import BUSINESS_COPY_TRIGGERS
-from apps.api.tenancy.own_words import keep_suggested
-from apps.workers.campaign_script_ask import copied_in
+from apps.api.tenancy.own_words import keep_suggested, people_read
+from apps.workers.campaign_script_ask import sourced_in
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
-from apps.workers.lead_fields_draft import business_context
+from apps.workers.lead_fields_draft import READ_AS, business_context, without_reading
 from apps.workers.model_tiers import FlexAllowance
 from apps.workers.redaction import redact
 from apps.workers.script_assist import (
@@ -342,6 +344,12 @@ class Inputs:
     #: The lines of `description` that are the owner's own word on what the business does
     #: (`evidence_of`): what a capability verdict must quote.
     evidence: str = ""
+    #: Whom its calls are to, where its owner's description was read as calls to other businesses.
+    rings: str | None = None
+
+    @property
+    def knew_the_people(self) -> bool:
+        return self.rings is not None
 
     @property
     def starter_counts(self) -> dict[str, int]:
@@ -500,7 +508,7 @@ def instruction_for(inputs: Inputs) -> str:
 def parse_answer(raw: dict[str, Any], *, inputs: Inputs) -> GeneratedCopy:
     """The model's answer as `GeneratedCopy`, or `UnusableAnswerError` naming what to fix,
     which `ask_json` sends back once. Paths and rules only, never the answer's text."""
-    grounded, _unsupported = ground_capabilities(raw, inputs.evidence)
+    grounded, _unsupported = ground_capabilities(raw, inputs.evidence, rings=inputs.rings)
     copy, problems = answer_problems(grounded, inputs=inputs)
     if copy is None or problems:
         raise _unusable(problems)
@@ -514,8 +522,9 @@ def parse_answer(raw: dict[str, Any], *, inputs: Inputs) -> GeneratedCopy:
 #: refuses a name alone for the same reason. The agents' names: on an account once given a
 #: type by default they were written from that default. The lead details: a type's standard
 #: set seeds them. Callers' questions: a caller asking for delivery does not mean the business
-#: delivers.
+#: delivers. What the owner's words were read as saying: a model wrote it.
 _NOT_EVIDENCE: Final = (
+    READ_AS,
     "Business name:",
     "Phone agent ",
     "Details its agents write down:",
@@ -543,21 +552,24 @@ def _grounded(quote: object, evidence: str) -> bool:
     return (
         isinstance(quote, str)
         and len(quote.strip()) >= MIN_EVIDENCE_CHARS
-        and copied_in(quote, evidence)
+        and sourced_in(quote, evidence)
     )
 
 
-def ground_capabilities(raw: dict[str, Any], evidence: str) -> tuple[dict[str, Any], list[str]]:
+def ground_capabilities(
+    raw: dict[str, Any], evidence: str, *, rings: str | None = None
+) -> tuple[dict[str, Any], list[str]]:
     """The answer with each capability verdict the owner's words do not show turned back into
     unknown, and the `path: rule` of each one turned back.
 
     A model told to judge from a thin description fills the gap with what such businesses
     usually do: a guessed True puts a booking or a price in an agent's mouth, a guessed False
     hides a switch the owner may need. So a verdict stands only when its quoted evidence is a
-    passage of the owner's details, checked by code (`copied_in`) rather than on the model's
+    passage of the owner's details, checked by code (`sourced_in`) rather than on the model's
     say-so (platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/
     reduce-hallucinations, "Verify with citations", read 29 Nov 2026). The quote is not
-    stored; the reason is. An unknown carries no reason, so every unknown reads the same."""
+    stored; the reason is. An unknown carries no reason, so every unknown reads the same.
+    `rings`: a business that rings others is filed under theirs, so its type grounds nothing."""
     caps = raw.get("capabilities")
     arrived = raw.get("arrived_is_won")
     # The type a person chose says what every business of that type does, which is health
@@ -583,7 +595,9 @@ def ground_capabilities(raw: dict[str, Any], evidence: str) -> tuple[dict[str, A
     if isinstance(caps, dict):
         out["capabilities"] = {
             key: stands(
-                f"capabilities.{key}", judged, evidence if key in _TYPE_GROUNDS else without_type
+                f"capabilities.{key}",
+                judged,
+                evidence if key in _TYPE_GROUNDS and rings is None else without_type,
             )
             for key, judged in caps.items()
         }
@@ -615,6 +629,7 @@ def answer_problems(
     problems += copy_problems(
         copy, health=health_allowed(copy), language=inputs.language, allowed=inputs.owner_words
     )
+    problems += people_problems(copy, inputs.rings)
     if "screen_guide" not in left_out:
         problems += screen_guide_problems(copy)
     problems += [
@@ -625,6 +640,23 @@ def answer_problems(
         if given != count and f"starter_lines.{job}" not in left_out:
             problems.append(f"starter_lines.{job}: exactly {count} lines, one per step")
     return copy, problems
+
+
+def people_problems(copy: GeneratedCopy, rings: str | None) -> list[str]:
+    """The word for a person, for a business that rings other businesses, may be a medical one only
+    where the people it rings are called so. "Patient" is allowed by an owner who sells to clinics
+    and says what their product does for patients, and nobody on their calls is one."""
+    if rings is None:
+        return []
+    words = copy.own_words.model_dump() if copy.own_words is not None else {}
+    said = [(f"own_words.{key}", word) for key, word in words.items() if word]
+    if copy.caller_noun is not None:
+        said.append(("caller_noun", copy.caller_noun))
+    return [
+        f"{path}: the people on its calls are {rings}, not its customers' own public"
+        for path, word in said
+        if health_words_problem(path, word, health=False, allowed=rings)
+    ]
 
 
 # --- keeping what passed ------------------------------------------------------------------------
@@ -807,7 +839,7 @@ def _parser(inputs: Inputs, attempts: Attempts) -> Any:
 
     def parse(answer: dict[str, Any]) -> GeneratedCopy:
         attempts.answers += 1
-        raw, attempts.unsupported = ground_capabilities(answer, inputs.evidence)
+        raw, attempts.unsupported = ground_capabilities(answer, inputs.evidence, rings=inputs.rings)
         copy, problems = answer_problems(raw, inputs=inputs)
         if copy is not None and not problems:
             attempts.problems = []
@@ -867,7 +899,7 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
     # Without the type on file and the agents' names: on an account given a type by default
     # both were written from that default, and a default "clinic" must not license medical
     # words for a shop (D-722).
-    owner_words, _ = await business_context(tenant_id, include_type=False)
+    owner_words = without_reading((await business_context(tenant_id, include_type=False))[0])
     async with tenant_session(tenant_id) as session:
         language = (
             (await session.execute(text(_MAIN_LANGUAGE))).scalar()
@@ -878,6 +910,8 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
         pinned = (await session.execute(text(_PINNED), {"limit": MAX_PINNED_FACTS})).all()
         noted = await account_fields(session)
         gaps = (await session.execute(text(_OPEN_GAPS), {"limit": MAX_GAPS})).all()
+        fit = await business_fit(session, tenant_id)
+        rings = await people_read(session, tenant_id)
         recent = (
             (
                 await session.execute(
@@ -905,7 +939,8 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
         lines.append(f"A caller recently asked: {question}")
     extra = redact("\n".join(" ".join(str(line).split()) for line in lines)).text
     description = f"{base}\n{extra}".strip()[:MAX_INPUT_CHARS]
-    starter_vertical = vertical_of(vertical)
+    # A trade's ready-made steps are for its own public (`starters.trade_for`).
+    starter_vertical = vertical_of(fit.own_trade(vertical))
     starter_steps: dict[str, tuple[tuple[str, str], ...]] = {
         job: tuple(
             (step.title, step.instruction) for step in CATALOGUE[(starter_vertical, job)].steps
@@ -920,6 +955,7 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
         starter_steps=starter_steps,
         inputs_hash=inputs_hash(description=description, language=str(language), vertical=vertical),
         evidence=evidence_of(description),
+        rings=rings,
     )
 
 
@@ -1140,6 +1176,7 @@ async def _store(
                 tenant_id=tenant_id,
                 copy=GeneratedCopy.model_validate(generated),
                 earlier=parse_stored(before[1]) if before is not None else None,
+                knew_the_people=inputs.knew_the_people,
             )
     return stored is not None
 

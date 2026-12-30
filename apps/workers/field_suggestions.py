@@ -567,7 +567,7 @@ def shape_suggestions(kind: JobKind, inputs: Inputs) -> list[Suggestion]:
             return False
         return True
 
-    if kind == "campaign" and adoption_call(inputs.purpose):
+    if kind == "campaign" and adoption_call(inputs.purpose, inputs.context):
         wanted = adoption_reason_field(inputs.purpose)
         if fits(wanted):
             out.append(_offered(wanted, ADOPTION_REASON_WHY))

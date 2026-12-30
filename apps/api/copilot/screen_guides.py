@@ -41,7 +41,7 @@ FIRST_AGENT_GUIDE: Final = (
     "their website with `knowledge_link_add` and `whole_site`; it is optional. Then ask for "
     "up to three things the people on these calls ask most, with the answer to each, and save "
     "them with one `business_faqs_add`. When the calls go to other businesses, these are that "
-    "business's questions, never a customer's or patient's. Ask nothing the documents or "
+    "business's questions, never its own customers'. Ask nothing the documents or "
     "websites the SCREEN STATE lists were added to answer; say so if one could not be read.\n"
     "2. The agent's name (offer the default the SCREEN STATE names) and the language callers "
     "speak. Then call `agent_create` with no `job` and direction `inbound`: it becomes this "

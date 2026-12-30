@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { ToastProvider } from "@/components/arc/toast";
 import { describe, expect, it } from "vitest";
 
 import { EMPTY_TRAINING, HowTheySpeak, TAB_LEAD, reasonWords } from "@/app/c/[slug]/knowledge/HowTheySpeak";
@@ -322,7 +323,7 @@ describe("Company training", () => {
   });
 
   it("saves the owner's words about the business", async () => {
-    const page = await renderClientPage(<HowTheySpeak />, {
+    const page = await renderClientPage(<ToastProvider><HowTheySpeak /></ToastProvider>, {
       "/v1/me": OWNER,
       [PATH]: training(),
       [`PUT ${PATH}/overview`]: training({ overview: "We build flats in Kompally." }),
@@ -334,6 +335,8 @@ describe("Company training", () => {
     await waitFor(() => expect(page.calls.some((c) => c.method === "PUT")).toBe(true));
     const sent = page.calls.find((c) => c.method === "PUT");
     expect(JSON.parse(sent?.body ?? "{}")).toEqual({ overview: "We build flats in Kompally.", expected_digest: "v1" });
+    // Agents never read these words: Pip writes the training from them, a minute later.
+    expect(await screen.findByText("Saved. Pip updates the training from it.")).toBeTruthy();
   });
 
   it("saves the owner's edit of the training as their own words", async () => {

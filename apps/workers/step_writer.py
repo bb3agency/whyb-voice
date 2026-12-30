@@ -43,11 +43,13 @@ from whyb_shared.call_script import (
     ScenarioQa,
     StepExamples,
 )
+from whyb_shared.languages import find_language
 from whyb_shared.spoken_guard import (
     MARKDOWN_RULE,
     english_problem,
     has_indic_letters,
     honorific_once,
+    in_own_letters,
     said_as_read,
     spoken_swapped,
 )
@@ -382,6 +384,12 @@ def facts_for(facts: Sequence[str], about: str, *, budget: int = FACTS_BUDGET) -
     return tuple(lines[i] for i in sorted(chosen))
 
 
+def language_name(tag: str) -> str:
+    """ "Hindi" for "hi-IN": a writer given the tag alone wrote a step or two in English."""
+    row = find_language(tag)
+    return row.english_name if row is not None else tag
+
+
 def register_note(language: str) -> str:
     """How the call language is spoken, in a few sentences (the reviewed style file's own
     register text, never edited here), then as many as fit of the textbook words only a writer can
@@ -458,9 +466,11 @@ def step_request(ask: StepAsk) -> str:
         ("The agent places this call." if brief.places_calls() else "The agent answers this call."),
         f"Call languages: {', '.join(ask.languages)}",
     ]
-    register = register_note(brief.language)
-    if register:
-        lines.append(f"How {brief.language} is spoken on these calls: {register}")
+    # Every language the examples are written in, or the words refused in one it was never told of
+    # come back after every repair.
+    for tag in dict.fromkeys((brief.language, *ask.languages)):
+        if register := register_note(tag):
+            lines.append(f"How {language_name(tag)} ({tag}) is spoken on these calls: {register}")
     if ask.tone:
         lines.append(f"Tone: {ask.tone}")
     task = " ".join(ask.main_task.split())[:TASK_BUDGET]
@@ -626,9 +636,12 @@ def parsed_step(
         # Telugu close). English words inside a Telugu line stay: the reviewed spoken style
         # keeps some ("details", "thanks").
         if not tag.casefold().startswith("en") and any(
-            line and not has_indic_letters(line) for line in lines
+            line and not in_own_letters(line, tag) for line in lines
         ):
-            problems.append(f"examples.{tag}: write every line in {tag}'s own script, not English")
+            problems.append(
+                f"examples.{tag}: write every line in {language_name(tag)}, in its own letters; "
+                "one is in English or another language"
+            )
         wanted = 1 if close else MIN_TURNS
         if len(turns) < wanted:
             problems.append(

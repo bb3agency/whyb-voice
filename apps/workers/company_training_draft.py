@@ -69,14 +69,22 @@ from apps.api.db.session import tenant_session
 from apps.api.first_run.documents import document_words
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
 from apps.api.teach.facts import FACTS_SOURCE_NAME
+from apps.api.tenancy.business_profile import Profile, load_profile
 from apps.workers.campaign_script_ask import quoted_in
 from apps.workers.extraction import ASSIST_LADDER_LEGS
 from apps.workers.first_run import documents_block
-from apps.workers.lead_fields_draft import business_context
+from apps.workers.lead_fields_draft import business_context, without_reading
 from apps.workers.redaction import MASK, redact
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
 from apps.workers.script_proposal import PROPOSAL_MAX_TOKENS, PROPOSAL_REQUEST_TIMEOUT_S
-from apps.workers.training_sections import FIELDS_ASK, SCHEMA, corpus_of, refused_as
+from apps.workers.training_sections import (
+    FIELDS_ASK,
+    SCHEMA,
+    Answer,
+    corpus_of,
+    refused_as,
+    within,
+)
 from apps.workers.training_sections import written as built_training
 
 log = get_logger(__name__)
@@ -98,7 +106,8 @@ TRAINING_ASK: Final = (
     "owner's "
     "words and the sources below say: never add a price, place, offer, time, product, "
     "process, promise or reassurance they do not state. Keep names, figures and the owner's "
-    "own phrases exactly as they wrote them. No markdown, no emoji. "
+    "own phrases exactly as they wrote them, and add nothing to an answer the owner gave: no "
+    "place, limit or condition they did not say. No markdown, no emoji. "
 ) + FIELDS_ASK
 EDIT_TAIL: Final = (
     " A training exists already, under CURRENT TRAINING: keep its wording wherever the "
@@ -220,7 +229,8 @@ async def knowledge_words(
 
 # --- the owner's edits -------------------------------------------------------------------
 
-#: The most owner's facts, and sentences they took out, carried from write to write.
+#: The most owner's facts a writer is given to carry, and sentences they took out that it is told
+#: of. The owner's older facts past it are put back word for word (`private_edits`).
 OWNER_EDITS_KEPT: Final = 60
 
 
@@ -292,17 +302,18 @@ def carried_edits(stored: Any, pip_text: str | None, live: str) -> OwnerEdits:
     said += [OwnerFact(sentence) for sentence in added if sentence not in known]
     # A sentence the owner took out and then wrote back in is theirs again.
     out = [s for s in dict.fromkeys([*before.removed, *removed]) if not quoted_in(s, live)]
-    return OwnerEdits(said[-OWNER_EDITS_KEPT:], out[-OWNER_EDITS_KEPT:])
+    return OwnerEdits(said, out[-OWNER_EDITS_KEPT:])
 
 
 def private_edits(edits: OwnerEdits) -> tuple[OwnerEdits, list[OwnerFact]]:
-    """(the edits the writer is given, the owner's sentences holding a phone number, email or
-    other detail `redact` masks). No model may read those (D-127 G-1), and a writer given the
-    mask would drop the detail, so they are kept out of what it reads and put back word for
-    word after it (`with_verbatim`)."""
+    """(the edits the writer is given, the owner's sentences kept out of what it reads and put back
+    word for word after it, `with_verbatim`): those holding a phone number, email or other detail
+    `redact` masks, which no model may read (D-127 G-1) and a writer given the mask would drop, and
+    the older ones past `OWNER_EDITS_KEPT`, which nothing would check it had carried."""
     private = [fact for fact in edits.said if redact(fact.text).changed]
     shared = [fact for fact in edits.said if fact not in private]
-    return OwnerEdits(shared, edits.removed), private
+    older = shared[:-OWNER_EDITS_KEPT]
+    return OwnerEdits(shared[len(older) :], edits.removed), [*older, *private]
 
 
 def with_verbatim(training: str, verbatim: Sequence[OwnerFact]) -> str:
@@ -504,12 +515,18 @@ def _quote(value: object) -> str:
 
 
 def checked(
-    raw: dict[str, Any], *, training: str, sources: str, edits: OwnerEdits
+    raw: dict[str, Any],
+    *,
+    training: str,
+    sources: str,
+    edits: OwnerEdits,
+    answers: Sequence[Answer] = (),
 ) -> Findings | None:
     """The review's JSON turned into findings the code decides, not the judge: a claim is
     unsourced unless its evidence is a passage of the sources or the owner's edits; an owner's
     edit is kept only where its `kept_in` is a passage of the training and every figure in it
-    is in the training, and replaced only by a passage of the sources. None for an answer
+    is in the training, and replaced only by a passage of the sources. The owner's own `answers`
+    are never a stock line. None for an answer
     without the lists, which the ladder counts as no answer."""
     claims, rows, problems = raw.get("claims"), raw.get("owner_edits"), raw.get("problems")
     if not (isinstance(claims, list) and isinstance(rows, list) and isinstance(problems, list)):
@@ -546,7 +563,11 @@ def checked(
         dropped=dropped,
         reinstated=[s for s in edits.removed if quoted_in(s, training)],
         generic=[
-            said for row in problems if isinstance(row, dict) and (said := _quote(row.get("said")))
+            said
+            for row in problems
+            if isinstance(row, dict)
+            and (said := _quote(row.get("said")))
+            and not any(quoted_in(said, answer.line) for answer in answers)
         ],
         masked=MASK in training or "[phone " in training,
         kept=kept,
@@ -601,10 +622,18 @@ class _Run:
     spent: list[JsonAnswer[Any]] = field(default_factory=list)
     #: Where an item's quote may come from (`training_sections.corpus_of`).
     corpus: str = ""
+    #: What the owner answered about their business (`answers_of`).
+    answers: tuple[Answer, ...] = ()
     #: The parts the first write found no source for (`training_sections.MISSING_PARTS`).
     missing: tuple[str, ...] = ()
-    #: The owner's sentences no model may read (`private_edits`), put back word for word.
+    #: The owner's sentences the writer is not given (`private_edits`), put back word for word.
     verbatim: list[OwnerFact] = field(default_factory=list)
+
+    @property
+    def room(self) -> int:
+        """The characters the written part may take, with the owner's own put back after it."""
+        theirs = sum(len(fact.text) + 1 for fact in self.verbatim)
+        return company_training.TRAINING_MAX - theirs
 
     def timeout(self) -> float:
         left = WORKER_JOB_TIMEOUT_S - _JOB_MARGIN_S - (time.monotonic() - self.started)
@@ -621,11 +650,12 @@ class _Run:
             request += f"\n\nFIX THESE:\n{fix}"
 
         def parse(raw: dict[str, Any], *, last: bool = False) -> str | None:
-            built = built_training(raw, self.corpus)
-            wrong = None if last else refused_as(built)
+            built = built_training(raw, self.corpus, self.answers)
+            wrong = None if last else refused_as(built, limit=self.room)
             if wrong is not None:
                 raise UnusableAnswerError(wrong)
-            if not built.text or len(built.text) > company_training.TRAINING_MAX:
+            built = within(built, self.room)
+            if not built.text:
                 return None
             # Repairs and shortenings rewrite the same material: the first write's answer
             # is the one about what the material holds.
@@ -654,7 +684,13 @@ class _Run:
 
     async def review(self, training: str) -> Findings:
         def parse(raw: dict[str, Any]) -> Findings | None:
-            return checked(raw, training=training, sources=self.sources, edits=self.edits)
+            return checked(
+                raw,
+                training=training,
+                sources=self.sources,
+                edits=self.edits,
+                answers=self.answers,
+            )
 
         answer: JsonAnswer[Findings] = await ask_json(
             review_request(sources=self.sources, edits=self.edits, training=training),
@@ -866,9 +902,21 @@ def _edits_after(
     return OwnerEdits(said, edits.removed)
 
 
-async def _inputs(tenant_id: UUID, claim: _Claim) -> tuple[str, str, Any, bool] | None:
-    """(business, documents, the account's leg, quota spent), or None with nothing to write
-    the training from."""
+def answers_of(profile: Profile) -> tuple[Answer, ...]:
+    """What the owner answered about their business, where sign-up's follow-up questions land:
+    each question callers ask, how bookings are taken, and each fact."""
+    given = [(f"Asked: {f.question} Answer: {f.answer}", f.answer) for f in profile.faqs]
+    if rules := profile.booking_rules:
+        given.append((f"How orders or bookings are taken: {rules}", rules))
+    given += [(f"{f.label.lstrip('[') or 'Fact'}: {f.value}", f.value) for f in profile.facts]
+    return tuple(Answer(" ".join(line.split()), " ".join(said.split())) for line, said in given)
+
+
+async def _inputs(
+    tenant_id: UUID, claim: _Claim
+) -> tuple[str, tuple[Answer, ...], str, Any, bool] | None:
+    """(business, the owner's answers in it, documents, the account's leg, quota spent), or None
+    with nothing to write the training from."""
     # The business type is a person's choice since D-722 (a defaulted account's type is held
     # apart as unconfirmed, `vertical_template` empty), so it is the owner's word on what the
     # business is. The agents' names are left out: on such an account they were written from
@@ -876,6 +924,7 @@ async def _inputs(tenant_id: UUID, claim: _Claim) -> tuple[str, str, Any, bool] 
     business, _vertical = await business_context(tenant_id, include_agents=False)
     async with tenant_session(tenant_id) as session:
         words = await knowledge_words(session, words_each=TRAINING_WORDS_CHARS)
+        profile = await load_profile(session, tenant_id=tenant_id)
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
     documents = documents_block(words, budget=KNOWLEDGE_DOCUMENT_CHARS)
@@ -883,7 +932,13 @@ async def _inputs(tenant_id: UUID, claim: _Claim) -> tuple[str, str, Any, bool] 
     # guess about what such a business does.
     if not (claim.overview.strip() or documents or len(business.splitlines()) > 2):
         return None
-    return business, documents, tenant_leg, quota.at_ceiling or quota.platform_paused
+    # Every answer whole: `business_context` names a question without the answer it was given, and a
+    # writer shown the question alone makes one up.
+    answers = answers_of(profile)
+    business = "\n".join(dict.fromkeys([business, *(redact(a.line).text for a in answers)]))
+    # One holding a phone number is left to the writer, which is given it masked.
+    given = tuple(answer for answer in answers if not redact(answer.line).changed)
+    return business, given, documents, tenant_leg, quota.at_ceiling or quota.platform_paused
 
 
 async def _nothing_left(tenant_id: UUID, claim: _Claim, proposal_id: UUID) -> None:
@@ -926,7 +981,7 @@ async def draft_company_training(ctx: dict[str, Any], payload: dict[str, Any]) -
             await _nothing_left(tenant_id, claim, proposal_id)
             log.info("company_training_no_material")
             return "no_material"
-        business, documents, tenant_leg, quota_exhausted = inputs
+        business, answers, documents, tenant_leg, quota_exhausted = inputs
         edits, verbatim = private_edits(
             carried_edits(claim.owner_edits, claim.pip_training, claim.training)
         )
@@ -934,6 +989,9 @@ async def draft_company_training(ctx: dict[str, Any], payload: dict[str, Any]) -
         for fact in verbatim:
             current = current.replace(fact.text, "")
         ask = TRAINING_ASK + (EDIT_TAIL if current.strip() else "")
+        sources = review_sources(
+            business=without_reading(business), overview=claim.overview, documents=documents
+        )
         run = _Run(
             tenant_id=tenant_id,
             started=started,
@@ -944,11 +1002,9 @@ async def draft_company_training(ctx: dict[str, Any], payload: dict[str, Any]) -
                 current=current.strip() or None,
                 edits=edits,
             ),
-            sources=review_sources(business=business, overview=claim.overview, documents=documents),
-            corpus=corpus_of(
-                review_sources(business=business, overview=claim.overview, documents=documents),
-                [fact.text for fact in edits.said],
-            ),
+            sources=sources,
+            answers=answers,
+            corpus=corpus_of(sources, [fact.text for fact in edits.said]),
             edits=edits,
             ask=ask + (OWNER_EDITS_TAIL if edits.said or edits.removed else ""),
             tenant_leg=tenant_leg,

@@ -26,6 +26,7 @@ from sqlalchemy import text
 from whyb_shared.business_frame import BUSINESS_FRAME
 
 from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.business_fit import business_fit
 from apps.api.agents.starter_plans import STAMP_WRITE_SQL, business_known
 from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.billing.models import ASSIST_FEATURE_LEAD_FIELDS
@@ -173,7 +174,8 @@ async def write_profile_wording(ctx: dict[str, Any], payload: dict[str, Any]) ->
         description, vertical = await business_context(tenant_id)
         async with tenant_session(tenant_id) as session:
             tenant_leg = await account_assist_leg(session)
-            health = await health_business_for(session, tenant_id, vertical=vertical)
+            fit = await business_fit(session, tenant_id)
+            health = await health_business_for(session, tenant_id, vertical=fit.own_trade(vertical))
         try:
             answer = await ask_json(
                 description,

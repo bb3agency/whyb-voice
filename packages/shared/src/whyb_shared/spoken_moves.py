@@ -456,7 +456,10 @@ def line_ending(text: str, words: int = _ENDING_WORDS, *, plain: bool = False) -
 
 #: A word that only inflects a verb to end a sentence (`line_ending`): the call languages'
 #: own forms are the founder's (`call_words.json`); English has none to strip.
-_PLAIN_ENDING: Final = _LivePattern(lambda: _extend("(?!)", "script_lint._PLAIN_ENDINGS"))
+#: Not one list: what ends a request is also read as a request (`turn_checks._REQUEST_WORD`).
+_PLAIN_ENDING: Final = _LivePattern(
+    lambda: _extend(_extend("(?!)", "script_lint._PLAIN_ENDINGS"), "script_lint._PLAIN_PRESENT")
+)
 
 __all__ = [
     "CanDo",

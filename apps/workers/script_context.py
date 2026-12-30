@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -34,7 +34,7 @@ from apps.api.agents.script_plan import EXAMPLE_LIMITS, ExampleLimits
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.campaigns import workspace
 from apps.api.campaigns.job_ref import Job
-from apps.api.campaigns.script_history import pip_owns
+from apps.api.campaigns.script_history import TASK_CHANGED_KEY, pip_owns
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
@@ -42,6 +42,7 @@ from apps.api.teach.facts import list_facts
 from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import TONES, situation_block
 from apps.workers.first_run import NOTES_NAME, cleaned_documents, fenced_documents
+from apps.workers.lead_fields_draft import OWNERS_WORDS_SQL
 from apps.workers.script_assist import ScriptBrief
 
 if TYPE_CHECKING:
@@ -52,6 +53,9 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 HolderKind = Literal["campaign", "line"]
+
+#: The name the owner's description has among the sources of the work it drafted.
+SIGN_UP_WORDS: Final = "What the owner said when they signed up"
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +92,9 @@ class ScriptContext:
     #: A one-part ask from the Script section (`focus.part`) and its language.
     part: str | None = None
     part_language: str | None = None
+    #: What this work is for was changed since Pip last wrote its script: its steps are the old
+    #: goal's.
+    task_changed: bool = False
     #: What of the part is written: "examples" writes only a step's example turns.
     want: str | None = None
     #: The call's other languages (`languages_extra`: the campaign's, else the agent's), in
@@ -136,6 +143,11 @@ class ScriptContext:
     def document_words(self) -> tuple[tuple[str, str], ...]:
         """Each source's name and words as a writer may read them: redacted, in the budget."""
         return tuple(cleaned_documents(self.words, budget=KNOWLEDGE_DOCUMENT_CHARS))
+
+    @property
+    def said_at_sign_up(self) -> str:
+        """The owner's description, where this is the work it drafted."""
+        return next((said for name, said in self.words if name == SIGN_UP_WORDS), "")
 
     @property
     def documents(self) -> str:
@@ -333,6 +345,27 @@ async def holder_context(
     )
 
 
+_TASK_CHANGED: Final[dict[HolderKind, str]] = {
+    "campaign": (
+        "SELECT (h.script_heal_fixed->>:key)::timestamptz > coalesce((SELECT max(v.created_at) "
+        "FROM script_versions v WHERE v.campaign_id = h.id AND v.author = 'pip_draft'), "
+        "'-infinity') FROM campaigns h WHERE h.id = :h"
+    ),
+    "line": (
+        "SELECT (h.script_heal_fixed->>:key)::timestamptz > coalesce((SELECT max(v.created_at) "
+        "FROM script_versions v WHERE v.inbound_line_id = h.id AND v.author = 'pip_draft'), "
+        "'-infinity') FROM inbound_lines h WHERE h.id = :h"
+    ),
+}
+
+
+async def _task_changed(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> bool:
+    changed = await session.scalar(
+        text(_TASK_CHANGED[kind]), {"h": holder_id, "key": TASK_CHANGED_KEY}
+    )
+    return bool(changed)
+
+
 async def _said_at_sign_up(
     session: AsyncSession, kind: HolderKind, holder_id: UUID
 ) -> list[tuple[str, str]]:
@@ -342,7 +375,10 @@ async def _said_at_sign_up(
     known facts only once those have been chosen, which is after its first script is asked for."""
     row = (
         await session.execute(
-            text("SELECT brief, reading, campaign_id, line_id FROM first_runs LIMIT 1")
+            text(
+                f"SELECT {OWNERS_WORDS_SQL} AS brief, r.reading, r.campaign_id, r.line_id "
+                "FROM first_runs r LIMIT 1"
+            )
         )
     ).first()
     if row is None:
@@ -353,7 +389,7 @@ async def _said_at_sign_up(
     said = str(row.brief or "").strip()
     typed = "\n".join(fact.text for fact in await list_facts(session, pinned=False))
     return [
-        *([("What the owner said when they signed up", said)] if said and row.reading else []),
+        *([(SIGN_UP_WORDS, said)] if said and row.reading else []),
         *([(NOTES_NAME, typed)] if typed else []),
     ]
 
@@ -408,6 +444,7 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "campaign", campaign_id)
+        task_changed = await _task_changed(session, "campaign", campaign_id)
     tone, instruction, rewrite, said = _asked(row.ask)
     asked_from = space.proposal.base_script if space.proposal is not None else space.script
     return ScriptContext(
@@ -434,6 +471,7 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         goal=str(row.goal or ""),
         rewrite=rewrite,
         pip_owned=owned,
+        task_changed=task_changed,
         part=str(focus.get("part")) if focus is not None and part_language else None,
         want=str(focus.get("want")) if focus is not None and focus.get("want") else None,
         extra_languages=tuple(str(tag) for tag in extra),
@@ -480,6 +518,7 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "line", line_id)
+        task_changed = await _task_changed(session, "line", line_id)
     tone, instruction, rewrite, said = _asked(row.ask)
     asked_from = line.proposal.base_script if line.proposal is not None else line.script
     return ScriptContext(
@@ -499,6 +538,7 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         owner_said=said,
         rewrite=rewrite,
         pip_owned=owned,
+        task_changed=task_changed,
         part=str(focus.get("part")) if focus is not None and part_language else None,
         part_language=(
             LANGUAGE_LABELS.get(str(part_language), str(part_language)) if part_language else None

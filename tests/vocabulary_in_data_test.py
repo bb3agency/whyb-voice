@@ -203,6 +203,7 @@ MOVED: dict[str, str] = {
     "owner_words._TRAILING_KEEP": "apps/api/agents/owner_words.py",
     "owner_words._LIST_JOINER": "apps/api/agents/owner_words.py",
     "owner_words._RULE_PART": "apps/api/agents/owner_words.py",
+    "owner_words._HOW_WRITTEN": "apps/api/agents/owner_words.py",
     "script_lint._LEFT_TO_TEAM": "apps/api/agents/script_lint.py",
     "script_lint._ANSWER_FILLER": "apps/api/agents/script_lint.py",
     "script_shape._ITEM_VERBS": "apps/api/agents/script_shape.py",

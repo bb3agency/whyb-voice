@@ -82,7 +82,7 @@ async def test_the_lead_details_draft(monkeypatch: pytest.MonkeyPatch) -> None:
     async with tenant_session(tenant_id) as session:
         await lead_fields.request_draft(session, tenant_id=tenant_id, requested_by=None)
 
-    async def drafted(_description: str, _leg: object) -> Any:
+    async def drafted(_description: str, _leg: object, **_kw: object) -> Any:
         return JsonAnswer(
             value=list(fields.DRAFTED),
             capability=AssistCapability(available=True, provider="sarvam"),

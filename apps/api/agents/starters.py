@@ -185,6 +185,10 @@ def vertical_of(vertical_template: str | None) -> str:
     return verticals.of(vertical_template).key
 
 
+def _spoken_to(vertical: str, fit: BusinessFit) -> str:
+    return vertical if fit.calls_the_public else NEUTRAL_VERTICAL
+
+
 def _either(parts: Sequence[str]) -> str:
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} or {parts[-1]}"
 
@@ -193,7 +197,9 @@ def trade_for(vertical: str, fit: BusinessFit = UNKNOWN) -> Trade:
     """The trade's words for this business. A named trade keeps its own row; the neutral row
     names only what the business is not judged against, so an unjudged business gets the
     row exactly as written and a free app's helpline hears nothing of prices, places or
-    delivery dates."""
+    delivery dates. A business that rings other businesses gets the neutral row whatever its type:
+    a trade's words are for the trade's own public (D-1350)."""
+    vertical = _spoken_to(vertical, fit)
     row = _with_own_words(TRADES[vertical], fit)
     if vertical != NEUTRAL_VERTICAL or fit.words is not None:
         return row
@@ -520,7 +526,7 @@ def build_starter(vertical: str, job: StarterJob, fit: BusinessFit = UNKNOWN) ->
     """The starter for a business type and job, fitted to what the business does. Cached:
     a fit is a small frozen value, and an account's starters are built on every preview."""
     trade = trade_for(vertical, fit)
-    return _fitted(_BUILDERS[job](vertical, trade, fit), fit)
+    return _fitted(_BUILDERS[job](_spoken_to(vertical, fit), trade, fit), fit)
 
 
 #: Every starter of an unjudged business, keyed by (vertical, job). Built at import, so a
