@@ -437,7 +437,9 @@ def _open_today(hours: dict[str, Any] | None, now: datetime) -> list[HandoffDayW
     if hours[day] is None:
         return []
     sittings = day_sittings(hours[day])
-    return sittings and [
+    if sittings is None:
+        return None
+    return [
         HandoffDayWindow(opens=f"{opens:%H:%M}", closes=f"{closes:%H:%M}")
         for opens, closes in sittings
     ]

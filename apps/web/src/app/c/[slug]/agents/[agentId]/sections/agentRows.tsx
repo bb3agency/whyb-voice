@@ -63,7 +63,7 @@ function landOn(id: string, row: string): () => void {
  * panel and a menu have such links too: the router would answer them with a scroll to the top, and
  * says nothing at all when the address already names the row, which may have been folded since.
  */
-export function useRowAddress(): void {
+export function useRowAddress(openTransfer: () => void): void {
   const section = useSearchParams().get(SECTION_PARAM);
   const landing = useRef<(() => void) | null>(null);
   const shown = useRef<string | null>(null);
@@ -72,9 +72,11 @@ export function useRowAddress(): void {
     const row = rowFor(asked, anchor);
     if (row === null) return;
     landing.current?.();
+    // The one row that is a page of its own.
+    if (row === "handover") return openTransfer();
     openFold(ROW_ID[row]);
     landing.current = landOn(anchor || ROW_ID[row], ROW_ID[row]);
-  }, []);
+  }, [openTransfer]);
   useEffect(
     () => () => {
       landing.current?.();

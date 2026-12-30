@@ -14,7 +14,8 @@ export const ROW_ABOUT: Readonly<Record<AgentRow, { title: string; holds: string
       "the questions this agent needs answered, the mistakes it made on real calls (which WHYB Voice fixes), Try it (a chat and a test call on just the business: the company training and knowledge with no script; or a link to the own test call of one of its Inbound lines or campaigns), what the agents know, with a link to teach them more, and Test your agent: one run of the questions callers asked, the owner's own tests and the rules every agent keeps",
   },
   actions: { title: "actions", holds: "the integrations it may use on calls" },
-  handover: { title: "hand over to", holds: "who is rung for an urgent caller and what counts as urgent, who takes the call when a caller asks for a person, and the latest handovers" },
+  handover: { title: "transfer to a person", holds:
+      "urgent calls and callers who ask for a person, each with its switch and when it applies; the team, with a tick for each kind of call and the order they are rung in; what counts as urgent; the number a caller in danger is told first; the WhatsApp message to the team; and the latest callers put through" },
   settings: {
     title: "settings",
     holds:
@@ -24,4 +25,4 @@ export const ROW_ABOUT: Readonly<Record<AgentRow, { title: string; holds: string
 
 /** What the assistant is told while every row is shut. */
 export const PAGE_HOLDS =
-  "one row for each of its Inbound lines and campaigns, then rows that open in place (Opening, Voice, What it knows, Actions, Hand over to, Settings), and beside them how set up it is, what is left before its first call, and its latest calls";
+  "one row for each of its Inbound lines and campaigns, then rows that open in place (Opening, Voice, What it knows, Actions, Settings) and one that opens a page (Transfer to a person), and beside them how set up it is, what is left before its first call, and its latest calls";

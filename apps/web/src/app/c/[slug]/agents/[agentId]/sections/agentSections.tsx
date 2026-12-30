@@ -3,7 +3,8 @@
 /**
  * THE AGENT PAGE'S ROWS (founder, 26 Dec 2026; six tabs before that). Its jobs come first, each a
  * row that opens the job. Under them, one row for each part of the agent, in the order an owner
- * sets one up: Opening · Voice · What it knows · Actions · Hand over to · Settings.
+ * sets one up: Opening · Voice · What it knows · Actions · Transfer to a
+ * person · Settings.
  *
  * The agent is the staff member with no script of its own (D-997): what a call says is written on
  * its job, a campaign or an Inbound line. Opening lists the first words of each job with the way to
@@ -24,14 +25,15 @@ export const AGENT_TABS = {
   voice: "Voice",
   knowledge: "What it knows",
   actions: "Actions",
-  handover: "Hand over to",
+  handover: "Transfer to a person",
   settings: "Settings",
 } as const;
 
 export type AgentRow = keyof typeof AGENT_TABS;
 
-/** Who takes a call: the row's own anchor, so a link that names it opens it. */
+/** Who takes a call. Its row opens a page of its own, and so does an address that names the row. */
 export const TRANSFER_ANCHOR = "transfer";
+export const transferPath = (slug: string, agentId: string) => `/c/${slug}/agents/${agentId}/transfer`;
 
 /** Each row's element id. The page tour points at them. */
 export const ROW_ID: Readonly<Record<AgentRow, string>> = {

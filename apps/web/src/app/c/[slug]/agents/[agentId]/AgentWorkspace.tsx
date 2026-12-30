@@ -32,7 +32,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { AudioLines, BookOpen, PhoneForwarded, Speech, Zap } from "lucide-react";
+import { AudioLines, BookOpen, Speech, Zap } from "lucide-react";
 
 import { RowCards } from "@/components/callSentence";
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -58,7 +58,6 @@ import { RecordLoading } from "../../ClientPageTop";
 import { DeleteAgentDialog } from "../AgentDialogs";
 import { broughtBack } from "../AgentLifecycle";
 import { CallerHelpSuggestion } from "../panels/callerScreen";
-import { useHandoverLine } from "../panels/handoverLine";
 import { OpeningNotices } from "../panels/openingNotices";
 import { PendingBanner } from "../panels/publishing";
 import { PAGE_HOLDS, ROW_ABOUT } from "./sections/aboutRows";
@@ -66,9 +65,10 @@ import { AgentCalls } from "./sections/agentCalls";
 import { AgentCallsLink, AgentHeader } from "./sections/agentHeader";
 import { JobOpenings, JobRows } from "./sections/agentJobsList";
 import { RowBody, useRowAddress } from "./sections/agentRows";
-import { AGENT_TABS, NOTED_SECTIONS, ROW_ID, type AgentRow } from "./sections/agentSections";
+import { AGENT_TABS, NOTED_SECTIONS, ROW_ID, transferPath, type AgentRow } from "./sections/agentSections";
 import { useActionsLine, useKnowsChip, voiceWords } from "./sections/rowWords";
 import { SetUp } from "./sections/setUp";
+import { TransferRow } from "./sections/transferRow";
 import { AgentTour } from "./tour/AgentTour";
 
 /*
@@ -80,7 +80,6 @@ const loadKnowledge = () => import("./sections/training");
 const loadActions = () => import("../actions/Actions");
 const loadVoice = () => import("./sections/voiceTab");
 const loadSettings = () => import("./sections/settingsTab");
-const loadHandover = () => import("../panels/handover");
 const loadDeleted = () => import("./sections/deletedAgent");
 
 const rowLoading = () => <Skeleton rows={4} label="Loading this part" />;
@@ -89,7 +88,6 @@ const KnowsLine = dynamic(() => loadKnowledge().then((m) => m.KnowsLine));
 const Actions = dynamic(() => loadActions().then((m) => m.Actions), { loading: rowLoading });
 const VoiceTab = dynamic(() => loadVoice().then((m) => m.VoiceTab), { loading: rowLoading });
 const SettingsTab = dynamic(() => loadSettings().then((m) => m.SettingsTab), { loading: rowLoading });
-const Handover = dynamic(() => loadHandover().then((m) => m.Handover), { loading: rowLoading });
 // One folded line, so its grey panel is one line too.
 const DeletedAgentBody = dynamic(() => loadDeleted().then((m) => m.DeletedAgentBody), {
   loading: () => (
@@ -107,7 +105,6 @@ function usePrefetchRows(): void {
       void loadActions();
       void loadVoice();
       void loadSettings();
-      void loadHandover();
     };
     if (typeof window.requestIdleCallback === "function") {
       const id = window.requestIdleCallback(warm, { timeout: 4000 });
@@ -269,9 +266,10 @@ function LiveAgent({ agent, slug, onDelete }: { agent: Agent; slug: string; onDe
   const onOpen = useCallback((row: AgentRow, open: boolean) => {
     setOpenRows((was) => (was.includes(row) === open ? was : open ? [...was, row] : was.filter((one) => one !== row)));
   }, []);
-  useRowAddress();
   const { href } = useClientRealm();
   const router = useRouter();
+  const openTransfer = useCallback(() => router.replace(href(transferPath(slug, agent.id))), [router, href, slug, agent.id]);
+  useRowAddress(openTransfer);
   const noted = NOTED_SECTIONS.includes(useSearchParams().get("section") ?? "");
   useEffect(() => {
     if (noted) router.replace(href(`/c/${slug}/settings/lead-details`));
@@ -369,7 +367,6 @@ function Rows({
   const pending = usePendingChanges(session, agent.id);
   const knows = useKnowsChip(agent);
   const actions = useActionsLine(agent);
-  const handover = useHandoverLine(agent);
   const voiceless = pending.data?.voice !== undefined && pending.data.voice.configured === null;
   const direction = lookup(DIRECTION_COPY, agent.direction)?.label;
   const ownModel = agentOwnTier(agent);
@@ -438,20 +435,7 @@ function Rows({
             {() => <Actions agentId={agent.id} agentName={agent.name} session={session} />}
           </RowBody>
         </FoldSection>
-        <FoldSection
-          id={ROW_ID.handover}
-          title={AGENT_TABS.handover}
-          tone="people"
-          icon={PhoneForwarded}
-          hint="Who your callers are put through to, and when."
-          value={handover.value}
-          aside={handover.chip}
-          done={handover.done}
-        >
-          <RowBody row="handover" onOpen={onOpen}>
-            {() => <Handover agent={agent} />}
-          </RowBody>
-        </FoldSection>
+        <TransferRow agent={agent} slug={slug} />
         <FoldSection
           id={ROW_ID.settings}
           title={AGENT_TABS.settings}

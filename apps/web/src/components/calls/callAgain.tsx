@@ -23,7 +23,11 @@ export const ROW_LINK =
  * and what the server said go in different places of a row, so this gives both. A refusal
  * stays in the row with its way out; out of hours, that is picking a time.
  */
-export function useCallAgain(callId: string, who: string): { buttons: ReactNode; answer: ReactNode } {
+export function useCallAgain(
+  callId: string,
+  who: string,
+  { variant = "secondary-sm", label, icon }: { variant?: "primary-sm" | "secondary-sm"; label?: string; icon?: ReactNode } = {},
+): { /** The first of them alone. */ call: ReactNode; buttons: ReactNode; answer: ReactNode } {
   const { session, href } = useClientRealm();
   const dial = useWriteAccess(session, "calls:place", say("place calls"));
   const mark = useWriteAccess(session, "leads:write", say("mark calls"));
@@ -47,11 +51,9 @@ export function useCallAgain(callId: string, who: string): { buttons: ReactNode;
       ? { href: href(makeCallHref(session.orgSlug, { call: callId, later: true })), label: say("Pick a time") }
       : fixDestination(blocked?.blocked_rule ?? "", at);
 
-  return {
-    buttons: (
-      <>
+  const call = (
         <ActionButton
-          variant="secondary-sm"
+          variant={variant}
           // A refusal is said in the row; a tick on the button would say it rang.
           status={blocked ? "idle" : placing.status}
           retryable={placing.retryable}
@@ -59,11 +61,18 @@ export function useCallAgain(callId: string, who: string): { buttons: ReactNode;
           successLabel={say("Calling")}
           disabled={!dial.allowed}
           title={dial.reason ?? undefined}
-          aria-label={say("Call again: {who}", { who })}
+          aria-label={label ? `${label}: ${who}` : say("Call again: {who}", { who })}
           onClick={() => placing.run(callId)}
         >
-          {say("Call again")}
+          {icon}
+          {label ?? say("Call again")}
         </ActionButton>
+  );
+  return {
+    call,
+    buttons: (
+      <>
+        {call}
         <ActionButton
           variant="text"
           status={marking.status}

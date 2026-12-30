@@ -39,7 +39,7 @@ import { noFill } from "@/lib/copilot/types";
 
 import { ImprovementReview, holderName } from "../script/ImprovementReview";
 import { HolderPicker } from "./HolderPicker";
-import { TRANSFER_ANCHOR, scriptsHome } from "../sections/agentSections";
+import { scriptsHome, transferPath } from "../sections/agentSections";
 import { AgentLanguagesContext } from "./TestConversation";
 import { Results } from "./TestResults";
 import { FirstRun, Running, Stopped, Verdict } from "./TestSummary";
@@ -174,7 +174,7 @@ function Tests({ agent, slug, declare = true, run }: TestSectionProps & { run: T
 
   const links = {
     script: href(scriptsHome(slug, agent.direction)),
-    handover: href(`/c/${slug}/agents/${agent.id}?section=${SETTING_LINK.handover.section}#${TRANSFER_ANCHOR}`),
+    handover: href(transferPath(slug, agent.id)),
     knowledge: href(`/c/${slug}/knowledge`),
   };
   const withheld = useAiWithheld(session);

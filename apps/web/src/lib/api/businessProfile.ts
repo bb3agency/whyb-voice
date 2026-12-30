@@ -648,12 +648,14 @@ function useProfileSaved(session: Session): (profile: BusinessProfile) => void {
   };
 }
 
-/** The two profile lists the knowledge screen edits one entry at a time (D-968). */
+/** The profile lists edited one entry at a time: two on the knowledge screen (D-968), and the people
+ *  who take calls on an agent's Transfer to a person. */
 export type ServiceItem = Schemas["ServiceItem"];
 export type FaqItem = Schemas["Faq"];
 export interface ProfileLists {
   services: ServiceItem[];
   faqs: FaqItem[];
+  contacts: Schemas["BusinessContactIn"][];
 }
 export type ProfileListChange = {
   [S in keyof ProfileLists]: { section: S; change: (current: ProfileLists[S]) => ProfileLists[S] };
@@ -680,7 +682,9 @@ export function useChangeProfileList(
         const body: ProfilePatch = {
           ...(edit.section === "services"
             ? { services: edit.change(fresh.services) }
-            : { faqs: edit.change(fresh.faqs) }),
+            : edit.section === "faqs"
+              ? { faqs: edit.change(fresh.faqs) }
+              : { contacts: edit.change(fresh.contacts) }),
           expected_digests: { [edit.section]: fresh.digests[edit.section] },
         };
         try {
