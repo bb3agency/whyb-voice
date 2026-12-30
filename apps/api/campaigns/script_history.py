@@ -11,8 +11,9 @@ A restore is saved through the holder's own Save with author `restored`, so it i
 too and can be undone from the list. It inherits `owner_made` from the version it brings back,
 which keeps "put back" pointing at the owner's own script after a restore.
 
-The history is bounded at `KEEP` rows per holder, and the newest owner-made row is never
-pruned, so a long run of automatic edits cannot push the owner's script out of reach.
+The history is bounded at `KEEP` rows per holder. Two are never pruned: the newest owner-made row,
+so a long run of automatic edits cannot push the owner's script out of reach, and the one that went
+live last, which calls go on saying while the newer ones are refused (`agents/script_on_calls`).
 """
 
 from __future__ import annotations
@@ -46,8 +47,13 @@ Author = Literal[
     "copied",
     "earlier",
 ]
-#: Rows kept per holder, the newest owner-made one always among them.
+#: Rows kept per holder, beside the two that are never pruned.
 KEEP: Final = 30
+#: When what a holder `:h` says on calls went live; NULL for one that is on none.
+_WENT_LIVE_AT: Final[dict[HolderKind, str]] = {
+    "line": "SELECT published_at FROM inbound_lines WHERE id = :h",
+    "campaign": "SELECT engine_agent_at FROM campaigns WHERE id = :h",
+}
 REASON_MAX: Final = 200
 
 _REASONS: Final[dict[Author, str]] = {
@@ -229,7 +235,9 @@ async def record(
             f"SELECT id FROM script_versions WHERE {column} = :h "
             "ORDER BY created_at DESC, id DESC LIMIT :keep) "
             f"AND id IS DISTINCT FROM (SELECT id FROM script_versions WHERE {column} = :h "
-            "AND owner_made ORDER BY created_at DESC, id DESC LIMIT 1)"
+            "AND owner_made ORDER BY created_at DESC, id DESC LIMIT 1) "
+            f"AND id IS DISTINCT FROM (SELECT id FROM script_versions WHERE {column} = :h "
+            f"AND created_at <= ({_WENT_LIVE_AT[kind]}) ORDER BY created_at DESC, id DESC LIMIT 1)"
         ),
         {"h": holder_id, "keep": KEEP},
     )
