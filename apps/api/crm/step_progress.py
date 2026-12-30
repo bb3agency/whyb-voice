@@ -39,6 +39,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript, stage_steps
 from whyb_shared.extraction import ExtractionSchemaSpec
 
+from apps.api.agents.script_on_calls import followed_at
+
 StepState = Literal["reached", "not_reached", "unclear", "not_needed"]
 STEP_STATES: Final = ("reached", "not_reached", "unclear", "not_needed")
 NAME_MAX: Final = 200
@@ -201,25 +203,33 @@ async def store_progress(session: AsyncSession, call_id: UUID, progress: StepPro
     )
 
 
-#: The script a call followed: its inbound line's, else its campaign's, or, for a campaign's
+#: Whose script a call followed: its inbound line's, else its campaign's, or, for a campaign's
 #: Test call (kept out of `calls.campaign_id`), the campaign that placed it. The line comes
 #: first because only a call that rang through a line's engine agent carries it: a campaign's
 #: call-back placed through a line keeps the campaign (D-905) and was spoken from the line's
 #: script, the one `mistake_fixes.holder_of_latest_call` repairs.
-_HOLDER_SCRIPT_SQL: Final = text(
-    "SELECT COALESCE("
-    "  (SELECT l.script FROM inbound_lines l WHERE l.id = c.inbound_line_id),"
-    "  (SELECT g.script FROM campaigns g WHERE g.id = c.campaign_id),"
-    "  (SELECT g.script FROM campaigns g WHERE c.id = ANY(g.test_call_ids) LIMIT 1)"
-    ") FROM calls c WHERE c.id = :c"
+_HOLDER_SQL: Final = text(
+    "SELECT l.id AS line_id, l.script AS line_script, g.id AS campaign_id, "
+    "g.script AS campaign_script, COALESCE(c.started_at, c.created_at) AS began "
+    "FROM calls c LEFT JOIN inbound_lines l ON l.id = c.inbound_line_id AND l.script IS NOT NULL "
+    "LEFT JOIN campaigns g ON g.id = COALESCE(c.campaign_id, "
+    "  (SELECT t.id FROM campaigns t WHERE c.id = ANY(t.test_call_ids) LIMIT 1)) "
+    "WHERE c.id = :c"
 )
 
 
 async def holder_script(session: AsyncSession, call_id: UUID) -> CallScript | None:
-    raw = (await session.execute(_HOLDER_SCRIPT_SQL, {"c": call_id})).scalar()
-    if not raw:
+    """The script the call followed: as it stood when the call began, never one saved after it or
+    one the checks kept off calls (`script_on_calls.followed_at`)."""
+    row = (await session.execute(_HOLDER_SQL, {"c": call_id})).first()
+    if row is None or not (row.line_script or row.campaign_script):
         return None
-    script = CallScript.model_validate(raw)
+    followed = (
+        await followed_at(session, "line", row.line_id, row.began)
+        if row.line_script
+        else await followed_at(session, "campaign", row.campaign_id, row.began)
+    )
+    script = followed or CallScript.model_validate(row.line_script or row.campaign_script)
     return None if script.raw_override is not None or not script.stages else script
 
 
