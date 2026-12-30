@@ -31,7 +31,7 @@ from apps.workers import gemini_native
 from apps.workers.chat import ChatLeg, TokenUsage
 from apps.workers.gemini_native import EmbeddingOutcome
 from sqlalchemy import text
-from tests.conftest import turn_pip_on_for_tests
+from tests.conftest import turn_pip_off_for_tests, turn_pip_on_for_tests
 from tests.kb_workflow_test import _tenant_with_published_agent
 from whyb_shared.retrieval import RetrievalRequest
 
@@ -91,10 +91,12 @@ async def _published(tenant_id: Any, agent_id: Any, name: str, body: str) -> uui
 
 async def _corpus(*, pip_on: bool = True) -> tuple[uuid.UUID, uuid.UUID]:
     """Two published sources, each embedded at its own orthogonal coordinate, in an account
-    whose owner turned Pip on unless `pip_on` is False."""
+    Pip is on for unless `pip_on` is False."""
     tenant_id, agent_id = await _tenant_with_published_agent()
     if pip_on:
         await turn_pip_on_for_tests(uuid.UUID(str(tenant_id)))
+    else:
+        await turn_pip_off_for_tests(uuid.UUID(str(tenant_id)))
     await _published(tenant_id, agent_id, "Fees", "A consultation costs 500 rupees.")
     await _published(tenant_id, agent_id, "Parking", "Valet parking is free for patients.")
     async with tenant_session(tenant_id) as session:
@@ -189,10 +191,10 @@ async def test_the_question_is_embedded_as_a_query(
     assert [(a["task"], a["dimensions"]) for a in asked] == [("query", EMBEDDING_DIMS)]
 
 
-async def test_a_question_is_not_embedded_before_the_owner_turns_pip_on(
+async def test_a_question_is_not_embedded_while_the_owner_has_pip_off(
     monkeypatch: pytest.MonkeyPatch, attested_embedding_price: Any
 ) -> None:
-    """FAILS IF: a question typed in an account without Pip consent reaches the embedding
+    """FAILS IF: a question typed in an account with Pip off reaches the embedding
     provider. The search still answers, from the keyword arm."""
     tenant_id, _ = await _corpus(pip_on=False)
     asked: list[int] = []
