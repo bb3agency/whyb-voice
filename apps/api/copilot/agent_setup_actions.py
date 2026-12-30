@@ -1002,19 +1002,22 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
     if parsed.urgent is not None:
         if not urgent_calls.urgent_open_to(actor.tenant_id):
             raise WriteRefusedError(
-                "urgent calls are not open for this account yet; say so and change nothing"
+                "urgent calls are not open for this account yet; say so and change nothing",
+                plain="Urgent calls are not open for your account yet.",
             )
         chosen = rung if parsed.urgent.people is None else parsed.urgent.people
         if any(one not in contacts for one in chosen):
             raise WriteRefusedError(
                 "a person in `urgent.people` is not one of this business's contacts; read them "
-                "with `agent_settings` part `handover`"
+                "with `agent_settings` part `handover`",
+                plain="Add this person under People who take calls first, then choose them here.",
             )
         after = _urgent_after(parsed.urgent, urgent_was)
         if after.enabled and not chosen:
             raise WriteRefusedError(
                 "urgent calls are switched on but nobody is chosen; name who to ring in "
-                "`urgent.people`"
+                "`urgent.people`",
+                plain="Tell me who to ring for urgent calls, then I can switch them on.",
             )
         said_now = _urgent_words(after, [contacts[one] for one in chosen], default_number=number)
     return Plan(

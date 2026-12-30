@@ -4229,8 +4229,8 @@ def _urgent_section(cfg: AgentConfig) -> str:
         f"- No {URGENT_HAND_OVER} tool? Say the help number if a person may be in danger, then "
         f"call {HAND_OVER} if you have it. With neither, say the team will be told now to ring "
         "them.\n"
-        "- Never say how serious it is or is not, never advise what to do about it, never go back "
-        "to the task, and never be the one to end the call.\n"
+        "- Never say how serious it is or is not, never advise what to do about it. Until they say "
+        "it is over, never go back to the task and never end the call.\n"
         "- This comes before every step of the script, also one that gives another number for this "
         "or says to end the call."
     )
