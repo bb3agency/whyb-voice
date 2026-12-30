@@ -173,7 +173,7 @@ export const INTEGRATION_PAGES: readonly DatedPage[] = [
   { slug: "leadsquared", label: "LeadSquared", updated: "2026-12-24" },
   { slug: "website-forms", label: "Website forms", updated: "2026-12-24" },
   { slug: "google-calendar", label: "Google Calendar", updated: "2026-12-29" },
-  { slug: "whatsapp", label: "WhatsApp", updated: "2026-12-24" },
+  { slug: "whatsapp", label: "WhatsApp", updated: "2026-12-30" },
   { slug: "razorpay", label: "Razorpay", updated: "2026-12-24" },
   { slug: "your-own-api", label: "Your own API", updated: "2026-12-24" },
   { slug: "google-sheets", label: "Google Sheets", updated: "2026-12-26" },
