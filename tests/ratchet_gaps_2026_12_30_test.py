@@ -25,6 +25,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.played import PlayedMessage
 from apps.workers.appointments import appointment_tick
+from fastapi import BackgroundTasks
 from pydantic import ValidationError
 from redis.exceptions import ConnectionError as RedisAway
 from sqlalchemy import text
@@ -154,7 +155,9 @@ async def test_a_message_whose_address_cannot_be_read_ends_the_call_and_never_an
     monkeypatch.setattr(carrier_routes, "_admit", admitted)
     monkeypatch.setattr(carrier_routes, "_known_ref", lambda ref: ref)
     monkeypatch.setattr(carrier_routes, "get_redis", Away)
-    said = await carrier_routes.plivo_play(Request({"type": "http", "headers": []}), ref="r-1")
+    said = await carrier_routes.plivo_play(
+        Request({"type": "http", "headers": []}), BackgroundTasks(), ref="r-1"
+    )
     assert bytes(said.body).endswith(b"<Response></Response>")
 
 
