@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Devanagari, Noto_Sans_Telugu } from "next/font/google";
 import localFont from "next/font/local";
 
+import { AnchorHistory } from "@/components/anchorHistory";
 import { DeadPageGuard } from "@/components/deadPage";
 import { EarlySubmitGuard } from "@/components/earlySubmit";
 import { StructuredData } from "@/components/structuredData";
@@ -250,6 +251,7 @@ export default function RootLayout({
         <DeadPageGuard />
         <EarlySubmitGuard />
         <TranslatedPage />
+        <AnchorHistory />
         {children}
         {/* Organization + WebSite JSON-LD. Last in the body because it renders nothing and
             reads the per-request CSP nonce; see `components/structuredData.tsx`. */}

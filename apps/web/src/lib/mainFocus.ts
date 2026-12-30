@@ -103,6 +103,8 @@ export function rest(on: HTMLElement): void {
  * - Back, and the line that leads back over a page's name, open a page where it was left: a browser
  *   does that only for the document itself, and somebody working down a hundred leads started at the
  *   top after each one.
+ * - Any other page opens at its top. The router scrolls the document, so the page's own scroll stayed as
+ *   far down as the list it was opened from, and grew further as the new page filled in above it.
  * - A box of several lines reached with Tab is brought into view whole: the browser scrolls only as
  *   far as its caret, so most of the box stayed under the window's edge.
  */
@@ -145,10 +147,18 @@ export function MainFocus(): null {
     };
   }, []);
 
+  const shown = useRef(path);
   useEffect(() => {
     const place = returning.current;
     returning.current = null;
-    if (place?.path !== path) return undefined;
+    const opens = shown.current !== path;
+    shown.current = path;
+    if (place?.path !== path) {
+      // A link to a part of the page goes to that part (`scrollToHash`).
+      const main = document.getElementById(MAIN_CONTENT_ID);
+      if (opens && main && !window.location.hash) main.scrollTop = 0;
+      return undefined;
+    }
     // The list is drawn first empty, then with its rows: tried until it reaches down to the place, or
     // somebody moves the page themselves.
     let frame = 0;

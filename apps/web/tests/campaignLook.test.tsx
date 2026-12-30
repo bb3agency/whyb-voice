@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FoldGroup, FoldSection, openFold, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
+import { RowCards } from "@/components/callSentence";
 import { PLACES } from "@/lib/places";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/c/acme/campaigns/one" }));
@@ -102,6 +103,20 @@ describe("a campaign's sections as rows (D-1202)", () => {
     render(rows);
     act(() => openFold("agent"));
     expect([body("Script").hidden, body("Agent").hidden]).toEqual([true, false]);
+  });
+
+  it("hand their round corners on to cards that fill them to the edge", () => {
+    const { container } = render(
+      <FoldGroup rows>
+        <FoldSection title="Script" tone="script">
+          <RowCards>x</RowCards>
+        </FoldSection>
+      </FoldGroup>,
+    );
+    // Every box between the card's edge and the page's colour in it passes the radius on.
+    let at = screen.getByText("x").closest<HTMLElement>(".bg-app")!;
+    for (; !at.matches("[data-fold-row]"); at = at.parentElement!) expect(at.className).toContain("rounded-b-[inherit]");
+    expect(container.contains(at)).toBe(true);
   });
 
   it("offer no Open all over a single row", () => {

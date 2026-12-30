@@ -19,6 +19,21 @@ export function keepInView(element: HTMLElement | null): void {
   });
 }
 
+/**
+ * Bring an element to the top of its scrolling box when neither side of it has `height` free: what is
+ * about to open there would be cut short. Left alone where it fits as the page stands.
+ */
+export function makeRoomBy(element: HTMLElement | null, height: number): void {
+  if (!element) return;
+  const { top, bottom } = element.getBoundingClientRect();
+  if (Math.max(top, window.innerHeight - bottom) >= height) return;
+  const box = scrollingAncestor(element);
+  if (box) box.scrollTop += top - box.getBoundingClientRect().top - GAP;
+}
+
+/** Between the element and the edge of its box. */
+const GAP = 12;
+
 function scrollingAncestor(element: HTMLElement): HTMLElement | null {
   for (let node = element.parentElement; node; node = node.parentElement) {
     const overflow = window.getComputedStyle(node).overflowY;

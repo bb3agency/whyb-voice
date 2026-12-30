@@ -404,7 +404,8 @@ export function FoldSection({
             className={`pointer-events-none h-4 w-4 shrink-0 text-ink-muted transition-transform ${open ? "rotate-180" : ""}`}
           />
         </div>
-        <div id={bodyId} hidden={!open} className="px-(--panel-x) py-(--panel-y)">
+        {/* Hands the card's lower corners on to what fills it to its edge (`RowCards`). */}
+        <div id={bodyId} hidden={!open} className="rounded-b-[inherit] px-(--panel-x) py-(--panel-y)">
           {children}
         </div>
       </section>

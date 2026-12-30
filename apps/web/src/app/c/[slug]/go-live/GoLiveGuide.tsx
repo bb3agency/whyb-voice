@@ -429,7 +429,7 @@ function NumberStep({
   return (
     <StepScreen
       title={copy.title}
-      hint={hintOf(copy)}
+      hint={done && guide.switch_on === "done" ? undefined : hintOf(copy)}
       onBack={onBack}
       primary={
         done ? (
