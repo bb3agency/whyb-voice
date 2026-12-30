@@ -153,8 +153,10 @@ describe("the test-call panel", () => {
       },
     );
     const text = page.container.textContent ?? "";
-    expect(text).toContain("26 of 30");
-    expect(text).toContain("2 of 10");
+    expect(screen.getByRole("heading", { name: "26 free minutes left" })).toBeTruthy();
+    expect(text).toContain("of 30");
+    expect(text).toContain("Trial endsin 3 days");
+    expect(text).toContain("Test calls today2 of 10");
     expect(text).toContain("up to 3 minutes each");
     await screen.findByRole("option", { name: "Caller" });
     fireEvent.change(screen.getByPlaceholderText("9876543210 or +919876543210"), {
@@ -317,6 +319,49 @@ describe("the test-call panel", () => {
     expect(screen.queryByRole("link", { name: "Add credit" })).toBeNull();
     // The bar fills with what is left, as its words say.
     expect(screen.getByRole("meter", { name: "Free minutes" }).getAttribute("aria-valuenow")).toBe("26");
+  });
+});
+
+describe("what is left of the trial, on its card", () => {
+  const shown = async (over: Partial<TrialPanel>) => {
+    const page = await renderClientPage(<TrialCallCard trial={panel(over)} {...HREFS} />, {
+      "/v1/agents": [agentRow({ direction: "outbound" })],
+    });
+    return { text: () => page.container.textContent ?? "", meter: () => screen.queryByRole("meter", { name: "Free minutes" }) };
+  };
+
+  it("draws one mark for each free minute, and a plain bar for more than can be seen apart", async () => {
+    const few = await shown({ free_minutes: 15, minutes_left: 9 });
+    expect(few.meter()?.children).toHaveLength(15);
+    expect([...few.meter()!.children].filter((mark) => mark.className.includes("bg-(--place)"))).toHaveLength(9);
+    cleanup();
+    const many = await shown({ free_minutes: 1000, minutes_left: 997 });
+    expect(many.meter()?.children).toHaveLength(1);
+    expect(many.meter()?.getAttribute("aria-valuetext")).toBe("997 of 1,000 minutes left");
+  });
+
+  it("counts one minute and one day as one", async () => {
+    const page = await shown({ free_minutes: 15, minutes_left: 1, days_remaining: 1 });
+    expect(screen.getByRole("heading", { name: "1 free minute left" })).toBeTruthy();
+    expect(page.text()).toContain("Trial endsin 1 day");
+  });
+
+  it("says that the minutes are used up, and what comes next", async () => {
+    const page = await shown({ free_minutes: 15, minutes_left: 0 });
+    expect(screen.getByRole("heading", { name: "0 free minutes left" })).toBeTruthy();
+    expect(page.text()).toContain("Free minutes used up. Add credit.");
+  });
+
+  it("names no figure where the minutes have no limit", async () => {
+    const page = await shown({ free_minutes: null, minutes_left: null });
+    expect(screen.getByRole("heading", { name: "No minute limit" })).toBeTruthy();
+    expect(page.meter()).toBeNull();
+  });
+
+  it("says what adding credit opens", async () => {
+    await shown({});
+    fireEvent.click(screen.getByRole("button", { name: /Ready to go live/ }));
+    expect(await screen.findByText("Ends the trial. Opens verification, your number, incoming calls and campaigns.")).toBeTruthy();
   });
 });
 

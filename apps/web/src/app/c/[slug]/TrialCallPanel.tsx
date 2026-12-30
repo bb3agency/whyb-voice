@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { PhoneOutgoing } from "lucide-react";
 
 import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
@@ -12,14 +12,15 @@ import {
   PRIMARY_BUTTON_SM,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
+  formatCount,
   formatIST,
 } from "@/components/ui";
 import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
 import { paperworkKinds, usePaperwork } from "@/components/paperwork/context";
 import { TestCallsPausedNote, useTestCallsPaused } from "@/components/phoneService";
-import { RowLink } from "@/components/console/checklist";
-import { Section } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
+import { AgentMark } from "@/components/console/agentMark";
+import { InfoTip } from "@/components/console/infoTip";
+import { TEXT_ACTION_SM } from "@/components/console/textAction";
 import { canTestCall, isDeleted } from "@/lib/agentState";
 import { useAgentJobs } from "@/lib/api/agentJobs";
 import { useAgentLifecycle, useAgents } from "@/lib/api/agents";
@@ -27,6 +28,7 @@ import { ApiProblem } from "@/lib/api/client";
 import { TEST_CALLS_PAUSED } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
 import { useKeptState } from "@/lib/keptState";
+import { lightGround } from "@/lib/light/palettes";
 import {
   NO_TEST_LINE_RULE,
   testCallIsLive,
@@ -39,7 +41,6 @@ import {
 
 import { LifecycleError } from "./agents/AgentLifecycle";
 import { EarlierTestCalls, TestCallFollow } from "./TestCallStatus";
-import { FreeMinutesMeter } from "./TrialBanner";
 import { HOME, TRIAL } from "./_ui/copy";
 import { Why } from "@/components/why";
 import { say, sayCount } from "@/lib/words/say";
@@ -159,20 +160,83 @@ function FollowedCallGate({
   return <>{children(live && call !== undefined && testCallPollMs(call) !== false)}</>;
 }
 
-/** A status chip: a fact at a glance, never a sentence (the card's days and calls today). */
-function Chip({ children, title }: { children: React.ReactNode; title?: string }) {
-  return (
-    <li title={title} className="tabular-nums">
-      <StatusPill>{children}</StatusPill>
-    </li>
-  );
-}
+/** One of the two white grounds on the card's light. */
+const PANE = "@container min-w-0 rounded-[0.9375rem] bg-surface px-4 py-4 sm:px-6 sm:py-5";
 
-/** The free minutes, from the trial the dashboard read. */
-function TrialMinutes({ trial }: { trial: TrialPanel }) {
-  const free = trial.free_minutes ?? 0;
-  const left = Math.max(0, Math.min(free, trial.minutes_left ?? free));
-  return <FreeMinutesMeter free={free} left={left} usedUp={TRIAL.minutesUsedUp} />;
+/** More free minutes than this and a mark for each is too thin to see. */
+const MARKS_MAX = 30;
+
+/** What is left of the trial, and the way out of it. */
+function TrialLeft({ trial, creditsHref }: { trial: TrialPanel; creditsHref: string | null }) {
+  const free = trial.free_minutes ?? null;
+  const left = free === null ? 0 : Math.max(0, Math.min(free, trial.minutes_left ?? free));
+  // As in the bar at the top of the page: the last tenth is amber.
+  const low = free !== null && left <= free / 10;
+  const colour = low ? "bg-chart-warn" : "bg-(--place)";
+  return (
+    <div className={`${PANE} flex flex-col`}>
+      {free === null ? (
+        <h3 className="text-heading text-ink">{say("No minute limit")}</h3>
+      ) : (
+        <>
+          <div className="flex items-end gap-3">
+            <p aria-hidden className={`text-[2.875rem] leading-none font-semibold tracking-tight tabular-nums ${low ? "text-warn" : "text-(--place)"}`}>
+              {formatCount(left)}
+            </p>
+            <div className="min-w-0">
+              <h3 className="text-heading text-ink">
+                <span className="sr-only">{formatCount(left)}</span> {TRIAL.freeLeft(left)}
+              </h3>
+              <p className="text-meta text-ink-muted">{TRIAL.ofFree(formatCount(free))}</p>
+            </div>
+          </div>
+          {free > 0 ? (
+            <div
+              role="meter"
+              aria-label={say("Free minutes")}
+              aria-valuemin={0}
+              aria-valuemax={free}
+              aria-valuenow={left}
+              aria-valuetext={TRIAL.minutesLeft(formatCount(left), formatCount(free))}
+              className={`mt-4 flex h-3 overflow-hidden ${free <= MARKS_MAX ? "gap-[3px]" : "rounded-full bg-ink/[0.08]"}`}
+            >
+              {free <= MARKS_MAX ? (
+                Array.from({ length: free }, (_, at) => (
+                  <span key={at} className={`min-w-0 flex-1 rounded-[0.1875rem] forced-color-adjust-none ${at < left ? colour : "bg-ink/[0.08]"}`} />
+                ))
+              ) : (
+                <span className={`rounded-full forced-color-adjust-none ${colour}`} style={{ width: `${(left / free) * 100}%` }} />
+              )}
+            </div>
+          ) : null}
+          {free > 0 && left === 0 ? <p className="mt-2 text-meta text-ink-muted">{TRIAL.minutesUsedUp}</p> : null}
+        </>
+      )}
+      <dl className="mt-4 grid grid-cols-2 gap-4">
+        <div title={trial.ends_at ? say("Ends {endsAt} IST", { endsAt: formatIST(trial.ends_at) }) : undefined}>
+          <dt className="text-meta text-ink-muted">{TRIAL.ends}</dt>
+          <dd className="text-body font-semibold text-ink tabular-nums">{TRIAL.endsIn(trial.days_remaining)}</dd>
+        </div>
+        <div>
+          <dt className="text-meta text-ink-muted">{say("Test calls today")}</dt>
+          <dd className="text-body font-semibold text-ink tabular-nums">{TRIAL.callsUsed(trial.calls_today, trial.daily_cap)}</dd>
+        </div>
+      </dl>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-5">
+        <p className="flex items-center gap-1 text-body font-semibold text-ink">
+          {TRIAL.goLive}
+          <InfoTip label={TRIAL.goLive} afterWords>
+            {say("Ends the trial. Opens verification, your number, incoming calls and campaigns.")}
+          </InfoTip>
+        </p>
+        {creditsHref ? (
+          <Link href={creditsHref} className={SECONDARY_BUTTON_SM}>
+            {TRIAL.goLiveAction}
+          </Link>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function minutesText(seconds: number): string {
@@ -230,6 +294,7 @@ export function TrialCallCard({
   const [number, setNumber] = useKeptState(`trial-call:${session.orgSlug}:number`, "");
   const { mine: numberIsMine, ticked, setMine: setNumberIsMine, prove, wait: ownWait } = useOwnNumberTick(number);
   const offerPaperwork = usePaperwork();
+  const agentBox = useId();
 
   // Every agent can be test-called, including a draft and one that only answers calls: a
   // draft is got ready first (the same `/prepare` the first run uses), and the server says in
@@ -281,207 +346,200 @@ export function TrialCallCard({
   const earlier = recent.data?.filter((row) => row.id !== followedId).slice(0, 2);
 
   return (
-    <Section
-      panel
-      title={TRIAL.title}
-      action={
-        <ul className="flex flex-wrap gap-2" aria-label={say("Your trial at a glance")}>
-          <Chip title={trial.ends_at ? say("Ends {endsAt} IST", { endsAt: formatIST(trial.ends_at) }) : undefined}>
-            {TRIAL.daysLeft(trial.days_remaining)}
-          </Chip>
-          <Chip>{TRIAL.callsToday(trial.calls_today, trial.daily_cap)}</Chip>
-        </ul>
-      }
+    // On the light of the trial's own place in the top bar, as Billing and Appointments wear theirs.
+    <section
+      aria-label={TRIAL.title}
+      data-place="evening"
+      style={lightGround("evening")}
+      className="@container rounded-[1.375rem] p-2 sm:p-3 print:p-0"
     >
-      <div className="@container">
-        {/* The call on the left; what is left of the trial, and the way out of it, beside it. */}
-        <div className="grid grid-cols-1 gap-x-8 gap-y-5 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <div className="min-w-0 space-y-4">
-            {!trial.pledge_accepted && (
-              <NoticeBox
-                tone="warn"
-                title={TRIAL.pledgeTitle}
-                action={
-                  <button
-                    type="button"
-                    className={PRIMARY_BUTTON_SM}
-                    onClick={() => offerPaperwork("outbound_pledge_missing")}
-                  >
-                    {TRIAL.pledgeAction}
-                  </button>
-                }
-              />
-            )}
-
-            {trial.blocked_reason && trial.pledge_accepted && !noLine && (
-              <p role="status" className="text-sm text-warn">
-                {trial.blocked_reason}
-              </p>
-            )}
-
-            {noLine ? (
-              <TypeInstead reason={trial.blocked_reason ?? ""} agentId={chosen} />
-            ) : (
-            <form
-              className="flex flex-wrap items-start gap-3"
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (ready && callStatus !== "pending") call().catch(() => undefined);
-              }}
-            >
-              <label className="block w-full min-w-0 sm:w-auto">
-                <span className={FIELD_LABEL}>{TRIAL.agent}</span>
-                {agents.error && !agents.data ? (
-                  <span className="mt-1 flex items-center gap-3 text-sm text-ink-muted">
-                    {TRIAL.agentsFailed}
-                    <button type="button" onClick={() => void agents.refetch()} className={SECONDARY_BUTTON_SM}>
-                      {HOME.tryAgain}
-                    </button>
-                  </span>
-                ) : agents.data !== undefined && agents.data.length === 0 ? (
-                  <span className="mt-1 flex flex-wrap items-center gap-3 text-sm text-ink-muted">
-                    {TRIAL.noAgents}
-                    <Link href={newAgentHref} className={SECONDARY_BUTTON_SM}>
-                      {TRIAL.buildFirst}
-                    </Link>
-                  </span>
-                ) : (
-                  <select
-                    value={chosen}
-                    onChange={(event) => {
-                      setAgentId(event.target.value);
-                      place.reset();
-                      prepare.reset();
-                    }}
-                    className={`${FIELD_INLINE} mt-1 w-full sm:w-auto sm:min-w-48`}
-                  >
-                    {dialers?.map((agent) => (
-                      <option key={agent.id} value={agent.id}>
-                        {canTestCall(agent) ? agent.name : say("{name} (gets ready when you call)", { name: agent.name })}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </label>
-              <label className="block w-full min-w-0 sm:w-auto">
-                <span className={FIELD_LABEL}>{TRIAL.number}</span>
-                <input
-                  value={number}
-                  onChange={(event) => {
-                    setNumber(event.target.value);
-                    place.reset();
-                  }}
-                  minLength={8}
-                  maxLength={20}
-                  inputMode="tel"
-                  autoComplete="off"
-                  placeholder={say("9876543210 or +919876543210")}
-                  className={`${FIELD_INLINE} mt-1 w-full tabular-nums max-sm:placeholder:text-[0.8125rem] sm:w-72`}
-                />
-              </label>
-              <div className="basis-full">
-                <OwnNumberTick
-                  mine={ticked}
-                  prove={prove}
-                  onChange={(on) => {
-                    setNumberIsMine(on);
-                    place.reset();
-                  }}
-                />
-              </div>
-              <LiveCallGate callId={followedId} placed={placedId !== null}>
-                {(onCall) => {
-                  const wait = paused
-                    ? TEST_CALLS_PAUSED
-                    : callWait({
-                        onCall,
-                        agentsLoading: agents.isPending,
-                        number,
-                        canCall: trial.can_call,
-                        mine: ticked,
-                      }) ?? (prove && ownWait);
-                  return (
-                    // After the tick, as in every other test-call form, with what it waits for beside it.
-                    <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1">
-                      <ActionButton
-                        type="submit"
-                        // What `callWait` does not name is said by the lines above the form.
-                        disabled={wait === null && !ready}
-                        waitingFor={wait}
-                        status={callStatus}
-                        pendingLabel={prepare.isPending ? say("Getting it ready") : say("Starting")}
-                      >
-                        <PhoneOutgoing aria-hidden className="h-4 w-4" />
-                        {say("Call me")}
-                      </ActionButton>
-                    </div>
-                  );
-                }}
-              </LiveCallGate>
-            </form>
-            )}
-
-            {place.data?.status === "blocked" && paperworkKinds(place.data).length === 0 && (
-              <p role="status" className="text-sm text-warn">
-                {place.data.blocked_reason ?? TRIAL.blocked}
-              </p>
-            )}
-            {prepareInDialog ? null : <LifecycleError error={prepare.error} />}
-            {place.error && errorIsPause && !paused && <TestCallsPausedNote className="" />}
-            {place.error && !errorIsPause && !placeInDialog && <ProblemNotice what={say("Could not make the test call.")} error={place.error} />}
-            {place.error instanceof ApiProblem && place.error.code === STUDIO_MINUTES_USED && (
-              <Link href={href(`/c/${session.orgSlug}/agents/${chosen}?section=voice`)} className={PRIMARY_BUTTON_SM}>
-                {say("Choose a Clear voice")}
-              </Link>
-            )}
-
-            {followedId !== null ? (
-              <TestCallFollow
-                key={followedId}
-                callId={followedId}
-                callerNumber={followedId === placedId ? place.data?.caller_number : null}
-                paid={false}
-                heading={followedId === placedId ? say("This test call") : say("Your last test call")}
-              />
-            ) : null}
-            {recent.isError && !recent.data ? (
-              <ProblemNotice what={say("Your earlier test calls did not load.")} error={recent.error} onRetry={() => void recent.refetch()} />
-            ) : earlier !== undefined ? (
-              <EarlierTestCalls calls={earlier} />
-            ) : null}
+      <div className="grid grid-cols-1 gap-2 sm:gap-3 @4xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className={`${PANE} space-y-4`}>
+          <div>
+            <h2 className="text-heading text-ink">{TRIAL.title}</h2>
+            <p className="text-meta text-ink-muted">{TRIAL.rules(minutesText(trial.max_call_seconds))}</p>
           </div>
-          <div className="min-w-0 space-y-4 @max-4xl:border-t @max-4xl:border-line @max-4xl:pt-4 @4xl:border-l @4xl:border-line @4xl:pl-8">
-            <TrialMinutes trial={trial} />
-            {/* The rules a test call keeps, one line; the whole of them behind a tap. */}
-            <div>
-              <p className="text-meta text-ink-muted">
-                {TRIAL.rules(minutesText(trial.max_call_seconds))}
-              </p>
-              <Why label={TRIAL.howItWorks}>
-                <p>
-                  {say("Pick an agent, type an Indian number. It rings from a shared number.")}
-                </p>
-                {trial.ends_at ? <p>{say("Your trial ends {endsAt} IST.", { endsAt: formatIST(trial.ends_at) })}</p> : null}
-                <p>
-                  {say("It rings at any hour, because the number is your own. The do-not-call list still applies. The agent always says it is an AI when asked.")}
-                </p>
-              </Why>
-            </div>
-            {dialers !== undefined && dialers.length > 0 ? (
-              <Link href={agentsHref} className={SECONDARY_BUTTON_SM}>
-                {TRIAL.editAgents}
-              </Link>
-            ) : null}
+          {!trial.pledge_accepted && (
             <NoticeBox
-              tone="neutral"
-              title={TRIAL.goLive}
-              action={creditsHref ? <RowLink href={creditsHref}>{TRIAL.goLiveAction}</RowLink> : undefined}
-              info={say("Ends the trial. Opens verification, your number, incoming calls and campaigns.")}
+              tone="warn"
+              title={TRIAL.pledgeTitle}
+              action={
+                <button
+                  type="button"
+                  className={PRIMARY_BUTTON_SM}
+                  onClick={() => offerPaperwork("outbound_pledge_missing")}
+                >
+                  {TRIAL.pledgeAction}
+                </button>
+              }
             />
-          </div>
+          )}
+
+          {trial.blocked_reason && trial.pledge_accepted && !noLine && (
+            <p role="status" className="text-sm text-warn">
+              {trial.blocked_reason}
+            </p>
+          )}
+
+          {noLine ? (
+            <TypeInstead reason={trial.blocked_reason ?? ""} agentId={chosen} />
+          ) : (
+          <form
+            className="grid grid-cols-1 gap-x-7 gap-y-4 @xl:grid-cols-2"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (ready && callStatus !== "pending") call().catch(() => undefined);
+            }}
+          >
+            <div className="min-w-0">
+              <div className="flex h-5 items-center justify-between gap-3">
+                <label htmlFor={agentBox} className={FIELD_LABEL}>
+                  {TRIAL.agent}
+                </label>
+                {dialers !== undefined && dialers.length > 0 ? (
+                  <Link href={agentsHref} className={`${TEXT_ACTION_SM} -mr-2`}>
+                    {TRIAL.editAgents}
+                  </Link>
+                ) : null}
+              </div>
+              {agents.error && !agents.data ? (
+                <span className="mt-1 flex items-center gap-3 text-sm text-ink-muted">
+                  {TRIAL.agentsFailed}
+                  <button type="button" onClick={() => void agents.refetch()} className={SECONDARY_BUTTON_SM}>
+                    {HOME.tryAgain}
+                  </button>
+                </span>
+              ) : agents.data !== undefined && agents.data.length === 0 ? (
+                <span className="mt-1 flex flex-wrap items-center gap-3 text-sm text-ink-muted">
+                  {TRIAL.noAgents}
+                  <Link href={newAgentHref} className={SECONDARY_BUTTON_SM}>
+                    {TRIAL.buildFirst}
+                  </Link>
+                </span>
+              ) : (
+                <span className="relative mt-1 block">
+                  <AgentMark
+                    id={chosen || null}
+                    name={chosenAgent?.name}
+                    size="md"
+                    className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
+                  />
+                <select
+                  id={agentBox}
+                  value={chosen}
+                  onChange={(event) => {
+                    setAgentId(event.target.value);
+                    place.reset();
+                    prepare.reset();
+                  }}
+                  className={`${FIELD_INLINE} w-full pl-10.5! text-ellipsis`}
+                >
+                  {dialers?.map((agent) => (
+                    <option key={agent.id} value={agent.id}>
+                      {canTestCall(agent) ? agent.name : say("{name} (gets ready when you call)", { name: agent.name })}
+                    </option>
+                  ))}
+                </select>
+                </span>
+              )}
+            </div>
+            <label className="block min-w-0">
+              <span className={FIELD_LABEL}>{TRIAL.number}</span>
+              <input
+                value={number}
+                onChange={(event) => {
+                  setNumber(event.target.value);
+                  place.reset();
+                }}
+                minLength={8}
+                maxLength={20}
+                inputMode="tel"
+                autoComplete="off"
+                placeholder={say("9876543210 or +919876543210")}
+                className={`${FIELD_INLINE} mt-1 w-full tabular-nums max-sm:placeholder:text-[0.8125rem]`}
+              />
+            </label>
+            <div className="min-w-0">
+              <OwnNumberTick
+                mine={ticked}
+                prove={prove}
+                onChange={(on) => {
+                  setNumberIsMine(on);
+                  place.reset();
+                }}
+              />
+            </div>
+            <LiveCallGate callId={followedId} placed={placedId !== null}>
+              {(onCall) => {
+                const wait = paused
+                  ? TEST_CALLS_PAUSED
+                  : callWait({
+                      onCall,
+                      agentsLoading: agents.isPending,
+                      number,
+                      canCall: trial.can_call,
+                      mine: ticked,
+                    }) ?? (prove && ownWait);
+                return (
+                  // After the tick, as in every other test-call form, with what it waits for beside it.
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-sm:[&_button]:w-full @xl:flex-row-reverse @xl:justify-start">
+                    <ActionButton
+                      type="submit"
+                      // What `callWait` does not name is said by the lines above the form.
+                      disabled={wait === null && !ready}
+                      waitingFor={wait}
+                      status={callStatus}
+                      pendingLabel={prepare.isPending ? say("Getting it ready") : say("Starting")}
+                    >
+                      <PhoneOutgoing aria-hidden className="h-4 w-4" />
+                      {say("Call me")}
+                    </ActionButton>
+                  </div>
+                );
+              }}
+            </LiveCallGate>
+          </form>
+          )}
+
+          {place.data?.status === "blocked" && paperworkKinds(place.data).length === 0 && (
+            <p role="status" className="text-sm text-warn">
+              {place.data.blocked_reason ?? TRIAL.blocked}
+            </p>
+          )}
+          {prepareInDialog ? null : <LifecycleError error={prepare.error} />}
+          {place.error && errorIsPause && !paused && <TestCallsPausedNote className="" />}
+          {place.error && !errorIsPause && !placeInDialog && <ProblemNotice what={say("Could not make the test call.")} error={place.error} />}
+          {place.error instanceof ApiProblem && place.error.code === STUDIO_MINUTES_USED && (
+            <Link href={href(`/c/${session.orgSlug}/agents/${chosen}?section=voice`)} className={PRIMARY_BUTTON_SM}>
+              {say("Choose a Clear voice")}
+            </Link>
+          )}
+
+          {followedId !== null ? (
+            <TestCallFollow
+              key={followedId}
+              callId={followedId}
+              callerNumber={followedId === placedId ? place.data?.caller_number : null}
+              paid={false}
+              heading={followedId === placedId ? say("This test call") : say("Your last test call")}
+            />
+          ) : null}
+          {recent.isError && !recent.data ? (
+            <ProblemNotice what={say("Your earlier test calls did not load.")} error={recent.error} onRetry={() => void recent.refetch()} />
+          ) : earlier !== undefined ? (
+            <EarlierTestCalls calls={earlier} />
+          ) : null}
+          <Why label={TRIAL.howItWorks}>
+            <p>{say("Pick an agent, type an Indian number. It rings from a shared number.")}</p>
+            {trial.ends_at ? <p>{say("Your trial ends {endsAt} IST.", { endsAt: formatIST(trial.ends_at) })}</p> : null}
+            <p>
+              {say("It rings at any hour, because the number is your own. The do-not-call list still applies. The agent always says it is an AI when asked.")}
+            </p>
+          </Why>
         </div>
+        <TrialLeft trial={trial} creditsHref={creditsHref} />
       </div>
-    </Section>
+    </section>
   );
 }

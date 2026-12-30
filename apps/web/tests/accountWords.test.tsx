@@ -87,10 +87,10 @@ describe("a sentence in Telugu", () => {
 
   it("has the figure as it is, and its one and its many", () => {
     expect(say("{score}% set up", { score: 80 })).toBe("80% set up అయింది");
-    const left = (n: number) => sayCount(n, "{n} day left", "{n} days left", { n });
-    expect(left(1)).toBe("ఇంకా 1 రోజు");
-    expect(left(3)).toBe("ఇంకా 3 రోజులు");
-    expect(left(0)).toBe("ఇంకా 0 రోజులు");
+    const left = (n: number) => sayCount(n, "in {n} day", "in {n} days", { n });
+    expect(left(1)).toBe("1 రోజులో");
+    expect(left(3)).toBe("3 రోజుల్లో");
+    expect(left(0)).toBe("0 రోజుల్లో");
     expect(formatCallCap(120)).toBe("2 minutes");
   });
 
