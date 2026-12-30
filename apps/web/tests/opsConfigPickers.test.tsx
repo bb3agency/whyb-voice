@@ -372,7 +372,7 @@ describe("the drawer checks what is typed", () => {
       kind: "string",
       value: "t3",
       default: "",
-      options: [{ value: "all", label: "Every client", hint: null }],
+      options: [{ value: "all", label: "Every client", hint: null, provider: null, unavailable_reason: null }],
       control: control("entity_picker", { source: "tenants", multiple: true }),
       ...placed("voice-engine", "engine", "Test accounts"),
     });

@@ -54,7 +54,7 @@ export function DangerCard({
           ) : null}
         </div>
         <div className="flex gap-2.5 rounded-xl bg-app px-3.5 py-3">
-          <Phone aria-hidden className="mt-1 size-4.25 shrink-0 text-brand-strong" />
+          <Phone aria-hidden className="mt-1 size-4.25 shrink-0 text-brand-strong dark:text-brand-bright" />
           <div className="min-w-0">
             <p className="text-meta leading-5 text-ink-muted">Your agent might say</p>
             <p className="text-body text-ink">“Please call {help || usual} now. I am connecting you to the team.”</p>

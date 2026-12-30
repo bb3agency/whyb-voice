@@ -8,7 +8,7 @@ export function CardIcon({ icon: Icon, tone }: { icon: LucideIcon; tone: "danger
   return (
     <span
       aria-hidden
-      className={`flex size-9.5 shrink-0 items-center justify-center rounded-[0.6875rem] ${tone === "danger" ? "bg-danger-soft text-danger" : "bg-brand-soft text-brand-strong"}`}
+      className={`flex size-9.5 shrink-0 items-center justify-center rounded-[0.6875rem] ${tone === "danger" ? "bg-danger-soft text-danger" : "bg-brand-soft text-brand-strong dark:text-brand-bright"}`}
     >
       <Icon className="size-5" />
     </span>

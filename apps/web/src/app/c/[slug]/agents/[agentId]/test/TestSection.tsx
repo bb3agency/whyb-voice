@@ -43,7 +43,7 @@ import { scriptsHome, transferPath } from "../sections/agentSections";
 import { AgentLanguagesContext } from "./TestConversation";
 import { Results } from "./TestResults";
 import { FirstRun, Running, Stopped, Verdict } from "./TestSummary";
-import { NOTHING_CHANGED_CODE, SETTING_LINK, countsOf, isFixable, oursNote } from "./testCopy";
+import { NOTHING_CHANGED_CODE, countsOf, isFixable, oursNote } from "./testCopy";
 import { useRowSurface } from "../../rowSurface";
 
 /** What Pip is asked for the fixes, in the words the owner sees in its ask box (D-820). */

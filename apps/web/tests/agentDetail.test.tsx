@@ -85,6 +85,8 @@ beforeEach(() => {
 function row(title: string): HTMLElement {
   return screen.getByRole("heading", { level: 2, name: title }).closest("section") as HTMLElement;
 }
+/** The rows that open in place: who takes a call opens a page of its own. */
+const FOLDING = Object.values(AGENT_TABS).filter((name) => name !== AGENT_TABS.handover);
 function isOpen(title: string): boolean {
   return within(row(title)).getAllByRole("button", { name: title })[0].getAttribute("aria-expanded") === "true";
 }
@@ -2582,7 +2584,7 @@ describe("progressive disclosure defaults", () => {
     await renderClientPage(page, routes());
     await screen.findAllByText("Reception");
     expect(screen.queryByRole("tablist")).toBeNull();
-    for (const name of Object.values(AGENT_TABS)) {
+    for (const name of FOLDING) {
       expect(isOpen(name), name).toBe(false);
       expect(within(row(name)).queryAllByRole("heading", { level: 3 })).toHaveLength(0);
     }
@@ -2602,7 +2604,7 @@ describe("progressive disclosure defaults", () => {
     openSection(old);
     await renderClientPage(page, routes({ ...TRAINING_READS }));
     await waitFor(() => expect(isOpen(title)).toBe(true));
-    expect(Object.values(AGENT_TABS).filter(isOpen)).toEqual([title]);
+    expect(FOLDING.filter(isOpen)).toEqual([title]);
   });
 
   it.each([

@@ -15,13 +15,13 @@
     "call was not connected to me",
     "speak to the manager"
   ],
-  "answer": "Choose who takes the call on the agent's page. When a caller asks for a person, the agent rings the people on the list, one after another.",
+  "answer": "Choose who takes the call on the agent's Transfer to a person page. When a caller asks for a person, the agent rings the people you ticked, one after another.",
   "steps": [
-    "Open [[Knowledge]], then [[Business details]].",
-    "Under [[People who take calls]], add each person and press [[Save]].",
-    "Open [[Agents]], then the agent, and open [[Hand over to]].",
+    "Open [[Agents]], then the agent, and open [[Transfer to a person]].",
+    "Press [[Add a person]] and pick somebody, or [[Someone new]] to write their name and mobile.",
+    "Tick [[Asks for a person]] for everybody who takes these calls.",
+    "Put them in order with [[Move up]] and [[Move down]] in the menu beside a name.",
     "Switch on [[Let callers reach your team]].",
-    "Beside [[Tries]], add people in the order they should be tried.",
     "Press [[Save changes]]."
   ],
   "needs": [
@@ -30,7 +30,7 @@
   ],
   "notes": [
     "Outside your hours, or if nobody picks up, the agent offers a call-back instead.",
-    "When someone is away, open their name in the list and switch them off. They keep their place."
+    "When someone is away, press [[Mark as away]] in the menu beside their name. They keep their place."
   ],
   "screen": "/c/{slug}/agents",
   "permission": "org:manage",
@@ -40,10 +40,11 @@
     "what-an-agent-can-do-on-a-call"
   ],
   "sources": [
-    "apps/web/src/app/c/[slug]/settings/business/ProfileSection.tsx",
     "apps/web/src/lib/api/businessProfile.ts",
-    "apps/web/src/app/c/[slug]/agents/panels/handover.tsx",
-    "apps/web/src/app/c/[slug]/agents/panels/handoverPeople.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/transfer/TransferPage.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/transfer/KindCards.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/transfer/TeamList.tsx",
+    "apps/web/src/app/c/[slug]/agents/[agentId]/transfer/AddPerson.tsx",
     "apps/web/src/app/c/[slug]/agents/[agentId]/sections/agentSections.tsx",
     "apps/web/src/lib/clientNav.ts",
     "apps/api/agents/handoff.py",

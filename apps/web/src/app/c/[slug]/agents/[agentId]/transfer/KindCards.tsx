@@ -105,7 +105,7 @@ function PhoneDisc({ ringing }: { ringing: boolean }) {
 /** Three phones, ringing together or one after another, and that in words. */
 function Ringing({ together, children }: { together: boolean; children: ReactNode }) {
   return (
-    <div className={`rounded-xl px-3 pt-4 pb-3 text-center ${together ? "bg-danger-soft text-danger" : "bg-brand-soft text-brand-strong"}`}>
+    <div className={`rounded-xl px-3 pt-4 pb-3 text-center ${together ? "bg-danger-soft text-danger" : "bg-brand-soft text-brand-strong dark:text-brand-bright"}`}>
       <div aria-hidden className={`flex h-11 items-center justify-center ${together ? "gap-7" : "gap-3"}`}>
         {[0, 1, 2].map((at) => (
           <Fragment key={at}>
@@ -167,7 +167,7 @@ export function UrgentKind({
             label="When urgent calls reach your team"
             value={urgent.hours}
             fill
-            className="[&_[aria-checked=true]]:text-brand-strong [&_[role=radio]]:min-h-9.5 [&_[role=radiogroup]]:w-full!"
+            className="[&_[aria-checked=true]]:text-brand-strong dark:[&_[aria-checked=true]]:text-brand-bright [&_[role=radio]]:min-h-9.5 touch:[&_[role=radio]]:min-h-11 [&_[role=radiogroup]]:w-full!"
             options={[
               { value: "always", label: "Day and night", disabled: !canChange },
               { value: "open", label: "Opening hours only", disabled: !canChange },

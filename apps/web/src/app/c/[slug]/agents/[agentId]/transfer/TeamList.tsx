@@ -256,7 +256,7 @@ function Person({
 
 const CHOSEN: Readonly<Record<Kind, string>> = {
   urgent: "has-checked:border-danger-line has-checked:bg-danger-soft/40 has-checked:text-danger",
-  calls: "has-checked:border-success-line has-checked:bg-brand-soft/50 has-checked:text-brand-strong",
+  calls: "has-checked:border-success-line has-checked:bg-brand-soft/50 has-checked:text-brand-strong dark:has-checked:text-brand-bright",
 };
 
 /** One tick: in the wide list a box under its column's name, on a phone a button with its own words. */
