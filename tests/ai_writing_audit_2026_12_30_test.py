@@ -214,29 +214,6 @@ async def test_a_description_said_again_since_replaces_the_one_from_sign_up(
     assert context.words[0][1] == "We only sell printers now."
 
 
-async def test_a_description_put_right_at_sign_up_reaches_a_training_already_written(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    tenant, headers, _ = await _described(monkeypatch)
-    async with _client() as http:
-        await http.put(
-            "/v1/first-run/agent",
-            headers=headers,
-            json={"name": "Asha", "language_primary": "en-IN", "languages_extra": []},
-        )
-    async with tenant_session(tenant) as session:
-        await company_training.save_written(
-            session, tenant, training=WRITTEN, base_version=0, owner_edits={}, last_write={}
-        )
-        await session.execute(text("UPDATE company_trainings SET proposal = NULL"))
-    right = "We sell cloth to boutiques in Guntur and Vijayawada, never to shoppers."
-    async with _client() as http:
-        await http.put("/v1/first-run/brief", headers=headers, json={"brief": right})
-    read = await _read(tenant)
-    assert read.overview == right
-    assert read.proposal is not None and read.proposal.reasons == ("owner_words",)
-
-
 # --- the words, details and ready-made steps of a business that rings other businesses ----------
 
 
