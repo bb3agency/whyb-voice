@@ -30,6 +30,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.crm.stage_labels import stage_names
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.inbound import lines
 from apps.api.tenancy.business_copy import GeneratedCopy
 from apps.api.tenancy.business_profile import BusinessFact, Faq
 from apps.api.tenancy.own_words import OwnWords, keep_suggested, words_for
@@ -535,3 +536,49 @@ async def test_a_goal_of_first_use_for_new_people_is_written_as_a_sale(fake: Fak
     context = _context(main_task=GOAL, words=words)
     script = (await write_script(WriteRequest("whole", context))).script
     assert not {s.id for s in script.stages} & ADOPTION_KEYS
+
+
+async def test_a_script_written_again_after_its_goal_changed_has_new_steps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: "Write it again" lays the old goal's steps out once more."""
+    tenant, headers, _ = await _described(monkeypatch)
+    async with _client() as http:
+        await http.put(
+            "/v1/first-run/agent",
+            headers=headers,
+            json={"name": "Asha", "language_primary": "en-IN", "languages_extra": []},
+        )
+        await http.post("/v1/first-run/work", headers=headers, json={"job": "call_leads"})
+        await http.post("/v1/first-run/work", headers=headers, json={"job": "answer_calls"})
+    old = _written_for_the_public()
+
+    async def asked(kind: Any, holder: Any) -> WriteRequest:
+        return write_request(
+            await script_context.holder_context(tenant, kind, holder), time.monotonic()
+        )
+
+    async with tenant_session(tenant) as session:
+        campaign = (await session.execute(text("SELECT id FROM campaigns"))).scalar_one()
+        line = (await session.execute(text("SELECT id FROM inbound_lines"))).scalar_one()
+        await session.execute(text("UPDATE campaigns SET script_proposal = NULL"))
+        await session.execute(text("UPDATE inbound_lines SET script_proposal = NULL"))
+        await workspace.save_script(session, campaign, old, author="pip_draft", reason="first")
+        await lines.save_script(session, line, old, author="pip_draft", reason="first")
+        task = (await workspace.read_workspace(session, campaign)).main_task
+        await workspace.save_main_task(session, campaign, task)
+    assert (await asked("campaign", campaign)).base is not None, "nothing changed"
+    async with tenant_session(tenant) as session:
+        await workspace.save_main_task(session, campaign, GOAL)
+        await lines.update_line(session, line, main_task="Take orders for spare parts.")
+    for kind, holder in (("campaign", campaign), ("line", line)):
+        request = await asked(kind, holder)
+        assert (request.mode, request.base) == ("whole", None), kind
+    async with tenant_session(tenant) as session:
+        theirs = old.model_copy(update={"goal": "The owner's own."})
+        await workspace.save_script(session, campaign, theirs, author="owner", reason=None)
+    request = await asked("campaign", campaign)
+    assert request.outline and request.base is not None, "the owner's words outside the steps stay"
+    async with tenant_session(tenant) as session:
+        await workspace.save_script(session, campaign, old, author="pip_draft", reason="again")
+    assert not (await asked("campaign", campaign)).outline, "written since for this goal"

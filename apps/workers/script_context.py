@@ -34,7 +34,7 @@ from apps.api.agents.script_plan import EXAMPLE_LIMITS, ExampleLimits
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.campaigns import workspace
 from apps.api.campaigns.job_ref import Job
-from apps.api.campaigns.script_history import pip_owns
+from apps.api.campaigns.script_history import TASK_CHANGED_KEY, pip_owns
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
@@ -91,6 +91,9 @@ class ScriptContext:
     #: A one-part ask from the Script section (`focus.part`) and its language.
     part: str | None = None
     part_language: str | None = None
+    #: What this work is for was changed since Pip last wrote its script: its steps are the old
+    #: goal's.
+    task_changed: bool = False
     #: What of the part is written: "examples" writes only a step's example turns.
     want: str | None = None
     #: The call's other languages (`languages_extra`: the campaign's, else the agent's), in
@@ -341,6 +344,27 @@ async def holder_context(
     )
 
 
+_TASK_CHANGED: Final[dict[HolderKind, str]] = {
+    "campaign": (
+        "SELECT (h.script_heal_fixed->>:key)::timestamptz > coalesce((SELECT max(v.created_at) "
+        "FROM script_versions v WHERE v.campaign_id = h.id AND v.author = 'pip_draft'), "
+        "'-infinity') FROM campaigns h WHERE h.id = :h"
+    ),
+    "line": (
+        "SELECT (h.script_heal_fixed->>:key)::timestamptz > coalesce((SELECT max(v.created_at) "
+        "FROM script_versions v WHERE v.inbound_line_id = h.id AND v.author = 'pip_draft'), "
+        "'-infinity') FROM inbound_lines h WHERE h.id = :h"
+    ),
+}
+
+
+async def _task_changed(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> bool:
+    changed = await session.scalar(
+        text(_TASK_CHANGED[kind]), {"h": holder_id, "key": TASK_CHANGED_KEY}
+    )
+    return bool(changed)
+
+
 async def _said_at_sign_up(
     session: AsyncSession, kind: HolderKind, holder_id: UUID
 ) -> list[tuple[str, str]]:
@@ -414,6 +438,7 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "campaign", campaign_id)
+        task_changed = await _task_changed(session, "campaign", campaign_id)
     tone, instruction, rewrite, said = _asked(row.ask)
     asked_from = space.proposal.base_script if space.proposal is not None else space.script
     return ScriptContext(
@@ -440,6 +465,7 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         goal=str(row.goal or ""),
         rewrite=rewrite,
         pip_owned=owned,
+        task_changed=task_changed,
         part=str(focus.get("part")) if focus is not None and part_language else None,
         want=str(focus.get("want")) if focus is not None and focus.get("want") else None,
         extra_languages=tuple(str(tag) for tag in extra),
@@ -486,6 +512,7 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         owned = await pip_owns(session, "line", line_id)
+        task_changed = await _task_changed(session, "line", line_id)
     tone, instruction, rewrite, said = _asked(row.ask)
     asked_from = line.proposal.base_script if line.proposal is not None else line.script
     return ScriptContext(
@@ -505,6 +532,7 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
         owner_said=said,
         rewrite=rewrite,
         pip_owned=owned,
+        task_changed=task_changed,
         part=str(focus.get("part")) if focus is not None and part_language else None,
         part_language=(
             LANGUAGE_LABELS.get(str(part_language), str(part_language)) if part_language else None

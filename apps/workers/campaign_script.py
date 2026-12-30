@@ -9,8 +9,9 @@ and writes each step by its own small request. Which request:
 
 - a first script, a request that lays out the steps itself (`owner_plan`), and the rewrite
   under the current rules (`workers/script_heal._ask_rewrite`) are written `whole`;
-- "Generate again" with nothing typed is `whole` from the saved script: its shape is kept
-  unless the ask changes it, which a checked outline does;
+- "Write it again" with nothing typed is `whole` from the saved script: its shape is kept
+  unless the ask changes it, which a checked outline does, or what the work is for was changed
+  since, when a script Pip still owns is written afresh and the owner's gets a new outline;
 - an owner's free-form ask on an existing script (typed on the page, sent by Pip, or a
   rehearsal's "Fix this in the script") is `edit`: only the places it names are written
   again, and a change that reshapes the call goes `whole` from there;
@@ -26,7 +27,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 from uuid import UUID
 
@@ -473,6 +474,10 @@ def write_request(context: ScriptContext, started: float) -> WriteRequest:
         return WriteRequest("whole", context, started)
     if context.request.strip() and not context.replans:
         return WriteRequest("edit", context, started, base=base)
+    if context.task_changed and context.pip_owned:
+        return WriteRequest("whole", replace(context, asked_from=None), started)
+    if context.task_changed:
+        return WriteRequest("whole", context, started, base=base, outline=True)
     return WriteRequest("whole", context, started, base=base)
 
 
