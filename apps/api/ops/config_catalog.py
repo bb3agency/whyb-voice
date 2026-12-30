@@ -1878,6 +1878,26 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Seconds short that still count as heard",
         "A call this close to the end of the message counts as Heard it all.",
     ),
+    "played_message_detect_voicemail": _m(
+        "calling-limits",
+        "messages",
+        "Stop a message played to a voicemail",
+        "On: the call ends, costs the client nothing, and the person is tried again.",
+        details="Turn it on only after test calls: a person taken for a voicemail is cut off.",
+    ),
+    "played_message_detect_ms": _m(
+        "calling-limits",
+        "messages",
+        "How long to listen for a voicemail",
+        "Plivo listens this long after somebody picks up.",
+    ),
+    "played_message_detect_until_seconds": _m(
+        "calling-limits",
+        "messages",
+        "Latest a message is stopped",
+        "Told of a voicemail later than this, the message plays on.",
+        details="Counted from when the message starts. Such a call is charged as usual.",
+    ),
     "appointment_reminder_on": _m(
         "calling-limits",
         "appointments",
@@ -3909,6 +3929,12 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "played_message_max_chars": ControlHint(unit="characters", help="100 to 5000."),
     "played_message_lead_in_seconds": ControlHint(unit="seconds", help="0 to 3."),
     "played_message_heard_slack_seconds": ControlHint(unit="seconds", help="0 to 15."),
+    "played_message_detect_ms": ControlHint(
+        kind="duration", unit="milliseconds", help="2,000 to 10,000."
+    ),
+    "played_message_detect_until_seconds": ControlHint(
+        kind="duration", unit="seconds", help="3 to 30."
+    ),
     "appointment_reminder_minutes": ControlHint(unit="minutes", help="15 to 2880 (2 days)."),
     "appointment_evening_hour": ControlHint(
         unit="o'clock, 24-hour", help="16 (4 pm) to 20 (8 pm)."

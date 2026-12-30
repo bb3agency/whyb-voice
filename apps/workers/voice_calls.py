@@ -21,6 +21,7 @@ A settled call is handed to the pipeline every engine's calls go through.
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, cast
@@ -37,6 +38,7 @@ from apps.api.campaigns import played_message
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
@@ -65,6 +67,7 @@ from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.engine.voice_records import CallFacts, CallRow, PlayedFacts
 from apps.api.integrations import service as integrations
 from apps.api.reliability.blocked_callers import count_ring, was_turned_away
+from apps.api.reliability.call_claims import played_since_key
 from apps.api.reliability.engine_intake_keys import open_delivery
 from apps.api.reliability.loop_awake import rings_no_more
 from apps.api.reliability.service import mark_inbox_processed
@@ -149,6 +152,8 @@ async def _apply_callback(payload: Mapping[str, Any]) -> str:
         return await _apply_phoned(ref, fields)
     if payload["kind"] == "phone":
         return await _apply_phone(ref, fields)
+    if payload["kind"] == "machine":
+        return await _apply_machine(ref, fields)
     if payload["kind"] == "relayed":
         return await _apply_relayed(name, fields)
     event = read_event(name, fields)
@@ -161,6 +166,48 @@ async def _apply_callback(payload: Mapping[str, Any]) -> str:
     if found is None:
         return await _unopened_caller(event) if event.terminal else "unknown"
     return await apply_event(*found, event)
+
+
+async def _playing_for(ref: str) -> float | None:
+    """How long the message has played, or None where nobody can say."""
+    since = await get_redis().get(played_since_key(ref))
+    return None if since is None else time.time() - int(since)
+
+
+async def _apply_machine(ref: str, fields: Mapping[str, Any]) -> str:
+    """A voicemail picked up a call that plays a message: stop it, so that its ending files it as a
+    voicemail, charged to nobody, whose person is tried again (`_close_played`).
+
+    THE WORD COUNTS ONLY WHERE IT STOPS THE MESSAGE. It can be wrong, and then a person is cut off
+    in the middle of a sentence and rung again: so not once they have heard much of it
+    (`played_message_detect_until_seconds`), nor when nobody can say how much. And never after the
+    call is settled, which it is under the lock taken here: that one was charged as a message
+    heard, and stays so. The charge is made once, from how the call was settled, so neither order
+    of the two words leaves a voicemail charged or gives money back."""
+    if not ref:
+        return "unknown"
+    tenant_id, call_id = records.parse_call_ref(ref)
+    playing = await _playing_for(ref)
+    async with tenant_session(tenant_id) as session:
+        row = await records.load_call(session, call_id, lock=True)
+        if row is None:
+            return "unknown"
+        if row.settled_at is not None:
+            return "already_settled"
+        facts = row.facts()
+        if facts.plays is None:
+            return "not_a_message"
+        # Already said: this is a second try of stopping it.
+        if not facts.machine:
+            if playing is None or playing > get_settings().played_message_detect_until_seconds:
+                log.info("played_message_machine_late", extra={"call_id": str(call_id)})
+                return "too_late"
+            facts = facts.model_copy(update={"machine": True})
+            await records.save_facts(session, facts, call_id)
+    line = await line_of_number(carrier(row.carrier), facts.ours)
+    stopped = await line.hang_up(str(fields.get("CallUUID") or row.carrier_call_id or ""))
+    log.info("played_message_machine", extra={"call_id": str(call_id), "stopped": stopped})
+    return "stopped"
 
 
 #: What Exotel says of a person's leg when the caller is gone with it: they talked, and nothing
@@ -576,8 +623,19 @@ async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEve
     """A call the loop never took: nobody picked up, or somebody did and was refused, or met
     silence. A refusal left its reason in `cause`, and only silence is an outage."""
     connected = event.status == "completed"
-    if connected and (plays := row.facts().plays) is not None:
-        await _close_played(session, row, event, plays)
+    facts = row.facts()
+    if connected and facts.machine:
+        await _close(
+            session,
+            row,
+            status="voicemail",
+            cause="machine_detected",
+            seconds=event.duration_s or 0,
+            ended_at=event.ended_at,
+        )
+        return
+    if connected and facts.plays is not None:
+        await _close_played(session, row, event, facts.plays)
         return
     refused = row.cause
     gone_at_once = event.duration_s is not None and event.duration_s < GONE_AT_ONCE_S

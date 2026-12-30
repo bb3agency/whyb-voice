@@ -1179,6 +1179,16 @@ class Settings(BaseSettings):
     #: A call this many seconds short of the message still heard it all: the phone company counts
     #: whole seconds, and people put the phone down on the last "thank you".
     played_message_heard_slack_seconds: int = Field(default=3, ge=0, le=15)
+    #: Ask Plivo to say when a voicemail picked up a call that plays a message, and stop the call.
+    #: Off until real calls to Indian numbers show how often it takes a person for a machine
+    #: (OPERATIONS §2, E-16).
+    played_message_detect_voicemail: bool = False
+    #: How long Plivo listens before it says so: its own default and range (plivo.com/docs/voice/
+    #: api/calls, `machine_detection_time`, read 30 Dec 2026).
+    played_message_detect_ms: int = Field(default=5000, ge=2000, le=10_000, multiple_of=100)
+    #: How long into the call it may still be stopped by that word. Past it, whoever picked up has
+    #: heard so much of the message that a wrong word does more harm than a right one saves.
+    played_message_detect_until_seconds: int = Field(default=10, ge=3, le=30)
     #: Answers from the other side, hellos left out, past which a call is never "Hung up early"
     #: whatever its reading says (`crm/outcomes`, D-1244).
     hung_up_early_max_answers: int = Field(default=3, ge=1, le=20)

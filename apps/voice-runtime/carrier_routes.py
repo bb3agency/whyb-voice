@@ -63,6 +63,7 @@ from apps.api.reliability.call_claims import (
     inbound_claim,
     placed_claim,
     played_message_key,
+    played_since_key,
     plus,
     read_claim,
     stream_address,
@@ -712,7 +713,7 @@ _NOTHING: Final = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
 
 
 @router.api_route("/plivo/play", methods=["GET", "POST"], include_in_schema=False)
-async def plivo_play(request: Request, ref: _RefParam = "") -> Response:
+async def plivo_play(request: Request, tasks: BackgroundTasks, ref: _RefParam = "") -> Response:
     """What somebody we rang to play a message hears (D-1335): the message, and nothing after it,
     so the call ends with it. "Play ... MP3 or WAV" from an address (plivo.com/docs/voice/xml/
     play)."""
@@ -731,7 +732,54 @@ async def plivo_play(request: Request, ref: _RefParam = "") -> Response:
                     '<?xml version="1.0" encoding="UTF-8"?><Response>'
                     f"<Play>{escape(str(address))}</Play></Response>"
                 )
+                if get_settings().played_message_detect_voicemail:
+                    tasks.add_task(_note_playing, ours, int(time.time()))
     return _measure(Response(document, media_type=_XML), started)
+
+
+#: Longer than any message plays (`played_message_max_seconds`).
+_PLAYING_KEPT_S: Final = 3600
+
+
+async def _note_playing(ref: str, at: int) -> None:
+    """The first time, which a second asking (`fallback_url`) does not move. Not kept, a word about
+    a voicemail is taken for a late one, and the message plays on."""
+    try:
+        async with asyncio.timeout(TRANSFER_LOOK_S):
+            await get_redis().set(played_since_key(ref), str(at), ex=_PLAYING_KEPT_S, nx=True)
+    except (RedisError, TimeoutError) as exc:
+        log.warning("played_message_start_unkept", extra={"error": type(exc).__name__})
+
+
+@router.post(
+    "/plivo/machine",
+    status_code=202,
+    response_model=WebhookAckOut,
+    response_model_exclude_none=True,
+    include_in_schema=False,
+)
+async def plivo_machine(
+    request: Request, response: Response, ref: _RefParam = ""
+) -> dict[str, str]:
+    """A voicemail picked up a call that plays a message: `Machine` is `true` (plivo.com/docs/voice/
+    concepts/machine-detection, "Machine Detection Callback Parameters"). What follows from it is
+    `workers/voice_calls._apply_machine`."""
+    started = time.perf_counter()
+    await _admit(request, "plivo")
+    fields = await carrier_fields(request)
+    if _word(fields, "Machine").lower() != "true":
+        return acknowledge_ignored(
+            response, started, ENGINE, reason="not a machine", meter=WEBHOOK_ACK
+        )
+    return await _take_in(
+        fields,
+        response,
+        "plivo",
+        _known_ref(ref),
+        kind="machine",
+        started=started,
+        meter=WEBHOOK_ACK,
+    )
 
 
 def _stream_over_address(ref: str = "", *, again: int = 0, tried: LoopPlace | None = None) -> str:
