@@ -156,18 +156,22 @@ async def _record_failure(
     tenant_id: UUID,
     agent_id: UUID,
     code: str,
+    tried_at: datetime,
     was_retrying: bool,
     advance: dict[str, Any] | None = None,
 ) -> bool:
-    """Count the agent failed and alarm. With `advance` (the walk), the cursor moves in the
-    same transaction, so a worker dying between the two cannot count it twice on resume.
-    False when the run was superseded and nothing was written."""
+    """Count the agent failed and alarm. `tried_at` is when its update was begun: a line or
+    campaign of it last published before then does not hold it (`live_apply.held_back_since`).
+    With `advance` (the walk), the cursor moves in the same transaction, so a worker dying between
+    the two cannot count it twice on resume. False when the run was superseded and nothing was
+    written."""
     failure: dict[str, Any] = {
         "tenant_id": str(tenant_id),
         "agent_id": str(agent_id),
         "code": code,
         # When, so an agent that went live again afterwards stops showing it.
         "at": datetime.now(UTC).isoformat(),
+        "tried_at": tried_at.isoformat(),
     }
     async with tenant_session(tenant_id) as session:
         name = (
@@ -265,6 +269,7 @@ async def apply_live_settings(ctx: dict[str, Any], payload: dict[str, Any]) -> s
             "retrying": 0,
             "lease": LEASE_S,
         }
+        tried_at = datetime.now(UTC)
         try:
             outcome, _name = await converge_agent(tenant_id=tenant_id, agent_id=agent_id)
         except Exception as exc:
@@ -287,6 +292,7 @@ async def apply_live_settings(ctx: dict[str, Any], payload: dict[str, Any]) -> s
                     tenant_id=tenant_id,
                     agent_id=agent_id,
                     code=failure_code(exc),
+                    tried_at=tried_at,
                     was_retrying=False,
                     advance=advance,
                 )
@@ -342,6 +348,7 @@ async def apply_live_agent(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     agent_id = UUID(str(payload["agent_id"]))
     attempt = job_try(ctx)
     await read_what_was_saved()
+    tried_at = datetime.now(UTC)
     try:
         outcome, _name = await converge_agent(tenant_id=tenant_id, agent_id=agent_id)
     except Exception as exc:
@@ -368,6 +375,7 @@ async def apply_live_agent(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             tenant_id=tenant_id,
             agent_id=agent_id,
             code=code,
+            tried_at=tried_at,
             was_retrying=True,
         )
         return "failed"

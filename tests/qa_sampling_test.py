@@ -240,21 +240,22 @@ async def test_only_completed_calls_are_in_the_frame() -> None:
     assert drawn.population == 20
 
 
-async def test_a_call_that_played_a_message_is_not_in_the_frame() -> None:
-    """FAILS IF: a campaign of played messages fills the week's calls to review with calls
-    nobody spoke on."""
+async def test_a_campaigns_played_message_is_not_a_call_to_review() -> None:
+    """No agent talks on it and it keeps no words, and one campaign plays thousands: drawn, they
+    would be the reviewers' whole queue and push out the conversations."""
     tenant_id = await _tenant()
-    spoken = await _calls(tenant_id, count=1, when=LAST_WEEK)
-    played = await _calls(tenant_id, count=60, when=LAST_WEEK)
+    await _calls(tenant_id, count=20, when=LAST_WEEK)
+    played = await _calls(tenant_id, count=200, when=LAST_WEEK)
+    week = ist_week_start(LAST_WEEK)
     async with tenant_session(tenant_id) as session:
         await session.execute(
-            text("UPDATE calls SET played_s = 24 WHERE id = ANY(:ids)"), {"ids": played}
+            text("UPDATE calls SET direction = 'outbound', played_s = 20 WHERE id = ANY(:ids)"),
+            {"ids": played},
         )
-        week = ist_week_start(LAST_WEEK)
         drawn = await draw_week_sample(session, tenant_id=tenant_id, week_start=week)
-        sampled = (await session.execute(text("SELECT call_id FROM qa_call_samples"))).scalars()
-        assert list(sampled) == spoken
-    assert drawn.population == 1
+        rows = await list_samples(session)
+    assert drawn.population == 20
+    assert not {row.call_id for row in rows} & set(played)
 
 
 async def test_a_completed_call_with_nothing_said_on_it_is_still_in_the_frame() -> None:

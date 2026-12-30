@@ -42710,7 +42710,7 @@
       },
       "HeldBackOut": {
         "additionalProperties": false,
-        "description": "An update the live agent did not take, so callers still hear its previous settings.\n\nFrom the newest `live_apply_runs` failure for this agent since it last went live. The\nowner sees `message` on the Script page and the operator on the agent's page.",
+        "description": "An update the live agent did not take, so callers still hear its previous settings.\n\nFrom the newest `live_apply_runs` failure for this agent since it last went live. The\nowner and the operator each see `message` on the agent's page.",
         "properties": {
           "code": {
             "title": "Code",
