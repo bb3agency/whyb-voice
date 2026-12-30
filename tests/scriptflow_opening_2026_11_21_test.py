@@ -205,3 +205,21 @@ async def test_the_written_opening_is_checked_only_when_asked(
 
 
 # --- 4. a campaign's opening is a placed call's, whatever its agent answers ------------------
+
+
+def test_a_name_written_in_hindi_letters_is_put_back_as_the_brief_gives_it() -> None:
+    names = ("Ziya Foods", "Ajay")
+    said = (
+        "नमस्ते {{lead_name}} जी, मैं ज़िया फूड्स से अजय बोल रहा हूँ। हम होटल को सब्ज़ी देते हैं। "
+        "क्या अभी बात हो सकती है?"
+    )
+    kept = opening_line.names_as_given(said, names)
+    assert kept == said.replace("ज़िया फूड्स", "Ziya Foods").replace("अजय", "Ajay")
+    assert placed_opening_problems(WHERE, said, agent_name="Ajay", business_name="Ziya Foods")
+    assert not placed_opening_problems(WHERE, kept, agent_name="Ajay", business_name="Ziya Foods")
+    # As given already: nothing else that sounds like it is touched.
+    assert opening_line.names_as_given(kept, names) == kept
+    # "This year" sounds like the agent's name, and is no name once the opening said who it is.
+    later = "नमस्ते जी। हम होटल को सब्ज़ी देते हैं। इस वर्ष क्या आप लेंगे?"
+    assert opening_line.names_as_given(later, ("Varsha",)) == later
+    assert opening_line.names_as_given("Hello?", ()) == "Hello?"

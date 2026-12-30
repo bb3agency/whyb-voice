@@ -40,6 +40,7 @@ from whyb_shared.opening_notices import (
     unwoven_notice_problems,
     woven_notice_problems,
 )
+from whyb_shared.said_choice import sounds_like
 from whyb_shared.spoken_guard import (
     INTRODUCED_GREETING_RULE,
     INTRODUCED_NAMES_RULE,
@@ -51,6 +52,7 @@ from whyb_shared.spoken_guard import (
     UNINTRODUCED_RULE,
     introduced_opening_problem,
     latin_word_problem,
+    names_used,
     own_script_problem,
     question_end_problem,
     spoken_swapped,
@@ -368,6 +370,36 @@ def everyday_opening(line: str, language: str | None, said: SaidNotices) -> str:
     return out if all(words in out for words in notices) else line
 
 
+#: How far into an opening it says who is calling: a greeting may be a sentence of its own.
+_WHO_SENTENCES: Final = 2
+_SPOKEN_WORD: Final = re.compile(r"[^\s,.?!\N{DEVANAGARI DANDA}]+")
+
+
+def names_as_given(line: str, names: Sequence[str]) -> str:
+    """`line` with a name of `names` it says in the call language's letters put back as the brief
+    gives it. A writer told to write every word in Hindi letters wrote the agent's and the
+    business's names so too, and every such line was refused for not saying who is calling, the
+    repair included (a real account, 30 Dec 2026). Only where the line has the name nowhere as
+    given, only among its first sentences, and only the first words that sound like it."""
+    breaks = [m.end() for m in _SENTENCE_BREAK.finditer(line)]
+    head_ends = breaks[_WHO_SENTENCES - 1] if len(breaks) >= _WHO_SENTENCES else len(line)
+    for name in (n.strip() for n in names if n.strip()):
+        if names_used(line, [name]):
+            continue
+        parts = name.split()
+        words = [w for w in _SPOKEN_WORD.finditer(line) if w.end() <= head_ends]
+        for at in range(len(words) - len(parts) + 1):
+            said = words[at : at + len(parts)]
+            alike = [sounds_like(w.group(), part) for w, part in zip(said, parts, strict=True)]
+            # The first word must be the name's; a short one after it ("Tech") rarely has
+            # enough letters to be told by its sound.
+            if alike[0] and sum(alike) * 2 >= len(parts):
+                line = f"{line[: said[0].start()]}{name}{line[said[-1].end() :]}"
+                head_ends += len(name) - (said[-1].end() - said[0].start())
+                break
+    return line
+
+
 @dataclass(frozen=True, slots=True)
 class WrittenOpening:
     """A written opening line and the words in it that say each notice (D-971)."""
@@ -422,7 +454,7 @@ async def write_opening(
             if brief.woven is not None
             else SaidNotices()
         )
-        written = everyday_opening(written, brief.language, said)
+        written = names_as_given(everyday_opening(written, brief.language, said), names)
         found = _writer_problems(
             written, brief, names, lint, said, placed=placed, placed_rules=placed_rules
         )
@@ -470,6 +502,7 @@ __all__ = [
     "WrittenOpening",
     "everyday_opening",
     "length_problem",
+    "names_as_given",
     "opening_problems",
     "opening_request",
     "opening_rules",
