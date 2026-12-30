@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
-from apps.api.appointments import calendar_sync, lists, service
+from apps.api.appointments import calendar_sync, calls, lists, service
 from apps.api.appointments.rules import Figures, as_good_as_reminded
 from apps.api.campaigns.list_table import from_text
 from apps.api.crm import attention
@@ -15,6 +15,7 @@ from apps.api.db.session import tenant_session
 from apps.workers.appointments import appointment_tick
 from apps.workers.pipeline import _withdraw_goal_stage
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.appointments_calendar_test import _channel
 from tests.appointments_calls_test import _ring
 from tests.appointments_routes_test import BASE
@@ -160,6 +161,19 @@ async def test_another_time_asked_for_on_the_late_call_waits_for_the_owner(
     assert [item.id for item in found.items] == ([str(row.id)] if listed else [])
 
 
+async def _rung_already(session: AsyncSession, tenant_id: UUID, agent_id: UUID) -> None:
+    """One of the three calls a person may get in a day, two hours ago."""
+    await session.execute(
+        text(
+            "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+            "status, from_e164, to_e164, created_at, updated_at) VALUES "
+            "(gen_random_uuid(), :t, :a, gen_random_uuid()::text, 'outbound', "
+            "'no_answer', '+918000000001', :p, now() - interval '2 hours', now())"
+        ),
+        {"t": tenant_id, "a": agent_id, "p": RAVI},
+    )
+
+
 @pytest.mark.parametrize(("starts_in", "why"), [(3, "too_late"), (30, None)])
 async def test_a_reminder_that_has_to_wait_past_the_time_says_so(
     starts_in: int, why: str | None
@@ -174,21 +188,42 @@ async def test_a_reminder_that_has_to_wait_past_the_time_says_so(
             {"h": starts_in},
         )
         for _ in range(3):
-            await session.execute(
-                text(
-                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
-                    "status, from_e164, to_e164, created_at, updated_at) VALUES "
-                    "(gen_random_uuid(), :t, :a, gen_random_uuid()::text, 'outbound', "
-                    "'no_answer', '+918000000001', :p, now() - interval '2 hours', now())"
-                ),
-                {"t": tenant_id, "a": agent_id, "p": RAVI},
-            )
+            await _rung_already(session, tenant_id, agent_id)
     assert (await _ring(tenant_id, row.id))["dialled"] == 0
     await appointment_tick({})
     async with _client() as http:
         shown = await http.get(f"{BASE}/{row.id}", headers=await _owner(tenant_id))
     assert (shown.json()["next_call"], shown.json()["no_call_reason"]) == (None, why)
     assert (await held(tenant_id, row.id)).state == "booked"
+
+
+async def test_a_late_call_still_comes_after_a_reminder_nobody_could_make() -> None:
+    """FAILS IF: the desk that has late visitors rung loses that call too, or it is held to the
+    time of the visit, which a late call comes after."""
+    tenant_id, agent_id, _ = await clinic(late_on=True, late_minutes=10)
+    row = await book(tenant_id, soon())
+    # At noon or at six, whichever comes next: in calling hours, and before the day's limit lifts.
+    soonest = datetime.now(IST) + timedelta(hours=1)
+    today = soonest.replace(minute=0, second=0, microsecond=0)
+    visits = (today.replace(hour=h) + timedelta(days=d) for d in (0, 1) for h in (12, 18))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE appointments SET starts_at = :at"),
+            {"at": next(at for at in visits if at >= soonest)},
+        )
+        for _ in range(3):
+            await _rung_already(session, tenant_id, agent_id)
+    assert (await _ring(tenant_id, row.id))["dialled"] == 0
+    await appointment_tick({})
+    after = await held(tenant_id, row.id)
+    assert (after.call_kind, after.no_call_reason, after.next_call_at is None) == (
+        "late",
+        None,
+        False,
+    )
+    late = calls.CallRef(appointment_id=row.id, version=after.version, kind="late", attempt=0)
+    async with tenant_session(tenant_id) as session:
+        assert await calls.comes_in_time(session, late, at=after.starts_at + timedelta(hours=1))
 
 
 async def test_two_children_written_into_the_calendar_for_one_time_are_both_here(

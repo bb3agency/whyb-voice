@@ -60,6 +60,9 @@ def test_the_wake_names_the_registered_dispatcher() -> None:
 async def test_a_real_worker_publishes_at_the_commit_and_again_at_the_next() -> None:
     """No tick runs here. The second message is the one a held job id would have refused."""
     ran = {1: asyncio.Event(), 2: asyncio.Event()}
+    # The oldest go first, and other tests leave thousands here that nobody runs.
+    async with untenanted_session() as session:
+        await session.execute(text("DELETE FROM outbox_messages WHERE status = 'pending'"))
 
     async def wake_probe(_ctx: dict[str, Any], payload: dict[str, int]) -> None:
         ran[payload["n"]].set()

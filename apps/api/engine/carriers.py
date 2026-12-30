@@ -602,6 +602,27 @@ class _Http:
         return self._client
 
 
+def _listens_for_a_machine(base: str, ref: str) -> dict[str, Any]:
+    """What asks Plivo to say when a voicemail picked up a call that plays a message.
+
+    `true`, which tells us while the message is already playing, and not `hangup`, where Plivo ends
+    the call on its own word: ours is then the last one, and one that comes late is not acted on. A
+    person hears the message at once either way. The finer limits Plivo offers (words, silence,
+    greeting) are left at its own values: nothing says what they should be for Indian voicemails
+    until real calls do. Free ("Answering Machine Detection ₹0.00/min", plivo.com/voice/pricing/in),
+    while a call a voicemail answers is billed to us for as long as it lasts (plivo.com/docs/voice/
+    api/calls; .../voice/concepts/machine-detection; all read 30 Dec 2026)."""
+    settings = get_settings()
+    if not settings.played_message_detect_voicemail:
+        return {}
+    return {
+        "machine_detection": "true",
+        "machine_detection_time": settings.played_message_detect_ms,
+        "machine_detection_url": callback_address(base, "plivo", "machine", ref=ref),
+        "machine_detection_method": "POST",
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class CarrierAccount:
     """Our Plivo account as its "Get account details" answer states it
@@ -849,6 +870,7 @@ class PlivoCarrier:
                 "fallback_method": "POST",
                 "ring_timeout": get_settings().own_loop_ring_seconds,
                 "time_limit": time_limit_s,
+                **(_listens_for_a_machine(base, ref) if answer == "play" else {}),
             },
         )
         call_id = answered.get("request_uuid")

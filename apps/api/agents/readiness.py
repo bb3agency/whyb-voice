@@ -40,8 +40,9 @@ first, and ties by the table order above, so the list is deterministic.
 
 ADVICE IS NOT SCORED (D-945). `advice` carries what the owner should still do but no point
 measures: a calendar for an agent that places calls and books visits (founder, 30 Oct 2026:
-only where it matters, never for an agent that mostly answers calls). The script lint's
-findings are each script's own, on its line or campaign, not the agent's.
+only where it matters, never for an agent that mostly answers calls), and who to ring for urgent
+callers where nobody is chosen (D-1380). The script lint's findings are each script's own, on its
+line or campaign, not the agent's.
 """
 
 from __future__ import annotations
@@ -58,13 +59,14 @@ from whyb_shared.call_script import upgrade_to_v2
 
 from apps.api.actions.calendar import calendar_configured
 from apps.api.actions.jobs import in_call_tools
-from apps.api.agents import script_builder
+from apps.api.agents import handoff, script_builder
 from apps.api.agents.business_fit import business_fit
 from apps.api.agents.capability_manifest import books_visits
 from apps.api.agents.jobs import job_count
 from apps.api.agents.reconciliation import DRIFT_STATES_OUT_OF_SYNC
 from apps.api.agents.roster import agent_by_id
 from apps.api.agents.schemas import AgentOut
+from apps.api.agents.urgent_calls import urgent_open_to
 from apps.api.core.errors import ProblemError
 from apps.api.core.owner_text import counted
 
@@ -109,7 +111,7 @@ class ReadinessFixOut(BaseModel):
     points: int
 
 
-AdviceKind = Literal["calendar"]
+AdviceKind = Literal["urgent", "calendar"]
 
 
 class ReadinessAdviceOut(BaseModel):
@@ -301,6 +303,36 @@ def score(i: ReadinessInputs, *, now: datetime) -> AgentReadinessOut:
 
 
 async def advice_for(session: AsyncSession, agent: AgentOut) -> tuple[ReadinessAdviceOut, ...]:
+    return (*await _urgent_advice(session, agent.id), *await _calendar_advice(session, agent))
+
+
+async def _urgent_advice(session: AsyncSession, agent_id: UUID) -> tuple[ReadinessAdviceOut, ...]:
+    """Callers may have something urgent and nobody is chosen to be rung (D-1380)."""
+    tenant_id = (
+        await session.execute(
+            text("SELECT tenant_id FROM agents WHERE id = :aid"), {"aid": agent_id}
+        )
+    ).scalar_one()
+    if not urgent_open_to(tenant_id):
+        return ()
+    choices = await handoff.stored_choices(session, agent_id=agent_id)
+    if not handoff.urgent_suggested(
+        choices.urgent, await handoff.roster(session, agent_id=agent_id)
+    ):
+        return ()
+    return (
+        ReadinessAdviceOut(
+            kind="urgent",
+            action="Choose who we ring",
+            href=f"/agents/{agent_id}?section=handover",
+            detail="Your callers may have emergencies.",
+        ),
+    )
+
+
+async def _calendar_advice(
+    session: AsyncSession, agent: AgentOut
+) -> tuple[ReadinessAdviceOut, ...]:
     """The calendar reminder for one agent (D-945). Whether it books visits is still read from
     the script it holds, which is what its own calls say until its lines and campaigns carry
     every script."""

@@ -237,6 +237,8 @@ class PushMessage:
     #: The notification's tag: a second copy of the same alert replaces the first quietly.
     tag: str
     urgent: bool = True
+    #: How long the push service keeps it for a phone it cannot reach.
+    ttl_s: int = TTL_SECONDS
 
     def payload(self) -> bytes:
         return json.dumps(
@@ -280,7 +282,7 @@ async def send(
         "Authorization": vapid_authorization(endpoint, vapid, now=now or datetime.now(UTC)),
         "Content-Encoding": "aes128gcm",
         "Content-Type": "application/octet-stream",
-        "TTL": str(TTL_SECONDS),
+        "TTL": str(message.ttl_s),
         "Urgency": "high" if message.urgent else "normal",
         "Topic": message.topic(),
     }

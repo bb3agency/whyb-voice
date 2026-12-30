@@ -354,6 +354,11 @@ from apps.workers.forwarding import (
 )
 from apps.workers.fx_pull import PULL_MINUTES, pull_fx_rate
 from apps.workers.gap_topics import name_gap_topics
+from apps.workers.handoff_messages import (
+    push_hand_over,
+    send_hand_over_whatsapp,
+    tell_urgent_missed,
+)
 from apps.workers.handover_shifts import PUSH_MINUTES as HANDOVER_PUSH_MINUTES
 from apps.workers.handover_shifts import push_handover_shifts
 from apps.workers.healer import SCORE_MINUTES, healer_sweep, run_healer, score_agent_health
@@ -842,6 +847,12 @@ FUNCTIONS: list[Any] = [
         # D-1054. One phone alert (or the several quiet hours held, or a test) to each device
         # that should hear it; queued by the sweep below, the release sweep and the test button.
         send_push,
+        # A caller being put through to the business's own people (D-1380), from the outbox
+        # (`agents/handoff_messages`): their WhatsApp, their devices, and everybody when an urgent
+        # one was taken by nobody.
+        send_hand_over_whatsapp,
+        push_hand_over,
+        tell_urgent_missed,
         # D-904. Tell my team: a caller's details to the business's verified team address
         # (from the post-call pipeline and the agent's in-call action), and the code that
         # verifies that address.

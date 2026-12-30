@@ -1,8 +1,8 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import AgentDetailPage from "@/app/c/[slug]/agents/[agentId]/page";
-import { move, ontoLatest, toDraft } from "@/app/c/[slug]/agents/panels/handoverDraft";
+import { move, ontoLatest, toEdit } from "@/app/c/[slug]/agents/panels/handoverDraft";
 import type { Agent, HandoffOut } from "@/lib/api/agents";
 
 import { profileDigests } from "./businessProfileFixture";
@@ -18,6 +18,8 @@ import {
   organizationCallHandling,
   teamAlertReads,
   noVoiceNotes,
+  URGENT_CLOSED,
+  WHATSAPP_NOTICE,
 } from "./fixtures/sharedReads";
 import { noneReady } from "./fixtures/actions";
 import { agentPageReads } from "./fixtures/agentRows";
@@ -37,24 +39,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 /**
- * PUTTING A CALLER THROUGH TO A PERSON — the client's own screen (D-533).
- *
- * Four things can be wrong here, in falling order of what a wrong render costs, and every
- * one of them is a promise the CLIENT would repeat to their own callers:
- *
- * 1. **Implying the person answering is briefed first.** They are not. The voice platform
- *    places the transfer on its own carrier account and nothing plays a message to the
- *    called party — so a screen that said "your team hears why the call is coming" would
- *    have a shop owner tell their customers so. The panel says the opposite under "How it
- *    works", and this file pins the sentence.
- * 2. **Implying the list is tried in turn during the call.** The platform allows one
- *    handover per conversation. The order decides who is CHOSEN before the call; a
- *    handover nobody answers becomes a call-back, not a second ring.
- * 3. **Warning when nothing needs doing, or staying quiet when it does.** A warning shows
- *    only when transfer is on and nobody is chosen, or the server says the opening hours
- *    are missing; the switch itself says when it is off.
- * 4. **Saving half an edit.** The whole list goes in one PUT; a re-order and a removal
- *    land together or not at all.
+ * WHO A CALLER IS PUT THROUGH TO — the client's own screen (D-533, D-1380). What costs most here is a
+ * promise the client would repeat to their own callers: who is rung, when, and that it is saved whole.
  */
 
 const OWNER = {
@@ -224,7 +210,22 @@ function member(
     active: true,
     hours: null,
     note: null,
+    takes_calls: true,
+    takes_urgent: false,
+    whatsapp_agreed: true,
     on_duty: true,
+    ...over,
+  };
+}
+
+function urgent(over: Partial<HandoffOut["urgent"]> = {}): HandoffOut["urgent"] {
+  return {
+    ...URGENT_CLOSED,
+    available: true,
+    signs: [
+      { text: "Gas smell", by: "ai" },
+      { text: "Water coming in", by: "owner" },
+    ],
     ...over,
   };
 }
@@ -248,6 +249,9 @@ function handoff(over: Partial<HandoffOut> = {}): HandoffOut {
         on_duty: false,
       }),
     ],
+    urgent: urgent(),
+    whatsapp: true,
+    whatsapp_notice: WHATSAPP_NOTICE,
     recent: [],
     digest: "h1",
     on_duty_member_id: "m1",
@@ -268,213 +272,291 @@ const panelHeading = async () => {
 
 const WARNING = "Nobody is chosen to take calls.";
 
-describe("what the handover panel promises about the person answering", () => {
-  it("says plainly that nobody is briefed before they pick up", async () => {
-    const { container } = await renderClientPage(
-      page,
-      routes({ [HANDOFF_PATH]: handoff() }),
-    );
-    await panelHeading();
-    // THE SENTENCE THAT MUST NOT DISAPPEAR, behind the row's (i). If a future edit
-    // removes it, a client is left to assume the founder's original request was built.
-    fireEvent.click(screen.getByRole("button", { name: "About transfers" }));
-    expect(container.textContent).toContain("Your team member is not briefed first.");
-  });
+/** The page with this hand-over list, open and ready to change. */
+async function panel(over: Partial<HandoffOut> = {}, more: Record<string, unknown> = {}) {
+  const drawn = await renderClientPage(page, routes({ [HANDOFF_PATH]: handoff(over), ...more }));
+  await panelHeading();
+  // The editor fails closed until `/v1/me` has said this session holds `org:manage`.
+  const calls = screen.getByRole("switch", { name: "Let callers reach your team" });
+  await waitFor(() => expect(calls.matches(":disabled")).toBe(false));
+  return { ...drawn, text: () => (drawn.container.textContent ?? "").replace(/\s+/g, " ") };
+}
 
-  it("says a missed handover becomes a call-back rather than a second ring", async () => {
-    const { container } = await renderClientPage(
-      page,
-      routes({ [HANDOFF_PATH]: handoff() }),
-    );
-    await panelHeading();
-    fireEvent.click(screen.getByRole("button", { name: "About transfers" }));
-    expect(container.textContent).toContain(
-      "If they miss it, the agent books a call-back.",
-    );
-  });
+const sentCount = (calls: { method: string; path: string }[]) =>
+  calls.filter((call) => call.method === "PUT" && call.path === HANDOFF_PATH).length;
 
-  it("names who a caller would reach right now", async () => {
-    const { container } = await renderClientPage(
-      page,
-      routes({ [HANDOFF_PATH]: handoff() }),
-    );
-    await panelHeading();
-    expect(container.textContent).toContain("Right now they reach Ravi.");
+type Sent = {
+  enabled: boolean;
+  whatsapp: boolean;
+  expected_digest: string;
+  members: { contact_id: string; active: boolean; note: string | null; hours: unknown; takes_calls: boolean; takes_urgent: boolean }[];
+  urgent?: { enabled: boolean; hours: string; signs: { text: string; by: string }[] | null; help_number: string | null };
+};
+
+/** Presses Save and returns what went out: one request with the whole of it. */
+async function saved(calls: { method: string; path: string; body?: string | null }[]): Promise<Sent> {
+  const before = sentCount(calls);
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(sentCount(calls)).toBe(before + 1));
+  return JSON.parse(calls.filter((call) => call.method === "PUT" && call.path === HANDOFF_PATH).at(-1)?.body ?? "{}") as Sent;
+}
+
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+describe("callers who ask for a person", () => {
+  it("says who is tried, in order, and who is tried first right now", async () => {
+    const { text } = await panel();
+    expect(text()).toContain("Callers who ask for a person reach your team in opening hours");
+    expect(text()).toMatch(/Tries Ravi then Priya/);
+    expect(text()).toContain("Nobody free? The agent offers a call-back.");
+    expect(text()).toContain("Right now Ravi is tried first.");
+    expect(text()).not.toContain(WARNING);
   });
 
   it("prints the server's remedy when the opening hours are missing", async () => {
-    // The fix for "we do not know your opening hours" is an action, so it is a warning.
-    const { container } = await renderClientPage(
-      page,
-      routes({
-        [HANDOFF_PATH]: handoff({
-          on_duty_member_id: null,
-          unavailable_reason: "hours_unknown",
-          remediation: "Add your opening hours so we know when to ring your team.",
-        }),
-      }),
-    );
-    await panelHeading();
-    expect(container.textContent).toContain("Add your opening hours");
-  });
-});
-
-describe("the hand-over warning appears only when the owner has something to do", () => {
-  it("warns when transfer is on and nobody is chosen", async () => {
-    const { container } = await renderClientPage(
-      page,
-      routes({
-        [HANDOFF_PATH]: handoff({
-          members: [],
-          on_duty_member_id: null,
-          unavailable_reason: "no_members",
-          remediation: "Nobody is chosen to take calls. Add someone from your team.",
-        }),
-      }),
-    );
-    await panelHeading();
-    expect(container.textContent).toContain(WARNING);
-  });
-
-  it("warns when transfer is on and everyone chosen is switched off", async () => {
-    const { container } = await renderClientPage(
-      page,
-      routes({
-        [HANDOFF_PATH]: handoff({
-          members: [member({ active: false, on_duty: false })],
-          on_duty_member_id: null,
-          unavailable_reason: "none_active",
-          remediation: "Everyone on the list is switched off.",
-        }),
-      }),
-    );
-    await panelHeading();
-    expect(container.textContent).toContain(WARNING);
-  });
-
-  it("shows no warning when transfer is off, even with nobody chosen", async () => {
-    const { container } = await renderClientPage(
-      page,
-      routes({
-        [HANDOFF_PATH]: handoff({
-          enabled: false,
-          members: [],
-          on_duty_member_id: null,
-          unavailable_reason: "disabled",
-          remediation: "Transfer to a person is off for this agent. Turn it on to use it.",
-        }),
-      }),
-    );
-    await panelHeading();
-    expect(container.textContent).not.toContain(WARNING);
-    // The switch already says it is off; no box restates it.
-    expect(container.textContent).not.toContain("Transfer to a person is off");
-  });
-
-  it("shows no warning when transfer is on and someone is chosen", async () => {
-    const { container } = await renderClientPage(
-      page,
-      routes({ [HANDOFF_PATH]: handoff() }),
-    );
-    await panelHeading();
-    expect(container.textContent).not.toContain(WARNING);
-  });
-});
-
-describe("recent handovers and saving the list", () => {
-  it("tells a client the second recording exists and is kept on the same terms", async () => {
-    // A client answering a deletion request has to know a call produced TWO recordings,
-    // and what to do about it. The "what to do" half changed with the founder's decision
-    // of 5 Sep 2026 — we now hold the second one and the same erasure reaches it — so this
-    // assertion moved with the copy rather than being deleted: the row still has to say
-    // the second recording exists.
-    const { container } = await renderClientPage(
-      page,
-      routes({
-        [HANDOFF_PATH]: handoff({
-          recent: [
-            {
-              id: "h1",
-              started_at: "2026-09-03T10:00:00Z",
-              member: "Ravi",
-              outcome: "connected",
-              explanation:
-                "Your caller was put through and someone took the call.",
-              duration_s: 120,
-              second_recording_at_platform: true,
-              callback_id: null,
-            },
-          ],
-        }),
-      }),
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Open: Recent handovers" }));
-    expect(container.textContent).toContain("Recorded separately");
-    expect(container.textContent).toContain(
-      "Kept like the rest of the call",
-    );
-    // AND THE WITHDRAWN SENTENCE MUST NOT COME BACK. A screen telling a client to route an
-    // erasure to us for something our own erasure already destroys would have them promise
-    // their caller a step nobody performs.
-    expect(container.textContent).not.toContain("WHYB Voice does not hold");
-  });
-
-  it("sends the whole reordered list in one save", async () => {
-    const { calls } = await renderClientPage(
-      page,
-      routes({ [HANDOFF_PATH]: handoff() }),
-    );
-    await panelHeading();
-
-    // The editor fails closed until `/v1/me` has said this session holds `org:manage`.
-    const more = screen.getByRole("button", { name: "More actions for Priya" });
-    await waitFor(() => expect(more.matches(":disabled")).toBe(false));
-    fireEvent.click(more);
-    expect(screen.getByRole("menuitem", { name: "Move Priya down" }).getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Move Priya up" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
-
-    await waitFor(() => {
-      const put = calls.find(
-        (call) => call.method === "PUT" && call.path === HANDOFF_PATH,
-      );
-      expect(put, "the roster save never went out").toBeTruthy();
-      const body = JSON.parse(put?.body ?? "{}") as {
-        members: { contact_id: string }[];
-      };
-      // ONE REQUEST CARRYING THE WHOLE ORDER — never a PATCH per row.
-      expect(body.members.map((row) => row.contact_id)).toEqual(["c2", "c1"]);
+    const { text } = await panel({
+      on_duty_member_id: null,
+      unavailable_reason: "hours_unknown",
+      remediation: "Add your opening hours so we know when to ring your team.",
     });
+    expect(text()).toContain("Add your opening hours");
+  });
+
+  it("warns when it is on and nobody is chosen, or everybody is away", async () => {
+    const { text } = await panel({ members: [], on_duty_member_id: null, unavailable_reason: "no_members", remediation: "Nobody." });
+    expect(text()).toContain(WARNING);
+    // Judged on what is being changed: it clears the moment somebody is added.
+    fireEvent.change(screen.getByRole("combobox", { name: "Add someone, for callers who ask" }), { target: { value: "c1" } });
+    expect(screen.queryByText(new RegExp(WARNING))).toBeNull();
+    press("Change: Ravi, for callers who ask");
+    fireEvent.click(screen.getByRole("switch", { name: "Ravi can be rung now" }));
+    expect(await screen.findByText("Everyone chosen is away. Callers get a call-back.")).toBeTruthy();
+  });
+
+  it("shows no warning when it is off, even with nobody chosen", async () => {
+    const { text } = await panel({
+      enabled: false,
+      members: [],
+      on_duty_member_id: null,
+      unavailable_reason: "disabled",
+      remediation: "Transfer to a person is off for this agent. Turn it on to use it.",
+    });
+    expect(text()).not.toContain(WARNING);
+    // The switch already says it is off; no box restates it.
+    expect(text()).not.toContain("Transfer to a person is off");
+  });
+
+  it("changes the order, marks somebody away and keeps their hours and note, in one save", async () => {
+    const hours = { mon: { opens: "10:00", closes: "14:00" } };
+    const { calls, text } = await panel({
+      members: [
+        member({ hours, note: "Mornings" }),
+        // Rung only for urgent calls, so passed over by the order.
+        member({ id: "m3", contact_id: "c3", position: 1, label: "Sunil", takes_calls: false, takes_urgent: true, on_duty: false }),
+        member({ id: "m2", contact_id: "c2", position: 2, label: "Priya", on_duty: false }),
+      ],
+    });
+    // What is noted is in sight without opening anybody.
+    expect(text()).toContain("Ravi: Mornings");
+    press("Change: Priya, for callers who ask");
+    expect(screen.getByRole("button", { name: "Try later: Priya" }).getAttribute("aria-disabled")).toBe("true");
+    press("Try earlier: Priya");
+    press("Change: Ravi, for callers who ask");
+    fireEvent.click(screen.getByRole("switch", { name: "Ravi can be rung now" }));
+    expect(text()).toMatch(/Tries Priya then Ravi, away/);
+    const body = await saved(calls);
+    expect(body.members.filter((one) => one.takes_calls)).toEqual([
+      { contact_id: "c2", active: true, note: null, hours: null, takes_calls: true, takes_urgent: false },
+      { contact_id: "c1", active: false, note: "Mornings", hours, takes_calls: true, takes_urgent: false },
+    ]);
+    expect(body.members.find((one) => one.contact_id === "c3")).toMatchObject({ takes_calls: false, takes_urgent: true });
   });
 
   it("adds someone from the profile, and takes someone off", async () => {
-    const { calls } = await renderClientPage(page, routes({ [HANDOFF_PATH]: handoff({ members: [member()] }) }));
-    await panelHeading();
-    const add = screen.getByRole("combobox", { name: "Add someone" });
-    await waitFor(() => expect(add.matches(":disabled")).toBe(false));
-    fireEvent.change(add, { target: { value: "c2" } });
+    const { calls } = await panel({ members: [member()] });
+    fireEvent.change(screen.getByRole("combobox", { name: "Add someone, for callers who ask" }), { target: { value: "c2" } });
     // Everybody in the profile is on the list now, so there is nobody left to offer.
-    expect(screen.queryByRole("combobox", { name: "Add someone" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "More actions for Ravi" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove Ravi" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
-    await waitFor(() => {
-      const put = calls.find((call) => call.method === "PUT" && call.path === HANDOFF_PATH);
-      const body = JSON.parse(put?.body ?? "{}") as { members?: { contact_id: string }[] };
-      expect(body.members?.map((row) => row.contact_id)).toEqual(["c2"]);
+    expect(screen.queryByRole("combobox", { name: "Add someone, for callers who ask" })).toBeNull();
+    press("Change: Ravi, for callers who ask");
+    press("Remove Ravi");
+    expect((await saved(calls)).members.map((row) => row.contact_id)).toEqual(["c2"]);
+  });
+
+  it("switches the WhatsApp message off", async () => {
+    const { calls } = await panel();
+    fireEvent.click(screen.getByRole("switch", { name: "Send the caller's details on WhatsApp" }));
+    expect((await saved(calls)).whatsapp).toBe(false);
+  });
+
+  it("says who gets no WhatsApp message yet, until a save has said they agreed", async () => {
+    const { calls, text } = await panel({ members: [member(), member({ id: "m2", contact_id: "c2", position: 1, label: "Priya", whatsapp_agreed: false })] });
+    // The words that are recorded stand beside the button that records them.
+    expect(text()).toContain(`Not sent to Priya yet. Is this true? ${WHATSAPP_NOTICE.text}`);
+    press("Yes, they have agreed");
+    await waitFor(() => expect(sentCount(calls)).toBe(1));
+    expect(JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "{}")).toMatchObject({
+      whatsapp: true,
+      whatsapp_notice: WHATSAPP_NOTICE.version,
     });
   });
 
+  it("says of people just added that saving says they agreed, and nothing while nobody is listed", async () => {
+    const { text } = await panel({ members: [], enabled: false });
+    expect(text()).not.toContain(WHATSAPP_NOTICE.text);
+    fireEvent.change(screen.getByRole("combobox", { name: "Add someone, for callers who ask" }), { target: { value: "c2" } });
+    expect(text()).toContain(`Not sent to Priya yet. Saving says this is true: ${WHATSAPP_NOTICE.text}`);
+    expect(screen.queryByRole("button", { name: "Yes, they have agreed" })).toBeNull();
+  });
+
+  it("gives staff the lists to read, with nothing to press", async () => {
+    // `PUT /v1/agents/{id}/handoff` is `org:manage`, which `staff` does not hold
+    // (`core/rbac.ROLE_PERMISSIONS`); the panel itself is readable on `agents:read`.
+    const staff = { ...OWNER, role: "staff", permissions: ["agents:read", "agents:write", "calls:read", "org:read"] };
+    const { container, calls } = await renderClientPage(
+      page,
+      routes({ "/v1/me": staff, [HANDOFF_PATH]: handoff({ members: [member({ note: "Mornings", takes_urgent: true })] }) }),
+    );
+    await waitFor(() => expect(calls.some((call) => call.path === "/v1/me")).toBe(true));
+    await panelHeading();
+    expect(container.textContent).toMatch(/Rings Ravi/);
+    expect(container.textContent).toContain("Ravi: Mornings");
+    expect(screen.queryByRole("button", { name: /^Change: / })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /^Add someone/ })).toBeNull();
+    for (const one of screen.getAllByRole("switch", { name: /your team|WhatsApp/ })) expect(one.matches(":disabled")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  });
+});
+
+describe("urgent callers", () => {
+  it("is not shown where it is not open to the account, and a save says nothing of it", async () => {
+    const { calls, text } = await panel({ urgent: URGENT_CLOSED });
+    expect(text()).not.toContain("Urgent");
+    fireEvent.click(screen.getByRole("switch", { name: "Let callers reach your team" }));
+    expect(await saved(calls)).not.toHaveProperty("urgent");
+  });
+
+  it("saves when it rings, who is rung, what is urgent and the number told first", async () => {
+    const { calls, text } = await panel();
+    expect(text()).toContain("Written by AI from your business. Change anything.");
+    fireEvent.click(screen.getByRole("switch", { name: "Put urgent calls through to your team" }));
+    expect(text()).toContain("Nobody is chosen. Add who we ring.");
+    fireEvent.change(screen.getByRole("combobox", { name: "When urgent calls reach your team" }), { target: { value: "open" } });
+    const add = screen.getByRole("combobox", { name: "Add someone, for urgent calls" });
+    fireEvent.change(add, { target: { value: "c2" } });
+    fireEvent.change(add, { target: { value: "c1" } });
+    expect(text()).toMatch(/Rings all at once Ravi Priya/);
+
+    const signs = () => screen.getAllByRole("button", { name: "Change: an urgent sign" });
+    const word = () => screen.getByRole("textbox", { name: "What is urgent, in a few words" });
+    fireEvent.click(signs()[0]);
+    fireEvent.change(word(), { target: { value: "Gas smell at night" } });
+    press("Close: an urgent sign");
+    fireEvent.click(signs()[1]);
+    press("Remove Water coming in");
+    press("Add what is urgent");
+    expect(document.activeElement).toBe(word());
+    fireEvent.change(word(), { target: { value: "Somebody is stuck" } });
+
+    press("Change: the number told first");
+    fireEvent.change(screen.getByRole("textbox", { name: /Number a caller in danger is told first/ }), { target: { value: "1 0-8" } });
+
+    const body = await saved(calls);
+    expect(body.urgent).toEqual({
+      enabled: true,
+      hours: "open",
+      signs: [
+        { text: "Gas smell at night", by: "owner" },
+        { text: "Somebody is stuck", by: "owner" },
+      ],
+      help_number: "108",
+    });
+    expect(body.members.map((one) => [one.contact_id, one.takes_calls, one.takes_urgent])).toEqual([
+      ["c1", true, true],
+      ["c2", true, true],
+    ]);
+  });
+
+  it("asks who to ring until somebody is chosen", async () => {
+    const { text } = await panel({ urgent: urgent({ suggested: true }) });
+    expect(text()).toContain("Your callers may have emergencies. Choose who we ring.");
+    fireEvent.change(screen.getByRole("combobox", { name: "Add someone, for urgent calls" }), { target: { value: "c1" } });
+    expect(text()).not.toContain("Your callers may have emergencies.");
+  });
+
+  it("says the list is being written, and puts it beside what is being changed when it comes", async () => {
+    let written = false;
+    const { calls, text } = await panel(
+      {},
+      {
+        [HANDOFF_PATH]: () =>
+          written
+            ? handoff({ digest: "h2", urgent: urgent({ signs: [{ text: "Gas smell", by: "ai" }] }) })
+            : handoff({ urgent: urgent({ signs: [], writing: true }) }),
+      },
+    );
+    expect(text()).toContain("Being written from your business.");
+    fireEvent.click(screen.getByRole("switch", { name: "Send the caller's details on WhatsApp" }));
+    press("Add what is urgent");
+    fireEvent.change(screen.getByRole("textbox", { name: "What is urgent, in a few words" }), { target: { value: "Somebody is stuck" } });
+    written = true;
+    await waitFor(() => expect(text()).toContain("Gas smell"), { timeout: 8_000 });
+    const body = await saved(calls);
+    expect(body).toMatchObject({ expected_digest: "h2", whatsapp: false });
+    expect(body.urgent?.signs?.map((sign) => sign.text)).toEqual(["Gas smell", "Somebody is stuck"]);
+  }, 12_000);
+
+  it("leaves a list that is still being written alone when something else is saved", async () => {
+    const { calls } = await panel({ urgent: urgent({ signs: [], writing: true }) });
+    fireEvent.click(screen.getByRole("switch", { name: "Send the caller's details on WhatsApp" }));
+    expect((await saved(calls)).urgent?.signs).toBeNull();
+  });
+
+  it("says an empty list still connects anybody clearly in danger, and offers to add", async () => {
+    const { text } = await panel({ urgent: urgent({ signs: [] }) });
+    expect(text()).toContain("Anybody clearly in danger is still connected.");
+    expect(screen.getByRole("button", { name: "Add what is urgent" })).toBeTruthy();
+  });
+});
+
+describe("recent handovers and an edit that crosses somebody else's", () => {
+  it("says who took each call, that nobody answered, and which were urgent", async () => {
+    const attempt = {
+      id: "h1",
+      started_at: "2026-09-03T10:00:00Z",
+      urgent: false,
+      member: "Ravi",
+      rang: ["Ravi"],
+      outcome: "connected",
+      explanation: "Your caller was put through and someone took the call.",
+      duration_s: 120,
+      second_recording_at_platform: true,
+      callback_id: null,
+    };
+    await panel({
+      recent: [
+        attempt,
+        { ...attempt, id: "h2", urgent: true, member: null, rang: ["Ravi", "Priya"], outcome: "unreached", explanation: "Please ring this caller.", second_recording_at_platform: false },
+      ],
+    });
+    press("Open: Recent handovers");
+    const [first, second] = within(screen.getByRole("list", { name: "Recent handovers" })).getAllByText(/took it|Nobody answered/).map((one) => one.closest("li"));
+    expect(first?.textContent).toContain("Ravi took it");
+    // A client answering a deletion request has to know the call made two recordings.
+    expect(first?.textContent).toContain("Recorded separately. Kept like the rest of the call");
+    expect(second?.textContent).toContain("Urgent: Nobody answered");
+    expect(second?.textContent).toContain("Please ring this caller. Rang Ravi and Priya.");
+  });
+
   it("says somebody else changed the list, then saves what was changed onto the latest", async () => {
-    // Elsewhere: Priya taken off, Sunil added. Here: Ravi switched off.
+    // Elsewhere: Priya taken off, Sunil added. Here: a note about Ravi.
     const theirs = handoff({
       digest: "h2",
       members: [member(), member({ id: "m3", contact_id: "c3", position: 1, label: "Sunil", on_duty: false })],
     });
     let elsewhere = false;
-    const { calls } = await renderClientPage(
-      page,
-      routes({
+    const { calls } = await panel(
+      {},
+      {
         [HANDOFF_PATH]: () => (elsewhere ? theirs : handoff()),
         [`PUT ${HANDOFF_PATH}`]: () => {
           if (elsewhere) return theirs;
@@ -487,95 +569,43 @@ describe("recent handovers and saving the list", () => {
             detail: "Someone else changed who takes these calls while you were editing.",
           });
         },
-      }),
+      },
     );
-    await panelHeading();
-    const add = screen.getAllByRole("button", { name: /^Add a note about / })[0];
-    await waitFor(() => expect(add.matches(":disabled")).toBe(false));
-    fireEvent.click(add);
-    fireEvent.change(screen.getByRole("textbox", { name: "Note for this agent (optional)" }), { target: { value: "Mornings" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
+    press("Change: Ravi, for callers who ask");
+    fireEvent.change(screen.getByRole("textbox", { name: "Note (optional)" }), { target: { value: "Mornings" } });
+    expect((await saved(calls)).expected_digest).toBe("h1");
     expect(await screen.findByText(/Someone else changed who takes/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Load the latest" }));
+    press("Load the latest");
     await waitFor(() => expect(screen.queryByText(/Someone else changed who takes/)).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
-    await waitFor(() => {
-      const puts = calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}"));
-      expect(puts.map((put) => put.expected_digest)).toEqual(["h1", "h2"]);
-      expect(puts[1].members.map((m: { contact_id: string; note: string | null }) => [m.contact_id, m.note])).toEqual([
-        ["c1", "Mornings"],
-        ["c3", null],
-      ]);
-    });
+    const second = await saved(calls);
+    expect(second.expected_digest).toBe("h2");
+    expect(second.members.map((one) => [one.contact_id, one.note])).toEqual([
+      ["c1", "Mornings"],
+      ["c3", null],
+    ]);
   });
 
   it("puts each side's change onto one list, whichever of them moved, added or took off", () => {
-    const saved = (ids: string[], over: Partial<HandoffOut["members"][number]> = {}) => ({
-      enabled: true,
-      members: ids.map((id, position) => member({ id: `m-${id}`, contact_id: id, position, ...over })),
-    });
+    const saved = (ids: string[], over: Partial<HandoffOut["members"][number]> = {}) =>
+      toEdit(handoff({ members: ids.map((id, position) => member({ id: `m-${id}`, contact_id: id, position, ...over })) }));
     const base = saved(["a", "b", "c"]);
-    const rows = toDraft(base.members);
     const ids = (edit: { rows: { contact_id: string }[] }) => edit.rows.map((row) => row.contact_id);
     // Nothing moved here: their order and their switch stand.
     const theirs = { ...saved(["c", "a", "d"]), enabled: false };
-    expect(ontoLatest(base, { enabled: true, rows }, theirs)).toMatchObject({ enabled: false });
-    expect(ids(ontoLatest(base, { enabled: true, rows }, theirs))).toEqual(["c", "a", "d"]);
+    expect(ontoLatest(base, base, theirs).enabled).toBe(false);
+    expect(ids(ontoLatest(base, base, theirs))).toEqual(["c", "a", "d"]);
     // Moved here: this order stands, and what they added goes behind it.
-    expect(ids(ontoLatest(base, { enabled: true, rows: move(rows, 2, 0) }, saved(["a", "b", "c", "d"])))).toEqual(["c", "a", "b", "d"]);
+    expect(ids(ontoLatest(base, { ...base, rows: move(base.rows, 2, 0) }, saved(["a", "b", "c", "d"])))).toEqual(["c", "a", "b", "d"]);
     // Taken off here, changed there: back on the list, as they left it.
-    const off = ontoLatest(base, { enabled: true, rows: rows.slice(1) }, saved(["a", "b", "c"], { active: false }));
+    const off = ontoLatest(base, { ...base, rows: base.rows.slice(1) }, saved(["a", "b", "c"], { active: false }));
     expect(off.rows.find((row) => row.contact_id === "a")?.active).toBe(false);
   });
 
-  it("keeps the hours a person already has when the list is saved", async () => {
-    const hours = { mon: { opens: "10:00", closes: "14:00" } };
-    const { calls } = await renderClientPage(
-      page,
-      routes({ [HANDOFF_PATH]: handoff({ members: [member({ hours })] }) }),
-    );
-    await panelHeading();
-    // The note's box opens on asking, so a list of five people is not five empty boxes.
-    expect(screen.queryByRole("textbox", { name: "Note for this agent (optional)" })).toBeNull();
-    const add = screen.getByRole("button", { name: /^Add a note about / });
-    await waitFor(() => expect(add.matches(":disabled")).toBe(false));
-    fireEvent.click(add);
-    const note = screen.getByRole("textbox", { name: "Note for this agent (optional)" });
-    fireEvent.change(note, { target: { value: "Mornings" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
-    await waitFor(() => {
-      const put = calls.find((call) => call.method === "PUT" && call.path === HANDOFF_PATH);
-      const body = JSON.parse(put?.body ?? "{}") as { members?: { hours: unknown }[] };
-      expect(body.members?.[0].hours).toEqual(hours);
-    });
-  });
-
-  it("gives staff a read-only list rather than an editor the save refuses", async () => {
-    // `PUT /v1/agents/{id}/handoff` is `org:manage`, which `staff` does not hold
-    // (`core/rbac.ROLE_PERMISSIONS`); the panel itself is readable on `agents:read`.
-    const staff = {
-      ...OWNER,
-      role: "staff",
-      permissions: ["agents:read", "agents:write", "calls:read", "org:read"],
-    };
-    const { calls } = await renderClientPage(
-      page,
-      routes({ "/v1/me": staff, [HANDOFF_PATH]: handoff() }),
-    );
-    // Who may change it is said once, under the agent's name; here the controls are held.
-    await waitFor(() => expect(calls.some((call) => call.path === "/v1/me")).toBe(true));
-    await panelHeading();
-
-    for (const name of [/^More actions for (Ravi|Priya)$/, /^Add a note about /]) {
-      for (const button of screen.getAllByRole("button", { name })) {
-        expect(button.matches(":disabled"), `${name} is pressable`).toBe(true);
-      }
-    }
-    // `.click()`, as a browser does, honours the disabled fieldset around it.
-    screen.getByRole("button", { name: "More actions for Priya" }).click();
-    expect(screen.queryByRole("menu")).toBeNull();
-    // Nothing moved, so there is nothing to save.
-    expect(screen.queryByRole("button", { name: "Save the list" })).toBeNull();
-    expect(calls.some((call) => call.method === "PUT")).toBe(false);
+  it("keeps both sides' urgent signs, but one taken off here", () => {
+    const signs = (...texts: string[]) =>
+      toEdit(handoff({ urgent: urgent({ signs: texts.map((text) => ({ text, by: "ai" as const })) }) }));
+    const joined = ontoLatest(signs("a", "b"), signs("b", "mine"), signs("a", "b", "theirs"));
+    expect(joined.urgent.signs.map((sign) => sign.text)).toEqual(["b", "theirs", "mine"]);
+    expect(new Set(joined.urgent.signs.map((sign) => sign.key)).size).toBe(3);
   });
 });

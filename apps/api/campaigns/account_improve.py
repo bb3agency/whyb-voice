@@ -630,13 +630,12 @@ async def contact_health(session: AsyncSession, *, now: datetime | None = None) 
     row = (
         await session.execute(
             text(
-                # The list is joined rather than asked once for each contact, which was two
-                # index reads for everybody on every list. Someone on it twice counts once.
+                # IN and not EXISTS or a join: the list is then read once and kept, where either of
+                # those may be planned as an index read or two for everybody on every list.
                 "SELECT count(DISTINCT cc.phone_e164) FILTER (WHERE cc.status = 'dnc_blocked' "
-                "OR d.phone_e164 IS NOT NULL) "
+                "OR cc.phone_e164 IN (SELECT d.phone_e164 FROM dnc_list d)) "
                 "AS dnc, count(DISTINCT cc.phone_e164) FILTER (WHERE cc.status = 'failed') "
                 "AS failed FROM campaign_contacts cc JOIN campaigns k ON k.id = cc.campaign_id "
-                "LEFT JOIN dnc_list d ON d.phone_e164 = cc.phone_e164 "
                 # An erased person's row is kept, numberless and blocked: nobody on any list.
                 "WHERE k.archived_at IS NULL AND left(cc.phone_e164, length(:anon)) <> :anon"
             ),

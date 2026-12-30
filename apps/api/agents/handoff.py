@@ -51,7 +51,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
@@ -85,6 +85,11 @@ LIVE_APPLY_REASON: Final = "hand_over"
 #: profile's limit on contacts (`tenancy/business_profile.MAX_CONTACTS`),
 #: kept identical so the two screens cannot disagree about what a roster is.
 MAX_HANDOFF_MEMBERS: Final = 10
+
+#: What counts as urgent for a business is said to the model on every call, so the list is bounded:
+#: how many signs, and how long one may be.
+MAX_URGENT_SIGNS: Final = 12
+MAX_URGENT_SIGN_CHARS: Final = 120
 
 #: What the agent must tell a caller when our hand-over action places no leg. One producer:
 #: this sentence is the difference between an honest refusal and a caller left on hold, and
@@ -579,24 +584,140 @@ class HandoffMemberWrite:
     active: bool = True
     hours: dict[str, Any] | None = None
     note: str | None = None
+    #: None keeps what is stored for this person, so a writer that knows nothing of urgent calls
+    #: takes nobody off them.
+    takes_calls: bool | None = None
+    takes_urgent: bool | None = None
+
+
+def _with_calls_kept(member: HandoffMemberWrite, held: RosterMember | None) -> HandoffMemberWrite:
+    calls, urgent = (held.takes_calls, held.takes_urgent) if held else (True, False)
+    return replace(
+        member,
+        takes_calls=calls if member.takes_calls is None else member.takes_calls,
+        takes_urgent=urgent if member.takes_urgent is None else member.takes_urgent,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class UrgentChoice:
+    """The owner's choices for urgent callers (D-1380), as stored and as saved."""
+
+    enabled: bool = False
+    #: `always`, day and night, or `open`, in opening hours.
+    hours: str = "always"
+    #: `(text, by)`, `by` being `ai` or `owner`. None while the AI has not written them.
+    signs: tuple[tuple[str, str], ...] | None = None
+    #: None is the platform's own number.
+    help_number: str | None = None
+
+
+def urgent_signs_of(stored: object) -> tuple[tuple[str, str], ...] | None:
+    """`agents.urgent_signs` with who wrote each, or None while nobody has written any."""
+    if not isinstance(stored, list):
+        return None
+    return tuple(
+        (str(sign["text"]), "ai" if sign.get("by") == "ai" else "owner")
+        for sign in stored
+        if isinstance(sign, dict) and sign.get("text")
+    )
+
+
+def urgent_suggested(urgent: UrgentChoice, members: Sequence[RosterMember]) -> bool:
+    """The AI found something urgent for this business and nobody is chosen to be rung for it."""
+    return any(by == "ai" for _, by in urgent.signs or ()) and not any(
+        m.takes_urgent for m in members
+    )
+
+
+def _signs_to_store(
+    wanted: tuple[tuple[str, str], ...] | None, held: tuple[tuple[str, str], ...] | None
+) -> tuple[tuple[str, str], ...] | None:
+    """The owner's list: trimmed, each sign once. Only a sign that still reads as the AI wrote it
+    stays the AI's; one that was edited is the owner's, whatever the request says. None keeps
+    what is stored."""
+    if wanted is None:
+        return held
+    by_ai = {text for text, by in held or () if by == "ai"}
+    kept: dict[str, tuple[str, str]] = {}
+    for raw, by in wanted:
+        words = " ".join(raw.split())
+        if words:
+            kept.setdefault(
+                words.casefold(), (words, "ai" if by == "ai" and words in by_ai else "owner")
+            )
+    return tuple(kept.values())
+
+
+#: One agent's stored choices, in the order `_choices` reads them.
+_CHOICES: Final = (
+    "handoff_enabled, handoff_trigger, urgent_enabled, urgent_hours, urgent_signs, "
+    "urgent_help_number, handoff_whatsapp"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class HandoffChoices:
+    """Everything a save of the hand-over list replaces, but the list itself."""
+
+    enabled: bool
+    trigger: str | None
+    urgent: UrgentChoice
+    #: Tell the people rung, on WhatsApp, who is calling and why.
+    whatsapp: bool
+
+
+def _choices(row: Sequence[Any]) -> HandoffChoices:
+    return HandoffChoices(
+        enabled=bool(row[0]),
+        trigger=row[1],
+        urgent=UrgentChoice(
+            enabled=bool(row[2]),
+            hours=str(row[3]),
+            signs=urgent_signs_of(row[4]),
+            help_number=row[5],
+        ),
+        whatsapp=bool(row[6]),
+    )
+
+
+async def stored_choices(session: AsyncSession, *, agent_id: UUID) -> HandoffChoices:
+    """What the owner chose for this agent. One RLS hides, or deleted, is not found."""
+    row = (
+        await session.execute(
+            text(f"SELECT {_CHOICES} FROM agents WHERE id = :aid AND deleted_at IS NULL"),
+            {"aid": agent_id},
+        )
+    ).first()
+    if row is None:
+        raise ProblemError.not_found("Agent")
+    return _choices(row)
 
 
 def config_of(
-    enabled: bool,
-    trigger: str | None,
-    members: Sequence[RosterMember | HandoffMemberWrite],
+    choices: HandoffChoices, members: Sequence[RosterMember | HandoffMemberWrite]
 ) -> dict[str, Any]:
     """What a save of the hand-over list replaces, as its digest reads it. Not the names and
     numbers, which are the business profile's: renaming a contact changes no list."""
+    urgent = choices.urgent
     return {
-        "enabled": enabled,
-        "trigger": (trigger or "").strip() or None,
+        "enabled": choices.enabled,
+        "trigger": (choices.trigger or "").strip() or None,
+        "urgent": {
+            "enabled": urgent.enabled,
+            "hours": urgent.hours,
+            "signs": None if urgent.signs is None else [list(sign) for sign in urgent.signs],
+            "help_number": urgent.help_number,
+        },
+        "whatsapp": choices.whatsapp,
         "members": [
             {
                 "contact_id": None if m.contact_id is None else str(m.contact_id),
                 "active": m.active,
                 "hours": m.hours or None,
                 "note": m.note or None,
+                "takes_calls": m.takes_calls,
+                "takes_urgent": m.takes_urgent,
             }
             for m in members
         ],
@@ -611,6 +732,8 @@ async def replace_handoff(
     enabled: bool,
     trigger: str | None,
     members: list[HandoffMemberWrite],
+    urgent: UrgentChoice | None = None,
+    whatsapp: bool | None = None,
     expected_digest: str | None = None,
 ) -> None:
     """Replace one agent's whole handover configuration, in the order given, and queue the
@@ -623,11 +746,16 @@ async def replace_handoff(
     taken off go first and the rest are moved clear of the positions about to be written, or a
     swap would meet the unique position index halfway through.
 
+    `urgent`, `whatsapp` and a member's `takes_calls` and `takes_urgent` left None stay as they
+    are stored.
+
     Refused rather than normalised: the same contact twice (the second rung could never be
-    tried), handovers switched on with nobody listed, and a list that changed since the
-    editor read it (`expected_digest`, of `config_of`). The numbers are never logged.
+    tried), handovers switched on with nobody to ring, urgent calls likewise, and a list that
+    changed since the editor read it (`expected_digest`, of `config_of`). The numbers are never
+    logged.
     """
-    # Imported here: `kb.service` reaches the agents' modules.
+    # Imported here: `kb.service` and `urgent_calls` reach the agents' modules.
+    from apps.api.agents.urgent_calls import queue_judgement, urgent_open_to
     from apps.api.kb.service import lock_tenant_knowledge
 
     await assert_visible(session, "agent", agent_id)
@@ -640,7 +768,7 @@ async def replace_handoff(
     held = (
         await session.execute(
             text(
-                "SELECT handoff_enabled, handoff_trigger FROM agents "
+                f"SELECT {_CHOICES} FROM agents "
                 "WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"
             ),
             {"aid": agent_id},
@@ -648,9 +776,21 @@ async def replace_handoff(
     ).first()
     if held is None:
         raise ProblemError.not_found("Agent")
+    before = _choices(held)
+    listed = await roster(session, agent_id=agent_id)
+    on_list = {m.contact_id: m for m in listed}
+    members = [_with_calls_kept(m, on_list.get(m.contact_id)) for m in members]
+    after = HandoffChoices(
+        enabled=enabled,
+        trigger=trigger,
+        urgent=before.urgent
+        if urgent is None
+        else replace(urgent, signs=_signs_to_store(urgent.signs, before.urgent.signs)),
+        whatsapp=before.whatsapp if whatsapp is None else whatsapp,
+    )
     assert_not_changed(
-        config_of(bool(held[0]), held[1], await roster(session, agent_id=agent_id)),
-        config_of(enabled, trigger, members),
+        config_of(before, listed),
+        config_of(after, members),
         expected_digest,
         code="handoff_changed_elsewhere",
         detail="Someone else changed who takes these calls while you were editing.",
@@ -662,7 +802,7 @@ async def replace_handoff(
             "The same person appears more than once on this handover list.",
             remediation="List each person once. A second listing would never be tried.",
         )
-    if enabled and not members:
+    if enabled and not any(m.takes_calls for m in members):
         raise ProblemError.business_rule(
             "handoff_no_members",
             "Handing calls to a person is switched on, but nobody is on the list.",
@@ -670,6 +810,12 @@ async def replace_handoff(
                 "Add at least one person who can take a call, or switch handovers off — "
                 "callers asking for a person are offered a call-back instead."
             ),
+        )
+    if after.urgent.enabled and not any(m.takes_urgent for m in members):
+        raise ProblemError.business_rule(
+            "handoff_urgent_nobody",
+            "Urgent calls are switched on, but nobody is chosen to be rung.",
+            remediation="Choose who we ring for urgent calls, or switch urgent calls off.",
         )
     # A person whose phone forwards to the WHYB Voice number would hand the caller straight
     # back to the agent (D-746).
@@ -698,14 +844,16 @@ async def replace_handoff(
         inserted = await session.execute(
             text(
                 "INSERT INTO agent_handoff_members (id, tenant_id, agent_id, contact_id, "
-                "position, label, phone_e164, hours, active, note) "
+                "position, label, phone_e164, hours, active, note, takes_calls, takes_urgent) "
                 "SELECT :id, c.tenant_id, :aid, c.id, :pos, c.label, c.phone_e164, "
-                "CAST(:hours AS jsonb), :active, :note "
+                "CAST(:hours AS jsonb), :active, :note, :takes_calls, :takes_urgent "
                 "FROM business_contacts c WHERE c.id = :cid AND c.tenant_id = :tid "
                 "ON CONFLICT (agent_id, contact_id) DO UPDATE SET "
                 "position = EXCLUDED.position, label = EXCLUDED.label, "
                 "phone_e164 = EXCLUDED.phone_e164, hours = EXCLUDED.hours, "
-                "active = EXCLUDED.active, note = EXCLUDED.note, updated_at = now()"
+                "active = EXCLUDED.active, note = EXCLUDED.note, "
+                "takes_calls = EXCLUDED.takes_calls, takes_urgent = EXCLUDED.takes_urgent, "
+                "updated_at = now()"
             ),
             {
                 "id": uuid7(),
@@ -716,6 +864,8 @@ async def replace_handoff(
                 "hours": json.dumps(member.hours) if member.hours else None,
                 "active": member.active,
                 "note": member.note,
+                "takes_calls": member.takes_calls,
+                "takes_urgent": member.takes_urgent,
             },
         )
         if rowcount_of(inserted) == 0:
@@ -724,11 +874,27 @@ async def replace_handoff(
         await session.execute(
             text(
                 "UPDATE agents SET handoff_enabled = :en, handoff_trigger = :trigger, "
+                "urgent_enabled = :urgent, urgent_hours = :urgent_hours, "
+                "urgent_signs = CAST(:signs AS jsonb), urgent_help_number = :help_number, "
+                "handoff_whatsapp = :whatsapp, "
                 "updated_at = now() WHERE id = :aid AND deleted_at IS NULL RETURNING status"
             ),
-            {"en": enabled, "trigger": (trigger or "").strip() or None, "aid": agent_id},
+            {
+                "en": enabled,
+                "trigger": (trigger or "").strip() or None,
+                "urgent": after.urgent.enabled,
+                "urgent_hours": after.urgent.hours,
+                "signs": None
+                if after.urgent.signs is None
+                else json.dumps([{"text": t, "by": by} for t, by in after.urgent.signs]),
+                "help_number": after.urgent.help_number,
+                "whatsapp": after.whatsapp,
+                "aid": agent_id,
+            },
         )
     ).scalar_one_or_none()
+    if after.urgent.enabled and after.urgent.signs is None and urgent_open_to(tenant_id):
+        await queue_judgement(session, tenant_id=tenant_id, agent_id=agent_id)
     if is_published(status):
         # Our own loop asks who is on duty on every call; an engine whose destination is fixed
         # at publish went on ringing the person just taken off the list.
@@ -749,9 +915,13 @@ __all__ = [
     "HANDOFF_TRIGGER_DEFAULT",
     "MAX_BRIEF_CHARS",
     "MAX_HANDOFF_MEMBERS",
+    "MAX_URGENT_SIGNS",
+    "MAX_URGENT_SIGN_CHARS",
+    "HandoffChoices",
     "HandoffMemberWrite",
     "OnDuty",
     "RosterMember",
+    "UrgentChoice",
     "config_of",
     "handoff_spec",
     "india_handoff_number",
@@ -764,7 +934,10 @@ __all__ = [
     "shift_changed",
     "spec_for",
     "spoken_line_for",
+    "stored_choices",
     "urgent_came_back_say",
+    "urgent_signs_of",
+    "urgent_suggested",
     "urgent_takers",
     "urgent_unavailable_say",
 ]

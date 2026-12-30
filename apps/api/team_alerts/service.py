@@ -119,6 +119,8 @@ TEAM_ACTION_DESCRIPTION: Final = (
     "time."
 )
 TEAM_PROBLEM_PARAM: Final = "problem"
+#: The reason of an alert about an urgent caller nobody answered (`workers/handoff_messages`).
+URGENT_MISSED: Final = "urgent_missed"
 
 
 def team_problem_description(notes_in: str) -> str:
@@ -1026,6 +1028,8 @@ def reason_label(reason: dict[str, Any]) -> str:
         return shown_or(reason.get("why"), "")
     if kind == "in_call":
         return "Needs a person"
+    if kind == URGENT_MISSED:
+        return "Urgent, and nobody in your team answered"
     return ""
 
 
@@ -1163,8 +1167,12 @@ async def owner_after_team_failed(
 async def _told_in_call(session: AsyncSession, call_id: UUID) -> bool:
     row = (
         await session.execute(
-            text("SELECT 1 FROM team_alerts WHERE call_id = :cid AND trigger = 'in_call' LIMIT 1"),
-            {"cid": call_id},
+            text(
+                "SELECT 1 FROM team_alerts WHERE call_id = :cid AND trigger = 'in_call' "
+                # The owners had their own email about that one.
+                "AND NOT reasons @> CAST(:missed AS jsonb) LIMIT 1"
+            ),
+            {"cid": call_id, "missed": _json([{"kind": URGENT_MISSED}])},
         )
     ).first()
     return row is not None
@@ -1240,6 +1248,25 @@ async def queue_for_follow_up(
     )
 
 
+async def queue_urgent_missed(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, call_id: UUID, reason: str | None
+) -> None:
+    """Every team address about an urgent caller nobody answered, once per call as always. The
+    owners are mailed apart from it, lead or no lead."""
+    await stop_alerts_to_the_departed(session)
+    for contact_id in await live_contacts(session):
+        await _queue(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            call_id=call_id,
+            contact_id=contact_id,
+            trigger="in_call",
+            reasons=[{"kind": URGENT_MISSED}],
+            problem=reason,
+        )
+
+
 def clean_problem(raw: object) -> str:
     """The agent's note of the problem, as any action input reaching a person is: redacted,
     on one line, clipped."""
@@ -1294,6 +1321,7 @@ __all__ = [
     "TEAM_ACTION_DESCRIPTION",
     "TEAM_ACTION_NAME",
     "TEAM_PROBLEM_PARAM",
+    "URGENT_MISSED",
     "AgentAlertsView",
     "Choice",
     "Contact",
@@ -1315,6 +1343,7 @@ __all__ = [
     "queue_after_call",
     "queue_for_follow_up",
     "queue_in_call",
+    "queue_urgent_missed",
     "read_agent_alerts",
     "read_job_rule",
     "reason_label",

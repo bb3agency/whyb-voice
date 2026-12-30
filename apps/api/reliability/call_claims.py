@@ -386,6 +386,12 @@ def played_message_key(ref: str) -> str:
     return f"played_message:{ref}"
 
 
+def played_since_key(ref: str) -> str:
+    """When the phone company was first given the message to play, in seconds: what a word about a
+    voicemail is late or not against (`workers/voice_calls._apply_machine`)."""
+    return f"played_message:{ref}:since"
+
+
 def callback_address(
     base: str, carrier: CarrierName, event: str, *, ref: str | None = None, **more: str
 ) -> str:
