@@ -1261,7 +1261,7 @@ this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, 
 | `caller_line` | dropped, noted | script, then agent | checks |
 | `goodbye_while_asking` | dropped, retried | script, then agent | checks |
 | `false_recall` | noted | script, then agent | checks |
-| `wrong_language` | noted | script, then agent | checks |
+| `wrong_language` | dropped, retried, noted | script, then agent | checks |
 | `third_person` | noted | script, then agent | checks |
 | `offered_more_too_soon` | dropped, retried | script, then agent | checks |
 | `stalled` | retried | script, then agent | checks |
@@ -1287,6 +1287,6 @@ this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, 
 | `ignored_change` | noted | agent | checks |
 | `picked_for_them` | noted | agent | checks |
 | `repeated_turn` | dropped | agent | checks |
-| `asked_too_often` | dropped, retried | agent | checks |
+| `asked_too_often` | dropped, retried, noted | agent | checks |
 | `guessed_place` | noted | owner, then agent | checks |
 | `unbacked_claim` | noted | owner, then agent | checks |

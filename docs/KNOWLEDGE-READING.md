@@ -38,7 +38,8 @@ the page's structured data first, since that is where they stand. Across a site,
 pages or more is kept once, under the home page.
 
 **What the owner sees.** One row: the site, how many pages, and what it says in short. Its pages
-behind a tap, each removable. "Read more pages" up to the console's most.
+behind a tap, each removable. "Read more pages" up to the console's most. A campaign or an inbound
+line picks a website as one source, and pages found later are part of that pick (`kb/picks.py`).
 
 ### Contract
 
@@ -52,7 +53,8 @@ SiteOut {
   digest: Digest | null, digest_state: "writing" | "ready" | "failed" | "no_allowance" | null,
   read_at, created_at
 }
-POST   /v1/kb/sites            {url}      201 SiteOut   (again for a host already held: read again)
+POST   /v1/kb/sites            {url}      201 SiteOut   (again for a host already held: read again;
+                                                        a page given while it is read: read after it)
 GET    /v1/kb/sites                       200 SiteOut[]
 POST   /v1/kb/sites/{id}/read  {more: bool}  200 SiteOut   read again, or further
 DELETE /v1/kb/sites/{id}                  204   the site and every page read from it

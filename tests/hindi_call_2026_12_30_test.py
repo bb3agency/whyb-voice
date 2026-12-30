@@ -7,12 +7,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import pytest
-from apps.api.agents.call_mistakes import mistakes_in
+from apps.api.agents.call_mistakes import CallContext, call_context, mistakes_in
+from apps.api.agents.repair_map import ready_rules
+from apps.api.db.session import tenant_session
 from apps.api.insights.detection import left_open
 from apps.workers.moments import contradicted, stated_on
+from sqlalchemy import text
+from tests.spend_attribution_test import _metered_call, _tenant
 from whyb_shared import turn_checks
 from whyb_shared.asked_questions import asks_if_more
-from whyb_shared.call_language import asks_for_language, call_language
+from whyb_shared.call_language import asks_for_language, call_language, call_languages
 from whyb_shared.call_moments import will_call_us
 from whyb_shared.said_aloud import Wording
 from whyb_shared.speech_stops import SAY_AGAIN_MARK, SpeechRules, SpeechWatch, Spoken
@@ -89,6 +93,50 @@ def test_whether_it_is_an_ai_is_answered_in_the_language_it_is_asked_in() -> Non
     assert note is None or "answer in Hindi" not in note.text
     truth = "అవును, నేను AI అసిస్టెంట్‌ని."
     assert watch().reply(lines).offer(truth) == [truth]
+
+
+HINDI_CLASS = "నాకు హిందీ క్లాస్ కావాలి"
+IN_TELUGU = "క్లాసులు సాయంత్రం ఆరు గంటలకు ఉంటాయి."
+
+
+def test_naming_a_language_is_no_mistake_of_the_reply_that_keeps_the_calls_own() -> None:
+    kept = _turns("నమస్కారం, శ్రీ కోచింగ్.", HINDI_CLASS, IN_TELUGU, "ఫీజు ఎంత?", IN_TELUGU)
+    assert "wrong_language" not in mistakes_in(kept, language=TE)  # type: ignore[arg-type]
+
+
+IN_HINDI = "मुझे कल सुबह का समय चाहिए। डॉक्टर कब तक बैठते हैं?"
+
+
+def test_an_agent_of_one_language_that_keeps_to_it_makes_no_mistake() -> None:
+    """It is told it has only the one, so a caller's Hindi does not make its Telugu wrong."""
+    call = _turns("నమస్కారం.", IN_HINDI, IN_TELUGU)
+    one, two = CallContext(speaks=(TE,)), CallContext(speaks=(TE, HI))
+    assert "wrong_language" not in mistakes_in(call, language=TE, context=one)  # type: ignore[arg-type]
+    assert mistakes_in(call, language=TE, context=two)["wrong_language"] == 2  # type: ignore[arg-type]
+
+
+async def test_a_calls_context_says_what_its_agent_speaks() -> None:
+    tenant_id, agent_id = await _tenant()
+    call_id = await _metered_call(tenant_id, agent_id, seconds=60, unit_cost="0.1")
+    async with tenant_session(tenant_id) as session:
+        for extra in ([], [HI]):
+            await session.execute(
+                text("UPDATE agents SET languages_extra = :extra WHERE id = :a"),
+                {"a": agent_id, "extra": extra},
+            )
+            context = await call_context(session, call_id=call_id, agent_id=agent_id)
+            assert context.speaks == (TE, *extra)
+
+
+def test_no_repair_tells_an_agent_to_follow_the_last_line_heard() -> None:
+    """One misheard line would move the call, which is the mistake being repaired."""
+    assert not any("last line" in rule for rule in ready_rules("wrong_language"))
+
+
+def test_a_caller_who_asked_for_telugu_and_speaks_it_is_kept_in_it() -> None:
+    asked = ["तेलुगु में बोलिए", "సరే."]
+    assert call_languages(asked[:1], HI, OTHERS) == (TE, HI)
+    assert call_languages(asked, HI, OTHERS) == (TE,)
 
 
 def test_an_agent_of_one_language_is_left_as_it_was() -> None:

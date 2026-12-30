@@ -118,6 +118,8 @@ _NOT_OURS_TO_CHANGE: Final = re.compile(
 #: its calls read (`speech_heal.compose`) and taken out at its next repair step.
 SUPERSEDED: Final[frozenset[str]] = frozenset(
     {
+        "Answer in the language of the caller's last line.",
+        "Keep every sentence in the language they are speaking, except names they know in English.",
         "If they did not answer your line, ask one short new question instead of saying it again.",
         "Ask each question once; if the answer was unclear, ask in different words what they "
         "meant.",

@@ -934,14 +934,18 @@ async def _wallet_debits(
 
 def as_the_client_counts(period: PeriodAttribution) -> PeriodAttribution:
     """`period` with the calls the client's usage and statement count, and no others: the paid ones,
-    or during a trial the trial's (`service.counting_window`). An operator reads the whole month,
-    because every call cost us."""
-    calls = tuple(call for call in period.by_call if call.trial_covered == period.on_us)
+    or during a trial the trial's (`service.counting_window`), and any call that took money off
+    the wallet: a paying client given a trial mid-month was shown the month's charge over a list
+    with none of the calls it paid for. An operator reads the whole month, because every call cost
+    us."""
+    calls = tuple(
+        call for call in period.by_call if call.trial_covered == period.on_us or call.charged_inr
+    )
     if len(calls) == len(period.by_call):
         return period
+    kept = {call.call_id for call in calls}
     left_out = sum(
-        (call.minutes for call in period.by_call if call.trial_covered != period.on_us),
-        Decimal("0.00"),
+        (call.minutes for call in period.by_call if call.call_id not in kept), Decimal("0.00")
     )
     itemised = sum((call.charged_inr for call in calls), Decimal("0.00"))
     residual = period.period_charge_inr - itemised

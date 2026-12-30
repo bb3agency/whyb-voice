@@ -14,6 +14,7 @@ import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.inbound import lines
 from apps.api.kb import service as kb_service
 from apps.api.kb import sites, uploads
 from apps.workers import interrupted_work, kb_ingest, kb_read, kb_site
@@ -886,6 +887,72 @@ async def test_a_page_given_of_a_site_already_held_is_read_with_it(web: Web) -> 
         assert len(may) == 1
         async with tenant_session(tenant_id) as session:
             await uploads.remove_upload(session, tenant_id=tenant_id, upload_id=may[0]["upload_id"])
+
+
+async def test_a_page_given_while_its_site_is_being_read_is_read_after_it(
+    web: Web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    web.site(CLINIC | {"/offers/may": _html("May", "<p>Whitening costs 1,500 rupees in May.</p>")})
+    later: list[dict[str, Any]] = []
+
+    async def enqueue(_job: str, payload: dict[str, Any], **_when: Any) -> str:
+        later.append(payload)
+        return "id"
+
+    monkeypatch.setattr(kb_site, "enqueue", enqueue)
+    tenant_id = await _tenant()
+    site = await _add(tenant_id)
+    # The home address again asks for nothing the reading does not do; this page does.
+    await _add(tenant_id, HOST)
+    await _add(tenant_id, f"{HOST}/offers/may")
+    async with tenant_session(tenant_id) as session:
+        waiting = (
+            await session.execute(
+                text(
+                    "SELECT payload FROM outbox_messages WHERE job = 'read_kb_site' "
+                    "AND payload ->> 'tenant_id' = :t AND payload ->> 'then' IS NOT NULL"
+                ),
+                {"t": str(tenant_id)},
+            )
+        ).scalars()
+        (payload,) = waiting.all()
+    assert (
+        await kb_site.read_kb_site({}, payload) == "waits" and later[0]["then"] == payload["then"]
+    )
+
+    assert await _job(tenant_id, site["id"]) == "read"
+    assert await kb_site.read_kb_site({}, later[0]) == "asked"
+    assert await _job(tenant_id, site["id"], page=f"{HOST}/offers/may") == "read"
+    held = [p["url"] for p in (await _site(tenant_id, site["id"]))["pages"]]
+    assert held.count(f"{HOST}/offers/may") == 1
+    assert await kb_site.read_kb_site({}, later[0]) == "held"
+
+
+async def test_work_that_picked_a_website_is_written_from_the_pages_found_later_too(
+    web: Web,
+) -> None:
+    web.site(CLINIC)
+    tenant_id, agent_id = map(uuid.UUID, map(str, await _tenant_with_published_agent()))
+    site = await _read(tenant_id)
+    first = [page["source_id"] for page in site["pages"]]
+    async with tenant_session(tenant_id) as session:
+        line_id = await lines.create_line(
+            session, tenant_id=tenant_id, agent_id=agent_id, main_task="Answer.", created_by=None
+        )
+        await lines.set_sources(
+            session, tenant_id=tenant_id, line_id=line_id, kb_source_ids=first, created_by=None
+        )
+    web.site(
+        {
+            "/": CLINIC["/"].replace("</main>", '<a href="/braces">Braces</a></main>'),
+            "/braces": _html("Braces", "<p>Braces cost 30,000 rupees in all.</p>"),
+        }
+    )
+    now = await _again(tenant_id, site["id"])
+    assert len(now["pages"]) > len(first)
+    async with tenant_session(tenant_id) as session:
+        picked = (await lines.read_line(session, line_id)).sources
+    assert set(picked) == {page["source_id"] for page in now["pages"]}
 
 
 async def test_a_page_that_leads_to_one_left_out_is_left_out_too(web: Web) -> None:
