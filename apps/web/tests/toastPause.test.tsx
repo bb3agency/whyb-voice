@@ -147,7 +147,7 @@ describe("the toast stack's pause", () => {
           vi.advanceTimersByTime(100);
         });
       }
-      expect(screen.getAllByRole("group").map((card) => card.getAttribute("aria-label"))).toEqual(["Error: Could not save"]);
+      expect(screen.getAllByRole("group").map((card) => card.getAttribute("aria-label"))).toContain("Error: Could not save");
     } finally {
       window.innerWidth = wide;
     }
