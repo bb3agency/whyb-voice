@@ -66,6 +66,9 @@ class BusinessFit:
     #: Whether the public of its trade is on its calls: False only when its owner's description
     #: was read as calls to other businesses (`first_run/reading.Reading.calls_the_public`).
     calls_the_public: bool = True
+    #: Bookings are only what an agent's switch allows, because nobody has judged the business
+    #: yet: enough to offer them, not to tell a writer that its callers make them.
+    bookings_assumed: bool = False
 
     def on_calls(self, *, placed: bool) -> BusinessFit:
         """This business on the calls it places (`placed`) or answers. Nobody rung about the clinic
@@ -133,7 +136,7 @@ class BusinessFit:
         if not policies.take_bookings:
             fit = replace(fit, takes_bookings=False, takes_orders=False)
         elif fit.takes_bookings is None and fit.takes_orders is None:
-            fit = replace(fit, takes_bookings=True)
+            fit = replace(fit, takes_bookings=True, bookings_assumed=True)
         if not policies.share_prices:
             fit = replace(fit, quotes_prices=False)
         elif fit.quotes_prices is None and fit.sells is None:
@@ -184,7 +187,7 @@ class BusinessFit:
         if self.books is False:
             said.append("it takes no bookings or orders, so nothing offers one")
         else:
-            if self.takes_bookings:
+            if self.takes_bookings and not self.bookings_assumed:
                 said.append("callers book times with it")
             if self.takes_orders:
                 said.append("callers order from it")
