@@ -324,15 +324,6 @@ class Call(PKMixin, TimestampMixin, Base):
             "created_at",
             postgresql_where=text("paid_test_call"),
         ),
-        # Every column the Agents page's totals read, so they are counted from the index alone.
-        Index(
-            "ix_calls_agent_outcomes",
-            "tenant_id",
-            "agent_id",
-            "outcome_tag",
-            postgresql_include=["direction", "status", "started_at", "created_at"],
-            postgresql_where=text("forwarding_test_id IS NULL"),
-        ),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
