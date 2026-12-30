@@ -258,7 +258,7 @@ describe("the spend-cap recompute", () => {
 
     await arm();
     const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toContain("their outgoing calls and campaigns start again at once");
+    expect(dialog.textContent).toMatch(/the outgoing calls and campaigns of .+ start again at once/);
     expect(dialog.textContent).toContain("they stop");
     expect(within(dialog).queryByRole("textbox")).toBeNull();
     expect(calls.some((c) => c.path === RECOMPUTE_PATH)).toBe(false);

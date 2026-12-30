@@ -214,6 +214,7 @@ describe("the account state screen", () => {
     const { container } = await render({
       [TENANT_PATH]: tenant("churned"),
       [CLOSURE_PATH]: CLOSURE,
+      [`${TENANT_PATH}/erasure`]: [],
     });
 
     await screen.findByText("This account is closed");

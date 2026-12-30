@@ -78,7 +78,7 @@ export function WhatStops({
       {sheets ? <p>{`Call results stop going to ${sheets === 1 ? "a sheet" : `${sheets} sheets`}.`}</p> : null}
       {messages.length ? <p>{`${messages.join(" and ")} ${messages.length === 1 ? "stops" : "stop"} going to your callers.`}</p> : null}
       {team ? <p>{`Alerts about calls stop on ${team === 1 ? "one of your team's phones" : `${team} of your team's phones`}.`}</p> : null}
-      {bookings ? <p>{`Your ${bookingsWord} are no longer kept in this calendar. Reminder calls go on.`}</p> : null}
+      {bookings ? <p>{`Your ${bookingsWord} leave this calendar. Reminder calls go on.`}</p> : null}
       {followUps ? (
         <p>{`${followUps === 1 ? "A Follow-up" : `${followUps} Follow-ups`} can no longer send WhatsApp messages.`}</p>
       ) : null}

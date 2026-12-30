@@ -161,7 +161,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
       ? { ...closure.data, erased_at: finished.completed_at ?? finished.requested_at, restorable: false }
       : closure.data;
   // Filed by hand before its date, it is worked through at once: the days left are not theirs any more.
-  const erasing = erasures.data?.some((row) => row.status !== "completed") ?? false;
+  const erasing = erasures.data?.find((row) => row.status !== "completed") !== undefined;
   const name = tenantQuery.data?.name ?? "this client";
   const reopenable = record.closed_at != null && record.erased_at == null && record.restorable;
 
@@ -180,6 +180,10 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
         </>
       ) : record.closed_at != null ? (
         <>
+          {erasures.isError && !erasures.data ? (
+            // Not knowing whether an erasure is filed, the days left may not be theirs.
+            <ProblemNotice what="The erasure requests did not load." error={erasures.error} onRetry={() => erasures.refetch()} />
+          ) : null}
           <ClosedPanel record={record} erasing={erasing} />
           <SignupBlock tenantId={tenantId} blocked={record.signups_blocked} write={write} />
           {reopenable && (

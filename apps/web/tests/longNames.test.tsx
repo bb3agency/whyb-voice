@@ -29,9 +29,24 @@ function tooStiff(word: Element, row: Element): string[] {
 }
 
 const line = (over: Partial<InboundLine>): InboundLine => ({
-  id: "line-1", name: LONG, agent_id: "agent-1", agent_name: LONG, published_at: null, live: false,
-  awaits_put_live: false, source_ids: [], numbers: [], created_at: "2026-11-16T04:00:00Z", ...over,
-}) as InboundLine;
+  id: "line-1",
+  name: LONG,
+  call_languages: ["te-IN"],
+  example_limits: { turns_min: 3, turns_max: 5, line_max: 200 },
+  agent_id: "agent-1",
+  agent_name: LONG,
+  main_task: "",
+  script: null,
+  proposal: null,
+  version: 1,
+  published_at: "2026-11-20T04:00:00Z",
+  live: true,
+  awaits_put_live: false,
+  source_ids: [],
+  numbers: [],
+  created_at: "2026-11-16T04:00:00Z",
+  ...over,
+});
 
 describe("a name too long for a phone", () => {
   it("wraps inside its row of the Inbound list", async () => {

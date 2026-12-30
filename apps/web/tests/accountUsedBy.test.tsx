@@ -62,7 +62,7 @@ describe("the calendar bookings are kept in", () => {
     const { rerender } = await renderClientPage(<UsedBy usage={usage} ids={["g1"]} bookings="appointments" />, {});
     expect(screen.getByText("Used by your appointments")).toBeTruthy();
     rerender(<WhatStops usage={usage} id="g1" bookings="appointments" />);
-    expect(screen.getByText("Your appointments are no longer kept in this calendar. Reminder calls go on.")).toBeTruthy();
+    expect(screen.getByText("Your appointments leave this calendar. Reminder calls go on.")).toBeTruthy();
     expect(screen.queryByText("No agent uses it.")).toBeNull();
   });
 });
