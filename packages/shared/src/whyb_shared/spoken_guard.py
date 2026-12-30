@@ -318,7 +318,7 @@ def own_script_problem(
     install and start using the app."). Single English words stay: the reviewed spoken style
     keeps some in Telugu (D-861's 20 Nov reversal). `latin_word_problem` is the stricter Hindi
     rule beside it. Here rather than beside the opening writer because the script checks
-    (`apps/api/agents/ script_checks`) read it too, and the writer imports those checks."""
+    (`agents/script_checks`) read it too, and the writer imports those checks."""
     if not language or language.split("-")[0].lower() == "en":
         return None
     plain = re.sub(r"\{\{[^}]*\}\}", " ", text)

@@ -23,6 +23,7 @@ from apps.api.agents.business_fit_rails import (
 from apps.api.agents.call_rules import URGENT_STEP_NAME
 from apps.api.agents.owner_plan_shapes import ADOPTION_KEYS, adoption_call
 from apps.api.agents.owner_words import named_items
+from apps.api.agents.script_lint import same_ending_problems
 from apps.api.agents.script_plan import plan_from_playbook, skeleton
 from apps.api.agents.starters import build_starter
 from apps.api.campaigns import workspace
@@ -69,7 +70,7 @@ from tests.company_training_background_test import (
 )
 from tests.first_run_reading_test import BRIEF, READ, _client, _described, _part
 from tests.script_writer_rebuild_2026_11_26_test import FakeModel, _context, _good, fake
-from whyb_shared.call_script import CallScript
+from whyb_shared.call_script import CallScript, ConversationStage, StepExamples
 from whyb_shared.spoken_guard import in_own_letters
 
 __all__ = ["alerts", "fake"]
@@ -630,3 +631,26 @@ async def test_a_step_is_told_each_language_it_is_written_in_and_how_it_is_spoke
 
 def test_an_unwritten_opening_is_not_said_to_open_with_nothing() -> None:
     assert "nothing" not in OPENING_UNWRITTEN_RULE and "standard line" in OPENING_UNWRITTEN_RULE
+
+
+def test_a_hindi_sentence_ending_in_the_present_is_no_copied_tag() -> None:
+    """FAILS IF: two steps whose lines both end in the plain present are sent back, which no writing
+    in Hindi clears."""
+
+    def ending(*said: str) -> list[str]:
+        stages = [
+            ConversationStage(
+                id=f"s{n}",
+                name=f"S{n}",
+                instruction="Ask.",
+                step=n,
+                examples={"hi-IN": StepExamples(turns=[line])},
+            )
+            for n, line in enumerate(said, 1)
+        ]
+        return same_ending_problems(CallScript(schema_version=2, stages=stages))
+
+    assert not ending("सारी बुकिंग फ़ोन पर दिख जाती है।", "हर बिल की कॉपी आपको मिल जाती है।")
+    assert not ending("मैं यह इसलिए पूछ रही हूँ।", "मैं डेमो के बारे में बता रही हूँ।")
+    tag = ending("यह ऐप फ़ोन पर चलता है, समझ गए?", "बिल यहीं बनता है, समझ गए?")
+    assert len(tag) == 1 and "“समझ गए”" in tag[0], "and the writer is told which words"
