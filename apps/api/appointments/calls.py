@@ -109,7 +109,8 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         kind = row.call_kind
         assert kind is not None and row.phone_e164 is not None
         if kind == "late" and not (marks_arrivals or row.call_by_person):
-            await _no_call(session, appointment_id, "off")
+            # Not "off": the business has its late calls on, and the page would say otherwise.
+            await _no_call(session, appointment_id, "answered")
             continue
         assert row.next_call_at is not None
         if kind == "late" and now - row.next_call_at > LATE_CALL_LASTS:
