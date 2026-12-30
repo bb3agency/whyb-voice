@@ -74,7 +74,7 @@ RETRY_BACKOFF_S: Final[tuple[float, ...]] = (20.0, 60.0)
 _TENANTS = text("SELECT scanned_tenant_id, first_subscribed_at FROM push_subscription_scan()")
 _SLUG = text("SELECT slug FROM organizations WHERE deleted_at IS NULL")
 _SEEN = text(
-    "SELECT dedupe_key FROM notification_deliveries "
+    "SELECT dedupe_key, created_at FROM notification_deliveries "
     "WHERE channel = 'phone' AND dedupe_key = ANY(:keys)"
 )
 _SENT_IDS = text(
@@ -118,7 +118,8 @@ def _due_at(item: AttentionItem, *, now: datetime) -> datetime:
 def dedupe_key(item: AttentionItem, *, now: datetime) -> str:
     """One key per thing worth hearing about once. Low credit is a live state with no id of
     its own, so it is heard about once a day while it lasts, each day from
-    `CREDIT_LOW_AGAIN_AT`; a line that stopped answering is one episode per silence."""
+    `CREDIT_LOW_AGAIN_AT`; a line that stopped answering is one episode per silence. A person who
+    reaches the goal another time gets a key of its own beside this one (`sweep_one`)."""
     if item.kind == "credit_low":
         return f"phone:credit_low:{_credit_day(now).isoformat()}"
     if item.kind == "inbound_stopped":
@@ -139,6 +140,13 @@ async def candidates(
     return sorted((i for i in due if i.occurred_at >= since), key=lambda i: i.occurred_at)
 
 
+async def _seen(session: AsyncSession, keys: list[str]) -> dict[str, datetime]:
+    """Which of these the phone was told of or is waiting to be, and when."""
+    if not keys:
+        return {}
+    return {row[0]: row[1] for row in await session.execute(_SEEN, {"keys": keys})}
+
+
 async def sweep_one(tenant_id: UUID, *, first_subscribed_at: datetime, now: datetime) -> int:
     """Gate and queue one account's new phone alerts. Returns how many were queued."""
     since = max(first_subscribed_at, now - LOOKBACK)
@@ -149,7 +157,12 @@ async def sweep_one(tenant_id: UUID, *, first_subscribed_at: datetime, now: date
         if not items:
             return 0
         keyed = {dedupe_key(i, now=now): i for i in items}
-        seen = set((await session.execute(_SEEN, {"keys": list(keyed)})).scalars())
+        seen = await _seen(session, list(keyed))
+        for key, item in list(keyed.items()):
+            # Told of this person before they reached the goal this time.
+            if item.kind == "lead_hot" and key in seen and seen[key] < item.occurred_at:
+                keyed[f"{key}:{int(item.occurred_at.timestamp())}"] = item
+        seen |= await _seen(session, [k for k in keyed if k not in seen])
         fresh = [k for k in keyed if k not in seen]
         for key in fresh:
             item = keyed[key]
