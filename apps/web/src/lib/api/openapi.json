@@ -81031,6 +81031,17 @@
             ],
             "title": "Last Attempt At"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -81038,6 +81049,7 @@
         },
         "required": [
           "campaign_name",
+          "name",
           "status",
           "attempts",
           "last_attempt_at",

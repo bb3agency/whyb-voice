@@ -590,6 +590,7 @@ async def test_a_person_on_an_uploaded_list_who_never_called_is_not_told_we_hold
     assert len(listed) == 1, "a number on an uploaded list was reported as nothing held"
     entry = listed[0]
     assert entry["campaign_name"] == "Diwali offers"
+    assert entry["name"] == "Anitha", "the name the list holds is about them too"
     assert entry["status"] == "pending"
     assert entry["has_custom_fields"] is True
     assert document["counts"]["campaign_contacts"] == 1

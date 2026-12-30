@@ -48340,6 +48340,8 @@ export interface components {
             has_custom_fields: boolean;
             /** Last Attempt At */
             last_attempt_at: string | null;
+            /** Name */
+            name: string | null;
             /** Status */
             status: string;
         };

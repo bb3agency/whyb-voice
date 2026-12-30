@@ -490,12 +490,14 @@ async def build_subject_export(
         await session.execute(
             text(
                 "SELECT c.id, ca.name, c.status, c.attempts, c.last_attempt_at, "
-                "(c.custom IS NOT NULL AND c.custom <> '{}'::jsonb), c.created_at "
+                "(c.custom IS NOT NULL AND c.custom <> '{}'::jsonb), c.created_at, c.name "
                 "FROM campaign_contacts c JOIN campaigns ca ON ca.id = c.campaign_id "
                 "WHERE c.phone_e164 = :phone UNION ALL "
                 # On a list its owner has not added yet (D-1313): held about them all the same.
                 "SELECT r.id, ca.name, 'not_added_yet', 0, NULL, "
-                "(r.details IS NOT NULL AND r.details <> '{}'::jsonb), r.created_at "
+                "(r.details IS NOT NULL AND r.details <> '{}'::jsonb), r.created_at, "
+                # A row found by a number in another of its cells is named after somebody else.
+                "CASE WHEN r.phone_e164 = :phone THEN r.name END "
                 "FROM contact_list_rows r JOIN contact_lists l ON l.id = r.list_id "
                 "JOIN campaigns ca ON ca.id = l.campaign_id "
                 f"WHERE r.id IN (SELECT id FROM contact_list_rows WHERE {LIST_ROW_OF_PERSON_SQL}) "
@@ -507,6 +509,7 @@ async def build_subject_export(
     campaign_contacts: list[dict[str, Any]] = [
         {
             "campaign_name": str(row[1]),
+            "name": row[7],
             "status": str(row[2]),
             "attempts": int(row[3]),
             "last_attempt_at": _iso(row[4]),

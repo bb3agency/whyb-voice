@@ -282,6 +282,8 @@ class SubjectExportCampaignContactOut(Strict):
     """
 
     campaign_name: str
+    #: What the list calls this person, or null where it gives no name.
+    name: str | None
     status: str
     attempts: int
     last_attempt_at: str | None

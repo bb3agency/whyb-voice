@@ -747,12 +747,17 @@ async def test_a_persons_copy_of_their_data_names_the_row_an_erasure_would_take(
         headers=account.headers,
         json={"text": "Name\tPhone\tWho sent them\nPadma\t9900000003\tSuresh 99000 00001"},
     )
-    for phone, rows in (("+919900000001", 1), ("+919900000003", 1), ("+919900000009", 0)):
+    # The row is Padma's: whoever is only mentioned in it is not told her name.
+    for phone, names in (
+        ("+919900000001", [None]),
+        ("+919900000003", ["Padma"]),
+        ("+919900000009", []),
+    ):
         async with tenant_session(account.tenant_id) as session:
             document = await build_subject_export(
                 session, tenant_id=account.tenant_id, phone_e164=phone
             )
-        assert len(document["campaign_contacts"]) == rows, phone
+        assert [row["name"] for row in document["campaign_contacts"]] == names, phone
 
 
 async def test_a_promotional_campaign_that_has_started_takes_no_list(api: AsyncClient) -> None:
