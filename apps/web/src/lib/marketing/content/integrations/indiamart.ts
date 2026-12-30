@@ -21,7 +21,7 @@ export const page: IntegrationPageCopy = {
           kind: "script",
           caption: "An example of how such a call can go (in Telugu, shown here in English)",
           lines: [
-            { who: "Agent", says: "Hello, am I speaking with Suresh? I am the AI assistant for Sri Lakshmi Packaging. You asked on IndiaMART about brown packing tape." },
+            { who: "Agent", says: "Hello, am I speaking with Suresh? I am calling from Sri Lakshmi Packaging. You asked on IndiaMART about brown packing tape." },
             { who: "Buyer", says: "Yes. What is the rate?" },
             { who: "Agent", says: "It depends on the quantity. How many rolls do you need, and is it a one time order?" },
             { who: "Buyer", says: "Around five hundred rolls, every month." },
@@ -133,7 +133,7 @@ export const page: IntegrationPageCopy = {
     },
   ],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-30",
   related: ["/jobs/lead-call", "/integrations/website-forms", "/integrations/google-sheets"],
   closing: "Connect IndiaMART",
 };
