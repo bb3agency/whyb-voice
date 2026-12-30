@@ -363,7 +363,7 @@ function VoiceSection({ line, canWrite, refusal }: Props) {
   const { session } = useClientRealm();
   const agents = useAgents(session);
   const update = useUpdateInboundLine(session, line.id);
-  const feedback = useActionFeedback(update, { errorDisplay: "inline", successToast: "Voice changed" });
+  const feedback = useActionFeedback(update, { errorDisplay: "inline", successToast: "Agent changed" });
   const awaitsPutLive = useLineAwaitsPutLive(session, line.id);
   const offered = (agents.data ?? []).filter((agent) => agent.status !== "archived" || agent.id === line.agent_id);
   return (
