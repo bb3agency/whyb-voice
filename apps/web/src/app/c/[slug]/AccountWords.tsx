@@ -11,7 +11,7 @@ import { putWords, say, tellWordsChanged, watchWords, wordsInForce, wordsMark, t
 import { loadTelugu, teluguHeld } from "@/lib/words/telugu";
 
 /** The screens whose own words are in Telugu. On any other the frame is Telugu and the page English. */
-const IN_TELUGU = /^\/c\/[^/]+(?:|\/calls(?:\/[^/]+)?|\/leads|\/attention|\/billing)\/?$/;
+const IN_TELUGU = /^\/c\/[^/]+(?:|\/calls(?:\/[^/]+)?|\/leads|\/attention|\/billing|\/appointments)\/?$/;
 
 /**
  * Puts the console in the language this account chose (`lib/words/say`).
