@@ -2588,6 +2588,13 @@ async def _extract_stage(
                 extraction = extraction.model_copy(
                     update={"data": {k: v for k, v in extraction.data.items() if k not in untrue}}
                 )
+        await _know_a_withheld_caller(
+            tenant_id,
+            call_id,
+            snapshot,
+            extraction.data,
+            direction=direction or snapshot.direction,
+        )
         # STEP 3d' — the call back the caller asked for and the call did not book. Before the
         # moments, whose "claimed but not done" check counts a call back booked on this call:
         # booked after them, the first run marked a claim the same run made good, and only a
@@ -2714,6 +2721,35 @@ def _held_in(
         call_tag=call_language.call_language(texts, agent_language=agent),
         notes_tag=notes_tag,
     )
+
+
+async def _know_a_withheld_caller(
+    tenant_id: UUID,
+    call_id: UUID,
+    snapshot: ExecutionSnapshot,
+    data: dict[str, Any],
+    *,
+    direction: str,
+) -> None:
+    """A caller who withheld their number and gave one on the call is known by it, as on a
+    forwarded call that showed the business's own (D-746): the lead, the call back, the call's
+    page and an erasure all go by `caller_id_hidden`. One who gave none stays nobody's number."""
+    shown = snapshot.from_e164
+    if (
+        direction != "inbound"
+        or (shown and normalize_phone(shown) is not None)
+        or callback_number(data) is None
+    ):
+        return
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET caller_id_hidden = true, updated_at = now() WHERE id = :cid "
+                "AND NOT caller_id_hidden AND forwarding_test_id IS NULL "
+                "AND erased_subject_ref IS NULL"
+            ),
+            {"cid": call_id},
+        )
 
 
 async def book_asked_callback(
@@ -4845,8 +4881,6 @@ async def _upsert_lead(
     `last_call_id`; an older call only fills the fields the newer ones left unanswered.
     """
     caller = _party_e164(snapshot.from_e164 if direction == "inbound" else snapshot.to_e164)
-    if not caller:
-        return None
     lead_id = uuid7()
     async with tenant_session(tenant_id) as session:
         call_row = (
@@ -4865,12 +4899,12 @@ async def _upsert_lead(
             # Our own forwarding test arriving is no caller (D-746).
             return None
         if call_row is not None and call_row[3]:
-            # The network showed the client's own number: the lead is the call-back number
-            # the caller gave, or nobody (D-746). Filing it under the business's own number
+            # The network showed the client's own number, or none: the lead is the call-back
+            # number the caller gave, or nobody (D-746). Filing it under the business's own number
             # would make every such caller one lead and ring the business on a call back.
             caller = _party_e164(callback_number(data))
-            if not caller:
-                return None
+        if not caller:
+            return None
         trial = bool(call_row[0]) if call_row else False
         # A campaign call's person was named on the client's list, and the dial greeted
         # them by it; the lead takes that name before any name the call heard, as a name
