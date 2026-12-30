@@ -351,7 +351,7 @@ function MessageRow({
         )}
         <button
           type="button"
-          className={LINE_WORD}
+          className={`${LINE_WORD} mr-2`}
           aria-expanded={reading}
           aria-label={`${reading ? "Hide" : "Read"} the message ${title}`}
           onClick={() => setReading((was) => !was)}
@@ -361,7 +361,7 @@ function MessageRow({
         {provider && (
           <>
             {" "}
-            <button type="button" className={`${LINE_WORD} ml-2`} disabled={!write.allowed} onClick={() => setSettingUp(true)}>
+            <button type="button" className={LINE_WORD} disabled={!write.allowed} onClick={() => setSettingUp(true)}>
               Change where it goes from
             </button>
           </>
