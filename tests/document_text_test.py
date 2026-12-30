@@ -376,7 +376,7 @@ def test_a_doctype_is_refused_however_the_prolog_is_spelled(part: bytes) -> None
 
 def test_the_doctype_scan_stops_at_the_root_and_reads_an_ordinary_part() -> None:
     """A `<!DOCTYPE` written as body TEXT is escaped, so it is not a declaration."""
-    assert not document_text._declares_doctype(
+    assert not document_text.declares_doctype(
         b'<?xml version="1.0"?><w:document>&lt;!DOCTYPE x&gt;</w:document>'
     )
 
