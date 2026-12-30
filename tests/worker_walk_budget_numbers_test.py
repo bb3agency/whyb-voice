@@ -288,6 +288,12 @@ async def test_one_unreadable_account_does_not_stop_the_other_renewals(
 
     monkeypatch.setattr(number_rental, "_ALL_TENANTS", _TWO_TENANTS)
     monkeypatch.setattr(number_rental, "_tenant_renewing", _renewing)
+    # The second look at the number under its lock finds it still renewing.
+    monkeypatch.setattr(
+        number_rental,
+        "_STILL_RENEWING",
+        "SELECT CAST(:id AS uuid), now() - interval '40 days', 999, NULL, NULL",
+    )
     monkeypatch.setattr(number_rental, "collect_number_rental", _collect)
 
     with pytest.raises(Retry):

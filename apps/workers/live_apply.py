@@ -135,12 +135,14 @@ _FINISH: Final = text(
 # Which agents' retries were lost is not on the run, only how many, so the whole run is walked
 # again and counted afresh. Converging an agent that already holds the settings changes nothing.
 _WALK_AGAIN: Final = text(
-    "UPDATE live_apply_runs SET walked_at = NULL, cursor_tenant_id = NULL, "
-    "cursor_agent_id = NULL, total = NULL, applied = 0, failed = 0, retrying = 0, "
-    "failures = CAST('[]' AS jsonb), lease_until = NULL, updated_at = now() WHERE id IN ("
+    "WITH picked AS MATERIALIZED ("
     "SELECT id FROM live_apply_runs WHERE status = 'running' AND walked_at IS NOT NULL "
     "AND retrying > 0 AND updated_at < now() - make_interval(secs => :lost) "
-    "ORDER BY updated_at LIMIT :limit FOR UPDATE SKIP LOCKED) RETURNING id"
+    "ORDER BY updated_at LIMIT :limit FOR UPDATE SKIP LOCKED) "
+    "UPDATE live_apply_runs SET walked_at = NULL, cursor_tenant_id = NULL, "
+    "cursor_agent_id = NULL, total = NULL, applied = 0, failed = 0, retrying = 0, "
+    "failures = CAST('[]' AS jsonb), lease_until = NULL, updated_at = now() "
+    "WHERE id IN (SELECT id FROM picked) RETURNING id"
 )
 
 

@@ -16,6 +16,7 @@ import pytest
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.workers import campaign_dispatch, extraction_reread, pipeline
+from apps.workers.retention import REDACTED_MARK
 from arq import Retry
 from sqlalchemy import text
 from tests.extraction_reread_test import _provider_fails
@@ -165,8 +166,17 @@ async def test_an_erased_call_is_never_run_again_for_its_last_step() -> None:
     assert await pipeline._pipeline_settled("fake", snapshot) == "unfinished_pipeline"
     async with tenant_session(tenant_id) as session:
         await session.execute(
-            text("UPDATE calls SET erased_subject_ref = :ref WHERE id = :c"),
+            text(
+                "UPDATE calls SET erased_subject_ref = :ref, summary = NULL, recording_url = NULL "
+                "WHERE id = :c"
+            ),
             {"ref": uuid.uuid4().hex, "c": call_id},
+        )
+        await session.execute(
+            text(
+                "UPDATE transcript_turns SET text = :mark, text_redacted = :mark WHERE call_id = :c"
+            ),
+            {"mark": REDACTED_MARK, "c": call_id},
         )
     assert await pipeline._pipeline_settled("fake", snapshot) == "settled"
 

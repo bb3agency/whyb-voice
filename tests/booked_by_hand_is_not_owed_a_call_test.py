@@ -40,7 +40,11 @@ async def _asked_of_the_owner(tenant_id: UUID) -> list[str]:
         return [
             *(item.title for item in queue.items),
             *(item.title for item in await sources.reminders(session, words=CallerWords())),
-            *(i.title for i in await candidates(session, since=since) if i.kind == "lead_hot"),
+            *(
+                i.title
+                for i in await candidates(session, since=since, now=later)
+                if i.kind == "lead_hot"
+            ),
             *(d.kind for d in await detect_hot_leads(session, now=later, thresholds=limits)),
         ]
 
