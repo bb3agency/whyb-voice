@@ -335,6 +335,8 @@ from apps.workers.extraction_reread import (
 from apps.workers.field_reason_refresh import refresh_field_reason
 from apps.workers.field_suggestions import rebuild_collect, suggest_lead_details
 from apps.workers.first_run import hear_first_run_recording, write_first_run_questions
+from apps.workers.first_run_left import SWEEP_MINUTE as FIRST_RUN_LEFT_MINUTE
+from apps.workers.first_run_left import read_first_run_left, sweep_first_runs_unread
 from apps.workers.fleet_walk import WalkShape, bounded, every_tick, fleet_wide
 from apps.workers.follow_ups import (
     TICK_SECOND as FOLLOW_UP_TICK_SECOND,
@@ -736,6 +738,7 @@ FUNCTIONS: list[Any] = [
         # of the brief heard, its follow-up questions chosen, and the first agent's AI notice.
         hear_first_run_recording,
         write_first_run_questions,
+        read_first_run_left,
         # An account's AI-written examples and suggestions (D-827), from the outbox
         # (`tenancy/business_copy.queue_generation` and `sweep_business_copies`).
         generate_business_copy,
@@ -2530,6 +2533,13 @@ CRON_JOBS = [
     # sweep so a chunk glossed on this hour's tick is re-sent once with its English rather
     # than once without and once with. `max_tries` EXPLICIT: `cron()` defaults it to 1 and
     # `WorkerSettings.max_tries` does not reach a function registered here.
+    # Descriptions nobody has read, behind a draft written from one (D-1357).
+    _cron(
+        traced_job(sweep_first_runs_unread),
+        walk=bounded("50 open accounts in turn, one statement each"),
+        minute={FIRST_RUN_LEFT_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
     # What sources say in short, where no change of knowledge asks for it (D-1349).
     _cron(
         traced_job(sweep_kb_digests),

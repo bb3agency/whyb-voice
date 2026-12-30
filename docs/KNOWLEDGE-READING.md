@@ -95,6 +95,9 @@ trade (a clinic's symptoms, an emergency step) reaches calls to other businesses
 
 `FirstRunOut` gains `understood: {people: str, task: str} | null`.
 
+A description saved before this, or while no model answered, is read later by itself where a draft
+was written from it (`workers/first_run_left`, D-1357).
+
 ## 4. Knowledge while signing up (D-1351)
 
 The first step has one optional part, "Tell it more about your business": files, a website, a typed note.
