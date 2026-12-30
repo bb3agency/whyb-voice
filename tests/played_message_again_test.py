@@ -329,6 +329,21 @@ async def test_a_booked_call_with_no_message_left_is_ended_and_no_agent_rings(
     assert (engine.talked, engine.played) == (0, [])
 
 
+async def test_a_booked_call_waits_for_a_message_still_being_made(
+    engine: _Remembers, http: httpx.AsyncClient, heard: Heard
+) -> None:
+    assert (await _later(http, heard)).json()["status"] == "scheduled"
+    await heard.run("UPDATE campaigns SET message_id = NULL")
+    await heard.run(
+        "INSERT INTO campaign_messages (id, tenant_id, campaign_id, source) "
+        "SELECT gen_random_uuid(), tenant_id, id, 'typed' FROM campaigns"
+    )
+    await _due(heard)
+    [row] = await _all(heard.tenant, "SELECT status, last_refusal_rule FROM scheduled_callbacks")
+    assert (row.status, row.last_refusal_rule) == ("scheduled", played_message.MESSAGE_MAKING)
+    assert (engine.talked, engine.played) == (0, [])
+
+
 async def test_a_booked_call_has_the_agent_talk_once_the_campaign_lets_it(
     engine: _Remembers, http: httpx.AsyncClient, heard: Heard
 ) -> None:
