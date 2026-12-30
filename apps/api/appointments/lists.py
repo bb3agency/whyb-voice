@@ -55,6 +55,20 @@ _MONTH_FIRST: Final = re.compile(
     r"(?<![a-z])([a-z]{3,9})\.?[\s\-]+(\d{1,2})(?:st|nd|rd|th)?(?![\d:])(?:[\s,\-]+(\d{4})(?!\d))?",
     re.I,
 )
+#: A moment as another program writes one, with its own distance from UTC.
+_INSTANT: Final = re.compile(
+    r"(?<!\d)\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s?(?:Z\b|[+-]\d{2}:?\d{2}(?!\d))"
+)
+#: A short one only beside the figures of a time or a day: "Sat Pal" is somebody's name.
+_WEEKDAY: Final = re.compile(
+    r"\b(?:(mon|tues|wednes|thurs|fri|satur|sun)day"
+    r"|(mon|tue|wed|thu|fri|sat|sun)(?=[.,]?\s*\d)|(?<=\dam |\dpm | am | pm )"
+    r"(mon|tue|wed|thu|fri|sat|sun))\b",
+    re.I,
+)
+_NEAR_DAY: Final = re.compile(r"\b(?:day after tomorrow|tomorrow|today)\b", re.I)
+#: As much of a name as a booking keeps (`schemas.Name`).
+_NAME_MAX: Final = 120
 _MONTHS: Final = (
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 )  # fmt: skip
@@ -110,6 +124,42 @@ def _names_another(cell: str, day: date) -> bool:
     left = _CLOCK_IN.sub(" ", cell).lower()
     words = re.findall(r"[^\W_]+", left)
     return bool(words) and not all(f"{day:%A}".lower().startswith(word) for word in words)
+
+
+def _another_weekday(text: str, day: date) -> bool:
+    """Whether `text` names a weekday, and not the one `day` is."""
+    named = {found[0][:3].lower() for found in _WEEKDAY.finditer(text)}
+    return bool(named) and f"{day:%a}".lower() not in named
+
+
+def _in_india(cell: str) -> str:
+    """A cell with every moment in it written as India's own day and time."""
+
+    def local(found: re.Match[str]) -> str:
+        try:
+            at = datetime.fromisoformat(found[0].replace(" ", "T", 1).replace(" ", ""))
+        except ValueError:
+            return found[0]
+        return f"{ist_wall_clock(at):%Y-%m-%d %H:%M}"
+
+    return _INSTANT.sub(local, cell)
+
+
+def _name_alone(said: str) -> str:
+    """A name without the time and the day written beside it, which a call would read out as part
+    of who it asks for."""
+    left = said
+    for clock in reversed(_clocks_in(left)):
+        left = _blank(left, *clock[1])
+    for pattern in (_WHOLE_DAY, _ISO_DAY, _NEAR_DAY, _WEEKDAY):
+        left = pattern.sub(" ", left)
+    for pattern, month in ((_NAMED_DAY, 2), (_MONTH_FIRST, 1)):
+        for found in reversed(list(pattern.finditer(left))):
+            if found[month][:3].lower() in _MONTHS:
+                left = _blank(left, *found.span())
+    if left != said:
+        left = _NUMERIC_DAY.sub(" ", left)
+    return " ".join(left.split()).strip(" ,;:|-/.") if left != said else said
 
 
 def _day(year: int, month: int, day: int) -> date | None:
@@ -214,7 +264,8 @@ def read(
         index = where.get(part)
         return row[index].strip() if index is not None and index < len(row) else ""
 
-    for number, row in enumerate(table.rows, start=1):
+    for number, given in enumerate(table.rows, start=1):
+        row = [_in_india(value) for value in given]
         if not any(value.strip() for value in row):
             continue
         said = " ".join(value for value in row if value.strip())[:80]
@@ -231,7 +282,12 @@ def read(
         others = " ".join(value for i, value in enumerate(row) if i not in apart)
         clock, rest = _time_and_rest(f"{dated} {others}", known=clock)
         on = day_in(own_day.strip() or _SMALL_FIGURE.sub(" ", rest), today=today)
-        if on is None and day is not None and not _names_another(cell(row, "day"), day):
+        if (
+            on is None
+            and day is not None
+            and not _names_another(cell(row, "day"), day)
+            and not _another_weekday(" ".join(row), day)
+        ):
             on = day
         why: LeftOut | None = (
             "no_phone"
@@ -256,7 +312,11 @@ def read(
         seen.add((phone, starts_at))
         bookings.append(
             Booking(
-                number, cell(row, "name") or None, phone, starts_at, cell(row, "with_whom") or None
+                number,
+                _name_alone(cell(row, "name"))[:_NAME_MAX].strip() or None,
+                phone,
+                starts_at,
+                cell(row, "with_whom")[:_NAME_MAX].strip() or None,
             )
         )
     return Read(tuple(table.columns), where, tuple(bookings), tuple(left))
