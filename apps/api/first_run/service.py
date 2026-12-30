@@ -366,7 +366,7 @@ async def save_brief(
         ),
         {"id": row.id, "brief": cleaned or None, "job": job},
     )
-    await _brief_as_overview(session, tenant_id=tenant_id, brief=cleaned)
+    await _brief_as_overview(session, tenant_id=tenant_id, brief=cleaned, before=row.brief or "")
     # The owner's own words describe the business as well as a list of what it sells does:
     # each is enough to name its details, write its job steps (`starter_plans`) and word its
     # business profile (`profile_wording`).
@@ -424,19 +424,23 @@ async def save_brief(
     return await read_state(session, tenant_id=tenant_id)
 
 
-async def _brief_as_overview(session: AsyncSession, *, tenant_id: UUID, brief: str) -> None:
+async def _brief_as_overview(
+    session: AsyncSession, *, tenant_id: UUID, brief: str, before: str
+) -> None:
     """The owner's words about the business are the company training's overview (founder,
-    16 Nov 2026), the words Pip writes the training from. Only while no training is saved:
-    after that the overview is edited under How they speak, never from here."""
+    16 Nov 2026), the words Pip writes the training from. Once a training is saved, only while it
+    is still Pip's and the overview still the description as it stood `before`: a price put right
+    here would otherwise stay wrong in what every agent is taught. What the owner changed under
+    How they speak is never changed from here."""
     from apps.api.agents import company_training
 
     if not brief:
         return
     training = await company_training.read_training(session, tenant_id)
-    if training.version == 0:
-        await company_training.save_overview(
-            session, tenant_id, brief[: company_training.OVERVIEW_MAX]
-        )
+    longest = company_training.OVERVIEW_MAX
+    ours = not training.owner_edited and training.overview == before[:longest].strip()
+    if training.version == 0 or ours:
+        await company_training.save_overview(session, tenant_id, brief[:longest])
 
 
 def _answers_beside(stored: Sequence[object], asked: Sequence[Question]) -> list[dict[str, Any]]:

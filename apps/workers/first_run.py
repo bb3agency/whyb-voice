@@ -630,7 +630,12 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
             await maybe_write_starter_steps(session, tenant_id=tenant_id)
             await maybe_write_profile_wording(session, tenant_id=tenant_id)
             # Work an owner in a hurry drafted before their words had been read.
-            await carry(session, tenant_id=tenant_id, before=before, user_id=None)
+            try:
+                async with session.begin_nested():
+                    await carry(session, tenant_id=tenant_id, before=before, user_id=None)
+            except ProblemError as refused:
+                # The work keeps the description itself; the questions are not lost for it.
+                log.info("first_run_reading_not_carried", extra={"reason": refused.code})
         await _meter(session, tenant_id, spent)
     return "ready" if stored else "not_pending"
 

@@ -159,6 +159,35 @@ async def test_a_description_changed_twice_reaches_the_work_both_times(
         assert (await _campaign(tenant_id)).task.startswith(said)
 
 
+async def test_a_price_put_right_reaches_the_training_pip_wrote() -> None:
+    from apps.api.agents import company_training
+
+    tenant_id = await _tenant()
+    headers = await _owner(tenant_id)
+    await _brief(headers, "We run a hotel. AC room is 1800 a night.")
+    await _agent(headers)
+
+    async def training() -> company_training.Training:
+        async with tenant_session(tenant_id) as session:
+            return await company_training.read_training(session, tenant_id)
+
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE company_trainings SET training = 'AC room: 1800.', proposal = NULL, "
+                "pip_training = 'AC room: 1800.', version = 1"
+            )
+        )
+    await _brief(headers, "We run a hotel. AC room is 2000 a night.")
+    now = await training()
+    assert "2000" in now.overview and now.proposal is not None, "written again from the new words"
+
+    async with tenant_session(tenant_id) as session:
+        await company_training.save_overview(session, tenant_id, "The owner's own overview.")
+    await _brief(headers, "We run a hotel. AC room is 2200 a night.")
+    assert (await training()).overview == "The owner's own overview."
+
+
 # ------------------------------------------------------------------ asked again
 
 
@@ -200,6 +229,15 @@ async def test_answers_are_kept_and_never_shown_under_a_new_question(
     writing = await _brief(headers, words, "answer_calls")
     assert writing["questions"]["status"] == "writing"
     assert writing["questions"]["answers"] == [], "the old answers have no question yet"
+    async with _client() as http:
+        polled = (await http.get("/v1/first-run", headers=headers)).json()["questions"]
+        late = await http.post(
+            "/v1/first-run/answers",
+            headers=headers,
+            json={"answers": [{"id": "q1", "text": "Never promise a discount."}]},
+        )
+    assert (polled["status"], polled["items"], polled["answers"]) == ("writing", [], [])
+    assert late.status_code == 422, "an old id names no question while the new are written"
     writer.questions = [_question("What does a clinic pay each month?")]
     await writer.runs(tenant_id)
     async with _client() as http:
