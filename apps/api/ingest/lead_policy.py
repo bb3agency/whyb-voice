@@ -505,6 +505,14 @@ class HeldLead:
     held_at: datetime
 
 
+#: Whom the client still has to decide about: not somebody erased, nor one who has since asked never
+#: to be called.
+_WAITING_FOR_A_WORD: Final = (
+    "FROM lead_call_holds h JOIN leads l ON l.id = h.lead_id "
+    "LEFT JOIN agents a ON a.id = h.agent_id "
+    "WHERE h.status = 'held' AND l.deleted_at IS NULL "
+    "AND NOT EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = l.phone_e164)"
+)
 #: Held leads accumulate until the client acts on them, so the queue is read a page at a time.
 MAX_HELD_PAGE: Final = 200
 
@@ -514,10 +522,7 @@ async def list_held(session: AsyncSession, *, limit: int = MAX_HELD_PAGE) -> lis
         await session.execute(
             text(
                 "SELECT h.id, h.lead_id, l.name, h.agent_id, a.name, h.source, h.held_at "
-                "FROM lead_call_holds h JOIN leads l ON l.id = h.lead_id "
-                "LEFT JOIN agents a ON a.id = h.agent_id "
-                "WHERE h.status = 'held' AND l.deleted_at IS NULL "
-                "ORDER BY h.held_at LIMIT :n"
+                f"{_WAITING_FOR_A_WORD} ORDER BY h.held_at LIMIT :n"
             ),
             {"n": min(limit, MAX_HELD_PAGE)},
         )
@@ -537,16 +542,8 @@ async def list_held(session: AsyncSession, *, limit: int = MAX_HELD_PAGE) -> lis
 
 
 async def count_held(session: AsyncSession) -> int:
-    value = (
-        await session.execute(
-            # The people `list_held` names: a hold of an erased person cannot be released.
-            text(
-                "SELECT count(*) FROM lead_call_holds h JOIN leads l ON l.id = h.lead_id "
-                "WHERE h.status = 'held' AND l.deleted_at IS NULL"
-            )
-        )
-    ).scalar()
-    return int(value or 0)
+    """The people `list_held` names, uncut."""
+    return int(await session.scalar(text(f"SELECT count(*) {_WAITING_FOR_A_WORD}")) or 0)
 
 
 _SETTLED_VERB = {"released": "released, and its call is booked", "dropped": "taken off the list"}
@@ -607,8 +604,15 @@ async def release_held(
     ).first()
     if row is None:
         raise await _hold_not_found(session, hold_id=hold_id, user_id=user_id)
+    from apps.api.compliance.service import person_level_refusal
     from apps.api.follow_ups import runner
 
+    # Said now: booked, it would read as a call that is coming, and be refused at the dial.
+    refused = await person_level_refusal(session, tenant_id=tenant_id, phone_e164=str(row[3]))
+    if refused is not None:
+        raise ProblemError.business_rule(
+            refused.rule or "person_refused", refused.reason or "They may not be called."
+        )
     agent_id = UUID(str(row[1]))
     if row[4]:
         # Retired while the lead waited: its call would be booked and then refused.

@@ -1,7 +1,8 @@
 """What the people a business deals with are rung for, and what is said of them.
 
 FAILS IF: somebody who has just hung up on the agent loses the calls that wait for them, because
-their call is not written up yet; or is rung in those minutes, before it is known that they talked.
+their call is not written up yet; or is rung in those minutes, before it is known that they talked;
+or the owner is told that somebody who asked never to be called will be.
 """
 
 from __future__ import annotations
@@ -9,9 +10,13 @@ from __future__ import annotations
 from uuid import UUID
 
 import pytest
+from apps.api.compliance import dnc
+from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
+from apps.api.ingest import lead_policy
 from sqlalchemy import text
-from tests.follow_ups_runs_test import _call, _daytime, _run, _tick
+from tests.callback_dispatch_test import _dialable_tenant
+from tests.follow_ups_runs_test import _call, _daytime, _lead, _run, _tick
 from tests.outbound_together_test import _new_person
 from tests.people_at_once_follow_ups_test import _tried_once
 
@@ -73,3 +78,32 @@ async def test_a_call_never_written_up_stands_as_a_talk() -> None:
         )
     assert (await _tick(tenant))["dialled"] == 0
     assert (await _run(tenant, follow_up))["status"] == "done"
+
+
+async def test_somebody_who_asked_never_to_be_called_is_not_waiting_for_the_owners_word() -> None:
+    """Held after hours, they rang in and asked never to be rung. The list still said an agent would
+    call them, and Call now answered "Booked" for a call the gate refused a minute later."""
+    tenant, agent = await _dialable_tenant()
+    lead, phone = await _lead(tenant, agent)
+    other, _ = await _lead(tenant, agent)
+    async with tenant_session(tenant) as session:
+        hold = await lead_policy.hold_lead(
+            session, tenant_id=tenant, lead_id=lead, agent_id=agent, source="website_form"
+        )
+        await lead_policy.hold_lead(
+            session, tenant_id=tenant, lead_id=other, agent_id=agent, source="website_form"
+        )
+        assert await lead_policy.count_held(session) == 2
+        await dnc.add_numbers(
+            session, tenant_id=tenant, raw_numbers=[phone], source="customer_request"
+        )
+        assert [held.lead_id for held in await lead_policy.list_held(session)] == [other]
+        assert await lead_policy.count_held(session) == 1
+    assert hold is not None
+    # Pressed on a page read before they asked.
+    async with tenant_session(tenant) as session:
+        with pytest.raises(ProblemError) as refused:
+            await lead_policy.release_held(session, tenant_id=tenant, hold_id=hold, user_id=None)
+    assert refused.value.code == "dnc"
+    async with tenant_session(tenant) as session:
+        assert await session.scalar(text("SELECT count(*) FROM scheduled_callbacks")) == 0
