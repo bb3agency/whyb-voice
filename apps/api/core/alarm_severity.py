@@ -165,6 +165,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A config problem (no Gemini leg) that silently stops every agent's judgement: someone
     # should look, but no call is affected.
     "caller_help_unavailable": "attention",
+    # The signs in use still work on calls; the owner sees no new ones until it answers.
+    "urgent_judgement_unavailable": "attention",
     # Expected while one request computes the board; the operator just retries.
     "client_health_computing": "record",
     # An operator archived or deleted a client's campaign and the client could not be told.

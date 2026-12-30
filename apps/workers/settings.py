@@ -571,6 +571,7 @@ from apps.workers.trial_notices import (
     send_trial_ending_notices,
 )
 from apps.workers.trials import sweep_trials
+from apps.workers.urgent_judgement import judge_urgent_calls
 from apps.workers.voice_calls import PRUNE_HOUR as VOICE_CALL_PRUNE_HOUR
 from apps.workers.voice_calls import PRUNE_MINUTE as VOICE_CALL_PRUNE_MINUTE
 from apps.workers.voice_calls import SWEEP_MINUTES as VOICE_CALL_SWEEP_MINUTES
@@ -757,6 +758,9 @@ FUNCTIONS: list[Any] = [
         # Whether one agent's callers follow along on their phone (founder, 5 Nov 2026),
         # from the outbox (`agents/caller_help`).
         judge_caller_help,
+        # What is urgent for one agent's callers (D-1380), from the outbox
+        # (`agents/urgent_calls`) and the daily check of the business's examples.
+        judge_urgent_calls,
         # Pinned facts re-spliced into every agent (founder decision 9).
         recompile_pinned_facts,
         # The facts each agent knows by heart (D-1142), from the outbox

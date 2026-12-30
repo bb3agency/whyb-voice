@@ -125,6 +125,7 @@ from whyb_shared.engine import (
     NumberSeries,
     ProvisionedNumber,
     TurnDetection,
+    UrgentCalls,
     VoiceEngine,
     calls_from_names,
     compose_engine_prompt,
@@ -155,6 +156,7 @@ from apps.api.agents import (
     field_suggestions,
     hot_facts,
     speech_heal,
+    urgent_calls,
     voice_notes,
 )
 from apps.api.agents import handoff as handoff_module
@@ -647,6 +649,8 @@ class AgentRow(TypedDict):
     speech_habits: NotRequired[str]
     #: The published knowledge the agent knows by heart (`agents/hot_facts`), in rank order.
     hot_facts: NotRequired[tuple[str, ...]]
+    #: What the agent is told about urgent callers (`agents/urgent_calls`); None while it is off.
+    urgent: NotRequired[UrgentCalls | None]
     #: Is there anything for the in-call search to find? Absent in a partial row: yes.
     has_knowledge: NotRequired[bool]
 
@@ -878,6 +882,7 @@ async def _load_agent(
         "said_names": company_training.names_of(said_names),
         "speech_habits": await speech_heal.live_block(session, agent_id=agent_id),
         "hot_facts": await hot_facts.carried_texts(session, tenant_id=tenant_id, agent_id=agent_id),
+        "urgent": await urgent_calls.urgent_config(session, agent_id, tenant_id),
         "has_knowledge": await has_searchable_knowledge(session),
     }
     # The agent's own defaults only. A campaign's settings are laid over them on the
@@ -1200,6 +1205,9 @@ def _to_config(
         # escalate, which is the safe direction to be wrong in; `_variant_config` and the
         # drift path both pass it deliberately rather than by default.
         handoff=handoff,
+        # Off the row, unlike `handoff`: what is urgent and the number told first do not change
+        # with the clock. Whether anybody can be rung for it now is each call's to ask.
+        urgent=agent.get("urgent"),
     )
     if holder_fields:
         config = config.model_copy(update=holder_fields)

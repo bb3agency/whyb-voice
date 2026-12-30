@@ -644,6 +644,31 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="When a caller is put through and nobody picks up by then, they come back to the "
         "agent.",
     ),
+    "urgent_hand_over_for": _m(
+        "voice-engine",
+        "hand-over",
+        "Accounts whose agents connect urgent callers",
+        "Their owners see urgent calls, and their agents ring the team for one.",
+        _OWN_LOOP,
+        details="Choose one account and prove it on real calls before choosing every client. An "
+        "owner still switches urgent calls on for each agent and picks who is rung. Nobody is "
+        "chosen to begin with.",
+    ),
+    "emergency_number": _m(
+        "voice-engine",
+        "hand-over",
+        "Number told to a caller in danger",
+        "Said first, before the caller is connected.",
+        details="Used where an owner has not set a number of their own on the agent.",
+    ),
+    "urgent_judgement_retry_minutes": _m(
+        "voice-engine",
+        "hand-over",
+        "Wait before asking again what is urgent for a business",
+        "After the AI could not suggest an agent's urgent signs.",
+        details="Opening urgent calls on an agent asks for the signs. When that fails it is not "
+        "asked again until this long after, however often the page is opened.",
+    ),
     "warm_hand_over_tenant_ids": _m(
         "voice-engine",
         "hand-over",
@@ -3676,6 +3701,16 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         kind="entity_picker", source="tenants", multiple=True
     ),
     "warm_hand_over_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
+    "urgent_hand_over_for": ControlHint(
+        kind="entity_picker",
+        source="tenants",
+        multiple=True,
+        options=(OptionLabel("all", "Every client", "New ones too."),),
+    ),
+    "emergency_number": ControlHint(help="Digits only, like 112."),
+    "urgent_judgement_retry_minutes": ControlHint(
+        kind="duration", unit="minutes", help="5 to 1,440."
+    ),
     "gnani_test_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
     "public_lookup_test_tenant_ids": ControlHint(
         kind="entity_picker", source="tenants", multiple=True

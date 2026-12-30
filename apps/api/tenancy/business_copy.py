@@ -1009,9 +1009,12 @@ async def queue_on_change(
     nobody asked for waits for that consent (`copilot/consent`); the daily check catches up.
     The run is the client's like a refresh (`apps/workers/business_copy._absorbed`), and it
     stops with `inputs_unchanged` when nothing it reads changed."""
+    from apps.api.agents import urgent_calls
     from apps.api.copilot.consent import account_content_may_reach_models
     from apps.api.reliability.service import enqueue_outbox_once
 
+    # What is urgent for this business's callers is judged from the same details (D-1380).
+    await urgent_calls.queue_on_change(session, tenant_id=tenant_id, now=now)
     exists = (
         await session.execute(
             text("SELECT 1 FROM business_copies WHERE tenant_id = :tid"), {"tid": tenant_id}

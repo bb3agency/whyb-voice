@@ -365,6 +365,36 @@ describe("the drawer checks what is typed", () => {
     expect(putBody(calls)).toEqual({ value: "203.0.113.1,203.0.113.3", reason: "Planned change" });
   });
 
+  it("offers every client as one choice that stands in place of the chosen ones", async () => {
+    const accounts = field({
+      key: "voice_test_accounts",
+      env_var: "VOICE_TEST_ACCOUNTS",
+      kind: "string",
+      value: "t3",
+      default: "",
+      options: [{ value: "all", label: "Every client", hint: null }],
+      control: control("entity_picker", { source: "tenants", multiple: true }),
+      ...placed("voice-engine", "engine", "Test accounts"),
+    });
+    renderForm(accounts, {
+      "/v1/admin/tenants?sort=name": {
+        rows: [{ id: "t3", name: "Sri Clinic", slug: "sri-clinic" }],
+        total: 1,
+        limit: 25,
+        offset: 0,
+      },
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("checkbox", { name: "Sri Clinic" })).toHaveProperty("checked", true),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Every client" }));
+    expect(screen.getByRole("checkbox", { name: "Every client" })).toHaveProperty("checked", true);
+    expect(screen.getByRole("checkbox", { name: "Sri Clinic" })).toHaveProperty("checked", false);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sri Clinic" }));
+    expect(screen.getByRole("checkbox", { name: "Every client" })).toHaveProperty("checked", false);
+    expect(screen.getByRole("checkbox", { name: "Sri Clinic" })).toHaveProperty("checked", true);
+  });
+
   it("picks clients with a tick box, and shows a web name only where two names match", () => {
     const accounts = field({
       key: "voice_test_accounts",

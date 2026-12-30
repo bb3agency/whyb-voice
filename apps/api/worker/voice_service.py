@@ -71,6 +71,7 @@ from apps.api.agents.service import (
     INBOUND_SILENCE_TRUTHFUL_ANSWER,
     credit_stop_prompt,
 )
+from apps.api.agents.urgent_calls import urgent_config
 from apps.api.agents.voice_pick import Gender, voice_gender
 from apps.api.campaigns.job_ref import Job
 from apps.api.compliance.service import credits_exhausted
@@ -664,6 +665,8 @@ async def _take(
         except ProblemError:
             raise _RefusedError("not_published", **ids) from None
         route = await records.read_route(row.engine_agent_ref, session)
+        if route is not None:
+            agent = await _urgent_as_it_stands(session, tenant_id, route.agent_id, agent)
         facts = row.facts()
         taker = (
             await _taker(session, route.agent_id, agent)
@@ -953,6 +956,20 @@ def _without_credit(agent: HeldAgent) -> HeldAgent:
     return replace(
         agent, override=(opening, credit_stop_prompt(call_is_recorded=cfg.call_is_recorded))
     )
+
+
+async def _urgent_as_it_stands(
+    session: AsyncSession, tenant_id: UUID, agent_id: UUID, agent: HeldAgent
+) -> HeldAgent:
+    """`agent` told about urgent callers as its owner has it this minute, like the tool the call is
+    offered for them (D-1380): instructions of the last publish beside a tool of now would name a
+    number since changed, or leave the tool with no word on when to use it."""
+    if agent.override is not None:
+        return agent
+    urgent = await urgent_config(session, agent_id, tenant_id)
+    if urgent == agent.config.urgent:
+        return agent
+    return replace(agent, config=agent.config.model_copy(update={"urgent": urgent}))
 
 
 async def _taker(session: AsyncSession, agent_id: UUID, agent: HeldAgent) -> HandoffSpec | None:

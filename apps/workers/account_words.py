@@ -151,7 +151,9 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
             "handoff_enabled = false, handoff_trigger = NULL, nudge_phrase = NULL, "
             "filler_lines = NULL, business_outcomes = NULL, business_outcomes_draft = NULL, "
             "field_suggestions = NULL, field_suggestions_dismissed = '[]'::jsonb, "
-            "caller_help = NULL, caller_help_dismissed = '[]'::jsonb, updated_at = now()"
+            "caller_help = NULL, caller_help_dismissed = '[]'::jsonb, urgent_enabled = false, "
+            "urgent_signs = NULL, urgent_judgement = NULL, urgent_help_number = NULL, "
+            "updated_at = now()"
         ),
         {"name": ERASED_AGENT},
     )

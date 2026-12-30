@@ -349,6 +349,14 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_rent_currency": AppliesRule(LIVE),
     "plivo_price_drift_pct": AppliesRule(LIVE),
     "hand_over_ring_seconds": AppliesRule(LIVE),
+    # Both are in the instructions of every agent whose urgent calls are on.
+    "urgent_hand_over_for": AppliesRule(
+        LIVE_AGENTS, f"saving it tells the chosen accounts' agents to connect urgent callers{_NOW}"
+    ),
+    "emergency_number": AppliesRule(
+        LIVE_AGENTS, f"saving it changes the number agents tell a caller in danger{_NOW}"
+    ),
+    "urgent_judgement_retry_minutes": AppliesRule(LIVE),
     # Read per hand-over (`worker/voice_service`) and per document (`carrier_routes`).
     "warm_hand_over_tenant_ids": AppliesRule(LIVE),
     "warm_hand_over_accept_key": AppliesRule(LIVE),

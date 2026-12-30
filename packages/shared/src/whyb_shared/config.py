@@ -730,6 +730,9 @@ class Settings(BaseSettings):
     #: The businesses whose agents may put urgent callers through: comma-separated account ids, or
     #: `all`. Empty is nobody, until real test calls have proved it.
     urgent_hand_over_for: str | None = Field(default=None, max_length=2000)
+    #: After the AI could not say what is urgent for an agent's callers, how long before opening the
+    #: setting asks it again (`agents/urgent_calls`). The screen asks each time it is read.
+    urgent_judgement_retry_minutes: int = Field(default=60, ge=5, le=1440)
     #: With no copy of our loop ready on Pipecat Cloud, how long a dial waits for one to start
     #: before it is put off and tried again (`apps/api/engine/loop_wake.py`). 0 dials at once, and
     #: whoever picks up hears silence until a copy has started.

@@ -129,6 +129,10 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
         "starter_steps": _draft("a first set of script steps for the business", 0.3),
         "step_frame": _draft("the frame around a script's steps", 0.3),
         "step_parts": _draft("fixes lines outside the steps one by one", 0.3),
+        "urgent_judgement": _judge(
+            "decides from what a business does whether its callers can have something that cannot "
+            "wait, and by what signs; a wrong one rings people at night or leaves somebody waiting"
+        ),
         "business_copy": _draft("the examples screens show this business", 0.4),
         "spoken_suggest": _draft(
             "other natural ways to say one of our lines; three that differ is the point", 0.7

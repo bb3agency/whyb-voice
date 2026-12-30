@@ -56,6 +56,7 @@ from whyb_shared.languages import find_language
 from whyb_shared.spoken_guard import generation_guidance
 
 from apps.api.admin.capability_overrides import apply_overrides
+from apps.api.agents import urgent_calls
 from apps.api.agents.assist_leg import google_assist_leg
 from apps.api.agents.business_fit import business_fit
 from apps.api.agents.languages import platform_default_language
@@ -1402,6 +1403,12 @@ async def _walk() -> str:
         try:
             if await _due(tenant_id, now=now):
                 counts["queued"] += 1
+            # What is urgent for its agents' callers is read from the same details, so the same
+            # daily look finds a judgement behind the question asked now, or never answered.
+            async with tenant_session(tenant_id) as session:
+                await urgent_calls.queue_behind(
+                    session, tenant_id=tenant_id, day=ist_wall_clock(now).date().isoformat()
+                )
         except Exception as exc:
             counts["failed"] += 1
             log.warning(

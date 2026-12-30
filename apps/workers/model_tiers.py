@@ -68,6 +68,11 @@ MODEL_CALLS: Final[Mapping[str, ModelCall]] = MappingProxyType(
             "the daily check's refresh of an account's examples, 15 days after the last; "
             "the copy in use stays on screen until it lands",
         ),
+        "urgent_judgement_again": ModelCall(
+            "flex",
+            "what is urgent for an agent's callers, judged again after its business's details "
+            "changed or by the daily check; the signs in use stay until it lands",
+        ),
         "likely_questions_again": ModelCall(
             "flex",
             "a changed script read again for what its callers will ask, once its owner has "
@@ -101,6 +106,9 @@ MODEL_CALLS: Final[Mapping[str, ModelCall]] = MappingProxyType(
         ),
         "business_type": ModelCall(
             "standard", "an operator confirmed a type and watches the agents change"
+        ),
+        "urgent_judgement": ModelCall(
+            "standard", "the owner opened urgent calls and waits for the suggested signs"
         ),
         "business_copy_requested": ModelCall(
             "standard", "a new account, an owner asking Pip, or an operator asking"

@@ -630,7 +630,10 @@ function TenantPicker({ field, draft, onChange }: ConfigInputProps) {
   // The settled query, so the directory is read once typing pauses, not per keystroke.
   const [query, setQuery] = useState("");
   const tenants = useTenants({ q: query, sort: "name" });
-  const chosen = listOf(draft);
+  const picked = listOf(draft);
+  // A choice that stands for no one client ("Every client"). It is the whole answer while it is on.
+  const group = field.options.find((option) => picked.includes(option.value));
+  const chosen = group ? [] : picked;
   // Names learned from any page read so far, so a chosen client keeps its name after the
   // search moves on. A chosen id never seen in a page is shown as the id itself.
   const [names, setNames] = useState<Record<string, string>>({});
@@ -649,6 +652,19 @@ function TenantPicker({ field, draft, onChange }: ConfigInputProps) {
 
   return (
     <div className="space-y-2">
+      {field.options.length > 0 && (
+        <Cards
+          legend="Everybody"
+          multiple
+          selected={(value) => value === group?.value}
+          onToggle={(value) => onChange(value === group?.value ? "" : value)}
+          cards={field.options.map((option) => ({
+            value: option.value,
+            title: option.label,
+            detail: option.hint ?? undefined,
+          }))}
+        />
+      )}
       <SearchField
         label="Find a client"
         value={typed}

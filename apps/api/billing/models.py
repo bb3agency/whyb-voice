@@ -218,6 +218,9 @@ ASSIST_FEATURE_FIELD_SUGGESTIONS_ABSORBED = "lead_detail_suggestions_absorbed"
 ASSIST_FEATURE_CALLER_HELP = "caller_help_suggestion"
 #: ...and ours on a trial account.
 ASSIST_FEATURE_CALLER_HELP_ABSORBED = "caller_help_suggestion_absorbed"
+#: What is urgent for an agent's callers (D-1380, `workers/urgent_judgement`): what its live calls
+#: listen for, asked again whenever the business changes, so absorbed like the readings of a call.
+ASSIST_FEATURE_URGENT_JUDGEMENT = "urgent_judgement"
 #: "Meet your agent" (D-855): choosing the follow-up questions and writing the first agent's
 #: script from the owner's brief. Part of setting the account up, bounded per account
 #: (`first_run/models.MAX_QUESTION_RUNS`, `MAX_BUILD_RUNS`), so absorbed like the lead fields.
@@ -245,6 +248,7 @@ ABSORBED_ASSIST_FEATURES = (
     ASSIST_FEATURE_BUSINESS_OUTCOMES_ABSORBED,
     ASSIST_FEATURE_FIELD_SUGGESTIONS_ABSORBED,
     ASSIST_FEATURE_CALLER_HELP_ABSORBED,
+    ASSIST_FEATURE_URGENT_JUDGEMENT,
     ASSIST_FEATURE_FIRST_RUN,
     ASSIST_FEATURE_COPILOT_MEMORY,
     ASSIST_FEATURE_WEEKLY_SUMMARY,
@@ -257,6 +261,7 @@ REPEATABLE_ABSORBED_FEATURES = (
     ASSIST_FEATURE_BUSINESS_OUTCOMES_ABSORBED,
     ASSIST_FEATURE_FIELD_SUGGESTIONS_ABSORBED,
     ASSIST_FEATURE_CALLER_HELP_ABSORBED,
+    ASSIST_FEATURE_URGENT_JUDGEMENT,
 )
 #: `meta.unused_for` and `meta.standby_for` of work after a call, which nobody asked for.
 AFTER_CALL_FEATURES = (

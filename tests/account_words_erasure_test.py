@@ -66,7 +66,9 @@ _PLANT = (
     "business_hours = jsonb_build_object('x', CAST(:w AS text)), nudge_phrase = :w, "
     "filler_lines = ARRAY[:w], business_outcomes = jsonb_build_array(CAST(:w AS text)), "
     "field_suggestions = jsonb_build_array(CAST(:w AS text)), "
-    "caller_help = jsonb_build_object('x', CAST(:w AS text)) WHERE id = :a",
+    "caller_help = jsonb_build_object('x', CAST(:w AS text)), urgent_help_number = :w, "
+    "urgent_signs = jsonb_build_array(jsonb_build_object('text', CAST(:w AS text), 'by', 'ai')), "
+    "urgent_judgement = jsonb_build_object('reason', CAST(:w AS text)) WHERE id = :a",
     "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status, purpose, goal, "
     "main_task, script, script_proposal, script_before_pip, opening_b, settings_overrides, "
     "extraction_fields, field_suggestions, script_request, opening_test_result, retired_fields, "

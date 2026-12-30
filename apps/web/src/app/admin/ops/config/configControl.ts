@@ -283,6 +283,8 @@ export function displayValue(
   if (field.control.multiple && typeof value === "string") {
     const values = listOf(value);
     if (values.length === 0) return "Not set";
+    const group = field.options.find((option) => values.includes(option.value));
+    if (kind === "entity_picker" && group) return group.label;
     if (kind === "entity_picker") {
       return values.length === 1 ? "1 selected" : `${values.length} selected`;
     }

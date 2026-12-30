@@ -86,6 +86,11 @@ LIVE_APPLY_REASON: Final = "hand_over"
 #: kept identical so the two screens cannot disagree about what a roster is.
 MAX_HANDOFF_MEMBERS: Final = 10
 
+#: What counts as urgent for a business is said to the model on every call, so the list is bounded:
+#: how many signs, and how long one may be.
+MAX_URGENT_SIGNS: Final = 12
+MAX_URGENT_SIGN_CHARS: Final = 120
+
 #: What the agent must tell a caller when our hand-over action places no leg. One producer:
 #: this sentence is the difference between an honest refusal and a caller left on hold, and
 #: a second copy is a second chance to soften it into a promise. It forbids "transferring
@@ -663,6 +668,8 @@ __all__ = [
     "HANDOFF_TRIGGER_DEFAULT",
     "MAX_BRIEF_CHARS",
     "MAX_HANDOFF_MEMBERS",
+    "MAX_URGENT_SIGNS",
+    "MAX_URGENT_SIGN_CHARS",
     "MAX_WHISPER_REASON_CHARS",
     "HandoffMemberWrite",
     "OnDuty",

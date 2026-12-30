@@ -29,6 +29,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.business_frame import BUSINESS_FRAME
 
 from apps.api.agents import agent_pass
@@ -134,23 +135,22 @@ def agent_script_text(script: Any) -> str:
     return "\n".join(" ".join(str(line).split()) for line in lines)
 
 
-async def gather(tenant_id: UUID, agent_id: UUID) -> Inputs:
-    description, _vertical = await business_context(tenant_id)
-    async with tenant_session(tenant_id) as session:
-        agent = (
-            await session.execute(
-                text(
-                    # The latest saved script, staged or live: the owner's newest word on
-                    # what this agent does.
-                    "SELECT a.name, a.direction, pv.structured_script, pv.body FROM agents a "
-                    "LEFT JOIN prompt_versions pv "
-                    "ON pv.id = COALESCE(a.system_prompt_id, a.live_prompt_id) WHERE a.id = :aid"
-                ),
-                {"aid": agent_id},
-            )
-        ).first()
-        jobs = await agent_jobs(session, agent_id)
-        copy = await business_copy.read_state(session)
+async def agent_parts(session: AsyncSession, agent_id: UUID) -> tuple[list[str], bool]:
+    """What the agent does, for a pass that judges it: its name and direction, its script, and its
+    campaigns and lines with theirs. With whether any of that is words of its own. Not redacted."""
+    agent = (
+        await session.execute(
+            text(
+                # The latest saved script, staged or live: the owner's newest word on
+                # what this agent does.
+                "SELECT a.name, a.direction, pv.structured_script, pv.body FROM agents a "
+                "LEFT JOIN prompt_versions pv "
+                "ON pv.id = COALESCE(a.system_prompt_id, a.live_prompt_id) WHERE a.id = :aid"
+            ),
+            {"aid": agent_id},
+        )
+    ).first()
+    jobs = await agent_jobs(session, agent_id)
     name, direction, script, body = agent if agent is not None else ("", "", None, None)
     said = agent_script_text(script) or _clip(body, SCRIPT_CHARS)
     briefs = [brief for job in jobs if (brief := job.brief())]
@@ -163,6 +163,14 @@ async def gather(tenant_id: UUID, agent_id: UUID) -> Inputs:
     for job, words in scripts:
         # An equal share each, so one long script does not push the others out.
         parts.append(f"Its script on '{job.name}':\n" + words[: SCRIPT_CHARS // len(scripts)])
+    return parts, bool(said or briefs or scripts)
+
+
+async def gather(tenant_id: UUID, agent_id: UUID) -> Inputs:
+    description, _vertical = await business_context(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        parts, has_agent_words = await agent_parts(session, agent_id)
+        copy = await business_copy.read_state(session)
     parts.append("The business:\n" + description[:BUSINESS_CHARS])
     guide = copy.copy.screen_guide if copy is not None and copy.copy is not None else None
     if guide is not None:
@@ -174,7 +182,7 @@ async def gather(tenant_id: UUID, agent_id: UUID) -> Inputs:
         )
     return Inputs(
         description=redact("\n\n".join(parts)).text,
-        has_agent_words=bool(said or briefs or scripts),
+        has_agent_words=has_agent_words,
     )
 
 
@@ -356,6 +364,7 @@ __all__ = [
     "PROMPT_VERSION",
     "SYSTEM_PROMPT",
     "Inputs",
+    "agent_parts",
     "agent_script_text",
     "gather",
     "judge_caller_help",

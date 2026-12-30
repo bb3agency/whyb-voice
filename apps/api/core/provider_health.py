@@ -75,6 +75,7 @@ AiLeg = Literal[
     "business_outcomes",
     "lead_suggestions",
     "caller_help",
+    "urgent_judgement",
 ]
 
 ALARM_CODE: Final = "ai_provider_degraded"

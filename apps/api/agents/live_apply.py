@@ -180,6 +180,7 @@ ENGINE_CONSOLE_DEFAULT_KEYS: Final = (
     "call_temperature_tenths",
     "call_thinking_delay_ms",
     "call_thinking_repeat_ms",
+    "emergency_number",
 )
 
 
@@ -220,6 +221,7 @@ def platform_prompt_revision() -> str:
         NAME_VARIABLE,
         SCREEN_CALL_INSTRUCTIONS,
         AgentConfig,
+        UrgentCalls,
         compose_engine_prompt,
         join_first_words,
         said_as_taught,
@@ -328,6 +330,13 @@ def platform_prompt_revision() -> str:
         )
         parts.append(compose_engine_prompt(cfg))
         parts.append(compose_engine_prompt(cfg.model_copy(update={"system_prompt": example_body})))
+    # An agent whose urgent calls are on, with signs of its own and with none.
+    parts += [
+        compose_engine_prompt(
+            cfg.model_copy(update={"urgent": UrgentCalls(signs=signs, help_number="1")})
+        )
+        for signs in (("a",), ())
+    ]
     # An agent with nothing to search is told so in other words.
     parts.append(compose_engine_prompt(cfg.model_copy(update={"knowledge_tool": None})))
     # Each language an agent can be stored in as the only one, staged ones included (a test
