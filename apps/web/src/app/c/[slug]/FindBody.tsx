@@ -1,15 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-import { useToast } from "@/components/arc/toast";
 import { CommandPalette, type CommandItem } from "@/components/interior/command-palette";
-import { OFFLINE_MOVE } from "@/components/leaveGuard";
+import { useOpenPage } from "@/components/leaveGuard";
 import { formatIST } from "@/components/ui";
 import { useAgents } from "@/lib/api/agents";
 import { useCampaigns } from "@/lib/api/campaigns";
-import { knownOffline } from "@/lib/api/client";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useFind } from "@/lib/api/leadNotes";
 import { useStageLabel } from "@/lib/api/leadStages";
@@ -36,8 +33,7 @@ const BEFORE_TYPING = 4;
 /** The box itself. A file of its own so a page that is only read does not wait for it. */
 export function FindBody({ slug, onClose }: { slug: string; onClose: () => void }) {
   const stageLabel = useStageLabel();
-  const router = useRouter();
-  const { toast } = useToast();
+  const openPage = useOpenPage();
   const { session, href } = useClientRealm();
   const own = useOwnWords();
   const [query, setQuery] = useState("");
@@ -151,8 +147,7 @@ export function FindBody({ slug, onClose }: { slug: string; onClose: () => void 
         const row = item as Destination;
         onClose();
         if (row.ask) openAssistant({ prompt: row.ask });
-        else if (row.href && knownOffline()) toast(OFFLINE_MOVE);
-        else if (row.href) router.push(href(row.href));
+        else if (row.href) openPage(href(row.href));
       }}
     />
   );

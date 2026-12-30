@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Megaphone } from "lucide-react";
 
+import { useOpenPage } from "@/components/leaveGuard";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatINR } from "@/components/ui";
 import { LinkRow } from "@/components/console/linkRows";
 import { LIVE_PAGE, LIVE_STATUS } from "@/components/console/liveCalls";
@@ -133,6 +134,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
   // on: an owner who began it and came back here chose to, and the invitation below offers
   // it again; one who put it aside is no longer due.
   const router = useRouter();
+  const openPage = useOpenPage();
   const firstRunAsked = agents.data?.length === 0 && agentAccess.allowed && !session.impersonateOrg;
   const firstRun = useFirstRun(session, firstRunAsked);
   const firstRunDue = firstRunAsked && firstRun.data?.due === true;
@@ -465,7 +467,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
             session={session}
             onOpen={({ route }) => {
               const to = resolveDestination(route, slug);
-              if (to !== null) router.push(href(to));
+              if (to !== null) openPage(href(to));
             }}
             onAsk={(prompt) => openAssistant({ prompt })}
           />

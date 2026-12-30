@@ -10,6 +10,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AgentMark } from "@/components/console/agentMark";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
+import { useOpenPage } from "@/components/leaveGuard";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { isDeleted } from "@/lib/agentState";
 import { useAgentLifecycle, useAgents, type Agent } from "@/lib/api/agents";
@@ -235,7 +236,7 @@ export const VERIFY_ITEMS = {
 } as const;
 
 function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) => string; onNext: () => void }) {
-  const router = useRouter();
+  const openPage = useOpenPage();
   const { session } = useClientRealm();
   const needsCredit = useCheckNeedsCredit(session, guide.verify === "todo") && guide.verify === "todo";
   const kycDone = guide.verify === "done";
@@ -277,7 +278,7 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
           next !== null ? doors[next].label : undefined
         )
       }
-      onSubmit={() => (done ? onNext() : next !== null ? router.push(doors[next].href) : undefined)}
+      onSubmit={() => (done ? onNext() : next !== null ? openPage(doors[next].href) : undefined)}
     >
       <ul className="divide-y divide-line">
         <ItemRow
@@ -422,7 +423,7 @@ function NumberStep({
   onBack: () => void;
   onNext: () => void;
 }) {
-  const router = useRouter();
+  const openPage = useOpenPage();
   const copy = lookup(NUMBER_COPY, guide.number) ?? NUMBER_COPY.ask;
   const done = guide.number === "done";
   const locked = guide.number === "locked";
@@ -441,7 +442,7 @@ function NumberStep({
           (locked ? GO_LIVE.backToVerify : copy.action) ?? undefined
         )
       }
-      onSubmit={() => (done ? onNext() : locked ? onBack() : copy.path !== null ? router.push(to(copy.path)) : undefined)}
+      onSubmit={() => (done ? onNext() : locked ? onBack() : copy.path !== null ? openPage(to(copy.path)) : undefined)}
     />
   );
 }

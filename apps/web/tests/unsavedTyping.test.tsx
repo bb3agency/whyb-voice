@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: ()
 import { ToastProvider } from "@/components/arc/toast";
 import { Drawer } from "@/components/console/drawer";
 import { Tabs } from "@/components/interior/tabs";
-import { LeaveGuard } from "@/components/leaveGuard";
+import { LeaveGuard, useOpenPage } from "@/components/leaveGuard";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -245,6 +245,65 @@ describe("a link pressed while the browser is offline", () => {
       online.mockReturnValue(true);
       fireEvent.click(screen.getByRole("link", { name: "Leads" }));
       expect(followed).toHaveBeenCalledTimes(1);
+    } finally {
+      online.mockRestore();
+    }
+  });
+
+  it("also holds a link to the page it is on, which the router would fetch again, and lets a jump or a part opened here through", async () => {
+    window.history.pushState(null, "", "/c/acme/calls");
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const followed = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    // A screen that opens its own parts takes the press on the document, as an agent's rows do.
+    const opened = vi.fn((event: MouseEvent) => {
+      if ((event.target as HTMLAnchorElement).search === "?section=voice") event.preventDefault();
+    });
+    document.addEventListener("click", opened, true);
+    try {
+      render(
+        <ToastProvider>
+          <LeaveGuard />
+          {["/c/acme/calls", "/c/acme/calls?status=missed", "/c/acme/calls#latest", "/c/acme/calls?section=voice"].map((href) => (
+            <a key={href} href={href} onClick={followed}>
+              {href}
+            </a>
+          ))}
+        </ToastProvider>,
+      );
+      const press = (name: string) => fireEvent.click(screen.getByRole("link", { name }));
+      press("/c/acme/calls");
+      press("/c/acme/calls?status=missed");
+      expect(followed).not.toHaveBeenCalled();
+      expect(await screen.findByText("That page opens once you are connected.")).toBeTruthy();
+      press("/c/acme/calls#latest");
+      press("/c/acme/calls?section=voice");
+      expect(followed).toHaveBeenCalledTimes(2);
+    } finally {
+      document.removeEventListener("click", opened, true);
+      online.mockRestore();
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("holds a button that opens a page in the same way", async () => {
+    push.mockClear();
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    function CallBack() {
+      const openPage = useOpenPage();
+      return <button onClick={() => openPage("/c/acme/make-a-call")}>Call back</button>;
+    }
+    try {
+      render(
+        <ToastProvider>
+          <CallBack />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Call back" }));
+      expect(push).not.toHaveBeenCalled();
+      expect(await screen.findByText("That page opens once you are connected.")).toBeTruthy();
+      online.mockReturnValue(true);
+      fireEvent.click(screen.getByRole("button", { name: "Call back" }));
+      expect(push).toHaveBeenCalledTimes(1);
     } finally {
       online.mockRestore();
     }

@@ -23,7 +23,6 @@
  */
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock, LoaderCircle, MessageCircle, PhoneOutgoing, Tag } from "lucide-react";
@@ -37,6 +36,7 @@ import { Field } from "@/components/arc/field";
 import { DatePicker } from "@/components/arc/calendar";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { addDays, todayIST, type ISODate } from "@/components/arc/ist-dates";
+import { useOpenPage } from "@/components/leaveGuard";
 import { ModalDialog } from "@/components/modalDialog";
 import {
   FIELD,
@@ -270,7 +270,7 @@ export function useFollowUpActions(
 ): FollowUpActions {
   const toasts = useToast();
   const client = useQueryClient();
-  const router = useRouter();
+  const openPage = useOpenPage();
   const { href } = useClientRealm();
   // The swipe hooks refresh the lists; a lead's own screen and its history are kept apart.
   const refreshLead = (leadId: string) => {
@@ -424,7 +424,7 @@ export function useFollowUpActions(
         disabled: callDisabledHint !== undefined,
         hint: callDisabledHint,
         onSelect: () => {
-          if (target.played || (target.leadId && dialer)) router.push(callHref(target));
+          if (target.played || (target.leadId && dialer)) openPage(callHref(target));
         },
       };
       const markHint = markHeld ? markWhy : target.callId || target.leadId ? undefined : leadless;
@@ -447,7 +447,7 @@ export function useFollowUpActions(
         disabled: laterHint !== undefined,
         hint: laterHint,
         onSelect: () => {
-          if (reachable) router.push(callHref(target, true));
+          if (reachable) openPage(callHref(target, true));
         },
       };
       const whatsapp: SwipeAction = {
@@ -487,7 +487,7 @@ export function useFollowUpActions(
       })),
       callHref: (target) => callHref(target),
     };
-  }, [dialerFor, noDialerReason, callHref, router, resetSend, callHeld, callWhy, markHeld, markWhy, bookHeld, bookWhy, sendHeld, sendWhy]);
+  }, [dialerFor, noDialerReason, callHref, openPage, resetSend, callHeld, callWhy, markHeld, markWhy, bookHeld, bookWhy, sendHeld, sendWhy]);
   const [markedCall, callMarking] = [markCall.variables?.callId, callMark.status];
   const [markedLead, leadMarking] = [markLead.variables?.leadId, leadMark.status];
   const marking = useCallback(

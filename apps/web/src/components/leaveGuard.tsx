@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { useToast } from "@/components/arc/toast";
@@ -16,19 +16,40 @@ export const OFFLINE_MOVE = {
   description: "That page opens once you are connected.",
 } as const;
 
+type Push = ReturnType<typeof useRouter>["push"];
+
+/**
+ * `router.push` for a button that opens a page. Offline it stays and says so, as a link does (`LeaveGuard`).
+ */
+export function useOpenPage(): Push {
+  const router = useRouter();
+  const { toast } = useToast();
+  return useCallback(
+    (...to: Parameters<Push>) => {
+      if (knownOffline()) toast(OFFLINE_MOVE);
+      else router.push(...to);
+    },
+    [router, toast],
+  );
+}
+
 /**
  * Where a press on a link would take the reader inside this app, or null when it is not a
  * plain move to another page: a new tab, a download, another site, or the same page (whose
- * own menus, `SettingsLayout` among them, ask for themselves).
+ * own menus, `SettingsLayout` among them, ask for themselves). With `samePage`, the opposite: only
+ * a link to this page that the router would fetch again (the tab it is on, another `?section=`).
  */
-function destinationOf(event: MouseEvent): string | null {
+function destinationOf(event: MouseEvent, samePage = false): string | null {
   if (event.defaultPrevented || event.button !== 0) return null;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
   const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
   if (!(link instanceof HTMLAnchorElement)) return null;
   if (link.hasAttribute("download") || (link.target && link.target !== "_self")) return null;
   const to = new URL(link.href, window.location.href);
-  if (to.origin !== window.location.origin || to.pathname === window.location.pathname) return null;
+  if (to.origin !== window.location.origin) return null;
+  if ((to.pathname === window.location.pathname) !== samePage) return null;
+  // A jump inside the page asks the server for nothing.
+  if (samePage && to.search === window.location.search && link.getAttribute("href")?.includes("#")) return null;
   return to.pathname + to.search + to.hash;
 }
 
@@ -112,8 +133,21 @@ export function LeaveGuard() {
       if (offline) toast(OFFLINE_MOVE);
       else setTo(destination);
     };
+    // On `<html>`, so that a screen which opens its own parts without the server (`AgentRows`, a
+    // capture listener on the document) has taken its press first, and the link itself has not.
+    const holdSamePage = (event: MouseEvent) => {
+      if (!knownOffline() || destinationOf(event, true) === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      toast(OFFLINE_MOVE);
+    };
+    const page = document.documentElement;
     document.addEventListener("click", hold, true);
-    return () => document.removeEventListener("click", hold, true);
+    page.addEventListener("click", holdSamePage, true);
+    return () => {
+      document.removeEventListener("click", hold, true);
+      page.removeEventListener("click", holdSamePage, true);
+    };
   }, [toast]);
 
   if (to === null && steps === null) return null;
