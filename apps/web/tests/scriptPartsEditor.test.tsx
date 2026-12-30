@@ -85,6 +85,20 @@ describe("a saved script, edited one part at a time", () => {
     expect(onSave).toHaveBeenCalledWith({ ...SCRIPT, goal: "Book a visit." }, SCRIPT);
   });
 
+  it("brings the part a press named onto the screen, which may open below a phone's edge", async () => {
+    const shown: string[] = [];
+    const scroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () {
+      shown.push(this.textContent ?? "");
+    };
+    render(
+      <ScriptPartsEditor script={SCRIPT} leaveOut={CANVAS} steps={false} show={{ stageId: null, part: "faqs" }} onSave={() => {}} onClose={() => {}} />,
+    );
+    expect(toggle("Quick facts").getAttribute("aria-expanded")).toBe("true");
+    await vi.waitFor(() => expect(shown.some((words) => words.startsWith("Quick facts"))).toBe(true));
+    Element.prototype.scrollIntoView = scroll;
+  });
+
   it("asks for Save or Cancel before another part opens over unsaved words, and Cancel drops them", () => {
     const onSave = vi.fn();
     render(<ScriptPartsEditor script={SCRIPT} leaveOut={CANVAS} steps={false} onSave={onSave} onClose={() => {}} />);

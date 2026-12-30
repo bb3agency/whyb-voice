@@ -231,7 +231,11 @@ export function ScriptPartsEditor({
       setOpenedOn(script);
       setOpenId(target.id);
     }
-    if (named && !dirty) focusFirstField(named);
+    if (named && !dirty) {
+      focusFirstField(named);
+      // The press was on the summary above, and the part may open below a phone's screen.
+      window.requestAnimationFrame(() => button(named)?.scrollIntoView?.({ block: "start" }));
+    }
     else scrollToFirstFinding();
     // Only a new request opens a part; the rows and script it reads are the current ones.
     // eslint-disable-next-line react-hooks/exhaustive-deps
