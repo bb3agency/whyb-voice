@@ -3764,6 +3764,12 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # difference between a standing instruction and one certificate.
         subject_handle = _hash(phone)
         subject = {"phone": phone, "ref": subject_handle}
+        # Their bookings before anything else of theirs: whoever changes a booking holds it and then
+        # the person's record, and in the other order the erasure and the desk wait for each other.
+        await session.execute(
+            text("SELECT 1 FROM appointments WHERE phone_e164 = :phone ORDER BY id FOR UPDATE"),
+            {"phone": phone},
+        )
         # The calls are locked before the leads are read. A call still being written up commits
         # its lead first and asks for a completed erasure last
         # (`deletion.refile_erasure_for_late_records`, which takes this lock too): it has either
