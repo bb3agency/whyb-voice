@@ -31,6 +31,7 @@ import {
 } from "@/lib/api/billing";
 import { goLiveOffered, useGoLive } from "@/lib/api/goLive";
 import { useOwnAccess } from "@/lib/api/hooks";
+import { headlineVoice, openVoices, type VoiceTier } from "@/lib/api/rateCard";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { lightGround } from "@/lib/light/palettes";
@@ -44,7 +45,6 @@ import { useWayBack } from "@/lib/useWayBack";
 import { Why } from "@/components/why";
 import { say, sayGiven, sayWith } from "@/lib/words/say";
 import {
-  VOICE_TIERS,
   formatWhole,
   lapseDateFromToday,
   packMinutes,
@@ -238,7 +238,7 @@ export function TopUp({
         {bankOnly && (
           /* The bank details come from us by email: the support mailbox for accounts and
              billing (`SUPPORT_EMAIL`), the channel every other "contact us" button on the
-             client screens opens. Not Pip, which is off until the owner turns it on. */
+             client screens opens. Not Pip, which the owner may have turned off. */
           <NoticeBox tone="info" role="note" title={TOPUP_COPY.bankTitle}>
             <p>{TOPUP_COPY.bankOff}</p>
             <p>{selected ? TOPUP_COPY.bankDetails : TOPUP_COPY.bankPick}</p>
@@ -278,7 +278,7 @@ export function TopUp({
               onChoose={payment.setChoice}
               onAmount={payment.setAmount}
               onHelp={() => {
-                if (payment.monthly === "") payment.setMonthly(String(helperStart(card.packs, selected?.amount ?? "")));
+                if (payment.monthly === "") payment.setMonthly(String(helperStart(card, selected?.amount ?? "")));
                 setHelping(true);
               }}
               band={band}
@@ -289,7 +289,7 @@ export function TopUp({
 
       {card && helping ? (
         <HelperFoot
-          pack={suggestedFor(card.packs, payment.monthly)}
+          pack={suggestedFor(card, payment.monthly)}
           onUse={(pack) => {
             payment.setChoice(pack.pack_id);
             setHelping(false);
@@ -463,8 +463,8 @@ function Tray({ children }: { children: ReactNode }) {
  * - **One figure, two ways to set it.** The packs are radios (one tab stop, arrow keys, "selected"
  *   read aloud) and the figure itself is the box for any other sum. A typed sum that is a pack's
  *   own is that pack.
- * - **Minutes on both voices**, each under its name with its price: what a minute costs depends on
- *   the voice the agent speaks with, chosen on the agent.
+ * - **Minutes on each voice that is open**, under its name with its price: what a minute costs
+ *   depends on the voice the agent speaks with, chosen on the agent.
  *
  * The catalogue is rendered as sent: no pack count or price is assumed here.
  */
@@ -504,7 +504,7 @@ function AmountPicker({
   const now = card.packs[0];
   const next = card.next_change?.packs[0];
   const sameNext =
-    now !== undefined && next !== undefined && VOICE_TIERS.every((tier) => packRate(now, tier) === packRate(next, tier));
+    now !== undefined && next !== undefined && openVoices(card).every((tier) => packRate(now, tier) === packRate(next, tier));
 
   return (
     <div className="space-y-4">
@@ -557,7 +557,7 @@ function AmountPicker({
         <p className="text-body text-ink-muted">
           {next && labels ? (
             <>
-              {say("From {changesOn}:", { changesOn })}{" "}<MinutePrice pack={next} labels={labels} />
+              {say("From {changesOn}:", { changesOn })}{" "}<MinutePrice pack={next} voices={openVoices(card)} labels={labels} />
             </>
           ) : (
             <>{say("The price of a minute changes on {changesOn}.", { changesOn })}</>
@@ -587,7 +587,7 @@ function AmountPicker({
         <Why label={say("Details")} className="open:basis-full">
           <p>{say("1 credit = ₹1.")}</p>
           {labels && <p>{say("This credit keeps today’s price until it is spent.")}</p>}
-          {labels && (
+          {labels && openVoices(card).length > 1 && (
             /* The client sets the voice themselves (D-586): `PATCH /v1/agents/{id}/voice`
                is on `owner` and `staff`, with the picker on their own agent screen. */
             <p>
@@ -607,7 +607,7 @@ function AmountPicker({
 }
 
 /**
- * What the amount buys: a column for each voice, or the credits alone when the card names none.
+ * What the amount buys: a column for each voice that is open, or the credits alone when the card names none.
  * What is owed is paid out of it first and only the rest opens as credit (`service.apply_credit_to_lots`),
  * so the minutes are the rest's: the figure Billing shows once the payment has landed.
  */
@@ -637,7 +637,7 @@ function Buys({
   return (
     <>
     <dl className="mt-3 grid grid-cols-2 border-t border-line pt-3">
-      {VOICE_TIERS.map((tier, index) => {
+      {openVoices(card).map((tier, index) => {
         const rate = packRate(priced, tier);
         const minutes = rest !== null ? wholeMinutes(rest, rate) : pack ? packMinutes(pack, tier) : wholeMinutes(amount || "0", rate);
         return (
@@ -671,8 +671,8 @@ function packReached(packs: CreditPack[], amount: string): CreditPack | null {
 
 /**
  * "How many minutes?", for a reader who thinks in minutes: the pack follows. **It matches on the
- * DEARER voice's minutes**, the one direction that cannot mislead: a pack that covers a month of
- * Studio calling covers it on Clear too, and the voice is chosen per agent, later.
+ * DEARER open voice's minutes**, the one direction that cannot mislead: a pack that covers a month
+ * of Studio calling covers it on Clear too, and the voice is chosen per agent, later.
  */
 function MinutesHelper({
   card,
@@ -687,7 +687,7 @@ function MinutesHelper({
 }) {
   const fieldId = useId();
   const minutes = wantedMinutes(typed);
-  const match = minutes === null ? null : suggestPack(card.packs, minutes);
+  const match = minutes === null ? null : suggestPack(card, minutes);
   const move = (by: 1 | -1) => {
     const from = minutes ?? 0;
     const step = from + (by < 0 ? -1 : 0) < 1000 ? 50 : 500;
@@ -733,7 +733,7 @@ function MinutesHelper({
             </div>
             {labels ? (
               <div className="shrink-0 text-right tabular-nums">
-                {VOICE_TIERS.map((tier) => (
+                {openVoices(card).map((tier) => (
                   <p key={tier}>{say("{n} min on {voice}", { n: formatCount(packMinutes(match.pack, tier)), voice: labels[tier] })}</p>
                 ))}
               </div>
@@ -771,21 +771,21 @@ function HelperFoot({ pack, onUse, onBack }: { pack: CreditPack | null; onUse: (
   );
 }
 
-/** Where the minutes open: what the amount on screen buys on the dearer voice, to the lower 50. */
-function helperStart(packs: CreditPack[], amount: string): number {
-  const pack = packReached(packs, amount);
-  const minutes = pack ? wholeMinutes(amount || pack.amount_inr, packRate(pack, "studio")) : null;
+/** Where the minutes open: what the amount on screen buys on the dearer open voice, to the lower 50. */
+function helperStart(card: CreditPacks, amount: string): number {
+  const pack = packReached(card.packs, amount);
+  const minutes = pack ? wholeMinutes(amount || pack.amount_inr, packRate(pack, headlineVoice(card))) : null;
   return Math.max(50, Math.floor((minutes ?? 0) / 50) * 50);
 }
 
-function suggestedFor(packs: CreditPack[], typed: string): CreditPack | null {
+function suggestedFor(card: CreditPacks, typed: string): CreditPack | null {
   const minutes = wantedMinutes(typed);
-  return minutes === null ? null : (suggestPack(packs, minutes)?.pack ?? null);
+  return minutes === null ? null : (suggestPack(card, minutes)?.pack ?? null);
 }
 
-/** What a minute costs on each voice, to the paisa: "₹4.50 a minute on Clear, ₹6.00 on Studio". */
-function MinutePrice({ pack, labels }: { pack: CreditPack; labels: TierLabels }) {
-  return VOICE_TIERS.map((tier, index) => (
+/** What a minute costs on each of `voices`, to the paisa: "₹4.50 a minute on Clear, ₹6.00 on Studio". */
+function MinutePrice({ pack, voices, labels }: { pack: CreditPack; voices: VoiceTier[]; labels: TierLabels }) {
+  return voices.map((tier, index) => (
     <span key={tier}>
       {index > 0 ? ", " : ""}
       <span className="whitespace-nowrap">
@@ -833,19 +833,18 @@ function wantedMinutes(raw: string): number | null {
 
 /**
  * The smallest pack whose talk time covers a month — or, when nothing does, the largest
- * and a flag saying so. Matched on the DEARER quality (see `MinutesHelper`); sorted here
+ * and a flag saying so. Matched on the DEARER open quality (see `MinutesHelper`); sorted here
  * because nothing in `CreditPacksOut` promises an order. Both figures are the server's own
  * floor of its own division, so this compares two numbers it sent and prices nothing.
  */
 function suggestPack(
-  packs: CreditPack[],
+  card: CreditPacks,
   minutes: number,
 ): { pack: CreditPack; short: boolean } | null {
-  const ascending = [...packs].sort(
-    (a, b) => packMinutes(a, "studio") - packMinutes(b, "studio"),
-  );
+  const voice = headlineVoice(card);
+  const ascending = [...card.packs].sort((a, b) => packMinutes(a, voice) - packMinutes(b, voice));
   const largest = ascending[ascending.length - 1];
   if (largest === undefined) return null;
-  const covering = ascending.find((pack) => packMinutes(pack, "studio") >= minutes);
+  const covering = ascending.find((pack) => packMinutes(pack, voice) >= minutes);
   return covering ? { pack: covering, short: false } : { pack: largest, short: true };
 }

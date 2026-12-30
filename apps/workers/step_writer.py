@@ -462,6 +462,7 @@ def step_request(ask: StepAsk) -> str:
         f"Business: {brief.business_name or 'not given'}",
         *([kind] if (kind := brief.business_type_line()) else []),
         *([does] if (does := brief.fit.does_text()) else []),
+        *([called] if (called := brief.fit.called_text()) else []),
         *([f"Agent name: {brief.agent_name}"] if brief.agent_name else []),
         ("The agent places this call." if brief.places_calls() else "The agent answers this call."),
         f"Call languages: {', '.join(ask.languages)}",

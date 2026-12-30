@@ -481,6 +481,8 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           startLater={
             check.data && status === "draft" ? (
               <ArmingForms
+                campaignId={campaignId}
+                progress={data}
                 status={status}
                 check={check}
                 schedule={scheduleFeedback}

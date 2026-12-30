@@ -125,6 +125,6 @@ def test_a_busy_google_is_not_a_file_that_was_not_shared(
     their sheet again, or a renamed tab reads as "could not be updated"."""
     said = execution._sheet_failure(answer)
     assert said.status == in_call
-    assert client_actions._transient(said.status, said.payload) is again
+    assert client_actions.failed_in_passing(said.status, said.payload) is again
     row = google_sheets._classify(answer)
     assert (row.reason, row.retryable) == (delivery, again)

@@ -29,7 +29,7 @@ from apps.workers.chat import ChatLeg, TokenUsage
 from apps.workers.gemini_native import EmbeddingOutcome
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.conftest import turn_pip_on_for_tests
+from tests.conftest import turn_pip_off_for_tests, turn_pip_on_for_tests
 from tests.kb_workflow_test import _tenant_with_published_agent
 
 _LEG = ChatLeg(
@@ -97,14 +97,15 @@ async def _platform_rows() -> int:
         )
 
 
-async def test_an_account_whose_owner_has_not_turned_pip_on_sends_nothing_to_the_provider(
+async def test_an_account_whose_owner_turned_pip_off_sends_nothing_to_the_provider(
     monkeypatch: pytest.MonkeyPatch, priced: Any
 ) -> None:
-    """FAILS IF: a caller's words reach the embedding provider before the owner turned Pip on
+    """FAILS IF: a caller's words reach the embedding provider while the owner has Pip off
     (the published sub-processor promise). Discovery still writes the keyword rows, which
     stay `pending` and are embedded once the owner turns Pip on."""
     tenant_id, agent_id = await _tenant_with_published_agent()
     tenant_id = uuid.UUID(str(tenant_id))
+    await turn_pip_off_for_tests(tenant_id)
     scope, subjects = _stub_scope(uuid.UUID(str(agent_id)))
 
     async def _only_this_tenant() -> list[uuid.UUID]:

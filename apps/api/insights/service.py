@@ -236,7 +236,7 @@ _ASKED_AND_ANSWERED_SQL: Final = (
 async def raised_on_call(session: AsyncSession, call_id: UUID) -> Raised:
     """Both readings of one call. A doubt said as a statement is heard no other way (D-1154).
 
-    A call with no step reading (its owner has not turned Pip on, or no model answered) is asked
+    A call with no step reading (Pip is not on for it, or no model answered) is asked
     of the first reading's own marks, which the call's page shows as "Agent could not answer":
     left out, the page said so and the owner was never asked."""
     stored = (

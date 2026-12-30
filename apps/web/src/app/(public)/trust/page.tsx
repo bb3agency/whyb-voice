@@ -28,8 +28,9 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
  * - the national scrub: NO scrub has been run (the telemarketer registration is outstanding,
  *   R-01), so the page says only what is true, that a promotional campaign is refused until
  *   one is recorded (`national_dnd_scrub_missing`);
- * - consent per list: `campaigns/service` refuses a list with no source and date, or one
- *   older than `campaign_consent_max_age_days` (365 by default, ours and not the law's);
+ * - consent per list: `campaigns/service` refuses a list nobody has confirmed as no cold calling,
+ *   or confirmed longer ago than `campaign_consent_max_age_days` (365 by default, ours and not
+ *   the law's);
  * - one person per day: `person_daily_call_cap`, 3 by default (D-1046);
  * - retention: `compliance/retention_defaults.py`, with the recording floor a DB CHECK;
  * - refunds: `/legal/refunds` §3; the status page: `/status`.
@@ -92,10 +93,11 @@ const WHO_IS_CALLED: readonly Kept[] = [
     source: { href: "/legal/acceptable-use#registrations", label: "Registrations" },
   },
   {
-    claim: "Every list needs a source",
+    claim: "Every list is confirmed first",
     how:
-      "A campaign needs its list’s source and the date the contacts agreed to be called. A date " +
-      "that is too old is refused. How old is too old is our own limit, not a figure from any law.",
+      "Before a campaign starts, the person starting it confirms that everyone on the list is a " +
+      "customer, contacted the business, or agreed to be called. We keep who confirmed it and when. " +
+      "After a year we ask again. That limit is our own, not a figure from any law.",
     source: { href: "/legal/acceptable-use#consent", label: "Consent" },
   },
   {

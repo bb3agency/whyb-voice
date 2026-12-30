@@ -16,7 +16,7 @@ from collections.abc import Callable, Sequence
 from typing import Final
 
 from whyb_shared.letters import language_of
-from whyb_shared.spoken_guard import honorific_once, said_as_read, spoken_swapped
+from whyb_shared.spoken_guard import as_said_by, honorific_once, said_as_read, spoken_swapped
 from whyb_shared.spoken_names import Names, SaidName
 from whyb_shared.spoken_numbers import spoken_figures, times_in
 
@@ -27,9 +27,15 @@ _SELECTORS: Final = {0xFE0E: None, 0xFE0F: None}
 
 class Wording:
     def __init__(
-        self, language: str, others: Sequence[str] = (), names: Sequence[SaidName] = ()
+        self,
+        language: str,
+        others: Sequence[str] = (),
+        names: Sequence[SaidName] = (),
+        gender: str | None = None,
     ) -> None:
+        """`gender`: the voice's, where anybody says it."""
         self._language, self._others = language, others
+        self._gender = gender
         self._names = Names(names)
 
     def reply(self, text: str, *, on_swap: Callable[[], None] = lambda: None) -> str:
@@ -51,6 +57,7 @@ class Wording:
             on_swap()
         if times is not None:
             everyday = times.put_back(everyday)
+        everyday = as_said_by(everyday, language, self._gender)
         out = self._names.put_back(_SPACES.sub(" ", everyday).strip())
         return out if any(ch.isalnum() for ch in out) else ""
 

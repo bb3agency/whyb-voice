@@ -16,6 +16,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.campaigns.not_cold_calling import STATEMENT_VERSION
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
@@ -77,10 +78,6 @@ async def _make(client: AsyncClient, account: Account, people: range, **settings
             "name": f"List of {len(people)}",
             "classification": "service",
             "concurrency": 10,
-            "consent_provenance": {
-                "source": "existing_customer",
-                "collected_at": (MONDAY - timedelta(days=3)).isoformat(),
-            },
             **settings,
         },
     )
@@ -91,6 +88,11 @@ async def _make(client: AsyncClient, account: Account, people: range, **settings
         json={"contacts": [{"phone": f"98765{n:05d}", "name": f"P{n}"} for n in people]},
     )
     assert added.json()["added"] == len(people), added.text
+    ticked = await client.post(
+        f"/v1/campaigns/{campaign}/not-cold-calling",
+        json={"confirmed": True, "statement_version": STATEMENT_VERSION},
+    )
+    assert ticked.status_code == 204, ticked.text
     return campaign
 
 

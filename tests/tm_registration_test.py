@@ -54,6 +54,7 @@ from sqlalchemy import text
 from tests.conftest import (
     accept_agreements,
     bind_number_for_tests,
+    create_campaign_as_recorded,
     create_org_with_receptionist,
     fund_wallet,
 )
@@ -156,7 +157,7 @@ async def _perfect_campaign(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> uuid.U
             ),
             {"id": template_id, "tid": tenant_id, "body": "Hello from {#var#}, an AI assistant."},
         )
-        campaign_id = await service.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

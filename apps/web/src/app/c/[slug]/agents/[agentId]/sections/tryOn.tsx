@@ -86,6 +86,8 @@ export function TryCard({
       : jobs.data && list.length === 0
         ? "No Inbound line or campaign uses it yet."
         : "No script here. Pick a campaign or Inbound line to hear its script.";
+  // Two test calls of 30 Dec 2026 were made here to hear a campaign's script, and heard none.
+  const scripted = list.find((job) => job.kind === "campaign" && job.status === "draft");
   return (
     <>
       <div id={TRY_PANEL_ANCHOR} ref={card} className="col-span-2 scroll-mt-24 @3xl:col-start-2">
@@ -134,6 +136,16 @@ export function TryCard({
         <TryChat agentId={agent.id} canWrite={canChat} bare business />
       </OpenedPart>
       <OpenedPart open={business && part === "call"}>
+        {scripted ? (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card bg-brand-soft p-3">
+            <p className="text-body text-ink">
+              To hear the script of <span className="font-semibold">{scripted.name}</span>, call from the campaign.
+            </p>
+            <Link href={href(jobTestPath(slug, scripted))} className={SECONDARY_BUTTON_SM}>
+              Test it with its script
+            </Link>
+          </div>
+        ) : null}
         <TryIt agent={agent} slug={slug} onTrial={onTrial} number={number} onNumber={onNumber} bare business />
       </OpenedPart>
     </>

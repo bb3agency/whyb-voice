@@ -10,6 +10,8 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.compliance.audit import write_audit
+from apps.api.core.owner_text import ist_day
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.legal import catalogue
 from apps.api.legal import service as legal_service
@@ -23,6 +25,7 @@ from whyb_shared.calling_window import IST
 pytestmark = [pytest.mark.rls]
 
 TODAY = datetime.now(IST).date()
+PUBLISHED = catalogue.DOCUMENTS
 
 
 class Post:
@@ -41,23 +44,25 @@ def post(monkeypatch: pytest.MonkeyPatch) -> Post:
     return post
 
 
+def _release(monkeypatch: pytest.MonkeyPatch, *new: tuple[str, str, date, str]) -> None:
+    """Release material revisions, `(document, revision, day, what changed)`, with no other notice
+    running: what was really released lately would share its week with them."""
+    documents = []
+    for spec in PUBLISHED:
+        revisions = [replace(rev, notified_on=None, summary="") for rev in spec.revisions]
+        revisions += [
+            catalogue.Revision(revision, True, "New.", notified_on=day, summary=summary)
+            for slug, revision, day, summary in new
+            if slug == spec.slug
+        ]
+        documents.append(replace(spec, revisions=tuple(revisions)))
+    monkeypatch.setattr(catalogue, "DOCUMENTS", tuple(documents))
+
+
 @pytest.fixture
 def changed(monkeypatch: pytest.MonkeyPatch) -> Callable[[date], None]:
     """Release a new material revision of the Terms on a day."""
-
-    def release(day: date) -> None:
-        terms = _spec("terms")
-        newer = catalogue.Revision(
-            "999", True, "New.", notified_on=day, summary="We answer within one day."
-        )
-        spec = replace(terms, revisions=(*terms.revisions, newer))
-        monkeypatch.setattr(
-            catalogue,
-            "DOCUMENTS",
-            tuple(spec if doc.slug == "terms" else doc for doc in catalogue.DOCUMENTS),
-        )
-
-    return release
+    return lambda day: _release(monkeypatch, ("terms", "999", day, "We answer within one day."))
 
 
 async def _agreed(prefix: str) -> tuple[dict[str, Any], str]:
@@ -171,6 +176,114 @@ async def test_one_that_has_accepted_meanwhile_is_not_mailed(
     payload = {"tenant_id": str(org["tenant_id"])}
     assert await terms_notice.notify_terms_change({"job_try": 1}, payload) == "nothing_to_accept"
     assert post.sent == []
+
+
+def test_what_is_released_within_a_week_of_the_last_email_goes_together(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first goes at once; the ones after it wait for the end of the week. One released on the
+    day a week's email goes may have missed it, so it waits for the next."""
+    released = {1: 1, 2: 8, 4: 8, 8: 15, 9: 15, 21: 22, 30: 30}
+    _release(
+        monkeypatch,
+        *(("terms", str(900 + day), date(2027, 6, day), f"Change {day}.") for day in released),
+    )
+    for day, goes in released.items():
+        assert catalogue.announced_on(date(2027, 6, day)) == date(2027, 6, goes), day
+    for rev in _spec("terms").revisions[-len(released) :]:
+        assert rev.notified_on is not None and rev.binds_from is not None
+        # Thirty whole days from the email, not from the release.
+        assert rev.binds_from - catalogue.announced_on(rev.notified_on) == catalogue.NOTICE
+    assert terms_notice.notices_running(date(2027, 6, 7)) == ["terms@901"]
+    assert terms_notice.notices_running(date(2027, 6, 8)) == ["terms@901", "terms@902", "terms@904"]
+
+
+def test_the_days_told_before_the_weekly_email_stand() -> None:
+    """Each release day of 26 to 29 December 2026 was emailed on its own, with its last day."""
+    for day in (26, 27, 28, 29):
+        assert catalogue.announced_on(date(2026, 12, day)) == date(2026, 12, day)
+    assert catalogue.announced_on(date(2026, 12, 30)) == date(2027, 1, 5)
+
+
+async def _emailed(tenant_id: UUID, object_id: str) -> None:
+    async with untenanted_session() as session:
+        await write_audit(
+            session,
+            action=terms_notice.NOTICE_SENT_ACTION,
+            actor_type="system",
+            tenant_id=tenant_id,
+            object_type="legal_document",
+            object_id=object_id,
+        )
+
+
+async def test_a_week_of_revisions_is_one_email_that_repeats_nothing(
+    monkeypatch: pytest.MonkeyPatch, post: Post
+) -> None:
+    """FAILS IF: each release is an email of its own, a change is never told, or one that was is
+    told again."""
+    org, _token = await _agreed("week")
+    tenant_id = org["tenant_id"]
+    payload = {"tenant_id": str(tenant_id)}
+    monkeypatch.setattr(catalogue, "WEEKLY_FROM", TODAY - timedelta(days=60))
+    first = ("terms", "901", TODAY - timedelta(days=6), "First change.")
+    second = ("terms", "902", TODAY - timedelta(days=4), "Second change.")
+    page = ("subprocessors", "903", TODAY, "A page nobody accepts changed.")
+    _release(monkeypatch, first, second, page)
+    await _emailed(tenant_id, "terms@901")
+    assert await terms_notice.notify_terms_change({"job_try": 1}, payload) == "already_told"
+    assert post.sent == [], "the week of the first is not over"
+
+    # A day later. The page came out that day and would wait for the next email: it is said now.
+    week = [(slug, rev, day - timedelta(days=1), what) for slug, rev, day, what in (first, second)]
+    _release(monkeypatch, *week, page)
+    assert await terms_notice.notify_terms_change({"job_try": 1}, payload) == "sent"
+    (sent,) = post.sent
+    assert "Second change." in sent["body"] and "A page nobody accepts changed." in sent["body"]
+    assert "First change." not in sent["body"]
+    # The day to accept by is still the first one's.
+    assert ist_day(TODAY - timedelta(days=7) + timedelta(days=30)) in sent["body"]
+    assert await terms_notice.notify_terms_change({"job_try": 1}, payload) == "already_told"
+    assert len(post.sent) == 1
+
+
+async def test_a_change_there_is_nothing_to_accept_for_is_told_and_asks_nothing(
+    monkeypatch: pytest.MonkeyPatch, post: Post
+) -> None:
+    org, _token = await _agreed("page")
+    newcomer = await _org("pagenew")
+    _release(monkeypatch, ("subprocessors", "903", TODAY, "A company receives more."))
+    payload = {"tenant_id": str(org["tenant_id"])}
+    assert await terms_notice.notify_terms_change({"job_try": 1}, payload) == "sent"
+    (sent,) = post.sent
+    assert sent["subject"] == "We have updated our Sub-processors"
+    assert "A company receives more." in sent["body"]
+    assert "There is nothing you need to accept." in sent["body"]
+    assert "Accept by" not in sent["body"] and "refund" not in sent["body"]
+    # The same change with an agreement is said once, and one that agreed to nothing owes nothing.
+    other = {"tenant_id": str(newcomer["tenant_id"])}
+    assert await terms_notice.notify_terms_change({"job_try": 1}, other) == "nothing_to_accept"
+    assert len(post.sent) == 1
+
+
+async def test_what_an_older_email_said_is_not_said_again(
+    monkeypatch: pytest.MonkeyPatch, post: Post
+) -> None:
+    """One sent before the weekly email names its documents alone."""
+    org, _token = await _agreed("older")
+    yesterday = TODAY - timedelta(days=1)
+    _release(monkeypatch, ("terms", "901", yesterday, "First change."))
+    await _emailed(org["tenant_id"], "terms")
+    payload = {"tenant_id": str(org["tenant_id"])}
+    assert await terms_notice.notify_terms_change({"job_try": 1}, payload) == "already_told"
+    _release(
+        monkeypatch,
+        ("terms", "901", yesterday, "First change."),
+        ("privacy", "902", yesterday, "Second change."),
+    )
+    assert await terms_notice.notify_terms_change({"job_try": 1}, payload) == "sent"
+    assert "Second change." in post.sent[0]["body"]
+    assert "First change." not in post.sent[0]["body"]
 
 
 async def test_no_notice_running_walks_nobody() -> None:

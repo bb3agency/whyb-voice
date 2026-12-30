@@ -44,7 +44,11 @@ from apps.api.engine.fake import FakeEngine
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from tests.conftest import accept_agreements, create_org_with_receptionist
+from tests.conftest import (
+    accept_agreements,
+    create_campaign_as_recorded,
+    create_org_with_receptionist,
+)
 
 # `asyncio_mode = "auto"` already runs the coroutines here; the marker this file needs
 # is the tenancy one, so `-m rls` picks up the cross-tenant case below with the rest
@@ -637,7 +641,7 @@ async def test_the_launch_gate_names_an_archived_agent_separately() -> None:
     await _write_script(tenant_id, agent_id)
 
     async with tenant_session(tenant_id) as session:
-        campaign_id = await campaigns_service.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
@@ -689,7 +693,7 @@ async def test_an_archive_racing_a_campaign_launch_cannot_produce_a_running_zomb
     await publish_agent_in_its_own_session(tenant_id, agent_id)
 
     async with tenant_session(tenant_id) as session:
-        campaign_id = await campaigns_service.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
@@ -789,7 +793,7 @@ async def test_the_three_agent_writers_contend_without_deadlocking() -> None:
                 text("UPDATE agents SET status = 'live', archived_at = NULL WHERE id = :aid"),
                 {"aid": agent_id},
             )
-            campaign_id = await campaigns_service.create_campaign(
+            campaign_id = await create_campaign_as_recorded(
                 session,
                 tenant_id=tenant_id,
                 agent_id=agent_id,
@@ -880,7 +884,7 @@ async def test_a_paused_campaign_cannot_be_resumed_behind_an_archived_agent() ->
     await _write_script(tenant_id, agent_id)
 
     async with tenant_session(tenant_id) as session:
-        campaign_id = await campaigns_service.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

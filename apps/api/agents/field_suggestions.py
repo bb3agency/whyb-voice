@@ -312,7 +312,7 @@ async def queue_on_repeat(
     if not unlisted:
         return False
     # The one trigger nobody presses: a call. The pass sends callers' answers to a model,
-    # so it waits for the owner to turn Pip on; "Check again" is the way without it.
+    # so it waits until Pip is on; "Check again" is the way without it.
     if not await account_content_may_reach_models(session, tenant_id=tenant_id):
         return False
     job = await job_of_call(session, call_id)

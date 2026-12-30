@@ -20,6 +20,7 @@ from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from uuid import UUID
 
 import pytest
 from apps.api.compliance.caller_memory import CALLER_MEMORY_ATTESTATION_VERSION
@@ -28,6 +29,7 @@ from apps.api.db.session import untenanted_session
 from apps.workers import storage
 from botocore.exceptions import ClientError
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def create_org_with_receptionist(*, language: str = "te-IN", **kwargs: Any) -> dict[str, Any]:
@@ -317,30 +319,31 @@ async def verify_kyc_and_pledge_for_tests(tenant_id: uuid.UUID) -> None:
 
 
 async def turn_pip_on_for_tests(tenant_id: uuid.UUID) -> None:
-    """The account owner turning Pip on (D-788), through the production writer with the
-    current disclosure's version and hash, so it softens no gate:
-    `tests/pip_consent_test.py` proves the refusal by leaving it out. Idempotent."""
-    from apps.api.copilot.consent import (
-        DISCLOSURE_TEXT_SHA256,
-        DISCLOSURE_VERSION,
-        read_consent,
-        record_consent,
-    )
+    """An account Pip is on for by its owner's own act (D-788), through the production writer.
+    The agreements are left as they are, so the account passes no gate it did not pass before;
+    `tests/pip_consent_test.py` holds the way they turn Pip on. Idempotent."""
+    from apps.api.copilot import consent
     from apps.api.db.session import tenant_session
 
     async with tenant_session(tenant_id) as session:
-        if (await read_consent(session, tenant_id=tenant_id)).unmasked:
+        if (await consent.read_consent(session, tenant_id=tenant_id)).unmasked:
             return
     user_id = await _owner_of(tenant_id)
     async with tenant_session(tenant_id) as session:
-        await record_consent(
-            session,
-            tenant_id=tenant_id,
-            user_id=user_id,
-            version=DISCLOSURE_VERSION,
-            text_sha256=DISCLOSURE_TEXT_SHA256,
-            ip=None,
+        await consent._append(
+            session, tenant_id=tenant_id, user_id=user_id, kind="accepted", ip=None
         )
+        await consent.queue_what_waited(session, tenant_id=tenant_id)
+
+
+async def turn_pip_off_for_tests(tenant_id: uuid.UUID) -> None:
+    """The account owner turning Pip off in Settings, for an account it is on for."""
+    from apps.api.copilot.consent import withdraw_consent
+    from apps.api.db.session import tenant_session
+
+    user_id = await _owner_of(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await withdraw_consent(session, tenant_id=tenant_id, user_id=user_id, ip=None)
 
 
 async def make_tenant_with_pip(role: str = "owner") -> tuple[uuid.UUID, str, str]:
@@ -551,6 +554,16 @@ async def accept_agreements(
     # profile the test already wrote is kept; a test about that gate passes False.
     if business_profile:
         await seed_business_profile(tenant_id, replace=False)
+
+
+@pytest.fixture
+def both_voices_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both rungs on sale, as in production: the engine these tests run on sells no Clear."""
+
+    async def none_closed(_session: Any, *, at: Any) -> None:
+        return None
+
+    monkeypatch.setattr("apps.api.billing.wallet.voice_not_open", none_closed)
 
 
 async def mark_paid_for_tests(tenant_id: uuid.UUID) -> None:
@@ -1477,3 +1490,29 @@ def tick_alone(monkeypatch: pytest.MonkeyPatch) -> None:
         return False
 
     monkeypatch.setattr("apps.api.agents.phone_proof.codes_can_go", cannot_go)
+
+
+async def create_campaign_as_recorded(
+    session: AsyncSession,
+    *,
+    consent_source: str | None = "existing_customer",
+    consent_collected_at: datetime | None = None,
+    **made: Any,
+) -> UUID:
+    """A draft whose list has an answer on file from before the tick (D-1379), as campaigns made
+    earlier have; None for one nobody has confirmed."""
+    from apps.api.campaigns.service import create_campaign
+
+    campaign_id = await create_campaign(session, **made)
+    if consent_source is not None:
+        await session.execute(
+            text(
+                "UPDATE campaigns SET consent_source = :s, consent_collected_at = :at WHERE id = :c"
+            ),
+            {
+                "s": consent_source,
+                "at": consent_collected_at or datetime.now(UTC) - timedelta(days=7),
+                "c": campaign_id,
+            },
+        )
+    return campaign_id

@@ -269,8 +269,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "business, and the files, web pages and websites you add, to say them in short and to " +
       "write your agents' training and scripts. Phone numbers and email addresses in that text " +
       "are masked first; a photo or scanned page is read as it is. From " +
-      "the in-app assistant, nothing from a client's account until its account owner has " +
-      "turned the assistant on. After that, unmasked: what the client's users type; the files they " +
+      "the in-app assistant, nothing from a client's account while its account owner has " +
+      "the assistant turned off. While it is on, unmasked: what the client's users type; the files they " +
       "attach to a question (pictures, PDFs and the text found in them, and the text of " +
       "text, CSV, Word, Excel and PowerPoint files); and what the assistant reads in that " +
       "client's own account to answer them — leads and contacts with their phone " +
@@ -351,9 +351,8 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     named: [],
     does: "Transactional email: lead alerts and account notices to a client, and operator alerts.",
     receives:
-      "The recipient's email address; in a lead alert, the lead's name and " +
-      "the call summary. The phone number is masked before the email is composed. " +
-      "Operator alerts carry identifiers only.",
+      "The recipient's email address; in a lead alert or a daily summary, the lead's name and " +
+      "phone number and the call summary. Operator alerts carry identifiers only.",
     location: "United States.",
     status: "Core. An SMTP server of your own choosing is the alternative and is selectable.",
   },
@@ -890,18 +889,17 @@ export const SUBPROCESSORS: LegalDocument = {
                 "the changes a person asks for: one that can be taken back and reaches " +
                 "nobody is made at once with an Undo, and anything that calls someone, " +
                 "spends money, publishes, deletes or changes the do-not-call list still " +
-                "waits for a person to confirm it. It is off for every client account until " +
-                "that account's owner turns it on, once, by " +
-                "ticking a box in the assistant's panel after reading a short statement " +
-                "of what it sends; we record who ticked it, when, and which version of " +
-                "the statement they saw, and ask again if the statement changes " +
-                "materially. Our own staff's assistant in our administration console " +
-                "needs no tick and masks nothing.",
+                "waits for a person to confirm it. It is on from the start, by the " +
+                "client's instruction in our Terms of Service, and that account's owner " +
+                "can turn it off in Settings at any time; we record who accepted the " +
+                "terms, who turned it off or on again, and when. " +
+                "Our own staff's assistant in our administration console " +
+                "has no such switch and masks nothing.",
             },
             {
               kind: "para",
               text:
-                "Once the owner has turned it on, what the language-model providers on " +
+                "While it is on, what the language-model providers on " +
                 "the assistant leg receive is unmasked, and the language-model row above " +
                 "says it: what a person types, the files they attach, and what the " +
                 "assistant reads in the account to answer — leads and contacts with " +

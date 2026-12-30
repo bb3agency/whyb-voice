@@ -17,6 +17,7 @@ from apps.api.analytics import proof
 from apps.api.crm import lead_definition
 from apps.api.db.base import uuid7
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.legal import catalogue as legal_catalogue
 from apps.api.main import app
 from apps.api.notifications import daily_summary
 from apps.api.notifications.daily_summary import DailySummary, HotLead
@@ -25,6 +26,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.api_security_test import _make_tenant
+from tests.conftest import accept_agreements
 
 _IST = timedelta(hours=5, minutes=30)
 
@@ -176,8 +178,8 @@ def _summary(**overrides: Any) -> DailySummary:
         "leads": 4,
         "hot_leads": 2,
         "top_hot": (
-            HotLead(name="Sita Rao", phone_masked="[phone ••21]"),
-            HotLead(name=None, phone_masked="[phone ••09]"),
+            HotLead(name="Sita Rao", phone="+919876543221"),
+            HotLead(name=None, phone="+919876543209"),
         ),
         "spent_inr": Decimal("123.40"),
         "per_lead_inr": Decimal("30.85"),
@@ -188,8 +190,8 @@ def _summary(**overrides: Any) -> DailySummary:
 
 def test_the_email_names_hot_leads_with_masked_numbers_and_one_button() -> None:
     email = owner_digest.compose_email(_summary())
-    assert "Sita Rao (number ending 21)" in email.text
-    assert "Name not captured (number ending 09)" in email.text
+    assert "Sita Rao (+91 98765 43221)" in email.text
+    assert "Name not captured (+91 98765 43209)" in email.text
     assert "https://app." in email.text and "/c/ravi-dental" in email.text
     assert email.html is not None and email.html.count("Open your dashboard") >= 1
     assert "₹123.4" in email.text
@@ -663,8 +665,15 @@ class _Sent:
         return True
 
 
-async def test_one_summary_per_ist_day_with_masked_numbers(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("accepted", [True, False])
+async def test_one_summary_per_ist_day_with_the_whole_number_once_the_owner_agreed(
+    monkeypatch: pytest.MonkeyPatch, accepted: bool
+) -> None:
     tenant_id, _slug, _token = await _make_tenant()
+    if accepted:
+        await accept_agreements(tenant_id)
+    else:
+        monkeypatch.setattr(legal_catalogue, "announced_on", lambda _released: date.max)
     today = _today_ist()
     async with tenant_session(tenant_id) as session:
         agent_id = await _agent(session)
@@ -690,8 +699,9 @@ async def test_one_summary_per_ist_day_with_masked_numbers(monkeypatch: pytest.M
     assert await owner_digest.send_one(tenant_id, day=today) == "not_claimed"
     assert len(sent.mails) == first_run
     for mail in sent.mails:
-        assert "Sita Rao (number ending 21)" in mail["body"]
-        assert "9876543221" not in mail["body"] and "9876543221" not in (mail["html"] or "")
+        shown = "+91 98765 43221" if accepted else "number ending 21"
+        assert f"Sita Rao ({shown})" in mail["body"]
+        assert shown in (mail["html"] or "")
 
 
 async def test_the_summary_counts_missed_calls_as_the_call_log_does() -> None:

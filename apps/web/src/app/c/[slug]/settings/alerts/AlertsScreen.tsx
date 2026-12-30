@@ -232,8 +232,8 @@ export function AlertsScreen() {
                   descriptionOnPhone
                   info={
                     <p>
-                      {forOwner ? "You get" : "The owner gets"} the caller&apos;s name and a link. Your team
-                      gets their full number too, so they can call back.
+                      The email has the caller&apos;s name and a link to their page, so{" "}
+                      {forOwner ? "you" : "the owner"} and your team can call back.
                     </p>
                   }
                 >

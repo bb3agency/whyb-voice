@@ -88,7 +88,7 @@ export const REASON_LABELS: Record<string, string> = {
   misunderstood: "Didn't understand",
   other: "Other",
   fair_use: "Daily limit",
-  consent: "Pip not turned on",
+  consent: "Pip not on",
   paused: "AI paused",
 };
 

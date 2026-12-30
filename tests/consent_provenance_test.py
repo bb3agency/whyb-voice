@@ -3,11 +3,9 @@
 §3 names five conditions a campaign must satisfy before it may dial. Two of them had
 nowhere to live:
 
-1. **Consent provenance for the list** — "Consent provenance recorded for the list
-   (source + date) — a purchased list with no consent artefacts is refused, in
-   writing, as policy." `campaigns` had no such column, and `consent_ledger` records
-   consent per call/phone AFTER a conversation, which is the wrong side of the dial:
-   the question here is asked BEFORE the first ring, about the list as a whole.
+1. **What the list may be called on**: the tick that it is not cold calling, or the source and
+   date given before the tick existed (D-1379). `consent_ledger` records consent per person AFTER
+   a conversation; this is asked BEFORE the first ring, about the list as a whole.
 2. **DLT Principal Entity registration** — "WHYB Voice TM registration exists AND this
    client's PE registration + TM-link are active (inbound-only operation is the
    interim mode while pending)." Nothing anywhere recorded whether a client's PE
@@ -28,11 +26,11 @@ Run: uv run pytest -q tests/consent_provenance_test.py
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from apps.api.campaigns import service
+from apps.api.campaigns import not_cold_calling, service
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
@@ -40,6 +38,7 @@ from sqlalchemy import text
 from tests.conftest import (
     accept_agreements,
     bind_number_for_tests,
+    create_campaign_as_recorded,
     create_org_with_receptionist,
     fund_wallet,
 )
@@ -108,7 +107,7 @@ async def _campaign(
     """Everything the OLD gate wanted: live outbound agent, registered 140 number,
     approved matching template, one dialable contact. What remains between it and a
     green button is exactly what this module is about."""
-    campaign_id = await service.create_campaign(
+    campaign_id = await create_campaign_as_recorded(
         session,
         tenant_id=tenant_id,
         agent_id=agent_id,
@@ -131,6 +130,15 @@ async def _campaign(
     # a promotional campaign that is ready except for its consent provenance.
     await record_test_scrub(session, campaign_id)
     return campaign_id
+
+
+async def _tick(session: Any, campaign_id: uuid.UUID) -> None:
+    await not_cold_calling.confirm(
+        session,
+        campaign_id=campaign_id,
+        statement_version=not_cold_calling.STATEMENT_VERSION,
+        user_id=None,
+    )
 
 
 async def _register_pe(
@@ -185,23 +193,18 @@ async def test_a_campaign_that_cannot_say_where_its_list_came_from_does_not_laun
     assert status == "draft", "a blocked launch leaves the campaign where it was"
 
 
-async def test_a_purchased_list_is_refused_under_its_own_name() -> None:
-    """`purchased_list` is IN the enum on purpose. An enum without the wrong answer in
-    it teaches clients to pick the nearest right-sounding one, and then the refusal
-    §3 promises "in writing" can never happen because nobody ever says the word."""
+async def test_a_list_an_older_answer_calls_bought_waits_for_the_tick() -> None:
+    """The answer from before the tick is not enough to call on, and it is not for good: whoever
+    confirms the list says it was not bought."""
     tenant_id, agent_id = await _tenant()
     async with tenant_session(tenant_id) as session:
         await _register_pe(session, tenant_id)
         campaign_id = await _campaign(session, tenant_id, agent_id, consent_source="purchased_list")
-        blockers = await service.launch_blockers(
-            session, tenant_id=tenant_id, campaign_id=campaign_id
-        )
-        with pytest.raises(ProblemError) as excinfo:
-            await service.launch_campaign(session, tenant_id=tenant_id, campaign_id=campaign_id)
-
-    assert [b.rule for b in blockers] == ["consent_source_refused"], [b.rule for b in blockers]
-    assert "purchas" in blockers[0].reason.lower(), blockers[0].reason
-    assert excinfo.value.code == "campaign_launch_blocked"
+        before = await _rules(session, tenant_id, campaign_id)
+        await _tick(session, campaign_id)
+        after = await _rules(session, tenant_id, campaign_id)
+    assert before == {"consent_provenance_missing"}
+    assert after == set()
 
 
 async def test_recorded_provenance_is_stored_verbatim_and_clears_the_blocker() -> None:
@@ -220,42 +223,7 @@ async def test_recorded_provenance_is_stored_verbatim_and_clears_the_blocker() -
     assert row is not None
     assert row[0] == "web_form_optin"
     assert row[1] == COLLECTED_AT
-    assert not {"consent_provenance_missing", "consent_source_refused"} & rules, rules
-
-
-async def test_provenance_that_is_not_checkable_is_refused_at_create() -> None:
-    """Free text is a box someone types "yes" into, so the source is an enum and the
-    date is a date. Both are refused at the only write path, which is why the column
-    can never hold an answer the gate would have to interpret."""
-    tenant_id, agent_id = await _tenant()
-    bad: tuple[tuple[str | None, datetime | None, str], ...] = (
-        ("yes they agreed", COLLECTED_AT, "consent_source_invalid"),
-        ("existing_customer", None, "consent_provenance_incomplete"),
-        (None, COLLECTED_AT, "consent_provenance_incomplete"),
-        ("existing_customer", datetime.now(UTC) + timedelta(days=1), "consent_collected_in_future"),
-    )
-    async with tenant_session(tenant_id) as session:
-        for source, collected_at, code in bad:
-            with pytest.raises(ProblemError) as excinfo:
-                await service.create_campaign(
-                    session,
-                    tenant_id=tenant_id,
-                    agent_id=agent_id,
-                    name="Unfounded",
-                    classification="promotional",
-                    number_id=None,
-                    dlt_template_id=None,
-                    concurrency=3,
-                    consent_source=source,
-                    consent_collected_at=collected_at,
-                )
-            assert excinfo.value.code == code, (source, collected_at)
-            assert excinfo.value.kind == "validation"
-
-        stored = (
-            await session.execute(text("SELECT count(*) FROM campaigns WHERE name = 'Unfounded'"))
-        ).scalar()
-    assert stored == 0, "a refusal at create must leave nothing behind to launch later"
+    assert "consent_provenance_missing" not in rules, rules
 
 
 async def test_a_campaign_predating_the_columns_is_blocked_not_silently_consented() -> None:
@@ -264,7 +232,7 @@ async def test_a_campaign_predating_the_columns_is_blocked_not_silently_consente
     Every campaign that existed before this release has NULL provenance, because the
     alternative — a server default naming some source — is the system asserting a
     consent nobody gave. A NULL says "we do not know", the gate refuses it by name,
-    and `declare_consent_provenance` is how a client answers without recreating the
+    and the tick is how a client answers without recreating the
     campaign. Simulated by inserting a row the pre-migration writer would have written.
     """
     tenant_id, agent_id = await _tenant()
@@ -302,13 +270,7 @@ async def test_a_campaign_predating_the_columns_is_blocked_not_silently_consente
         before = await _rules(session, tenant_id, legacy_id)
 
         # The client answers the question; nothing is recreated, nothing is lost.
-        await service.declare_consent_provenance(
-            session,
-            tenant_id=tenant_id,
-            campaign_id=legacy_id,
-            consent_source="existing_customer",
-            consent_collected_at=COLLECTED_AT,
-        )
+        await _tick(session, legacy_id)
         after = await _rules(session, tenant_id, legacy_id)
         result = await service.launch_campaign(session, tenant_id=tenant_id, campaign_id=legacy_id)
 
@@ -316,31 +278,6 @@ async def test_a_campaign_predating_the_columns_is_blocked_not_silently_consente
     assert before == {"consent_provenance_missing"}, before
     assert after == set(), after
     assert result["status"] == "running"
-
-
-async def test_provenance_cannot_be_rewritten_once_the_campaign_is_running() -> None:
-    """Otherwise the declaration is worth nothing: dial first, pick a lawful-sounding
-    source afterwards. The one change allowed then is `consent_again`'s (D-1219)."""
-    tenant_id, agent_id = await _tenant()
-    async with tenant_session(tenant_id) as session:
-        await _register_pe(session, tenant_id)
-        campaign_id = await _campaign(session, tenant_id, agent_id)
-        await service.launch_campaign(session, tenant_id=tenant_id, campaign_id=campaign_id)
-        with pytest.raises(ProblemError) as excinfo:
-            await service.declare_consent_provenance(
-                session,
-                tenant_id=tenant_id,
-                campaign_id=campaign_id,
-                consent_source="purchased_list",
-                consent_collected_at=COLLECTED_AT,
-            )
-        source = (
-            await session.execute(
-                text("SELECT consent_source FROM campaigns WHERE id = :c"), {"c": campaign_id}
-            )
-        ).scalar()
-    assert excinfo.value.code == "campaign_not_draft"
-    assert source == "existing_customer"
 
 
 # ------------------------------------------------------ DLT PE / TM registration

@@ -68,16 +68,19 @@ def test_the_decision_tests_the_address_realip_preserves() -> None:
     )
 
 
-def test_loopback_is_judged_on_the_unconditional_peer_variable() -> None:
+def test_this_server_is_judged_on_the_unconditional_peer_variable() -> None:
     """A local request carries no CF-Connecting-IP, so nothing is rewritten and what
     `$realip_remote_addr` holds is not settled by the documentation. The deploy's own
     health poll goes through this arm, so it asks about `$remote_addr` — which is
     unconditionally the peer — rather than finding out in production."""
     body = _uncommented(TRUST)
-    match = re.search(r"geo\s+(\$\w+)\s+\$whyb_from_loopback", body)
-    assert match is not None, "the loopback geo block is gone"
+    match = re.search(r"geo\s+(\$\w+)\s+\$whyb_from_this_server", body)
+    assert match is not None, "the geo block of this server's own addresses is gone"
     assert match.group(1) == "$remote_addr"
-    assert "127.0.0.1 1;" in body and "::1 1;" in body
+    block = body[match.end() : body.index("}", match.end())]
+    admitted = set(re.findall(r"^\s+(\S+)\s+1;", block, re.MULTILINE))
+    # Loopback and Docker's bridges, all private: nothing here may be an address of the internet.
+    assert admitted == {"127.0.0.1", "::1", "172.16.0.0/12"}
 
 
 def test_a_request_from_neither_is_the_only_one_refused() -> None:
@@ -85,7 +88,7 @@ def test_a_request_from_neither_is_the_only_one_refused() -> None:
     publish the origin or black-hole it."""
     body = _uncommented(TRUST)
     mapping = re.search(
-        r'map\s+"\$whyb_from_cloudflare\$whyb_from_loopback"\s+'
+        r'map\s+"\$whyb_from_cloudflare\$whyb_from_this_server"\s+'
         r"\$whyb_origin_denied\s*\{([^}]*)\}",
         body,
     )
@@ -110,8 +113,8 @@ def test_the_snippet_still_restores_the_client_address() -> None:
     assert body.count("set_real_ip_from") >= 20
 
 
-def _ranges(path: Path, pattern: str) -> set[str]:
-    return set(re.findall(pattern, _uncommented(path), re.MULTILINE))
+def _ranges(body: str, pattern: str) -> set[str]:
+    return set(re.findall(pattern, body, re.MULTILINE))
 
 
 def test_the_two_files_carry_the_same_cloudflare_ranges() -> None:
@@ -122,8 +125,9 @@ def test_the_two_files_carry_the_same_cloudflare_ranges() -> None:
     one is worse than a refresh that touches neither: the origin would either refuse a
     live edge or honour a header from an address Cloudflare has released.
     """
-    trusted = _ranges(SNIPPET, r"^set_real_ip_from\s+(\S+);")
-    admitted = _ranges(TRUST, r"^\s+(\S+/\d+)\s+1;")
+    trusted = _ranges(_uncommented(SNIPPET), r"^set_real_ip_from\s+(\S+);")
+    cloudflare = _uncommented(TRUST).split("$whyb_from_cloudflare {", 1)[1].split("}", 1)[0]
+    admitted = _ranges(cloudflare, r"^\s+(\S+/\d+)\s+1;")
     assert trusted, "no set_real_ip_from ranges parsed — this guard is blind"
     assert trusted == admitted, (
         "the two Cloudflare range lists have diverged.\n"

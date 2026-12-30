@@ -140,6 +140,9 @@ to. A trial now carries free test-call MINUTES beside its days, counted from the
 marked `trial_call`, and ends at whichever runs out first, or at once on the first payment
 (`billing/first_payment.on_payment_credited`, which converts it). The billing semantics
 above are unchanged: a trial writes nothing to the ledger.
+
+A trial given to an account that HAS paid is the billing gift of points 1 to 5 and nothing
+narrower: it carries no minutes and ends on its date (D-1361).
 """
 
 from __future__ import annotations
@@ -280,8 +283,8 @@ class TrialState:
     #: 500. NULL once that person's operator row is removed (`SET NULL`): a leaver must not
     #: pin a client's trial history, and the audit row survives them.
     started_by: UUID | None
-    #: The test-call minutes this trial carries (D-697), or None on a trial opened before
-    #: minutes existed, which is bounded by its days alone.
+    #: The test-call minutes this trial carries (D-697), or None on one bounded by its days
+    #: alone: given to a paying client (D-1361), or opened before minutes existed.
     free_minutes: int | None = None
     #: `TRIAL_ORIGIN_SIGNUP` (the account's birth trial) or `TRIAL_ORIGIN_OPERATOR` (a gift).
     origin: str = TRIAL_ORIGIN_OPERATOR
@@ -857,7 +860,7 @@ async def just_started_alike(
     *,
     tenant_id: UUID,
     days: int,
-    free_minutes: int,
+    free_minutes: int | None,
     erasure_grace_days: int,
     at: datetime,
 ) -> TrialState | None:

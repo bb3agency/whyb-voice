@@ -240,7 +240,8 @@ ssh_port() {
 
 # The addresses the origin lock already trusts, so the two cannot differ.
 cloudflare_ranges() {
-  sed -nE 's#^[[:space:]]+([0-9a-fA-F:.]+/[0-9]+) 1;.*#\1#p' "$ROOT/infra/nginx/origin-trust.conf.template"
+  sed -nE '/whyb_from_cloudflare \{/,/^\}/ s#^[[:space:]]+([0-9a-fA-F:.]+/[0-9]+) 1;.*#\1#p' \
+    "$ROOT/infra/nginx/origin-trust.conf.template"
 }
 
 firewall() {

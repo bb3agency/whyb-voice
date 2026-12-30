@@ -733,7 +733,7 @@ describe("Ops > Call mistakes", () => {
   });
 
   it.each([
-    [{ cases: { script: 1, pip_off: 2 } }, "1 agent being fixed in the script, 2 agents waiting for the owner to turn Pip on."],
+    [{ cases: { script: 1, pip_off: 2 } }, "1 agent being fixed in the script, 2 agents waiting until Pip is on for the account."],
     [{ cases: { unseen: 1 } }, "1 agent not seen again on a replay, watching calls."],
     [{ cases: { waiting: 2 } }, "2 agents waiting for a new call, because the campaign or line has ended."],
     [{ cases: {} }, ""],

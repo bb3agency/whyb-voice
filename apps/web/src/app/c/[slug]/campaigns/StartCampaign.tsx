@@ -30,7 +30,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
 import { useAnswersOnly } from "../CallingOutNotice";
-import { ANSWERS_ONLY_RULE, BLOCKER_COPY, blockerNote, isMessageRule, isOurs } from "./blockerCopy";
+import { ANSWERS_ONLY_RULE, BLOCKER_COPY, blockerNote, isMessageRule, isOurs, isUnconfirmed, readyToTick } from "./blockerCopy";
 import {
   MESSAGE_SECTION,
   SCRIPT_SECTION,
@@ -41,6 +41,7 @@ import {
 } from "./campaignSections";
 import { estimateWords } from "./campaignSummary";
 import { whenWords } from "./callingWindow";
+import { useNotColdCallingTick } from "./NotColdCalling";
 import { reviewHoldsResume } from "./resumeHold";
 
 /** The section a launch rule is fixed in. */
@@ -93,6 +94,7 @@ export function StartCampaign({
   const { session } = useClientRealm();
   const data = progress.data;
   const resuming = status === "paused";
+  const tick = useNotColdCallingTick(session, campaignId, data);
   // A paused campaign, or one stopped before Stop became a pause, picks up where it stopped.
   const carryOn = resuming || status === "cancelled" || status === "completed";
   // So does a repeat waiting for its next run, or a draft whose repeat was stopped.
@@ -104,7 +106,7 @@ export function StartCampaign({
   // The server's own refusal, rule by rule, when the start was refused after all.
   const refused: Problem[] =
     action.error instanceof ApiProblem && action.error.fields?.length
-      ? action.error.fields.map((f) => ({ rule: f.rule, text: blockerNote(f.rule, { promotionalOpen: null })?.text ?? f.message }))
+      ? action.error.fields.filter((f) => !isUnconfirmed(f.rule)).map((f) => ({ rule: f.rule, text: blockerNote(f.rule, { promotionalOpen: null })?.text ?? f.message }))
       : [];
   useEffect(() => {
     const mine = fixable(refused);
@@ -136,11 +138,13 @@ export function StartCampaign({
     if (reviewHoldsResume(data)) problems.push({ rule: "complaint_review", text: "Review the opt-outs first." });
   } else {
     for (const b of check.data?.blockers ?? []) {
+      // The tick is below the count, in this same box.
+      if (isUnconfirmed(b.rule)) continue;
       problems.push({ rule: b.rule, text: blockerNote(b.rule, { promotionalOpen: null })?.text ?? b.reason });
     }
     // `ready` is the gate's verdict, not an empty list: a check still loading, failed, or
     // not ready without naming why holds the start rather than offering a press it refuses.
-    if (problems.length === 0 && check.data?.ready !== true) {
+    if (problems.length === 0 && !(check.data && readyToTick(check.data))) {
       problems.push({
         rule: "launch_check",
         text: check.data
@@ -183,14 +187,14 @@ export function StartCampaign({
           tone="primary"
           pendingLabel="Starting"
           cancelLabel={shown.length > 0 ? "Close" : "Not now"}
-          status={action.status}
+          status={tick.pending ? "pending" : action.status}
           confirmDisabled={problems.length > 0 || check.isRefetching}
           error={refused.length > 0 ? null : action.error}
           onCancel={() => {
             action.reset();
             setAsking(false);
           }}
-          onConfirm={() => (resuming ? resume.run("resume") : launch.run())}
+          onConfirm={() => tick.then(() => (resuming ? resume.run("resume") : launch.run()))}
         >
           {shown.length > 0 ? (
             <>
@@ -234,6 +238,7 @@ export function StartCampaign({
               {data && <span className="block">Calls go out between {whenWords(data, " and ")}.</span>}
               {cost && !calledBefore && <span className="block text-ink">{cost.replace(/\.?$/, ".")}</span>}
               <span className="block">You can stop it at any time.</span>
+              {tick.box}
             </>
           )}
         </ConfirmDialog>

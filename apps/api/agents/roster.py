@@ -41,6 +41,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import opening_line_of, outbound_opening_of, said_notices_of
 from whyb_shared.engine import (
     DisclosurePosture,
+    calls_from_names,
     compose_opening_line,
     introduction_names,
     join_first_words,
@@ -225,6 +226,7 @@ def agent_out(r: Any) -> AgentOut:
                 business="" if r[2] == "outbound" else str(r[26] or ""),
                 body=r[21],
             ),
+            calls_from=calls_from_names(str(r[26] or ""), body=r[21]),
             said=said,
         ),
         script_outbound_opening_line=outbound_opening_of(r[21]) if r[2] == "both" else None,

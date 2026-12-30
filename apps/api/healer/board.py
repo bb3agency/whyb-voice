@@ -24,13 +24,19 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine.carriers import never_rang_causes
 from apps.api.healer import incidents, wording
-from apps.api.healer.health import NEVER_RANG_SQL, SHORT_CALL_S
+from apps.api.healer.health import (
+    HUNG_UP_ON_CAMPAIGN_SQL,
+    NEVER_RANG_SQL,
+    SHORT_CALL_S,
+    call_check_params,
+)
 from apps.api.healer.incidents import Incident
 from apps.api.healer.playbooks import (
     AGENT_LINE_BROKEN,
     AGENT_REPEAT_HANGUPS,
     CALL_MISTAKE_FIX,
     CALL_MISTAKE_REACHING,
+    CAMPAIGN_HUNG_UP_ON,
     OWN_CALL_SERVICE,
     PLAYBOOK_BY_KEY,
     PLAYBOOKS,
@@ -171,6 +177,8 @@ class _About:
     resolved_at: datetime | None = None
     paths: tuple[str, ...] = ()
     note: str | None = None
+    #: The one campaign it is about (`incidents.held_campaign`), else the agent's line.
+    campaign_id: UUID | None = None
 
 
 def _text_at(script: Any, path: str) -> str | None:
@@ -308,8 +316,13 @@ async def _mistakes(
 async def _line_calls(
     session: AsyncSession, rows: Sequence[_About], facts: dict[UUID, Facts]
 ) -> None:
-    """The failed and cut-short calls behind a broken line, as the score that found it counts them:
-    from the day before it was found."""
+    """The failed and cut-short calls behind a broken line, or behind a check on one campaign, as
+    the score that found it counts them: from the day before it was found."""
+    about_one: dict[UUID, tuple[PlaceKind, UUID, tuple[str, ...]]] = {
+        row.key: ("campaign", row.campaign_id, ()) for row in rows if row.campaign_id is not None
+    }
+    for key, place in (await _places(session, about_one)).items():
+        facts[key] = replace(facts[key], place=place)
     for row in rows:
         count, last = (
             await session.execute(
@@ -320,9 +333,17 @@ async def _line_calls(
                     "- interval '1 day' AND (CAST(:until AS timestamptz) IS NULL "
                     "OR c.created_at <= :until) AND (c.status = 'failed' OR "
                     "(c.status = 'completed' AND coalesce(c.duration_s, 0) < :short)) "
-                    "AND NOT " + NEVER_RANG_SQL
+                    "AND NOT "
+                    + NEVER_RANG_SQL
+                    + (
+                        " AND NOT " + HUNG_UP_ON_CAMPAIGN_SQL
+                        if row.campaign_id is None
+                        else " AND c.direction = 'outbound' AND c.campaign_id = :campaign"
+                    )
                 ),
                 {
+                    **call_check_params(),
+                    **({} if row.campaign_id is None else {"campaign": row.campaign_id}),
                     "a": row.agent_id,
                     "since": row.opened_at,
                     "until": row.resolved_at,
@@ -373,7 +394,8 @@ async def _facts(rows: Sequence[_About]) -> dict[UUID, Facts]:
             broken = [
                 r
                 for r in about
-                if r.agent_id and r.trigger_code in (AGENT_LINE_BROKEN, AGENT_REPEAT_HANGUPS)
+                if r.agent_id
+                and r.trigger_code in (AGENT_LINE_BROKEN, AGENT_REPEAT_HANGUPS, CAMPAIGN_HUNG_UP_ON)
             ]
             await _line_calls(session, broken, facts)
     return facts
@@ -415,6 +437,7 @@ async def facts_of(session: AsyncSession, rows: Sequence[Incident]) -> dict[UUID
                 resolved_at=i.resolved_at,
                 paths=paths.get(i.id, ()),
                 note=notes.get(i.id),
+                campaign_id=incidents.held_campaign(i),
             )
             for i in rows
             if i.tenant_id is not None
@@ -599,6 +622,8 @@ def main_action(incident: Incident, facts: Facts, *, waits: str | None) -> Actio
         return Action("close", "Close") if incident.state == "escalated" else None
     if incident.state != "escalated":
         return None
+    if script and incidents.held_campaign(incident) is not None:
+        return Action("open_script", "Open the campaign")
     if incident.agent_id is not None:
         return Action("open_agent", "Open the agent")
     return _PLATFORM_ACTIONS.get(incident.playbook) or Action("close", "Mark as handled")

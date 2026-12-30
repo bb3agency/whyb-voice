@@ -255,7 +255,7 @@ Models (per-agent config, BYOK):
     never called and the other, priced one answers instead; only when no Pip Gemini model
     can serve is `assistant_gemini_unavailable` raised. Every rule D-127 wrote (G-1..G-7: redaction before the call,
     no raw PII, the disclosed Sarvam fallback) is unchanged and now binds Azure, except
-    for Pip after the account owner turns it on (D-788): its primary model then receives
+    for Pip while it is on for the account (D-788, D-1363): its primary model then receives
     what is typed, attached and read by its tools unmasked; the standby stays masked.
   - **First post-call extraction** — **`GEMINI_EXTRACTION_DEFAULT is False` (D-127 G-7):
     Sarvam runs it permanently**, because that pass reads the RAW transcript and G-2
@@ -994,8 +994,8 @@ published knowledge known by heart (all of it when it fits, D-1142) are in the i
 T0 tier below). Anything else the agent asks our own store in the middle of the call through
 the `search_knowledge` action (`apps/api/worker/in_call_knowledge.py`, D-1097): Bolna's
 knowledge base takes only files and web addresses and our own loop has none, so neither
-holds a copy of the client's knowledge. That search always reads `kb_chunks`, by meaning where the
-account's owner has turned Pip on and by words beside it, whatever `retrieval_provider` says.
+holds a copy of the client's knowledge. That search always reads `kb_chunks`, by meaning where Pip
+is on for the account and by words beside it, whatever `retrieval_provider` says.
 
 **THE BAKE-OFF HAS RUN AND THE STORE IS DECIDED, AND THE FINDING THAT MATTERS IS THAT THE
 TWO PATHS GET DIFFERENT ANSWERS** (`docs/evidence/kb-retrieval-bakeoff.md`, 31 Aug 2026;
@@ -1020,7 +1020,7 @@ adopted as D-502 on 1 Sep 2026):
   Reciprocal Rank Fusion, behind FORCEd RLS. Embeddings come from `gemini-embedding-2`
   (D-952) through Gemini's native `batchEmbedContents` on our existing Google key —
   **no new sub-processor** — only while the Google data-use attestation is recorded, and only
-  for accounts whose owner turned Pip on (`copilot/consent.account_content_may_reach_models`,
+  for accounts Pip is on for (`copilot/consent.account_content_may_reach_models`,
   the one check every automatic path to a language model asks; others search by keyword).
   Passages are embedded with the document prefix and the source's name as title, questions
   with the query prefix. One encoder, never a chain: two models' vectors are not comparable

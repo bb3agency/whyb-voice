@@ -80,14 +80,9 @@ describe("the business's own words (E-HOT, founder 5 Nov 2026)", () => {
     expect(insightWords(UNKNOWN_CAPABILITIES).outcome.promise_to_pay).toBe("Promised to pay");
   });
 
-  it("gives a campaign row the gate's own count, and a bought list its own refusal (L3-07)", () => {
-    expect(listBlockerNote({ consent_provenance_blocker: null, launch_blockers: 5 })?.badge).toBe(
-      "5 to fix",
-    );
-    expect(listBlockerNote({ consent_provenance_blocker: null, launch_blockers: 0 })).toBeUndefined();
-    expect(listBlockerNote({ consent_provenance_blocker: "consent_source_refused", launch_blockers: 3 })?.badge).toBe(
-      "Cannot be launched: bought list",
-    );
+  it("gives a campaign row the gate's own count (L3-07)", () => {
+    expect(listBlockerNote({ launch_blockers: 5 })?.badge).toBe("5 to fix");
+    expect(listBlockerNote({ launch_blockers: 0 })).toBeUndefined();
   });
 
   it("samples a column every business has, not a booking (L3-22)", () => {

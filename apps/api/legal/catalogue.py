@@ -105,6 +105,13 @@ PRE_REVIEW_SUFFIX = "+pre-review"
 #: Thirty whole days between the day the email goes and the day the revision binds.
 NOTICE: Final = timedelta(days=31)
 
+#: One email a week at most says that our agreements changed (D-1361): what is released within this
+#: long of the last one waits for the end of it and goes out together.
+EMAIL_EVERY: Final = timedelta(days=7)
+#: The first release day that waits. Until then each day's revisions were emailed on their own, and
+#: the days those accounts were told to accept by stand.
+WEEKLY_FROM: Final = date(2026, 12, 30)
+
 
 @dataclass(frozen=True, slots=True)
 class Revision:
@@ -121,17 +128,22 @@ class Revision:
     material: bool
     #: WHY this revision exists, for the reader deciding whether `material` is right.
     note: str
-    #: The IST day the owners are emailed that it changes (`workers/terms_notice`), which starts
-    #: the notice our Terms promise ("we may amend these terms on 30 days' notice by email").
-    #: Every material revision from D-1230 on has one; the older ones, None, bind at once.
+    #: The IST day it is released. The owners are emailed that day, or when the week's email goes
+    #: (`announced_on`, `workers/terms_notice`), which starts the notice our Terms promise ("we may
+    #: amend these terms on 30 days' notice by email"). Every material revision from D-1230 on has
+    #: one; the older ones, None, bind at once.
     notified_on: date | None = None
     #: What changes, in the client's words, for that email. Goes with `notified_on`.
     summary: str = ""
+    #: From this revision on, the document tells us to let the in-app assistant read the account
+    #: (D-1363). An account that has accepted every document with one is on
+    #: (`service.assistant_instructed_at`).
+    instructs_assistant: bool = False
 
     @property
     def binds_from(self) -> date | None:
         """The first IST day an account that has not accepted it is stopped; None for at once."""
-        return None if self.notified_on is None else self.notified_on + NOTICE
+        return None if self.notified_on is None else announced_on(self.notified_on) + NOTICE
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,10 +223,27 @@ _LIST_PHOTOS: Final = (
     "from a Google Sheet you choose."
 )
 
+_NUMBER_IN_EMAILS: Final = (
+    "The alerts and daily summaries we email you now have the caller's whole phone number, beside "
+    "their name and the call summary. The company that delivers our emails receives it too."
+)
+
 _CALENDAR_BOTH_WAYS: Final = (
     "Connecting Google Calendar lets your agent see when you are free, add bookings to it, and "
     "keep them the same in both places: we read bookings and events that have a phone number, "
     "and change or remove the ones booked here."
+)
+
+_LIST_CONFIRMED: Final = (
+    "Before a campaign starts, the person starting it confirms that everyone on the list is your "
+    "customer, contacted you, or agreed to be called, and that the list was not bought. We keep "
+    "who confirmed it and when. We no longer ask where a list came from."
+)
+_ASSISTANT_ON: Final = (
+    "Once you accept, the in-app assistant is on, unless you have turned it off. It reads your "
+    "account to help you, including people's phone numbers, contact details and call transcripts, "
+    "which are sent unmasked to the AI models that answer it. You can turn it off in Settings at "
+    "any time."
 )
 
 # Every published document, in the order `apps/web/src/lib/legal/index.ts` lists them, so
@@ -232,7 +261,7 @@ _CALENDAR_BOTH_WAYS: Final = (
 #
 # A MATERIAL one also takes `notified_on`, the day it is released, and `summary`: every account
 # that accepted the version before is emailed, and goes on under it for the thirty days our Terms
-# promise.
+# promise. One of a document nobody accepts is told in the same email.
 #
 # THE MIRROR'S ENTRY CARRIES ONE MORE FIELD THAN THIS ONE: a `contentHash` of the words
 # that revision publishes (see the header). Append the revision in both files, and print
@@ -644,8 +673,27 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 29),
                 summary=_CALENDAR_BOTH_WAYS,
             ),
+            Revision(
+                "42",
+                True,
+                "D-1363: the in-app assistant is on from the start and the account owner can turn "
+                "it off: sections 3.2, 4.2, 6, 8 and 10 no longer say that it waits for the "
+                "owner's tick. MATERIAL: what a client is told of when their account is read.",
+                notified_on=date(2026, 12, 30),
+                summary=_ASSISTANT_ON,
+                instructs_assistant=True,
+            ),
+            Revision(
+                "43",
+                True,
+                "D-1364: section 8 says that the email-delivery provider receives, in a lead alert "
+                "or a daily summary, the lead's name, phone number and the call summary. MATERIAL: "
+                "an existing company receives more.",
+                notified_on=date(2026, 12, 30),
+                summary=_NUMBER_IN_EMAILS,
+            ),
         ),
-        effective_date="2026-12-29",
+        effective_date="2026-12-30",
     ),
     LegalDocumentSpec(
         slug="terms",
@@ -906,6 +954,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1348: the content a client puts in names a website it asks us to read. NOT "
                 "MATERIAL: the client already warranted its rights to what it puts in.",
             ),
+            Revision(
+                "31",
+                True,
+                "D-1363: clause 5 says the in-app assistant is on from the start, by the client's "
+                "instruction in these terms, and that the account owner can turn it off; clauses 4 "
+                "and 14.2 follow. D-1379: clause 5 names the confirmation that a list was not "
+                "bought. MATERIAL: accepting is now the instruction the owner's tick was.",
+                notified_on=date(2026, 12, 30),
+                summary=_ASSISTANT_ON,
+                instructs_assistant=True,
+            ),
         ),
         effective_date="2026-12-30",
     ),
@@ -996,8 +1055,18 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 27),
                 summary=_AS_WE_WORK_TODAY,
             ),
+            Revision(
+                "11",
+                True,
+                "D-1379: section 2.5 asks for one confirmation before a campaign starts, that its "
+                "list is the client's customers, people who contacted them or agreed to be called "
+                "and was not bought, in place of a source and a date for each list; section 2.7 "
+                "follows. MATERIAL: what whoever starts a campaign says, and that we keep it.",
+                notified_on=date(2026, 12, 30),
+                summary=_LIST_CONFIRMED,
+            ),
         ),
-        effective_date="2026-12-27",
+        effective_date="2026-12-30",
     ),
     LegalDocumentSpec(
         slug="dpa",
@@ -1260,6 +1329,16 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "existing company receives more.",
                 notified_on=date(2026, 12, 30),
                 summary=_WHAT_IS_ADDED,
+            ),
+            Revision(
+                "28",
+                True,
+                "D-1363: clause 2 makes accepting the instruction to let the in-app assistant read "
+                "the account, on from the start until the account owner turns it off; clause 1 and "
+                "Annexes A and B follow. MATERIAL: the documented instruction changes.",
+                notified_on=date(2026, 12, 30),
+                summary=_ASSISTANT_ON,
+                instructs_assistant=True,
             ),
         ),
         effective_date="2026-12-30",
@@ -1612,6 +1691,23 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 30),
                 summary=_WHAT_IS_ADDED,
             ),
+            Revision(
+                "36",
+                True,
+                "D-1363: the language-models row and section 3.5 say that the in-app assistant is "
+                "on from the start and the account owner can turn it off. MATERIAL: an existing "
+                "company receives it without the owner's tick.",
+                notified_on=date(2026, 12, 30),
+                summary=_ASSISTANT_ON,
+            ),
+            Revision(
+                "37",
+                True,
+                "D-1364: the email-delivery row says that a lead alert or a daily summary carries "
+                "the lead's phone number, whole. MATERIAL: an existing company receives more.",
+                notified_on=date(2026, 12, 30),
+                summary=_NUMBER_IN_EMAILS,
+            ),
         ),
         effective_date="2026-12-30",
     ),
@@ -1816,6 +1912,24 @@ BLOCKING_SLUGS: tuple[str, ...] = tuple(doc.slug for doc in DOCUMENTS if doc.blo
 ACCEPTABLE_SLUGS: frozenset[str] = frozenset(BLOCKING_SLUGS)
 
 
+def announced_on(released: date) -> date:
+    """The IST day the email about what was released on `released` goes to the owners.
+
+    From the release days alone, so the email, the day an agreement binds and the day the console
+    says to accept by are the same for everybody and never disagree. A release on the very day a
+    week's email goes waits for the next: that email may have left already."""
+    last: date | None = None
+    days = {rev.notified_on for spec in DOCUMENTS for rev in spec.revisions if rev.notified_on}
+    for day in sorted(days):
+        if day > released:
+            break
+        if last is None or day < WEEKLY_FROM or day - last >= EMAIL_EVERY:
+            last = day
+        elif day >= last:
+            last += EMAIL_EVERY
+    return released if last is None else last
+
+
 def document(slug: str) -> LegalDocumentSpec | None:
     """Resolve a slug. A linear scan over eight entries rather than a dict, for the
     reason `apps/web/src/lib/legal/index.ts::legalDocument` gives: the argument comes off
@@ -1912,6 +2026,16 @@ def reached_revision(spec: LegalDocumentSpec, accepted_version: str, revision: s
     return known.index(accepted) >= known.index(revision)
 
 
+def assistant_instructions() -> list[tuple[LegalDocumentSpec, Revision]]:
+    """Each document that tells us to let the in-app assistant read the account, with the first
+    revision that does."""
+    return [
+        (spec, first)
+        for spec in DOCUMENTS
+        if (first := next((rev for rev in spec.revisions if rev.instructs_assistant), None))
+    ]
+
+
 def changed_since(spec: LegalDocumentSpec, accepted_version: str | None) -> bool:
     """Has the document moved since this acceptance, materially or not? Drives the
     banner; `reacceptance_required` drives the gate."""
@@ -1922,12 +2046,16 @@ __all__ = [
     "ACCEPTABLE_SLUGS",
     "BLOCKING_SLUGS",
     "DOCUMENTS",
+    "EMAIL_EVERY",
     "NOTICE",
     "PENDING_LEGAL_REVIEW",
     "PRE_REVIEW_SUFFIX",
+    "WEEKLY_FROM",
     "LegalDocumentSpec",
     "Revision",
     "accept_by",
+    "announced_on",
+    "assistant_instructions",
     "awaiting_acceptance",
     "binds_now",
     "changed_since",

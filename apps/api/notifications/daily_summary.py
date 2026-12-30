@@ -11,9 +11,8 @@ WHAT EACH CHANNEL CARRIES, AND WHY THEY DIFFER. The WhatsApp template carries co
 rupees only: WHYB Voice's WhatsApp account goes through a foreign processor, and the platform's
 templates carry no caller's details (`workers/whatsapp.py`, the hot-lead reasoning). The email
 also names the top three people who reached a goal and are waiting, each by the business's
-own outcome for their call, the name whole and the number masked to its last two
-digits, the hot-lead email's rule (`workers/notifications._compose`): a name is what makes the
-lead recognisable and nobody can ring it; the full number stays behind the dashboard login.
+own outcome for their call, with their name and whole number, so that the owner can ring them from
+it: the hot-lead email's rule and what it costs (`workers/notifications._compose`, D-1364).
 
 Figures: answered calls by `crm/performance.CONNECTED_SQL`; missed = inbound calls that did not
 connect; the owner's own test calls left out; leads are the people who became a lead that day
@@ -38,8 +37,9 @@ from apps.api.billing.history import spent_between
 from apps.api.billing.plans import IST
 from apps.api.callbacks import service as callbacks
 from apps.api.core.console_links import CONSOLE_BASE
-from apps.api.core.email_layout import NO_NAME, hidden_number
+from apps.api.core.email_layout import NO_NAME
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import number_ending, shown_phone
 from apps.api.crm.attention import goal_outcome_labels
 from apps.api.crm.lead_definition import (
     BECAME_LEADS_SQL,
@@ -50,8 +50,8 @@ from apps.api.crm.lead_definition import (
 from apps.api.crm.lens import CALL_AT, CALL_STATUS_GROUPS
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.crm.stage_labels import stage_labels
+from apps.api.legal.service import full_numbers_in_emails
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
-from apps.workers.redaction import redact
 
 #: When the summary goes (D-1048): `evening` (20:58 IST) covers up to `EVENING_CUT`, `morning`
 #: (08:00 IST) the day before, whole.
@@ -75,8 +75,9 @@ NAME_MAX: Final = 40
 class HotLead:
     #: The lead's name on one line, or None when none was captured.
     name: str | None
-    #: The number masked to its last two digits (`redaction.PHONE_MASK`).
-    phone_masked: str
+    #: Whole, in E.164, once the owner has been told (`full_numbers_in_emails`), else its ending in
+    #: words. Never logged (hard rule 6).
+    phone: str
     #: The business's own outcome their latest goal call ended on, or None.
     goal: str | None = None
 
@@ -263,6 +264,7 @@ async def build_summary(
     leads, hot = (await session.execute(_LEADS_SQL, {**binds, "goal": list(GOAL_BAND)})).one()
     top = (await session.execute(_TOP_HOT_SQL, {**binds, "n": TOP_HOT_LEADS})).all()
     goals = await goal_outcome_labels(session, [row[2] for row in top])
+    whole = await full_numbers_in_emails(session, tenant_id=tenant_id)
     follow_ups = await callbacks.count_waiting(session)
     spent = await spent_between(session, tenant_id=tenant_id, start=over.start, end=over.end)
     return DailySummary(
@@ -276,7 +278,7 @@ async def build_summary(
         top_hot=tuple(
             HotLead(
                 name=_one_line(row[0]),
-                phone_masked=redact(str(row[1])).text,
+                phone=str(row[1]) if whole else number_ending(str(row[1])),
                 goal=goals.get(row[2]),
             )
             for row in top
@@ -355,7 +357,7 @@ def email_facts(summary: DailySummary) -> list[tuple[str, str]]:
     facts += [
         (
             lead.goal or stage_name("hot", summary.stages),
-            f"{lead.name or NO_NAME} ({hidden_number(lead.phone_masked)})",
+            f"{lead.name or NO_NAME} ({shown_phone(lead.phone)})",
         )
         for lead in summary.top_hot
     ]

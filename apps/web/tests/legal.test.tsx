@@ -61,6 +61,13 @@ function vendorRowNames(doc: LegalDocument): string[] {
   );
 }
 
+/** The founder's sentence (D-1363), word for word: accepting a page that carries it turns Pip on. */
+const ASSISTANT_INSTRUCTION =
+  "The in-app assistant is on from the start. By accepting these terms you instruct us to let it " +
+  "read your account to help you. This includes people's phone numbers, contact details and call " +
+  "transcripts, which are sent unmasked to the AI models that answer it. The account owner can " +
+  "turn it off in Settings at any time.";
+
 /** Render one document the way its route does, with `params` already resolved. */
 async function renderDocument(slug: string): Promise<HTMLElement> {
   let container!: HTMLElement;
@@ -1140,15 +1147,16 @@ describe("what each document must contain", () => {
   });
 
   /**
-   * THE ASSISTANT IS UNMASKED ONCE THE OWNER TURNS IT ON, AND OUR STAFF SEE EVERYTHING (D-788).
+   * THE ASSISTANT IS ON AND UNMASKED FROM THE START, AND OUR STAFF SEE EVERYTHING (D-788, D-1363).
    *
    * Until D-788 four documents promised that a phone number reached the assistant's model
-   * as a marker and that no raw transcript was sent. After the owner's tick both are false,
-   * so the old sentences are refused and the new facts are pinned: the tick, the unmasked
+   * as a marker and that no raw transcript was sent. Both are false, so the old sentences are
+   * refused and the new facts are pinned: the founder's own sentence, word for word, in the three
+   * documents whose acceptance turns the assistant on (`legal/catalogue`), the unmasked
    * scope, the masked standby, the staff-access disclosure that replaced "need-to-know",
    * and the responsibility clauses in the two documents a client is bound by.
    */
-  it("states the owner's tick, the unmasked scope, staff access and who is responsible", () => {
+  it("states that accepting turns the assistant on, the unmasked scope, staff access and who is responsible", () => {
     const privacy = textOf(bySlug("privacy"));
     const dpa = textOf(bySlug("dpa"));
     const terms = textOf(bySlug("terms"));
@@ -1166,11 +1174,15 @@ describe("what each document must contain", () => {
       );
     }
 
-    // The tick, and what it releases.
-    expect(privacy).toMatch(/off for every account until the account owner turns it on/);
-    expect(privacy).toMatch(/We record who ticked it, when, and which\s+version/);
-    expect(dpa).toMatch(/That tick is your\s+documented instruction to send, unmasked/);
-    expect(terms).toMatch(/that tick is your instruction to us to send,\s+unmasked/);
+    // The instruction, in the words the founder approved, and no page still waiting for a tick.
+    for (const [slug, text] of Object.entries({ privacy, dpa, terms })) {
+      expect(text, `/legal/${slug} does not carry the instruction`).toContain(ASSISTANT_INSTRUCTION);
+    }
+    for (const [slug, text] of Object.entries({ privacy, dpa, terms, subprocessors })) {
+      expect(text, `/legal/${slug} still says the owner turns the assistant on`).not.toMatch(
+        /who ticked it|that tick|(?:owner|has) turned? (?:it|the assistant) on|until (?:the|that|its) account(?:'s)? owner turns/i,
+      );
+    }
     // The standby whose terms permit training stays masked.
     expect(subprocessors).toMatch(
       /As the assistant's standby it receives only the assistant conversation's text/,
@@ -1194,7 +1206,7 @@ describe("what each document must contain", () => {
     expect(dpa).toMatch(/WHYB Voice is not responsible for: that data/);
     expect(terms).toMatch(/Nothing\s+in this clause limits a duty the law places on us/);
     expect(dpa).toMatch(/Nothing in this Addendum limits a duty the law places on us/);
-    expect(terms).toMatch(/the account owner's decision\s+to turn it on/);
+    expect(terms).toMatch(/your instruction to let it\s+read your account/);
   });
 
   it("resolves every clause reference in the published prose", () => {

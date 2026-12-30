@@ -248,7 +248,7 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/agents": [],
     "/v1/business-profile": businessProfileFixture(),
     "/v1/business-copy": { placeholders: null, steps: [], caller_details: [], example_questions: [], language: null, generated_at: null, refresh: null },
-    "/v1/copilot/consent": { status: "accepted", can_accept: true, can_withdraw: true, text: "", text_sha256: "a", version: 1, accepted_at: null, withdrawn_at: null },
+    "/v1/copilot/consent": { status: "accepted", can_accept: true, can_withdraw: true, accepted_at: null, withdrawn_at: null },
     "/v1/agents/engine-catalogue": { available: true, voices: [], models: [] },
     [`/v1/agents/engine-catalogue?agent_id=${AGENT_ID}`]: { available: true, voices: [], models: [] },
     "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },

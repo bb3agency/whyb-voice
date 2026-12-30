@@ -5,9 +5,12 @@ import { CalendarClock, Repeat } from "lucide-react";
 
 import { ActionButton, type ActionFeedback } from "@/components/arc/feedback";
 import { Disclosure, FIELD_HINT, ProblemNotice } from "@/components/ui";
-import { recurrenceUntil, type NewRecurrence, type useLaunchCheck } from "@/lib/api/campaigns";
+import { recurrenceUntil, type CampaignProgress, type NewRecurrence, type useLaunchCheck } from "@/lib/api/campaigns";
+import { useClientRealm } from "@/lib/api/session";
 
 import { RepeatFields, StartAtFields } from "./ScheduleFields";
+import { readyToTick } from "./blockerCopy";
+import { useNotColdCallingTick } from "./NotColdCalling";
 import { FireTimeRefusal } from "./scheduleCopy";
 import { Why } from "@/components/why";
 import type { ScheduleFormState } from "./campaignForm";
@@ -38,6 +41,8 @@ export function startProblem(startIso: string | null, startDate: string, now = s
  * from a verdict we do not have (§52).
  */
 export function ArmingForms({
+  campaignId,
+  progress,
   status,
   check,
   schedule,
@@ -49,6 +54,8 @@ export function ArmingForms({
 }: {
   /** The weekly repeat; off where only a later start is offered (Other call settings). */
   showRepeat?: boolean;
+  campaignId: string;
+  progress: CampaignProgress | undefined;
   status: string | null;
   check: ReturnType<typeof useLaunchCheck>;
   schedule: ActionFeedback<string>;
@@ -60,6 +67,10 @@ export function ArmingForms({
   // Field messages appear once a submit was tried, never while the person is still typing.
   const [triedStart, setTriedStart] = useState(false);
   const [triedRepeat, setTriedRepeat] = useState(false);
+  // Nobody is there to tick it when the start fires.
+  const { session } = useClientRealm();
+  const startTick = useNotColdCallingTick(session, campaignId, progress);
+  const repeatTick = useNotColdCallingTick(session, campaignId, progress);
   if (!check.data) return null;
 
   const { startIso, startDate, repeatDays, repeatTime, repeatEnds } = scheduleForm;
@@ -83,15 +94,16 @@ export function ArmingForms({
             onSubmit={(event) => {
               event.preventDefault();
               setTriedStart(true);
-              if (startProblem(startIso, startDate) === null && startIso) schedule.run(startIso);
+              if (startProblem(startIso, startDate) === null && startIso) startTick.then(() => schedule.run(startIso));
             }}
           >
-            {!check.data.ready && <FireTimeRefusal kind="start" when="arming" />}
+            {!readyToTick(check.data) && <FireTimeRefusal kind="start" when="arming" />}
             <StartAtFields
               schedule={scheduleForm}
               dateError={startError && startDate ? null : startError}
               timeError={startError && startDate ? startError : null}
             />
+            {startTick.box}
             {schedule.error != null && <ProblemNotice error={schedule.error} />}
             <ActionButton
               type="submit"
@@ -126,11 +138,12 @@ export function ArmingForms({
             event.preventDefault();
             setTriedRepeat(true);
             if (repeatDays.length === 0) return;
-            repeat.run({ days: repeatDays, at: repeatTime, until: recurrenceUntil(repeatEnds) });
+            repeatTick.then(() => repeat.run({ days: repeatDays, at: repeatTime, until: recurrenceUntil(repeatEnds) }));
           }}
         >
-          {!check.data.ready && <FireTimeRefusal kind="repeat" when="arming" />}
+          {!readyToTick(check.data) && <FireTimeRefusal kind="repeat" when="arming" />}
           <RepeatFields schedule={scheduleForm} daysError={daysError} />
+          {repeatTick.box}
           {repeat.error != null && <ProblemNotice error={repeat.error} />}
           <ActionButton
             type="submit"

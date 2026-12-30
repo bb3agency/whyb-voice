@@ -107,10 +107,11 @@ import atexit
 import queue
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 from apps.api.core.alarm_severity import (
@@ -186,6 +187,23 @@ def alert_scope() -> Iterator[list[str]]:
         _alert_scope.reset(token)
 
 
+#: While set, the alarms that a message did not reach somebody are kept here and not raised.
+_kept: ContextVar[list[Callable[[], None]] | None] = ContextVar("whyb_kept_alarms", default=None)
+
+
+@contextmanager
+def keep_delivery_alarms() -> Iterator[list[Callable[[], None]]]:
+    """Collect the `WORKER_DELIVERY` alarms of this block for its owner, who raises them by
+    calling them once outside it, or drops them: "tell the client yourself" is untrue of a message
+    that is about to be sent again (`workers/mail_again`)."""
+    kept: list[Callable[[], None]] = []
+    token = _kept.set(kept)
+    try:
+        yield kept
+    finally:
+        _kept.reset(token)
+
+
 def alert(
     stage: FailureStage,
     code: str,
@@ -214,6 +232,10 @@ def alert(
     value of OURS or a vendor's id for a thing, never a caller's data: it is not redacted.
     A code in `alarm_severity.ONE_MAIL_EACH` takes it from the id that table names.
     """
+    kept = _kept.get()
+    if kept is not None and stage == "WORKER_DELIVERY":
+        kept.append(partial(alert, stage, code, detail=detail, episode=episode, **ids))
+        return
     severity = severity_of(code)
     scope = _alert_scope.get()
     if scope is not None:
@@ -1100,6 +1122,7 @@ __all__ = [
     "alert_scope",
     "configure_alerts",
     "flush_alerts",
+    "keep_delivery_alarms",
     "record_campaign_dials",
     "record_compliance_block",
     "record_dispatch_tick",

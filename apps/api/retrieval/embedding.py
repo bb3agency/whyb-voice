@@ -209,7 +209,7 @@ NO_VECTOR: Final = QuestionVector(vector=None)
 async def question_leg(session: AsyncSession, *, tenant_id: UUID, feature: str) -> ChatLeg | None:
     """Where this account's question may be sent to be embedded, or None when it may not be:
     no attested price (hard rule 7, asked before the provider is), no key or data-use
-    attestation, an owner who has not turned Pip on, or the platform brake."""
+    attestation, an account Pip is not on for, or the platform brake."""
     if not embedding_price_is_billable():
         log.info("query_embedding_unpriced", extra={"model": EMBEDDING_MODEL, "feature": feature})
         return None

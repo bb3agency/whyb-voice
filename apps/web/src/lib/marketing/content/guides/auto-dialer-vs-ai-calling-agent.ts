@@ -107,7 +107,7 @@ export const page: ContentPageCopy = {
           items: [
             "Your business is verified, and the owner accepts a no-cold-calls pledge, before the first outgoing call.",
             "You confirm the numbers your agents call from. A call from any other number is refused.",
-            "Each list needs its source and the date people agreed to be called. “Purchased list” is one of the choices, and choosing it stops the campaign.",
+            "Before a list is called, you confirm that everyone on it is your customer, contacted you, or agreed to be called, and that it was not bought.",
             "Calls go out between 9 am and 9 pm, after a do-not-call check on each one.",
             "Promotional lists wait until a check against the national preference register is on record.",
           ],

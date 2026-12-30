@@ -20,7 +20,7 @@
     "Free trial or no credit: add credit in [[Billing]].",
     "Your business is not verified, or the no-cold-calls promise is not accepted. Open [[Settings]], then [[Verify your business]].",
     "Nobody to call: add people on [[People]]. Numbers on the do-not-call list do not count.",
-    "[[Checks]] does not say where the list came from, or the answer is a bought list or too old.",
+    "The box [[This is not cold calling]] is not ticked. It is in the window that starts the campaign.",
     "The agent is not live, or only answers calls. Change it in [[Agent]] on the [[Script]] tab.",
     "No phone number that can make calls. Open [[Inbound]], then [[Phone numbers]].",
     "A line in the script needs fixing, or it talks about offers.",
@@ -40,6 +40,7 @@
   "sources": [
     "apps/web/src/app/c/[slug]/campaigns/StartCampaign.tsx",
     "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
+    "apps/api/campaigns/not_cold_calling.py",
     "apps/web/src/app/c/[slug]/campaigns/blockerCopy.tsx",
     "apps/web/src/app/c/[slug]/campaigns/CampaignBoosters.tsx",
     "apps/web/src/app/c/[slug]/campaigns/LaunchGate.tsx",

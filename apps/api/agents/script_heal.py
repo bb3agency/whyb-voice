@@ -205,7 +205,7 @@ async def queue_after_save(
     """In the saving transaction: ask for a pass over the saved script. True when a job was
     promised. A pass already waiting is pushed back instead (`DEBOUNCE_S`).
 
-    Nobody pressed a button for this pass, so an account whose owner has not turned Pip on is
+    Nobody pressed a button for this pass, so an account Pip is not on for is
     marked `skipped`, which the sweep asks again each hour."""
     if script is None or script.raw_override:
         return False

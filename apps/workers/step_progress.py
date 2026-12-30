@@ -4,7 +4,7 @@
 One answer on the Gemini leg alone (`ask_json(gemini_only=True)`): it reads callers' words,
 redacted, and must not reach a vendor whose terms permit training on inputs (Sarvam ToS
 s.17.5, D-827), the lead-detail suggestions' reason. Nobody pressed a button for it, so an
-account whose owner has not turned Pip on is not read (`account_content_may_reach_models`)
+account Pip is not on for is not read (`account_content_may_reach_models`)
 and its calls keep the extraction's own reading.
 
 A REACHED CLAIM NEEDS THE PERSON'S OWN WORDS. Each `reached` names a caller line and quotes
@@ -503,7 +503,7 @@ async def judge_call_steps(
     outcomes: Sequence[BusinessOutcome] = (),
 ) -> StepProgress | None:
     """The call's stored reading, else a new one stored now; None for a call with no script
-    of steps, no words, or an account whose owner has not turned Pip on. `goal` is the
+    of steps, no words, or an account Pip is not on for. `goal` is the
     campaign's goal (the script's own when None) and `outcomes` the agent's business
     outcomes, each mapped onto the step it means."""
     async with tenant_session(tenant_id) as session:

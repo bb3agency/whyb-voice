@@ -277,20 +277,15 @@ export const ACCEPTABLE_USE: LegalDocument = {
             {
               kind: "para",
               text:
-                "Every campaign must record where the contacts came from and when consent " +
-                "was obtained. A campaign whose source has not been declared is refused " +
-                "until you record it.",
+                "Before a campaign starts, the person starting it confirms that everyone on " +
+                "the list is your customer, contacted you, or agreed to be called, and that " +
+                "the list was not bought. We keep who confirmed it and when.",
             },
             {
               kind: "callout",
               tone: "warning",
               title: "Purchased lists are refused, in writing, as policy",
               text:
-                'The source options deliberately include "purchased list". That is not ' +
-                "an oversight and it is not an invitation: the option exists so that the " +
-                "answer can be given honestly and then refused. " +
-                "A list of options containing only acceptable answers does not stop " +
-                "purchased lists, it hides them behind whichever option sounds nearest. " +
                 "If your list was bought, scraped, harvested from a directory, or obtained " +
                 "from a third party without the people on it agreeing to be contacted by " +
                 "you, do not upload it to WHYB Voice.",
@@ -391,7 +386,7 @@ export const ACCEPTABLE_USE: LegalDocument = {
               text:
                 "A business-initiated WhatsApp message needs its own opt-in, recorded with " +
                 "its source and its date. Consent to be called never satisfies it, a " +
-                "campaign's consent provenance never satisfies it, and nothing backfills " +
+                "confirmation made before a campaign never satisfies it, and nothing backfills " +
                 "it. A stale opt-in stops authorising messages when its validity window " +
                 "closes. The messaging gate is in addition to the do-not-call check, never " +
                 "instead of it.",

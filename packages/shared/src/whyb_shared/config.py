@@ -2523,8 +2523,7 @@ class Settings(BaseSettings):
     #
     # `0` DISABLES THE AGE CHECK, and is offered because "we do not yet know" is a real
     # operator position and is better held explicitly than by an operator typing 36500.
-    # Every other blocker on the list — provenance recorded, source not purchased — keeps
-    # running at 0.
+    # Every other blocker on the list keeps running at 0.
     campaign_consent_max_age_days: int = Field(default=365, ge=0, le=36_500)
     # While the product is being built (founder, 16 Nov 2026: "this is still development phase
     # and let's delete till the app is finalized"), an archived campaign that already called

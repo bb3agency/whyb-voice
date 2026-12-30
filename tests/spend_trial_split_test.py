@@ -15,12 +15,13 @@ import pytest
 from apps.api.billing import spend_routes
 from apps.api.billing.attribution import month_trial_cost_inr, period_attribution
 from apps.api.billing.invoice import build_invoice
+from apps.api.billing.lots import CallDemand
 from apps.api.billing.number_rental import (
     charge_number_rental,
     record_engine_number_rental,
     today_ist,
 )
-from apps.api.billing.service import current_billing_month
+from apps.api.billing.service import LotRates, charge_for_call, current_billing_month, record_entry
 from apps.api.billing.trials import end_trial, start_trial
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -200,6 +201,41 @@ async def test_the_clients_breakdown_during_a_trial_is_the_trials_calls() -> Non
     assert (usage["calls"], spend["calls"]) == (1, 1)
     assert Decimal(str(usage["minutes_used"])) == Decimal(str(spend["minutes_used"])) == 2
     assert spend["itemised_charge_inr"] == spend["period_charge_inr"] == "0.00"
+
+
+async def test_a_call_paid_for_before_a_gift_trial_stays_in_the_breakdown() -> None:
+    """The month's charge is what left the wallet, so the call it paid for is listed under it."""
+    tenant_id, agent_id = await _spend_tenant(monthly_fee=None)
+    now = datetime.now(UTC)
+    m = minute_inside(now, back=10)
+    paid = await _metered_call(tenant_id, agent_id, seconds=60, unit_cost="0.1", at=now - 3 * m)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET plan_tier = 'prepaid' WHERE id = :t"), {"t": tenant_id}
+        )
+        await record_entry(
+            session, tenant_id=tenant_id, delta=Decimal("500.00"), reason="topup", ref="rzp_gift"
+        )
+        await charge_for_call(
+            session,
+            tenant_id=tenant_id,
+            call_id=paid,
+            demand=CallDemand(
+                minutes=Decimal("1"),
+                voice_tier="clear",
+                fallback_rates=LotRates(Decimal("5.00"), Decimal("5.00")),
+            ),
+        )
+    await _open_trial(tenant_id, started=now - 2 * m)
+    free = await _metered_call(tenant_id, agent_id, seconds=120, unit_cost="0.1", at=now - m)
+
+    _usage, spend = await _client_month(tenant_id)
+
+    calls = spend["top_calls"]
+    assert isinstance(calls, list)
+    assert [c["call_id"] for c in calls] == [str(paid), str(free)]
+    assert spend["itemised_charge_inr"] == spend["period_charge_inr"]
+    assert Decimal(str(spend["period_charge_inr"])) == 5
 
 
 async def test_an_invoiced_month_is_shared_among_the_calls_it_charges() -> None:

@@ -48,9 +48,16 @@ from apps.api.campaigns import (
 )
 from apps.api.campaigns import engine_agent as campaign_engine_agent
 from apps.api.campaigns import workspace as campaign_workspace
-from apps.api.campaigns.consent_again import ConsentStep, consent_step, record_consent
 from apps.api.campaigns.finish import FinishState
 from apps.api.campaigns.finish_shapes import FinishSource
+from apps.api.campaigns.not_cold_calling import (
+    CONFIRMED_ACTION,
+    STATEMENT_DETAIL,
+    STATEMENT_LABEL,
+    STATEMENT_SHA256,
+    STATEMENT_VERSION,
+)
+from apps.api.campaigns.not_cold_calling import confirm as confirm_list
 from apps.api.campaigns.speed import LimitedBy
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.pacing import RECENT_SKIP_MAX_DAYS, RECENT_SKIP_MIN_DAYS
@@ -96,23 +103,24 @@ class BusinessHoursOut(Strict):
     days: list[Weekday]
 
 
-class ConsentProvenanceIn(Strict):
-    """Where this list's consent came from, and when (SEC-COMP §3).
+class NotColdCallingIn(Strict):
+    """The tick, and the version of the words that were on the screen."""
 
-    `source` is a Literal, not a string: the wire type IS the enum, so the generated
-    TypeScript client offers a client the five real answers instead of a free-text box
-    somebody types "yes" into. `purchased_list` is offered because the gate has to be
-    able to refuse it by name — see campaigns/models.py.
-    """
+    confirmed: Literal[True]
+    statement_version: int
 
-    source: Literal[
-        "existing_customer",
-        "inbound_enquiry",
-        "web_form_optin",
-        "offline_form_optin",
-        "purchased_list",
-    ]
-    collected_at: Instant
+
+class NotColdCallingOut(Strict):
+    """What the start window asks (D-1379), in the words that are recorded with the answer."""
+
+    label: str = STATEMENT_LABEL
+    detail: str = STATEMENT_DETAIL
+    statement_version: int = STATEMENT_VERSION
+    #: To be ticked before the next start: never yet, too long ago, or people were added since.
+    needed: bool
+    confirmed_at: datetime | None = None
+    #: Who ticked it; None once they are gone, and for an answer from before the tick.
+    confirmed_by: str | None = None
 
 
 #: What a client may file a campaign as. `transactional` is not offered (D-773): a campaign
@@ -190,10 +198,6 @@ class CreateCampaignIn(Strict):
     calling_hours: CallingHoursIn | None = None
     #: None = the business's calling days.
     calling_days: CallingDaysIn | None = None
-    # Optional to CREATE, mandatory to LAUNCH. An older frontend can still draft a
-    # campaign; nothing it drafts can dial until the provenance question is answered,
-    # because the gate — not this schema — is where the requirement is enforced.
-    consent_provenance: ConsentProvenanceIn | None = None
     # None = three tries, 30 then 120 minutes apart (`service.DEFAULT_RETRY_POLICY`).
     retry_policy: RetryPolicyIn | None = None
 
@@ -722,8 +726,7 @@ class ProgressOut(Strict):
     purpose: str | None
     goal: str | None
     number_id: UUID | None
-    consent_source: str | None
-    consent_collected_at: datetime | None
+    not_cold_calling: NotColdCallingOut
     created_at: datetime
     retry_policy: RetryPolicyOut
     #: Why a paused campaign is paused (`service.PAUSE_REASON_SQL`); None unless paused.
@@ -806,25 +809,13 @@ class ProgressOut(Strict):
     #: Call-backs promised on this campaign's calls that still wait: what Stop and Archive call
     #: off for good (D-1218), said before the owner confirms either.
     call_backs_waiting: int = 0
-    #: What the owner may do about the list's consent now (D-1219): `record` any source and
-    #: date, `confirm_again` with a newer date than `consent_collected_at`, or None.
-    consent_step: ConsentStep | None = None
 
 
 class CampaignSummaryOut(Strict):
     """One row of the campaign list.
 
-    `consent_provenance_blocker` is the only DERIVED field here, and it is derived on
-    purpose (see `service.list_campaigns` for the full argument): it answers "what does
-    this row need" rather than "what did they answer", so the list cannot mistake a
-    purchased list — recorded, refused, unfixable — for an answered one. It is a named
-    rule rather than a boolean because the two values have different remedies: the
-    client can clear `consent_provenance_missing` in the provenance form, and nobody can
-    clear `consent_source_refused`. The names are the launch gate's own, so the list and
-    `/launch-check` explain the same fact with the same words.
-
-    NULL means "nothing to do here", which covers both an answered draft and every
-    campaign past the point where provenance can still be recorded.
+    `unconfirmed`: nobody has said yet that this list is no cold calling, which is ticked in the
+    start window. False once the campaign has started.
     """
 
     id: UUID
@@ -835,11 +826,7 @@ class CampaignSummaryOut(Strict):
     connected: int
     launched_at: datetime | None
     created_at: datetime
-    # A Literal, not `str | None`: the generated TypeScript client then offers the two
-    # real values, and a screen switching on them cannot invent a third.
-    consent_provenance_blocker: (
-        Literal["consent_provenance_missing", "consent_source_refused"] | None
-    ) = None
+    unconfirmed: bool = False
     pause_reason: PauseReason | None = None
     #: How many things the launch gate names for a draft or scheduled campaign, from the
     #: gate itself (`service.with_launch_blockers`, L3-07); None past launch, and on the
@@ -1122,13 +1109,7 @@ async def create_campaign(
     request: Request,
     principal: Principal = Depends(requires("leads:dispatch")),
 ) -> CreateCampaignOut:
-    """Create a draft, recording a consent declaration made with it.
-
-    The new-campaign flow asks where the list came from in the same step as the list, so
-    this is where most declarations now arrive. It writes the same audit row as
-    `declare_consent_provenance`, because the attributability that route argues for does
-    not depend on which request carried the answer.
-    """
+    """Create a draft."""
     assert principal.tenant_id is not None
     tenant_id = principal.tenant_id
 
@@ -1146,33 +1127,12 @@ async def create_campaign(
             ),
             calling_hours=payload.calling_hours.model_dump() if payload.calling_hours else None,
             calling_days=list(payload.calling_days) if payload.calling_days else None,
-            consent_source=(
-                payload.consent_provenance.source if payload.consent_provenance else None
-            ),
-            consent_collected_at=(
-                payload.consent_provenance.collected_at if payload.consent_provenance else None
-            ),
             retry_policy=_retry_policy(payload.retry_policy),
             purpose=payload.purpose,
             goal=payload.goal,
         )
         if payload.main_task and payload.main_task.strip():
             await campaign_workspace.save_main_task(session, campaign_id, payload.main_task)
-        if payload.consent_provenance is not None:
-            provenance = payload.consent_provenance
-            await write_audit(
-                session,
-                action="campaign.consent_provenance_declared",
-                actor=principal,
-                tenant_id=tenant_id,
-                object_type="campaign",
-                object_id=str(campaign_id),
-                ip=client_request_ip(request),
-                summary={
-                    "source": provenance.source,
-                    "collected_at": provenance.collected_at.isoformat(),
-                },
-            )
         return CreateCampaignOut(id=campaign_id, status="draft")
 
     return await make_once(
@@ -1187,63 +1147,53 @@ async def create_campaign(
 
 
 @router.post(
-    "/{campaign_id}/consent-provenance",
+    "/{campaign_id}/not-cold-calling",
     status_code=204,
     openapi_extra=permission_meta("leads:dispatch"),
-    summary="Where this list's consent came from (SEC-COMP §3), or confirmed again once started",
+    summary="Confirm that calling this list is not cold calling, before it starts",
     description=(
-        "Before the campaign starts: any source and date. Once it has started, the consent on "
-        "record may be confirmed again with a newer date (`consent_not_newer` otherwise); a "
-        "bought list is refused (`consent_source_refused`) and so is a first record "
-        "(`campaign_not_draft`). `consent_step` on the campaign says which applies. A running "
-        "campaign held only by old consent goes on by itself; a paused one waits for Resume."
+        "One tick, asked for before the first start, and again when people were added since or "
+        "the last one is too old: `not_cold_calling.needed` on the campaign says when. Send the "
+        "`statement_version` that was on the screen. A start or resume without it is refused."
     ),
 )
-async def declare_consent_provenance(
+async def confirm_not_cold_calling(
     campaign_id: UUID,
-    payload: ConsentProvenanceIn,
+    payload: NotColdCallingIn,
     session: Session,
     request: Request,
     principal: Principal = Depends(requires("leads:dispatch")),
 ) -> None:
-    """The answer path for a draft made without a record, and the owner's way to confirm the
-    consent again on a campaign that has started (`campaigns/consent_again`, D-1219).
-
-    Audited: a client's assertion about where five thousand phone numbers came from is
-    exactly the kind of statement that has to be attributable later — it is the record
-    §3's "refused, in writing" refers to. `leads:dispatch`, not a read permission,
-    because declaring provenance is what unlocks dialling.
-
-    **204, and the alternative considered was a body naming the resulting blocker.** The
-    interesting half of this answer is that `purchased_list` is recorded and then refused
-    (`consent_source_refused`), and a client deserves to see that — but `GET
-    /launch-check` is the one authority on what blocks a launch, and the screen re-reads
-    it the moment this returns. A second copy of that verdict here would be a second
-    thing to keep in step with the gate, which is how the list and the check come to
-    disagree. `{"status": "recorded"}` was the third option and the worst of them: a
-    constant the caller already knows, shaped like a model, invisible to the generated
-    client and to the redaction guardrail alike.
-    """
+    """Audited: a client's word about the people on a list has to be attributable to a person when
+    one of them complains. `GET /launch-check` stays the one authority on what else holds a start,
+    so this answers with nothing."""
     assert principal.tenant_id is not None
-    replaced = await record_consent(
+    if principal.client_user_id is None:
+        raise ProblemError(
+            kind="permission",
+            code="not_cold_calling_yours_to_say",
+            title="Only the business can confirm this",
+            detail="Somebody of the business has to confirm that this is not cold calling.",
+            remediation="Ask them to tick it when they start the campaign.",
+        )
+    replaced = await confirm_list(
         session,
-        tenant_id=principal.tenant_id,
         campaign_id=campaign_id,
-        consent_source=payload.source,
-        consent_collected_at=payload.collected_at,
+        statement_version=payload.statement_version,
+        user_id=principal.client_user_id,
     )
     await write_audit(
         session,
-        action="campaign.consent_provenance_declared",
+        action=CONFIRMED_ACTION,
         actor=principal,
         tenant_id=principal.tenant_id,
         object_type="campaign",
         object_id=str(campaign_id),
         ip=client_request_ip(request),
         summary={
-            "source": payload.source,
-            "collected_at": payload.collected_at.isoformat(),
-            "confirmed_again": replaced is not None,
+            "statement_version": payload.statement_version,
+            "sha256": STATEMENT_SHA256,
+            "again": replaced is not None,
         },
     )
 
@@ -2721,15 +2671,7 @@ async def progress(
 ) -> ProgressOut:
     result: dict[str, Any] = await service.campaign_progress(session, campaign_id)
     waiting = await waiting_of_campaign(session, campaign_id)
-    step = consent_step(
-        result["status"],
-        launched=result["launched_at"] is not None,
-        archived=result["archived_at"] is not None,
-        source=result["consent_source"],
-    )
-    return ProgressOut.model_validate(
-        {**result, "call_backs_waiting": waiting, "consent_step": step}
-    )
+    return ProgressOut.model_validate({**result, "call_backs_waiting": waiting})
 
 
 __all__ = ["router"]

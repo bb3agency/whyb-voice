@@ -89,10 +89,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import smtplib
 import ssl
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from contextvars import ContextVar, Token
+from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import formataddr, parseaddr
 from types import MappingProxyType
@@ -202,6 +205,41 @@ def _domain(address: str) -> str:
     return address.rpartition("@")[2] or "unknown"
 
 
+@dataclass
+class MailSeen:
+    """What became of the emails sent inside a `mail_seen` block."""
+
+    #: Those the mail service itself did not take: it did not answer, was at fault, or refused our
+    #: key. Not one it refused for what it is or whom it is to.
+    away: list[str] = field(default_factory=list)
+    taken: int = 0
+
+
+#: An object to write in, for `alerting._alert_scope`'s reason: a send runs on another thread, in a
+#: copy of the context.
+_SEEN: ContextVar[MailSeen | None] = ContextVar("mail_seen", default=None)
+
+
+@contextmanager
+def mail_seen() -> Iterator[MailSeen]:
+    seen = MailSeen()
+    token = _SEEN.set(seen)
+    try:
+        yield seen
+    finally:
+        _SEEN.reset(token)
+
+
+def _note_away(why: str) -> None:
+    if (seen := _SEEN.get()) is not None:
+        seen.away.append(why)
+
+
+def _note_taken() -> None:
+    if (seen := _SEEN.get()) is not None:
+        seen.taken += 1
+
+
 def _message_id(decoded: Any) -> str | None:
     """The ONE field this module reads out of a Resend response body.
 
@@ -230,8 +268,25 @@ _IDEMPOTENCY_SCOPE_MAX: Final = 200
 _JOB_SCOPE: ContextVar[str | None] = ContextVar("email_job_scope", default=None)
 
 
+#: What `workers/mail_again` puts behind the id of a job it runs again.
+_MAIL_ROUND: Final = re.compile(r":mail(\d+)$")
+
+
+def mail_round(job_id: str | None) -> int:
+    """How often this job was run again since the mail service was away; 0 for its first run."""
+    found = _MAIL_ROUND.search(job_id or "")
+    return int(found[1]) if found else 0
+
+
+def next_mail_round(job_id: str) -> str:
+    return f"{_MAIL_ROUND.sub('', job_id)}:mail{mail_round(job_id) + 1}"
+
+
 def email_job_scope(job_id: str | None) -> Token[str | None]:
-    """Emails sent from here on are this job's. Its id is digested: some name what they are for."""
+    """Emails sent from here on are this job's. Its id is digested: some name what they are for.
+    A job run again because the mail service was away is still the same job here."""
+    if job_id:
+        job_id = _MAIL_ROUND.sub("", job_id)
     return _JOB_SCOPE.set(
         f"job/{hashlib.sha256(job_id.encode()).hexdigest()[:32]}" if job_id else None
     )
@@ -381,6 +436,7 @@ class ResendTransport:
                     "error": type(exc).__name__,
                 },
             )
+            _note_away(type(exc).__name__)
             return False
 
         status = response.status_code
@@ -402,8 +458,11 @@ class ResendTransport:
                 },
             )
             self._expect_a_report()
+            _note_taken()
             return True
 
+        if status in (401, 403, 429) or status >= 500:
+            _note_away(f"status {status}")
         self._refuse(status, to)
         return False
 
@@ -518,6 +577,14 @@ class ResendTransport:
         )
 
 
+#: The server was there and did not want this message.
+_SMTP_REFUSED_THIS_ONE: Final = (
+    smtplib.SMTPRecipientsRefused,
+    smtplib.SMTPSenderRefused,
+    smtplib.SMTPDataError,
+)
+
+
 class SmtpTransport:
     """The escape hatch (`EMAIL_PROVIDER=smtp`). See the module docstring for why it is
     kept rather than migrated away: it is what makes a provider outage a config change."""
@@ -576,6 +643,11 @@ class SmtpTransport:
                     smtp.login(self._username, self._password)
                 smtp.send_message(message)
         except (OSError, smtplib.SMTPException) as exc:
+            if not isinstance(
+                exc,
+                smtplib.SMTPRecipientsRefused | smtplib.SMTPSenderRefused | smtplib.SMTPDataError,
+            ):
+                _note_away(type(exc).__name__)
             # Return False rather than raising: the CALLER decides whether a failed
             # notification should retry the whole job, and it records the outcome on
             # the lead timeline either way.
@@ -589,6 +661,7 @@ class SmtpTransport:
             )
             return False
         log.info("email_sent", extra={"transport": self.name, "recipient_domain": _domain(to)})
+        _note_taken()
         return True
 
 
@@ -774,6 +847,7 @@ __all__ = [
     "SENDER_NAMES",
     "ConsoleTransport",
     "EmailPurpose",
+    "MailSeen",
     "NullTransport",
     "ResendTransport",
     "SmtpTransport",
@@ -781,5 +855,8 @@ __all__ = [
     "email_job_scope",
     "end_email_job_scope",
     "get_transport",
+    "mail_round",
+    "mail_seen",
+    "next_mail_round",
     "resend_idempotency_key",
 ]

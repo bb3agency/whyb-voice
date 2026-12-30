@@ -27,7 +27,6 @@ import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from apps.api.agents import service as agents_service
-from apps.api.campaigns import service as campaigns
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -37,6 +36,7 @@ from apps.workers.pipeline import _campaign_goal, _load_call_context
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, text
 from tests.agent_lifecycle_test import _tenant
+from tests.conftest import create_campaign_as_recorded
 from tests.dispatch_budget_test import _dlt_rows
 from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
 from whyb_shared.lead_fields import CORE_KEYS
@@ -84,7 +84,7 @@ async def _keys(tenant_id: UUID, table: str, job_id: UUID) -> list[str]:
 async def _campaign(tenant_id: UUID, agent_id: UUID) -> UUID:
     number_id, template_id = await _dlt_rows(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
-        return await campaigns.create_campaign(
+        return await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

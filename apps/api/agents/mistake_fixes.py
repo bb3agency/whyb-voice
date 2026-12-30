@@ -339,7 +339,7 @@ async def open_fixes(
     kind handed over or closed before starts again on its own row, so an agent has one row per
     kind it is still making (D-1135). A kind no script check can trace opens none.
 
-    None opens while the owner has Pip off: the fix is Pip's draft, written by a model from
+    None opens while Pip is not on: the fix is Pip's draft, written by a model from
     the line's or campaign's script, and nobody asked for it. The mistake still shows on the
     Training tab, and the first call showing it after Pip is on opens the fix."""
     if not await account_content_may_reach_models(session, tenant_id=tenant_id):

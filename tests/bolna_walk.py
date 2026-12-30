@@ -737,7 +737,6 @@ async def campaign(world: World) -> None:
     await declare_calling_numbers_for_tests(client.tenant, client.agent)
     held = await client.owner.ask("GET", "/v1/campaigns/numbers")
     number = next(n["id"] for n in held if n["e164"] == e164)
-    yesterday = (datetime.now(IST) - timedelta(days=1)).isoformat()
     made = await client.owner.ask(
         "POST",
         "/v1/campaigns",
@@ -747,7 +746,6 @@ async def campaign(world: World) -> None:
             "classification": "service",
             "number_id": number,
             "concurrency": 1,
-            "consent_provenance": {"source": "existing_customer", "collected_at": yesterday},
         },
     )
     path = f"/v1/campaigns/{made['id']}"
@@ -768,6 +766,11 @@ async def campaign(world: World) -> None:
     people = [(f"{stem}1", "Sita"), (f"{stem}2", "Arjun")]
     await client.owner.ask(
         "POST", f"{path}/contacts", {"contacts": [{"phone": p, "name": n} for p, n in people]}
+    )
+    page = await client.owner.ask("GET", path)
+    words = page["not_cold_calling"]["statement_version"]
+    await client.owner.ask(
+        "POST", f"{path}/not-cold-calling", {"confirmed": True, "statement_version": words}
     )
     check = await client.owner.ask("GET", f"{path}/launch-check")
     must(check["ready"], f"the campaign cannot start: {check}")

@@ -35,7 +35,7 @@ from apps.api.kb.gloss import (
 )
 from apps.workers import kb_gloss
 from sqlalchemy import text
-from tests.conftest import turn_pip_on_for_tests
+from tests.conftest import turn_pip_off_for_tests, turn_pip_on_for_tests
 from tests.kb_workflow_test import _tenant_with_published_agent
 
 #: One Telugu-script fact and one English fact, both real sentences a clinic would write.
@@ -132,6 +132,8 @@ async def _tenant_with_pending_chunks(
             )
     if pip_on:
         await turn_pip_on_for_tests(uuid.UUID(str(tenant_id)))
+    else:
+        await turn_pip_off_for_tests(uuid.UUID(str(tenant_id)))
     return uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id)), stored
 
 
@@ -265,12 +267,12 @@ async def test_a_telugu_chunk_is_glossed_and_an_english_chunk_costs_nothing(
     assert english not in provider.seen, "an English chunk reached the provider"
 
 
-async def test_knowledge_is_not_glossed_until_the_owner_turns_pip_on(
+async def test_knowledge_is_not_glossed_while_the_owner_has_pip_off(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """FAILS IF: a client's knowledge reaches a language-model provider before the account's
-    owner turned Pip on (the published sub-processor promise). The chunk stays `pending`
-    and is glossed by the first tick after consent."""
+    """FAILS IF: a client's knowledge reaches a language-model provider while the account's
+    owner has Pip off (the published sub-processor promise). The chunk stays `pending`
+    and is glossed by the first tick after it is on again."""
     tenant_id, _, (telugu,) = await _tenant_with_pending_chunks(TELUGU_BODY, pip_on=False)
     provider = _RecordingProvider()
     monkeypatch.setattr(kb_gloss.chat, "complete", provider)

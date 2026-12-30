@@ -402,6 +402,7 @@ describe("the erasure panel", () => {
     expect(container.textContent).toContain(
       "Erase is hidden until this loads.",
     );
+    expect(container.textContent).toContain("Time left to undo: not known until the erasure record below loads");
     fireEvent.click(screen.getByRole("button", { name: "Why?" }));
     expect(container.textContent).toContain(
       "a second erasure would run on top of the first",

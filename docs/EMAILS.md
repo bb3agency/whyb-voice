@@ -79,10 +79,10 @@ company's support desk.
 | N2 | Account reopened | a closed account is restored before erasure | billing address + active owners | `workers/account_closure.py` |
 | N1b | Account suspended | an operator suspends an account (Account state) | billing address + active owners | `workers/account_closure.py` |
 | N1c | Suspension lifted | an operator makes a suspended account active | billing address + active owners | `workers/account_closure.py` |
-| N1d | Agreements changed | a material revision of an agreement the client accepted is released, 30 days before it binds (D-1230) | billing address + active owners | `workers/terms_notice.py` |
+| N1d | Agreements changed | a material revision of an agreement the client accepted, or of a page nobody accepts, is released; one email a week at most, 30 days before it binds (D-1230, D-1361) | billing address + active owners | `workers/terms_notice.py` |
 | N3 | Trial started | a free trial begins | billing address | `workers/trial_notices.py` |
 | N4 | Trial ending | about a day before the trial ends | billing address | `workers/trial_notices.py` |
-| N5 | Free test minutes used | trial minutes run out before the end date | billing address | `workers/trial_notices.py` |
+| N5 | Free test minutes used | the minutes of a client that has not paid run out before the end date | billing address | `workers/trial_notices.py` |
 | N6 | Maintenance planned / changed / started / finished | an operator schedules, amends, opens or closes a window | billing address + active owners | `workers/maintenance.py` |
 | N7 | Line notice (healer) | an agent's line is struggling, down, back, its script or voice was changed, or a platform outage (D-701) | billing address + active owners | `workers/healer.py`, `healer/notices.py` |
 | N8 | Number held / about to be released / released | a number goes on hold, its release is near, or it is released | billing address + active owners | `workers/number_holds.py` |
@@ -246,7 +246,7 @@ Footer reason lines:
 | N8c | We released your phone number | Your number was released | Why, which, that it cannot come back, no more rent. | Open phone numbers (none on a closed account) |
 | N9 | What your callers asked last week | What your callers asked | `render_digest`'s text unchanged: counts only, checked by `assert_text_carries_no_call_content` before it is framed. | Add answers |
 | N10 | Your business is verified · We could not verify your business | same | Approved; or the reviewer's reason and to send it again. | See what is next · Fix and send again |
-| N11 | Since yesterday evening: {n} calls answered, {n} new leads (Today: the first time, Yesterday: in the morning). It names what it covers; a later call is in the next one | Your day on the phones | Three numbers: answered, missed, new leads. How many reached the goal; call-backs waiting. Facts: spent today, cost per lead, up to three people at the goal stage with the number masked. | Open your dashboard |
+| N11 | Since yesterday evening: {n} calls answered, {n} new leads (Today: the first time, Yesterday: in the morning). It names what it covers; a later call is in the next one | Your day on the phones | Three numbers: answered, missed, new leads. How many reached the goal; call-backs waiting. Facts: spent today, cost per lead, up to three people at the goal stage with their whole number (D-1364). | Open your dashboard |
 | N12 | We archived your campaign “{campaign}” · We deleted your draft campaign “{campaign}” | without the name | What happened, what was kept, why. | Open campaigns |
 | N21 | Everyone on your campaign has been called once | Everyone has been called once | Its name, and how many are called again, up to how many calls each. Three numbers: called, answered, call-backs. Facts: calls made, new leads, to call again, asked not to be called. | See the results |
 | N13 | Your campaign finished | same | Its name; three numbers: called, new leads, reached the goal (or call-backs, where it has none). | See the results |
@@ -285,13 +285,13 @@ Footer reason lines:
 
 | # | Subject | Heading | Says | Button |
 |---|---|---|---|---|
-| L1 | {the call's outcome}: a call your AI agent flagged · A call your AI agent flagged for you (prefixed "Test call: " for the business's own test calls) | Someone is waiting for you (Your test call was flagged) | The person: name and masked number. The redacted summary; the stage by the business's own name; why. The full number is on the lead's page. | Open the lead |
+| L1 | {the call's outcome}: a call your AI agent flagged · A call your AI agent flagged for you (prefixed "Test call: " for the business's own test calls) | Someone is waiting for you (Your test call was flagged) | The person: name and whole number (D-1364). The redacted summary; the stage by the business's own name; why. | Open the lead |
 | L2 | A caller needs your team: {agent} | A caller needs your team | The person: name and full number. Which agent asks; the redacted summary; time, reasons, what the agent noted. | Open the call |
 
-The hot-lead mail carries a masked number and a redacted summary (`redact()`): its recipient is
-the billing address, which no role check stands behind. The team alert carries the full number,
-because each team address was verified by its owner and the team rings back from it; its summary
-is redacted. The caller's name and the summary are untrusted text: neither can become a link or
+Both carry the person's whole number, written as the screens write it, so whoever reads the mail
+can ring them, and a redacted summary (`redact()`): a number said on the call stays hidden. The
+hot-lead mail goes to the billing address, which no role check stands behind; that is the cost
+accepted in D-1364. Each team address was verified by its owner. The caller's name and the summary are untrusted text: neither can become a link or
 the button.
 
 ---

@@ -10,14 +10,22 @@ import type { Session } from "@/lib/api/client";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { usePipConsent, useTurnPipOff } from "@/lib/copilot/conversation";
 
-import { PipConsentGate } from "../PipConsent";
+import { PipNotOn } from "../PipConsent";
+
+/** Pip's own settings, on its page. */
+export function PipSwitch({ session }: { session: Session }) {
+  return (
+    <Section title={`${ASSISTANT_NAME} for this account`}>
+      <PipSwitchBody session={session} />
+    </Section>
+  );
+}
 
 /**
- * Pip's settings: whether it is on for the account, and the owner's switch (D-839). Turning
- * it off is the owner's alone, signed in as themselves; anyone else reads who can. While it is
- * off the owner turns it on again here, through the same disclosure the panel shows.
+ * Whether Pip is on for the account, and the owner's switch (D-839). Turning it off and on again
+ * is the owner's alone, signed in as themselves; anyone else reads who can.
  */
-export function PipSwitch({ session }: { session: Session }) {
+export function PipSwitchBody({ session }: { session: Session }) {
   const consent = usePipConsent(session);
   const turnOff = useTurnPipOff(session);
   // The dialog draws a refusal inside itself; on success the section itself says Pip is
@@ -26,7 +34,7 @@ export function PipSwitch({ session }: { session: Session }) {
   const [confirming, setConfirming] = useState(false);
 
   return (
-    <Section title={`${ASSISTANT_NAME} for this account`}>
+    <>
       {consent.error != null && !consent.data ? (
         <ProblemNotice what={`We could not check whether ${ASSISTANT_NAME} is on.`} error={consent.error} onRetry={() => void consent.refetch()} />
       ) : !consent.data ? (
@@ -46,14 +54,7 @@ export function PipSwitch({ session }: { session: Session }) {
           )}
         </div>
       ) : (
-        <div>
-          {consent.data.status === "withdrawn" && consent.data.withdrawn_at && (
-            <p role="status" className="text-body text-ink">
-              {ASSISTANT_NAME} is off for everyone on this account, since {formatIST(consent.data.withdrawn_at)}.
-            </p>
-          )}
-          <PipConsentGate session={session} consent={consent.data} />
-        </div>
+        <PipNotOn session={session} consent={consent.data} />
       )}
 
       {confirming && (
@@ -72,6 +73,6 @@ export function PipSwitch({ session }: { session: Session }) {
           </p>
         </ConfirmDialog>
       )}
-    </Section>
+    </>
   );
 }

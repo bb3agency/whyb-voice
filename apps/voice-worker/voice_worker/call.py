@@ -38,6 +38,7 @@ from whyb_shared.line_quality import CallerLine
 from whyb_shared.speech_stops import SpeechWatch
 from whyb_shared.turn_checks import looks_something_up
 from whyb_shared.voice_session import (
+    ARRANGE_CALL,
     CallReport,
     CameBack,
     EndReason,
@@ -185,6 +186,7 @@ class Call:
             given=session.system_prompt,
             can_search=self._could_look_up,
             can_listen=True,
+            can_call_back=any(tool.name == ARRANGE_CALL for tool in session.tools),
             placed=session.direction == "outbound",
             facts=this_call_facts(session.system_prompt),
         )

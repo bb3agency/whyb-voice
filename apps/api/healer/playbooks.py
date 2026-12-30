@@ -57,6 +57,8 @@ AGENT_VOICE_FAILED: Final = "agent_voice_failed"
 AGENT_SILENT_CALL: Final = "agent_silent_call"
 #: The same caller ringing again after short or silent calls (D-987): a line check.
 AGENT_REPEAT_HANGUPS: Final = "agent_repeat_hangups"
+#: Most people a campaign rings end the call at once: that campaign waits, never the line (D-1359).
+CAMPAIGN_HUNG_UP_ON: Final = "campaign_hung_up_on"
 #: Failures callers heard on several agents of one voice or voice provider (D-987).
 VOICE_DOMAIN_OUTAGE: Final = "voice_domain_outage"
 VOICE_DOMAIN_FAILING: Final = "voice_domain_failing"
@@ -262,10 +264,11 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
     Playbook(
         key="line_protection",
         title="If a line fails",
-        triggers=(AGENT_LINE_BROKEN, AGENT_REPEAT_HANGUPS),
+        triggers=(AGENT_LINE_BROKEN, AGENT_REPEAT_HANGUPS, CAMPAIGN_HUNG_UP_ON),
         action="Repair once; if calls still fail, hand callers to the client's own phone "
         "where the platform can, otherwise answer with a polite can't-take-your-call line; "
-        "pause the agent's campaigns; tell the client.",
+        "pause the agent's campaigns; tell the client. Where it is one campaign's people who end "
+        "the call at once, pause that campaign and leave the line answering.",
         verify="The agent reads back cleanly and the voice platform has answered without "
         "errors for fifteen minutes; then the line is given back and watched for two hours.",
         undo="Give the line back with a verified publish, resume only the campaigns it "
@@ -371,6 +374,7 @@ __all__ = [
     "CALL_MISTAKE_FIX",
     "CALL_MISTAKE_REACHING",
     "CALL_MISTAKE_SEEN",
+    "CAMPAIGN_HUNG_UP_ON",
     "ENGINE_PLATFORM_OUTAGE",
     "OWN_CALL_SERVICE",
     "PLAYBOOKS",

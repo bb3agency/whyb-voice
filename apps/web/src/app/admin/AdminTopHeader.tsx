@@ -23,6 +23,7 @@ import { useKycReviewQueue } from "@/lib/api/kycReview";
 
 import { AdminAccountMenu } from "./AdminAccountMenu";
 import { AdminCommandPalette } from "./AdminCommandPalette";
+import { useClientOutOfView } from "./clientInBar";
 import { CLIENT_REQUESTS_HREF, useClientRequestQueue } from "./clientRequestQueue";
 import { useNewClient } from "./newClient";
 
@@ -230,18 +231,27 @@ function PhoneTitle() {
 /**
  * The way back from one client's pages while the menu is a drawer. On a computer the menu's lit entry is
  * that way back, and the client's own name is the page's `h1` (`tenants/[tenantId]/layout.tsx`).
+ *
+ * On a phone the name takes the word's place once that heading is scrolled away, or nothing on the
+ * screen says whose money is being read. A screen reader has the heading, so it is not told again.
  */
 function BackToClients() {
+  const client = useClientOutOfView();
   return (
-    <nav aria-label="Breadcrumb" className="min-w-0 max-sm:flex-1 lg:hidden">
+    <nav aria-label="Breadcrumb" className="min-w-0 max-sm:flex max-sm:flex-1 max-sm:items-center lg:hidden">
       <Link
         href="/admin"
-        className="inline-flex min-h-9 items-center gap-1 rounded-md pr-1.5 text-body max-[23rem]:min-w-11 max-[23rem]:justify-center font-semibold text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11"
+        className={`inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md pr-1.5 text-body max-[23rem]:min-w-11 max-[23rem]:justify-center font-semibold text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11 ${client ? "max-sm:min-w-11 max-sm:justify-center max-sm:pr-0" : ""}`}
       >
         <ChevronLeft aria-hidden className="size-4.75 shrink-0" />
         {/* The narrowest phones have no room for the word beside the tools. */}
-        <span className="max-[23rem]:sr-only">Clients</span>
+        <span className={client ? "max-sm:sr-only" : "max-[23rem]:sr-only"}>Clients</span>
       </Link>
+      {client ? (
+        <span aria-hidden className="line-clamp-2 min-w-0 text-meta font-semibold leading-4 text-ink [overflow-wrap:anywhere] sm:hidden">
+          {client}
+        </span>
+      ) : null}
     </nav>
   );
 }

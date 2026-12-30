@@ -742,6 +742,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # this alert travels on, so a systemic failure here is also the alerting path warning
     # about itself.
     "auth_email_exhausted": "page",
+    # The emails to clients wait and go by themselves; the codes that do not are the page above.
+    "mail_service_away": "attention",
     # The lead is in the CRM and on the client's screen; what failed is one notification.
     # Loud in the console, not in the inbox.
     "hot_lead_notification_exhausted": "attention",
@@ -1341,6 +1343,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Callers ringing straight back after short or silent calls: the line check runs and the
     # agent's calls are read; one agent, so work.
     "agent_repeat_hangups": "attention",
+    # One campaign's people end its calls at once: it is checked and paused by itself, and the
+    # line goes on answering.
+    "campaign_hung_up_on": "attention",
     # A script change followed by worse calls: a rollback proposal waits for the owner.
     "publish_watch_drop": "attention",
     # Every automatic action stopped because too many ran at once: nothing repairs itself

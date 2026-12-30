@@ -117,7 +117,7 @@ _MISTAKE_STATES: Final[dict[str, str]] = {
     "agent_fixed": "fixed by a rule in this agent's call rules, and it held on the calls since",
     "owner_question": "a caller asked something this agent's information does not say; the owner "
     "answers it under Questions to answer",
-    "needs_pip": "a fix is tested with Pip, and the owner has Pip off; it starts once Pip is on",
+    "needs_pip": "a fix is tested with Pip, which is not on for this account; it starts once it is",
     "with_team": "the automatic fixes did not settle it, so our team is looking at it",
 }
 #: Versions listed in the `script` part.

@@ -142,7 +142,7 @@ class CopilotField(BaseModel):
     `redacted` says the browser has substituted a placeholder for a value it considers
     personal and will substitute the real one back locally, so the model can name the
     field's value by its placeholder. The server no longer refuses a screen that still
-    carries one (D-788: Pip runs only on accounts whose owner turned it on, and the admin
+    carries one (D-788: Pip runs only on accounts it is on for, and the admin
     console is exempt).
     """
 
@@ -878,34 +878,21 @@ class CopilotVoteOut(BaseModel):
 
 
 class CopilotConsentOut(BaseModel):
-    """Whether Pip is on for this account, and what the owner reads to turn it on (D-788).
+    """Whether Pip is on for this account (D-1363).
 
-    `status` is `accepted` or `not_required` (the admin console) when Pip may answer;
-    `required`, `outdated` and `withdrawn` (the owner turned it off, D-839) lock it.
-    `can_accept` and `can_withdraw` say whether THIS person may turn it on or off: the account
-    owner, signed in as themselves. The text is served rather than kept in the browser so the
-    words shown and the hash recorded cannot come from two places."""
+    `status` is `accepted` or `not_required` (the admin console) when Pip may answer.
+    `terms_due` (the owner must accept the updated agreements first) and `withdrawn` (the owner
+    turned it off, D-839) lock it. `can_accept` says whether THIS person may do what unlocks it,
+    accepting the agreements or the switch, and `can_withdraw` whether they may turn it off: the
+    account owner, signed in as themselves."""
 
     model_config = ConfigDict(extra="forbid")
 
-    status: Literal["accepted", "required", "outdated", "withdrawn", "not_required"]
-    version: str
-    text: str
-    text_sha256: str
+    status: Literal["accepted", "terms_due", "withdrawn", "not_required"]
     can_accept: bool
     can_withdraw: bool
     accepted_at: datetime | None
     withdrawn_at: datetime | None
-
-
-class CopilotConsentIn(BaseModel):
-    """Echoes what the panel showed, so a panel opened before a new version cannot accept
-    words the owner never saw."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    version: str = Field(min_length=1, max_length=40)
-    text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class CopilotConversationOut(BaseModel):
@@ -936,8 +923,8 @@ class CopilotConversationOut(BaseModel):
     #: This console has a microphone in Pip's box (D-1319): `speech.switched_on(realm)`, the
     #: predicate the speech route refuses on.
     speech_available: bool = False
-    #: Whether Pip is on for this account (D-788). No default, like `uploads_available`:
-    #: the panel shows the owner's step or the locked sentence from it.
+    #: Whether Pip is on for this account (D-1363). No default, like `uploads_available`:
+    #: the panel says from it what is missing and who can put it right.
     consent: CopilotConsentOut
 
 

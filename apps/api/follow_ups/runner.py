@@ -1827,9 +1827,20 @@ async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
     return StepResult.go("not_sent", f"not_sent:{out.rule or out.status}")
 
 
+#: When an action the other side did not take is tried again, by how often it has been: nearly four
+#: hours in all, and then the journey goes on by the way out its owner drew for a failure.
+ACTION_AGAIN_AFTER: Final = tuple(timedelta(minutes=m) for m in (5, 15, 30, 60, 120))
+
+
 async def _run_action(run: Run, step: d.ActionStep) -> StepResult:
     from apps.api.actions import jobs, whatsapp
-    from apps.api.actions.execution import MESSAGES_THE_CALLER, CallFacts, execute_action
+    from apps.api.actions.execution import (
+        MESSAGES_THE_CALLER,
+        CallFacts,
+        execute_action,
+        failed_in_passing,
+        may_have_acted,
+    )
     from apps.api.campaigns.job_ref import job_of_call
     from apps.api.db.session import tenant_session
 
@@ -1887,6 +1898,13 @@ async def _run_action(run: Run, step: d.ActionStep) -> StepResult:
         later = whatsapp.goes_later_at(result.payload.get("error"), datetime.now(UTC))
         if later is not None:
             return StepResult.try_again_at(later)
+    if (
+        not result.ok
+        and run.attempt < len(ACTION_AGAIN_AFTER)
+        and failed_in_passing(result.status, result.payload)
+        and not may_have_acted(tool, result.status)
+    ):
+        return StepResult.try_again_at(datetime.now(UTC) + ACTION_AGAIN_AFTER[run.attempt])
     return (
         StepResult.go("done", "done")
         if result.ok

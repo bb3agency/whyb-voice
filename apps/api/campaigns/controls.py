@@ -46,6 +46,8 @@ from apps.api.campaigns.engine_agent import end_campaign_agent
 from apps.api.campaigns.job_ref import Job
 from apps.api.campaigns.service import (
     DEFAULT_RETRY_POLICY,
+    PEOPLE_ADDED_REASON,
+    PEOPLE_ADDED_SQL,
     add_contacts,
     create_campaign,
     refuse_lists_past_their_size,
@@ -909,22 +911,23 @@ async def assert_resumable(session: AsyncSession, *, tenant_id: UUID, campaign_i
     pauses whose cause a resume cannot clear, and resuming into one would only pause the
     campaign again on the next tick with the client none the wiser. The complaint-spike
     review is the founder's rule (D-773): the client must look at what the callers said
-    before the calls continue.
+    before the calls continue. People added since the list was confirmed as no cold calling are
+    confirmed too (D-1379).
 
     The row is locked so the review, the top-up resume and this read agree.
     """
     row = (
         await session.execute(
             text(
-                "SELECT auto_pause_reason, complaint_reviewed_at, archived_at FROM campaigns "
-                "WHERE id = :cid FOR UPDATE"
+                "SELECT c.auto_pause_reason, c.complaint_reviewed_at, c.archived_at, "
+                f"{PEOPLE_ADDED_SQL} FROM campaigns c WHERE c.id = :cid FOR UPDATE OF c"
             ),
             {"cid": campaign_id},
         )
     ).first()
     if row is None:
         raise ProblemError.not_found("Campaign")
-    reason, reviewed_at, archived_at = row
+    reason, reviewed_at, archived_at, people_added = row
     if archived_at is not None:
         # F-10: an archived campaign never dials; it is restored first (`campaigns/archive`).
         raise ProblemError.conflict(
@@ -938,6 +941,12 @@ async def assert_resumable(session: AsyncSession, *, tenant_id: UUID, campaign_i
             "Too many people you called asked not to be called again. Review what they said "
             "and confirm before the calls continue.",
             remediation="Open the opt-outs on this campaign, read them, then confirm.",
+        )
+    if people_added:
+        raise ProblemError.business_rule(
+            "consent_people_added",
+            PEOPLE_ADDED_REASON,
+            remediation="Tick it in the start window, then start again.",
         )
     if reason == "out_of_credit" and await credits_exhausted(session, tenant_id=tenant_id):
         raise ProblemError.business_rule(

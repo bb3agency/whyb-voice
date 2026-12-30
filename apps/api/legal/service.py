@@ -95,6 +95,69 @@ async def latest_acceptances(session: AsyncSession, *, tenant_id: UUID) -> dict[
     }
 
 
+async def assistant_instructed_at(session: AsyncSession, *, tenant_id: UUID) -> datetime | None:
+    """When this organisation had accepted every agreement that tells us to let the in-app
+    assistant read its account (D-1363), or None while one is missing.
+
+    Every acceptance row counts and the earliest that reached the revision dates it, so accepting
+    a later version does not move the day."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT document_slug, document_version, min(accepted_at) FROM legal_acceptances "
+                "WHERE tenant_id = :tid GROUP BY document_slug, document_version"
+            ),
+            {"tid": tenant_id},
+        )
+    ).all()
+    since: list[datetime] = []
+    for spec, revision in catalogue.assistant_instructions():
+        reached = [
+            row[2]
+            for row in rows
+            if row[0] == spec.slug
+            and catalogue.reached_revision(spec, str(row[1]), revision.revision)
+        ]
+        if not reached:
+            return None
+        since.append(min(reached))
+    return max(since, default=None)
+
+
+async def owner_told_of(
+    session: AsyncSession, *, tenant_id: UUID, slug: str, revision: str, today: date | None = None
+) -> bool:
+    """Whether what `revision` of `slug` says may be done for this account now: its owner has
+    accepted it, or the email that announces it has gone. Privacy Policy section 13 promises that
+    a material change is told before it takes effect."""
+    spec = catalogue.document(slug)
+    if spec is None:
+        return False
+    change = next((rev for rev in spec.revisions if rev.revision == revision), None)
+    if change is None or change.notified_on is None:
+        return False
+    day = today or datetime.now(IST).date()
+    if day > catalogue.announced_on(change.notified_on):
+        return True
+    versions = await session.scalars(
+        text(
+            "SELECT document_version FROM legal_acceptances "
+            "WHERE tenant_id = :tid AND document_slug = :slug"
+        ),
+        {"tid": tenant_id, "slug": slug},
+    )
+    return any(catalogue.reached_revision(spec, str(found), revision) for found in versions)
+
+
+async def full_numbers_in_emails(
+    session: AsyncSession, *, tenant_id: UUID, today: date | None = None
+) -> bool:
+    """Whether this account's own emails may carry a person's whole number (D-1364)."""
+    return await owner_told_of(
+        session, tenant_id=tenant_id, slug="privacy", revision="43", today=today
+    )
+
+
 def outstanding_slugs(accepted: dict[str, Acceptance]) -> list[str]:
     """Which BLOCKING documents still need accepting, in catalogue order.
 
@@ -280,6 +343,10 @@ async def record_acceptance(
         {"key": f"legal-acceptances:{tenant_id}"},
     )
     was_blocked = bool(stopping_slugs(await latest_acceptances(session, tenant_id=tenant_id)))
+    # Deferred: `copilot.consent` imports this module.
+    from apps.api.copilot import consent
+
+    pip_was_on = (await consent.read_consent(session, tenant_id=tenant_id)).unmasked
     row = (
         await session.execute(
             text(
@@ -322,6 +389,8 @@ async def record_acceptance(
         await queue_live_apply(
             session, scope="tenant", tenant_id=tenant_id, reason="agreements_accepted"
         )
+    if not pip_was_on and (await consent.read_consent(session, tenant_id=tenant_id)).unmasked:
+        await consent.queue_what_waited(session, tenant_id=tenant_id)
     name = (
         await session.execute(text("SELECT name FROM users WHERE id = :uid"), {"uid": user_id})
     ).scalar()
@@ -342,8 +411,11 @@ __all__ = [
     "agreements_blocker",
     "agreements_refusal",
     "assert_agreements_accepted",
+    "assistant_instructed_at",
+    "full_numbers_in_emails",
     "latest_acceptances",
     "outstanding_slugs",
+    "owner_told_of",
     "record_acceptance",
     "stopping_slugs",
 ]

@@ -35,7 +35,7 @@ from apps.workers import gemini_native, kb_embeddings
 from apps.workers.chat import ChatLeg, TokenUsage
 from apps.workers.gemini_native import EmbeddingOutcome
 from sqlalchemy import text
-from tests.conftest import turn_pip_on_for_tests
+from tests.conftest import turn_pip_off_for_tests, turn_pip_on_for_tests
 from tests.kb_workflow_test import _tenant_with_published_agent
 from whyb_shared.retrieval import RetrievalRequest
 
@@ -107,6 +107,8 @@ async def _tenant_with_pending_chunk(
         )
     if pip_on:
         await turn_pip_on_for_tests(uuid.UUID(str(tenant_id)))
+    else:
+        await turn_pip_off_for_tests(uuid.UUID(str(tenant_id)))
     return uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
 
 
@@ -176,12 +178,12 @@ async def test_a_second_tick_over_the_same_corpus_buys_nothing(
     assert calls == [1]
 
 
-async def test_knowledge_waits_for_the_owner_to_turn_pip_on(
+async def test_knowledge_waits_while_the_owner_has_pip_off(
     monkeypatch: pytest.MonkeyPatch, priced: Any
 ) -> None:
-    """FAILS IF: a client's knowledge reaches the embedding provider before the account's
-    owner turned Pip on (the published sub-processor promise). The chunk stays `pending`
-    and is embedded by the first tick after consent."""
+    """FAILS IF: a client's knowledge reaches the embedding provider while the account's
+    owner has Pip off (the published sub-processor promise). The chunk stays `pending`
+    and is embedded by the first tick after it is on again."""
     tenant_id, _ = await _tenant_with_pending_chunk(
         "A consultation costs 500 rupees.", pip_on=False
     )

@@ -4144,8 +4144,14 @@
   "purpose": "Our Diwali offer on service plans",
   "goal": "They book a service visit",
   "number_id": null,
-  "consent_source": null,
-  "consent_collected_at": null,
+  "not_cold_calling": {
+   "label": "This is not cold calling",
+   "detail": "Everyone on this list is our customer, contacted us, or agreed to be called. It is not a bought list.",
+   "statement_version": 1,
+   "needed": false,
+   "confirmed_at": "2026-08-10T05:00:00Z",
+   "confirmed_by": "Asha"
+  },
   "created_at": "2026-08-10T06:00:00Z",
   "retry_policy": {
    "max_attempts": 3,

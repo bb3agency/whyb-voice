@@ -595,7 +595,8 @@ _PURPOSES: Final[dict[Purpose, PurposeVerdict]] = {
         "Not said yet",
         "none",
         None,
-        "Say where this list's permission came from, so we can tell what kind of call it is.",
+        "Confirm that this is not cold calling when you start it, and this will say what kind of "
+        "call it is.",
     ),
 }
 
@@ -607,6 +608,9 @@ _SERVICE_PURPOSE_BY_SOURCE: Final[dict[str, Purpose]] = {
     "inbound_enquiry": "relationship_enquiry",
     "web_form_optin": "relationship_enquiry",
     "offline_form_optin": "relationship_enquiry",
+    # The tick says "customer, contacted us, or agreed" and not which, so the narrower rule is
+    # shown: stay about what they already have.
+    "client_confirmed": "service_own_customer",
 }
 
 

@@ -607,6 +607,8 @@ class Mayna(FrameProcessor):
 
     async def _give_over(self) -> None:
         self._given = True
+        # How sure it was says nothing of what the next recogniser hears.
+        self._ledger.heard_sure = None
         sound = bytes(self._kept)
         self._kept.clear()
         if not (self._turn and (self._speaking or self._partly)):

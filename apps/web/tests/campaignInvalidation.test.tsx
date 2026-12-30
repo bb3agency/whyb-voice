@@ -8,7 +8,7 @@ import type { Session } from "@/lib/api/client";
 import {
   useAddContacts,
   useCampaigns,
-  useDeclareConsentProvenance,
+  useConfirmNotColdCalling,
   useLaunchCampaign,
   usePauseCampaign,
 } from "@/lib/api/campaigns";
@@ -28,7 +28,7 @@ import { stubApi, type ApiCall } from "./harness";
  * Two sibling reads were being left behind, and neither self-corrects in any useful time:
  *
  * - **`GET /v1/campaigns`** — the list. `CampaignSummaryOut` carries `contacts` (a count)
- *   and `consent_provenance_blocker` (a chip), and `useCampaigns` sets NO
+ *   and `launch_blockers` (a chip), and `useCampaigns` sets NO
  *   `refetchInterval`, so nothing refetches it until the screen is remounted. Uploading
  *   contacts and answering the provenance question are the two writes that move exactly
  *   those two fields, and they are performed from the same screen the list is on.
@@ -63,7 +63,7 @@ const ROUTES = {
     rejected: 0,
     duplicates: 0,
   },
-  [`POST /v1/campaigns/${CAMPAIGN_ID}/consent-provenance`]: {},
+  [`POST /v1/campaigns/${CAMPAIGN_ID}/not-cold-calling`]: {},
   [`POST /v1/campaigns/${CAMPAIGN_ID}/launch`]: { queued: 2 },
   [`POST /v1/campaigns/${CAMPAIGN_ID}/pause`]: {},
   [`POST /v1/campaigns/${CAMPAIGN_ID}/resume`]: {},
@@ -146,15 +146,10 @@ describe("adding contacts to a campaign", () => {
   });
 });
 
-describe("answering the consent provenance question", () => {
-  it("refreshes the list, whose row shows the blocker this answer clears", async () => {
-    const { calls, fire } = mountWith(() =>
-      useDeclareConsentProvenance(SESSION, CAMPAIGN_ID),
-    );
-    await fire({
-      source: "website_form",
-      collected_at: "2026-08-09T18:30:00.000Z",
-    });
+describe("confirming that it is not cold calling", () => {
+  it("refreshes the list, whose row counts what the gate names", async () => {
+    const { calls, fire } = mountWith(() => useConfirmNotColdCalling(SESSION, CAMPAIGN_ID));
+    await fire(1);
     await waitFor(() => expect(countOf(calls, "/v1/campaigns")).toBe(2));
   });
 });

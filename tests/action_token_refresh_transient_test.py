@@ -72,7 +72,7 @@ async def test_a_busy_token_endpoint_is_retried_not_reconnect(
         audit=False,
     )
     assert result.status == "auth_unavailable"
-    assert client_actions._transient(result.status, result.payload)
+    assert client_actions.failed_in_passing(result.status, result.payload)
 
 
 async def test_a_refused_grant_still_asks_to_reconnect(token_endpoint: dict[str, int]) -> None:
@@ -85,4 +85,4 @@ async def test_a_refused_grant_still_asks_to_reconnect(token_endpoint: dict[str,
         audit=False,
     )
     assert result.status == "auth_failed"
-    assert not client_actions._transient(result.status, result.payload)
+    assert not client_actions.failed_in_passing(result.status, result.payload)

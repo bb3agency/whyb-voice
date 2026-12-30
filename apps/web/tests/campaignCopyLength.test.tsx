@@ -4,13 +4,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   BLOCKER_COPY,
-  LIST_PROVENANCE_COPY,
   OWNER_BADGE,
   PAUSE_COPY,
   blockerDestination,
 } from "@/app/c/[slug]/campaigns/blockerCopy";
 import { campaignRun, runSentence } from "@/app/c/[slug]/campaigns/campaignProgress";
-import { CONSENT_SOURCES } from "@/app/c/[slug]/campaigns/choices";
 import { COLUMNS_HINT, FILE_HINT } from "@/app/c/[slug]/campaigns/ContactEditor";
 import { windowRefusal } from "@/app/c/[slug]/campaigns/callingWindow";
 import { REPEAT_SKIPS, START_GIVES_UP, fireTimeLine } from "@/app/c/[slug]/campaigns/scheduleCopy";
@@ -59,12 +57,10 @@ describe("the campaign copy tables", () => {
     expect(tooLong(labels)).toEqual([]);
   });
 
-  it("keep badges, pause notes, list sources and schedule warnings short", () => {
+  it("keep badges, pause notes and schedule warnings short", () => {
     const lines = [
       ...Object.values(OWNER_BADGE),
-      ...Object.values(LIST_PROVENANCE_COPY).map((copy) => copy.badge),
       ...Object.values(PAUSE_COPY).flatMap((copy) => (copy.text ? [copy.title, copy.text] : [copy.title])),
-      ...CONSENT_SOURCES.flatMap((source) => [source.label, source.hint]),
       fireTimeLine("start", "arming"),
       fireTimeLine("repeat", "arming"),
       fireTimeLine("start", "armed"),
@@ -158,7 +154,7 @@ const ROW: CampaignSummary = {
   connected: 0,
   launched_at: null,
   created_at: "2026-08-10T06:00:00Z",
-  consent_provenance_blocker: "consent_provenance_missing",
+  unconfirmed: true,
   pause_reason: null,
 };
 
@@ -168,8 +164,8 @@ describe("the campaign screens' default view", () => {
       "/v1/me": ME,
       [LIST_PATH]: pageFixture([
         ROW,
-        { ...ROW, id: "b", name: "Fee reminder", status: "paused", pause_reason: "out_of_credit", consent_provenance_blocker: null },
-        { ...ROW, id: "c", name: "Admissions", status: "running", connected: 40, consent_provenance_blocker: null },
+        { ...ROW, id: "b", name: "Fee reminder", status: "paused", pause_reason: "out_of_credit", unconfirmed: false },
+        { ...ROW, id: "c", name: "Admissions", status: "running", connected: 40, unconfirmed: false },
       ]),
     });
     await screen.findByRole("link", { name: "Diwali offer" });

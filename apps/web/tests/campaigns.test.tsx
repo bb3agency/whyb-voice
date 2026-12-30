@@ -11,7 +11,7 @@ import type { Me } from "@/lib/api/client";
 import { useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
 import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
-import {
+import { NOT_COLD_CALLING, TO_CONFIRM,
   FIXTURE_AGENT_ID as AGENT_ID,
   FIXTURE_CAMPAIGN_ID as CAMPAIGN_ID,
   campaignPage,
@@ -154,78 +154,100 @@ function detail(progress: unknown, extra: Routes = {}): Routes {
   };
 }
 
-const CONSENT_DATE = "When did they agree?";
-
 const PURPOSE_FIELD = "Why are you calling them?";
 const GOAL_FIELD = "What should a good call end with?";
 
-describe("the consent declaration on a draft", () => {
-  it("opens unanswered and records nothing until both questions are answered", async () => {
-    // Where the list came from is an audited statement, asked on the draft before it can
-    // launch. A pre-selected answer would be an assertion nobody made.
-    const rendered = await renderClientPage(
+const UNCONFIRMED = {
+  ready: false,
+  blockers: [{ rule: "consent_provenance_missing", reason: "Confirm that this is not cold calling." }],
+};
+const TICK = /This is not cold calling/;
+
+describe("the tick before a campaign starts (founder, 30 Dec 2026)", () => {
+  const draft = progressFixture({ not_cold_calling: TO_CONFIRM, total: 2, contacts: { pending: 2 } });
+  const waiting = { [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: UNCONFIRMED };
+  const posted = (calls: readonly { method: string; path: string }[]) =>
+    calls.filter((c) => c.method === "POST").map((c) => c.path);
+
+  it("is asked in the start window, unticked, and nothing starts without it", async () => {
+    const { calls } = await renderClientPage(campaignPage(), detail(draft, waiting));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Start campaign" }))[0] as HTMLElement);
+    const window_ = await screen.findByRole("dialog", { name: "Start this campaign?" });
+    const tick = within(window_).getByRole("checkbox", { name: TICK }) as HTMLInputElement;
+    expect(tick.checked).toBe(false);
+    expect(window_.textContent).toContain("It is not a bought list.");
+    fireEvent.click(within(window_).getByRole("button", { name: "Start campaign" }));
+    expect(await within(window_).findByText("Tick the box first.")).toBeTruthy();
+    expect(posted(calls)).toEqual([]);
+  });
+
+  it("keeps the tick, in the words that were read, and then starts", async () => {
+    const { calls } = await renderClientPage(
       campaignPage(),
-      detail(progressFixture(), {
-        [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: {
-          ready: false,
-          blockers: [{ rule: "consent_provenance_missing", reason: "Say where the list came from." }],
-        },
+      detail(draft, {
+        ...waiting,
+        [`POST /v1/campaigns/${CAMPAIGN_ID}/not-cold-calling`]: null,
+        [`POST /v1/campaigns/${CAMPAIGN_ID}/launch`]: { status: "running", dialable: 2, dnc_scrubbed: 0 },
       }),
     );
-    await openTab("Checks");
-    const radios = await vi.waitFor(() => {
-      const found = Array.from(
-        rendered.container.querySelectorAll<HTMLInputElement>(`input[name="answer-${CAMPAIGN_ID}-consent-source"]`),
-      );
-      expect(found).toHaveLength(5);
-      return found;
+    fireEvent.click((await screen.findAllByRole("button", { name: "Start campaign" }))[0] as HTMLElement);
+    const window_ = await screen.findByRole("dialog", { name: "Start this campaign?" });
+    fireEvent.click(within(window_).getByRole("checkbox", { name: TICK }));
+    fireEvent.click(within(window_).getByRole("button", { name: "Start campaign" }));
+    await vi.waitFor(() =>
+      expect(posted(calls)).toEqual([
+        `/v1/campaigns/${CAMPAIGN_ID}/not-cold-calling`,
+        `/v1/campaigns/${CAMPAIGN_ID}/launch`,
+      ]),
+    );
+    expect(JSON.parse(calls.find((c) => c.path.endsWith("/not-cold-calling"))?.body ?? "{}")).toEqual({
+      confirmed: true,
+      statement_version: 1,
     });
-    expect(radios.some((r) => r.checked)).toBe(false);
-    expect(screen.getByRole("button", { name: CONSENT_DATE }).textContent).toContain("Choose a date");
-    fireEvent.click(screen.getByRole("button", { name: "Record this" }));
-    expect(await screen.findByText("Choose where the list came from.")).toBeTruthy();
-    expect(screen.getByText("Choose the day they agreed.")).toBeTruthy();
-    expect(rendered.calls.filter((c) => c.method !== "GET")).toEqual([]);
-    expect(screen.queryByRole("button", { name: /^Call \d/ })).toBeNull();
-  });
-});
-
-describe("a started campaign whose consent has grown too old (D-1219)", () => {
-  const STARTED = progressFixture({
-    status: "running",
-    launched_at: "2026-08-11T06:00:00Z",
-    consent_source: "existing_customer",
-    consent_collected_at: "2025-11-04T18:30:00Z",
-    consent_step: "confirm_again",
-    not_calling: [{ rule: "consent_too_old", reason: "The consent recorded for this list is too old." }],
   });
 
-  it("leads from the notice to the form, which asks for a newer date and offers no bought list", async () => {
-    const rendered = await renderClientPage(campaignPage(), detail(STARTED));
-    expect(await screen.findByText(/This list's consent is too old to call on/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm their consent again" }));
-    const form = await screen.findByRole("form", { name: "Confirm their consent again" });
-    expect(form.textContent).toContain("On record: Our existing customers, 5 Nov 2025.");
-    expect(within(form).queryByRole("radio", { name: /Bought or rented/ })).toBeNull();
-    fireEvent.click(within(form).getByRole("button", { name: "Confirm" }));
-    expect(await within(form).findByText("Choose the day they agreed.")).toBeTruthy();
-    expect(rendered.calls.filter((c) => c.method !== "GET")).toEqual([]);
+  it("asks no question about the list among the checks", async () => {
+    const { container } = await renderClientPage(campaignPage(), detail(draft, waiting));
+    await openTab("Checks");
+    expect(await screen.findByText("Everything checks out.")).toBeTruthy();
+    expect(container.textContent).not.toContain("Where did this list come from?");
+    expect(screen.getByRole("checkbox", { name: TICK })).toBeTruthy();
   });
 
-  it("shows the record as answered, with the form behind its button, while the consent still stands", async () => {
-    await renderClientPage(campaignPage(), detail({ ...STARTED, not_calling: [] }));
-    await openTab("Settings");
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm their consent again" }));
-    expect(await screen.findByRole("form", { name: "Confirm their consent again" })).toBeTruthy();
+  it("asks it of a stopped campaign that people were added to", async () => {
+    const stopped = progressFixture({ status: "paused", launched_at: "2026-08-11T06:00:00Z", not_cold_calling: { ...NOT_COLD_CALLING, needed: true } });
+    await renderClientPage(campaignPage(), detail(stopped));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Start campaign" }))[0] as HTMLElement);
+    expect(within(await screen.findByRole("dialog")).getByRole("checkbox", { name: TICK })).toBeTruthy();
   });
 
-  it("asks a campaign stopped before its first start where its list came from", async () => {
+  it("says on a started campaign who confirmed it and when", async () => {
     await renderClientPage(
       campaignPage(),
-      detail(progressFixture({ status: "cancelled", consent_step: "record" })),
+      detail(progressFixture({ status: "running", launched_at: "2026-08-11T06:00:00Z", not_cold_calling: NOT_COLD_CALLING })),
     );
     await openTab("Settings");
-    expect(await screen.findByRole("button", { name: "Record this" })).toBeTruthy();
+    expect(await screen.findByText("Not cold calling")).toBeTruthy();
+    expect(screen.getByText(/^Confirmed by Asha, 10 Aug/)).toBeTruthy();
+  });
+
+  it("lets a running campaign held by an old tick be confirmed where it says so", async () => {
+    const { calls } = await renderClientPage(
+      campaignPage(),
+      detail(
+        progressFixture({
+          status: "running",
+          launched_at: "2026-08-11T06:00:00Z",
+          not_cold_calling: { ...NOT_COLD_CALLING, needed: true },
+          not_calling: [{ rule: "consent_too_old", reason: "Confirmed more than 365 days ago." }],
+        }),
+        { [`POST /v1/campaigns/${CAMPAIGN_ID}/not-cold-calling`]: null },
+      ),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm it" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: TICK }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await vi.waitFor(() => expect(posted(calls)).toEqual([`/v1/campaigns/${CAMPAIGN_ID}/not-cold-calling`]));
   });
 });
 
@@ -972,7 +994,6 @@ describe("editing a draft", () => {
     });
     expect(sent.name).toBe("Autumn recall");
     expect(sent.retry_policy).toEqual({ max_attempts: 2, gaps_minutes: [60] });
-    expect(sent).not.toHaveProperty("consent_provenance");
   });
 
   it("holds a draft that asked for more calls at once than the account's lines to those lines", async () => {

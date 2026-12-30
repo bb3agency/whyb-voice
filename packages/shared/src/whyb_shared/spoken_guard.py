@@ -32,6 +32,7 @@ from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import LivePattern as _LivePattern
 from whyb_shared.call_words import extend as _extend
 from whyb_shared.call_words import say as _say
+from whyb_shared.call_words import table as _table
 from whyb_shared.call_words import words as _words
 from whyb_shared.languages import find_language
 from whyb_shared.spoken_marks import INDIC_LETTER, bracket_in, without_glosses
@@ -100,6 +101,24 @@ def _owners_words(allowed: str, tag: str | None) -> set[tuple[str, str]]:
         for formal, spoken in textbook_words(allowed, tag)
         if not _word_spans(allowed.replace(formal, " "), spoken)
     }
+
+
+#: How a verb said of oneself ends, by language: a woman's ending and a man's.
+_FIRST_PERSON: Final = _Live(lambda: _table("spoken_guard.first_person"))
+
+
+def as_said_by(text: str, tag: str | None, gender: str | None) -> str:
+    """`text` with the verbs its speaker says of themselves ended as `gender` ends them, in a
+    language whose verbs show it. The model knows the agent's name and not its voice, and on the
+    call of 30 Dec 2026 a man's voice said "I call" as a woman does. Only "I am" forms: they are the
+    speaker's own whoever is spoken of."""
+    if gender not in ("male", "female"):
+        return text
+    for woman, man in _FIRST_PERSON().get((tag or "").split("-")[0].lower(), ()):
+        wrong, right = (woman, man) if gender == "male" else (man, woman)
+        if wrong in text:
+            text = re.sub(rf"{re.escape(wrong)}(?!{INDIC_LETTER.pattern})", right, text)
+    return text
 
 
 def spoken_swapped(text: str, tag: str | None, *, allowed: str = "") -> str:
@@ -486,6 +505,26 @@ def names_used(text: str, names: Sequence[str]) -> list[str]:
     return [name.strip() for name in names if name.strip() and _name(name).search(text)]
 
 
+#: What a sentence that only says who is calling is made of beside the name, in every language.
+_CALLING_FROM: Final = _Live(
+    lambda: frozenset(word.casefold() for word in _words("spoken_guard._CALLING_FROM"))
+)
+_FIELD: Final = re.compile(r"\{\{[^{}]*\}\}")
+
+
+def only_says_calling_from(text: str, names: Sequence[str]) -> bool:
+    """Does `text` say one of `names` (a business's) and nothing more than that the call is from
+    it? "We are calling from <business>." does; "about your order" beside it does not."""
+    said = names_used(text, names)
+    if not said:
+        return False
+    rest = _FIELD.sub(" ", text)
+    for name in sorted(said, key=len, reverse=True):
+        rest = _name(name).sub(" ", rest)
+    known = _CALLING_FROM()
+    return all(word.casefold() in known for word in re.findall(r"[^\s,.?!।:;-]+", rest))
+
+
 def introduced_opening_problem(where: str, text: str, *, names: Sequence[str] = ()) -> str | None:
     """What an opening line said right after the agent's own introduction must not do (D-865):
     greet, or say who is calling or from which business. None when it does neither."""
@@ -655,6 +694,7 @@ __all__ = [
     "UNINTRODUCED_RULE",
     "WRITTEN_FORM_RULE",
     "Side",
+    "as_said_by",
     "brackets_problem",
     "empty_title",
     "english_problem",
@@ -670,6 +710,7 @@ __all__ = [
     "markdown_in",
     "markdown_problem",
     "names_used",
+    "only_says_calling_from",
     "opens_with_greeting",
     "own_script_problem",
     "question_end_problem",

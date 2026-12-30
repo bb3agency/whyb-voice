@@ -101,7 +101,7 @@ _PLAINLESS_BUDGET: dict[str, int] = {
     "agent_tool_actions.py": 13,
     "assist_actions.py": 8,
     "call_actions.py": 10,
-    "campaign_actions.py": 7,
+    "campaign_actions.py": 6,
     "console_actions.py": 24,
     "coverage_actions.py": 8,
     "fact_actions.py": 6,

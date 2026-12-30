@@ -6,7 +6,8 @@ from __future__ import annotations
 import pytest
 from apps.api.copilot.jobs_test import _client, _dnc_count, _headers, _stage_dnc
 from tests.api_security_test import _make_tenant
-from tests.pip_consent_test import CONSENT, WITHDRAW, _accept_body, azure_leg  # noqa: F401
+from tests.conftest import turn_pip_on_for_tests
+from tests.pip_consent_test import WITHDRAW, azure_leg  # noqa: F401
 
 
 @pytest.mark.usefixtures("azure_leg")
@@ -14,8 +15,8 @@ async def test_an_approval_waiting_when_pip_is_turned_off_is_refused_and_changes
     tenant_id, slug, token = await _make_tenant()
     staged = await _stage_dnc(tenant_id, token)
     headers = _headers(token, slug)
+    await turn_pip_on_for_tests(tenant_id)
     async with _client() as http:
-        assert (await http.post(CONSENT, headers=headers, json=_accept_body())).status_code < 300
         assert (await http.post(WITHDRAW, headers=headers)).status_code == 201
         refused = await http.post(
             f"/v1/copilot/approvals/{staged.action_id}/approve", headers=headers
@@ -42,8 +43,8 @@ async def test_a_pip_plan_is_not_approved_after_pip_is_turned_off() -> None:
         tenant_id, _user_of(token), {"lead_ids": leads, "action": "status", "status": "hot"}
     )
     headers = _headers(token, slug)
+    await turn_pip_on_for_tests(tenant_id)
     async with _client() as http:
-        assert (await http.post(CONSENT, headers=headers, json=_accept_body())).status_code < 300
         assert (await http.post(WITHDRAW, headers=headers)).status_code == 201
         refused = await http.post(
             f"/v1/copilot/plans/{pips.id}/approve",

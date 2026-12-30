@@ -354,8 +354,8 @@ async def gloss_tenant(
     next claim, because a chunk the provider answered with nothing stays `pending`."""
     async with tenant_session(tenant_id) as session:
         # A gloss sends the account's own knowledge to a language-model provider, so it waits
-        # for the owner to turn Pip on, as embeddings do (D-952). Its chunks stay `pending` and
-        # are glossed as soon as they do (`copilot/consent.record_consent`).
+        # until Pip is on, as embeddings do (D-952). Its chunks stay `pending` and
+        # are glossed as soon as it is (`copilot/consent.queue_what_waited`).
         if not await account_content_may_reach_models(session, tenant_id=tenant_id):
             return Glossed()
     asked: list[str] = []

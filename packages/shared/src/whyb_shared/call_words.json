@@ -2028,6 +2028,11 @@
     "script_writer._CHANNELS.email": "\\be-?mails?\\b",
     "script_writer._CHANNELS.message": "\\bmessages?\\b|\\bwhats\\s?app\\b|\\bsms\\b|\\btext(?:s|ing)?\\b",
     "script_writer._FINDING": "\\b(?:find|found|see|locate|where)\\b",
+    "spoken_guard._CALLING_FROM": [
+      "i", "we", "am", "are", "is", "i'm", "we're", "this", "it's", "calling", "speaking", "from", "call", "here",
+      "నేను", "మేము", "నుండి", "నుంచి", "call", "కాల్", "చేస్తున్నాను", "చేస్తున్నాము", "చేస్తున్నాం", "మాట్లాడుతున్నాను", "మాట్లాడుతున్నాము", "మాట్లాడుతున్నాం", "అండి",
+      "मैं", "हम", "से", "बोल", "बात", "कर", "कॉल", "रही", "रहा", "रहे", "हूँ", "हूं", "हैं", "जी"
+    ],
     "spoken_guard._EMPTY_TITLE.titles.english": "ji|andi|garu",
     "spoken_guard._ENGLISH_WORDS": [
       "a",
@@ -2556,6 +2561,11 @@
       "garu"
     ],
     "call_moments.confused": "(?:అర్థం|అర్ధం) (?:కాలే|కావట్లే|కావడం లే|అవ్వలే|అవ్వట్లే)ద(?:ు|ండి)|समझ\\s+(?:में\\s+)?(?:कुछ\\s+)?नहीं\\s+(?:आ|पा)|(?<!आप )नहीं\\s+समझ|समझ(?:ा|ी)\\s+(?:ही\\s+)?नहीं|पल्ले\\s+(?:कुछ\\s+)?नहीं|^\\W*(?:(?:जी|हाँ|सर|अरे)\\W+)*(?:क्या\\s+)?मतलब(?:\\s+(?:क्या|है|हुआ|इसका|आपका|जी|सर))*\\W*$|(?:इसका|आपका|उसका)\\s+(?:क्या\\s+मतलब|मतलब(?:\\s+क्या|\\W*$))|\\bsamajh\\s+(?:me(?:i)?n?\\s+)?(?:kuch\\s+)?(?:nahi|nahin|nai)\\s+(?:a+|pa+)|\\b(?:nahi|nahin|nai)\\s+samjh?[ai]\\b|\\bsamjh?[ai]\\s+(?:nahi|nahin|nai)\\b|\\bsamjh?a\\s+(?:nahi|nahin)\\b|^\\W*(?:kya\\s+)?matlab(?:\\s+(?:kya|hai|iska|aapka))*\\W*$|(?:అర్థ|అర్ధ)మ(?:వ్వ|వట్|య్యే)?లేద",
+    "spoken_guard.first_person": {"hi": [["ती हूँ", "ता हूँ"], ["ती हूं", "ता हूं"], ["रही हूँ", "रहा हूँ"], ["रही हूं", "रहा हूं"], ["ूँगी", "ूँगा"], ["ूंगी", "ूंगा"], ["ऊँगी", "ऊँगा"], ["ऊंगी", "ऊंगा"]]},
+    "call_moments.asks_number_source.english": "\\b(?:where|how) (?:did|do|have) you (?:get|got|have|find|found) (?:my|this|the) (?:\\w+ )?(?:number|contact|details)\\b|\\bwho gave you (?:my|this) (?:\\w+ )?(?:number|contact)\\b",
+    "call_moments.asks_number_source": "(?:मेरा|मेरे|हमारा|ये|यह)\\s+(?:\\S+\\s+)?(?:number|नंबर|नम्बर|contact|कॉन्टैक्ट)\\s+(?:\\S+\\s+){0,2}(?:कहाँ|कहां|कैसे|किसने|किधर)|(?:कहाँ|कहां|कैसे|किसने)\\s+(?:\\S+\\s+){0,2}(?:मेरा|मेरे|हमारा)\\s+(?:number|नंबर|नम्बर)|(?:నా|మా|ఈ)\\s+(?:\\S+\\s+)?(?:number|నంబర్|నెంబర్|నెంబరు|నంబరు)\\s+(?:\\S+\\s+){0,2}(?:ఎక్కడ|ఎలా|ఎవరు)",
+    "call_moments.breaks_up.english": "\\b(?:voice|line|audio|sound|call) (?:\\w+ ){0,2}(?:break|breaking|broken|cutting|cut|choppy)\\b|\\b(?:breaking|cutting) (?:up|out)\\b|\\bcut cut\\b",
+    "call_moments.breaks_up": "(?:आवाज़|आवाज|voice|वॉइस|वॉयस)\\s+(?:\\S+\\s+){0,5}(?:कट|cut|टूट|अटक)|(?:कट\\s*कट|cut\\s+cut)|(?:వాయిస్|voice|మాట|గొంతు)\\s+(?:\\S+\\s+){0,3}(?:కట్|cut|బ్రేక్|break|తెగి)",
     "asked_questions.more.english": "\\b(?:know|hear|learn|understand) (?:\\w+ )?more\\b|\\bmore (?:details?|information|info|about)\\b|\\b(?:any|other) (?:more )?(?:details|questions)\\b",
     "asked_questions.more": "(?:ఇంకా|మరిన్ని|మరింత)\\s+(?:\\S+\\s+){0,3}(?:details?|డీటెయిల్స్|వివరాలు|సమాచారం|తెలుసుకో|చెప్పమంటారా|కావాలా|కావాలి)|(?:और|ज़्यादा|ज्यादा)\\s+(?:\\S+\\s+){0,3}(?:जानना|जानकारी|पूछना|सुनना|बताऊ[ंँ]|डिटेल्?स?|details?)|इस(?:के|\\s+के)?\\s+बारे\\s+में\\s+(?:\\S+\\s+){0,2}(?:जानना|जानकारी|सुनना|पूछना)",
     "asked_questions.offers.english": "\\bshall (?:we|i)\\b|\\bcan (?:i|we) (?:help|show|guide|walk|send|book)\\b|\\b(?:would|do) you (?:like|want|need)\\b|\\bwant me to\\b|\\bif you(?:'d| would)? (?:want|need|like)\\b|\\bi can (?:help|guide|walk) you\\b",
@@ -3707,6 +3717,11 @@
     }
   },
   "notes": {
+    "spoken_guard.first_person": "How a verb ends when the speaker is a woman and when he is a man, as [woman, man], where the language says it. The agent's own voice decides which is said, so a man's voice never says a woman's verb. Grammar, not wording.",
+    "call_moments.asks_number_source.english": "English words of somebody who asks how we have their number. The agent is told to say only what it really knows of it. The other languages' words are under \"asks number source\".",
+    "call_moments.asks_number_source": "The same in Telugu and Hindi. Heard, never spoken. Written by a machine (30 Dec 2026): each language needs a native speaker's check.",
+    "call_moments.breaks_up.english": "English words of a caller who says the sound breaks up. About the line, so no sign that they are upset.",
+    "call_moments.breaks_up": "The same in Telugu and Hindi. Heard, never spoken. Written by a machine (30 Dec 2026): each language needs a native speaker's check.",
     "turn_checks._POLITE_STATEMENT": "A Telugu statement with 'andi' joined to its verb: 'it is ready', 'we sent it'. It ends like a polite request ('please press it') and asks nothing of the person, so 'did it come?' after it is no check on a step. Heard, never spoken. Written by a machine (27 Dec 2026): it needs a native speaker's check.",
     "turn_checks._LETTER_NAMES": "The English letters as they are said in Telugu and Hindi letters ('బీ' for B, 'एच' for H). Four or more in a row in one reply is a word spelled letter by letter (apps/api/agents/turn_checks.py spelled_out, D-1088): on the call of 1 Dec 2026 the agent spelled a web address that way before the caller asked. A single English letter in English letters counts too, in code. Emptying it leaves only the English letters. NEEDS NATIVE REVIEW.",
     "turn_checks._SPELL_ASKED": "A caller asking to have a word spelled ('spell it', Telugu and Hindi 'letters'): after that, spelling letter by letter is the answer, not a fault (turn_checks spelled_out). Ignoring case. Emptying it counts every spelled word as a fault.",
@@ -3948,6 +3963,7 @@
     "script_writer._CHANNELS.email": "A line or a step naming email as the way to reach the business.",
     "script_writer._CHANNELS.message": "A line or a step naming a message as the way to reach the business.",
     "script_writer._FINDING": "A rule about finding something on the screen, which every step the person acts in carries.",
+    "spoken_guard._CALLING_FROM": "Whole words that, beside the business's name, only say who is calling ('I am speaking from ...'). A sentence of a placed call's opening made of nothing else is left out after the agent has introduced itself from that business. Any other word keeps the sentence, so a reason for the call is never lost. Listened for, never spoken. Added 30 Dec 2026 from our own openings (D-1359); NEEDS NATIVE REVIEW.",
     "spoken_guard._EMPTY_TITLE.titles.english": "Respect words in English letters that mean nothing at the start of a line without a name before them. The other languages' words are under \"greeting head honorifics\".",
     "spoken_guard._ENGLISH_WORDS": "Small English words. A text holding several is English, so it is not mistaken for Telugu or Hindi in English letters.",
     "spoken_guard._GREETING_HEAD.greetings.english": "Greetings in English letters that open a line. The other languages' words are under \"greeting head greetings\".",

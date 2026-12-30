@@ -23,7 +23,7 @@
     "Check it and press [[Add routine]]."
   ],
   "needs": [
-    "Pip is turned on for your account."
+    "Pip is on for your account."
   ],
   "notes": [
     "To try it, open its menu and press [[Run now]]. To stop it, switch it off or press [[Delete]].",

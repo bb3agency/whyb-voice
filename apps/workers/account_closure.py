@@ -67,7 +67,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import ist_day
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
-from apps.api.core.transport import EmailPurpose, _domain, get_transport
+from apps.api.core.transport import EmailPurpose, _domain, get_transport, mail_round
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.forwarding.switch_off import switch_off_words
 from apps.api.reliability.service import enqueue_outbox
@@ -661,10 +661,10 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
         #
         # Only on the run that ENDS the job: email delivered, or the last attempt. A run
         # whose email failed is retried, and a WhatsApp sent on every retry reached the
-        # client once per attempt.
+        # client once per attempt. Later runs (`workers/mail_again`) bring the email alone.
         whatsapp = (
             await _whatsapp_leg(session, tenant_id=tenant_id, event=event, business=business)
-            if delivered or attempt >= WORKER_MAX_TRIES
+            if (delivered or attempt >= WORKER_MAX_TRIES) and not mail_round(ctx.get("job_id"))
             else None
         )
 

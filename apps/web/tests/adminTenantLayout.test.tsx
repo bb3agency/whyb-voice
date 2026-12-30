@@ -1,7 +1,8 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
+import { useClientOutOfView } from "@/app/admin/clientInBar";
 import TenantLayout from "@/app/admin/tenants/[tenantId]/layout";
 import ClosurePage from "@/app/admin/tenants/[tenantId]/closure/page";
 import {
@@ -71,6 +72,34 @@ beforeEach(() => {
 });
 
 describe("the client header", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("tells the bar whose page it is once the name is scrolled away", async () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private readonly tell: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe(seen: Element) {
+          if (seen.tagName === "H1") this.tell([{ isIntersecting: false }]);
+        }
+        disconnect() {}
+      },
+    );
+    const Bar = () => <output>{useClientOutOfView()}</output>;
+    pathname = `${BASE}/kyc`;
+    await renderAdminRoute(
+      <>
+        <Bar />
+        <TenantLayout params={routeParams({ tenantId: TENANT })}>
+          <h2>Sub-page body</h2>
+        </TenantLayout>
+      </>,
+      { [ADMIN_ME_PATH]: ME, [`/v1/admin/tenants/${TENANT}`]: tenant() },
+    );
+    await screen.findByRole("heading", { level: 1, name: "Sri Traders" });
+    expect(screen.getByRole("status").textContent).toBe("Sri Traders");
+  });
+
   it("names the client as the page's one h1, with its state", async () => {
     const { container } = await render({
       [`/v1/admin/tenants/${TENANT}`]: tenant({ status: "suspended", capped: true }),

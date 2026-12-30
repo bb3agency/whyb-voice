@@ -42,7 +42,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.asked_questions import asked_too_often
-from whyb_shared.call_language import call_language
+from whyb_shared.call_language import call_languages
 from whyb_shared.call_moments import LINE_CHECKS, moment_of
 from whyb_shared.call_script import script_text
 from whyb_shared.call_words import table
@@ -125,7 +125,7 @@ LESSONS: Final[dict[str, Lesson]] = {
     ),
     "wrong_language": Lesson(
         "Answered in a different language from the caller",
-        "Reply in the caller's language.",
+        "Keep to the language of the call; change it when they ask, or go on in another.",
         "LANGUAGES, and HOW TO SPEAK's register bullet",
     ),
     "third_person": Lesson(
@@ -488,16 +488,23 @@ class CallContext:
 
     known: str = ""
     waits: tuple[tuple[str, str], ...] = ()
+    #: The languages the agent speaks on such a call, its own first; empty when not known.
+    speaks: tuple[str, ...] = ()
 
 
 async def call_context(session: AsyncSession, *, call_id: UUID, agent_id: UUID) -> CallContext:
     row = (
         await session.execute(
             text(
-                "SELECT pv.body, a.tenant_id FROM agents a LEFT JOIN prompt_versions pv "
-                "ON pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id) WHERE a.id = :a"
+                "SELECT pv.body, a.tenant_id, "
+                "COALESCE(g.settings_overrides->>'language_primary', a.language_primary) AS own, "
+                "COALESCE(g.settings_overrides->'languages_extra', to_jsonb(a.languages_extra)) "
+                "AS others FROM agents a LEFT JOIN prompt_versions pv "
+                "ON pv.id = COALESCE(a.live_prompt_id, a.system_prompt_id) "
+                "LEFT JOIN calls c ON c.id = :c LEFT JOIN campaigns g ON g.id = c.campaign_id "
+                "WHERE a.id = :a"
             ),
-            {"a": agent_id},
+            {"a": agent_id, "c": call_id},
         )
     ).first()
     holder = await holder_script(session, call_id)
@@ -512,7 +519,9 @@ async def call_context(session: AsyncSession, *, call_id: UUID, agent_id: UUID) 
         *known,
     ]
     return CallContext(
-        known=" ".join(t for t in texts if t), waits=turn_checks.procedure_waits(holder)
+        known=" ".join(t for t in texts if t),
+        waits=turn_checks.procedure_waits(holder),
+        speaks=(str(row.own), *map(str, row.others or ())) if row is not None else (),
     )
 
 
@@ -653,8 +662,8 @@ def without_told_again(turns: Sequence[SpokenTurn]) -> Sequence[SpokenTurn]:
     return out
 
 
-#: What an agent speaks is not kept with a call, and a caller heard in two sentences of a language
-#: was answered in it or not whatever the agent is set to.
+#: Read for a call whose agent's languages are not known. Where they are, only those move a call: an
+#: agent of one language is told to keep to it whatever it hears (`engine._ONE_LANGUAGE_RULE`).
 _ALL_LANGUAGES: Final = tuple(row.bcp47 for row in built_languages())
 
 
@@ -687,12 +696,13 @@ def mistakes_in(
         english = turn_checks.english_run(english, item.exchange.said, language)
         chose_english = chose_english or english >= turn_checks.ENGLISH_SWITCH_LINES
         heard.append(item.exchange.said)
+        in_these = call_languages(heard, language, context.speaks or _ALL_LANGUAGES)
         own = turn_checks.turn_problems(
             item.exchange.reply,
             caller_said=item.exchange.said,
             language=language,
             caller_chose_english=chose_english,
-            call_speaks="" if chose_english else call_language(heard, language, _ALL_LANGUAGES),
+            call_speaks="" if chose_english or len(in_these) > 1 else in_these[0],
         )
         # The caller's next line goes with each prefix, unanswered, so a goodbye the caller
         # talked on after is named on the goodbye rather than on the reply after it.

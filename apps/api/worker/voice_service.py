@@ -106,6 +106,7 @@ from apps.api.engine.voice_parts import (
 from apps.api.engine.voice_records import CallFacts, CallRow, HeldAgent
 from apps.api.engine.voice_sessions import SessionCall, build_session
 from apps.api.forwarding.testing import queue_early_hang_up, record_lookup_arrival
+from apps.api.ingest.service import normalize_phone
 from apps.api.reliability import held_callers
 from apps.api.reliability.blocked_callers import flag, is_blocked, note_turned_away
 from apps.api.reliability.call_claims import CallClaim, read_claim
@@ -430,7 +431,8 @@ async def _answer(request: OpenSession, claim: CallClaim) -> tuple[UUID, UUID]:
         person=person,
         ours=ours,
         values=call_variables(
-            # A hidden caller's number is the business's own, so the agent is not shown it.
+            # A hidden caller's number is the business's own or nobody's, so the agent is not shown
+            # it.
             "" if hidden else person,
             CallContext(fields=values, earlier_calls=earlier),
             opening="",
@@ -555,8 +557,11 @@ async def _caller_values(answerer: _Answerer, person: str, carrier_call_id: str)
 
     A forwarding test counts its arrivals by the phone company's id: our loop may ask for one
     call twice, and each asking mints an id of its own until the first is recorded."""
+    # Withheld: no number, or a stand-in for one that nothing can ring.
+    withheld = normalize_phone(person) is None
+    nobody_known = {CALLER_HIDDEN_VARIABLE: "yes"} if withheld else {}
     if not person:
-        return {}
+        return nobody_known
 
     async def look() -> dict[str, str]:
         async with tenant_session(answerer.tenant_id) as session:
@@ -566,7 +571,7 @@ async def _caller_values(answerer: _Answerer, person: str, carrier_call_id: str)
                 caller_e164=person,
                 engine_call_id=carrier_call_id,
             )
-            if verdict.test_id is None and not verdict.caller_hidden:
+            if verdict.test_id is None and not verdict.caller_hidden and not withheld:
                 return await caller_variables(
                     session, agent_id=answerer.agent_id, phone_e164=person, recall=True
                 )
@@ -583,7 +588,7 @@ async def _caller_values(answerer: _Answerer, person: str, carrier_call_id: str)
             "voice_caller_lookup_missed",
             extra={"agent_id": str(answerer.agent_id), "error": type(exc).__name__},
         )
-        return {}
+        return nobody_known
 
 
 async def record_inbound_call(
@@ -703,6 +708,7 @@ async def _take(
                     comes_back=facts.may_return,
                     own_voice=await _own_voice(row, facts, agent, request),
                     studio_gender=await _studio_gender(session, agent),
+                    gender=await voice_gender(session, agent.config.engine_voice_id),
                     gains=await gains_for(session, agent.config),
                     heard_by=await _heard_by(row, facts, agent, request),
                 ),

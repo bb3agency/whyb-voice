@@ -48,54 +48,12 @@ export type AddLeadsResult = Schemas["AddLeadsOut"];
  * - `calling_hours` omitted/null = "no extra restriction, the platform's 09:00-21:00
  *   IST window applies". A campaign window may only NARROW that legal bound — the
  *   server rejects anything wider (`campaign_window_outside_platform_hours`).
- * - `consent_provenance` is all-or-nothing by construction: source and collection
- *   date travel as ONE nested object, so "a source with no date" is not a shape this
- *   client can send. Null is a campaign that has not answered §3's provenance
- *   question yet — a legal state to create, never a legal state to dial from
- *   (`consent_provenance_missing`).
  */
 export type NewCampaign = Schemas["CreateCampaignIn"];
 export type Classification = NewCampaign["classification"];
 
-/**
- * Where a contact list's consent came from (SEC-COMP §3).
- *
- * Aliased from the generated schema rather than re-typed, because the enum IS the
- * compliance artefact: the five members are the only answers the gate recognises, and
- * `purchased_list` is one of them ON PURPOSE — a refusal can only be issued in writing
- * if the client is able to state the thing being refused. A hand-written union here
- * would eventually drift from the server's Literal, and the first symptom would be a
- * client unable to give the true answer.
- */
-export type ConsentProvenance = Schemas["ConsentProvenanceIn"];
-export type ConsentSource = ConsentProvenance["source"];
-
-/**
- * A `<input type="date">` value → the `date-time` the API expects.
- *
- * **MIDNIGHT IST, written in — not `Date.parse("2026-08-10")` and not the browser's own
- * midnight.** UTC midnight is 05:30 IST on the same day, so "collected today" would be
- * sent as a moment that has not happened yet in the timezone this product runs in, and
- * the server refuses a future collection date. That much was already right.
- *
- * What was wrong was the fix: `new Date("2026-08-10T00:00:00")` is midnight in the
- * VIEWER's zone, and this value is not the viewer's — it is the DATE A CLIENT ASSERTS
- * THEY COLLECTED CONSENT ON, which is a fact about a form somebody filled in in India
- * and which `/campaigns` reads back with `formatIST`. From a browser set east of IST the
- * two disagree by a whole day: local midnight in Auckland is 16:30 IST on the PREVIOUS
- * date, so the same digits typed by an operator viewing the account (D-22) record a
- * different consent date than the client would. `scheduleStartAt` and `recurrenceUntil`
- * below write the offset in for exactly this reason, and this is the third of the three.
- *
- * Midnight IST is also strictly safer against the server's future-date refusal than
- * local midnight was: it is the earliest instant of the day the client picked, in the
- * zone the server compares against.
- */
-export function consentCollectedAt(date: string): string | null {
-  if (!date) return null;
-  const parsed = new Date(`${date}T00:00:00+05:30`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
-}
+/** The tick before a campaign calls anybody: its words, and whether it is still to be made. */
+export type NotColdCalling = Schemas["NotColdCallingOut"];
 
 export type CampaignNumber = Schemas["NumberOut"];
 export type DltTemplate = Schemas["TemplateOut"];
@@ -180,44 +138,21 @@ export function useAddContacts(session: Session, campaignId: string | null) {
 }
 
 /**
- * Answer §3's provenance question for a campaign that already exists.
- *
- * The reason this endpoint (and this hook) exist at all: the columns arrived after
- * clients had drafts, so every one of those drafts is now blocked on a question it was
- * never asked. Without an answer path the only "fix" is to delete a five-thousand-row
- * list and rebuild it to record a date — data loss dressed up as a compliance control.
- *
- * Draft-only, and that is the mechanism's integrity, not a limitation to work around:
- * if provenance could be edited on a running campaign, "dial first, pick a
- * lawful-sounding source afterwards" would be available and the declaration would
- * document nothing. The server refuses with `campaign_not_draft`; we do not pre-empt it.
- *
- * The launch check is invalidated on success because the answer is precisely what
- * changes it — including the answer that makes it WORSE (`purchased_list` swaps
- * `consent_provenance_missing` for `consent_source_refused`). The client must see that.
- *
- * **204, and the invalidation above is why that is enough.** The endpoint used to answer
- * `{"status": "recorded"}` — a constant, in a shape the generated client could only
- * describe as an index signature. Whether the answer unblocks dialling is `/launch-check`'s
- * to state, and this hook re-reads it; a copy of that verdict in the declaration's own
- * response would be a second thing to keep in step with the gate.
+ * Confirm that calling this list is not cold calling, in the version of the words that was on the
+ * screen. What the launch check names, the campaign and its row all read it, so all are read again;
+ * whether the campaign may start stays the launch check's to say.
  */
-export function useDeclareConsentProvenance(session: Session, campaignId: string | null) {
+export function useConfirmNotColdCalling(session: Session, campaignId: string | null) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (provenance: ConsentProvenance) =>
-      apiRequest<void>(session, `/v1/campaigns/${campaignId}/consent-provenance`, {
+    mutationFn: (statementVersion: number) =>
+      apiRequest<void>(session, `/v1/campaigns/${campaignId}/not-cold-calling`, {
         method: "POST",
-        body: provenance,
+        body: { confirmed: true, statement_version: statementVersion },
       }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["campaign-check", session.orgSlug, campaignId] });
       void client.invalidateQueries({ queryKey: ["campaign", session.orgSlug, campaignId] });
-      // THE ROW'S BLOCKER CHIP IS THE SAME FACT THIS FORM JUST ANSWERED.
-      // `CampaignSummaryOut.consent_provenance_blocker` is derived per row, and the list
-      // sits on the same screen as this form — so without this the client answers the
-      // provenance question and the row goes on telling them it is unanswered, which is
-      // the one message that would send them to support. `useCampaigns` does not poll.
       void client.invalidateQueries({ queryKey: ["campaigns", session.orgSlug] });
     },
   });

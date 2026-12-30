@@ -30,6 +30,8 @@ from sqlalchemy import text
 from tests.lead_columns_test import Tenant, _tenant
 
 CALLER = "+919812345678"
+#: The same number as the email writes it.
+SHOWN = "+91 98123 45678"
 
 
 class _Mail:
@@ -352,10 +354,11 @@ async def test_a_chosen_answer_tells_the_team_once_per_call(
     assert await worker.deliver_team_alert(ctx, payloads[0]) == "duplicate"
     to, body = mail.sent[0]
     assert to == "team@example.com"
-    assert f"\n{CALLER}\n" in body, "the team gets the full number to ring back"
+    assert f"\n{SHOWN}\n" in body, "the team gets the full number to ring back"
     assert "Budget band: over_50l" in body
     assert f"/c/{t.slug}/calls/{call_id}" in body
-    assert "9812345678" not in body.split("About the call:")[1], "the summary stays redacted"
+    summary = body.split("About the call:")[1].replace(" ", "")
+    assert "9812345678" not in summary, "the summary stays redacted"
     async with tenant_session(t.tenant_id) as session:
         row = (
             await session.execute(
@@ -762,7 +765,7 @@ async def test_the_agent_can_tell_the_team_only_when_it_has_the_action(
     assert "4111" not in payload["problem"], "the agent's note is redacted"
     assert await worker.deliver_team_alert({"job_try": 1}, payload) == "sent"
     body = mail.sent[0][1]
-    assert "What the agent noted: Forgot the password" in body and f"\n{CALLER}\n" in body
+    assert "What the agent noted: Forgot the password" in body and f"\n{SHOWN}\n" in body
     assert "Call summary" not in body, "the in-call alert goes before any summary exists"
 
     # After the call, the same address is not told again about the same call.

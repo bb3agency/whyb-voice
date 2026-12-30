@@ -95,7 +95,7 @@ export const page: TradePageCopy = {
         {
           kind: "list",
           items: [
-            "Say where the list came from and when those owners agreed to hear from you. The list does not start until you do.",
+            "Confirm that these owners are your customers and that the list was not bought. The list does not start until you do.",
             "Leave out offers. An accessory offer turns the reminder into an advertisement.",
           ],
         },

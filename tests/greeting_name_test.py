@@ -28,7 +28,7 @@ from apps.api.engine import get_engine, reset_engine_cache
 from apps.workers.callbacks import dispatch_due_callbacks
 from sqlalchemy import text
 from tests.callback_dispatch_test import _dialable_tenant
-from tests.conftest import create_org_with_receptionist
+from tests.conftest import create_campaign_as_recorded, create_org_with_receptionist
 from whyb_shared.engine import CallContext
 
 pytestmark = pytest.mark.anyio
@@ -80,7 +80,7 @@ async def _tenant() -> tuple[uuid.UUID, uuid.UUID]:
 
 async def _campaign(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> uuid.UUID:
     async with tenant_session(tenant_id) as session:
-        campaign_id = await campaigns.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

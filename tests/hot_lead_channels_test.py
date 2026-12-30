@@ -36,6 +36,7 @@ import json
 import logging
 import re
 import uuid
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -45,16 +46,17 @@ from apps.api.core import console_links
 from apps.api.core.logging import JsonFormatter
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.legal import catalogue as legal_catalogue
 from apps.workers import notifications, whatsapp
 from arq import Retry
 from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
+from tests.conftest import accept_agreements, create_org_with_receptionist
 
 # The owner's WhatsApp destination. A documented test number, never a subscriber; it
 # exists so the hard-rule-6 test has something to search the log output FOR.
 OWNER_TEST_E164 = "+919000000001"
 # The CALLER's number, seeded on the call and the lead the same way every other suite
-# seeds one. The email body masks it; nothing may log it.
+# seeds one. Nothing may log it.
 CALLER_TEST_E164 = "+919876500111"
 
 
@@ -611,28 +613,19 @@ async def test_the_queued_payload_carries_no_caller_data(monkeypatch: pytest.Mon
     assert "Ravi" not in queued
 
 
-async def test_the_alert_email_masks_the_number_and_links_to_the_screen_that_does_not(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("told", [True, False])
+async def test_the_alert_email_has_the_whole_number_once_the_owner_was_told_and_a_link_always(
+    monkeypatch: pytest.MonkeyPatch, told: bool
 ) -> None:
-    """D-436 stops at the mail boundary, and the link is what makes that affordable.
-
-    THE DECISION, pinned as a behaviour because a docstring is not a control
-    (`notifications._compose` carries the argument). D-436 unmasked the client's own
-    customer contact data on every SCREEN, where four things stand behind the reader: a
-    session, a role holding `leads:read`, RLS, and — for an operator — an impersonation
-    grant plus an audit row. The recipient here is `organizations.billing_email`, one
-    column collected to send invoices to: no membership, no role, frequently a shared
-    alias, and the one address on this platform a `leads:read` check has never been
-    applied to.
-
-    What was broken was not the mask but its absence of an exit: the body said "open the
-    lead in your dashboard" and gave no way to. Both halves are asserted here, because
-    fixing either alone is the wrong answer — a masked number with no link is an alert
-    nobody can act on inside the 2-minute SLO, and a full number is a disclosure to an
-    unauthenticated party.
-    """
+    """The lead's own number is written whole under their name (D-1364) from the day the owner
+    was told (`legal.service.full_numbers_in_emails`), and by its ending before. A number said on
+    the call stays hidden in the summary either way, and the link opens the person's page."""
     payload = await _hot_lead("maskedlink")
     tenant_id = UUID(payload["tenant_id"])
+    if told:
+        await accept_agreements(tenant_id)
+    else:
+        monkeypatch.setattr(legal_catalogue, "announced_on", lambda _released: date.max)
     # A summary that SPEAKS a number, so the transcript-derived half is decidable rather
     # than absent by luck. `_hot_lead`'s default summary quotes nobody.
     async with tenant_session(tenant_id) as session:
@@ -657,17 +650,14 @@ async def test_the_alert_email_masks_the_number_and_links_to_the_screen_that_doe
     assert "Ravi" in body, "the name is what makes the alert recognisable at a glance"
     assert "booking" in body, "redaction is targeted, not a blanket wipe of the summary"
 
-    # Hard rule 6's half: neither the lead's own number nor the one spoken in the call
-    # leaves on this channel, in E.164 or as bare national digits.
+    whole = "+91 98765 00111"
+    assert body.count(whole) == int(told), body
+    assert ("umber ending 11" in body) is not told
+    # The number spoken in the call leaves on this channel in no spelling.
     for spelling in (CALLER_TEST_E164, CALLER_TEST_E164.removeprefix("+91")):
         assert spelling not in body, f"the alert email carried {spelling!r} to an inbox"
 
-    # D-436's half: one tap to the screen where the number IS shown in full, behind the
-    # role check the inbox does not have.
-    assert f"{notifications.CONSOLE_BASE}/c/{slug}/leads/{payload['lead_id']}" in body, (
-        "a masked number with no way through to the real one is an obstruction, not a "
-        f"control: {body}"
-    )
+    assert f"{notifications.CONSOLE_BASE}/c/{slug}/leads/{payload['lead_id']}" in body
 
 
 async def test_the_owner_is_not_told_that_somebody_who_said_never_to_ring_is_waiting(

@@ -91,7 +91,8 @@ def test_a_both_agent_never_thanks_the_person_it_rang_for_calling() -> None:
         assert plain_joins(AI_NOTICE) in said
         introduced = opening_in("te-IN", "outbound", introduced=True)
         assert introduced is not None
-        assert said.endswith(introduced.replace("{business}", "Rytu Khata"))
+        # Its "we are calling from" half goes: the notice has said the business (D-1359).
+        assert said.endswith(introduced.split(". ")[-1]) and said.count("Rytu Khata") == 1
 
 
 def test_its_own_outbound_opening_is_said_when_it_has_one() -> None:

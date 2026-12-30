@@ -249,6 +249,13 @@ async def _answer(
                 f"Their booking for {at} is cancelled. Tell them so. If they mean another one, "
                 "call this again with the day and time of that one.",
             )
+        if said not in ("cancel", "new_time") and await service.waits_for_a_time(session, row):
+            return Answer(
+                "ask_time",
+                "The business is still choosing a new time for their booking, so no time stands. "
+                "Say so, name no time, and ask which day and time suits them. Then call this "
+                "again with new_time and both.",
+            )
         if (
             said == "coming"
             and not _agreed(args)

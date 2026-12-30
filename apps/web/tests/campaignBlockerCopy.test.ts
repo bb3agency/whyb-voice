@@ -30,10 +30,7 @@ import { describe, expect, it } from "vitest";
  *
  * There is no other source of truth. `BlockerOut.rule` is a bare `str` in `openapi.json`,
  * so the generated client carries no union to key against — which is precisely the
- * backend change that would make this test unnecessary. `LIST_PROVENANCE_COPY`, sixty
- * lines below `BLOCKER_COPY` in the same file, IS keyed off a generated union
- * (`CampaignSummary["consent_provenance_blocker"]`) and needs no test at all; that
- * contrast is the argument, not a preference.
+ * backend change that would make this test unnecessary.
  *
  * The scan is a REGEX over the emitting call sites, not an import and not a parse. It
  * matches the four shapes the gate constructs a rule with — `LaunchBlocker("…"`,
@@ -162,7 +159,7 @@ describe("the launch panel's blocker copy is keyed to rules that still exist", (
       20,
     );
     // Three controls: one blocker from each of the modules this correspondence spans.
-    for (const known of ["no_contacts", "number_inbound_only", "consent_source_refused"]) {
+    for (const known of ["no_contacts", "number_inbound_only", "consent_too_old"]) {
       expect(rules, `the scan cannot see ${known}`).toContain(known);
     }
     // …and it is a scan, not a sponge: an invented rule must not appear to be live, or a

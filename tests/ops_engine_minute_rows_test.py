@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 from apps.api.billing import engine_minutes
 from apps.api.billing.engine_minutes import CARRIER_RATE_KEY, priced_rate_keys
-from apps.api.billing.payment_routes import voice_tier_not_offered
+from apps.api.billing.open_voices import voice_tier_not_offered
 from apps.api.ops.engine_minute_routes import _row
 
 

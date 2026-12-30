@@ -51,7 +51,7 @@ from apps.api.retrieval.supermemory_wire import (
 )
 from apps.workers import kb_index_sync, retention
 from sqlalchemy import text
-from tests.conftest import turn_pip_on_for_tests
+from tests.conftest import turn_pip_off_for_tests, turn_pip_on_for_tests
 from tests.kb_workflow_test import _tenant_with_published_agent
 
 #: The stand-in an operator would name in `Settings.supermemory_embedding_model`, and
@@ -159,9 +159,11 @@ async def _publish(
     name: str = "Fees",
 ) -> uuid.UUID:
     """Submit, approve and publish one source through the REAL path. Returns its id. The
-    owner turns Pip on first unless `pip_on` is False: box 3 is sent nothing before (D-1011)."""
+    owner has Pip off when `pip_on` is False: box 3 is sent nothing then (D-1011)."""
     if pip_on:
         await turn_pip_on_for_tests(uuid.UUID(str(tenant_id)))
+    else:
+        await turn_pip_off_for_tests(uuid.UUID(str(tenant_id)))
     async with tenant_session(tenant_id) as session:
         source = await kb_service.submit_source(session, tenant_id=tenant_id, name=name, body=body)
     async with tenant_session(tenant_id) as session:
@@ -549,20 +551,20 @@ async def test_nothing_is_written_until_an_operator_has_attested_a_price(
     assert await _ledger(tenant_id) == []
 
 
-async def test_nothing_is_sent_until_the_owner_turns_pip_on(box3: FakeVendor) -> None:
+async def test_nothing_is_sent_while_the_owner_has_pip_off(box3: FakeVendor) -> None:
     """D-1011: an ingest is an embedding and the vendor's own model pass over the client's
-    text, so an account whose owner has not turned Pip on sends box 3 nothing, at publish or
-    from the sweep; the first sweep after consent sends what waited."""
+    text, so an account whose owner has Pip off sends box 3 nothing, at publish or from the
+    sweep; the first sweep after it is on again sends what waited."""
     tenant_id, agent_id = await _tenant_with_published_agent()
     tenant_id = uuid.UUID(str(tenant_id))
     await _publish(tenant_id, agent_id, pip_on=False)
     await kb_index_sync._sync_one_tenant(tenant_id)
-    assert box3.ingests == [], "account content reached box 3 before the owner turned Pip on"
+    assert box3.ingests == [], "account content reached box 3 while the owner had Pip off"
     assert await _ledger(tenant_id) == []
 
     await turn_pip_on_for_tests(tenant_id)
     await kb_index_sync._sync_one_tenant(tenant_id)
-    assert box3.ingests, "the content that waited for consent was never sent"
+    assert box3.ingests, "the content that waited was never sent"
     assert await _ledger(tenant_id)
 
 

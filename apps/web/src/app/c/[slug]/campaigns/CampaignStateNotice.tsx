@@ -23,7 +23,7 @@ import { useFromHere } from "@/lib/useWayBack";
 import { lookup } from "@/lib/lookup";
 
 import { Why } from "@/components/why";
-import { BLOCKER_COPY, OUTAGE_WAIT, PAUSE_COPY, blockerDestination, isMessageRule } from "./blockerCopy";
+import { BLOCKER_COPY, OUTAGE_WAIT, PAUSE_COPY, blockerDestination, isMessageRule, isUnconfirmed } from "./blockerCopy";
 import { MESSAGE_SECTION, useOpenCampaignSection } from "./campaignSections";
 
 /**
@@ -48,7 +48,7 @@ export function CampaignStateNotice({
   progress: CampaignProgress;
   canWrite: boolean;
   refusal: string | undefined;
-  /** Opens the checks in Settings, where the consent form is, for a list whose consent has grown too old. */
+  /** Opens the checks in Settings, where a list is confirmed again as no cold calling. */
   onConfirmConsent: () => void;
 }) {
   const { href, session } = useClientRealm();
@@ -133,9 +133,9 @@ export function CampaignStateNotice({
                     Open the message
                   </button>
                 )}
-                {blocker.rule === "consent_too_old" && progress.consent_step === "confirm_again" && (
+                {isUnconfirmed(blocker.rule) && (
                   <button type="button" className={SECONDARY_BUTTON_SM} onClick={onConfirmConsent}>
-                    Confirm their consent again
+                    Confirm it
                   </button>
                 )}
               </li>

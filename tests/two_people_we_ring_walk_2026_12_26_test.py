@@ -16,6 +16,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.agents.service import outbound_number_provider
+from apps.api.campaigns.not_cold_calling import STATEMENT_VERSION
 from apps.api.compliance import service as compliance_service
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import voice_records as records
@@ -183,14 +184,14 @@ async def test_a_person_on_a_campaigns_list_from_the_dial_to_the_clients_system(
     )
     assert made.status_code == 201, made.text
     campaign = f"/v1/campaigns/{made.json()['id']}"
-    await owner.post(
-        f"{campaign}/consent-provenance",
-        json={"source": "existing_customer", "collected_at": "2026-12-01T10:00:00+05:30"},
-    )
     added = await owner.post(
         f"{campaign}/contacts", json={"contacts": [{"phone": PERSON, "name": "Asha"}]}
     )
     assert added.json()["added"] == 1, added.text
+    await owner.post(
+        f"{campaign}/not-cold-calling",
+        json={"confirmed": True, "statement_version": STATEMENT_VERSION},
+    )
     check = await _read(owner, f"{campaign}/launch-check")
     assert check["blockers"] == []
     started = await owner.post(f"{campaign}/launch")

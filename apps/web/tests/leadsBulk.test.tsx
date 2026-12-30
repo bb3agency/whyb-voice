@@ -812,8 +812,8 @@ describe("inline edit says so on the row when it fails", () => {
       ...routes(),
       "PATCH /v1/leads/lead-1001": problem(500, { title: "Server error", detail: "We could not save that." }),
     });
-    const pencil = "Edit the name for +919876541001";
-    const box = () => screen.getByLabelText("Name for +919876541001") as HTMLInputElement;
+    const pencil = "Edit the name for Ramesh Kumar";
+    const box = () => screen.getByLabelText("Name for Ramesh Kumar") as HTMLInputElement;
     fireEvent.click(await screen.findByLabelText(pencil));
     const stored = box().value;
     fireEvent.change(box(), { target: { value: "Ramesh Gupta, Kukatpally" } });

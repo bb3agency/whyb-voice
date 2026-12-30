@@ -13,6 +13,7 @@ import pytest
 from apps.api.agents import lifecycle, prompts
 from apps.api.campaigns import archive, controls, results, scheduling
 from apps.api.campaigns import service as campaigns
+from apps.api.campaigns.not_cold_calling import STATEMENT_VERSION
 from apps.api.compliance import dnc
 from apps.api.compliance import service as compliance_service
 from apps.api.compliance.optout import DETECTED_IN_CALL, OptOutSignal, record_call_optout
@@ -223,11 +224,6 @@ async def test_a_campaign_from_its_first_name_to_its_last_call() -> None:
             return {b["rule"] for b in check["blockers"]}
 
         assert await rules() == {"consent_provenance_missing", "no_contacts"}
-        said = await client.post(
-            f"{campaign}/consent-provenance",
-            json={"source": "existing_customer", "collected_at": "2026-12-01T10:00:00+05:30"},
-        )
-        assert said.status_code == 204
         people = [
             *({"phone": f"987650000{n}", "name": f"Person {n}"} for n in range(6)),
             {"phone": "+91 98765 00000"},
@@ -236,6 +232,12 @@ async def test_a_campaign_from_its_first_name_to_its_last_call() -> None:
         ]
         added = (await client.post(f"{campaign}/contacts", json={"contacts": people})).json()
         assert added == {"added": 6, "malformed": 1, "duplicate": 1, "foreign": 1}
+        assert await rules() == {"consent_provenance_missing"}
+        said = await client.post(
+            f"{campaign}/not-cold-calling",
+            json={"confirmed": True, "statement_version": STATEMENT_VERSION},
+        )
+        assert said.status_code == 204
         assert await rules() == set()
 
         left = await client.post(
@@ -338,9 +340,9 @@ async def test_the_owner_is_told_when_a_planned_start_is_refused_and_when_it_is_
     # Doing what it says opens the gate.
     async with _client() as client:
         await client.post(
-            f"/v1/campaigns/{campaign_id}/consent-provenance",
+            f"/v1/campaigns/{campaign_id}/not-cold-calling",
             headers=account.headers,
-            json={"source": "existing_customer", "collected_at": "2026-12-01T10:00:00+05:30"},
+            json={"confirmed": True, "statement_version": STATEMENT_VERSION},
         )
     assert await _fire(account, campaign_id) == "fired"
     assert await _stalled(account) == []
@@ -552,38 +554,32 @@ async def test_pip_knows_the_business_hours_holidays_and_whom_it_skips() -> None
     assert "in the last 7 days" in await _why(account, campaign_id)
 
 
-# --- where the list came from, once it has started ----------------------------------------------
+# --- the tick, once it has started ---------------------------------------------------------------
 
 
-async def test_a_message_about_consent_points_to_a_step_that_works() -> None:
+async def test_a_message_about_the_tick_points_to_a_step_that_works() -> None:
     account = await _ready()
     never_started = await _campaign(account, contacts=1)
     started = await _campaign(account, contacts=1, status="running")
     for campaign_id in (never_started, started):
         await _set(account, campaign_id, "consent_source = NULL, consent_collected_at = NULL")
     await _set(account, never_started, "status = 'cancelled'")
-    body = {"source": "existing_customer", "collected_at": "2026-12-01T10:00:00+05:30"}
-    async with _client() as client:
-        first = await client.post(
-            f"/v1/campaigns/{never_started}/consent-provenance", headers=account.headers, json=body
-        )
-        second = await client.post(
-            f"/v1/campaigns/{started}/consent-provenance", headers=account.headers, json=body
-        )
-    assert (first.status_code, second.status_code) == (204, 422)
 
-    async def reason() -> str:
+    async def held() -> list[str]:
         async with tenant_session(account.tenant_id) as session:
             progress = await campaigns.campaign_progress(session, started)
-        return str(progress["not_calling"][0]["reason"])
+        return [str(b["reason"]) for b in progress["not_calling"]]
 
-    assert "Make a copy of this campaign" in await reason()
-    await _set(
-        account,
-        started,
-        "consent_source = 'existing_customer', consent_collected_at = now() - interval '2 years'",
-    )
-    assert "confirm it on this campaign with the new date" in await reason()
+    assert "Confirm that this is not cold calling" in (await held())[0]
+    async with _client() as client:
+        for campaign_id in (never_started, started):
+            said = await client.post(
+                f"/v1/campaigns/{campaign_id}/not-cold-calling",
+                headers=account.headers,
+                json={"confirmed": True, "statement_version": STATEMENT_VERSION},
+            )
+            assert said.status_code == 204, said.text
+    assert await held() == []
 
 
 # --- what pauses it, and the way back -----------------------------------------------------------

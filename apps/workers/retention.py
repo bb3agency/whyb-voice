@@ -3137,8 +3137,8 @@ async def _delete_in_batches(session: AsyncSession, sql: str, params: dict[str, 
 
 # THE COPILOT CONVERSATION, REACHED BY THE NUMBER (D-540).
 #
-# THIS ARM IS HOW A STORED NUMBER IS FOUND. Since D-788 a turn is stored as said once the
-# account turned Pip on (`copilot/transcript.py`), so a question that names a caller's
+# THIS ARM IS HOW A STORED NUMBER IS FOUND. Since D-788 a turn is stored as said while
+# Pip is on (`copilot/transcript.py`), so a question that names a caller's
 # number keeps it until the conversation ends; a §12 request arriving first reaches it
 # here.
 #

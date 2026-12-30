@@ -68,12 +68,12 @@ On every engine:
    2026; `account_assist_leg`, `background_leg`), then **Azure OpenAI in East US 2**
    (`AZURE_LOCATION`, `eastus2`, deployment from `AZURE_OPENAI_DEFAULT_MODEL`, `gpt-4o-mini`)
    only where it is configured, then the Sarvam standby. D-127's rules G-1..G-7 (redaction before the call, no raw PII, the
-   disclosed Sarvam fallback) bind it, with ONE exception for Pip (D-788): Pip is off for a
-   client account until its OWNER turns it on (`copilot_consents`, `copilot/consent.py`),
-   and after that what a person types, attaches and asks Pip to read (lead numbers,
+   disclosed Sarvam fallback) bind it, with ONE exception for Pip (D-788, D-1363): Pip is on
+   for a client account from the start, by the instruction in the agreements it accepted (an account
+   on older ones once it accepts the new), until its OWNER turns it off in Settings
+   (`copilot_consents`, `copilot/consent.py`), and while it is on what a person types, attaches and asks Pip to read (lead numbers,
    captured details, raw transcripts, each raw read audited) goes to Pip's primary model
-   UNMASKED; the admin console's Pip is never masked. What stays masked whatever the
-   consent: the Sarvam standby leg (its terms permit training), Pip memories and routine
+   UNMASKED; the admin console's Pip is never masked. What stays masked even so: the Sarvam standby leg (its terms permit training), Pip memories and routine
    instructions, logs and traces (hard rule 6), and every non-Pip API response (hard rule
    5). `AZURE_OPENAI_DEFAULT_MODEL` is also
    `billing/rates.BASE_RATE_LLM_MODEL`, the frozen model the plan rate is struck against.

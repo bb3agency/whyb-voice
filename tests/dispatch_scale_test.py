@@ -80,6 +80,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import (
     accept_agreements,
     bind_number_for_tests,
+    create_campaign_as_recorded,
     create_org_with_receptionist,
     fund_wallet,
     verify_kyc_and_pledge_for_tests,
@@ -514,7 +515,7 @@ async def _running_campaign(
                 "body": "Hello from {#var#}, this is an AI assistant calling about your enquiry.",
             },
         )
-        campaign_id = await service.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

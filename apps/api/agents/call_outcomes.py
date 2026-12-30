@@ -350,7 +350,7 @@ async def queue_draft(session: AsyncSession, *, tenant_id: UUID, job: Job) -> bo
 
     Its callers are a saved script and a call, neither of which asks for a draft, and the
     draft sends the business's words and the job's script to a model. So it is queued only once
-    the owner has turned Pip on; until then the starting outcomes serve, the column stays NULL,
+    Pip is on for the account; until then the starting outcomes serve, the column stays NULL,
     and the first call after Pip is on queues it. "Write them for me" (`request_draft`) is
     the owner asking, and is not gated here."""
     waiting = (

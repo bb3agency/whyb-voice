@@ -751,6 +751,35 @@ async def test_a_stalled_database_is_abandoned_at_the_deadline_not_waited_on(
     assert keys == [], "a fast-path key over work that never landed is a permanently lost event"
 
 
+async def test_a_database_that_takes_no_rollback_either_does_not_keep_the_sender_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A Postgres that has stopped answering, on a connection it still holds open: the query and
+    the ROLLBACK after it are both waited for without end."""
+    monkeypatch.setattr(
+        webhook_routes, "WEBHOOK_ACK", replace(webhook_routes.WEBHOOK_ACK, durable_deadline_s=0.35)
+    )
+    thaws = asyncio.Event()
+
+    @asynccontextmanager
+    async def frozen() -> AsyncIterator[Any]:
+        try:
+            await thaws.wait()
+            yield None
+        finally:
+            await thaws.wait()
+
+    monkeypatch.setattr(webhook_routes, "untenanted_session", frozen)
+    execution_id, status, _ = _event()
+    asyncio.get_running_loop().call_later(5, thaws.set)
+    started = time.perf_counter()
+    async with _client(tolerate_crash=True) as http:
+        response = await http.post(HOOK, json=_body(execution_id, status), headers=HEADERS)
+    assert response.status_code == 503, response.text
+    assert time.perf_counter() - started < 3
+    thaws.set()
+
+
 async def test_the_deadline_is_generous_enough_not_to_fire_on_a_healthy_claim() -> None:
     """The other half, and the reason the number is not 500ms. A deadline set at the ack
     budget would abandon a database that is merely slow — and every event it abandoned

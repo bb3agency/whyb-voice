@@ -19584,7 +19584,7 @@
       },
       "CampaignSummaryOut": {
         "additionalProperties": false,
-        "description": "One row of the campaign list.\n\n`consent_provenance_blocker` is the only DERIVED field here, and it is derived on\npurpose (see `service.list_campaigns` for the full argument): it answers \"what does\nthis row need\" rather than \"what did they answer\", so the list cannot mistake a\npurchased list \u2014 recorded, refused, unfixable \u2014 for an answered one. It is a named\nrule rather than a boolean because the two values have different remedies: the\nclient can clear `consent_provenance_missing` in the provenance form, and nobody can\nclear `consent_source_refused`. The names are the launch gate's own, so the list and\n`/launch-check` explain the same fact with the same words.\n\nNULL means \"nothing to do here\", which covers both an answered draft and every\ncampaign past the point where provenance can still be recorded.",
+        "description": "One row of the campaign list.\n\n`unconfirmed`: nobody has said yet that this list is no cold calling, which is ticked in the\nstart window. False once the campaign has started.",
         "properties": {
           "archived_at": {
             "anyOf": [
@@ -19605,21 +19605,6 @@
           "connected": {
             "title": "Connected",
             "type": "integer"
-          },
-          "consent_provenance_blocker": {
-            "anyOf": [
-              {
-                "enum": [
-                  "consent_provenance_missing",
-                  "consent_source_refused"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Consent Provenance Blocker"
           },
           "contacts": {
             "title": "Contacts",
@@ -19697,6 +19682,11 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "unconfirmed": {
+            "default": false,
+            "title": "Unconfirmed",
+            "type": "boolean"
           }
         },
         "required": [
@@ -25610,34 +25600,6 @@
         "title": "ConsentEvidenceOut",
         "type": "object"
       },
-      "ConsentProvenanceIn": {
-        "additionalProperties": false,
-        "description": "Where this list's consent came from, and when (SEC-COMP \u00a73).\n\n`source` is a Literal, not a string: the wire type IS the enum, so the generated\nTypeScript client offers a client the five real answers instead of a free-text box\nsomebody types \"yes\" into. `purchased_list` is offered because the gate has to be\nable to refuse it by name \u2014 see campaigns/models.py.",
-        "properties": {
-          "collected_at": {
-            "format": "date-time",
-            "title": "Collected At",
-            "type": "string"
-          },
-          "source": {
-            "enum": [
-              "existing_customer",
-              "inbound_enquiry",
-              "web_form_optin",
-              "offline_form_optin",
-              "purchased_list"
-            ],
-            "title": "Source",
-            "type": "string"
-          }
-        },
-        "required": [
-          "source",
-          "collected_at"
-        ],
-        "title": "ConsentProvenanceIn",
-        "type": "object"
-      },
       "ConsentWordsOut": {
         "additionalProperties": false,
         "description": "One record the owner may share: what we are sent, what stays, and the sentence agreed.",
@@ -26678,32 +26640,9 @@
         "title": "CopilotConfirmSetOut",
         "type": "object"
       },
-      "CopilotConsentIn": {
-        "additionalProperties": false,
-        "description": "Echoes what the panel showed, so a panel opened before a new version cannot accept\nwords the owner never saw.",
-        "properties": {
-          "text_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Text Sha256",
-            "type": "string"
-          },
-          "version": {
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "version",
-          "text_sha256"
-        ],
-        "title": "CopilotConsentIn",
-        "type": "object"
-      },
       "CopilotConsentOut": {
         "additionalProperties": false,
-        "description": "Whether Pip is on for this account, and what the owner reads to turn it on (D-788).\n\n`status` is `accepted` or `not_required` (the admin console) when Pip may answer;\n`required`, `outdated` and `withdrawn` (the owner turned it off, D-839) lock it.\n`can_accept` and `can_withdraw` say whether THIS person may turn it on or off: the account\nowner, signed in as themselves. The text is served rather than kept in the browser so the\nwords shown and the hash recorded cannot come from two places.",
+        "description": "Whether Pip is on for this account (D-1363).\n\n`status` is `accepted` or `not_required` (the admin console) when Pip may answer.\n`terms_due` (the owner must accept the updated agreements first) and `withdrawn` (the owner\nturned it off, D-839) lock it. `can_accept` says whether THIS person may do what unlocks it,\naccepting the agreements or the switch, and `can_withdraw` whether they may turn it off: the\naccount owner, signed in as themselves.",
         "properties": {
           "accepted_at": {
             "anyOf": [
@@ -26728,24 +26667,11 @@
           "status": {
             "enum": [
               "accepted",
-              "required",
-              "outdated",
+              "terms_due",
               "withdrawn",
               "not_required"
             ],
             "title": "Status",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          },
-          "text_sha256": {
-            "title": "Text Sha256",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
             "type": "string"
           },
           "withdrawn_at": {
@@ -26763,9 +26689,6 @@
         },
         "required": [
           "status",
-          "version",
-          "text",
-          "text_sha256",
           "can_accept",
           "can_withdraw",
           "accepted_at",
@@ -26892,7 +26815,7 @@
       },
       "CopilotField": {
         "additionalProperties": false,
-        "description": "One form control as the browser sees it.\n\n`writable` DEFAULTS TO FALSE, which is the one default in this file that is a security\ndecision rather than a convenience. A field the browser forgot to describe is a field\nthe copilot may not touch; the opposite default would make an omission in the browser\nhalf into a write the server permits.\n\n`redacted` says the browser has substituted a placeholder for a value it considers\npersonal and will substitute the real one back locally, so the model can name the\nfield's value by its placeholder. The server no longer refuses a screen that still\ncarries one (D-788: Pip runs only on accounts whose owner turned it on, and the admin\nconsole is exempt).",
+        "description": "One form control as the browser sees it.\n\n`writable` DEFAULTS TO FALSE, which is the one default in this file that is a security\ndecision rather than a convenience. A field the browser forgot to describe is a field\nthe copilot may not touch; the opposite default would make an omission in the browser\nhalf into a write the server permits.\n\n`redacted` says the browser has substituted a placeholder for a value it considers\npersonal and will substitute the real one back locally, so the model can name the\nfield's value by its placeholder. The server no longer refuses a screen that still\ncarries one (D-788: Pip runs only on accounts it is on for, and the admin\nconsole is exempt).",
         "properties": {
           "help": {
             "anyOf": [
@@ -29441,16 +29364,6 @@
             ],
             "title": "Concurrency"
           },
-          "consent_provenance": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ConsentProvenanceIn"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "dlt_template_id": {
             "anyOf": [
               {
@@ -30478,6 +30391,29 @@
               }
             ],
             "title": "Platform Fee Inr Per Month"
+          },
+          "played_message_step_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Played Message Step Inr"
+          },
+          "played_message_step_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Played Message Step Seconds"
           },
           "studio_tier_label": {
             "title": "Studio Tier Label",
@@ -56163,6 +56099,80 @@
         "title": "NextOut",
         "type": "object"
       },
+      "NotColdCallingIn": {
+        "additionalProperties": false,
+        "description": "The tick, and the version of the words that were on the screen.",
+        "properties": {
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "statement_version": {
+            "title": "Statement Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirmed",
+          "statement_version"
+        ],
+        "title": "NotColdCallingIn",
+        "type": "object"
+      },
+      "NotColdCallingOut": {
+        "additionalProperties": false,
+        "description": "What the start window asks (D-1379), in the words that are recorded with the answer.",
+        "properties": {
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "detail": {
+            "default": "Everyone on this list is our customer, contacted us, or agreed to be called. It is not a bought list.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "label": {
+            "default": "This is not cold calling",
+            "title": "Label",
+            "type": "string"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "boolean"
+          },
+          "statement_version": {
+            "default": 1,
+            "title": "Statement Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "needed"
+        ],
+        "title": "NotColdCallingOut",
+        "type": "object"
+      },
       "NoteOut": {
         "additionalProperties": false,
         "properties": {
@@ -65226,44 +65236,6 @@
             "title": "Concurrency",
             "type": "integer"
           },
-          "consent_collected_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Consent Collected At"
-          },
-          "consent_source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Consent Source"
-          },
-          "consent_step": {
-            "anyOf": [
-              {
-                "enum": [
-                  "record",
-                  "confirm_again"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Consent Step"
-          },
           "contacts": {
             "additionalProperties": {
               "type": "integer"
@@ -65385,6 +65357,9 @@
             },
             "title": "Not Calling",
             "type": "array"
+          },
+          "not_cold_calling": {
+            "$ref": "#/components/schemas/NotColdCallingOut"
           },
           "number_e164": {
             "anyOf": [
@@ -65533,8 +65508,7 @@
           "purpose",
           "goal",
           "number_id",
-          "consent_source",
-          "consent_collected_at",
+          "not_cold_calling",
           "created_at",
           "retry_policy",
           "pause_reason",
@@ -88411,10 +88385,17 @@
             "type": "integer"
           },
           "free_minutes": {
-            "maximum": 1000.0,
-            "minimum": 1.0,
-            "title": "Free Minutes",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Minutes"
           },
           "reason": {
             "maxLength": 500,
@@ -88425,8 +88406,7 @@
         },
         "required": [
           "days",
-          "reason",
-          "free_minutes"
+          "reason"
         ],
         "title": "TrialStartIn",
         "type": "object"
@@ -110745,7 +110725,7 @@
         "x-whyb-permission": "billing:read"
       },
       "post": {
-        "description": "For the length of the trial, or until its free minutes are used, a client that has not paid may build agents and place outbound test calls from the shared trial number, billed to nobody (D-697); inbound, campaigns, numbers, KYC and live calling open on the first payment, which also ends the trial. Every minute is still METERED, and do-not-call, calling hours, the pledge, the agreements and the AI disclosure still apply. A trial already running, such as the one every new account starts with, is REPLACED: this one's days and minutes count from now (D-853). There is no spend ceiling beyond the minutes, so the header `X-Confirm-Action: start_trial:<tenant_id>:<days>` is required on every call and the read publishes what the trial is costing us.",
+        "description": "For the length of the trial, or until its free minutes are used, a client that has not paid may build agents and place outbound test calls from the shared trial number, billed to nobody (D-697); inbound, campaigns, numbers, KYC and live calling open on the first payment, which also ends the trial. A client that has paid keeps everything it had, and its trial ends on its date alone (D-1361). Every minute is still METERED, and do-not-call, calling hours, the pledge, the agreements and the AI disclosure still apply. A trial already running, such as the one every new account starts with, is REPLACED: this one's days and minutes count from now (D-853). There is no spend ceiling beyond the minutes, so the header `X-Confirm-Action: start_trial:<tenant_id>:<days>` is required on every call and the read publishes what the trial is costing us.",
         "operationId": "open_trial_v1_admin_tenants__tenant_id__trial_post",
         "parameters": [
           {
@@ -121714,7 +121694,7 @@
         "x-whyb-permission": "leads:read"
       },
       "post": {
-        "description": "Create a draft, recording a consent declaration made with it.\n\nThe new-campaign flow asks where the list came from in the same step as the list, so\nthis is where most declarations now arrive. It writes the same audit row as\n`declare_consent_provenance`, because the attributability that route argues for does\nnot depend on which request carried the answer.",
+        "description": "Create a draft.",
         "operationId": "create_campaign_v1_campaigns_post",
         "requestBody": {
           "content": {
@@ -122335,50 +122315,6 @@
           }
         },
         "summary": "Confirm you reviewed the opt-outs behind a complaint-spike pause",
-        "tags": [
-          "campaigns"
-        ],
-        "x-whyb-permission": "leads:dispatch"
-      }
-    },
-    "/v1/campaigns/{campaign_id}/consent-provenance": {
-      "post": {
-        "description": "Before the campaign starts: any source and date. Once it has started, the consent on record may be confirmed again with a newer date (`consent_not_newer` otherwise); a bought list is refused (`consent_source_refused`) and so is a first record (`campaign_not_draft`). `consent_step` on the campaign says which applies. A running campaign held only by old consent goes on by itself; a paused one waits for Resume.",
-        "operationId": "declare_consent_provenance_v1_campaigns__campaign_id__consent_provenance_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "campaign_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Campaign Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConsentProvenanceIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Where this list's consent came from (SEC-COMP \u00a73), or confirmed again once started",
         "tags": [
           "campaigns"
         ],
@@ -124610,6 +124546,50 @@
           }
         },
         "summary": "Use a recording as this campaign's message",
+        "tags": [
+          "campaigns"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/campaigns/{campaign_id}/not-cold-calling": {
+      "post": {
+        "description": "One tick, asked for before the first start, and again when people were added since or the last one is too old: `not_cold_calling.needed` on the campaign says when. Send the `statement_version` that was on the screen. A start or resume without it is refused.",
+        "operationId": "confirm_not_cold_calling_v1_campaigns__campaign_id__not_cold_calling_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotColdCallingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Confirm that calling this list is not cold calling, before it starts",
         "tags": [
           "campaigns"
         ],
@@ -129055,7 +129035,7 @@
     },
     "/v1/copilot/consent": {
       "get": {
-        "description": "Whether Pip is on, off until the owner turns it on, or turned off by the owner, with the disclosure the owner reads. `can_accept` and `can_withdraw` say whether the person asking may turn it on or off. Readable while it is off, because that is when the answer matters.",
+        "description": "Whether Pip is on, waiting for the owner to accept the updated agreements, or turned off by the owner. `can_accept` and `can_withdraw` say whether the person asking may put that right or turn it off. Readable while it is off, because that is when the answer matters.",
         "operationId": "read_copilot_consent_v1_copilot_consent_get",
         "responses": {
           "200": {
@@ -129083,18 +129063,8 @@
         "x-whyb-realm": "client"
       },
       "post": {
-        "description": "Records that the account owner read the disclosure Pip shows and turned Pip on for everyone on the account, with the version and a hash of the exact text, in an append-only record and the audit log. Only the account owner can do it, and an impersonated session cannot. A version or text that is no longer current is refused rather than recorded.",
-        "operationId": "accept_copilot_consent_v1_copilot_consent_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CopilotConsentIn"
-              }
-            }
-          },
-          "required": true
-        },
+        "description": "Records that the account owner turned Pip on again for everyone on the account after turning it off, in an append-only record and the audit log. Only the account owner can do it, and an impersonated session cannot. Refused `copilot_consent_required` while the account has not accepted the agreements that let Pip read it. Nothing is recorded when it is on already.",
+        "operationId": "turn_copilot_on_v1_copilot_consent_post",
         "responses": {
           "201": {
             "content": {
@@ -129113,7 +129083,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Turn Pip on for this account (the account owner, once)",
+        "summary": "Turn Pip on again for this account (the account owner)",
         "tags": [
           "copilot"
         ],
@@ -129123,7 +129093,7 @@
     },
     "/v1/copilot/consent/withdraw": {
       "post": {
-        "description": "Records that the account owner turned Pip off for everyone on the account, as a new row in the append-only record and the audit log; the acceptance it ends stays on record. From then on every ask and upload is refused, and a background task or routine that starts is refused `copilot_consent_required`, until the owner turns it on again. Only the account owner can do it, and an impersonated session cannot. Refused `copilot_consent_not_on` when Pip is not on.",
+        "description": "Records that the account owner turned Pip off for everyone on the account, as a new row in the append-only record and the audit log. From then on every ask and upload is refused, and a background task or routine that starts is refused `copilot_consent_required`, until the owner turns it on again. Only the account owner can do it, and an impersonated session cannot. Refused `copilot_consent_not_on` when Pip is not on.",
         "operationId": "withdraw_copilot_consent_v1_copilot_consent_withdraw_post",
         "responses": {
           "201": {

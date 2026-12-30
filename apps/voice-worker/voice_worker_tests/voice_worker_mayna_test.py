@@ -7,6 +7,7 @@ words."""
 from __future__ import annotations
 
 import asyncio
+import json
 import math
 import time
 from typing import Any, cast
@@ -628,3 +629,23 @@ async def test_a_cough_is_asked_nothing(stand: Stand) -> None:
     await asyncio.sleep(1.5)
     await ask(phone)
     assert said_by(await over(call, phone), "agent")[1:] == [FIRST]
+
+
+async def test_what_mayna_was_unsure_of_says_nothing_of_the_words_sarvam_hears(
+    stand: Stand,
+) -> None:
+    def unsure(call: object) -> None:
+        call.mayna_sure = 0.3  # type: ignore[attr-defined]
+
+    call, phone = await heard_by_mayna(
+        stand,
+        prepare=unsure,
+        speech={"repeats": True, "steps": True, "wording": True, "guesses": True},
+    )
+    await ask(phone)
+    call.mayna_drops.append((0.1, 1008, "insufficient_balance"))
+    await ask(phone)
+    await over(call, phone)
+    assert call.hearing_sockets == 1, "the second turn is Sarvam's"
+    said = [json.dumps(one, ensure_ascii=False) for one in call.asked]
+    assert "misheard" not in said[-1]

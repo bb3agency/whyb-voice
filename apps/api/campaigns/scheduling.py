@@ -718,7 +718,7 @@ async def _why_not_schedulable(
     """Zero rows is two different facts, and a client fixes only one of them.
 
     Returns the error rather than raising it, so the caller's `raise` is visible at the
-    call site (the same shape `declare_consent_provenance` reaches for, one level up).
+    call site (the shape `service._why_not_launchable` has).
     """
     row = (
         await session.execute(
@@ -1138,7 +1138,9 @@ async def claim_slot_at_start(*, tenant_id: UUID, due: DueSchedule, now: datetim
         if tried_at is not None and now < tried_at + PUT_LIVE_RETRY:
             return "blocked"
     try:
-        ref = await put_live_for_start(tenant_id=tenant_id, campaign_id=due.campaign_id)
+        ref = await put_live_for_start(
+            tenant_id=tenant_id, campaign_id=due.campaign_id, by_itself=True
+        )
     except Exception as exc:
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
         async with tenant_session(tenant_id) as session:
@@ -1251,7 +1253,9 @@ async def fire_schedule(
         return await _expire(session, tenant_id=tenant_id, due=due)
 
     try:
-        await launch_campaign(session, tenant_id=tenant_id, campaign_id=due.campaign_id)
+        await launch_campaign(
+            session, tenant_id=tenant_id, campaign_id=due.campaign_id, by_itself=True
+        )
     except InvalidStatusTransitionError:
         # Lost the CAS: somebody started this campaign between our read and our write.
         # The caller rolls this transaction back — see the docstring.
@@ -1504,7 +1508,9 @@ async def _fire_recurrence(
         )
 
     try:
-        await launch_campaign(session, tenant_id=tenant_id, campaign_id=due.campaign_id)
+        await launch_campaign(
+            session, tenant_id=tenant_id, campaign_id=due.campaign_id, by_itself=True
+        )
     except InvalidStatusTransitionError:
         # Unreachable while the claim above holds the row lock — the status cannot move
         # under us — but propagated rather than swallowed for the reason the one-time path

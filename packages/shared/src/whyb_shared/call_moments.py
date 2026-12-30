@@ -235,6 +235,20 @@ def _says_goodbye(said: str, replies: int) -> bool:
     return found and (not left or checks.only_reaction(left)) and (not greets or past_hello)
 
 
+_ASKS_NUMBER_SOURCE: Final = _pattern("asks_number_source")
+_BREAKS_UP: Final = _pattern("breaks_up")
+
+
+def asks_number_source(said: str) -> bool:
+    """Somebody we rang asks how we have their number."""
+    return _ASKS_NUMBER_SOURCE.search(said) is not None
+
+
+def says_it_breaks_up(said: str) -> bool:
+    """The caller says the sound of the call breaks up."""
+    return _BREAKS_UP.search(said) is not None
+
+
 def will_call_us(said: str, previous: str = "") -> bool:
     """The caller will ring us. `previous`: the agent's line before it; after one about a call "I
     will do it myself" says so too."""
@@ -394,6 +408,7 @@ __all__ = [
     "Parting",
     "ask_for",
     "asks_if_now_suits",
+    "asks_number_source",
     "asks_who_or_why",
     "cannot_hear",
     "in_letters",
@@ -407,6 +422,7 @@ __all__ = [
     "offers_to_stop",
     "parting_line",
     "places_once",
+    "says_it_breaks_up",
     "says_sorry",
     "wants_more",
     "will_call_us",

@@ -36,6 +36,18 @@ export const SLUG = "acme";
 export const FIXTURE_CAMPAIGN_ID = "0192f0aa-2222-7000-8000-000000000001";
 export const FIXTURE_AGENT_ID = "0192f0aa-3333-7000-8000-000000000002";
 
+/** The tick, confirmed. */
+export const NOT_COLD_CALLING = {
+  label: "This is not cold calling",
+  detail: "Everyone on this list is our customer, contacted us, or agreed to be called. It is not a bought list.",
+  statement_version: 1,
+  needed: false,
+  confirmed_at: "2026-08-10T05:00:00Z",
+  confirmed_by: "Asha",
+};
+/** Not ticked yet. */
+export const TO_CONFIRM = { ...NOT_COLD_CALLING, needed: true, confirmed_at: null, confirmed_by: null };
+
 export function progressFixture(over: Partial<CampaignProgress> = {}): CampaignProgress {
   return {
     id: FIXTURE_CAMPAIGN_ID,
@@ -46,8 +58,7 @@ export function progressFixture(over: Partial<CampaignProgress> = {}): CampaignP
     purpose: "Our Diwali offer on service plans",
     goal: "They book a service visit",
     number_id: null,
-    consent_source: null,
-    consent_collected_at: null,
+    not_cold_calling: NOT_COLD_CALLING,
     created_at: "2026-08-10T06:00:00Z",
     retry_policy: { max_attempts: 3, gaps_minutes: [30, 120], spread: true },
     pause_reason: null,

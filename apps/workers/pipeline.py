@@ -1597,7 +1597,7 @@ async def _step_facts(
     lead and the CRM see anything (`workers/step_truth`). None for a call on no script of
     steps or with no words.
 
-    The judge (`workers/step_progress`) adds its reading when the owner has turned Pip on;
+    The judge (`workers/step_progress`) adds its reading when Pip is on;
     without it, or when it is unavailable, the transcript's own bound still holds.
 
     A database error propagates for the retry ladder (the reading is stored once and

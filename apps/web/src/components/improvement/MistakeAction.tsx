@@ -11,7 +11,7 @@ import { say } from "@/lib/words/say";
 
 /**
  * The one thing only the owner can do about a mistake: answer what a caller asked, or turn Pip on
- * so a fix can be tested. Nothing for any other state, because every other one is being worked on
+ * so a fix can be tested (Pip's own panel says what that takes: its switch, or our terms). Nothing for any other state, because every other one is being worked on
  * without them.
  */
 export function MistakeAction({

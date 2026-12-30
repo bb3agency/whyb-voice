@@ -33,7 +33,9 @@ from whyb_shared import page_words
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.settings import get_settings
+from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.kb import service as kb_service
 from apps.api.kb.digest import queue_digests
@@ -103,6 +105,11 @@ REFUSALS_MAX: Final = 3
 _SAME_PAGE_SHARE: Final = 0.7
 #: A page that only asks whether we are a person is short.
 _CHECK_WORDS: Final = 80
+
+#: The wait for a reading that is on, before a page given meanwhile is asked for, and how often:
+#: longer than `ROUNDS_MAX` jobs may take.
+THEN_WAIT_S: Final = 60.0
+THEN_MOST: Final = 30
 
 #: Read through the module so a test can move time instead of waiting for it.
 _clock = time.monotonic
@@ -860,6 +867,8 @@ async def read_kb_site(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     site_id = UUID(str(payload["site_id"]))
+    if payload.get("then"):
+        return await _ask_then(tenant_id, site_id, payload)
     try:
         return await _read_site(tenant_id, site_id, payload)
     except _SiteGoneError:
@@ -874,6 +883,44 @@ async def read_kb_site(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             text(SETTLE_SITE_SQL), {"id": site_id, "detail": detail, "still": STILL_USED}
         )
     return outcome
+
+
+async def _ask_then(tenant_id: UUID, site_id: UUID, payload: dict[str, Any]) -> str:
+    """Ask for the page given while its site was being read, once that reading is over."""
+    from apps.api.kb.sites import read_site
+
+    async with tenant_session(tenant_id) as session:
+        state = await session.scalar(
+            text("SELECT state FROM kb_sites WHERE id = :id"), {"id": site_id}
+        )
+        if state is None:
+            return "gone"
+        if state != SITE_READING:
+            wanted = address_key(str(payload["then"]))
+            held = await _links(session, site_id)
+            if any(link.of_site and address_key(link.url) == wanted for link in held):
+                return "held"
+            await read_site(
+                session,
+                tenant_id=tenant_id,
+                site_id=site_id,
+                more=False,
+                submitted_by=UUID(payload["by"]) if payload.get("by") else None,
+                auto_approve=payload.get("auto"),
+                page=str(payload["then"]),
+            )
+            return "asked"
+    waited = int(payload.get("waited") or 0)
+    if waited >= THEN_MOST:
+        log.warning("kb_site_page_not_asked_for", extra={"site_id": str(site_id)})
+        return "not_asked"
+    await enqueue(
+        "read_kb_site",
+        {**payload, "waited": waited + 1},
+        job_id=job_id_for(JOB_NAME, "then", str(site_id), str(uuid7())),
+        _defer_by=THEN_WAIT_S,
+    )
+    return "waits"
 
 
 async def _read_site(tenant_id: UUID, site_id: UUID, payload: dict[str, Any]) -> str:

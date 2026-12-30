@@ -59,7 +59,7 @@ from whyb_shared.call_clock import (
 from whyb_shared.call_language import (
     FULL_SENTENCE_WORDS,
     asks_for_language,
-    call_language,
+    call_languages,
     in_another_language,
     name_of,
 )
@@ -69,6 +69,7 @@ from whyb_shared.call_moments import (
     Moment,
     ask_for,
     asks_if_now_suits,
+    asks_number_source,
     asks_who_or_why,
     cannot_hear,
     in_letters,
@@ -196,7 +197,7 @@ HANDLING: Final[Mapping[str, Handling]] = {
     "ignored_change": Handling("guesses", ("noted",), "before the reply is written"),
     "false_recall": Handling("guesses", ("noted",), "the figure itself may be right"),
     "invented_label": Handling("guesses", ("noted",), "the rest of the sentence may be right"),
-    "unbacked_claim": Handling("guesses", ("noted",), "the rest of the sentence may be right"),
+    "unbacked_claim": Handling("guesses", ("retried", "noted"), "the rest may be right"),
     "false_history": Handling("guesses", ("dropped", "retried"), "THIS CALL is what is known"),
     "claimed_complete": Handling(None, (), "only a reading of the whole call shows it"),
     "owner_rule_broken": Handling(None, (), "the rule is in the instructions; code has no copy"),
@@ -362,6 +363,8 @@ _AGAIN: Final[Mapping[str, str]] = {
     "your instructions say, and go on. Say goodbye only if they want to stop.",
     "moved_on_unconfirmed": "goes on before the step they are on is done. Ask what they see now.",
     "opened_again": "asks again if now suits them. They are here: go on with your first step.",
+    "unbacked_claim": "offers a call from us, which cannot be arranged on this call. Say that they "
+    "can call whenever it suits them.",
     "wrong_language": "is not in the language of this call, which they have not asked to change.",
     "false_history": "tells them something of themselves that neither they nor THIS CALL said. "
     "Give only the reason you have, or say that you do not know.",
@@ -390,10 +393,14 @@ _AFTER: Final[Mapping[str, str]] = {
 _HOLD_LANGUAGE: Final = "They have not asked to change the language: answer in"
 #: Words the recogniser was unsure of, or too few in another language to be meant.
 _MISHEARD: Final = "Their words may be misheard."
-#: They want to know more and have been asked if they do.
-_TELL_THEM: Final = (
-    "You have asked if they want to know more: do not ask it again. Tell them something new, or "
-    "ask one thing about their own need."
+#: They have been asked if they want to know more; the second goes with it unless they said no.
+_ASKED_IF_MORE: Final = "You have asked if they want to know more: do not ask it again."
+_TELL_THEM: Final = "Tell them something new, or ask one thing about their own need."
+
+#: They ask how we have their number, which nothing here may tell.
+_NUMBER_SOURCE: Final = (
+    "They ask how you have their number: say only what your instructions tell of it. If they tell "
+    "nothing, say that you do not have that here, never a source, and offer not to call them again."
 )
 
 #: What a note may say, so that a reply which begins to read one out can be told.
@@ -418,7 +425,9 @@ NOTE_LINES: Final = (
     _ONLY_ANSWER_AGAIN,
     _HOLD_LANGUAGE,
     _MISHEARD,
+    _ASKED_IF_MORE,
     _TELL_THEM,
+    _NUMBER_SOURCE,
 )
 
 
@@ -749,12 +758,14 @@ class SpeechWatch:
         given: str = "",
         can_search: bool = False,
         can_listen: bool = False,
+        can_call_back: bool = True,
         placed: bool = False,
         facts: str | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         """`others`: what the agent speaks besides `language`.
         `can_listen`: whoever asks the model can say nothing when it writes `LISTEN_MARK`.
+        `can_call_back`: a call back can be booked on this call.
         `placed`: we rang them, so their first "hello" is them picking up. `facts`: what THIS CALL
         tells of the person (`engine.this_call_facts`); None where that is not known, and nothing
         said of them is then held against it."""
@@ -767,6 +778,7 @@ class SpeechWatch:
         self._can_search = can_search
         self._speaks = language
         self._can_listen = can_listen
+        self._can_call_back = can_call_back
         self._placed = placed
         #: The last turn was not answered, because it was not for the agent.
         self._kept_listening = False
@@ -814,11 +826,12 @@ class SpeechWatch:
 
     def call_speaks(self, talk: _Talk) -> str:
         """The language the call is in; empty once they have moved it to English, where nothing is
-        held to letters."""
+        held to letters, and while they have named another and not yet spoken it."""
         lines = [text for speaker, text in talk.turns if speaker == "caller"]
         if self._chose_english(lines):
             return ""
-        return call_language(lines, self.language, self.others)
+        in_these = call_languages(lines, self.language, self.others)
+        return in_these[0] if len(in_these) == 1 else ""
 
     def _in_another(self, talk: _Talk) -> str:
         """The language to answer in, when their last words came in another; else empty."""
@@ -853,6 +866,8 @@ class SpeechWatch:
             if self.time_of_that(talk, self._speaks):
                 return Note(f'{_NOTE_LEAD} {_A_TIME} "{told}"', ())
             return Note(f'{_NOTE_LEAD} They ask what time it is now. Say it so: "{told}"', ())
+        if self._placed and self.rules.guesses and asks_number_source(talk.said):
+            return Note(f"{_NOTE_LEAD} {_NUMBER_SOURCE}", ("unbacked_claim",))
         # Whoever asks if this is an AI, or recorded, is answered in the language they ask it in.
         if not talk.about_us and (held := self._in_another(talk)):
             text = f"{_NOTE_LEAD} {_HOLD_LANGUAGE} {name_of(held)}."
@@ -1142,7 +1157,8 @@ class SpeechWatch:
     @staticmethod
     def _repeat_lines(talk: _Talk) -> list[tuple[str, str]]:
         if asked_if_more(talk.lines[-1:]) and not lets_go(talk.said):
-            return [("asked_too_often", _TELL_THEM)]
+            tell = "" if checks.says_no(talk.said) else f" {_TELL_THEM}"
+            return [("asked_too_often", f"{_ASKED_IF_MORE}{tell}")]
         # Also when they have asked who is calling first and then say "okay" to the answer.
         okay = len(talk.lines) == _FIRST_LINES and checks.bare_line(talk.said)
         if (okay or not talk.previous) and asks_if_now_suits(talk.opening):
@@ -1493,6 +1509,8 @@ class ReplyGate:
         if self._speaks and in_another_language(text, self._speaks):
             # Behind something said in the call's own it is left out.
             return _Judged("skip" if self.substance else "ask", text, "wrong_language")
+        if rules.guesses and not watch._can_call_back and offers_call_back(text):
+            return _Judged("ask", text, "unbacked_claim")
         stopped = (
             (rules.guesses and self._keeps_them(text))
             or (self._only_answer and self._behind_the_answer(text))
