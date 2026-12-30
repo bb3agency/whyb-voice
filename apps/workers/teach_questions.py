@@ -54,7 +54,7 @@ SYSTEM_PROMPT: Final = (
     "language of "
     "the sources. Never add a price, time, place or promise that is not in a source, and "
     "never change a number. The agents are given your sentences without the question, so say what "
-    "they are about: 'We have a dentist for children', never 'Yes, on Mondays'. "
+    "they are about: 'We are open till nine on Sundays', never 'Yes, till nine'. "
     "If no source answers the question, answer null. "
     f"{HOLDING_RULE} Then answer null too. "
     'Return ONLY JSON: {"answer": str or null, "source": the number of the source used, '
