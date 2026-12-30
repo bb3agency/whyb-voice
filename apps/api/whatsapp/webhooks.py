@@ -245,6 +245,19 @@ _STOP_WORDS: Final = frozenset(
 )
 
 
+#: Said around the request and no part of it.
+_POLITE: Final = frozenset({"please", "pls", "plz", "kindly"})
+
+
+def _only_stop(words: str) -> bool:
+    """A letter of another script is a word we do not read, so with one the request is not taken for
+    a bare "stop"; a picture or a mark beside it says nothing."""
+    if len(words) > 40 or any(c.isalpha() and not c.isascii() for c in words):
+        return False
+    said = re.sub(r"[^a-z]+", " ", words.lower()).split()
+    return " ".join(word for word in said if word not in _POLITE) in _STOP_WORDS
+
+
 def _asks_to_stop(message: dict[str, Any]) -> bool:
     """Whether the message is only a request to stop. A typed one holds its words in
     `text.body`, a tapped template button in `button.text`, a tapped reply button in
@@ -257,11 +270,7 @@ def _asks_to_stop(message: dict[str, Any]) -> bool:
         button.get("text") if isinstance(button, dict) else None,
         reply.get("title") if isinstance(reply, dict) else None,
     )
-    return any(
-        " ".join(re.sub(r"[^a-z]+", " ", words.lower()).split()) in _STOP_WORDS
-        for words in said
-        if isinstance(words, str) and len(words) <= 40 and words.isascii()
-    )
+    return any(_only_stop(words) for words in said if isinstance(words, str))
 
 
 def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEvent]:

@@ -36,6 +36,8 @@ from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import shown_or
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
+from apps.api.crm.attention import GOAL_REACHED_NEVER_RING_DETAIL
+from apps.api.crm.cut_short import party_sql
 from apps.api.crm.note_language import shown_note
 from apps.api.crm.service import redacted_summary
 from apps.api.db.session import tenant_session
@@ -101,7 +103,8 @@ _ALERT_SQL: Final = (
     "COALESCE(l.name, (SELECT lp.name FROM leads lp WHERE lp.agent_id = ta.agent_id "
     "  AND lp.phone_e164 = CASE WHEN c.direction = 'outbound' THEN c.to_e164 ELSE c.from_e164 END "
     "  AND lp.deleted_at IS NULL ORDER BY lp.updated_at DESC LIMIT 1)), "
-    "c.caller_id_hidden, l.phone_e164, (c.trial_call OR c.paid_test_call) "
+    "c.caller_id_hidden, l.phone_e164, (c.trial_call OR c.paid_test_call), "
+    f"EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 IN (l.phone_e164, {party_sql('c')})) "
     "FROM team_alerts ta "
     "JOIN team_alert_contacts tc ON tc.id = ta.contact_id "
     "JOIN calls c ON c.id = ta.call_id "
@@ -218,6 +221,7 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
             caller_hidden,
             lead_phone,
             test_call,
+            never_ring,
         ) = row
         if status == "sent":
             return "duplicate"
@@ -244,6 +248,7 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         if destination.channel == "whatsapp":
             why = "; ".join(
                 ([TEST_CALL_WORDS] if test_call else [])
+                + ([GOAL_REACHED_NEVER_RING_DETAIL.rstrip(".")] if never_ring else [])
                 + [line for line in (_reason_line(r) for r in reasons or []) if line]
                 + ([f"Agent noted: {_one_line(problem)}"] if problem else [])
             )
@@ -270,6 +275,7 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
                 summary=redacted_summary(summary) if trigger != "in_call" else None,
                 link=link,
                 test_call=bool(test_call),
+                never_ring=bool(never_ring),
             )
             delivered = await _email(destination.address, message, purpose=EmailPurpose.ALERTS)
         if delivered:
@@ -397,9 +403,11 @@ def compose_alert(
     summary: str | None,
     link: str,
     test_call: bool = False,
+    never_ring: bool = False,
 ) -> Email:
     """The alert, with the caller's full number: the address was verified by its owner and
-    the team rings back from this email. The summary is redacted by the caller."""
+    the team rings back from this email. `never_ring`: they are on the do-not-call list, so nobody
+    is asked to. The summary is redacted by the caller."""
     when = at.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST") if at else "not recorded"
     agent, name = _one_line(agent_name), _one_line(business)
     facts = [
@@ -415,6 +423,8 @@ def compose_alert(
         subject=f"{ALERT_SUBJECT}: {agent}",
         preheader=f"{TEST_CALL_WORDS}: nobody is waiting."
         if test_call
+        else GOAL_REACHED_NEVER_RING_DETAIL
+        if never_ring
         else f"A caller of {name} is waiting to hear from you.",
         heading=ALERT_SUBJECT,
         person=(
@@ -423,7 +433,9 @@ def compose_alert(
         ),
         lines=[
             *([f"{TEST_CALL_WORDS}: nobody is waiting."] if test_call else []),
-            f"{agent} asks someone from your team to call them back.",
+            GOAL_REACHED_NEVER_RING_DETAIL
+            if never_ring
+            else f"{agent} asks someone from your team to call them back.",
         ],
         facts=facts,
         detail=("About the call", spoken) if spoken else None,

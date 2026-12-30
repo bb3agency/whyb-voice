@@ -40,6 +40,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.compliance import dnc
 from apps.api.core import console_links
 from apps.api.core.logging import JsonFormatter
 from apps.api.core.settings import get_settings
@@ -667,6 +668,25 @@ async def test_the_alert_email_masks_the_number_and_links_to_the_screen_that_doe
         "a masked number with no way through to the real one is an obstruction, not a "
         f"control: {body}"
     )
+
+
+async def test_the_owner_is_not_told_that_somebody_who_said_never_to_ring_is_waiting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    payload = await _hot_lead("neverring")
+    tenant_id = UUID(payload["tenant_id"])
+    async with tenant_session(tenant_id) as session:
+        phone = await session.scalar(
+            text("SELECT phone_e164 FROM leads WHERE id = :l"), {"l": payload["lead_id"]}
+        )
+        await dnc.add_numbers(
+            session, tenant_id=tenant_id, raw_numbers=[phone], source="customer_request"
+        )
+    transport = _email(monkeypatch, delivered=True)
+    assert await notifications.notify_hot_lead({"job_try": 1}, payload) == "sent"
+    [body] = transport.bodies
+    assert "This number is on your do-not-call list" in body
+    assert "waiting for you" not in body and "follow up" not in body
 
 
 # A hostile value for a free-text field the alert carries: a blank line, then a URL on a

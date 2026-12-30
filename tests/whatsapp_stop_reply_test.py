@@ -38,10 +38,16 @@ STOPS = (
     {"type": "text", "text": {"body": " STOP. "}},
     {"type": "button", "button": {"text": "Unsubscribe", "payload": "Unsubscribe"}},
     {"type": "interactive", "interactive": {"button_reply": {"id": "1", "title": "Opt-out"}}},
+    {"type": "text", "text": {"body": "STOP 🙏"}},
+    {"type": "text", "text": {"body": "Stop…"}},
+    {"type": "text", "text": {"body": "Please stop"}},
+    {"type": "text", "text": {"body": "stop pls ✋🏽"}},
 )
 OTHERS = (
     {"type": "text", "text": {"body": "Does the bus stop near your shop?"}},
     {"type": "text", "text": {"body": "ok 👍"}},
+    {"type": "text", "text": {"body": "please 🙏"}},
+    {"type": "text", "text": {"body": "stop వద్దు"}},
     {"type": "text", "text": "stop"},
     {"type": "image", "image": {"id": "1"}},
 )

@@ -17,6 +17,7 @@ import pytest
 from apps.api.actions import in_call
 from apps.api.actions.execution import CallFacts
 from apps.api.actions.service import RESERVED_ACTION_NAMES
+from apps.api.compliance import dnc
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -363,6 +364,35 @@ async def test_a_chosen_answer_tells_the_team_once_per_call(
             )
         ).first()
     assert row is not None and row[0] == "sent" and row[1] == contact_id
+
+
+async def test_nobody_is_asked_to_ring_somebody_who_said_never_to(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """They reached the owner's outcome and, on the same call, asked never to be called."""
+    mail = _mail(monkeypatch)
+    t = await _tenant()
+    await _verified_contact(t)
+    call_id = await _call(t)
+    async with tenant_session(t.tenant_id) as session:
+        await dnc.add_numbers(
+            session, tenant_id=t.tenant_id, raw_numbers=[CALLER], source="customer_request"
+        )
+        told = await service.tell_everyone(
+            session,
+            tenant_id=t.tenant_id,
+            agent_id=t.agent_id,
+            call_id=call_id,
+            lead_id=None,
+            trigger="after_call",
+            reasons=[{"kind": "outcome", "label": "Wants a visit"}],
+        )
+    assert told == "queued"
+    [payload] = await _alert_payloads(t.tenant_id)
+    assert await worker.deliver_team_alert({"job_try": 1}, payload) == "sent"
+    [(_to, body)] = mail.sent
+    assert "This number is on your do-not-call list." in body
+    assert "call them back" not in body and "waiting to hear" not in body
 
 
 async def test_an_unconfirmed_address_hears_nothing_and_without_a_lead_nobody_does() -> None:

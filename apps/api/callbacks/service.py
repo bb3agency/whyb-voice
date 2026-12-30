@@ -1460,6 +1460,19 @@ async def list_callbacks(
     return [_client_row(row) for row in rows]
 
 
+async def count_waiting(session: AsyncSession) -> int:
+    """How many call-backs still wait: the length of `list_callbacks(open_only=True)`, uncut."""
+    return int(
+        await session.scalar(
+            text(
+                "SELECT count(*) FROM scheduled_callbacks s "
+                f"WHERE s.status = 'scheduled' AND {NOT_A_BOOKINGS_SQL}"
+            )
+        )
+        or 0
+    )
+
+
 async def get_callback(session: AsyncSession, callback_id: UUID) -> dict[str, Any] | None:
     row = (
         await session.execute(
@@ -1507,6 +1520,7 @@ __all__ = [
     "cancel_recalled",
     "claim_due",
     "context_note",
+    "count_waiting",
     "defer",
     "defer_recalled",
     "defer_to_window",

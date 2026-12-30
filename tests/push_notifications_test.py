@@ -21,6 +21,7 @@ import hmac
 import json
 import struct
 import uuid
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
@@ -417,6 +418,34 @@ async def test_a_new_alert_is_gated_once_and_sent_in_the_bells_words(
         "tag": f"phone:lead_hot:{item.id}",
     }
     assert "+91" not in json.dumps(message)
+
+
+async def test_somebody_who_reaches_the_goal_again_is_heard_about_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A patient who booked in September books again in December: the bell and the email say so, and
+    the phone, told once of that person, never buzzed for them again."""
+    _configure(monkeypatch)
+    tenant_id, _slug, _token = await _make_tenant()
+    await _subscribe(tenant_id, _Browser())
+    first = datetime.now(UTC) - timedelta(days=90)
+    item = _item(at=first)
+
+    async def found(_session: Any, *, since: datetime, now: datetime) -> list[AttentionItem]:
+        return [item] if item.occurred_at >= since else []
+
+    monkeypatch.setattr(push_alerts, "candidates", found)
+
+    async def sweep(at: datetime) -> int:
+        return await push_alerts.sweep_one(
+            tenant_id, first_subscribed_at=first - timedelta(days=1), now=at
+        )
+
+    assert [await sweep(first + timedelta(minutes=n)) for n in (1, 2)] == [1, 0]
+    item = replace(item, occurred_at=first + timedelta(days=80))
+    assert [await sweep(item.occurred_at + timedelta(minutes=n)) for n in (1, 2)] == [1, 0]
+    item = replace(item, occurred_at=first + timedelta(days=85))
+    assert [await sweep(item.occurred_at + timedelta(minutes=n)) for n in (1, 2)] == [1, 0]
 
 
 async def test_a_gone_subscription_is_deleted_and_a_removed_person_hears_nothing(

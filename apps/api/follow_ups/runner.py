@@ -44,7 +44,7 @@ from apps.api.callbacks.service import book as book_callback
 from apps.api.compliance.service import NO_CONSENT_RECORD_RULE
 from apps.api.core.logging import get_logger
 from apps.api.crm.note_language import callers_words, in_callers_words
-from apps.api.crm.outcomes import normalise, said_no_sql, unserved_sql
+from apps.api.crm.outcomes import being_written_sql, normalise, said_no_sql, unserved_sql
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.engine.number_gone import met_no_such_number
@@ -933,7 +933,9 @@ async def call_answered_elsewhere(session: AsyncSession, ref: CallbackRef) -> No
         await _queue_drive(session, run, reason=f"{run.step_id}:answered")
 
 
-CallbackVerdict = Literal["dial", "stale"]
+#: `being_written`: they were just on a call with the business, and whether they talked on it is
+#: known within minutes.
+CallbackVerdict = Literal["dial", "stale", "being_written"]
 
 
 async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> CallbackVerdict:
@@ -950,13 +952,16 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
     ).first()
     if row is None or row[0] != "waiting" or row[1] != ref.step_id or row[2] != "live":
         return "stale"
-    if ref.attempt == 0 and (
-        await _spoken_since_missed(session, ref.run_id)
-        or await _spoken_since_they_enquired(session, ref.run_id)
-    ):
+    if ref.attempt > 0:
+        return "dial"
+    talked = (
+        await _spoken_since_missed(session, ref.run_id),
+        await _spoken_since_they_enquired(session, ref.run_id),
+    )
+    if True in talked:
         await call_answered_elsewhere(session, ref)
         return "stale"
-    return "dial"
+    return "being_written" if False in talked else "dial"
 
 
 async def when_open_again(
@@ -1022,7 +1027,8 @@ async def last_tried_at(session: AsyncSession, ref: CallbackRef) -> datetime | N
 
 
 #: The call `k` was a conversation with the person of the run `r`: what counts as talking on the
-#: line's "still owed a call" list (`inbound/today`).
+#: line's "still owed a call" list (`inbound/today`). One just over may prove to be none
+#: (`_TALKED`).
 _TALKED_WITH_THEM: Final = (
     "(k.lead_id = r.lead_id OR k.from_e164 = r.phone_e164 OR k.to_e164 = r.phone_e164) "
     "AND k.status = 'completed' AND k.played_s IS NULL "
@@ -1032,44 +1038,49 @@ _TALKED_WITH_THEM: Final = (
 )
 
 
-async def _spoken_since_they_enquired(session: AsyncSession, run_id: UUID) -> bool:
+#: Over the calls `_TALKED_WITH_THEM` finds. NULL: there is none. False: only ones whose write-up
+#: may still say they hung up at once.
+_TALKED: Final = f"bool_or(NOT {being_written_sql('k')})"
+
+
+async def _spoken_since_they_enquired(session: AsyncSession, run_id: UUID) -> bool | None:
     """Has a new person talked with the business since their enquiry, before its first call? It
     waits for the owner's own delay, a turn or the morning, and by then they may have rung in or
     been called by the team. A campaign ringing them about something else does not answer it, and
-    one the client held and then released is called for what they knew when they pressed."""
-    return bool(
-        await session.scalar(
-            text(
-                "SELECT EXISTS (SELECT 1 FROM follow_up_runs r "
-                "JOIN follow_up_versions v ON v.id = r.version_id "
-                "JOIN calls k ON k.campaign_id IS NULL AND k.created_at > greatest(r.started_at, "
-                "  (SELECT max(h.settled_at) FROM lead_call_holds h "
-                "   WHERE h.lead_id = r.lead_id AND h.status = 'released')) "
-                "WHERE r.id = :rid AND v.trigger->>'kind' = 'new_lead' "
-                f"AND r.last_call_id IS NULL AND {_TALKED_WITH_THEM})"
-            ),
-            {"rid": run_id, "missed": MISSED},
-        )
+    one the client held and then released is called for what they knew when they pressed. Answered
+    as `_TALKED`."""
+    talked: bool | None = await session.scalar(
+        text(
+            f"SELECT {_TALKED} FROM follow_up_runs r "
+            "JOIN follow_up_versions v ON v.id = r.version_id "
+            "JOIN calls k ON k.campaign_id IS NULL AND k.created_at > greatest(r.started_at, "
+            "  (SELECT max(h.settled_at) FROM lead_call_holds h "
+            "   WHERE h.lead_id = r.lead_id AND h.status = 'released')) "
+            "WHERE r.id = :rid AND v.trigger->>'kind' = 'new_lead' "
+            f"AND r.last_call_id IS NULL AND {_TALKED_WITH_THEM}"
+        ),
+        {"rid": run_id, "missed": MISSED},
     )
+    return talked
 
 
-async def _spoken_since_missed(session: AsyncSession, run_id: UUID) -> bool:
+async def _spoken_since_missed(session: AsyncSession, run_id: UUID) -> bool | None:
     """Has somebody talked with this person since the missed call that started the run, when
     the run has not called them yet? A call missed at night falls due in the morning, and by
     then they may have rung again and been answered: ringing to say we missed them would be
-    false. A later try has `lead_policy.retry_still_wanted`, which reads from the try before it."""
-    return bool(
-        await session.scalar(
-            text(
-                "SELECT EXISTS (SELECT 1 FROM follow_up_runs r JOIN calls m "
-                "ON r.trigger_ref = 'call:' || m.id::text AND r.last_call_id = m.id "
-                "JOIN calls k ON k.created_at > m.created_at AND k.id <> m.id "
-                "WHERE r.id = :rid AND m.direction = 'inbound' AND m.outcome_tag = :missed "
-                f"AND {_TALKED_WITH_THEM})"
-            ),
-            {"rid": run_id, "missed": MISSED},
-        )
+    false. A later try has `lead_policy.retry_still_wanted`, which reads from the try before it.
+    Answered as `_TALKED`."""
+    talked: bool | None = await session.scalar(
+        text(
+            f"SELECT {_TALKED} FROM follow_up_runs r JOIN calls m "
+            "ON r.trigger_ref = 'call:' || m.id::text AND r.last_call_id = m.id "
+            "JOIN calls k ON k.created_at > m.created_at AND k.id <> m.id "
+            "WHERE r.id = :rid AND m.direction = 'inbound' AND m.outcome_tag = :missed "
+            f"AND {_TALKED_WITH_THEM}"
+        ),
+        {"rid": run_id, "missed": MISSED},
     )
+    return talked
 
 
 STALE_CALLBACK_REASON: Final = MOVED_ON_SENTENCE

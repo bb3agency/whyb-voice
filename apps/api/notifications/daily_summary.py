@@ -36,6 +36,7 @@ from apps.api.analytics.proof import per_unit
 from apps.api.billing.display import display_count, display_inr
 from apps.api.billing.history import spent_between
 from apps.api.billing.plans import IST
+from apps.api.callbacks import service as callbacks
 from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.email_layout import NO_NAME, hidden_number
 from apps.api.core.errors import ProblemError
@@ -230,7 +231,6 @@ _TOP_HOT_SQL: Final = text(
     "WHERE bl.status = 'hot' AND bl.became_lead_at >= :start AND bl.became_lead_at < :end "
     "ORDER BY l.status_set_at DESC NULLS LAST, bl.became_lead_at DESC LIMIT :n"
 )
-_FOLLOW_UPS_SQL: Final = text("SELECT count(*) FROM scheduled_callbacks WHERE status = 'scheduled'")
 _ORG_SQL: Final = text(
     "SELECT name, slug, owner_digest_enabled FROM organizations WHERE deleted_at IS NULL"
 )
@@ -263,7 +263,7 @@ async def build_summary(
     leads, hot = (await session.execute(_LEADS_SQL, {**binds, "goal": list(GOAL_BAND)})).one()
     top = (await session.execute(_TOP_HOT_SQL, {**binds, "n": TOP_HOT_LEADS})).all()
     goals = await goal_outcome_labels(session, [row[2] for row in top])
-    follow_ups = int((await session.execute(_FOLLOW_UPS_SQL)).scalar_one())
+    follow_ups = await callbacks.count_waiting(session)
     spent = await spent_between(session, tenant_id=tenant_id, start=over.start, end=over.end)
     return DailySummary(
         day=day,

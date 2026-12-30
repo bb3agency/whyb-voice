@@ -19,6 +19,7 @@ import inspect
 import json
 import re
 import uuid
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -351,6 +352,42 @@ async def test_a_line_that_still_does_not_answer_is_never_pushed_off_the_page() 
     assert queue["counts"]["inbound_stopped"] == 1
     kinds = [item["kind"] for item in queue["items"]]
     assert kinds == ["lead_blocked"] * 9 + ["inbound_stopped"], "newest first on the page itself"
+
+
+async def test_every_kind_counted_on_the_screen_has_rows_to_show() -> None:
+    """The screen offers each kind with its count. Fifty calls newer than a refused document, or
+    than a booking whose person asked for another time, left an empty list behind them."""
+    tenant_id, agent_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        for n in range(5):
+            await session.execute(
+                text(
+                    "INSERT INTO kb_sources (id, tenant_id, agent_id, kind, name, status, version, "
+                    "rejection_reason, created_at, updated_at) VALUES (:i, :t, :a, 'text', :n, "
+                    "'rejected', 1, 'Out of date.', now() - interval '3 days', "
+                    "now() - interval '3 days')"
+                ),
+                {"i": uuid7(), "t": tenant_id, "a": agent_id, "n": f"Doc {n}"},
+            )
+            await session.execute(
+                text(
+                    "INSERT INTO appointments (id, tenant_id, name, starts_at, ends_at, state, "
+                    "source, updated_at) VALUES (:i, :t, 'Sita', now() + interval '2 days', "
+                    "now() + interval '2 days 1 hour', 'wants_time', 'typed', "
+                    "now() - interval '2 days')"
+                ),
+                {"i": uuid7(), "t": tenant_id},
+            )
+    await _blocked_leads_bulk(tenant_id, agent_id, 60)
+
+    async with tenant_session(tenant_id) as session:
+        queue = await attention_queue(session)
+
+    assert queue["counts"] == {"lead_blocked": 60, "kb_rejected": 5, "booking_needs_you": 5}
+    shown = Counter(item["kind"] for item in queue["items"])
+    assert shown == {"lead_blocked": 42, "kb_rejected": 3, "booking_needs_you": 5}
+    times = [item["occurred_at"] for item in queue["items"]]
+    assert times == sorted(times, reverse=True)
 
 
 async def test_a_data_request_that_was_looked_at_is_no_longer_new() -> None:

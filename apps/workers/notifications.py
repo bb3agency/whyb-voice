@@ -71,6 +71,7 @@ from apps.api.core.owner_text import shown_or
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
+from apps.api.crm.attention import GOAL_REACHED_NEVER_RING_DETAIL
 from apps.api.crm.lead_definition import stage_name
 from apps.api.crm.note_language import shown_note
 from apps.api.crm.stage_labels import stage_labels
@@ -167,7 +168,8 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                     "SELECT l.name, l.phone_e164, l.status, "
                     f"COALESCE({shown_note('c', 'summary')}, c.summary_local), "
                     "o.slug, c.business_outcome_label, "
-                    "(c.trial_call OR c.paid_test_call), o.name "
+                    "(c.trial_call OR c.paid_test_call), o.name, "
+                    "EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = l.phone_e164) "
                     "FROM leads l JOIN calls c ON c.id = :cid "
                     "JOIN organizations o ON o.id = l.tenant_id WHERE l.id = :lid"
                 ),
@@ -179,7 +181,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         # `slug` rides along on the SELECT that was already joining `organizations` for
         # the address — the deep link in the body needs it and a second round trip to
         # fetch one column would be one more thing to fail inside the 2-minute SLO.
-        name, phone, status, summary, slug, outcome_label, test_call, business = row
+        name, phone, status, summary, slug, outcome_label, test_call, business, never_ring = row
         to = await account_alert_address(session, tenant_id=tenant_id)
         words = await caller_words_for(session, tenant_id)
 
@@ -240,6 +242,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 words=words,
                 stages=await stage_labels(session, tenant_id=tenant_id),
                 test_call=bool(test_call),
+                never_ring=bool(never_ring),
             )
             # INSIDE the transaction, DELIBERATELY, and the finding that produced the
             # `to_thread` above recommended moving it out as well. It is not moved, and
@@ -472,6 +475,7 @@ def _compose(
     words: CallerWords | None = None,
     stages: Mapping[str, str] | None = None,
     test_call: bool = False,
+    never_ring: bool = False,
 ) -> Email:
     """THE NUMBER STAYS MASKED HERE, AND D-436 IS THE REASON IT NEEDED RE-DECIDING.
 
@@ -531,8 +535,15 @@ def _compose(
         subject=subject,
         preheader="This was a test call, so nobody is waiting."
         if test_call
+        # What they reached is still news; nobody is sent to ring them.
+        else GOAL_REACHED_NEVER_RING_DETAIL
+        if never_ring
         else "Your AI agent flagged a call for you to follow up.",
-        heading="Your test call was flagged" if test_call else "Someone is waiting for you",
+        heading="Your test call was flagged"
+        if test_call
+        else GOAL_REACHED_NEVER_RING_DETAIL.rstrip(".")
+        if never_ring
+        else "Someone is waiting for you",
         person=(shown_or(name, NO_NAME), hidden_number(redact(phone).text).capitalize()),
         lines=[f"This was a test call, so no {words.caller} is waiting."] if test_call else [],
         facts=facts,

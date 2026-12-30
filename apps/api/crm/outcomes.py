@@ -193,6 +193,16 @@ def unserved_sql(alias: str) -> str:
     )
 
 
+def being_written_sql(alias: str) -> str:
+    """The `calls` row `alias`, known to be over, may yet turn out to have been no conversation:
+    what it came to is not written. Past half an hour nobody will say that the person hung up at
+    once, and it stands as one. True or false, never NULL."""
+    return (
+        f"({alias}.outcome_tag IS NULL AND {alias}.played_s IS NULL "
+        f"AND {alias}.updated_at >= now() - interval '30 minutes')"
+    )
+
+
 def normalise(stored: str | None) -> OutcomeTag | None:
     """A stored `calls.outcome_tag` as the current vocabulary. Unknown values read as None."""
     if stored is None:

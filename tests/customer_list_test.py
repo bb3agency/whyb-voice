@@ -158,3 +158,32 @@ async def test_the_same_file_again_fits_a_full_account_and_people_are_counted_on
     again = await _bring(headers, (first, "Asha"), (second, "B"))
     assert again.status_code == 200, again.text
     assert again.json() == {"added": 0, "named": 1, "already": 1, "deleted": 0, "unreadable": 0}
+
+
+async def test_somebody_erased_while_the_file_is_read_is_left_out_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Their request was filed and carried out after the file was compared with what is on file."""
+    tenant_id, _agent, _slug, _headers = await _dialable_tenant()
+    asked, other = _fresh_phone(), _fresh_phone()
+    real = customer_list.lead_agent
+
+    async def _erased_meanwhile(session: Any) -> Any:
+        async with tenant_session(tenant_id) as theirs:
+            record = await request_erasure(theirs, tenant_id=tenant_id, phone_e164=asked)
+        await execute_deletion_request(
+            {"job_try": 1}, {"tenant_id": str(tenant_id), "request_id": str(record.id)}
+        )
+        return await real(session)
+
+    monkeypatch.setattr(customer_list, "lead_agent", _erased_meanwhile)
+    async with tenant_session(tenant_id) as session:
+        out = await customer_list.add_customers(
+            session,
+            tenant_id=tenant_id,
+            customers=[customer_list.CustomerIn(phone=p, name="Sita") for p in (asked, other)],
+        )
+    assert (out.added, out.deleted) == (1, 1)
+    async with tenant_session(tenant_id) as session:
+        kept = set(await session.scalars(text("SELECT phone_e164 FROM leads")))
+    assert asked not in kept and other in kept

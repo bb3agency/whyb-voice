@@ -62,23 +62,28 @@ class CustomersOut(Strict):
 
 #: Of the file's numbers: which are on file, and which were deleted. An erasure empties the lead
 #: of its number and leaves the hash of it on the request (`compliance/deletion.subject_ref`).
+_ERASED: Final = (
+    "EXISTS (SELECT 1 FROM deletion_requests d WHERE d.tenant_id = :tid "
+    "AND d.subject_ref = given.ref)"
+)
 _KNOWN: Final = text(
     "SELECT given.phone, EXISTS (SELECT 1 FROM leads l WHERE l.tenant_id = :tid "
     "AND l.phone_e164 = given.phone AND l.deleted_at IS NULL), "
     "EXISTS (SELECT 1 FROM leads l WHERE l.tenant_id = :tid "
     "AND l.phone_e164 = given.phone AND l.deleted_at IS NOT NULL) "
-    "OR EXISTS (SELECT 1 FROM deletion_requests d WHERE d.tenant_id = :tid "
-    "AND d.subject_ref = given.ref) "
+    f"OR {_ERASED} "
     "FROM unnest(CAST(:phones AS text[]), CAST(:refs AS text[])) AS given(phone, ref)"
 )
+#: Asks again whether they were erased: a request can be filed and carried out after `_KNOWN` was
+#: read. One filed after this is carried out after these rows are kept, and finds them.
 _ADD: Final = text(
     "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, data, "
     "created_at, updated_at) "
     "SELECT given.id, :tid, :aid, given.phone, given.name, :source, 'contacted', '{}'::jsonb, "
     "now(), now() FROM unnest(CAST(:ids AS uuid[]), CAST(:phones AS text[]), "
-    "CAST(:names AS text[])) AS given(id, phone, name) "
+    "CAST(:names AS text[]), CAST(:refs AS text[])) AS given(id, phone, name, ref) "
     "WHERE NOT EXISTS (SELECT 1 FROM leads held WHERE held.tenant_id = :tid "
-    "AND held.phone_e164 = given.phone) ON CONFLICT DO NOTHING"
+    f"AND held.phone_e164 = given.phone) AND NOT {_ERASED} ON CONFLICT DO NOTHING"
 )
 #: Counts people: one spoken to by two agents has a lead under each.
 _NAME: Final = text(
@@ -154,9 +159,18 @@ async def add_customers(
                     "ids": [uuid7() for _ in new],
                     "phones": list(new),
                     "names": list(new.values()),
+                    "refs": [subject_ref(phone) for phone in new],
                 },
             )
         )
+    if added < len(new):
+        # Somebody was erased, or kept by a call of theirs, since they were read as new.
+        gone_since = await session.execute(
+            _KNOWN, {"tid": tenant_id, "phones": list(new), "refs": [subject_ref(p) for p in new]}
+        )
+        for phone, held, gone in gone_since:
+            if gone and not held:
+                del new[phone]
     deleted = sum(rows[phone] for phone in people if phone not in on_file and phone not in new)
     await register_planned_work(session, tenant_id=tenant_id)
     return CustomersOut(
