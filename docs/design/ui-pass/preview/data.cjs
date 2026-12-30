@@ -47,11 +47,11 @@ const call = (i) => {
   };
 };
 const turn = (idx, speaker, te, en, s) => ({ idx, speaker, text: te, text_en: en, lang: "te", likely_cut_off: false, play_from_ms: s * 1000, redacted: false, start_approximate: false, start_ms: s * 1000 });
-HAND.CallSummaryOut = (o, i) => ({ ...o, ...call(i + 1) });
+HAND.CallSummaryOut = (o, i) => ({ ...o, played: null, ...call(i + 1) });
 HAND.CallDetailOut = (o) => {
   const c = call(8);
   return {
-    ...o, ...c, caller_id_hidden: false, has_recording: true, disclosure_played: true, language: "te-IN", forwarded_to_phone: false, forwarding_test: false, extraction: dataOf(8), extraction_valid: true, extraction_needs_review: {}, not_placed_reason: null, callback_requested: true,
+    ...o, played: null, ...c, caller_id_hidden: false, has_recording: true, disclosure_played: true, language: "te-IN", forwarded_to_phone: false, forwarding_test: false, extraction: dataOf(8), extraction_valid: true, extraction_needs_review: {}, not_placed_reason: null, callback_requested: true,
     captured: FIELDS.map((f) => ({ key: f.key, label: f.label, type: f.type, value: dataOf(8)[f.key], core: false, current: true, source: "call", unlisted: null })),
     goal: { goal: "Book an appointment", reached: "yes", reason: "They agreed to Saturday at 10:30 am" }, next_step: "Keep the Saturday 10:30 am slot free.", next_step_by: "business", summary: "Booked a dental check-up for Saturday at 10:30 am and asked for a reminder the day before.", summary_local: "శనివారం ఉదయం 10:30 కి అపాయింట్‌మెంట్ బుక్ చేసుకున్నారు.", summary_language: "te-IN",
     transcript: [turn(0, "agent", "నమస్కారం, శ్రీ క్లినిక్.", "Namaskaram, Sri Clinic.", 0), turn(1, "caller", "పళ్ళ చెకప్ కావాలి.", "I need a dental check-up.", 5), turn(2, "agent", "శనివారం ఉదయం వీలవుతుందా?", "Would Saturday morning work?", 9), turn(3, "caller", "సరే, పదిన్నరకి.", "Yes, at half past ten.", 14), turn(4, "agent", "బుక్ చేశాను. ధన్యవాదాలు.", "It is booked. Thank you.", 19)],
