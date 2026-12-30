@@ -358,3 +358,92 @@ async def test_a_closed_accounts_sources_are_not_read(monkeypatch: pytest.Monkey
     await WalkCursor("kb_digests_sites").reached(uuid.UUID(int=tenant_id.int - 1))
     await worker.sweep_kb_digests({})
     assert (asked, await _queued(tenant_id)) == ([], 0)
+
+
+def _answers(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """A model that always answers, for nothing. What it was asked, in order."""
+    asked: list[str] = []
+
+    class _Spent:
+        value = Digest("A price list.", "callers", False, (Point("price", "₹150 a visit."),))
+        earlier = ()
+        model = "gemini-2.5-flash-lite"
+
+    class _Quota:
+        platform_paused = False
+        at_ceiling = False
+
+    async def ask(request: str, *_args: Any, **_kwargs: Any) -> Any:
+        asked.append(request)
+        return _Spent()
+
+    async def nothing(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    async def quota(*_args: Any, **_kwargs: Any) -> Any:
+        return _Quota
+
+    monkeypatch.setattr(worker, "ask_json", ask)
+    monkeypatch.setattr(worker.crm_assist, "meter_assist", nothing)
+    monkeypatch.setattr(worker.crm_assist, "meter_earlier", nothing)
+    monkeypatch.setattr(worker, "read_ai_quota", quota)
+    return asked
+
+
+async def test_two_writers_at_once_pay_for_one_digest(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.first_run_test import _tenant
+    from tests.two_at_once import held_until_it_waits
+
+    asked = _answers(monkeypatch)
+    tenant_id = await _tenant()
+    await _site_owed(tenant_id, None)
+    job = {"tenant_id": str(tenant_id)}
+    mark = worker._mark
+    second: list[Any] = []
+
+    async def chosen(session: Any, source: Any, state: str) -> None:
+        await mark(session, source, state)
+        if not second:
+            second.append(None)
+            second[0] = await held_until_it_waits(
+                session, lambda: worker.write_kb_digests({}, dict(job))
+            )
+
+    monkeypatch.setattr(worker, "_mark", chosen)
+    first = await worker.write_kb_digests({}, job)
+    assert [first, await second[0]] == ["ready", "nothing_owed"]
+    assert len(asked) == 1
+
+
+async def test_words_that_change_while_they_are_summed_up_are_summed_up_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: the job sent for the change finds the source being written and does nothing, and
+    the old prices stand in the training until something else changes."""
+    from apps.api.db.session import tenant_session
+    from sqlalchemy import text
+    from tests.first_run_test import _tenant
+
+    asked = _answers(monkeypatch)
+    answer = worker.ask_json
+    tenant_id = await _tenant()
+    await _site_owed(tenant_id, None)
+    job = {"tenant_id": str(tenant_id)}
+
+    async def meanwhile(*args: Any, **kwargs: Any) -> Any:
+        if not asked:
+            async with tenant_session(tenant_id) as session:
+                await session.execute(
+                    text("UPDATE kb_documents SET content = replace(content, '150', '170')")
+                )
+            assert await worker.write_kb_digests({}, dict(job)) == "nothing_owed"
+        return await answer(*args, **kwargs)
+
+    monkeypatch.setattr(worker, "ask_json", meanwhile)
+    before = await _queued(tenant_id)
+    assert await worker.write_kb_digests({}, job) == "ready"
+    assert await _queued(tenant_id) == before + 1
+    assert await worker.write_kb_digests({}, job) == "ready"
+    assert "₹170" in asked[1]
+    assert await _queued(tenant_id) == before + 1, "nothing changed since"
+    assert await worker.write_kb_digests({}, job) == "nothing_owed"

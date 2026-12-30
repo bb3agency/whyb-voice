@@ -22,6 +22,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import TextClause, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.draft_checks import clip_words
@@ -43,6 +44,7 @@ from apps.api.kb.digest import (
     WRITTEN_FOR,
     Digest,
     Point,
+    queue_digests,
     store_digest,
 )
 from apps.api.kb.models import DIGEST_FAILED, DIGEST_NO_ALLOWANCE, DIGEST_WRITING
@@ -213,16 +215,17 @@ _SITE_SQL: Final = text(
 
 
 async def _claim(tenant_id: UUID) -> tuple[list[_Source], bool]:
-    """The sources owed one, marked as being written, and whether more wait."""
+    """The sources owed one, marked as being written, and whether more wait. One job at a time
+    chooses: two would each find the same source owed, and the client pay for it twice."""
     async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"kb:digests:{tenant_id}"},
+        )
         owed = (await session.execute(text(OWED_SQL), {"n": SOURCES_AT_ONCE + 1})).all()
         found: list[_Source] = []
         for upload_id, site_id in owed[:SOURCES_AT_ONCE]:
-            row = (
-                await session.execute(
-                    _UPLOAD_SQL if upload_id else _SITE_SQL, {"id": upload_id or site_id}
-                )
-            ).first()
+            row = await _as_it_stands(session, upload_id, site_id)
             if row is not None and row.words:
                 found.append(
                     _Source(
@@ -232,6 +235,11 @@ async def _claim(tenant_id: UUID) -> tuple[list[_Source], bool]:
         for source in found:
             await _mark(session, source, DIGEST_WRITING)
     return found, len(owed) > SOURCES_AT_ONCE
+
+
+async def _as_it_stands(session: AsyncSession, upload_id: UUID | None, site_id: UUID | None) -> Any:
+    statement = _UPLOAD_SQL if upload_id else _SITE_SQL
+    return (await session.execute(statement, {"id": upload_id or site_id})).first()
 
 
 async def _mark(session: Any, source: _Source, state: str) -> None:
@@ -309,6 +317,10 @@ async def _write_one(tenant_id: UUID, source: _Source) -> str:
             else merged(found),
             of=source.of,
         )
+        now = await _as_it_stands(session, source.upload_id, source.site_id)
+        if now is not None and now.of != source.of:
+            # Changed while it was being written, when a job sent for the change found nothing owed.
+            await queue_digests(session, tenant_id=tenant_id)
     return "ready"
 
 
@@ -327,7 +339,6 @@ async def write_kb_digests(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         return "waits"
     from apps.api.agents.company_training import schedule_write
     from apps.api.first_run.later_knowledge import rewrite_first_work
-    from apps.api.kb.digest import queue_digests
 
     tenant_id = UUID(str(payload["tenant_id"]))
     async with tenant_session(tenant_id) as session:
@@ -339,9 +350,11 @@ async def write_kb_digests(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     if "ready" in outcomes or more:
         async with tenant_session(tenant_id) as session:
             if "ready" in outcomes:
+                # The first run before the training, as its own saves take the two: an owner adds a
+                # file and presses Continue while it is being summed up.
+                await rewrite_first_work(session, tenant_id=tenant_id)
                 # The training is written from digests before words, so it is owed one now.
                 await schedule_write(session, tenant_id, reason="knowledge_changed")
-                await rewrite_first_work(session, tenant_id=tenant_id)
             if more:
                 await queue_digests(session, tenant_id=tenant_id)
     log.info("kb_digests_written", extra={"tenant_id": str(tenant_id), "sources": len(outcomes)})
@@ -385,8 +398,6 @@ async def _look(walk: str, statement: TextClause) -> list[UUID]:
 async def sweep_kb_digests(ctx: dict[str, Any]) -> str:
     """Queue the digests left behind: of uploads (`_LEFT_SQL`), and of websites."""
     del ctx
-    from apps.api.kb.digest import queue_digests
-
     queued = 0
     for walk, statement, of_sites in (
         ("kb_digests_left", _LEFT_SQL, False),
