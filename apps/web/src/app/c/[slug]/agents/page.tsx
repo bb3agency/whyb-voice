@@ -127,7 +127,9 @@ export default function AgentsPage({
             )}
             <Link href={href(`/c/${slug}/agents/new`)} className={noneYet ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
               <Plus aria-hidden className="h-4 w-4" />
-              New{" "}<span className="max-sm:sr-only">agent</span>
+              <span>
+                New{" "}<span className="max-sm:sr-only">agent</span>
+              </span>
             </Link>
           </>
         }

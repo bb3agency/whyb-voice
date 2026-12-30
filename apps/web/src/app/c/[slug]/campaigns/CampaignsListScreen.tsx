@@ -435,7 +435,7 @@ function CampaignRow({
   return (
     <li
       data-status={campaign.status}
-      className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-(--panel-x) py-3 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none md:grid md:grid-cols-[minmax(0,1fr)_15.25rem_4.75rem]"
+      className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-(--panel-x) py-3 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none md:grid md:grid-cols-[minmax(0,1fr)_15.25rem_4.75rem] touch:md:grid-cols-[minmax(0,1fr)_15.25rem_6rem]"
     >
       <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-2.5 gap-y-1">
         <Link
@@ -583,7 +583,7 @@ function RowsSkeleton() {
       <span className="sr-only">Loading your campaigns…</span>
       <div aria-hidden className="divide-y divide-line border-t border-line">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="grid grid-cols-1 gap-x-6 gap-y-3 px-(--panel-x) py-5 md:grid-cols-[minmax(0,1fr)_15.25rem_4.75rem] md:items-center">
+          <div key={i} className="grid grid-cols-1 gap-x-6 gap-y-3 px-(--panel-x) py-5 md:grid-cols-[minmax(0,1fr)_15.25rem_4.75rem] touch:md:grid-cols-[minmax(0,1fr)_15.25rem_6rem] md:items-center">
             <div className="h-4 w-48 max-w-full animate-pulse rounded bg-ink/[0.08] motion-reduce:animate-none" />
             <div>
               <div className="h-1.5 w-full animate-pulse rounded-full bg-ink/[0.07] motion-reduce:animate-none" />

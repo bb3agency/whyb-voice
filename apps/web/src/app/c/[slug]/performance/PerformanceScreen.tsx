@@ -378,7 +378,7 @@ export function PerformanceScreen() {
 
         <div className="sm:pt-1">
         {/* The line Open all stands on. */}
-        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center">In detail</p>
+        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center touch:sm:h-12">In detail</p>
         <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
           <FoldSection
             id="performance-funnel"

@@ -62,7 +62,7 @@ export function IncomingCalls({ slug, noCredit = false }: { slug: string; /** No
       {/* Two lines on a wide screen, three on a phone: today stands beside the heading where there is
           room, and under the numbers where there is not. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-3 max-sm:basis-full">
+        <div className="flex min-w-0 flex-auto items-center gap-3 max-sm:basis-full">
           <span aria-hidden data-place="sea" className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-(--place) text-surface">
             <PhoneIncoming className="size-4" />
           </span>

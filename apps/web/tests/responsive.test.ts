@@ -824,3 +824,44 @@ describe("a column is never cut when the table has room", () => {
     expect(ui).toMatch(/edgeCue && "scroll-shadow-x"/);
   });
 });
+
+describe("a finger's buttons are taller and wider than a mouse's", () => {
+  const TOUCH = 44;
+  const REM = 16;
+
+  it("gives the campaign rows a column that holds two of them", () => {
+    const list = read(join(SRC, "app", "c", "[slug]", "campaigns", "CampaignsListScreen.tsx"));
+    const mouse = [...list.matchAll(/ md:grid-cols-\[minmax\(0,1fr\)_15\.25rem_[\d.]+rem\]/g)];
+    const finger = [...list.matchAll(/touch:md:grid-cols-\[minmax\(0,1fr\)_15\.25rem_([\d.]+)rem\]/g)];
+    expect(finger.length).toBeGreaterThan(0);
+    expect(finger, "each row with a fixed button column needs its touch width").toHaveLength(mouse.length);
+    for (const [, width] of finger) expect(Number(width) * REM).toBeGreaterThanOrEqual(TOUCH * 2 + 8);
+  });
+
+  it("ends Open all where it ends for a mouse, clear of the rows under it", () => {
+    const fold = read(join(SRC, "app", "c", "[slug]", "campaigns", "FoldSection.tsx"));
+    const mouse = Number(/ sm:-top-([\d.]+)/.exec(fold)?.[1]) * 4 - 34;
+    const finger = Number(/touch:sm:-top-([\d.]+)/.exec(fold)?.[1]) * 4 - TOUCH;
+    expect(mouse).toBeGreaterThan(8);
+    expect(finger).toBe(mouse);
+  });
+});
+
+describe("a tablet", () => {
+  const client = (...path: string[]) => read(join(SRC, "app", "c", "[slug]", ...path));
+
+  it("moves today's figures under the incoming calls heading before the heading breaks", () => {
+    // `flex-1` starts from no width, so the figures never left the line and the heading gave way.
+    expect(client("IncomingCalls.tsx")).toMatch(/<div className="flex min-w-0 flex-auto items-center gap-3 max-sm:basis-full">/);
+  });
+
+  it("keeps the two words of New agent one space apart", () => {
+    // Loose in the button they are two flex items, with its gap as well as the space between them.
+    expect(client("agents", "page.tsx")).toMatch(/<span>\s*New\{" "\}<span className="max-sm:sr-only">agent<\/span>\s*<\/span>/);
+  });
+
+  it("gives a service card room for its name, its state and its button", () => {
+    const least = Number(/minmax\(max\(([\d.]+)rem,30%\),1fr\)/.exec(client("integrations", "ProviderBox.tsx"))?.[1]);
+    expect(least).toBeGreaterThanOrEqual(19);
+  });
+});
