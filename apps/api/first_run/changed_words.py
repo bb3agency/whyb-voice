@@ -20,11 +20,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns import workspace
+from apps.api.first_run.later_knowledge import rewrite_first_work
+from apps.api.first_run.reading import stored_reading
 from apps.api.first_run.service import answers_for_script, ensure_run, live_work_ids
 from apps.api.first_run.work import (
     ANSWERS_LEAD,
     FirstWork,
     calling_hours_of,
+    drop_the_publics_notes,
     owner_statements,
     resave_ready_made,
     work_words,
@@ -40,14 +43,26 @@ def _by_question(said: str) -> dict[str, str]:
     return {part.split("\n", 1)[0]: part for part in _NEXT_ANSWER.split(said) if part.strip()}
 
 
+#: How far under the main task's limit a cut one may end: the space at the cut is dropped.
+_CUT_SLACK: Final = 20
+
+
+def _is_it(words: str, was: str, held: str) -> bool:
+    """Whether the main task `held` opens with the first run's words `was`, whole or cut to make
+    room for the answers (`work.main_task_of`). Both the description and what it was read as
+    asking for are the first run's: the reading lands after work an owner in a hurry drafted."""
+    was = was.strip()
+    cut = len(held) >= workspace.MAIN_TASK_MAX - _CUT_SLACK
+    return bool(words) and (words == was or (cut and was.startswith(words)))
+
+
 def _task_now(held: str, *, before: Any, now: Any, job: FirstWork) -> str | None:
     """The main task with the owner's changed words, or None where it is no longer the one the
     first run wrote (the owner edited it on the work's page) or it would not change."""
-    was = work_words(before, job)
-    tail = held.removeprefix(was).strip()
-    if not held.startswith(was) or (tail and not tail.startswith(ANSWERS_LEAD)):
+    words, _, said_then = held.partition(f"\n\n{ANSWERS_LEAD}\n")
+    if not any(_is_it(words, was, held) for was in (work_words(before, job), before.brief or "")):
         return None
-    answers = _by_question(tail.removeprefix(ANSWERS_LEAD).strip())
+    answers = _by_question(said_then.strip())
     unmapped = [a for a in now.answers or [] if isinstance(a, dict) and not a.get("maps_to")]
     answers |= _by_question(answers_for_script(unmapped))
     said = "\n".join(answers.values())
@@ -105,6 +120,11 @@ async def carry(
                 {"now": json.dumps(hours), "was": json.dumps(hours_before), "cid": campaign_id},
             )
     await resave_ready_made(session, tenant_id=tenant_id, line_id=line_id, campaign_id=campaign_id)
+    if stored_reading(before.reading).calls_the_public and await drop_the_publics_notes(
+        session, tenant_id=tenant_id, line_id=line_id, campaign_id=campaign_id
+    ):
+        # Its script was written for a caller this business does not ring.
+        await rewrite_first_work(session, tenant_id=tenant_id)
 
 
 __all__ = ["carry"]

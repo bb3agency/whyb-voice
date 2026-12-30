@@ -38,9 +38,10 @@ from apps.api.campaigns.script_history import pip_owns
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
+from apps.api.teach.facts import list_facts
 from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import TONES, situation_block
-from apps.workers.first_run import cleaned_documents, fenced_documents
+from apps.workers.first_run import NOTES_NAME, cleaned_documents, fenced_documents
 from apps.workers.script_assist import ScriptBrief
 
 if TYPE_CHECKING:
@@ -335,9 +336,10 @@ async def holder_context(
 async def _said_at_sign_up(
     session: AsyncSession, kind: HolderKind, holder_id: UUID
 ) -> list[tuple[str, str]]:
-    """The owner's description as a source of the work it drafted: the main task holds only what
-    these calls are for (`first_run/work.work_words`), and the rest of what they said is still
-    theirs for the writer to use."""
+    """The owner's description and the notes they typed beside it, as sources of the work they
+    drafted: the main task holds only what these calls are for (`first_run/work.work_words`), and
+    the rest of what they said is still theirs for the writer to use. A note is among the agent's
+    known facts only once those have been chosen, which is after its first script is asked for."""
     row = (
         await session.execute(
             text("SELECT brief, reading, campaign_id, line_id FROM first_runs LIMIT 1")
@@ -349,7 +351,11 @@ async def _said_at_sign_up(
     if drafted is None or UUID(str(drafted)) != holder_id:
         return []
     said = str(row.brief or "").strip()
-    return [("What the owner said when they signed up", said)] if said and row.reading else []
+    typed = "\n".join(fact.text for fact in await list_facts(session, pinned=False))
+    return [
+        *([("What the owner said when they signed up", said)] if said and row.reading else []),
+        *([(NOTES_NAME, typed)] if typed else []),
+    ]
 
 
 async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) -> ScriptContext:

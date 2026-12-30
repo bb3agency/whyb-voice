@@ -347,7 +347,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
       // While it is named the card follows the box, and before that shows the name it is about to get.
       proposed={naming ? (typedName ?? agent?.name ?? run.data?.default_agent.name ?? null) : null}
       naming={naming}
-      language={run.data?.language_primary ?? held.language ?? startLanguage}
+      language={held.language ?? run.data?.language_primary ?? startLanguage}
       brief={run.data?.brief ?? null}
       pieces={pieces}
       loaded={stage !== null}

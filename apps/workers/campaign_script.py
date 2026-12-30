@@ -361,18 +361,27 @@ async def draft_campaign_script(ctx: dict[str, Any], payload: dict[str, Any]) ->
     holder = _campaign(
         tenant_id, UUID(str(payload["campaign_id"])), UUID(str(payload["proposal_id"]))
     )
-    if not await _claim(holder, ctx):
-        return "not_pending"
-    return await _write(holder, "campaign", time.monotonic())
+    return await _written(holder, "campaign", ctx)
 
 
 async def draft_line_script(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """An inbound line's script (D-997), from its main task and the sources it picked."""
     tenant_id = UUID(str(payload["tenant_id"]))
     holder = _line(tenant_id, UUID(str(payload["line_id"])), UUID(str(payload["proposal_id"])))
-    if not await _claim(holder, ctx):
-        return "not_pending"
-    return await _write(holder, "line", time.monotonic())
+    return await _written(holder, "line", ctx)
+
+
+async def _written(holder: _Holder, kind: HolderKind, ctx: Mapping[str, Any]) -> str:
+    """The draft written, once, then the first run's script again if knowledge landed while it was
+    being written. Looked at on a delivery with nothing left to write too: the attempt that wrote
+    it may have been cut off before this."""
+    from apps.api.first_run.later_knowledge import rewrite_if_owed
+
+    outcome = "not_pending"
+    if await _claim(holder, ctx):
+        outcome = await _write(holder, kind, time.monotonic())
+    await rewrite_if_owed(holder.tenant_id)
+    return outcome
 
 
 def _part_request(context: ScriptContext, base: CallScript, started: float) -> WriteRequest:
