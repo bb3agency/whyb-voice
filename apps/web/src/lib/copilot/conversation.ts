@@ -92,21 +92,19 @@ export interface StoredConversation {
   /** This console has a microphone in the ask box (D-1319). False until a server says true. */
   speechAvailable: boolean;
   /**
-   * Whether Pip is on for this account (D-788), or `null` when the server did not say. The
-   * panel shows the owner's step or the locked sentence while it is `required` or
-   * `outdated`; the server refuses an ask either way.
+   * Whether Pip is on for this account (D-1363), or `null` when the server did not say. The
+   * panel shows why it is not and who can change that while it is `terms_due` or `withdrawn`;
+   * the server refuses an ask either way.
    */
   consent: PipConsent | null;
 }
 
-/** The server's `CopilotConsentOut`: what the owner reads, and whether this person may tick. */
+/** The server's `CopilotConsentOut`: whether Pip is on, and what this person may do about it. */
 export type PipConsent = components["schemas"]["CopilotConsentOut"];
 
-/** Pip is locked for this account until the owner turns it on (again, once turned off). */
+/** Pip is locked: the account has not accepted the terms that let it work, or its owner turned it off. */
 export function pipLocked(consent: PipConsent | null | undefined): boolean {
-  return (
-    consent?.status === "required" || consent?.status === "outdated" || consent?.status === "withdrawn"
-  );
+  return consent?.status === "terms_due" || consent?.status === "withdrawn";
 }
 
 export const EMPTY_CONVERSATION: StoredConversation = {
@@ -232,24 +230,20 @@ export function newTurnId(now: number = Date.now()): string {
 const CONSENT_PATH = "/v1/copilot/consent";
 
 /**
- * The account owner turning Pip on (D-788). It echoes the version and hash the panel showed,
- * so a panel opened before the words changed cannot accept words the owner never read. The
- * stored conversation takes the answer at once, so the panel unlocks without a second read;
- * every other member's panel reads it when it opens or its tab regains focus.
+ * The account owner turning Pip on again (D-839). The stored conversation takes the answer at once,
+ * so the panel unlocks without a second read; every other member's panel reads it when it opens or
+ * its tab regains focus.
  */
 export function useTurnPipOn(session: Session) {
   const queries = useQueryClient();
   return useMutation({
-    mutationFn: (consent: Pick<PipConsent, "version" | "text_sha256">) =>
-      apiRequest<PipConsent>(session, CONSENT_PATH, {
-        method: "POST",
-        body: { version: consent.version, text_sha256: consent.text_sha256 },
-      }),
+    mutationFn: () => apiRequest<PipConsent>(session, CONSENT_PATH, { method: "POST" }),
     onSuccess: (fresh) => storeConsent(queries, session, fresh),
   });
 }
 
-function consentKey(orgSlug: string): readonly unknown[] {
+/** Whether Pip is on, as the switch reads it. */
+export function consentKey(orgSlug: string): readonly unknown[] {
   return ["copilot", "consent", orgSlug];
 }
 

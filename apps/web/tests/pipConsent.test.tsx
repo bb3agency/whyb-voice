@@ -18,32 +18,37 @@ vi.mock("next/navigation", () => ({
 }));
 
 /**
- * D-788: Pip is off for a client account until its owner turns it on. The owner sees the
- * disclosure and one tick; everyone else sees who can turn it on; once it is on, a phone
- * number in a question goes out as typed and the old "take the personal details out"
- * refusal is gone. The real panel and hook run; only `fetch` is stubbed.
+ * D-1363: Pip is on from the start. An account that has not accepted the terms that let it work is
+ * sent to them, and one whose owner turned it off gets it back with one button; nobody is asked to
+ * read or tick anything in the panel. While it is on, a phone number in a question goes out as typed.
+ * The real panel and hook run; only `fetch` is stubbed.
  */
 
 const SESSION: Session = { orgSlug: "acme" };
 const NUMBER = "8019857559";
-const TEXT = "When Pip is on, what anyone on your team types to Pip is sent to the AI models.\n\nBy turning Pip on you confirm the business may share it.";
 
 function consentOf(overrides: Partial<PipConsent>): PipConsent {
   return {
-    status: "required",
-    version: "1",
-    text: TEXT,
-    text_sha256: "a".repeat(64),
+    status: "withdrawn",
     can_accept: true,
     accepted_at: null,
     can_withdraw: false,
-    withdrawn_at: null,
+    withdrawn_at: "2026-10-20T05:00:00Z",
     ...overrides,
   };
 }
 
+const ON = consentOf({
+  status: "accepted",
+  can_accept: false,
+  can_withdraw: true,
+  accepted_at: "2026-10-15T05:00:00Z",
+  withdrawn_at: null,
+});
+const TERMS_DUE = consentOf({ status: "terms_due", withdrawn_at: null });
+
 let consent: PipConsent = consentOf({});
-const consentBodies: unknown[] = [];
+const consentPosts: string[] = [];
 const askBodies: Record<string, unknown>[] = [];
 
 function json(body: unknown, status = 200): Response {
@@ -51,15 +56,15 @@ function json(body: unknown, status = 200): Response {
 }
 
 beforeEach(() => {
-  consentBodies.length = 0;
+  consentPosts.length = 0;
   askBodies.length = 0;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = requestPath(input);
       if (path.startsWith("/v1/copilot/consent")) {
-        consentBodies.push(JSON.parse(String(init?.body)));
-        consent = consentOf({ status: "accepted", can_accept: false, accepted_at: "2026-10-15T05:00:00Z" });
+        consentPosts.push(`${init?.method} ${path}`);
+        consent = ON;
         return json(consent, 201);
       }
       if (path.startsWith("/v1/copilot/conversation")) {
@@ -112,61 +117,60 @@ function renderPanel() {
 
 const askBox = () => screen.queryByLabelText("Your question about this screen");
 
-describe("the owner turns Pip on", () => {
-  it("shows the disclosure with the full pages, and nothing to ask with", async () => {
-    consent = consentOf({});
+describe("an account that has not accepted the terms that let Pip work", () => {
+  it("sends the owner to them in one line and one button", async () => {
+    consent = TERMS_DUE;
     const { container } = renderPanel();
 
-    await screen.findByText(/sent to the AI models/);
+    expect(await screen.findByText("Accept our terms to use Pip.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Read and accept" }).getAttribute("href")).toBe("/c/acme/agreements");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Turn on Pip" })).toBeNull();
     expect(askBox()).toBeNull();
-    for (const name of ["Privacy Policy", "Data Processing Addendum", "Sub-processors", "Terms of Service"]) {
-      expect(screen.getByRole("link", { name })).toBeTruthy();
-    }
-    expect(screen.getByRole("button", { name: "Turn on Pip" }).getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText("Tick the box above first.")).toBeTruthy();
-    await expectNoA11yViolations(container, "Pip consent step for the owner");
+    await expectNoA11yViolations(container, "Pip waiting for the terms, for the owner");
   });
 
-  it("records the version and hash it showed, then opens the ask box", async () => {
-    consent = consentOf({});
+  it("tells a team member who accepts them, and offers nothing", async () => {
+    consent = { ...TERMS_DUE, can_accept: false };
     renderPanel();
 
-    const tick = await screen.findByRole("checkbox", { name: /turning Pip on for everyone/ });
-    fireEvent.click(tick);
-    const button = screen.getByRole("button", { name: "Turn on Pip" }) as HTMLButtonElement;
-    expect(button.getAttribute("aria-disabled")).toBeNull();
-    await act(async () => {
-      fireEvent.click(button);
-    });
-
-    await waitFor(() => expect(askBox()).not.toBeNull());
-    expect(consentBodies).toEqual([{ version: "1", text_sha256: "a".repeat(64) }]);
-  });
-
-  it("asks again when the disclosure changed materially", async () => {
-    consent = consentOf({ status: "outdated" });
-    renderPanel();
-    await screen.findByText("Pip needs turning on again");
+    expect(await screen.findByText("Pip starts once the account owner accepts our terms.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Read and accept" })).toBeNull();
     expect(askBox()).toBeNull();
   });
 });
 
-describe("a team member who is not the owner", () => {
-  it("is told the owner turns Pip on, and is offered no checkbox", async () => {
+describe("an account whose owner turned Pip off", () => {
+  it("gives the owner one button, with nothing to read or tick, and then the ask box", async () => {
+    consent = consentOf({});
+    const { container } = renderPanel();
+
+    expect(await screen.findByText(/^Pip is off for everyone on this account, since .*\.$/)).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(askBox()).toBeNull();
+    await expectNoA11yViolations(container, "Pip turned off, for the owner");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Turn on Pip" }));
+    });
+
+    await waitFor(() => expect(askBox()).not.toBeNull());
+    expect(consentPosts).toEqual(["POST /v1/copilot/consent"]);
+  });
+
+  it("tells a team member who can turn it on, and offers no button", async () => {
     consent = consentOf({ can_accept: false });
     const { container } = renderPanel();
 
-    await screen.findByText("Pip is off for this account");
-    expect(screen.getByText(/Ask the account owner to turn Pip on/)).toBeTruthy();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(await screen.findByText(/The account owner can turn it on\.$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Turn on Pip" })).toBeNull();
     expect(askBox()).toBeNull();
-    await expectNoA11yViolations(container, "Pip locked for a team member");
+    await expectNoA11yViolations(container, "Pip turned off, for a team member");
   });
 });
 
 describe("once Pip is on", () => {
   it("sends a phone number as typed, with no refusal to take it out", async () => {
-    consent = consentOf({ status: "accepted", can_accept: false });
+    consent = ON;
     renderPanel();
 
     await waitFor(() => expect(askBox()).not.toBeNull());
@@ -178,7 +182,7 @@ describe("once Pip is on", () => {
     await screen.findByText("Calling them now.");
     expect(askBodies[0]?.question).toBe(`ok call this number ${NUMBER}`);
     expect(screen.queryByText(/personal details out/i)).toBeNull();
-    expect(screen.queryByText("Pip is off for this account")).toBeNull();
+    expect(screen.queryByTestId("pip-not-on")).toBeNull();
   });
 });
 
@@ -210,9 +214,7 @@ describe("the owner turns Pip off (D-839)", () => {
   }
 
   it("asks before turning Pip off, then shows it off with the way back on", async () => {
-    const on = consentOf({ status: "accepted", can_accept: false, can_withdraw: true, accepted_at: "2026-10-15T05:00:00Z" });
-    const off = consentOf({ status: "withdrawn", can_accept: true, withdrawn_at: "2026-10-20T05:00:00Z" });
-    const posts = stubConsent(on, off);
+    const posts = stubConsent(ON, consentOf({}));
     renderSwitch();
 
     fireEvent.click(await screen.findByRole("button", { name: "Turn Pip off" }));
@@ -225,7 +227,7 @@ describe("the owner turns Pip off (D-839)", () => {
   });
 
   it("tells anyone but the owner who can turn it off", async () => {
-    stubConsent(consentOf({ status: "accepted", can_accept: false, can_withdraw: false }), consentOf({}));
+    stubConsent({ ...ON, can_withdraw: false }, consentOf({}));
     renderSwitch();
     expect(await screen.findByText("Only an account owner can turn it off.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Turn Pip off" })).toBeNull();

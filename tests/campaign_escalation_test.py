@@ -58,7 +58,12 @@ from apps.workers.whatsapp import SendResult, SendStatus
 from arq import Retry
 from sqlalchemy import text
 from tests.caller_message_support import Wire, connect_whatsapp, number_id, switch
-from tests.conftest import accept_agreements, create_org_with_receptionist, fund_wallet
+from tests.conftest import (
+    accept_agreements,
+    create_campaign_as_recorded,
+    create_org_with_receptionist,
+    fund_wallet,
+)
 from tests.national_dnd_test import record_test_scrub
 from tests.platform_support import requires_posix_signals
 from whyb_shared.calling_window import IST, within_window
@@ -180,7 +185,7 @@ async def _campaign(
             ),
             {"id": template_id, "tid": tenant_id, "body": "Hello from {#var#}, an AI assistant."},
         )
-        campaign_id = await campaigns.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

@@ -18,6 +18,7 @@ import pytest
 from whyb_shared.config import Settings
 
 from apps.api.billing.gst import GST_STATUS_SENTENCE
+from apps.api.campaigns.not_cold_calling import STATEMENT_LABEL
 from apps.api.copilot import help_library
 from apps.api.copilot.help_library import FIGURE, NAME, Article, articles, by_id
 from apps.api.copilot.identity import names_a_vendor
@@ -54,6 +55,9 @@ def _source(path: str) -> str:
     for written, read in (("&apos;", "'"), ("&rsquo;", "'"), ("&amp;", "&"), ("\u2019", "'")):
         text = text.replace(written, read)
     return re.sub(r"\s+", " ", text)
+
+
+SENT = {STATEMENT_LABEL: "apps/api/campaigns/not_cold_calling.py"}
 
 
 def _shown_in(name: str, path: str) -> bool:
@@ -113,6 +117,8 @@ def test_every_word_it_quotes_is_on_a_screen_it_cites(article: Article) -> None:
     assert web, "cites no screen"
     # The menu's entry for its people is held to the menu by `screens_test`.
     names = [name for name in article.names() if name != "{People}"]
+    # Words the server sends the screen, held to the file that has them.
+    names = [name for name in names if SENT.get(name) not in article.sources]
     missing = [name for name in names if not any(_shown_in(name, p) for p in web)]
     assert not missing, f"no longer in the files it cites: {missing}"
 

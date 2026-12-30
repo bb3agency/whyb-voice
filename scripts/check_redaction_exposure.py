@@ -348,11 +348,6 @@ KNOWN_SAFE_FIELDS: dict[str, str] = {
         "the way into `copilot_actions` (`copilot/action_log._bounded`), so no digit "
         "reaches the column to come back out (apps/api/copilot/undo_test.py)"
     ),
-    "CopilotConsentOut.text": (
-        "OUR OWN fixed disclosure the account owner reads before turning Pip on (D-788), "
-        "the constant `copilot/consent.DISCLOSURE_TEXT`; it holds no caller's words "
-        "(tests/pip_consent_test.py)"
-    ),
     "CopilotJobProgressOut.text": (
         "one line of a background assistant job's progress (D-694), built by OUR worker "
         "from tool names and the server's own sentences and put through "

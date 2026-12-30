@@ -158,8 +158,8 @@ export const COMPARE_COPY: readonly ComparePageCopy[] = [
       },
       {
         topic: "Where a list came from",
-        us: "A campaign needs its list’s source and consent date before it starts.",
-        ask: "Can a list be called with no record of consent?",
+        us: "A campaign starts only after someone at your business confirms that it is not cold calling.",
+        ask: "Can a list be called without anyone confirming it?",
         source: { href: "/legal/acceptable-use#consent", label: "Consent" },
       },
       {

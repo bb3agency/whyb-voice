@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { formatIST, formatISTStamp, istDateToInstant, istInputToInstant } from "@/components/ui";
-import { consentCollectedAt } from "@/lib/api/campaigns";
 
 /**
  * A DATE TYPED ON THIS CONSOLE MEANS THE SAME INSTANT WHOEVER TYPES IT.
@@ -18,8 +17,7 @@ import { consentCollectedAt } from "@/lib/api/campaigns";
  * - commercial terms' `effective_from` / `effective_to` — the instant a rate card, an
  *   included-minutes allowance and a hard spend cap take effect;
  * - a tenant's DLT `registered_at` — the date on an Indian registrar's letter;
- * - a campaign's `consent_provenance.collected_at` — the date a client asserts they
- *   collected permission to call, under a regime where that date is the defence.
+ * - the date a client said a list's people agreed to be called, which is no longer asked.
  *
  * ## Why the zone is forced rather than assumed
  *
@@ -73,35 +71,6 @@ describe("a datetime-local field means that wall clock in India", () => {
       // boundary up to eleven and a half hours from the one the operator agreed.
       expect(istInputToInstant("2026-08-10T09:00")).toBe("2026-08-10T03:30:00.000Z");
     }
-  });
-});
-
-describe("the consent collection date a client asserts", () => {
-  it("records the day they picked, not the day their browser was on", () => {
-    for (const zone of ZONES) {
-      process.env.TZ = zone;
-      expect(consentCollectedAt("2026-08-10")).toBe("2026-08-09T18:30:00.000Z");
-    }
-  });
-
-  /**
-   * The property the old spelling was reaching for and got by luck: the server refuses a
-   * collection date in the future, and midnight IST is the earliest instant of the picked
-   * day in the zone the server compares against — so it is never ahead of an IST clock
-   * that has already reached that date.
-   */
-  it("is the earliest instant of that day in India, so it cannot read as future", () => {
-    process.env.TZ = "UTC";
-    const picked = "2026-08-10";
-    const iso = consentCollectedAt(picked);
-    expect(iso).not.toBeNull();
-    // Any IST wall-clock moment on the picked day is at or after what we send.
-    const nineAmIst = new Date(`${picked}T09:00:00+05:30`).toISOString();
-    expect(new Date(iso as string).getTime()).toBeLessThan(new Date(nineAmIst).getTime());
-  });
-
-  it("refuses an empty field rather than sending an instant nobody chose", () => {
-    expect(consentCollectedAt("")).toBeNull();
   });
 });
 

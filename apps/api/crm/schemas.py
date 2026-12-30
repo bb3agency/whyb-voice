@@ -265,7 +265,7 @@ class CallMistakeOut(Strict):
     #: showed it has stopped; `testing`, one is being proved on a replay; `unseen`, the replay
     #: could not make it happen again; `gone`, enough calls since did not show it; `earlier`, only
     #: calls before the engine in use did; `owner_question`, the caller asked what only the owner
-    #: can answer; `needs_pip`, a repair waits for the owner to turn Pip on; `with_team`, the
+    #: can answer; `needs_pip`, a repair waits until Pip is on; `with_team`, the
     #: healer's tries are used up (`call_mistakes.mistake_statuses`).
     fix: MistakeStatus
 

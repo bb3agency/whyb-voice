@@ -3,11 +3,9 @@
 import { useRef, useState } from "react";
 
 import {
-  consentCollectedAt,
   scheduleStartAt,
   DEFAULT_RETRY,
   type Classification,
-  type ConsentSource,
   type RetryPolicy,
 } from "@/lib/api/campaigns";
 
@@ -20,7 +18,7 @@ import { useLeadsLens, type LeadsLensState } from "../leads/useLeadsLens";
  * UX-DOCTRINE §6: "Pull the arithmetic out of the JSX. Key derivation, dirty comparison,
  * validation and wire mapping belong in a plain module beside the component." These two
  * hooks are that half — every `useState` the campaigns screen holds, plus the
- * derived values (`consentIso`, `provenanceAnswered`, `startIso`) the controls
+ * derived value (`startIso`) the controls
  * read. The screen keeps them because ONE component must declare the copilot surface
  * (`lib/copilot/registry.ts` makes the innermost registration the live one), and the
  * surface names controls from both forms.
@@ -66,10 +64,6 @@ export interface CampaignFormState {
   setNumberId: (value: string) => void;
   templateId: string;
   setTemplateId: (value: string) => void;
-  consentSource: ConsentSource | "";
-  setConsentSource: (value: ConsentSource | "") => void;
-  consentDate: string;
-  setConsentDate: (value: string) => void;
   restrictHours: boolean;
   setRestrictHours: (value: boolean) => void;
   windowStart: string;
@@ -83,12 +77,7 @@ export interface CampaignFormState {
   fromLeads: boolean;
   setFromLeads: (value: boolean) => void;
   leads: LeadsLensState;
-  /** Each row's verdict, the counts, and the request the ready rows become. */
-  /** The consent date as the API takes it, or `null` when it is unusable. */
-  consentIso: string | null;
-  /** Both halves of the declaration, or neither — the API refuses a half-filled one. */
-  provenanceAnswered: boolean;
-  /** Back to the list with the AUDITED answer cleared — see the comment at the call. */
+  /** Back to the list, with what was said of this campaign's people and purpose cleared. */
   reset: () => void;
 }
 
@@ -122,13 +111,6 @@ export function useCampaignForm(): CampaignFormState {
   const [retry, setRetry] = useState<RetryPolicy>(DEFAULT_RETRY);
   const [fromLeads, setFromLeads] = useState(false);
   const leads = useLeadsLens();
-  // Asked at creation, not deferred to the launch check: the client is holding the
-  // list in their hand at this moment, which is the only moment they can answer
-  // cheaply. Empty string, never a default source — there is no sensible default for
-  // "where did these five thousand numbers come from", and a pre-selected one would
-  // put an assertion nobody made into an audited record.
-  const [consentSource, setConsentSource] = useState<ConsentSource | "">("");
-  const [consentDate, setConsentDate] = useState("");
   // Off by default, and "off" means null — not 09:00-21:00 echoed back. The platform
   // window is enforced by the per-dial compliance gate whether or not a campaign
   // carries one of its own, so sending it as a campaign setting would misrepresent
@@ -137,24 +119,10 @@ export function useCampaignForm(): CampaignFormState {
   const [windowStart, setWindowStart] = useState("10:00");
   const [windowEnd, setWindowEnd] = useState("18:00");
 
-  // Both or neither, decided here so the two halves cannot be sent apart: the API
-  // takes provenance as one nested object and refuses a half-filled one.
-  const consentIso = consentCollectedAt(consentDate);
-  const provenanceAnswered = Boolean(consentSource) && consentIso !== null;
-
   /**
-   * The bug this closes: `consentSource`/`consentDate` used to survive the reset, so the
-   * create form re-opened with the previous campaign's declaration pre-selected and
-   * "Create campaign" already live. A client clicking straight through would then have
-   * stated, on the record, that a list they have not described yet came from the same
-   * place on the same date as the last one — the exact "assertion nobody made" the
-   * `consentSource` initialiser above forbids, written into a record whose whole purpose
-   * is to answer a complaint later.
-   *
-   * The number, template, classification and concurrency deliberately DO survive: they
-   * are settings the gate re-checks on every launch, not statements about a list, and a
-   * client running a second campaign from the same number should not have to say so
-   * twice.
+   * The number, template, classification and concurrency deliberately survive: they are
+   * settings the gate re-checks on every launch, and a client running a second campaign from
+   * the same number should not have to say so twice.
    */
   const reset = () => {
     setNameValue("");
@@ -164,8 +132,6 @@ export function useCampaignForm(): CampaignFormState {
     setGoal("");
     setFromLeads(false);
     leads.clearFilters();
-    setConsentSource("");
-    setConsentDate("");
   };
 
   return {
@@ -180,12 +146,10 @@ export function useCampaignForm(): CampaignFormState {
     templateId, setTemplateId,
     retry, setRetry,
     fromLeads, setFromLeads, leads,
-    consentSource, setConsentSource,
-    consentDate, setConsentDate,
     restrictHours, setRestrictHours,
     windowStart, setWindowStart,
     windowEnd, setWindowEnd,
-    consentIso, provenanceAnswered, reset,
+    reset,
   };
 }
 

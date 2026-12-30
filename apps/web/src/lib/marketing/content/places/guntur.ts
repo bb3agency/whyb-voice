@@ -108,7 +108,7 @@ export const page: PlacePageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "It can tell growers you already deal with that you are shut on Monday. It needs a [list](/jobs/campaigns) with its source and the date those people agreed to be called. Calls go only between 9 am and 9 pm.",
+          text: "It can tell growers you already deal with that you are shut on Monday. It needs a [list](/jobs/campaigns), and your word that those people are your customers, contacted you, or agreed to be called. Calls go only between 9 am and 9 pm.",
         },
       ],
     },

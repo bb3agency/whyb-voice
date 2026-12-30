@@ -17,7 +17,7 @@ THE SAME FOUR RULES AS `tools.py`, BECAUSE THESE ARE THE SAME KIND OF TOOL:
 2. The permission is the screen's, checked by `tools.run_read_tool` before anything runs.
    Where one result mixes two screens (the wallet is `wallet:read`, statements
    `billing:read`) the second half is asked of the role inside the executor.
-3. Text goes through `tools._clean` (redaction unless the account turned Pip on, then
+3. Text goes through `tools._clean` (redaction unless Pip is on for the account, then
    defusing) and IDS DO NOT: a uuid is
    not personal data, and a redactor that read a digit run inside one as a phone number
    would hand the model an id it cannot use. Ids are appended after the cleaned text.
@@ -298,7 +298,7 @@ async def _voice_tuning_line(session: AsyncSession, agent_id: UUID) -> str:
 async def _lead_detail(session: AsyncSession, context: ToolContext, args: Mapping[str, Any]) -> str:
     """`crm_service.get_lead` and `lead_timeline` — the lead screen's two reads.
 
-    The captured values are listed when the account turned Pip on (D-788): they are the
+    The captured values are listed when Pip is on for the account (D-788): they are the
     lead's details the person is asking Pip about. Otherwise only the field NAMES are, and
     the lead's own screen is where a person reads the values.
     """
@@ -361,7 +361,7 @@ def _detail_name(key: str, names: Mapping[str, str]) -> str:
 
 
 def _note_words(body: str | None, *, unmasked: bool) -> str:
-    """A team note's words once the owner turned Pip on (D-788); before that, only that
+    """A team note's words while Pip is on (D-788); otherwise, only that
     there is one, like the captured values above."""
     if body is None:
         return ""
@@ -374,7 +374,7 @@ def _note_words(body: str | None, *, unmasked: bool) -> str:
 async def _call_detail(session: AsyncSession, context: ToolContext, args: Mapping[str, Any]) -> str:
     """`crm_service.get_call` — the call screen's read.
 
-    RAW when the account turned Pip on (D-788): the transcript and summary as spoken, with
+    RAW when Pip is on for the account (D-788): the transcript and summary as spoken, with
     the `transcript.read_raw` audit row `GET /v1/calls/{id}/transcript/raw` writes, in the
     same transaction as the read (hard rule 5). Otherwise the REDACTED read,
     `GET /v1/calls/{id}`. The tool itself needs `calls:read`; the RAW read also needs

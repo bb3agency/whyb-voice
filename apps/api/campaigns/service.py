@@ -81,7 +81,7 @@ from apps.api.campaigns import line_types, played_message
 from apps.api.campaigns.business_window import day_open, effective_hours_sql, validated_days
 from apps.api.campaigns.models import (
     CAMPAIGN_STATUSES,
-    CONSENT_SOURCES,
+    CLIENT_CONFIRMED,
     REFUSED_CONSENT_SOURCES,
     TEMPLATE_STATUSES,
 )
@@ -292,20 +292,21 @@ def retry_policy_view(stored: object) -> dict[str, Any]:
     }
 
 
-# The client-facing wording of the two provenance refusals and the two DLT-entity ones,
+# What a list nobody has confirmed, and one that grew since, is refused in,
 # kept beside each other so the same condition is never explained two different ways.
 NO_PROVENANCE_REASON = (
-    "Record where this list's consent came from and when it was collected. A list we "
-    "cannot trace to a consent cannot be dialled."
+    "Confirm that this is not cold calling: everyone on the list is your customer, contacted you, "
+    "or agreed to be called."
 )
-#: The same, for a campaign that has already called people: it cannot be recorded there now.
-STARTED_NO_PROVENANCE_REASON = (
-    "There is no record of where this list's consent came from, and it cannot be added once a "
-    "campaign has started. Make a copy of this campaign, add the people to it and record it there."
+PEOPLE_ADDED_REASON = (
+    "People were added since this was confirmed as not cold calling. Confirm it for them too."
 )
-PURCHASED_LIST_REASON = (
-    "This list is recorded as purchased. WHYB Voice does not dial bought or rented "
-    "contact lists, because there is no record of the customers having agreed to be called."
+#: The launch gate's names for a list nobody has confirmed, one confirmed too long ago, and one
+#: that grew since. The start window answers all three with one tick.
+UNCONFIRMED_RULES: Final = (
+    "consent_provenance_missing",
+    "consent_too_old",
+    "consent_people_added",
 )
 #: A start whose campaign has no engine agent published for its calls: the platform refused
 #: it, maintenance, a read-back that did not hold. Those are ours to fix. Also the rule
@@ -341,16 +342,23 @@ class _CampaignFacts:
     agent_direction: str | None
     agent_deleted: bool
     consent_source: str | None
-    #: WHEN the list's consent was collected. Written and validated by
-    #: `_validated_provenance` since the provenance gate shipped, and read by NOTHING
-    #: until `_consent_age_blocker` below — the column existed, the date was true, and a
-    #: list collected in 2019 launched today with a green gate.
+    #: When the list was confirmed as no cold calling, or the date given before the tick existed.
     consent_collected_at: datetime | None
+    #: People joined the list after it was confirmed as no cold calling.
+    people_added: bool = False
     #: The number is on another engine's account than the campaign is on, or was given up, and
     #: another of the client's numbers makes its calls instead (`agents.service._chosen_line`).
     another_number_calls: bool = False
     #: It chose no number, and the client has none its calls could be made from.
     no_number: bool = False
+
+
+#: Only of a tick: the date on an older answer is when the people agreed, not when it was said.
+PEOPLE_ADDED_SQL: Final = (
+    f"(c.consent_source = '{CLIENT_CONFIRMED}' AND EXISTS (SELECT 1 FROM campaign_contacts added "
+    "WHERE added.campaign_id = c.id AND added.included "
+    "AND added.created_at > c.consent_collected_at))"
+)
 
 
 async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _CampaignFacts:
@@ -370,7 +378,8 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
                 "  a.status AS agent_status, a.ai_disclosure_line, "
                 "  a.direction AS agent_direction, a.deleted_at AS agent_deleted_at, "
                 "  c.consent_source, c.consent_collected_at, c.launched_at IS NOT NULL, "
-                "  n.provider, n.released_at IS NOT NULL "
+                "  n.provider, n.released_at IS NOT NULL, "
+                f"  {PEOPLE_ADDED_SQL} "
                 "FROM campaigns c "
                 "LEFT JOIN phone_numbers n ON n.id = c.number_id "
                 "JOIN agents a ON a.id = c.agent_id "
@@ -401,6 +410,7 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
         agent_deleted=row[9] is not None,
         consent_source=row[10],
         consent_collected_at=row[11],
+        people_added=bool(row[15]),
         another_number_calls=stood_in
         and bool(
             await caller_lines(session, agent_id=row[3])
@@ -418,36 +428,15 @@ def _consent_blockers(facts: _CampaignFacts) -> list[LaunchBlocker]:
     and per dial by `check_dispatch`; the DLT entity chain this helper used to ask is
     inactive under D-692.
     """
-    blockers: list[LaunchBlocker] = []
-    # Past it, a missing record needs a copy and an old one is confirmed again (`consent_again`).
-    recordable = consent_recordable(facts.status, launched=facts.launched)
-
-    # SEC-COMP §3, fourth bullet: consent provenance for the list. NULL is "nobody has
-    # said", which is what every campaign predating the columns honestly reports —
-    # refused by name rather than defaulted into a consent nobody gave.
-    if facts.consent_source is None:
-        blockers.append(
-            LaunchBlocker(
-                "consent_provenance_missing",
-                NO_PROVENANCE_REASON if recordable else STARTED_NO_PROVENANCE_REASON,
-            )
-        )
-    elif facts.consent_source in REFUSED_CONSENT_SOURCES:
-        blockers.append(LaunchBlocker("consent_source_refused", PURCHASED_LIST_REASON))
-    else:
-        # Only once the source is present and permitted: telling a client their consent
-        # is too old when they have not recorded one at all is the wrong next action, and
-        # a purchased list is refused outright however recent it is.
-        stale = _consent_age_blocker(facts.consent_collected_at, recordable=recordable)
-        if stale is not None:
-            blockers.append(stale)
-
-    return blockers
+    # NULL is "nobody has said", refused by name rather than defaulted into a consent nobody
+    # gave. A list an older answer calls bought is not dialled on that answer either.
+    if facts.consent_source is None or facts.consent_source in REFUSED_CONSENT_SOURCES:
+        return [LaunchBlocker("consent_provenance_missing", NO_PROVENANCE_REASON)]
+    stale = _consent_age_blocker(facts.consent_collected_at)
+    return [stale] if stale is not None else []
 
 
-def _consent_age_blocker(
-    collected_at: datetime | None, *, recordable: bool = True
-) -> LaunchBlocker | None:
+def _consent_age_blocker(collected_at: datetime | None) -> LaunchBlocker | None:
     """Is this list's consent too old to dial on? SEC-COMP §3's fourth bullet, aged.
 
     **THE MECHANISM IS OURS; THE NUMBER IS NOT.** `campaigns.consent_collected_at` has
@@ -465,13 +454,10 @@ def _consent_age_blocker(
     is the law's). `0` turns the age check off and leaves every other provenance blocker
     running.
 
-    A NULL DATE IS NOT A BLOCKER HERE. `_validated_provenance` makes source and date
+    A NULL DATE IS NOT A BLOCKER HERE. The table keeps source and date
     inseparable — you cannot have one without the other — so by the time this runs a
     present source means a present date. A row that predates the columns has neither and
     is already refused by `consent_provenance_missing`, which is the accurate reason.
-
-    `recordable` false is a campaign that has started: it can only be confirmed again with a
-    newer date (`consent_again.record_consent`, D-1219), and that is what the sentence says.
     """
     max_age = get_settings().campaign_consent_max_age_days
     if max_age <= 0 or collected_at is None:
@@ -483,14 +469,8 @@ def _consent_age_blocker(
         "consent_too_old",
         # The AGE, never the date: a launch preview is a client-facing surface and the
         # actionable half is "re-collect it", not a timestamp they already have on file.
-        f"The consent recorded for this list is more than {max_age} days old. WHYB Voice "
-        "does not dial a list on a permission that has aged out. "
-        + (
-            "Re-confirm the contacts' consent and record the new date before launching."
-            if recordable
-            else "Ask the contacts for their consent again, then confirm it on this campaign "
-            "with the new date."
-        ),
+        f"This list was confirmed more than {max_age} days ago. Confirm again that this is not "
+        "cold calling.",
     )
 
 
@@ -961,62 +941,6 @@ def validated_window(calling_hours: dict[str, Any]) -> dict[str, str]:
     return {"start": start.strftime("%H:%M"), "end": end.strftime("%H:%M")}
 
 
-def _validated_provenance(
-    consent_source: str | None, consent_collected_at: datetime | None
-) -> tuple[str | None, datetime | None]:
-    """Validate consent provenance at the write paths, so the column can only ever hold
-    an answer the gate can CHECK (SEC-COMP §3).
-
-    `(None, None)` is legal and means "nobody has said yet" — the honest state of every
-    campaign that predates the columns, and of a draft whose owner has not been asked.
-    The gate refuses it by name; what it must never do is confuse it with an answer.
-
-    Everything else is refused HERE rather than at launch, because a provenance the gate
-    would have to interpret is exactly what §3's "source + date" is written to avoid:
-
-    - a source outside the enum — free text is a box someone types "yes" into;
-    - half an answer — a source with no date cannot be aged against a consent since
-      withdrawn, and a date with no source names nothing;
-    - a collection date in the future, which is not a record of anything that happened.
-    """
-    if (consent_source is None) != (consent_collected_at is None):
-        raise ProblemError(
-            kind="validation",
-            code="consent_provenance_incomplete",
-            title="Incomplete consent provenance",
-            detail="Consent provenance needs both a source and the date it was collected.",
-        )
-    if consent_source is None or consent_collected_at is None:
-        return None, None
-    if consent_source not in CONSENT_SOURCES:
-        raise ProblemError(
-            kind="validation",
-            code="consent_source_invalid",
-            title="Unrecognised consent source",
-            detail=f"A consent source must be one of: {', '.join(CONSENT_SOURCES)}.",
-            fields=[
-                {
-                    "field": "consent_source",
-                    "rule": "enum",
-                    "message": "pick the basis this list was collected under",
-                }
-            ],
-        )
-    collected = consent_collected_at
-    if collected.tzinfo is None:
-        # UTC in the DB, IST at the edge (conventions): a naive datetime here would be
-        # compared against an aware `now()` and raise, so it is pinned, not guessed at.
-        collected = collected.replace(tzinfo=UTC)
-    if collected > datetime.now(UTC):
-        raise ProblemError(
-            kind="validation",
-            code="consent_collected_in_future",
-            title="Consent collected in the future",
-            detail="A consent collection date records something that already happened.",
-        )
-    return consent_source, collected
-
-
 def campaign_window_open(calling_hours: dict[str, Any] | None, now_ist: datetime) -> bool:
     """Is this campaign's window open right now (IST)? `calling_hours` is the window
     `business_window.effective_hours_sql` resolves: hours and days, each the campaign's own
@@ -1142,8 +1066,6 @@ async def create_campaign(
     concurrency: int,
     calling_hours: dict[str, Any] | None = None,
     calling_days: list[str] | None = None,
-    consent_source: str | None = None,
-    consent_collected_at: datetime | None = None,
     retry_policy: dict[str, Any] | None = None,
     kind: str = "standard",
     purpose: str | None = None,
@@ -1157,12 +1079,7 @@ async def create_campaign(
     `retry_policy` arrives already validated (`validated_retry_policy`) or as None, which
     stores `DEFAULT_RETRY_POLICY`.
 
-    Consent provenance (SEC-COMP §3) is accepted here and OPTIONAL here, which is a
-    deliberate split of concerns: a draft may be assembled before the client has dug
-    out when their list was collected, but it cannot LAUNCH without saying — the gate
-    is the enforcement point, not this function. Making it mandatory at creation would
-    also make the requirement depend on which version of the frontend the browser
-    happens to be running; making it mandatory at the gate makes it depend on nothing.
+    It is confirmed as no cold calling apart (`campaigns/not_cold_calling`), before it starts.
     """
     # EVERY id the caller supplied, resolved under the caller's own RLS before anything
     # is stored. All three are foreign keys, and PostgreSQL checks those with row
@@ -1192,7 +1109,6 @@ async def create_campaign(
     # (`business_window`), inside the platform window.
     window = validated_window(calling_hours) if calling_hours is not None else None
     days = validated_days(calling_days) if calling_days is not None else None
-    source, collected_at = _validated_provenance(consent_source, consent_collected_at)
     campaign_id = uuid7()
     # A new campaign notes what its voice's starting list holds, so it never starts noting
     # nothing; it is the campaign's own list from then on (D-1028).
@@ -1201,18 +1117,16 @@ async def create_campaign(
         text(
             "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, number_id, "
             "dlt_template_id, status, concurrency, retry_policy, calling_hours, calling_days, "
-            "consent_source, consent_collected_at, kind, purpose, goal, extraction_fields, "
+            "kind, purpose, goal, extraction_fields, "
             "created_at, updated_at) "
             "VALUES (:id, :tid, :aid, :name, :cls, :nid, :dlt, 'draft', :conc, "
-            "CAST(:retry AS jsonb), CAST(:window AS jsonb), CAST(:days AS text[]), :source, "
-            ":collected, :kind, :purpose, :goal, CAST(:notes AS jsonb), now(), now())"
+            "CAST(:retry AS jsonb), CAST(:window AS jsonb), CAST(:days AS text[]), "
+            ":kind, :purpose, :goal, CAST(:notes AS jsonb), now(), now())"
         ),
         {
             "notes": json.dumps(notes),
             "purpose": purpose,
             "goal": goal,
-            "source": source,
-            "collected": collected_at,
             "kind": kind,
             "id": campaign_id,
             "tid": tenant_id,
@@ -1243,12 +1157,6 @@ async def create_campaign(
 PRE_LAUNCH = ("draft", "scheduled")
 #: What Start may move to `running` through the gate: not started yet, or stopped.
 STARTABLE = ("draft", "scheduled", "cancelled", "completed")
-
-
-def consent_recordable(status: str, *, launched: bool) -> bool:
-    """May where the list came from still be recorded: only before the first call. One stopped
-    before its first start has called nobody either, and Start can still be pressed on it."""
-    return status in PRE_LAUNCH or (status == "cancelled" and not launched)
 
 
 #: People one account may have in its lists, all campaigns together, finished ones too. A list has
@@ -1327,7 +1235,7 @@ async def add_contacts(
     the answer has to be 404 rather than a sentence about a lifecycle. Same correction
     `kb/service.approve_source` records for the same mistake, and the shape the other
     three readers of this column in this module family already have
-    (`declare_consent_provenance`, `_why_not_launchable`,
+    (`_why_not_launchable`,
     `scheduling._why_not_schedulable`) — this was the one that did not.
 
     The check is also the ONLY thing between the request and an INSERT carrying
@@ -1433,71 +1341,6 @@ async def add_contacts(
         await register_planned_work(session, tenant_id=tenant_id)
         await line_types.queue_lookup(session, tenant_id=tenant_id, campaign_id=campaign_id)
     return {"added": added, "malformed": malformed, "duplicate": duplicate, "foreign": foreign}
-
-
-async def declare_consent_provenance(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    campaign_id: UUID,
-    consent_source: str,
-    consent_collected_at: datetime,
-) -> None:
-    """Answer §3's provenance question for a campaign that was created without it.
-
-    This is what stops the migration that added the columns from bricking every draft
-    that predates them: a client answers, and the same campaign — its contacts, its
-    schedule, its template — launches. Recreating a five-thousand-row list to record a
-    date would be a data-loss workaround dressed up as a compliance control.
-
-    BEFORE THE CAMPAIGN STARTS, and that is the whole integrity of the mechanism. If
-    provenance could be edited on a `running` campaign, the sequence "dial first, pick a
-    lawful-sounding source afterwards" would be available, and the declaration would
-    document nothing.
-
-    `scheduled` is inside the window and `draft` is not the only word for it — a client
-    who set a Monday start on Friday has dialled nobody, and the gate that reads this
-    column runs when the schedule FIRES (`campaigns/scheduling.py` decision 3). The
-    statement has always accepted both; the docstring, the route summary and the refusal
-    said "draft", which sent a client with a scheduled campaign to cancel a start they
-    did not need to cancel (D-189).
-    """
-    source, collected_at = _validated_provenance(consent_source, consent_collected_at)
-    if source is None or collected_at is None:  # pragma: no cover - guarded above
-        raise ProblemError(
-            kind="validation",
-            code="consent_provenance_incomplete",
-            title="Incomplete consent provenance",
-            detail="Consent provenance needs both a source and the date it was collected.",
-        )
-    result = await session.execute(
-        text(
-            "UPDATE campaigns SET consent_source = :source, consent_collected_at = :collected, "
-            "updated_at = now() WHERE id = :cid AND tenant_id = :tid "
-            # `consent_recordable`.
-            "AND (status IN ('draft', 'scheduled') "
-            "  OR (status = 'cancelled' AND launched_at IS NULL))"
-        ),
-        {"source": source, "collected": collected_at, "cid": campaign_id, "tid": tenant_id},
-    )
-    if rowcount_of(result) == 0:
-        # Zero rows is two different facts; a client fixes only one of them.
-        status = (
-            await session.execute(
-                text("SELECT status FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
-            )
-        ).scalar()
-        if status is None:
-            raise ProblemError.not_found("Campaign")
-        raise ProblemError.business_rule(
-            "campaign_not_draft",
-            "Consent provenance can only be recorded before the campaign starts dialling.",
-            remediation=(
-                "A draft or a scheduled campaign can still record it; one that has "
-                "started cannot, because a source chosen after the calls went out "
-                "documents nothing."
-            ),
-        )
 
 
 async def record_dlt_registration(
@@ -1663,12 +1506,14 @@ async def account_outbound_blockers(
 
 @_where_it_calls_from
 async def launch_blockers(
-    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
+    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID, by_itself: bool = False
 ) -> list[LaunchBlocker]:
     """Every reason the launch button is disabled, by name (SEC-COMP §3).
 
     Deliberately exhaustive rather than fail-fast: the client fixes them as a list,
     not one 422 at a time.
+
+    `by_itself`: a start or repeat that fires with nobody there to confirm people added since.
 
     Two of §3's conditions were unenforceable before the migrations b8e4c1d70f92 /
     c5a930e6b1d4 gave them somewhere to live: the client's DLT Principal Entity
@@ -1783,7 +1628,10 @@ async def launch_blockers(
 
     # On what consent (SEC-COMP §3, fourth bullet). WHO may dial is KYC and the pledge,
     # below (D-692).
-    blockers.extend(_consent_blockers(facts))
+    unconfirmed = _consent_blockers(facts)
+    if not unconfirmed and facts.people_added and not by_itself:
+        unconfirmed = [LaunchBlocker("consent_people_added", PEOPLE_ADDED_REASON)]
+    blockers.extend(unconfirmed)
 
     # Tenant-level refusals, in one function the admin health board asks too, so an
     # operator and the client name the same conditions in the same order.
@@ -1894,7 +1742,9 @@ async def _why_not_launchable(session: AsyncSession, campaign_id: UUID) -> Probl
     return InvalidStatusTransitionError("campaign", str(status), "running")
 
 
-async def put_live_for_start(*, tenant_id: UUID, campaign_id: UUID) -> str | None:
+async def put_live_for_start(
+    *, tenant_id: UUID, campaign_id: UUID, by_itself: bool = False
+) -> str | None:
     """Every start's first step, before `launch_campaign`: Start, a scheduled start as it
     fires (`scheduling.claim_slot_at_start`) and Pip's launch all come through here, so each
     asks the same gate and makes the same publish. When the gate passes, the campaign's own
@@ -1909,7 +1759,9 @@ async def put_live_for_start(*, tenant_id: UUID, campaign_id: UUID) -> str | Non
     Returns the engine agent's handle, or None when the gate refuses or the campaign dials
     through its agent's own engine agent."""
     async with tenant_session(tenant_id) as session:
-        if await launch_blockers(session, tenant_id=tenant_id, campaign_id=campaign_id):
+        if await launch_blockers(
+            session, tenant_id=tenant_id, campaign_id=campaign_id, by_itself=by_itself
+        ):
             return None
     return await campaign_engine_agent.put_campaign_live(
         tenant_id=tenant_id, campaign_id=campaign_id
@@ -1917,9 +1769,9 @@ async def put_live_for_start(*, tenant_id: UUID, campaign_id: UUID) -> str | Non
 
 
 async def launch_campaign(
-    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID
+    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID, by_itself: bool = False
 ) -> dict[str, Any]:
-    """The gate, then the scrub, then the CAS to `running`.
+    """The gate, then the scrub, then the CAS to `running`. `by_itself` as in `launch_blockers`.
 
     A stopped campaign (`cancelled`, or `completed`) starts again through this same door
     (founder, 16 Nov 2026: "any stopped campaign can be restarted"): the gate and the scrub
@@ -1960,7 +1812,9 @@ async def launch_campaign(
     await session.execute(
         text("SELECT 1 FROM campaigns WHERE id = :cid FOR UPDATE"), {"cid": campaign_id}
     )
-    blockers = await launch_blockers(session, tenant_id=tenant_id, campaign_id=campaign_id)
+    blockers = await launch_blockers(
+        session, tenant_id=tenant_id, campaign_id=campaign_id, by_itself=by_itself
+    )
     if blockers:
         raise ProblemError(
             kind="business_rule",
@@ -2321,26 +2175,9 @@ async def list_campaigns(
     cost one round trip, and `connected` is the only per-status number worth showing
     before you open one.
 
-    `consent_provenance_blocker` is that round trip's other job. Without it the campaign
-    screen knew a row was a `draft` and nothing about its consent, so it had two bad
-    options: warn about EVERY draft ("some of these may be blocked"), or run the full
-    launch gate once per row to find out. It is DERIVED, and it is named rather than
-    boolean, for three reasons:
-
-    - the raw `consent_source` invites `if (consent_source) ok` — which renders a
-      purchased list, the one answer the gate refuses outright, as answered and fine;
-    - a boolean collapses two states with DIFFERENT remedies into one. "Nobody has said
-      yet" is answerable by the client in the provenance form; "this list was bought" is
-      a policy refusal no form can clear. A list that shows the same badge for both
-      sends half its clicks to a form that cannot help;
-    - the values are the launch gate's OWN rule names, so the list links to the same
-      wording `/launch-check` renders. A third vocabulary for the same fact is how two
-      screens start disagreeing in front of a client.
-
-    NULL for anything past `draft`/`scheduled`, and that is not a shortcut: provenance
-    is answerable only while a campaign is a draft (`declare_consent_provenance`), so
-    flagging a running campaign that predates the columns would put a to-do on the list
-    with no way to do it.
+    `unconfirmed` is that round trip's other job: whether this list still has to be confirmed as no
+    cold calling, by the launch gate's own rule. False past `draft`/`scheduled`: a campaign that has
+    started says on its own page what holds it.
     """
     params: dict[str, Any] = {
         "refused": list(REFUSED_CONSENT_SOURCES),
@@ -2354,10 +2191,8 @@ async def list_campaigns(
                 "SELECT c.id, c.name, c.classification, c.status, c.launched_at, c.created_at, "
                 f"  count(cc.id) FILTER (WHERE {ON_THE_LIST_SQL}) AS contacts, "
                 "  count(cc.id) FILTER (WHERE cc.status = 'connected') AS connected, "
-                "  CASE WHEN c.status IN ('draft', 'scheduled') THEN CASE "
-                "    WHEN c.consent_source IS NULL THEN 'consent_provenance_missing' "
-                "    WHEN c.consent_source = ANY(:refused) THEN 'consent_source_refused' "
-                "  END END AS consent_provenance_blocker, "
+                "  c.status IN ('draft', 'scheduled') AND (c.consent_source IS NULL "
+                "    OR c.consent_source = ANY(:refused)) AS unconfirmed, "
                 f"  {PAUSE_REASON_SQL} AS pause_reason, c.archived_at, "
                 # As the campaign's own read: only while it still waits to start.
                 "  CASE WHEN c.status = 'scheduled' THEN c.schedule->>'start_at' END "
@@ -2379,7 +2214,7 @@ async def list_campaigns(
             "created_at": r[5],
             "contacts": int(r[6] or 0),
             "connected": int(r[7] or 0),
-            "consent_provenance_blocker": r[8],
+            "unconfirmed": bool(r[8]),
             "pause_reason": r[9],
             "archived_at": r[10],
             "scheduled_start_at": r[11],
@@ -2412,7 +2247,8 @@ async def with_launch_blockers(
                 # its own page says why. The list must still load.
                 log.warning("campaign_list_gate_unreadable", extra={"campaign_id": str(row["id"])})
             else:
-                count = len(found)
+                # The tick is asked for in the start window, so it is nothing to fix.
+                count = sum(blocker.rule not in UNCONFIRMED_RULES for blocker in found)
         out.append({**row, "launch_blockers": count})
     return out
 
@@ -2460,6 +2296,19 @@ async def campaign_status_counts(
     for name, count in rows:
         counts[str(name)] = int(count)
     return counts
+
+
+def _confirmed(
+    *, source: str | None, at: datetime | None, by: str | None, people_added: bool
+) -> dict[str, Any]:
+    """Whether the list is confirmed as no cold calling, and by whom. `by` is None for a tick whose
+    person has left, and for an answer given before the tick."""
+    on_file = source is not None and source not in REFUSED_CONSENT_SOURCES
+    return {
+        "needed": not on_file or people_added or _consent_age_blocker(at) is not None,
+        "confirmed_at": at if on_file else None,
+        "confirmed_by": by if on_file else None,
+    }
 
 
 async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[str, Any]:
@@ -2516,8 +2365,10 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
                 "  c.consent_source, c.consent_collected_at, c.created_at, c.retry_policy, "
                 f"  {PAUSE_REASON_SQL}, c.complaint_reviewed_at, c.tenant_id, a.status, "
                 "  c.purpose, c.goal, c.archived_at, c.archived_by_realm, c.archive_reason, "
-                "  c.plays_message "
-                "FROM campaigns c JOIN agents a ON a.id = c.agent_id WHERE c.id = :cid"
+                "  c.plays_message, coalesce(u.name, u.email), c.consent_statement_version, "
+                f"  {PEOPLE_ADDED_SQL} "
+                "FROM campaigns c JOIN agents a ON a.id = c.agent_id "
+                "LEFT JOIN users u ON u.id = c.consent_confirmed_by WHERE c.id = :cid"
             ),
             {"cid": campaign_id},
         )
@@ -2594,8 +2445,9 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
         "archived_by_realm": about[17],
         "archive_reason": about[18],
         "number_id": about[5],
-        "consent_source": about[6],
-        "consent_collected_at": about[7],
+        "not_cold_calling": _confirmed(
+            source=about[6], at=about[7], by=about[20], people_added=bool(about[22])
+        ),
         "created_at": about[8],
         "retry_policy": retry_policy_view(about[9]),
         "pause_reason": pause_reason,
@@ -2734,12 +2586,13 @@ __all__ = [
     "NO_PROVENANCE_REASON",
     "ON_THE_LIST_SQL",
     "PAUSE_REASON_SQL",
-    "PURCHASED_LIST_REASON",
+    "PEOPLE_ADDED_REASON",
+    "PEOPLE_ADDED_SQL",
     "RETRY_GAP_MENU",
-    "STARTED_NO_PROVENANCE_REASON",
     "START_NOT_READY_REASON",
     "START_NOT_READY_RULE",
     "TRANSACTIONAL_CAMPAIGN_REASON",
+    "UNCONFIRMED_RULES",
     "LaunchBlocker",
     "account_outbound_blockers",
     "add_contacts",
@@ -2752,9 +2605,7 @@ __all__ = [
     "campaign_status_counts",
     "campaign_window_open",
     "campaigns_stopped_by_their_number",
-    "consent_recordable",
     "create_campaign",
-    "declare_consent_provenance",
     "dispatch_blockers",
     "effective_concurrency",
     "holiday_today",

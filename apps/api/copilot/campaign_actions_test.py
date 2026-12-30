@@ -5,7 +5,7 @@ the button refuses."""
 from __future__ import annotations
 
 import json
-from typing import Any, get_args
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -425,17 +425,15 @@ async def test_contacts_are_taken_off_by_name_or_number_exactly_as_the_card_list
         )
 
 
-async def test_a_list_s_permission_is_recorded_on_confirm_and_clears_the_launch_blocker() -> None:
-    """A campaign Pip made can launch: the person says where the list's permission came
-    from, on a card, and the launch check stops naming it missing."""
+async def test_a_list_is_confirmed_as_no_cold_calling_on_a_card_and_can_then_start() -> None:
+    """The person's own word, in the start window's words, and never at once."""
     from apps.api.campaigns import service as campaigns_service
-    from apps.api.copilot.campaign_actions import _CONSENT_WORDS, CAMPAIGN_CONSENT_SET
-    from apps.api.copilot.set_actions import DialConsent
+    from apps.api.campaigns.not_cold_calling import CONFIRMED_ACTION, STATEMENT_DETAIL
+    from apps.api.copilot.campaign_actions import CAMPAIGN_CONSENT_SET
 
     assert CAMPAIGN_CONSENT_SET.tier == "confirm"
     assert CAMPAIGN_CONSENT_SET.permission == "leads:dispatch"
     assert areas.AREA_OF["campaign_consent_set"] == "campaigns"
-    assert set(_CONSENT_WORDS) == set(get_args(DialConsent))
     tenant_id, _slug, token = await _make_tenant()
     campaign_id = await _make_campaign(tenant_id, status="draft")
 
@@ -447,50 +445,20 @@ async def test_a_list_s_permission_is_recorded_on_confirm_and_clears_the_launch_
         return {b.rule for b in blockers}
 
     assert "consent_provenance_missing" in await rules()
-    with pytest.raises(write_tools.WriteRefusedError):
-        await _propose(
-            tenant_id,
-            token,
-            "campaign_consent_set",
-            {
-                "campaign_id": str(campaign_id),
-                "source": "inbound_enquiry",
-                "collected_on": "2999-01-01",
-            },
-        )
     proposal = await _propose(
-        tenant_id,
-        token,
-        "campaign_consent_set",
-        {
-            "campaign_id": str(campaign_id),
-            "source": "inbound_enquiry",
-            "collected_on": "2026-10-01",
-        },
+        tenant_id, token, "campaign_consent_set", {"campaign_id": str(campaign_id)}
     )
-    assert "1 October 2026" in proposal.summary
+    assert STATEMENT_DETAIL in proposal.summary
+    assert "consent_provenance_missing" in await rules(), "a card changes nothing"
     await _confirm(tenant_id, _user_of(token), proposal.token)
     assert "consent_provenance_missing" not in await rules()
     stored = await _row(
-        tenant_id, "SELECT consent_source FROM campaigns WHERE id = :i", i=campaign_id
+        tenant_id,
+        "SELECT consent_source, consent_confirmed_by FROM campaigns WHERE id = :i",
+        i=campaign_id,
     )
-    assert stored[0] == "inbound_enquiry"
-    assert ("campaign.consent_provenance_declared", "campaign", str(campaign_id)) in await _audit(
-        tenant_id
-    )
-
-    running = await _make_campaign(tenant_id)
-    with pytest.raises(write_tools.WriteRefusedError):
-        await _propose(
-            tenant_id,
-            token,
-            "campaign_consent_set",
-            {
-                "campaign_id": str(running),
-                "source": "inbound_enquiry",
-                "collected_on": "2026-10-01",
-            },
-        )
+    assert (stored[0], stored[1]) == ("client_confirmed", _user_of(token))
+    assert (CONFIRMED_ACTION, "campaign", str(campaign_id)) in await _audit(tenant_id)
 
 
 async def test_a_neighbours_campaign_is_a_404_for_every_campaign_action() -> None:

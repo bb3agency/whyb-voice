@@ -23,7 +23,7 @@ from sqlalchemy import text
 from tests.conftest import (
     accept_agreements,
     create_org_with_receptionist,
-    turn_pip_on_for_tests,
+    turn_pip_off_for_tests,
 )
 
 
@@ -84,8 +84,8 @@ async def _tenant(*, pip_on: bool = True) -> tuple[uuid.UUID, uuid.UUID]:
     )
     tenant_id = uuid.UUID(str(created["id"]))
     await accept_agreements(tenant_id)
-    if pip_on:
-        await turn_pip_on_for_tests(tenant_id)
+    if not pip_on:
+        await turn_pip_off_for_tests(tenant_id)
     return tenant_id, uuid.UUID(str(created["agent_id"]))
 
 
@@ -290,11 +290,11 @@ async def test_a_renaming_of_gaps_a_redrive_replaced_changes_nothing() -> None:
     assert await _topics(tenant_id) == before
 
 
-async def test_callers_questions_wait_for_the_owner_to_turn_pip_on(
+async def test_callers_questions_wait_while_the_owner_has_pip_off(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """FAILS IF: callers' questions reach a language-model provider after a call, on an
-    account whose owner has not turned Pip on. The keyword topics stay."""
+    account whose owner turned Pip off. The keyword topics stay."""
     tenant_id, agent_id = await _tenant(pip_on=False)
     call_id = await _call_with_gaps(tenant_id, agent_id)
     before = await _topics(tenant_id)

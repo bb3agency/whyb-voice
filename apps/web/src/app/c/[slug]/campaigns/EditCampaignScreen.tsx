@@ -38,8 +38,7 @@ import { clampConcurrency, concurrencyCap, useCampaignForm } from "./campaignFor
  * `/c/{slug}/campaigns/{id}/edit`: change a DRAFT's settings (D-773, `PATCH`).
  *
  * The same fields as the create page, read back from the campaign. Who to call is changed
- * on the campaign's own page (add or remove people), and where the list came from has its
- * own audited declaration there. A campaign that is no longer a draft is not editable,
+ * on the campaign's own page (add or remove people). A campaign that is no longer a draft is not editable,
  * and this page says so rather than offering a form the server refuses.
  */
 export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaignId: string }) {

@@ -11,7 +11,7 @@ module settles what comes back before anything is stored.
 
 Two sources say a step was NOT reached:
 
-* the after-call step reading (`workers/step_progress`), when the owner has turned Pip on: a
+* the after-call step reading (`workers/step_progress`), when Pip is on: a
   step judged `not_reached` beyond the furthest step reached;
 * the transcript itself, whatever the consent: a step whose own words (the distinctive words
   of its scenario names, `step_terms`) the agent raised with no caller line after it was never

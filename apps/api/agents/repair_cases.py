@@ -47,7 +47,7 @@ from apps.api.healer.playbooks import in_shadow, may_run
 #:   the next call that shows it begins the repair.
 #: - `watching`: a proved rule is in, and its calls are being counted.
 #: - `fixed`: a rule of the healer's held, or enough calls went by without it.
-#: - `pip_off`: the owner has Pip off, and a repair is proved on a model.
+#: - `pip_off`: Pip is not on for the account, and a repair is proved on a model.
 #: - `person`: the tries are used up, or only the opening causes it.
 #: - `off`: repairs are switched off in the console.
 CaseState = Literal[
@@ -120,7 +120,7 @@ def healer_state(standing: speech_heal.Standing, *, pip_on: bool) -> CaseState:
 
 
 async def _consents(session: AsyncSession, tenant_ids: Iterable[UUID]) -> dict[UUID, bool]:
-    """Whether each client's owner has Pip on. One short tenant session each, because the consent
+    """Whether Pip is on for each client. One short tenant session each, because the consent
     is the client's row and no scan of it exists."""
     from apps.api.copilot.consent import account_content_may_reach_models
     from apps.api.db.session import tenant_session

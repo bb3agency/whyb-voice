@@ -357,8 +357,8 @@ class SupermemoryRetriever:
             require_tier(request.tier, provider=self)
 
         if not await account_content_may_reach_models(self._session, tenant_id=request.tenant_id):
-            # Box 3 embeds the question on a model provider, so an account whose owner has
-            # not turned Pip on is answered from our own store (whose dense arm asks the
+            # Box 3 embeds the question on a model provider, so an account Pip is
+            # not on for is answered from our own store (whose dense arm asks the
             # same question, `embedding.embed_query_vector`). Its content never reached
             # box 3 either: ingestion is gated the same way.
             log.info("supermemory_skipped_no_consent", extra={"tenant_id": str(request.tenant_id)})

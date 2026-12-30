@@ -483,8 +483,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:54e437a2404cb60e58c30d2cb6f421454a8008d60782313ec2baf17a596b7c1e",
       },
+      // D-1363: the in-app assistant is on from the start and the account owner can turn it off;
+      // sections 3.2, 4.2, 6, 8 and 10 no longer say that it waits for the owner's tick. MATERIAL:
+      // what a client is told of when their account is read.
+      {
+        revision: "42",
+        material: true,
+        contentHash: "sha256:ba3a69c08d2b251bffc7668ec582b9302ea5a13ce9b36b81b265d7ac13457dfd",
+      },
     ],
-    effectiveDate: "2026-12-29",
+    effectiveDate: "2026-12-30",
   },
   terms: {
     title: "Terms of Service",
@@ -723,6 +731,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:9c54b56c97f2f5a4ac624e0b9a20652544b33123f4f2524fcf4c875d8c0ccf06",
       },
+      // D-1363: clause 5 says the in-app assistant is on from the start, by the client's instruction
+      // in these terms, and that the account owner can turn it off; clauses 4 and 14.2 follow.
+      // MATERIAL: accepting is now the instruction the owner's tick was. D-1379: clause 5 names the
+      // confirmation that a list was not bought.
+      {
+        revision: "31",
+        material: true,
+        contentHash: "sha256:d5a48238bc871af5d9f944236182af779cf58862b31f5a7ff56de2182bf420cc",
+      },
     ],
     effectiveDate: "2026-12-30",
   },
@@ -813,8 +830,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:1af9dd4155dd2a9fc83984ed19b5672a08cde2f71af898df125cf82ca9b663e5",
       },
+      // D-1379: section 2.5 asks for one confirmation before a campaign starts in place of a source
+      // and a date for each list; section 2.7 follows. MATERIAL: what whoever starts a campaign says.
+      {
+        revision: "11",
+        material: true,
+        contentHash: "sha256:14f3257a108fc4f9da2c8c2fc69bbce865d045fc16326ba75916577d74096dc4",
+      },
     ],
-    effectiveDate: "2026-12-27",
+    effectiveDate: "2026-12-30",
   },
   dpa: {
     title: "Data Processing Addendum",
@@ -1040,6 +1064,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "27",
         material: true,
         contentHash: "sha256:6a1ebe000caa233bcf4e9c3dee8605610388389e983c9b981a824a7708187016",
+      },
+      // D-1363: clause 2 makes accepting the instruction to let the in-app assistant read the
+      // account, on from the start until the account owner turns it off; clause 1 and Annexes A and
+      // B follow. MATERIAL: the documented instruction changes.
+      {
+        revision: "28",
+        material: true,
+        contentHash: "sha256:58dad35c3a2f329a4f2e1aa88e277e6841ae6644d03811e639fee3fcae1b3a8a",
       },
     ],
     effectiveDate: "2026-12-30",
@@ -1379,6 +1411,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "35",
         material: true,
         contentHash: "sha256:99bd8a434e5d9d809a8c75bc37f3ffc44199a408891347a5deef2d435b3ec2dd",
+      },
+      // D-1363: the language-models row and section 3.5 say that the in-app assistant is on from the
+      // start and the account owner can turn it off. MATERIAL: an existing company receives it
+      // without the owner's tick.
+      {
+        revision: "36",
+        material: true,
+        contentHash: "sha256:f02d5d8f5420e153444dd5f4088d30603ff849ad783d2c70f937e6364377bace",
       },
     ],
     effectiveDate: "2026-12-30",

@@ -88,7 +88,7 @@ function campaign(over: Partial<CampaignSummary> = {}): CampaignSummary {
     status: "draft",
     contacts: 1200,
     connected: 0,
-    consent_provenance_blocker: null,
+    unconfirmed: false,
     created_at: "2026-09-18T05:00:00Z",
     launched_at: null,
     ...over,

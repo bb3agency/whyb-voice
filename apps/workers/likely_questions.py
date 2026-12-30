@@ -13,8 +13,8 @@ then looks for each answer once more and takes a question off when the business 
 
 - **It never answers.** The model returns questions only; nothing it writes reaches a caller.
 - **It never blocks.** No run, no allowance or an unusable answer leaves Start as it was.
-- **Gemini only, tenant-authored content only** (D-127 G-2), and only for an account whose owner
-  has turned Pip on. Metered as `kb_teach`, whose list it fills. Nothing is logged but ids and
+- **Gemini only, tenant-authored content only** (D-127 G-2), and only for an account Pip is
+  on for. Metered as `kb_teach`, whose list it fills. Nothing is logged but ids and
   counts (hard rule 6).
 """
 

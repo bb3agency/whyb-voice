@@ -198,7 +198,7 @@ async def upload_file(
     def session_for() -> Any:
         return tenant_session(tenant_id)
 
-    # Pip is on for this account (D-788), checked before a byte of the body is read.
+    # Pip is on for this account (D-1363), checked before a byte of the body is read.
     async with session_for() as session:
         await require_consent(session, tenant_id=tenant_id)
 

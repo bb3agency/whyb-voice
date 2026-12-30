@@ -29,9 +29,9 @@ from apps.api.agents.service import (
     campaign_agent_row,
     dial_first_words,
 )
-from apps.api.campaigns import service as campaigns
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+from tests.conftest import create_campaign_as_recorded
 from tests.dispatch_budget_test import _dlt_rows, _tenant
 from whyb_shared.call_script import (
     NOTICES_HEADER,
@@ -167,7 +167,7 @@ async def test_a_campaign_over_a_both_voices_script_reads_only_the_opening_it_sp
     tenant_id, agent_id, row = await _agent("both")
     number_id, template_id = await _dlt_rows(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
-        campaign_id = await campaigns.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,

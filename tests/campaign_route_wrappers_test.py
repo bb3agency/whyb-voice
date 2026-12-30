@@ -47,13 +47,12 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from apps.api.campaigns import service
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
+from tests.conftest import create_campaign_as_recorded, create_org_with_receptionist
 
 CAMPAIGNS = "/v1/campaigns"
 NUMBERS = f"{CAMPAIGNS}/numbers"
@@ -174,7 +173,7 @@ async def _number_and_template(
 async def _campaign(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> uuid.UUID:
     number_id, template_id, _e164 = await _number_and_template(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
-        return await service.create_campaign(
+        return await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
@@ -498,46 +497,6 @@ async def test_a_neighbours_campaign_id_arms_nothing() -> None:
 
 
 # --- create ---------------------------------------------------------------------------
-
-
-async def test_a_consent_declaration_made_at_create_is_audited() -> None:
-    """The new-campaign flow answers the provenance question in the create request, so
-    that is where most declarations arrive. `declare_consent_provenance` audits the same
-    statement; create did not, which left the usual path with no attributable record."""
-    tenant_id, agent_id, slug = await _tenant()
-    number_id, template_id, _e164 = await _number_and_template(tenant_id, agent_id)
-    collected = datetime.now(UTC) - timedelta(days=3)
-    async with _client() as http:
-        headers = await _headers(tenant_id, slug)
-        declared = await http.post(
-            CAMPAIGNS,
-            headers=headers,
-            json={
-                "agent_id": str(agent_id),
-                "name": "Declared at create",
-                "classification": "promotional",
-                "number_id": str(number_id),
-                "dlt_template_id": str(template_id),
-                "consent_provenance": {
-                    "source": "existing_customer",
-                    "collected_at": collected.isoformat(),
-                },
-            },
-        )
-        silent = await http.post(
-            CAMPAIGNS,
-            headers=headers,
-            json={
-                "agent_id": str(agent_id),
-                "name": "Nothing declared",
-                "classification": "promotional",
-            },
-        )
-    assert declared.status_code == 201, declared.text
-    assert silent.status_code == 201, silent.text
-    assert await _audit(tenant_id, "campaign.consent_provenance_declared") == [
-        ("campaign", declared.json()["id"], "127.0.0.1")
-    ], "one row, for the campaign that declared; none for the draft that said nothing"
 
 
 async def test_a_variable_named_phone_cannot_replace_the_contacts_number() -> None:

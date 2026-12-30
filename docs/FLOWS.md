@@ -1246,8 +1246,9 @@ test fails when the two differ or a new kind has no entry.
 Failure handling: a replay that cannot run (the day's rupee ceiling, the model, an unattested price,
 a publish still on its way) applies nothing and is tried again the next hour; the ledger names which.
 Nothing is paid for while the agent's rules are full and all still being watched.
-With Pip off nothing of a call reaches a model, so nothing is repaired in 4 and the owner's list
-says so with a button to turn it on.
+While Pip is not on (the owner turned it off, or the account has not accepted the terms that let it
+work, D-1363) nothing of a call reaches a model, so nothing is repaired in 4 and the owner's list
+says so with a button.
 
 Owner surfaces: client: the agent's "Mistakes on real calls" and each call's "What went wrong on
 this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, `/admin/ops/healer`.

@@ -177,17 +177,12 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
     why: "WHYB Voice paused outgoing calls for a while. Calls continue when it lifts.",
     owner: "whyb",
   },
-  consent_provenance_missing: {
-    text: "Say where this list came from.",
-    why: "A list we cannot trace to people agreeing to be called cannot be called.",
+  consent_provenance_missing: { text: "Confirm that this is not cold calling.", whyFromServer: true, owner: "client" },
+  consent_too_old: { text: "Confirm again that this is not cold calling.", whyFromServer: true, owner: "client" },
+  consent_people_added: {
+    text: "People were added. Confirm it is not cold calling.",
     owner: "client",
   },
-  consent_source_refused: {
-    text: "We don't call bought or rented lists.",
-    why: "Nobody on them agreed to hear from you. If that answer was a mistake, correct it below.",
-    owner: "client",
-  },
-  consent_too_old: { text: "This list's consent is too old to call on.", whyFromServer: true, owner: "client" },
   // L3-09: one line each; the server's sentence, which names the state, is behind "Why?".
   kyc_missing: { text: "Verify your business first.", whyFromServer: true, owner: "client" },
   kyc_not_verified: { text: "Your business is not verified yet.", whyFromServer: true, owner: "client" },
@@ -248,42 +243,31 @@ export function rewritePrompt(agentName: string): string {
   );
 }
 
-/** The consent rules answered by the form under the checklist (`ConsentProvenanceAnswer`). */
-export const PROVENANCE_RULES = [
-  "consent_provenance_missing",
-  "consent_source_refused",
-  "consent_too_old",
-] as const;
-
 /**
- * The same two consent rules, sized for a list row. Two entries, never one "needs
- * attention": a missing answer is a question the client can answer, a bought list is a
- * decision no answer clears.
+ * Answered by the one tick in the start window (`NotColdCalling`), so none of them is a check to
+ * answer beforehand, nor a reason the window cannot open.
  */
-export const LIST_PROVENANCE_COPY: Record<
-  NonNullable<CampaignSummary["consent_provenance_blocker"]>,
-  { badge: string; tone: NoticeTone }
-> = {
-  consent_provenance_missing: { badge: "Needs where the list came from", tone: "warn" },
-  consent_source_refused: { badge: "Cannot be launched: bought list", tone: "stop" },
-};
+const UNCONFIRMED_RULES: ReadonlySet<string> = new Set([
+  "consent_provenance_missing",
+  "consent_too_old",
+  "consent_people_added",
+]);
+export const isUnconfirmed = (rule: string) => UNCONFIRMED_RULES.has(rule);
+
+/** The gate's verdict, but for the tick: nothing else stands in the way. */
+export const readyToTick = (check: LaunchCheck): boolean =>
+  check.ready || (check.blockers.length > 0 && check.blockers.every((b) => isUnconfirmed(b.rule)));
 
 /**
- * A list row's one badge (L3-07). A bought list keeps its own refusal, which no fix on
- * the campaign's page clears; any other draft the gate holds says how many things its page
- * lists, from the same gate (`launch_blockers`), so the list never shows a draft as fine
- * that its page refuses. `launch_blockers` is null on the plain list, which does not run
- * the gate; the provenance badge stands alone there.
+ * A list row's one badge (L3-07): how many things the campaign's page lists, from the same gate
+ * (`launch_blockers`), so the list never shows a draft as fine that its page refuses. Null on the
+ * plain list, which does not run the gate.
  */
 export function listBlockerNote(
-  campaign: Pick<CampaignSummary, "consent_provenance_blocker" | "launch_blockers">,
+  campaign: Pick<CampaignSummary, "launch_blockers">,
 ): { badge: string; tone: NoticeTone } | undefined {
-  if (campaign.consent_provenance_blocker === "consent_source_refused")
-    return LIST_PROVENANCE_COPY.consent_source_refused;
   const count = campaign.launch_blockers ?? 0;
-  if (count > 0)
-    return { badge: `${count} to fix`, tone: "warn" };
-  return lookup(LIST_PROVENANCE_COPY, campaign.consent_provenance_blocker ?? null);
+  return count > 0 ? { badge: `${count} to fix`, tone: "warn" } : undefined;
 }
 
 export const OWNER_BADGE: Record<NonNullable<BlockerNote["owner"]>, string> = {
@@ -367,12 +351,11 @@ export function blockerDestination(
  */
 export function blockerInPage(
   rule: string,
-): "add-people" | "list-source" | "rewrite" | "fix-script" | "message" | undefined {
+): "add-people" | "rewrite" | "fix-script" | "message" | undefined {
   if (isMessageRule(rule)) return "message";
   if (rule === "no_contacts" || rule === "all_contacts_dnc") return "add-people";
   if (rule === "script_promotional") return "rewrite";
   if (rule === "script_needs_fix") return "fix-script";
-  if ((PROVENANCE_RULES as readonly string[]).includes(rule)) return "list-source";
   return undefined;
 }
 

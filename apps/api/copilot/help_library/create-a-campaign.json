@@ -22,7 +22,7 @@
     "In [[Agent]], choose who makes the calls.",
     "On [[People]], add the people to call.",
     "On [[Settings]], open [[Call settings]] to set the hours, days and tries.",
-    "On [[Checks]], say where the list came from and answer what is left.",
+    "On [[Checks]], answer what is left.",
     "Ring your own phone with [[Test call]] on [[Script]], then press [[Start campaign]]."
   ],
   "needs": [

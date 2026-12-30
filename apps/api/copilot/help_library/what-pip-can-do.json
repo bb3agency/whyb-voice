@@ -25,7 +25,7 @@
     "It cannot pay or add credit for you."
   ],
   "needs": [
-    "An account owner has turned Pip on."
+    "Pip is on for your account."
   ],
   "notes": [
     "Press Ask Pip at the top of any screen, or Pip in the bar at the bottom on a phone. Type in your own words and press [[Ask]].",

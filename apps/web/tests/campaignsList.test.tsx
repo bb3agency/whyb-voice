@@ -43,7 +43,7 @@ const CAMPAIGN: CampaignSummary = {
   connected: 0,
   launched_at: null,
   created_at: "2026-08-10T06:00:00Z",
-  consent_provenance_blocker: null,
+  unconfirmed: false,
   pause_reason: null,
 };
 
@@ -62,8 +62,9 @@ describe("the campaign list", () => {
     const refused: CampaignSummary = {
       ...CAMPAIGN,
       id: "0192f0aa-2222-7000-8000-000000000009",
-      name: "Bought list pilot",
-      consent_provenance_blocker: "consent_source_refused",
+      name: "Renewal pilot",
+      status: "draft",
+      launch_blockers: 2,
     };
     const { container } = await renderClientPage(listPage(), {
       "/v1/me": ME,
@@ -73,10 +74,8 @@ describe("the campaign list", () => {
     expect(link.getAttribute("href")).toBe(`/c/acme/campaigns/${CAMPAIGN_ID}?from=list`);
     const list = screen.getByRole("list", { name: "Your campaigns" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
-    expect(container.textContent).toContain("Cannot be launched");
-    expect(container.textContent).not.toContain("consent_source_refused");
-    // The row's fix names what it fixes: a bare "Correct" or "Answer" asked no visible question.
-    expect(screen.getByRole("link", { name: "Fix list source: Bought list pilot" }).getAttribute("href")).toBe(
+    expect(container.textContent).toContain("2 to fix");
+    expect(screen.getByRole("link", { name: "See what to fix: Renewal pilot" }).getAttribute("href")).toBe(
       `/c/acme/campaigns/${refused.id}?from=list&tab=checks`,
     );
     expect(container.querySelector("h1")).toBeNull();

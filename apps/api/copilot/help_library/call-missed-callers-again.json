@@ -17,8 +17,8 @@
     "Open [[Calls]] and press [[Missed]] above the list.",
     "Use the filters to pick the dates, or only incoming or outgoing calls.",
     "Press [[Call again]].",
-    "Choose who calls, what the calls are about, and how these people agreed to be called.",
-    "Press [[Show me the plan]]. Check it, then approve it."
+    "Choose who calls and what the calls are about.",
+    "Press [[Show me the plan]]. Check it, then approve it. Approving confirms that it is not cold calling."
   ],
   "needs": [
     "A live agent that makes calls, and credit."

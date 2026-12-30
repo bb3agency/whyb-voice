@@ -37,7 +37,13 @@ from apps.api.campaigns import brief, scheduling
 from apps.api.campaigns import controls as campaign_controls
 from apps.api.campaigns import engine_agent as campaign_engine_agent
 from apps.api.campaigns import service as campaigns_service
-from apps.api.campaigns.consent_again import consent_step, record_consent
+from apps.api.campaigns.not_cold_calling import (
+    CONFIRMED_ACTION,
+    STATEMENT_DETAIL,
+    STATEMENT_LABEL,
+    STATEMENT_VERSION,
+)
+from apps.api.campaigns.not_cold_calling import confirm as confirm_list
 from apps.api.campaigns.routes import (
     MAX_CONTACT_CUSTOM_FIELDS,
     MAX_CONTACT_CUSTOM_KEY_LEN,
@@ -60,7 +66,7 @@ from apps.api.copilot.actions import (
     parse_args,
 )
 from apps.api.copilot.sanitize import strip_invisible
-from apps.api.copilot.set_actions import DialConsent, addable_campaign
+from apps.api.copilot.set_actions import addable_campaign
 from apps.api.core.errors import ProblemError
 from apps.api.core.owner_text import counted
 from apps.api.db.ownership import assert_visible
@@ -1169,127 +1175,47 @@ CAMPAIGN_CONTACTS_REMOVE: Final = ActionTool(
 # campaign_consent_set (confirm)
 # =========================================================================================
 
-_CONSENT_WORDS: Final[dict[str, str]] = {
-    "existing_customer": "they are existing customers",
-    "inbound_enquiry": "they enquired with the business themselves",
-    "web_form_optin": "they agreed on a web form",
-    "offline_form_optin": "they agreed on a paper or in-person form",
-}
-
 
 class _ConsentArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     campaign_id: UUID
-    source: DialConsent
-    collected_on: date
-
-
-def _collected_at(day: date) -> datetime:
-    """The start of that day in IST (D-709): a date the person names is an Indian day."""
-    return datetime.combine(day, time(0), IST)
 
 
 async def _plan_consent(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
-    """The person's own statement about their list; the launch gate checks it
-    (`campaigns.service.launch_blockers`). A card, never immediate: it is what unlocks
-    dialling, so it is theirs to make."""
+    """The person's own word about their list, which the launch gate asks for
+    (`campaigns.not_cold_calling`). A card, never immediate: it is what unlocks dialling, so it is
+    theirs to make, in the words the start window shows."""
     del actor
     parsed = parse_args(_ConsentArgs, args)
-    name, status = await _campaign(session, parsed.campaign_id)
-    launched, archived, source, held_at = (
-        await session.execute(
-            text(
-                "SELECT launched_at IS NOT NULL, archived_at IS NOT NULL, consent_source, "
-                "consent_collected_at FROM campaigns WHERE id = :cid"
-            ),
-            {"cid": parsed.campaign_id},
-        )
-    ).one()
-    step = consent_step(status, launched=launched, archived=archived, source=source)
-    if step is None:
-        raise WriteRefusedError(
-            f"“{name}” is {status}; where a list's permission came from is said before it starts",
-            plain="Where a list came from can be recorded only before the campaign starts.",
-        )
-    if _collected_at(parsed.collected_on) > datetime.now(UTC):
-        raise WriteRefusedError("the date the permission was collected cannot be in the future")
-    when = f"{parsed.collected_on.day} {parsed.collected_on:%B %Y}"
-    if step == "confirm_again":
-        held = held_at.astimezone(IST)
-        on = f"{held.day} {held:%B %Y}"
-        if _collected_at(parsed.collected_on) <= held_at:
-            raise WriteRefusedError(
-                f"“{name}” has started; only a date newer than {on} can be recorded",
-                plain=(
-                    "This campaign has started, so its permission can only be confirmed with a "
-                    f"newer date than the one on record, {on}."
-                ),
-            )
-        return Plan(
-            object_id=str(parsed.campaign_id),
-            title=f"Confirm the permission of “{name}”'s list again",
-            summary=(
-                f"Record for “{name}” that the people on its list were asked again: "
-                f"{_CONSENT_WORDS[parsed.source]}, and they gave this permission on {when}. "
-                "Say it only if it is true. If old permission was all that held it, a running "
-                "campaign goes on calling by itself."
-            ),
-            current=f"{_CONSENT_WORDS.get(source, source)}, collected {on}",
-            proposed=f"{_CONSENT_WORDS[parsed.source]}, collected {when}",
-            cost=None,
-            reversal="The older record is kept in your audit trail. It cannot be put back.",
-            args={
-                "campaign_id": str(parsed.campaign_id),
-                "source": parsed.source,
-                "collected_on": parsed.collected_on.isoformat(),
-            },
-        )
+    name, _status = await _campaign(session, parsed.campaign_id)
     return Plan(
         object_id=str(parsed.campaign_id),
-        title=f"Record where “{name}”'s list came from",
-        summary=(
-            f"Record for “{name}” that {_CONSENT_WORDS[parsed.source]}, and that this "
-            f"permission was collected on {when}. WHYB Voice checks this before the campaign "
-            "can start; say it only if it is true."
-        ),
+        title=f"Confirm “{name}”: {STATEMENT_LABEL[0].lower()}{STATEMENT_LABEL[1:]}",
+        summary=f"{STATEMENT_DETAIL} Confirm it only if it is true. Your name is kept with it.",
         current=None,
-        proposed=f"{_CONSENT_WORDS[parsed.source]}, collected {when}",
+        proposed=STATEMENT_LABEL,
         cost=None,
-        reversal="You can record it again before the campaign starts.",
-        args={
-            "campaign_id": str(parsed.campaign_id),
-            "source": parsed.source,
-            "collected_on": parsed.collected_on.isoformat(),
-        },
+        reversal="It stays in your audit trail. The campaign starts only when somebody starts it.",
+        args={"campaign_id": str(parsed.campaign_id)},
     )
 
 
 async def _execute_consent(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`campaigns.consent_again.record_consent` — `POST
-    /v1/campaigns/{id}/consent-provenance`'s call; this action's audit row is the route's."""
+    """`POST /v1/campaigns/{id}/not-cold-calling`'s call; this action's audit row is the route's."""
     parsed = parse_args(_ConsentArgs, args)
-    replaced = await record_consent(
+    replaced = await confirm_list(
         session,
-        tenant_id=actor.tenant_id,
         campaign_id=parsed.campaign_id,
-        consent_source=parsed.source,
-        consent_collected_at=_collected_at(parsed.collected_on),
+        statement_version=STATEMENT_VERSION,
+        user_id=actor.user_id,
     )
     return Executed(
         applied=True,
-        detail=(
-            "Recorded. The campaign's launch check reads it now."
-            if replaced is None
-            else "Confirmed. If the campaign is paused, press Resume to go on calling."
-        ),
-        audit_summary={
-            "from": "pip",
-            "source": parsed.source,
-            "confirmed_again": replaced is not None,
-        },
+        detail="Confirmed. The campaign can be started once nothing else is in the way.",
+        audit_summary={"from": "pip", "again": replaced is not None},
     )
 
 
@@ -1299,18 +1225,14 @@ CAMPAIGN_CONSENT_SET: Final = ActionTool(
     undo=None,
     permission="leads:dispatch",
     object_type="campaign",
-    audit_action="campaign.consent_provenance_declared",
-    where="on the campaign's own screen",
+    audit_action=CONFIRMED_ACTION,
+    where="in the campaign's start window",
     schema=action_schema(
         "campaign_consent_set",
-        "Propose recording where a campaign's list got permission to be called, and the "
-        "date, as the person says it (ask; never guess). Once started: a newer date only."
-        + PROPOSES_ONLY,
-        {
-            "campaign_id": _ID,
-            "source": {"type": "string", "enum": list(_CONSENT_WORDS)},
-            "collected_on": {"type": "string", "description": "YYYY-MM-DD"},
-        },
+        "Propose that the person confirms a campaign is not cold calling: everyone on its list is "
+        "their customer, contacted them or agreed to be called, and it is no bought list. Needed "
+        "before it starts, and again when people were added." + PROPOSES_ONLY,
+        {"campaign_id": _ID},
     ),
     plan=_plan_consent,
     execute=_execute_consent,

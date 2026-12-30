@@ -1005,7 +1005,7 @@ async def queue_on_change(
     Returns whether a run was queued.
 
     Nothing is queued for an account that never had a run (its signup run reads the change),
-    nor while its owner has not turned Pip on: the run reads callers' questions too, and work
+    nor while Pip is not on for it: the run reads callers' questions too, and work
     nobody asked for waits for that consent (`copilot/consent`); the daily check catches up.
     The run is the client's like a refresh (`apps/workers/business_copy._absorbed`), and it
     stops with `inputs_unchanged` when nothing it reads changed."""

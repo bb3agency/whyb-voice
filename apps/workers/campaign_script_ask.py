@@ -173,7 +173,7 @@ INSTRUCTION_MAX: Final = 8000
 
 
 #: How the business has the people's numbers, by the campaign's declared consent source
-#: (`campaigns.models.CONSENT_SOURCES`). `purchased_list` is refused at launch and has none.
+#: (`campaigns.models.CONSENT_SOURCES`). Only an answer from before D-1379 says it.
 _HOW_THEY_CAME: Final[dict[str, str]] = {
     "existing_customer": "they are the business's existing customers",
     "inbound_enquiry": "they contacted the business: called, messaged or filled its enquiry form",

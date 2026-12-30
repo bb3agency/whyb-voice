@@ -29,17 +29,9 @@ import { say } from "@/lib/words/say";
  * hours, pacing and retries apply. Nothing here can bypass the gate: the plan re-asks it
  * for every person when it runs.
  *
- * How these people agreed to be called is ASKED, never defaulted: it is a statement the
- * business makes about its own records, and the launch gate holds them to it.
+ * That it is not cold calling is confirmed by approving the plan, whose card says so in the start
+ * window's words (`campaigns/NotColdCalling`).
  */
-
-/** What the server's `consent_source` accepts for a dialling plan, in the owner's words. */
-const CONSENT = [
-  { value: "inbound_enquiry", get label() { return say("They contacted us first"); } },
-  { value: "existing_customer", get label() { return say("They are our customers"); } },
-  { value: "web_form_optin", get label() { return say("They filled in our website form"); } },
-  { value: "offline_form_optin", get label() { return say("They signed a form in person"); } },
-] as const;
 
 const KINDS = [
   { value: "service", get label() { return say("About something they asked for"); }, get hint() { return say("Following up what they asked about."); } },
@@ -157,13 +149,10 @@ function CallAgainDialog({
   const feedback = useActionFeedback(propose, { errorDisplay: "inline" });
   const [agentId, setAgentId] = useState(dialers[0].id);
   const [kind, setKind] = useState<string | null>("service");
-  const [consent, setConsent] = useState("");
-  const [tried, setTried] = useState(false);
 
   const busy = feedback.status === "pending";
   const submit = () => {
-    setTried(true);
-    if (busy || !consent || !kind) return;
+    if (busy || !kind) return;
     propose.mutate(
       {
         tool: "calls_place_bulk",
@@ -183,7 +172,6 @@ function CallAgainDialog({
           lead_ids: null,
           agent_id: agentId,
           classification: kind,
-          consent_source: consent,
         },
       },
       { onSuccess: (plan) => onPlanned(plan.id) },
@@ -235,22 +223,6 @@ function CallAgainDialog({
           value={kind}
           onChange={setKind}
         />
-        <Field
-          label={say("How did these people agree to be called?")}
-          hint={say("Your answer is kept with the calls.")}
-          error={tried && !consent ? say("Choose how they agreed to be called.") : null}
-        >
-          {(control) => (
-            <select {...control} value={consent} onChange={(event) => setConsent(event.target.value)} className={FIELD}>
-              <option value="">{say("Choose one")}</option>
-              {CONSENT.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
         <ProblemNotice what={say("Could not make the plan.")} error={propose.error} />
       </form>
     </ModalDialog>

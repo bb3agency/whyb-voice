@@ -22,7 +22,7 @@ from apps.api.teach import facts as fact_store
 from apps.workers import company_training_draft, kb_embeddings, kb_gloss, kb_index
 from apps.workers.company_training_draft import draft_company_training
 from sqlalchemy import text
-from tests.conftest import turn_pip_on_for_tests
+from tests.conftest import _owner_of, accept_agreements, turn_pip_on_for_tests
 from tests.kb_gloss_test import TELUGU_BODY, _RecordingProvider
 from tests.lead_columns_test import _tenant
 from whyb_shared.call_script import CallScript
@@ -104,20 +104,19 @@ async def test_a_publish_has_its_passages_translated_without_waiting_for_the_swe
 
 
 async def test_turning_pip_on_queues_what_was_waiting_for_it() -> None:
+    """By accepting the agreements, and by the owner's switch."""
     t = await _tenant()
     await _publish(t.tenant_id, "Notes", "We open at nine.")
     before = await _queued(t.tenant_id, kb_service.INDEX_KNOWLEDGE_JOB)
-    async with tenant_session(t.tenant_id) as session:
-        user = (await session.execute(text("SELECT user_id FROM memberships LIMIT 1"))).scalar()
-        await consent.record_consent(
-            session,
-            tenant_id=t.tenant_id,
-            user_id=user or uuid.uuid4(),
-            version=consent.DISCLOSURE_VERSION,
-            text_sha256=consent.DISCLOSURE_TEXT_SHA256,
-            ip=None,
-        )
+    await accept_agreements(t.tenant_id, kyc_and_pledge=False, business_profile=False)
     assert await _queued(t.tenant_id, kb_service.INDEX_KNOWLEDGE_JOB) == before + 1
+
+    user = await _owner_of(t.tenant_id)
+    async with tenant_session(t.tenant_id) as session:
+        await consent.withdraw_consent(session, tenant_id=t.tenant_id, user_id=user, ip=None)
+    async with tenant_session(t.tenant_id) as session:
+        assert await consent.turn_on_again(session, tenant_id=t.tenant_id, user_id=user, ip=None)
+    assert await _queued(t.tenant_id, kb_service.INDEX_KNOWLEDGE_JOB) == before + 2
 
 
 async def test_each_translation_is_committed_before_the_next_is_asked_for(

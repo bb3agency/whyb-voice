@@ -462,8 +462,8 @@ AREAS: tuple[Area, ...] = (
             # `heal_actions` (D-701) is an append-only ledger: every automatic step the
             # healer took on a client's account, read in time order like `audit_log`.
             "apps/api/healer/models.py",
-            # `copilot_consents` (D-788) is an append-only ledger: the owner's acceptance of
-            # the assistant disclosure, the evidence that unmasked sending was agreed to.
+            # `copilot_consents` (D-788) is an append-only ledger: the owner switching the
+            # assistant off and on, the evidence of whether it might read the account.
             "apps/api/copilot/models.py",
             # `organizations.low_balance_alert_inr` (D-893 L6) is the balance below which an
             # account is told its credit is low — money, so this area's failures.

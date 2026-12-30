@@ -13,8 +13,8 @@ rate limit bounds how often. It buys one more thing: the sound is never written 
 is held in this request's memory and gone when the request ends.
 
 WHO MAY SPEAK. The console's switch for the realm first (`Settings.copilot_voice_clients`,
-`copilot_voice_admin`), then on the client's console exactly what an ask needs: the owner has
-turned Pip on, the day's fair use is not spent, the platform brake is not on. The day's own
+`copilot_voice_admin`), then on the client's console exactly what an ask needs: Pip is
+on for the account, the day's fair use is not spent, the platform brake is not on. The day's own
 cap on pieces is beside it, because a piece of speech writes no assistant tokens and the
 fair-use cap would never see one.
 

@@ -18,8 +18,7 @@ ring, all of these are ordinary events:
   and SEC-COMP §3 is explicit that dialling then "is not a client with a paperwork gap,
   it is US dialling as an unregistered telemarketer";
 - a campaign that was already `running` when the provenance columns landed answers
-  §3's consent question with NULL, forever, because `declare_consent_provenance` is
-  draft-only.
+  §3's consent question with NULL until somebody confirms the list.
 
 `check_dispatch` — the per-dial gate — knows none of these. It checks the platform halt,
 the agent, the tenant's caps and wallet, the hour, and the DNC list. Every rule in the
@@ -75,6 +74,7 @@ from sqlalchemy.exc import IntegrityError
 from tests.conftest import (
     accept_agreements,
     bind_number_for_tests,
+    create_campaign_as_recorded,
     create_org_with_receptionist,
     fund_wallet,
     verify_kyc_and_pledge_for_tests,
@@ -222,7 +222,7 @@ async def _launched(
             ),
             {"id": template_id, "tid": tenant_id, "body": "Hello from {#var#}, an AI assistant."},
         )
-        campaign_id = await campaigns.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
@@ -318,9 +318,8 @@ async def test_a_deleted_calling_number_leaves_the_campaign_dialling_from_its_ag
 
 async def test_a_running_campaign_that_never_answered_the_provenance_question_stops() -> None:
     """`consent_source IS NULL` is the honest state of every campaign that predates the
-    provenance columns, and `declare_consent_provenance` is DRAFT-ONLY — so a campaign
-    that was already `running` when the migration landed can never answer §3's question
-    and, until the dial-time check existed, never had to.
+    provenance columns, and a campaign that was already `running` when the migration landed
+    has no Start left to be asked at: the dial-time check is what holds it.
 
     Staged by nulling the columns on a launched campaign, which is exactly the row shape
     that migration produced. Nothing here weakens the gate: the campaign went through
@@ -343,17 +342,9 @@ async def test_a_running_campaign_that_never_answered_the_provenance_question_st
     assert await _contacts(tenant_id, campaign_id) == [("pending", 0), ("pending", 0)]
 
 
-async def test_a_purchased_list_is_refused_at_dispatch_by_its_own_name() -> None:
-    """SEC-COMP §3 distinguishes two provenance states with different remedies, and the
-    dispatch gate has to keep them apart for the same reason the launch gate does:
-    `consent_provenance_missing` is a question the client can still answer,
-    `consent_source_refused` is a policy refusal no form can clear. Collapsing them into
-    one "no consent" refusal would send half the clients to a form that cannot help.
-
-    A purchased list cannot reach `running` through the launch gate — which is the
-    point — so this asserts the DISPATCH gate names it independently, on the campaign
-    still in draft, alongside the launched-then-nulled case above.
-    """
+async def test_a_list_recorded_as_bought_is_not_dialled() -> None:
+    """The dispatch gate asks for itself: an answer from before the tick that calls the list bought
+    holds every dial until somebody confirms the list."""
     tenant_id, _, campaign_id, _, _ = await _launched()
 
     async with tenant_session(tenant_id) as session:
@@ -367,7 +358,7 @@ async def test_a_purchased_list_is_refused_at_dispatch_by_its_own_name() -> None
 
     await _tick_one_campaign(tenant_id, campaign_id)
 
-    assert [b.rule for b in blockers] == ["consent_source_refused"], [b.rule for b in blockers]
+    assert [b.rule for b in blockers] == ["consent_provenance_missing"], [b.rule for b in blockers]
     assert await _calls_placed(tenant_id) == 0
 
 

@@ -22,7 +22,7 @@ number), recorded on the plan with the reason, and asked again by the service at
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final, Literal, get_args
 from uuid import UUID
@@ -34,6 +34,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.display import display_decimal, exact_inr
 from apps.api.campaigns import controls as campaign_controls
 from apps.api.campaigns import service as campaigns_service
+from apps.api.campaigns.not_cold_calling import (
+    STATEMENT_DETAIL,
+    STATEMENT_LABEL,
+    STATEMENT_VERSION,
+)
+from apps.api.campaigns.not_cold_calling import confirm as confirm_list
 from apps.api.copilot import lens_args, plans
 from apps.api.copilot.actions import ToolActor, WriteRefusedError, parse_args
 from apps.api.copilot.id_kinds import unread_id
@@ -54,12 +60,6 @@ LEAD_IDS_SCHEMA: Final[dict[str, Any]] = {
     "anyOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}],
     "description": "The leads ticked on screen; null when `lens` chooses them.",
 }
-
-#: Consent sources a dialling plan may name (`campaigns.models.CONSENT_SOURCES` minus the
-#: one the launch gate refuses).
-DialConsent = Literal[
-    "existing_customer", "inbound_enquiry", "web_form_optin", "offline_form_optin"
-]
 
 
 async def chosen_leads(session: AsyncSession, args: Mapping[str, Any]) -> tuple[list[UUID], str]:
@@ -654,7 +654,6 @@ class _DialChange(BaseModel):
 
     agent_id: UUID
     classification: Literal["service", "promotional"]
-    consent_source: DialConsent
 
 
 async def _prepare_dial(
@@ -696,11 +695,14 @@ async def _prepare_dial(
         targets=targets,
         lens_text=lens_text,
         title=f"Call {(await words_here(session)).person_count(len(targets))}",
-        why=f"“{agent_name}” calls each one, as a campaign, inside calling hours",
+        # Approving is the tick the start window asks for (`campaigns/not_cold_calling`).
+        why=(
+            f"“{agent_name}” calls each one, as a campaign, inside calling hours. By approving "
+            f"you confirm: {STATEMENT_LABEL[0].lower()}{STATEMENT_LABEL[1:]}. {STATEMENT_DETAIL}"
+        ),
         change={
             "agent_id": str(change.agent_id),
             "classification": change.classification,
-            "consent_source": change.consent_source,
         },
     )
 
@@ -727,20 +729,13 @@ async def _dial(
     title: str,
     lead_ids: Sequence[UUID],
 ) -> plans.DialStart:
-    """A `pip` campaign over the frozen leads, launched through the launch gate. The
-    contacts' consent date is the OLDEST lead's creation, not the newest: the launch gate's
-    consent-age check reads this one date for the whole list, so one fresh lead must not
-    make a list of old ones pass it."""
+    """A `pip` campaign over the frozen leads, confirmed as no cold calling by whoever approved the
+    plan, whose words said so, and launched through the launch gate."""
     from apps.api.campaigns import service as campaigns_service
     from apps.api.campaigns.engine_agent import check_before_schedule
     from apps.api.compliance.audit import write_audit
 
     parsed = _DialChange.model_validate(change)
-    collected = (
-        await session.execute(
-            text("SELECT min(created_at) FROM leads WHERE id = ANY(:ids)"), {"ids": list(lead_ids)}
-        )
-    ).scalar_one_or_none() or datetime.now(UTC) - timedelta(minutes=1)
     campaign_id = await campaigns_service.create_campaign(
         session,
         tenant_id=actor.tenant_id,
@@ -750,8 +745,6 @@ async def _dial(
         number_id=None,
         dlt_template_id=None,
         concurrency=campaigns_service.max_concurrency(),
-        consent_source=parsed.consent_source,
-        consent_collected_at=collected,
         kind="pip",
     )
     outcomes = {
@@ -762,6 +755,13 @@ async def _dial(
         )
         for lead_id in lead_ids
     }
+    # After its people, who are the ones it speaks of.
+    await confirm_list(
+        session,
+        campaign_id=campaign_id,
+        statement_version=STATEMENT_VERSION,
+        user_id=actor.user_id,
+    )
     result = await campaigns_service.launch_campaign(
         session, tenant_id=actor.tenant_id, campaign_id=campaign_id
     )
@@ -807,19 +807,14 @@ CALLS_PLACE_BULK: Final = plans.set_action_tool(
     description=(
         "Have an agent call many leads, chosen by `lens` or `lead_ids`, as a campaign that "
         "keeps calling hours, pacing and retries; for one lead now use `call_place`. Ask "
-        "how these people agreed to be called (`consent_source`) and the kind of calls. The "
-        "person approves one plan."
+        "the kind of calls. The person approves one plan, which also confirms that this is not "
+        "cold calling."
     ),
     properties={
         "lens": lens_args.LEAD_LENS_SCHEMA,
         "lead_ids": LEAD_IDS_SCHEMA,
         "agent_id": {"type": "string", "description": "An agent that places calls."},
         "classification": {"type": "string", "enum": ["service", "promotional"]},
-        "consent_source": {
-            "type": "string",
-            "enum": list(get_args(DialConsent)),
-            "description": "How these people agreed to be called; ask, never assume.",
-        },
     },
     action=DIAL_LEADS,
 )

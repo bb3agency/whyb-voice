@@ -31,7 +31,12 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_keys_test import bearer, make_key
-from tests.conftest import accept_agreements, create_org_with_receptionist, fund_wallet
+from tests.conftest import (
+    accept_agreements,
+    create_campaign_as_recorded,
+    create_org_with_receptionist,
+    fund_wallet,
+)
 
 
 def _client() -> AsyncClient:
@@ -97,7 +102,7 @@ async def _key(account: Account) -> dict[str, str]:
 
 async def _campaign(account: Account, *, contacts: int = 0, status: str = "draft") -> uuid.UUID:
     async with tenant_session(account.tenant_id) as session:
-        campaign_id = await campaigns.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=account.tenant_id,
             agent_id=account.agent_id,

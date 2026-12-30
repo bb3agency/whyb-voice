@@ -59,6 +59,7 @@ from tests.caller_message_support import switch
 from tests.conftest import (
     accept_agreements,
     bind_number_for_tests,
+    create_campaign_as_recorded,
     create_org_with_receptionist,
     fund_wallet,
     verify_kyc_and_pledge_for_tests,
@@ -196,7 +197,7 @@ async def _launched_campaign(
 ) -> uuid.UUID:
     """One campaign through the REAL launch gate — nothing here is a shortcut past it."""
     async with tenant_session(tenant_id) as session:
-        campaign_id = await campaigns.create_campaign(
+        campaign_id = await create_campaign_as_recorded(
             session,
             tenant_id=tenant_id,
             agent_id=agent_id,
@@ -1018,7 +1019,7 @@ async def test_a_campaign_cannot_be_created_with_a_slider_of_zero() -> None:
 
     with pytest.raises(Exception) as excinfo:
         async with tenant_session(tenant_id) as session:
-            await campaigns.create_campaign(
+            await create_campaign_as_recorded(
                 session,
                 tenant_id=tenant_id,
                 agent_id=agent_id,
