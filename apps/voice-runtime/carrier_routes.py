@@ -146,20 +146,6 @@ _PERSON_FIELDS: Final = (
     ("DialALegUUID", "CallUUID", "CallSid"),
     ("DialAction", "DialStatus", "DialCallStatus"),
 )
-#: What we write into our own addresses, which is not the phone company's word.
-_OURS_IN_AN_ADDRESS: Final = frozenset(
-    {
-        CALLBACK_SECRET_PARAM,
-        "ref",
-        "claim",
-        "signature",
-        "transfer",
-        "turn",
-        "ring",
-        "also",
-        "also_signature",
-    }
-)
 #: `DialStatus` after which the caller is sent back to the agent. Not `cancel`, which is the
 #: caller hanging up on the ringing.
 _COMES_BACK: Final = frozenset({"busy", "failed", "timeout", "no-answer"})
@@ -327,9 +313,14 @@ def _reject(carrier: CarrierName, why: str) -> NoReturn:
 def _twice(request: Request) -> bool:
     """Whether the address says one of our own names twice. FastAPI gives a handler the last of
     a name and Plivo's signature is over the first. Plivo adds names of its own, never ours."""
-    ours = {p.alias for p in request.scope["route"].dependant.query_params}
     said = [name for name, _ in parse_qsl(request.url.query, keep_blank_values=True)]
-    return any(said.count(name) > 1 for name in (CALLBACK_SECRET_PARAM, *ours))
+    return any(said.count(name) > 1 for name in _our_names(request))
+
+
+def _our_names(request: Request) -> set[str]:
+    """What we write into this address ourselves, which is not the phone company's word."""
+    named = {p.alias for p in request.scope["route"].dependant.query_params}
+    return {CALLBACK_SECRET_PARAM, *named}
 
 
 def _form(raw: bytes) -> dict[str, str]:
@@ -436,8 +427,9 @@ async def carrier_fields(request: Request) -> dict[str, Any]:
     """What the phone company said: the query, then the body in whichever of the three forms it
     came (Exotel posts multipart unless asked otherwise). An unreadable body is no fields."""
     query: dict[str, Any] = {}
+    ours = _our_names(request)
     for key, value in request.query_params.multi_items():
-        if key not in _OURS_IN_AN_ADDRESS:
+        if key not in ours:
             query.setdefault(key, value)
     # A GET is signed by its address alone, so a body sent with one says nothing.
     raw = b"" if request.method == "GET" else await _body(request)

@@ -319,7 +319,11 @@ caller dials the client's number → the engine answers with the published agent
    line set them: allowed for the agent, on for that job, its own settings over the shared ones
    (`actions/jobs.py`, D-1178); a call of neither uses the shared set-up. A hand-over
    on Bolna is its transfer tool; on our own loop the carrier moves the call
-   (`docs/ENGINE-PARITY.md`, "Hand-over to a person").
+   (`docs/ENGINE-PARITY.md`, "Hand-over to a person"). There a caller who asks for a person has the
+   people who take calls rung one after another while the business is open; an urgent one, through a
+   second tool (`connect_urgent_caller`, D-1380), has everybody chosen for it rung at once, day and
+   night if the owner said so. Nobody picks up: the caller is back with the agent on the same call,
+   and for an urgent one the team is told at once to ring them, with no call-back by the agent.
 4. **After the hangup.** Bolna's webhooks are unsigned: voice-runtime `/hooks/v1/engine/bolna`
    accepts one only when the secret in the address we gave matches and it comes from Bolna's
    published sending addresses (`engine_intake.py`), and treats its body as a hint. It

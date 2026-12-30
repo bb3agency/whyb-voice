@@ -164,7 +164,9 @@ class HandOverTry(BaseModel):
         told = joined or answered
         still = [leg for leg in told if not leg.over]
         if still:
-            return still[0] if len(still) == 1 else None
+            # Of two that answered, the one still on is not always the one with the caller: the
+            # other's long talk may be over and this one's hang-up not yet told.
+            return still[0] if len(still) == 1 and (joined or len(told) == 1) else None
         return max(told, key=lambda leg: leg.seconds)
 
     def _no_other_can(self, answered: Sequence[PersonLeg]) -> bool:

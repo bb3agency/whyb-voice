@@ -74,6 +74,7 @@ GUARDED = (
     "apps/api/engine/sarvam_voices.py",
     "apps/api/engine/voice_parts.py",
     "apps/api/engine/voice_records.py",
+    "apps/api/engine/hand_over_try.py",
     "apps/api/engine/voice_sessions.py",
     "apps/api/agents/engine_moves.py",
     "apps/api/copilot/owner_words.py",
@@ -154,7 +155,7 @@ ALLOWED: dict[str, tuple[int, str]] = {
         "the console must never unmask a caller's details (hard rule 5)",
     ),
     "apps/api/engine/bolna.py": (2, "call states and language codes as Bolna's API writes them"),
-    "apps/api/engine/voice_records.py": (1, "how the phone companies say a person was not reached"),
+    "apps/api/engine/hand_over_try.py": (1, "how the phone companies say a person was not reached"),
     "apps/api/agents/script_checks.py": (4, "field names and kinds of our own data, not words"),
     "packages/shared/src/whyb_shared/turn_checks.py": (
         2,

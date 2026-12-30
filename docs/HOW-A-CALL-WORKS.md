@@ -40,6 +40,24 @@ Sarvam turns speech into text, Gemini decides the reply, the voice says it. Abou
 expected (estimate; no real call had been made when this was written). What is not in her instructions she searches for in our knowledge base, and
 says a waiting line if that takes long.
 
+## When a caller is put through to a person
+
+1. **They ask for a person**, in opening hours. The people who take calls are rung one after another, in
+   the owner's order, 30 seconds each (setting). The caller hears it ring and does not go back to the
+   agent between them.
+2. **It is urgent** (D-1380). Everybody chosen for urgent callers is rung at once, for 25 seconds
+   (setting), day and night unless the owner chose opening hours. The agent has said the emergency number
+   first if anybody may be in danger.
+3. Whoever picks up is talking to the caller at once. No key to press, nothing read out first. The other
+   phones stop ringing.
+4. **Nobody picks up:** the caller is back with the agent. After an ordinary try it offers a message or a
+   call back. After an urgent one it gives the emergency number again and the team is told to ring them now;
+   the agent does not ring them back itself.
+5. A person who picked up for less than 20 seconds (setting) on an urgent call may have been a voicemail, so
+   the team is told then too.
+
+On Exotel one person is rung, not several. Bolna cannot do urgent calls.
+
 ## When the call ends
 
 The copy sends the recording and what was said, then stays awake about 5 minutes for another call.

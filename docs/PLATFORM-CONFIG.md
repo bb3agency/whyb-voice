@@ -346,6 +346,9 @@ agent that remembers callers is told about, on an engine that keeps no memory of
 D-1119 (3 Dec 2026) moves numbers of our own call loop out of code, each default the old value and
 all live from the next call: `own_loop_ring_seconds` (30, 15 to 60) and `hand_over_ring_seconds`
 (30, 10 to 60), how long a dialled phone and the person a caller is put through to are rung;
+`urgent_ring_seconds` (25, 10 to 60) and `urgent_short_talk_seconds` (20, 0 to 120; 0 never), how long
+everybody is rung at once for an urgent caller, and the talk under which the team is told to ring them
+in case a voicemail picked up (D-1380);
 `own_loop_opening_wait_ms` (2,000 since D-1150, 500 to 10,000), the silence after which an opening held for a
 hello starts; `own_loop_unanswered_ask_seconds` (7, 3 to 30) and `own_loop_unanswered_asks` (2, 1 to 5, D-1150), `own_loop_listen_answer_ms` (3,000, 1,000 to 10,000, D-1166: words taken to be for somebody else are answered after this much silence),
 when and how often a person who does not answer the opening is asked whether they are there; `own_loop_goodbye_wait_ms` (1,500, 500 to 10,000), `own_loop_nudge_answer_ms` (4,000,

@@ -275,14 +275,65 @@ async def test_puts_the_caller_through(stand: Stand) -> None:
     phone.say(0.8)
     await phone.until_agent_stops(quiet_s=0.8)
     assert call.handed_over == 1
-    # What the person on a warm hand-over hears the caller wants.
-    assert call.hand_over_asks == [{"reason": "Wants to move an order to Friday."}]
+    # What the people rung are told the caller wants.
+    assert call.hand_over_asks == [{"reason": "Wants to move an order to Friday.", "urgent": False}]
     # The carrier takes the call off the stream.
     await phone.hang_up()
     report = await report_of(call)
     assert report["end_reason"] == "handed_over"
     assert said_by(report, "agent")[-1] == "I am putting you through to my colleague now."
     assert len(call.asked) == 1
+
+
+async def test_an_urgent_caller_is_connected_on_what_the_agent_has_just_said(stand: Stand) -> None:
+    """With no ordinary hand-over open, as at night. The number is said in the reply that connects
+    them, so no line of ours is said after it."""
+    key, call = stand.call(
+        Reply(
+            ["Please ring one one two now. I am connecting you."],
+            calls=[("connect_urgent_caller", {"reason": "Water is coming in."})],
+        ),
+        words=("the house is flooding",),
+    )
+    call.session["urgent_hand_over"] = {"trigger": "When urgent.", "say_before": "Please hold."}
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_stops(quiet_s=0.8)
+    async with asyncio.timeout(5):
+        while not call.handed_over:  # noqa: ASYNC110 - the double counts, it does not signal
+            await asyncio.sleep(0.02)
+    await phone.hang_up()
+    report = await report_of(call)
+    assert call.hand_over_asks == [{"reason": "Water is coming in.", "urgent": True}]
+    offered = json.dumps(call.asked[0])
+    assert "connect_urgent_caller" in offered and "transfer_call_to_team" not in offered
+    assert said_by(report, "agent")[-1].endswith("I am connecting you.")
+    assert report["end_reason"] == "handed_over"
+
+
+async def test_an_urgent_caller_our_api_cannot_be_asked_about_is_told_what_to_do(
+    stand: Stand,
+) -> None:
+    key, call = stand.call(
+        Reply(calls=[("connect_urgent_caller", {})]),
+        "Nobody can be reached. Please ring one one two.",
+        words=("the house is flooding",),
+    )
+    call.session["urgent_hand_over"] = {
+        "trigger": "When urgent.",
+        "say_before": "Please hold.",
+        "nobody": "Tell them to ring 112.",
+    }
+    call.hand_over_status, call.hand_over_say = 404, ""
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    phone.say(0.6)
+    await phone.until_agent_stops(quiet_s=1.5)
+    await phone.hang_up()
+    report = await report_of(call)
+    assert "Tell them to ring 112." in json.dumps(call.asked[1]["contents"])
+    assert said_by(report, "agent")[-1].endswith("Please ring one one two.")
 
 
 async def test_a_hand_over_that_fails_is_owned_up_to(stand: Stand) -> None:

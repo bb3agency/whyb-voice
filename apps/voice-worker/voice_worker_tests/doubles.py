@@ -116,6 +116,8 @@ class CallWorld:
     tool_wait_s: float = 0.0
     hand_over_status: int = 200
     hand_over_wait_s: float = 0.0
+    #: What it has the agent say when nobody can be rung.
+    hand_over_say: str = NOBODY_FREE
     #: What each hand-over asked for.
     hand_over_asks: list[dict[str, Any]] = field(default_factory=list)
     #: The carrier moves the caller only once our loop has left.
@@ -463,7 +465,7 @@ def build(world: World) -> FastAPI:
         connecting = call.hand_over_status == 200
         answer = {
             "status": "connecting" if connecting else "unavailable",
-            "say": NOBODY_FREE,
+            "say": call.hand_over_say,
             "close": call.hand_over_closes,
         }
         return JSONResponse(answer, status_code=call.hand_over_status)
