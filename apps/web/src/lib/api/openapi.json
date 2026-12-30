@@ -41678,6 +41678,18 @@
               }
             ],
             "title": "Whatsapp"
+          },
+          "whatsapp_notice": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Notice"
           }
         },
         "required": [
@@ -41841,6 +41853,10 @@
           "takes_urgent": {
             "title": "Takes Urgent",
             "type": "boolean"
+          },
+          "whatsapp_agreed": {
+            "title": "Whatsapp Agreed",
+            "type": "boolean"
           }
         },
         "required": [
@@ -41854,6 +41870,7 @@
           "note",
           "takes_calls",
           "takes_urgent",
+          "whatsapp_agreed",
           "on_duty"
         ],
         "title": "HandoffMemberOut",
@@ -41952,6 +41969,9 @@
           "whatsapp": {
             "title": "Whatsapp",
             "type": "boolean"
+          },
+          "whatsapp_notice": {
+            "$ref": "#/components/schemas/HandoffWhatsappNotice"
           }
         },
         "required": [
@@ -41963,6 +41983,7 @@
           "members",
           "urgent",
           "whatsapp",
+          "whatsapp_notice",
           "on_duty_member_id",
           "unavailable_reason",
           "remediation",
@@ -42111,6 +42132,26 @@
           "text"
         ],
         "title": "HandoffUrgentSign",
+        "type": "object"
+      },
+      "HandoffWhatsappNotice": {
+        "additionalProperties": false,
+        "description": "What a save with the WhatsApp switch on says of the people listed. Shown word for word.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "text"
+        ],
+        "title": "HandoffWhatsappNotice",
         "type": "object"
       },
       "HealerActionOut": {

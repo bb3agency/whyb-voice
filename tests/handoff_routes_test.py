@@ -553,6 +553,42 @@ async def test_a_business_with_urgent_callers_is_asked_to_choose_who_we_ring(
         assert await said(client) == (False, False)
 
 
+async def test_nobody_is_messaged_until_a_save_said_they_agreed() -> None:
+    """The WhatsApp switch is on from the start; the owner's save beside our sentence is what says
+    that the people listed agreed, and it covers the numbers it was made of."""
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001")
+    priya = await _member(tenant_id, "Priya", "+919000000002")
+    path = f"/v1/agents/{agent_id}/handoff"
+
+    async def agreed(client: AsyncClient, **save: Any) -> list[bool]:
+        saved = await client.put(path, json={"enabled": True, **save}, headers=headers)
+        assert saved.status_code == 200, saved.text
+        return [m["whatsapp_agreed"] for m in saved.json()["members"]]
+
+    async with _client() as client:
+        opened = (await client.get(path, headers=headers)).json()
+        assert opened["whatsapp"] is True
+        notice = opened["whatsapp_notice"]
+        assert "have agreed" in notice["text"]
+        shown = {"whatsapp": True, "whatsapp_notice": notice["version"]}
+        # An older client shows no sentence, another wording is not ours, and off asks nothing.
+        assert await agreed(client, members=[ravi]) == [False]
+        assert await agreed(client, members=[ravi], whatsapp=True, whatsapp_notice="x") == [False]
+        off = {**shown, "whatsapp": False}
+        assert await agreed(client, members=[ravi], **off) == [False]
+        assert await agreed(client, members=[ravi], **shown) == [True]
+        # Somebody added by a save that showed nothing is not covered by the one before.
+        assert await agreed(client, members=[ravi, priya]) == [True, False]
+        # Nor is another mobile.
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE business_contacts SET phone_e164 = '+919000000009' WHERE id = :c"),
+                {"c": ravi["contact_id"]},
+            )
+        assert await agreed(client, members=[ravi, priya]) == [False, False]
+
+
 async def test_a_past_urgent_call_says_who_was_rung_and_who_took_it() -> None:
     tenant_id, agent_id, headers = await _account()
     people = [

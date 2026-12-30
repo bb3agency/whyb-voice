@@ -443,7 +443,7 @@ function Rows({
           title={AGENT_TABS.handover}
           tone="people"
           icon={PhoneForwarded}
-          hint="Transfer to a person, when a caller asks for one."
+          hint="Who your callers are put through to, and when."
           value={handover.value}
           aside={handover.chip}
           done={handover.done}

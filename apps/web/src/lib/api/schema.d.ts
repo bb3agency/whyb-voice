@@ -34422,6 +34422,8 @@ export interface components {
             urgent?: components["schemas"]["HandoffUrgentIn"] | null;
             /** Whatsapp */
             whatsapp?: boolean | null;
+            /** Whatsapp Notice */
+            whatsapp_notice?: string | null;
         };
         /**
          * HandoffMemberIn
@@ -34480,6 +34482,8 @@ export interface components {
             takes_calls: boolean;
             /** Takes Urgent */
             takes_urgent: boolean;
+            /** Whatsapp Agreed */
+            whatsapp_agreed: boolean;
         };
         /** HandoffOut */
         HandoffOut: {
@@ -34513,6 +34517,7 @@ export interface components {
             urgent: components["schemas"]["HandoffUrgentOut"];
             /** Whatsapp */
             whatsapp: boolean;
+            whatsapp_notice: components["schemas"]["HandoffWhatsappNotice"];
         };
         /**
          * HandoffUrgentIn
@@ -34570,6 +34575,16 @@ export interface components {
             by: "ai" | "owner";
             /** Text */
             text: string;
+        };
+        /**
+         * HandoffWhatsappNotice
+         * @description What a save with the WhatsApp switch on says of the people listed. Shown word for word.
+         */
+        HandoffWhatsappNotice: {
+            /** Text */
+            text: string;
+            /** Version */
+            version: string;
         };
         /**
          * HealerActionOut

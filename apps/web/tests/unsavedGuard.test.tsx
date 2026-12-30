@@ -13,7 +13,7 @@ import type { Agent, HandoffOut } from "@/lib/api/agents";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { renderClientPage } from "./harness";
-import { OWNER_ME } from "./fixtures/sharedReads";
+import { OWNER_ME, URGENT_CLOSED, WHATSAPP_NOTICE } from "./fixtures/sharedReads";
 
 /**
  * A RELOAD MUST NOT SILENTLY THROW AWAY TWENTY MINUTES OF TYPING.
@@ -136,9 +136,15 @@ const HANDOFF: HandoffOut = {
       active: true,
       hours: null,
       note: null,
+      takes_calls: true,
+      takes_urgent: false,
+      whatsapp_agreed: true,
       on_duty: true,
     },
   ],
+  urgent: URGENT_CLOSED,
+  whatsapp: true,
+  whatsapp_notice: WHATSAPP_NOTICE,
   recent: [],
   on_duty_member_id: "m1",
   unavailable_reason: null,
@@ -155,7 +161,7 @@ describe("an editor that has been touched", () => {
         contacts: [{ id: "c1", label: "Ravi", phone_e164: "+919000000001", note: null }],
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Add a note about Ravi" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change: Ravi, for callers who ask" }));
 
     // Nothing typed yet: the same screen must not ask.
     expect(unloadWasBlocked()).toBe(false);
