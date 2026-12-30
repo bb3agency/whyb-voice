@@ -39,6 +39,7 @@ from whyb_shared.call_script import (
 )
 
 from apps.api.agents import caller_help, script_proposals
+from apps.api.agents.business_fit_rails import without_unfitting_rails
 from apps.api.agents.prompt_size import SCRIPT_TARGET_CHARS, PromptSize
 from apps.api.agents.script_plan import EXAMPLE_LIMITS
 from apps.api.campaigns import script_history, workspace
@@ -223,6 +224,51 @@ async def _dropped_if_rewrite(session: AsyncSession, holder: _Holder) -> bool:
     ).first() is not None
 
 
+async def _rails_put_right(session: AsyncSession, holder: _Holder) -> None:
+    """A rewrite that cannot be saved leaves the script as it was, but for the rails code put in it
+    that its calls do not carry (`business_fit_rails.without_unfitting_rails`): an agent ringing
+    other businesses kept its step for the ill after every rewrite that ended in a warning."""
+    from apps.api.agents.business_fit import business_fit
+    from apps.api.campaigns.notes_live import queue_put_live
+    from apps.api.inbound import lines
+
+    on_line = holder.table == "inbound_lines"
+    kind: script_history.HolderKind = "line" if on_line else "campaign"
+    await caller_help.hold_agent(session, kind, holder.holder_id)
+    script = (
+        await session.execute(
+            text(
+                f"SELECT script FROM {_table_of(holder)} WHERE id = :hid AND script IS NOT NULL "
+                "AND script_proposal->>'id' = :pid "
+                "AND script_proposal->'ask'->>'rewrite' IS NOT NULL FOR NO KEY UPDATE"
+            ),
+            {"hid": holder.holder_id, "pid": str(holder.proposal_id)},
+        )
+    ).scalar()
+    if script is None or not await script_history.pip_owns(session, kind, holder.holder_id):
+        return
+    kept = CallScript.model_validate(script)
+    fit = (await business_fit(session, holder.tenant_id)).on_calls(placed=not on_line)
+    mended = without_unfitting_rails(kept, fit)
+    if mended == kept:
+        return
+    try:
+        async with session.begin_nested():
+            save = lines.save_script if on_line else workspace.save_script
+            await save(
+                session,
+                holder.holder_id,
+                mended,
+                author="pip_draft",
+                reason=script_history.REWRITE_REASON,
+            )
+            await queue_put_live(
+                session, tenant_id=holder.tenant_id, jobs=[(kind, holder.holder_id)]
+            )
+    except ProblemError as refused:
+        log.info("holder_script_rails_kept", extra={"reason": refused.code})
+
+
 async def _save_if_rewrite(
     session: AsyncSession, holder: _Holder, script: CallScript, *, clean: bool
 ) -> None:
@@ -240,6 +286,7 @@ async def _save_if_rewrite(
     from apps.api.inbound import lines
 
     if not clean:
+        await _rails_put_right(session, holder)
         if await _dropped_if_rewrite(session, holder):
             log.info("holder_script_rewrite_dropped", extra={"reason": "warnings"})
         return
@@ -351,6 +398,7 @@ async def _fail(
         "left_out": script_proposals.left_out_record(left_out or []),
     }
     async with tenant_session(holder.tenant_id) as session:
+        await _rails_put_right(session, holder)
         if not await _dropped_if_rewrite(session, holder):
             await _store(session, holder, update)
 

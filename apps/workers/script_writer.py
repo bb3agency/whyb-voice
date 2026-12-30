@@ -76,7 +76,11 @@ from whyb_shared.spoken_guard import (
 )
 
 from apps.api.agents import script_checks, script_proposals
-from apps.api.agents.business_fit_rails import with_sensitive_rails, with_sensitive_steps
+from apps.api.agents.business_fit_rails import (
+    with_sensitive_rails,
+    with_sensitive_steps,
+    without_unfitting_rails,
+)
 from apps.api.agents.call_rules import (
     ANSWERED_CALL_RULE,
     PLACED_FIRST_STAGE_RULE,
@@ -1936,6 +1940,8 @@ def _unread_cleared(script: CallScript) -> CallScript:
 
 async def _whole(request: WriteRequest) -> WriteResult:
     context, base, started = request.context, request.base, request.started
+    if base is not None:
+        base = without_unfitting_rails(base, context.brief.fit)
     plan, spends, read = await plan_for(context, base, started, outline=request.outline)
     # The adoption shape first: it can put a new step first, and the urgent-help side step
     # hangs off whatever step 1 then is.

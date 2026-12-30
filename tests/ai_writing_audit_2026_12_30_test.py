@@ -6,24 +6,36 @@ No model is asked: each test hands the code an answer a model can really give.
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import replace
 from typing import Any
 
 import pytest
 from apps.api.agents import company_training, lead_fields
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit
-from apps.api.agents.script_plan import plan_from_playbook
+from apps.api.agents.business_fit_rails import (
+    URGENT_STEP_KEY,
+    with_sensitive_rails,
+    with_sensitive_steps,
+    without_unfitting_rails,
+)
+from apps.api.agents.call_rules import URGENT_STEP_NAME
+from apps.api.agents.script_plan import plan_from_playbook, skeleton
 from apps.api.agents.starters import build_starter
+from apps.api.campaigns import workspace
 from apps.api.core.errors import ProblemError
+from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import GeneratedCopy
 from apps.api.tenancy.own_words import OwnWords, keep_suggested, words_for
 from apps.workers import business_copy as copy_worker
+from apps.workers import campaign_script, lead_fields_draft, script_context
 from apps.workers import company_training_draft as training_worker
-from apps.workers import lead_fields_draft, script_context
+from apps.workers.campaign_script import write_request
 from apps.workers.campaign_script_ask import sourced_in
 from apps.workers.core_labels import labels_from_model
 from apps.workers.lead_fields_draft import READ_AS, Wording, business_context, draft_fields
+from apps.workers.script_writer import write_script
 from apps.workers.training_sections import refused_as, within, written
 from sqlalchemy import text
 from tests.business_copy_test import copy_dict
@@ -42,8 +54,10 @@ from tests.company_training_background_test import (
     sections,
 )
 from tests.first_run_reading_test import BRIEF, READ, _client, _described, _part
+from tests.script_writer_rebuild_2026_11_26_test import FakeModel, _context, fake
+from whyb_shared.call_script import CallScript
 
-__all__ = ["alerts"]
+__all__ = ["alerts", "fake"]
 
 SAID = (
     "We make a phone app that lets shop owners see every booking and bill in one place "
@@ -321,3 +335,90 @@ async def test_the_trades_ready_made_steps_are_for_its_own_public(
     tenant, _, _ = await _described(monkeypatch)
     steps = (await copy_worker.gather_inputs(tenant)).starter_steps
     assert ill not in str(steps)
+
+
+# --- the step for the ill, in a script for calls to other businesses ----------------------------
+
+ALL_RAILS = replace(UNKNOWN, sensitive=frozenset({"urgent_danger", "health_advice"}))
+
+
+def _written_for_the_public() -> CallScript:
+    """A script as it was written before anybody had read who is rung."""
+    laid = skeleton(with_sensitive_steps(plan_from_playbook("custom", placed=True), ALL_RAILS))
+    identity = "You are Asha."
+    script = with_sensitive_rails(laid.model_copy(update={"identity": identity}), ALL_RAILS)
+    assert URGENT_STEP_NAME in [s.name for s in script.stages] and script.identity != identity
+    return script
+
+
+@pytest.mark.parametrize("rewrite", [True, False])
+async def test_a_script_written_again_for_other_businesses_loses_the_urgent_step(
+    fake: FakeModel, rewrite: bool
+) -> None:
+    """FAILS IF: Generate again, or the rewrite Pip makes itself, keeps "Urgent help"."""
+    base = _written_for_the_public()
+    context = _context(saved=base, asked_from=base, rewrite=rewrite, pip_owned=True)
+    other = replace(ALL_RAILS, calls_the_public=False)
+    brief = replace(context.brief, fit=other).on_calls(placed=True)
+    request = write_request(replace(context, brief=brief), time.monotonic())
+    script = (await write_script(request)).script
+    assert URGENT_STEP_NAME not in [s.name for s in script.stages]
+    assert URGENT_STEP_NAME not in script.identity and "medical" not in script.identity
+    targets = {b.target for s in script.stages for b in s.branches}
+    assert not any(target.startswith(URGENT_STEP_KEY) for target in targets)
+
+
+def test_an_urgent_step_the_owner_laid_out_is_theirs() -> None:
+    script = _written_for_the_public()
+    first = script.stages[0]
+    theirs = [b.model_copy(update={"when": "They ask for a person"}) for b in first.branches]
+    script = script.model_copy(
+        update={"stages": [first.model_copy(update={"branches": theirs}), *script.stages[1:]]}
+    )
+    kept = without_unfitting_rails(script, replace(UNKNOWN, sensitive=frozenset()))
+    assert [s.name for s in kept.stages] == [s.name for s in script.stages]
+    assert without_unfitting_rails(_written_for_the_public(), UNKNOWN) == _written_for_the_public()
+
+
+async def test_a_rewrite_that_is_not_saved_still_takes_the_urgent_step_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: a rewrite dropped for a warning leaves an agent that rings clinic owners asking
+    whether somebody is hurt."""
+    tenant, headers, _ = await _described(monkeypatch)
+    raw = {**copy_dict(), "sensitive": ["urgent_danger", "health_advice"]}
+    async with _client() as http:
+        await http.put(
+            "/v1/first-run/agent",
+            headers=headers,
+            json={"name": "Asha", "language_primary": "en-IN", "languages_extra": []},
+        )
+        await http.post("/v1/first-run/work", headers=headers, json={"job": "call_leads"})
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            text(
+                "INSERT INTO business_copies (id, tenant_id, generated, language) "
+                "VALUES (:id, :t, CAST(:g AS jsonb), 'en-IN') ON CONFLICT (tenant_id) "
+                "DO UPDATE SET generated = excluded.generated"
+            ),
+            {"id": uuid7(), "t": tenant, "g": json.dumps(raw)},
+        )
+        campaign = (await session.execute(text("SELECT id FROM campaigns"))).scalar_one()
+        await session.execute(text("UPDATE campaigns SET script_proposal = NULL"))
+        await workspace.save_script(
+            session, campaign, _written_for_the_public(), author="pip_draft", reason="first"
+        )
+        asked = await workspace.request_proposal(
+            session,
+            tenant_id=tenant,
+            campaign_id=campaign,
+            requested_by=None,
+            ask={"rewrite": "rules"},
+        )
+        holder = campaign_script._campaign(tenant, campaign, asked.id)
+        await campaign_script._save_if_rewrite(
+            session, holder, _written_for_the_public(), clean=False
+        )
+        space = await workspace.read_workspace(session, campaign)
+    assert space.proposal is None and space.script is not None
+    assert URGENT_STEP_NAME not in [s.name for s in space.script.stages]

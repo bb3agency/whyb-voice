@@ -28,7 +28,7 @@ from whyb_shared.call_script import (
 )
 
 from apps.api.agents.business_fit import BusinessFit
-from apps.api.agents.call_rules import URGENT_STEP_NAME, sensitive_rules
+from apps.api.agents.call_rules import SENSITIVE_RULES, URGENT_STEP_NAME, sensitive_rules
 from apps.api.agents.script_plan import PlanStep, ScriptPlan, WayOut
 
 #: The urgent side step's key, when no step of the plan already has it.
@@ -77,6 +77,39 @@ def with_sensitive_steps(plan: ScriptPlan, fit: BusinessFit) -> ScriptPlan:
     return replace(plan, steps=(home, side, *plan.steps[1:]))
 
 
+def without_unfitting_rails(script: CallScript, fit: BusinessFit) -> CallScript:
+    """`script`, about to be written again, less the rails code put in it that these calls do not
+    carry: a script written before anybody had read who is rung keeps the step for the ill, and a
+    rewrite keeps the steps a script has. Only the step reached by our own way out, never one the
+    owner laid out; unchanged while the business is not judged."""
+    if fit.sensitive is None or script.raw_override is not None:
+        return script
+    ours = (
+        set()
+        if _urgent(fit)
+        else {
+            branch.target
+            for stage in script.stages
+            for branch in stage.branches
+            if branch.when == URGENT_WAY_OUT and branch.target.startswith(URGENT_STEP_KEY)
+        }
+    )
+    stages = [
+        stage.model_copy(update={"branches": [b for b in stage.branches if b.target not in ours]})
+        for stage in script.stages
+        if stage.id not in ours
+    ]
+    identity = script.identity
+    for rule in SENSITIVE_RULES:
+        if rule.key not in fit.sensitive:
+            identity = identity.replace(rule.in_call, "")
+    if not ours and identity == script.identity:
+        return script
+    return script.model_copy(
+        update={"stages": stages, "identity": identity.replace("  ", " ").strip()}
+    )
+
+
 def with_sensitive_rails(script: CallScript, fit: BusinessFit) -> CallScript:
     """`script` whose identity carries each rail's in-call sentence once. A sentence that does
     not fit in what the identity has left is not added rather than cut: half a rule is a
@@ -103,4 +136,5 @@ __all__ = [
     "URGENT_WAY_OUT",
     "with_sensitive_rails",
     "with_sensitive_steps",
+    "without_unfitting_rails",
 ]
