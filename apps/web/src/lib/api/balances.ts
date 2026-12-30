@@ -39,6 +39,19 @@ export function useBalances(enabled = true): UseQueryResult<Balances> {
   });
 }
 
+/**
+ * Whether a service every call needs has run out, for a screen about to say that calls run.
+ *
+ * "stopped" stands on the last answer even when the next read fails; "no" needs one that did not.
+ */
+export type CallsStopped = "stopped" | "no" | "unread" | "reading";
+
+export function callsStopped(read: Pick<UseQueryResult<Balances>, "data" | "error">): CallsStopped {
+  if (read.data?.calls_stopped) return "stopped";
+  if (read.error) return "unread";
+  return read.data ? "no" : "reading";
+}
+
 /** Every write answers the one service, and moves the counts and the order with it. */
 function useBalanceWrite<V>(send: (input: V) => Promise<ServiceBalance>) {
   const client = useQueryClient();

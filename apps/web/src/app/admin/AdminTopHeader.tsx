@@ -15,7 +15,7 @@ import { HeaderBrand } from "@/components/sidebarCollapse";
 import { NOTICE_DOT, SHELL_RAIL_CLASS, formatCount } from "@/components/ui";
 import { useHeldTenants, usePlatformState } from "@/lib/api/admin";
 import { DEFAULT_WINDOW_DAYS, openCounts, useAlerts } from "@/lib/api/alerts";
-import { useBalances } from "@/lib/api/balances";
+import { callsStopped, useBalances } from "@/lib/api/balances";
 import { callLinesPagePath, useOpenCallLineRequests } from "@/lib/api/callLines";
 import { useWaitingMistakes, waitingMistakePath } from "@/lib/api/callMistakes";
 import { waitBand, waitsOnUs } from "@/lib/api/holds";
@@ -121,8 +121,17 @@ function useCallStatus(): Status | null {
   if (!platform.data) return null;
   if (platform.data.outbound_halted)
     return { words: "Calls halted", label: "Outgoing calls are halted for every client. Open Operations.", href: "/admin/ops", tone: "stop" };
-  if (balances.data?.calls_stopped)
+  const stopped = callsStopped(balances);
+  if (stopped === "reading") return null;
+  if (stopped === "stopped")
     return { words: "Calls stopped", label: "Calls have stopped. Open balances.", href: "/admin/balances", tone: "stop" };
+  if (stopped === "unread")
+    return {
+      words: "Calls not checked",
+      label: "Whether a service has stopped calls: could not check. Open balances to try again.",
+      href: "/admin/balances",
+      tone: "unread",
+    };
   return { words: "Calls running", label: "Outgoing calls are running. Open Operations.", href: "/admin/ops", tone: "ok" };
 }
 
