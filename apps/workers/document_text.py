@@ -47,7 +47,7 @@ Three defences, none of them optional:
    Quadratic and exponential entity blowups both require entity DEFINITIONS, which
    require an internal DTD subset, and no word processor on earth emits a `<!DOCTYPE` in
    `word/document.xml`. `_parse_part` refuses the declaration outright, found by expat
-   in a prolog-only pass (`_declares_doctype`) before the tree parser sees the part,
+   in a prolog-only pass (`declares_doctype`) before the tree parser sees the part,
    which closes the class rather than one instance.
 3. **Time.** There is no I/O here to hang on, but a small file can still ask for minutes of
    parsing. The callers run everything but plain text in `read_apart`, which stops it.
@@ -130,7 +130,7 @@ class _PrologEndedError(Exception):
     """Raised at the root element: no DOCTYPE can follow it, so the scan stops there."""
 
 
-def _declares_doctype(raw: bytes) -> bool:
+def declares_doctype(raw: bytes) -> bool:
     """True if this XML part declares a DOCTYPE, decided by expat itself.
 
     A byte search for `<!DOCTYPE` was the earlier check, over the first 8 kB, and it
@@ -469,7 +469,7 @@ def _parse_part(archive: zipfile.ZipFile, name: str, *, what: str) -> ElementTre
             ),
         ) from failure
 
-    if _declares_doctype(raw):
+    if declares_doctype(raw):
         raise DocumentUnreadableError(
             reason="doctype_declared",
             detail="That file contains an instruction we do not process, so we stopped.",

@@ -1,0 +1,132 @@
+{
+  "_about": "The words that decide which pages of a client's website are read, in what order, and which parts of a page are its furniture rather than what it says (page_words.py). Ordinary dictionary words and web-page conventions, never one business's. Matched as whole words, ignoring case: an address is split at its dashes, slashes and capital letters first. Founder-owned: add or remove words here.",
+  "kinds": [
+    {
+      "kind": "about",
+      "words": [
+        "about", "about us", "who we are", "our story", "our team", "company", "profile", "overview", "mission", "vision",
+        "हमारे बारे में", "परिचय", "हम कौन हैं", "hamare bare mein", "parichay",
+        "మా గురించి", "పరిచయం", "మేము ఎవరు", "ma gurinchi", "maa gurinchi", "parichayam"
+      ]
+    },
+    {
+      "kind": "offer",
+      "words": [
+        "service", "services", "product", "products", "what we do", "what we offer", "offerings", "solutions", "treatments",
+        "treatment", "courses", "course", "menu", "packages", "projects", "properties", "rooms", "programs", "programmes",
+        "departments", "specialities", "specialties", "facilities", "catalogue", "catalog", "collections", "features",
+        "सेवा", "सेवाएं", "सेवाएँ", "सेवायें", "उत्पाद", "इलाज", "कोर्स", "मेनू", "seva", "sevayen", "utpad",
+        "సేవలు", "సేవ", "ఉత్పత్తులు", "చికిత్స", "చికిత్సలు", "కోర్సులు", "మెనూ", "sevalu", "utpattulu", "chikitsa"
+      ]
+    },
+    {
+      "kind": "price",
+      "words": [
+        "price", "prices", "pricing", "price list", "rate", "rates", "rate card", "tariff", "fee", "fees", "cost", "costs",
+        "charges", "plans", "offers", "offer", "emi",
+        "कीमत", "कीमतें", "मूल्य", "दाम", "रेट", "शुल्क", "फीस", "keemat", "kimat", "daam", "shulk",
+        "ధర", "ధరలు", "రేటు", "రేట్లు", "ఫీజు", "ఫీజులు", "రుసుము", "dhara", "dharalu", "feejulu"
+      ]
+    },
+    {
+      "kind": "contact",
+      "words": [
+        "contact", "contact us", "reach us", "find us", "location", "locations", "branch", "branches", "address", "store locator",
+        "our stores", "our clinics", "timings", "opening hours", "hours", "visit us", "directions", "centres", "centers",
+        "संपर्क", "सम्पर्क", "संपर्क करें", "पता", "शाखा", "शाखाएं", "समय", "sampark", "pata", "shakha",
+        "సంప్రదించండి", "సంప్రదింపు", "చిరునామా", "శాఖలు", "బ్రాంచీలు", "సమయాలు", "sampradinchandi", "chirunama", "shakhalu"
+      ]
+    },
+    {
+      "kind": "questions",
+      "words": [
+        "faq", "faqs", "frequently asked questions", "questions", "help", "how it works", "how to", "guide", "process",
+        "सवाल", "प्रश्न", "सहायता", "अक्सर पूछे जाने वाले प्रश्न", "sawal", "prashn",
+        "ప్రశ్నలు", "తరచుగా అడిగే ప్రశ్నలు", "సహాయం", "prashnalu", "sahayam"
+      ]
+    },
+    {
+      "kind": "rules",
+      "words": [
+        "delivery", "shipping", "refund", "refunds", "return policy", "returns", "cancellation", "cancellations", "exchange",
+        "warranty", "guarantee", "admission", "admissions", "eligibility", "documents required",
+        "डिलीवरी", "रिफंड", "वापसी", "रद्द", "वारंटी", "प्रवेश", "wapsi", "vapsi",
+        "డెలివరీ", "రీఫండ్", "వాపసు", "రద్దు", "వారంటీ", "ప్రవేశాలు", "vapasu", "raddu"
+      ]
+    },
+    {
+      "kind": "other",
+      "after": 1,
+      "words": []
+    },
+    {
+      "kind": "news",
+      "after": 3,
+      "words": [
+        "blog", "blogs", "news", "article", "articles", "press", "media", "events", "gallery", "photos", "videos", "careers",
+        "career", "jobs", "testimonials", "reviews", "case studies", "awards", "investors",
+        "समाचार", "ब्लॉग", "लेख", "गैलरी", "వార్తలు", "బ్లాగ్", "వ్యాసాలు", "గ్యాలరీ"
+      ]
+    }
+  ],
+  "leave_out_steps": [
+    "cart", "basket", "checkout", "account", "my account", "wishlist", "compare", "search", "search results", "tag", "tags",
+    "author", "authors", "archive", "archives", "feed", "rss", "wp admin", "wp content", "wp json", "wp login", "admin",
+    "dashboard", "cgi bin", "cdn cgi", "embed", "print", "amp", "sitemap", "site map", "404", "thank you", "thanks", "unsubscribe"
+  ],
+  "leave_out_words": [
+    "login", "log in", "signin", "sign in", "signup", "sign up", "logout", "log out", "register", "forgot password",
+    "reset password", "privacy", "terms", "terms of use", "terms of service", "disclaimer", "cookie", "cookies",
+    "लॉगिन", "साइन इन", "गोपनीयता", "नियम और शर्तें", "లాగిన్", "సైన్ ఇన్", "గోప్యత", "నిబంధనలు"
+  ],
+  "leave_out_paths": ["/page/[0-9]+", "/(?:19|20)[0-9]{2}(?:/[0-9]{1,2}){0,2}/?$"],
+  "leave_out_queries": [
+    "add-to-cart", "add_to_cart", "add_to_wishlist", "replytocom", "s", "q", "search", "orderby", "order", "sort", "filter",
+    "share", "print", "redirect_to", "redirect", "return_url", "returnurl", "next"
+  ],
+  "tracking_queries": [
+    "gclid", "fbclid", "msclkid", "yclid", "igshid", "mc_cid", "mc_eid", "ref", "source", "_ga", "_gl", "srsltid",
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "phpsessid", "jsessionid", "sessionid"
+  ],
+  "front_pages": [
+    "index.html", "index.htm", "index.php", "index.asp", "index.aspx", "index.jsp", "default.asp", "default.aspx",
+    "default.html", "default.htm", "home.html", "home.htm", "home.php", "home.aspx"
+  ],
+  "page_endings": ["html", "htm", "php", "asp", "aspx", "jsp", "jspx", "xhtml", "shtml", "do", "cfm", "cgi", "pl"],
+  "document_endings": ["pdf", "doc", "docx", "xls", "xlsx", "csv", "ppt", "pptx"],
+  "shared_hosts": [
+    "sites.google.com", "facebook.com", "m.facebook.com", "instagram.com", "linkedin.com", "youtube.com", "x.com", "twitter.com",
+    "justdial.com", "indiamart.com", "linktr.ee", "g.page", "maps.app.goo.gl", "business.site", "docs.google.com", "medium.com"
+  ],
+  "furniture": [
+    "nav", "navbar", "navigation", "main menu", "mobile menu", "mega menu", "top menu", "primary menu", "footer menu",
+    "menu toggle", "breadcrumb", "breadcrumbs", "pagination", "skip link", "skip to content",
+    "modal", "popup", "pop up", "lightbox", "offcanvas", "off canvas", "overlay popup",
+    "cookiebar", "cookie bar", "cookie banner", "cookie notice", "cookie law", "cookie popup", "cookie policy", "cookie consent", "gdpr", "consent",
+    "login", "login form", "signin", "sign in", "signup", "sign up", "register form", "forgot password",
+    "contact form", "enquiry form", "inquiry form", "search form", "newsletter", "subscribe form", "comment form", "comment respond",
+    "preloader", "page loader", "social icons", "social links", "social share", "share buttons", "sharedaddy", "back to top", "scroll top"
+  ],
+  "opens_on_a_tap": [
+    "accordion", "faq", "faqs", "answer", "tab", "tabs", "tab pane", "tab content", "tab panel", "toggle content", "collapse",
+    "collapsible", "expand", "expandable", "read more", "more text", "more content", "panel body"
+  ],
+  "page_edges": [
+    "header", "site header", "main header", "page top", "masthead", "top bar", "topbar", "header top",
+    "footer", "site footer", "main footer", "page footer", "footer area", "footer top", "footer bottom", "copyright", "bottom bar"
+  ],
+  "rights_lines": ["all rights reserved", "copyright", "©", "powered by", "designed by", "developed by", "सर्वाधिकार सुरक्षित", "సర్వహక్కులు"],
+  "runs_on": [
+    "and", "&", "of", "for", "with", "the", "or", "to", "in", "a", "an", "our", "your", "by", "from", "at",
+    "और", "का", "की", "के", "మరియు"
+  ],
+  "not_found": ["404", "page not found", "not found", "page can not be found", "page cannot be found", "no longer available"],
+  "bot_check": [
+    "just a moment", "attention required", "verify you are human", "verifying you are human", "are you a robot",
+    "checking your browser", "enable javascript and cookies to continue", "access denied", "security check", "complete the captcha"
+  ],
+  "bot_check_headers": ["cf-mitigated"],
+  "not_the_business": [
+    "person", "product", "article", "newsarticle", "blogposting", "event", "jobposting", "review", "webpage", "creativework", "offer"
+  ]
+}

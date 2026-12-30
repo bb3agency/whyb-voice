@@ -46,7 +46,8 @@ import asyncio
 import hashlib
 import re
 import traceback
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final, Literal
@@ -56,6 +57,7 @@ import httpx
 from arq import Retry
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared import page_words
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.document_ingest import (
     MAX_SOURCE_BYTES,
@@ -70,6 +72,7 @@ from whyb_shared.document_ingest import (
 from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
 from apps.api.billing.plans import IST
 from apps.api.core.alerting import alert
+from apps.api.core.console_links import DOMAIN
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
@@ -152,6 +155,11 @@ MAX_LINK_BYTES: Final = 2 * 1024 * 1024
 #: the number is the hop budget times the per-operation timeout, so an honest slow page
 #: still finishes and a drip does not.
 LINK_FETCH_DEADLINE_S: Final = LINK_FETCH_TIMEOUT_S * (LINK_REDIRECT_LIMIT + 1)
+
+#: Who we say we are to a client's website, always the same so that its owner can name us in a
+#: robots.txt or a firewall.
+LINK_READER_NAME: Final = "WhybBot"
+LINK_READER: Final = f"{LINK_READER_NAME}/1.0 (+https://{DOMAIN})"
 
 #: What we hash to decide "has this page materially changed". Tags, scripts and styles are
 #: removed and whitespace collapsed, so a re-render, a rotated CSRF token in a form or a
@@ -501,6 +509,8 @@ async def ingest_kb_source(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         return await _ingest_kb_source(payload)
     except OcrUnansweredError:
         return await _wait_for_the_reader(payload)
+    except BeingReadError:
+        return await _wait_for_a_turn(payload)
     except Retry:
         # Already arq's (`storage.StorageUnavailableError`), with its own wait.
         raise
@@ -598,7 +608,30 @@ INGEST_RETRY_BACKOFF_S: Final[tuple[float, ...]] = (30.0, 120.0)
 
 
 class BeingReadError(Exception):
-    """Another job is reading this file now. Tried again as any other fault is."""
+    """Another job is reading this file now."""
+
+
+#: The wait for another job's reading, which may last as long as a job may (300 s), past every
+#: retry of this one. Twice that and more, then the job fails as any other does.
+TURN_WAIT_S: Final = 60.0
+TURNS_MAX: Final = 12
+
+
+async def _wait_for_a_turn(payload: dict[str, Any]) -> str:
+    """The other reading may be the sweep's, which approves nothing, so this job comes back with
+    the approval it carries rather than giving up while it lasts."""
+    waited = int(payload.get("turns") or 0)
+    if waited >= TURNS_MAX:
+        raise BeingReadError
+    source_id = str(payload["source_id"])
+    await enqueue(
+        "ingest_kb_source",
+        {**payload, "turns": waited + 1},
+        job_id=job_id_for("ingest_kb_source", "turn", source_id, str(uuid7())),
+        _defer_by=TURN_WAIT_S,
+    )
+    log.info("kb_ingest_waits_its_turn", extra={"source_id": source_id, "n": waited + 1})
+    return "being_read"
 
 
 async def _say_converting(tenant_id: UUID, source_id: UUID) -> None:
@@ -714,12 +747,18 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
                     "discarded": len(extracted.discarded),
                 },
             )
-            # D-658: an account member's upload is approved here whatever read it, OCR
-            # included. The approver is the submitter, the shape every auto-approval
-            # records, so "who cleared this" never answers NULL.
-            if may_self_approve:
-                await kb_service.approve_source(session, source_id=source_id, approved_by=row[8])
-                review_state = "approved"
+
+        # D-658: an account member's upload is approved once it has words, whatever read them, OCR
+        # included, and whichever run did: the sweep reads one whose job is late and may not
+        # approve it. The approver is the submitter, the shape every auto-approval records, so
+        # "who cleared this" never answers NULL.
+        if (
+            may_self_approve
+            and review_state == "pending_approval"
+            and await _has_words(session, source_id)
+        ):
+            await kb_service.approve_source(session, source_id=source_id, approved_by=row[8])
+            review_state = "approved"
 
         if kind in READ_COPY_KINDS:
             # A PDF's or a link's words, read into our copy BEFORE the publish, because a
@@ -1700,8 +1739,8 @@ async def _recheck_link(
         still_linked = (
             await session.execute(
                 text(
-                    "SELECT s.name FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id "
-                    "WHERE u.id = :id FOR UPDATE OF u"
+                    "SELECT s.name, u.site_id FROM kb_uploads u "
+                    "JOIN kb_sources s ON s.id = u.source_id WHERE u.id = :id FOR UPDATE OF u"
                 ),
                 {"id": upload_id},
             )
@@ -1762,11 +1801,12 @@ async def _recheck_link(
         await session.execute(
             text(
                 "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, "
-                "source_url, ingest_status, content_digest, last_checked_at, created_at, "
+                "source_url, ingest_status, content_digest, last_checked_at, site_id, created_at, "
                 "updated_at) VALUES (gen_random_uuid(), :tid, :sid, 'url', :url, "
-                ":status, :digest, now(), now(), now())"
+                ":status, :digest, now(), :site, now(), now())"
             ),
             {
+                "site": still_linked[1],
                 "tid": tenant_id,
                 "sid": source_id,
                 "url": url[:2048],
@@ -1798,7 +1838,7 @@ async def _reread_if_we_read_it_otherwise(
     """The page is as it was; our reading of a page may not be (a deploy). Its words are then
     read again in place, as "Read it again" does, and no change is shown to anybody."""
     from apps.api.kb.reading import queue_read
-    from apps.workers.kb_read import page_text
+    from apps.workers.kb_read import page_of_its_own
 
     held = (
         await session.execute(
@@ -1810,9 +1850,8 @@ async def _reread_if_we_read_it_otherwise(
             {"id": upload_id},
         )
     ).one()
-    # Taken apart, since a page of many blocks is slow to read and this is the event loop.
-    words = await asyncio.to_thread(page_text, page)
-    wanted = kb_service.chunk_text(kb_service.without_invisible_characters(words))
+    words = await page_of_its_own(session, source_id=held.source_id, body=page)
+    wanted = kb_service.chunk_text(kb_service.without_invisible_characters(words.text))
     if held.words and wanted and list(held.words) != wanted:
         await queue_read(session, tenant_id=tenant_id, source_id=held.source_id, force=True)
 
@@ -1825,7 +1864,7 @@ def link_http_client() -> httpx.AsyncClient:
     the deadline — cannot be provoked against a real server in a unit test, and a test that
     substituted `httpx.AsyncClient` globally would also be substituting it for the guard's
     own transport check. Nothing else about the fetch moves with it: every judgement in
-    `_fetch_page` is still made there.
+    `_open` is still made there.
 
     `follow_redirects=False` is NOT a detail this seam may lose. A vetted address is vetted
     for the hop we make, so the `Location` is followed by hand and re-vetted — the same
@@ -1834,8 +1873,30 @@ def link_http_client() -> httpx.AsyncClient:
     return egress_client(timeout=LINK_FETCH_TIMEOUT_S, follow_redirects=False)
 
 
-async def _fetch_page(url: str) -> bytes | None:
-    """One page, vetted at every hop and bounded in time and bytes. None if unreadable.
+@dataclass(frozen=True, slots=True)
+class Answer:
+    """What an address answered. `body` is None whenever there is no page to read."""
+
+    #: Where the answer came from, after its redirects.
+    url: str
+    #: None: nobody answered, or the address is not one we may open.
+    status: int | None = None
+    content_type: str = ""
+    body: bytes | None = None
+    #: It sends us to `url`, which the caller did not want followed and nothing asked for.
+    elsewhere: bool = False
+    #: The host's firewall asks whether we are a person.
+    bot_check: bool = False
+
+
+async def _open(
+    url: str,
+    *,
+    may_follow: Callable[[str], bool] | None = None,
+    most_bytes: int = MAX_LINK_BYTES,
+    accept: str = "text/html,text/*",
+) -> Answer:
+    """One address, vetted at every hop and bounded in time and bytes.
 
     NEVER RAISES ON A REMOTE FAILURE. A client's link pointing at a host that is down must
     not fail a sweep that has forty-nine other tenants' rows to walk.
@@ -1863,57 +1924,83 @@ async def _fetch_page(url: str) -> bytes | None:
                 # Logged by the guard itself, with the category. Nothing further to say
                 # here and deliberately nothing about the address in this line.
                 log.warning("kb_link_egress_refused")
-                return None
+                return Answer(current)
             try:
                 # `vetted.url`, not `current`: what was judged is what is requested.
                 async with client.stream(
-                    "GET", vetted.url, headers={"Accept": "text/html,text/*"}
+                    "GET", vetted.url, headers={"Accept": accept, "User-Agent": LINK_READER}
                 ) as response:
+                    status = response.status_code
                     if response.is_redirect:
                         location = response.headers.get("location")
                         if not location:
-                            return None
+                            return Answer(current, status)
                         try:
-                            current = str(httpx.URL(vetted.url).join(location))
+                            following = str(httpx.URL(vetted.url).join(location))
                         except httpx.InvalidURL:
                             # Not an `HTTPError`: an unparsable Location is an unreadable
                             # page, not a failure of the sweep.
                             log.info("kb_link_bad_redirect")
-                            return None
+                            return Answer(current, status)
+                        if may_follow is not None and not may_follow(following):
+                            return Answer(following, status, elsewhere=True)
+                        current = following
                         continue
-                    if response.status_code >= 400:
-                        log.info("kb_link_fetch_status", extra={"status": response.status_code})
-                        return None
+                    kind = response.headers.get("content-type", "").split(";")[0].strip().lower()
+                    if status >= 400:
+                        log.info("kb_link_fetch_status", extra={"status": status})
+                        checks = page_words.items("bot_check_headers")
+                        return Answer(
+                            current,
+                            status,
+                            kind,
+                            bot_check=any(name in response.headers for name in checks),
+                        )
                     declared = response.headers.get("content-length")
-                    if (
-                        declared is not None
-                        and declared.isdigit()
-                        and int(declared) > MAX_LINK_BYTES
-                    ):
+                    if declared is not None and declared.isdigit() and int(declared) > most_bytes:
                         log.info("kb_link_too_large", extra={"declared": int(declared)})
-                        return None
+                        return Answer(current, status, kind)
                     chunks: list[bytes] = []
                     total = 0
                     async for chunk in response.aiter_bytes():
                         total += len(chunk)
-                        if total > MAX_LINK_BYTES:
+                        if total > most_bytes:
                             log.info("kb_link_too_large", extra={"declared": None})
-                            return None
+                            return Answer(current, status, kind)
                         chunks.append(chunk)
-                    return b"".join(chunks)
+                    return Answer(current, status, kind, b"".join(chunks))
             except httpx.HTTPError as failure:
                 log.info("kb_link_fetch_failed", extra={"error": type(failure).__name__})
-                return None
+                return Answer(current)
     log.info("kb_link_redirect_limit")
-    return None
+    return Answer(current)
+
+
+async def open_page(
+    url: str,
+    *,
+    may_follow: Callable[[str], bool] | None = None,
+    most_bytes: int = MAX_LINK_BYTES,
+    accept: str = "text/html,text/*",
+    within_s: float = LINK_FETCH_DEADLINE_S,
+) -> Answer:
+    """`_open` under ONE deadline covering the whole chain: hops, lookups and bytes together
+    rather than each hop separately, a bound a redirect chain walks straight past."""
+    try:
+        async with asyncio.timeout(within_s):
+            return await _open(url, may_follow=may_follow, most_bytes=most_bytes, accept=accept)
+    except TimeoutError:
+        log.info("kb_link_fetch_deadline")
+        return Answer(url)
+
+
+async def _fetch_page(url: str) -> bytes | None:
+    """One page's bytes, or None where there is no page to read."""
+    return (await _open(url)).body
 
 
 async def fetch_page(url: str) -> bytes | None:
-    """`_fetch_page` under ONE deadline covering the whole chain. The only caller's door.
-
-    Separate from `_fetch_page` so the deadline wraps hops, lookups and bytes together
-    rather than each hop separately — a bound a redirect chain walks straight past.
-    """
+    """`_fetch_page` under the same one deadline: the door for a page read by itself."""
     try:
         async with asyncio.timeout(LINK_FETCH_DEADLINE_S):
             return await _fetch_page(url)
@@ -1923,14 +2010,18 @@ async def fetch_page(url: str) -> bytes | None:
 
 
 __all__ = [
+    "LINK_READER",
+    "LINK_READER_NAME",
     "MAX_LINKS_PER_TICK",
     "RESCRAPE_AFTER",
     "RETRY_STALLED_AFTER",
     "SWEEP_MINUTES",
+    "Answer",
     "delete_kb_upload_objects",
     "fetch_page",
     "ingest_kb_source",
     "link_http_client",
+    "open_page",
     "page_digest",
     "publish_kb_source",
     "sweep_kb_uploads",
