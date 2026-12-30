@@ -55,7 +55,7 @@ def tried(monkeypatch: pytest.MonkeyPatch) -> None:
     ]
 
     async def agent(*_a: Any) -> tuple[Any, None]:
-        return SimpleNamespace(direction="outbound", known="", language="te-IN"), None
+        return SimpleNamespace(direction="outbound", known="", language="te-IN", urgent=None), None
 
     async def calls(*_a: Any) -> list[Recording]:
         return recordings
