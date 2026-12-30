@@ -265,7 +265,10 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     receives:
       "On a call, the third provider receives what the voice-platform row describes. If you " +
       "add a photo or a scanned page of a list of people to a campaign, it also reads the " +
-      "names, numbers and other details on it. From " +
+      "names, numbers and other details on it. It also reads what you tell us about your " +
+      "business, and the files, web pages and websites you add, to say them in short and to " +
+      "write your agents' training and scripts. Phone numbers and email addresses in that text " +
+      "are masked first; a photo or scanned page is read as it is. From " +
       "the in-app assistant, nothing from a client's account until its account owner has " +
       "turned the assistant on. After that, unmasked: what the client's users type; the files they " +
       "attach to a question (pictures, PDFs and the text found in them, and the text of " +

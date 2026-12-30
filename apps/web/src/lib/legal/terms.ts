@@ -289,6 +289,8 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             "The content you put in: prompts, knowledge documents, extraction schemas and " +
               "uploaded lists. You warrant you have the rights to it, and you keep the " +
               "rights to it.",
+            "Any website you ask us to read: you confirm it is yours, or that you may use what " +
+              "it says.",
             "What you and your people attach to the in-app assistant: pictures, PDFs (with the " +
               "text your browser finds in them), and text, spreadsheet, Word, Excel and " +
               "PowerPoint files. You decide what is attached, " +

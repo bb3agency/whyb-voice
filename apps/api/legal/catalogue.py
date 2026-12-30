@@ -199,6 +199,12 @@ _AS_WE_WORK_TODAY: Final = (
     "declare automated calls to your phone company before they start."
 )
 
+_WHAT_IS_ADDED: Final = (
+    "What you tell us about your business, and the files, web pages and websites you add, are also "
+    "read by the language model provider, to say them in short and to write your agents' training "
+    "and scripts. Phone numbers and email addresses in that text are masked first; a photo or "
+    "scanned page is read as it is."
+)
 _LIST_PHOTOS: Final = (
     "If you add a photo or a scanned page of a list of people to a campaign, our language model "
     "provider reads the names, numbers and other details on it. We can also read a list of people "
@@ -894,8 +900,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1323: the summary of the Data Processing Addendum says that our providers do "
                 "not train their AI on personal data. NOT MATERIAL: nobody receives anything new.",
             ),
+            Revision(
+                "30",
+                False,
+                "D-1348: the content a client puts in names a website it asks us to read. NOT "
+                "MATERIAL: the client already warranted its rights to what it puts in.",
+            ),
         ),
-        effective_date="2026-12-29",
+        effective_date="2026-12-30",
     ),
     LegalDocumentSpec(
         slug="acceptable-use",
@@ -1240,8 +1252,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "date is printed. NOT MATERIAL: a client is promised more, and nobody receives "
                 "anything new.",
             ),
+            Revision(
+                "27",
+                True,
+                "D-1348, D-1349: the nature of the processing says that the client's own words, "
+                "files and websites are read by the language model provider. MATERIAL: an "
+                "existing company receives more.",
+                notified_on=date(2026, 12, 30),
+                summary=_WHAT_IS_ADDED,
+            ),
         ),
-        effective_date="2026-12-29",
+        effective_date="2026-12-30",
     ),
     LegalDocumentSpec(
         slug="subprocessors",
@@ -1582,8 +1603,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "as revision 41 of the privacy notice names it. NOT MATERIAL: owners were told of "
                 "it by that notice, and nobody receives anything new.",
             ),
+            Revision(
+                "35",
+                True,
+                "D-1348, D-1349: the language-models row says that the client's own words, files "
+                "and websites are read, and what is masked first. MATERIAL: an existing company "
+                "receives more.",
+                notified_on=date(2026, 12, 30),
+                summary=_WHAT_IS_ADDED,
+            ),
         ),
-        effective_date="2026-12-29",
+        effective_date="2026-12-30",
     ),
     LegalDocumentSpec(
         slug="refunds",

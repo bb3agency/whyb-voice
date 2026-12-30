@@ -785,7 +785,12 @@ export const DPA: LegalDocument = {
                 "generating conversational responses; transcription; redaction; extraction " +
                 "of Client-defined fields; storage; retrieval; display; export and " +
                 "delivery to Client-configured destinations; suppression-list management; " +
-                "metering; erasure. It also includes the in-app assistant inside the " +
+                "metering; erasure. The language-model provider that answers callers also " +
+                "reads what the Client tells us about its business, and the files, web pages " +
+                "and websites the Client adds, to say them in short and to write the Client's " +
+                "agents' training and scripts; phone numbers and email addresses in that text " +
+                "are masked first, and a photo or scanned page is read as it is. " +
+                "It also includes the in-app assistant inside the " +
                 "Client's dashboard, which reads the Client's own records — leads, " +
                 "calls, campaigns, agents and knowledge content — to answer the " +
                 "questions the Client's own users put to it, and which proposes changes " +
