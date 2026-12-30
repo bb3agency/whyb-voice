@@ -101,8 +101,14 @@ test_restore() {
 
     say "Installing the database (a few minutes)"
     export DEBIAN_FRONTEND=noninteractive
-    apt-get -qq update
-    apt-get -qq install -y "postgresql-$PG" "postgresql-$PG-pgvector" jq curl locales >/dev/null
+    # A new server is often still updating itself, and holds these for some minutes.
+    local tries=0
+    until apt-get -qq update; do
+        tries=$((tries + 1))
+        [ $tries -lt 40 ] || stop "the server is still updating itself. Start again in half an hour."
+        sleep 15
+    done
+    NEEDRESTART_MODE=a apt-get -qq -o DPkg::Lock::Timeout=900 install -y "postgresql-$PG" "postgresql-$PG-pgvector" jq curl locales >/dev/null
     # shellcheck disable=SC2046
     locale-gen $(tr ',' '\n' <<<"$language" | sed 's/utf8$/UTF-8/' | grep -vE '^(C|POSIX)' | sort -u) >/dev/null
     pg_ctlcluster "$PG" main stop >/dev/null 2>&1 || true
