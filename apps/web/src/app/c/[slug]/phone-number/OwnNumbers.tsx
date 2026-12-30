@@ -687,6 +687,14 @@ function BuyOwnNumber({
                 ))}
             </select>
           </label>
+          {agents.error != null && !agents.data ? (
+            <ProblemNotice
+              what="Your agents did not load."
+              note="You can buy now and choose the agent later."
+              error={agents.error}
+              onRetry={() => void agents.refetch()}
+            />
+          ) : null}
           {chosenAgent && (
             <p>
               {chosenAgent.direction === "outbound"

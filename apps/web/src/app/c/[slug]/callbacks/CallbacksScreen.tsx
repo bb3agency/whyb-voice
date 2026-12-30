@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownUp, CalendarClock, CircleAlert, Clock, ExternalLink, Pause, PhoneOff, PhoneOutgoing, ShieldCheck } from "lucide-react";
 
@@ -40,6 +39,7 @@ import {
   type CallbacksBulkResult,
   type ScheduledCallback,
 } from "@/lib/api/callbacks";
+import { useOpenPage } from "@/components/leaveGuard";
 import { useAgents } from "@/lib/api/agents";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -316,7 +316,7 @@ export function CallbacksScreen() {
   // the status, and the agent under the number.
   const underStatus = useMediaQuery("(min-width: 640px) and (max-width: 1279px)");
   const phone = useMediaQuery("(max-width: 639px)");
-  const router = useRouter();
+  const openPage = useOpenPage();
   const [phoneOrder, setPhoneOrder] = useState<(typeof PHONE_ORDERS)[number]["id"]>("");
   const [choosing, setChoosing] = useState(false);
   const agentOf = (row: ScheduledCallback) => {
@@ -388,7 +388,7 @@ export function CallbacksScreen() {
       id: link.id,
       label: link.label,
       icon,
-      onSelect: () => router.push(link.href),
+      onSelect: () => openPage(link.href),
     });
     const ways = links.filter((link) => link.id !== "call-now");
     const now = links.find((link) => link.id === "call-now");

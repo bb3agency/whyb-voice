@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION_SM } from "@/components/console/section";
+import { useOpenPage } from "@/components/leaveGuard";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useActAccess, useCall } from "@/lib/api/hooks";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
@@ -27,7 +27,7 @@ import { useRawTranscriptAccess } from "./calls/[callId]/transcriptAccess";
 export function TestCallTranscript({ callId }: { callId: string }) {
   const session = useClientSession();
   const { href } = useClientRealm();
-  const router = useRouter();
+  const openPage = useOpenPage();
   const detail = useCall(session, callId);
   const rawAccess = useRawTranscriptAccess(session);
   const callHref = href(`/c/${session.orgSlug}/calls/${callId}`);
@@ -70,7 +70,7 @@ export function TestCallTranscript({ callId }: { callId: string }) {
         rawPending={false}
         onRetryRaw={() => undefined}
         rawAccess={rawAccess}
-        onToggleRaw={() => router.push(callHref)}
+        onToggleRaw={() => openPage(callHref)}
         audioLoaded={false}
         playhead={null}
         onSeek={() => undefined}

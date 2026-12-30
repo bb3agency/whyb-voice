@@ -8,6 +8,7 @@ import { PageStack } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
+import { useOpenPage } from "@/components/leaveGuard";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { isAssignable } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
@@ -44,6 +45,7 @@ import { clampConcurrency, concurrencyCap, useCampaignForm } from "./campaignFor
 export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaignId: string }) {
   const { session, href } = useClientRealm();
   const router = useRouter();
+  const openPage = useOpenPage();
   const progress = useCampaignProgress(session, campaignId);
   const agents = useAgents(session);
   const numbers = useCampaignNumbers(session);
@@ -165,7 +167,7 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
           >
             Copy as a new draft
           </ActionButton>
-          <button type="button" className={`${TEXT_ACTION} justify-center`} onClick={() => router.push(detail)}>
+          <button type="button" className={`${TEXT_ACTION} justify-center`} onClick={() => openPage(detail)}>
             Back to the campaign
           </button>
         </div>
@@ -251,7 +253,7 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
           )}
           {update.error ? <ProblemNotice error={update.error} /> : null}
           <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-3">
-            <button type="button" className={TEXT_ACTION} onClick={() => router.push(detail)}>
+            <button type="button" className={TEXT_ACTION} onClick={() => openPage(detail)}>
               Cancel
             </button>
             <ActionButton

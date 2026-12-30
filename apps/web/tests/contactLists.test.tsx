@@ -9,7 +9,7 @@ import type { ContactList, ListPage, ListPerson } from "@/lib/api/contactLists";
 
 import { FIXTURE_CAMPAIGN_ID, contactsFixture, detailRoutes } from "./campaignFixtures";
 import { OWNER_ME } from "./fixtures/sharedReads";
-import { renderClientPage } from "./harness";
+import { problem, renderClientPage } from "./harness";
 
 // A file goes as a multipart upload (an XMLHttpRequest, not the fetch route table).
 vi.mock("@/lib/api/client", async (original) => ({
@@ -275,6 +275,22 @@ describe("the people on the campaign", () => {
     );
     // On the message, and in the region a screen reader hears.
     expect((await screen.findAllByText(/1 person moved. 1 already called/)).length).toBeGreaterThan(0);
+  });
+
+  it("says that the campaigns did not load, and never offers an empty choice", async () => {
+    const { unmount } = await everyone({ "/v1/campaigns": problem(500, { title: "Down", detail: "We could not load this.", code: "internal" }) });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Pick Ravi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Other campaign" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Your campaigns did not load.")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(within(dialog).queryByRole("combobox")).toBeNull();
+    unmount();
+
+    await everyone({ "/v1/campaigns": [{ id: "ended", name: "Old", status: "completed" }] });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Pick Ravi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Other campaign" }));
+    expect(await screen.findByText("You have no other open campaign to move them to.")).toBeTruthy();
   });
 
   it("says how many were put back, and not those left out by number", async () => {

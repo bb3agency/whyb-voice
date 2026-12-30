@@ -807,6 +807,29 @@ describe("inline edit says so on the row when it fails", () => {
     expect(JSON.parse(posted.body ?? "{}")).toEqual({ name: "Ramesh K" });
   });
 
+  it("opens a refused name again as it was typed, and the stored one after Escape", async () => {
+    await renderClientPage(<LeadsPage />, {
+      ...routes(),
+      "PATCH /v1/leads/lead-1001": problem(500, { title: "Server error", detail: "We could not save that." }),
+    });
+    const pencil = "Edit the name for +919876541001";
+    const box = () => screen.getByLabelText("Name for +919876541001") as HTMLInputElement;
+    fireEvent.click(await screen.findByLabelText(pencil));
+    const stored = box().value;
+    fireEvent.change(box(), { target: { value: "Ramesh Gupta, Kukatpally" } });
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await vi.waitFor(() =>
+      expect(screen.queryAllByRole("alert").some((a) => a.textContent?.startsWith("Not saved"))).toBe(true),
+    );
+
+    await vi.waitFor(() => expect(screen.getByLabelText(pencil).getAttribute("aria-disabled")).toBeNull());
+    fireEvent.click(screen.getByLabelText(pencil));
+    expect(box().value).toBe("Ramesh Gupta, Kukatpally");
+    fireEvent.keyDown(box(), { key: "Escape" });
+    fireEvent.click(screen.getByLabelText(pencil));
+    expect(box().value).toBe(stored);
+  });
+
   it("commits on click-out and sends nothing when the name did not change", async () => {
     const { calls } = await renderClientPage(<LeadsPage />, {
       ...routes(),

@@ -128,7 +128,7 @@ export function RestoreDialog({
         {evidence.isLoading ? (
           <Skeleton rows={2} />
         ) : evidence.error != null ? (
-          <ProblemNotice error={evidence.error} onRetry={() => evidence.refetch()} />
+          <ProblemNotice what="What we recorded about this number did not load." error={evidence.error} onRetry={() => evidence.refetch()} />
         ) : records && records.length ? (
           <ul className="divide-y divide-line">
             {records.map((record) => (

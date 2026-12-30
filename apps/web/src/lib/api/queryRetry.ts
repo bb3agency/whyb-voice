@@ -1,3 +1,5 @@
+import type { QueryClient } from "@tanstack/react-query";
+
 import { ApiProblem, TimeoutProblem, TransportProblem } from "./client";
 
 /**
@@ -72,6 +74,43 @@ export function refusedForGood(query: unknown): boolean {
   const state = (query as { state?: { status?: string; error?: unknown } } | null | undefined)
     ?.state;
   return state?.status === "error" && state.error instanceof ApiProblem && !state.error.retryable;
+}
+
+/** The server, or the way to it, was at fault: the same read may well be answered now. */
+function serverWasAway(error: unknown): boolean {
+  return !(error instanceof ApiProblem) || error.status === 0 || error.status >= 500;
+}
+
+/**
+ * ONE ANSWERED READ BRINGS BACK THE OTHERS THAT FAILED WITH IT. Every box asks only for its own read,
+ * so once an outage was over "Try again" on the dashboard uncovered thirteen more boxes that had
+ * failed, each with a button of its own. A read that had failed and is now answered says the server is
+ * back, whoever asked (a press, a poll, the tab coming into view), so the rest are asked again.
+ *
+ * One round at a time, and its own answers start no other: a read that goes on failing while its
+ * neighbours recover is asked once for the round, never once for each of them.
+ */
+export function recoverTogether(client: () => QueryClient) {
+  const failed = new Set<string>();
+  let round = false;
+  return {
+    onError(_error: unknown, query: { queryHash: string }) {
+      failed.add(query.queryHash);
+    },
+    onSuccess(_data: unknown, query: { queryHash: string }) {
+      if (!failed.delete(query.queryHash) || round) return;
+      round = true;
+      void client()
+        .refetchQueries({
+          type: "active",
+          fetchStatus: "idle",
+          predicate: (other) => other.state.status === "error" && serverWasAway(other.state.error),
+        })
+        .finally(() => {
+          round = false;
+        });
+    },
+  };
 }
 
 type PollInterval<Q> = number | false | undefined | ((query: Q) => number | false | undefined);

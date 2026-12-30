@@ -16,7 +16,7 @@ import { useClientSession } from "@/lib/api/session";
 
 import { unusedSetup } from "./fixtures/actions";
 import { OWNER_ME } from "./fixtures/sharedReads";
-import { renderClientPage } from "./harness";
+import { problem, renderClientPage } from "./harness";
 
 type RouteTable = Parameters<typeof renderClientPage>[1];
 
@@ -124,6 +124,17 @@ describe("adding an integration", () => {
     ]);
     const day = { opens: "10:00", closes: "19:00" };
     expect(sent[1].config.hours).toEqual({ mon: day, tue: day });
+  });
+
+  it("says that it could not check, and never asks to connect, when the WhatsApp read fails", async () => {
+    await renderClientPage(
+      <Shared />,
+      routes({ "/v1/integrations/credentials": [], "/v1/whatsapp": problem(500, { title: "Down", detail: "We could not load this.", code: "internal" }) }),
+    );
+    await add(/Send a WhatsApp message/);
+    expect(await screen.findByText("We could not check your WhatsApp.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Connect WhatsApp" })).toBeNull();
   });
 
   it("asks for one thing when no WhatsApp is connected, and types only for another company's key", async () => {

@@ -8,6 +8,7 @@ import { ExistingNumberGuide } from "@/components/forwarding/ExistingNumberGuide
 import { dismissExistingNumberOffer } from "@/components/forwarding/existingNumberOffer";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { useOpenPage } from "@/components/leaveGuard";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { Section } from "@/components/console/section";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatPhone } from "@/components/ui";
@@ -26,6 +27,7 @@ import { SETUP } from "../../_ui/copy";
 export function ExistingNumberScreen() {
   const { session, href } = useClientRealm();
   const router = useRouter();
+  const openPage = useOpenPage();
   const slug = session.orgSlug;
   const forwarding = useForwarding(session);
   const write = useOwnAccess(session, "org:manage", "set up your existing number");
@@ -42,11 +44,11 @@ export function ExistingNumberScreen() {
   }, [canStart]);
   const leave = () => {
     if (adding) {
-      router.push(settings);
+      openPage(settings);
       return;
     }
     dismissExistingNumberOffer(slug);
-    router.push(href(`/c/${slug}`));
+    openPage(href(`/c/${slug}`));
   };
 
   let body;

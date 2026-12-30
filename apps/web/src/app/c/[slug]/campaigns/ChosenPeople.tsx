@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { FIELD, FIELD_LABEL, SECONDARY_BUTTON_SM, formatCount } from "@/components/ui";
+import { FIELD, FIELD_LABEL, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/components/ui";
 import { useCampaigns, type ContactResult } from "@/lib/api/campaigns";
 import { everybodyShown, useIncludePeople, useMovePeople, useRemovePeople, type PeopleShown } from "@/lib/api/contactLists";
 import { useClientRealm } from "@/lib/api/session";
@@ -76,9 +76,8 @@ export function ChosenPeople({
     // `onDone` is the caller's, made again on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
-  const others = (useCampaigns(session, asking === "move").data ?? []).filter(
-    (campaign) => campaign.id !== campaignId && OPEN.has(campaign.status),
-  );
+  const campaigns = useCampaigns(session, asking === "move");
+  const others = campaigns.data?.filter((campaign) => campaign.id !== campaignId && OPEN.has(campaign.status));
   return (
     <div role="group" aria-label="The people you picked" className="flex flex-wrap items-center gap-2 rounded-card bg-brand-soft px-4 py-2.5">
       <p aria-live="polite" className="mr-auto text-body font-emphasis text-ink">
@@ -148,18 +147,30 @@ export function ChosenPeople({
           onCancel={() => setAsking(null)}
           onConfirm={() => move.mutate({ contactIds: ids, to })}
         >
-          <label className="block text-left">
-            <span className={FIELD_LABEL}>To campaign</span>
-            <select className={FIELD} value={to} onChange={(event) => setTo(event.target.value)}>
-              <option value="">Choose one</option>
-              {others.map((campaign) => (
-                <option key={campaign.id} value={campaign.id}>
-                  {campaign.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="mt-3 text-meta text-ink-muted">Anybody already called stays here.</p>
+          {!others ? (
+            campaigns.error ? (
+              <ProblemNotice what="Your campaigns did not load." error={campaigns.error} onRetry={() => void campaigns.refetch()} />
+            ) : (
+              <Skeleton rows={1} label="Loading your campaigns" />
+            )
+          ) : others.length === 0 ? (
+            <p>You have no other open campaign to move them to.</p>
+          ) : (
+            <>
+              <label className="block text-left">
+                <span className={FIELD_LABEL}>To campaign</span>
+                <select className={FIELD} value={to} onChange={(event) => setTo(event.target.value)}>
+                  <option value="">Choose one</option>
+                  {others.map((campaign) => (
+                    <option key={campaign.id} value={campaign.id}>
+                      {campaign.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="mt-3 text-meta text-ink-muted">Anybody already called stays here.</p>
+            </>
+          )}
         </ConfirmDialog>
       )}
     </div>

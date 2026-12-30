@@ -15,6 +15,7 @@ import {
 
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { useTabs } from "@/components/interior/tabs";
+import { useOpenPage } from "@/components/leaveGuard";
 import { ScrollRegion } from "@/components/ui";
 import { useOpenInView } from "@/lib/useOpenInView";
 import { UnsavedRegistry, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
@@ -156,6 +157,7 @@ export function SettingsLayout({
   const active = useActiveSection(inPlace, param, aliases);
   const row = menu === "row";
   const router = useRouter();
+  const openPage = useOpenPage();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const picked = useRef(false);
   const menuRef = useRef<HTMLUListElement>(null);
@@ -196,7 +198,7 @@ export function SettingsLayout({
     go: () => {
       if (id === active) return;
       if (drafts.current.size > 0) setPending(id);
-      else router.push(hrefFor(id), { scroll: false });
+      else openPage(hrefFor(id), { scroll: false });
     },
   });
 

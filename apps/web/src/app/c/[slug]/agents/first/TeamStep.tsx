@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, Phone } from "lucide-react";
 
+import { useOpenPage } from "@/components/leaveGuard";
 import { PART } from "@/components/onboarding/stage";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
@@ -50,13 +51,14 @@ export function TeamStep({
   const finishFeedback = useActionFeedback(finish, { errorDisplay: "inline" });
   const [pressed, setPressed] = useState<string | null>(null);
   const router = useRouter();
+  const openPage = useOpenPage();
   const way = useGoLiveWay();
   const live = way.live;
   const trial = panel.data;
   const agentHref = href(`/c/${session.orgSlug}/agents/${agent.id}`);
   const finishThen = (to: string) => {
     if (run.finished_at) {
-      router.push(to);
+      openPage(to);
       return;
     }
     setPressed(to);

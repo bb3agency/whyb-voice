@@ -148,6 +148,26 @@ describe("the guide", () => {
     expect(screen.queryByRole("navigation", { name: "Steps" })).toBeNull();
   });
 
+  it("does not say that an agent takes calls while the credit is out", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // As the shell round every screen has read it.
+    client.setQueryData(walletKey("acme"), { prepaid: true, trial: null, outbound_stopped: true, is_low: true, balance_inr: "-220.40" });
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/go-live": guide({ current: "done", verify: "done", pledge: "done", number: "done", switch_on: "done" }),
+        "/v1/agents": [{ id: "a1", name: "Asha", status: "live", direction: "inbound", published: true }],
+        "/v1/inbound-lines": { lines: [] },
+      }),
+      "acme",
+      client,
+    );
+    expect(await screen.findByText("Credit ran out. All calls stopped.")).toBeTruthy();
+    expect(await screen.findByText("Calls stopped")).toBeTruthy();
+    expect(screen.queryByText("Your agent is taking calls.")).toBeNull();
+    expect(screen.queryByText("Taking calls")).toBeNull();
+  });
+
   it("ends with every step ticked and nothing left to skip", async () => {
     await renderClientPage(
       page,

@@ -1,11 +1,11 @@
 "use client";
 
 import { UpdateWatcher } from "@/components/UpdateWatcher";
-import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
 import { UNASKED, readAgainAfterDoubt } from "@/lib/api/afterWrite";
-import { askAgainOnMount, queryRetryDelay, shouldRetryQuery } from "@/lib/api/queryRetry";
+import { askAgainOnMount, queryRetryDelay, recoverTogether, shouldRetryQuery } from "@/lib/api/queryRetry";
 import { liveStaleTime } from "@/lib/live/liveStatus";
 
 /**
@@ -21,6 +21,7 @@ import { liveStaleTime } from "@/lib/live/liveStatus";
 export function QueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const made: QueryClient = new QueryClient({
+      queryCache: new QueryCache(recoverTogether(() => made)),
       mutationCache: new MutationCache({
         onError: (error, _sent, _context, write) => {
           if (write.meta !== UNASKED) void readAgainAfterDoubt(made, error);

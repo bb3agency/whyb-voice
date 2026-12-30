@@ -223,7 +223,7 @@ function RequestPanel({ session, requestId }: { session: Session; requestId: str
   if (request.isPending) return <Skeleton rows={2} />;
 
   if (!request.data) {
-    return <ProblemNotice error={request.error} onRetry={() => void request.refetch()} />;
+    return <ProblemNotice what="This request did not load." error={request.error} onRetry={() => void request.refetch()} />;
   }
 
   return <RequestDetail request={request.data} />;

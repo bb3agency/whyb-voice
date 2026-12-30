@@ -10,6 +10,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AgentMark } from "@/components/console/agentMark";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
+import { useOpenPage } from "@/components/leaveGuard";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { isDeleted } from "@/lib/agentState";
 import { useAgentLifecycle, useAgents, type Agent } from "@/lib/api/agents";
@@ -26,12 +27,14 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useCheckNeedsCredit } from "@/lib/api/kyc";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
+import { useShellWallet, walletState } from "@/lib/api/wallet";
 import { useFromHere } from "@/lib/useWayBack";
 
 import { GO_LIVE_STEPS, type GoLiveStepId } from "@/lib/goLiveSteps";
 import { lookup } from "@/lib/lookup";
 import { lineState } from "../inbound/lineStatus";
 import { GuideTop, StepRail, StepScreen } from "../agents/first/shell";
+import { HERO_COPY } from "../billing/WalletHero";
 import { PutLineLive } from "../inbound/PutLineLive";
 import { GO_LIVE } from "../_ui/copy";
 import { Why } from "@/components/why";
@@ -85,6 +88,7 @@ export function GoLiveGuide({ slug }: { slug: string }) {
   const skip = () => dismiss.mutate(undefined, { onSuccess: () => router.push(href(`/c/${slug}`)) });
   const live = stage === "switch_on" && guide.data?.switch_on === "done";
   const step = live ? GO_LIVE_STEPS.length : stage === null ? 0 : GO_LIVE_STEPS.findIndex((entry) => entry.id === stage);
+  const stopped = useCallsStopped();
   const go = (to: Stage) => setStage(to);
   const from = useFromHere();
   const to = (path: string) => from(href(`/c/${slug}${path}`));
@@ -128,7 +132,7 @@ export function GoLiveGuide({ slug }: { slug: string }) {
   return (
     <>
       <GuideTop
-        summary={live ? GO_LIVE.liveHint : GO_LIVE.subtitle}
+        summary={!live ? GO_LIVE.subtitle : stopped ? HERO_COPY.stoppedTitle : GO_LIVE.liveHint}
         skip={
           write.allowed && !live
             ? { label: GO_LIVE.skip, pendingLabel: GO_LIVE.skipping, status: dismissFeedback.status, onClick: skip }
@@ -235,7 +239,7 @@ export const VERIFY_ITEMS = {
 } as const;
 
 function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) => string; onNext: () => void }) {
-  const router = useRouter();
+  const openPage = useOpenPage();
   const { session } = useClientRealm();
   const needsCredit = useCheckNeedsCredit(session, guide.verify === "todo") && guide.verify === "todo";
   const kycDone = guide.verify === "done";
@@ -277,7 +281,7 @@ function VerifyStep({ guide, to, onNext }: { guide: GoLive; to: (path: string) =
           next !== null ? doors[next].label : undefined
         )
       }
-      onSubmit={() => (done ? onNext() : next !== null ? router.push(doors[next].href) : undefined)}
+      onSubmit={() => (done ? onNext() : next !== null ? openPage(doors[next].href) : undefined)}
     >
       <ul className="divide-y divide-line">
         <ItemRow
@@ -422,7 +426,7 @@ function NumberStep({
   onBack: () => void;
   onNext: () => void;
 }) {
-  const router = useRouter();
+  const openPage = useOpenPage();
   const copy = lookup(NUMBER_COPY, guide.number) ?? NUMBER_COPY.ask;
   const done = guide.number === "done";
   const locked = guide.number === "locked";
@@ -441,7 +445,7 @@ function NumberStep({
           (locked ? GO_LIVE.backToVerify : copy.action) ?? undefined
         )
       }
-      onSubmit={() => (done ? onNext() : locked ? onBack() : copy.path !== null ? router.push(to(copy.path)) : undefined)}
+      onSubmit={() => (done ? onNext() : locked ? onBack() : copy.path !== null ? openPage(to(copy.path)) : undefined)}
     />
   );
 }
@@ -574,6 +578,12 @@ function WaitingLines({ lines }: { lines: ReturnType<typeof useInboundLines> }) 
   );
 }
 
+/** Out of credit, every agent is silent though its switch stands on, so none is said to take calls. */
+function useCallsStopped(): boolean {
+  const wallet = useShellWallet(useClientRealm().session);
+  return wallet !== undefined && walletState(wallet) === "stopped";
+}
+
 /** One agent and its own switch: the server's refusal is shown as it is worded. */
 function SwitchRow({
   agent,
@@ -593,6 +603,7 @@ function SwitchRow({
   });
   const client = useQueryClient();
   const isLive = agent.status === "live";
+  const stopped = useCallsStopped();
   return (
     <li className="space-y-2 py-3.5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -603,8 +614,8 @@ function SwitchRow({
               {agent.name}
             </Link>
             {isLive ? (
-              <StatusPill tone="ok" className="mt-0.5">
-                {GO_LIVE.taking}
+              <StatusPill tone={stopped ? "stop" : "ok"} className="mt-0.5">
+                {stopped ? "Calls stopped" : GO_LIVE.taking}
               </StatusPill>
             ) : (
               <p className="text-meta text-ink-muted">{GO_LIVE.off}</p>

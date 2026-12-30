@@ -149,7 +149,8 @@ export function ActionForm({
   const pickCredential = useCallback((id: string) => setCredentialId(id), []);
 
   // Once, when the reads land: a new action uses the connected WhatsApp, or the key there is.
-  const way: "loading" | "connect" | "message" | "key" =
+  const unread = kind === "whatsapp" && !signedIn && !holdsKey && !existing ? (whatsapp.error ?? creds.error) : null;
+  const way: "loading" | "unread" | "connect" | "message" | "key" =
     kind !== "whatsapp"
       ? "key"
       : whatsapp.isPending || creds.isPending
@@ -160,7 +161,9 @@ export function ActionForm({
             ? "message"
             : holdsKey || existing
               ? "key"
-              : "connect";
+              : unread
+                ? "unread"
+                : "connect";
   if (kind === "whatsapp" && way === "message" && provider !== "meta_cloud") setProvider("meta_cloud");
 
   const credentialKind = credentialKindFor(kind, provider);
@@ -211,10 +214,21 @@ export function ActionForm({
   }
 
   if (way === "loading") return <Skeleton rows={3} label="Checking your WhatsApp…" />;
-  if (way === "connect") {
+  if (way === "connect" || way === "unread") {
     return (
       <div>
-        <ConnectWhatsApp session={session} onOwnKey={() => setOwnKey(true)} />
+        {way === "unread" ? (
+          <ProblemNotice
+            what="We could not check your WhatsApp."
+            error={unread}
+            onRetry={() => {
+              if (whatsapp.error) void whatsapp.refetch();
+              if (creds.error) void creds.refetch();
+            }}
+          />
+        ) : (
+          <ConnectWhatsApp session={session} onOwnKey={() => setOwnKey(true)} />
+        )}
         <FormFoot>
           <button type="button" className={SECONDARY_BUTTON} onClick={onDone}>
             Cancel
