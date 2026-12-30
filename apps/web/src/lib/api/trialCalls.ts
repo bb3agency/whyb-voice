@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 
 import { livePoll } from "@/lib/live/liveStatus";
 
+import { UNASKED } from "./afterWrite";
 import { apiRequest, type Session } from "./client";
 import { queryKeys } from "./hooks";
 import { untilRefused } from "./queryRetry";
@@ -75,6 +76,7 @@ export function useOwnNumberCheck(session: Session) {
   return useMutation({
     mutationFn: (number: string) =>
       apiRequest<OwnNumberAnswer>(session, "/v1/trial/own-number", { method: "POST", body: { number } }),
+    meta: UNASKED,
   });
 }
 
