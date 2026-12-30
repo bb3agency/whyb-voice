@@ -23,6 +23,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import clsx from "clsx";
 
 import { ScrollRegion } from "@/components/ui";
+import { makeRoomBy } from "@/lib/keepInView";
 import { say } from "@/lib/words/say";
 
 import { Field, FIELD_PRESS, pressedBox } from "./field";
@@ -367,6 +368,9 @@ export type DateRangePickerProps = {
   className?: string;
 };
 
+/** On a phone: the quick ranges, six weeks at touch size, the line under them and the gap to the field. */
+const PHONE_RANGE_HEIGHT = 470;
+
 export function DateRangePicker({
   label,
   hideLabel,
@@ -388,6 +392,7 @@ export function DateRangePicker({
 }: DateRangePickerProps) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<ISODate | null>(null);
+  const press = useRef<HTMLButtonElement>(null);
 
   const choose = (day: ISODate) => {
     if (anchor === null) {
@@ -403,11 +408,13 @@ export function DateRangePicker({
   return (
     <Field label={label} hideLabel={hideLabel} hint={hint} error={error} className={className}>
       {(control) => (
-        <div className={clsx("relative max-w-80 [.grid>*>&]:max-w-none", !hideLabel && "mt-1")}>
+        <div className={clsx("relative sm:max-w-80 [.grid>*>&]:max-w-none", !hideLabel && "mt-1")}>
           <Popover
             label={label}
             open={open}
             onOpenChange={(next) => {
+              // Else the month's last week lies past the panel's edge, with nothing to say so.
+              if (next && window.innerWidth < 640) makeRoomBy(press.current, PHONE_RANGE_HEIGHT);
               setOpen(next);
               if (!next) setAnchor(null);
             }}
@@ -415,7 +422,7 @@ export function DateRangePicker({
             anchorClassName={hideLabel ? BOX_ALONE : BOX_AND_LABEL}
             className="w-[min(32rem,calc(100vw-1rem))]"
             trigger={
-              <button type="button" {...pressedBox(control).box} disabled={disabled} className={clsx(FIELD_PRESS, value && clearable && "pr-9 touch:pr-12")}>
+              <button ref={press} type="button" {...pressedBox(control).box} disabled={disabled} className={clsx(FIELD_PRESS, value && clearable && "pr-9 touch:pr-12")}>
                 <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-ink-faint" />
                 <span id={pressedBox(control).valueId} className={clsx("line-clamp-2 min-w-0 flex-1", !value && "text-ink-muted")}>
                   {value ? formatDateRange(value.start, value.end) : placeholder}
