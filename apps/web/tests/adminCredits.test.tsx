@@ -840,8 +840,15 @@ describe("correcting a wrong entry", () => {
       ref: "UTR-ALREADY-FIXED",
       reversible_inr: "0.00",
     });
+    const fix = entry({
+      id: "0192f0aa-5555-7000-8000-0000000000b8",
+      reason: "adjustment",
+      ref: `adjust:${spent.id}:2500.00`,
+      delta_inr: "-2500.00",
+      reversible_inr: "2500.00",
+    });
     await render({
-      [CREDITS_READ]: credits({ entries: [spent, entry()] }),
+      [CREDITS_READ]: credits({ entries: [fix, spent, entry()] }),
     });
 
     await openAct("Correct a wrong entry");
@@ -855,6 +862,21 @@ describe("correcting a wrong entry", () => {
     expect(values).toContain(ENTRY);
     // …and the ledger says WHY it is missing, rather than leaving it unexplained.
     expect(document.body.textContent).toContain("fully corrected");
+  });
+
+  it("does not say that a refund, or the payment it gave back, was corrected", async () => {
+    const paid = entry({ id: "0192f0aa-5555-7000-8000-0000000000c1", ref: "pay_given_back", reversible_inr: "0.00" });
+    const back = entry({
+      id: "0192f0aa-5555-7000-8000-0000000000c2",
+      reason: "refund",
+      ref: "rfnd_1",
+      delta_inr: "-2500.00",
+      reversible_inr: "0.00",
+    });
+    await render({ [CREDITS_READ]: credits({ entries: [back, paid] }) });
+    await screen.findByText("rfnd_1");
+    expect(screen.getAllByText("nothing")).toHaveLength(2);
+    expect(document.body.textContent).not.toContain("fully corrected");
   });
 
   it("says so plainly when there is nothing left to correct", async () => {

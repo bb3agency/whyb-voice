@@ -449,6 +449,16 @@ export function isFullyReversed(entry: Pick<LedgerEntry, "reversible_inr">): boo
   return ZERO_RUPEES.test(entry.reversible_inr.trim());
 }
 
+/**
+ * Was this entry put right by an operator? A correction names what it corrects in its reference
+ * (`service.adjustment_ref`) and is newer, so it is on the list with it. A refund, a dispute's
+ * set-aside or a payment that was refunded has nothing left to take back either, and nobody
+ * corrected it.
+ */
+export function wasCorrected(entry: Pick<LedgerEntry, "id">, entries: readonly Pick<LedgerEntry, "ref">[]): boolean {
+  return entries.some((other) => other.ref?.startsWith(`adjust:${entry.id}:`));
+}
+
 /** What the operator submits to correct one entry. Strings, because the money one is. */
 export interface AdjustmentDraft {
   /** The `credit_ledger` row being corrected. */

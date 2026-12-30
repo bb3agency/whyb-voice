@@ -176,6 +176,14 @@ _DISPUTE_ROW_SQL: Final = (
     "reason = 'adjustment' AND COALESCE(meta->>'kind', '') IN "
     f"('{DISPUTE_HOLD_KIND}', '{DISPUTE_RELEASE_KIND}')"
 )
+#: Credit that landed and was taken off again by a correction naming its entry: a payment typed
+#: with a zero too many, or sent back to the client by bank transfer. Nothing was bought with it,
+#: so it lowers the credit added and is never spend.
+_TAKEN_OFF_SQL: Final = (
+    "delta < 0 AND reason = 'adjustment' AND COALESCE("
+    "(meta->>'corrects_entry_id') IN (SELECT CAST(x.id AS text) FROM credit_ledger x "
+    "WHERE x.tenant_id = :tid AND x.reason IN ('topup', 'grant', 'bonus')), FALSE)"
+)
 DRAWDOWN_BUCKETS_SQL: Final = (
     "COALESCE(SUM(-delta) FILTER ("
     "  WHERE delta < 0 AND reason = 'usage'"
@@ -186,7 +194,8 @@ DRAWDOWN_BUCKETS_SQL: Final = (
     "  AND (meta->>'kind') = :ai_kind), 0), "
     "COALESCE(SUM(-delta) FILTER (WHERE delta < 0 AND reason = 'adjustment'"
     f"  AND (meta->>'kind') IS DISTINCT FROM {_EXPIRY_KIND_SQL}"
-    f"  AND NOT ({REFUND_HOLD_ROW_SQL}) AND NOT ({_DISPUTE_ROW_SQL})), 0), "
+    f"  AND NOT ({REFUND_HOLD_ROW_SQL}) AND NOT ({_DISPUTE_ROW_SQL})"
+    f"  AND NOT ({_TAKEN_OFF_SQL})), 0), "
     "COALESCE(SUM(-delta) FILTER ("
     "  WHERE delta < 0 AND reason = 'usage'"
     f"  AND (meta->>'kind') = {_RENTAL_KIND_SQL}), 0), "
@@ -199,12 +208,14 @@ DRAWDOWN_BUCKETS_SQL: Final = (
 
 #: Credit that LANDED: payments, pack bonuses, positive adjustments and goodwill grants
 #: (D-535). Shared with the statement list's "credit added" for the reason above. Lapsed
-#: credit given back is not credit added: it reduces "credit expired" instead.
+#: credit given back is not credit added: it reduces "credit expired" instead. Less what a
+#: correction took off again (`_TAKEN_OFF_SQL`), in the window the correction lands in.
 CREDIT_ADDED_SQL: Final = (
     "COALESCE(SUM(delta) FILTER ("
     "  WHERE delta > 0 AND reason IN ('topup', 'bonus', 'adjustment', 'grant')"
     f"  AND NOT ({_RESTORED_SQL}) AND NOT ({REFUND_HOLD_ROW_SQL})"
     f"  AND NOT ({_DISPUTE_ROW_SQL})), 0)"
+    f" + COALESCE(SUM(delta) FILTER (WHERE {_TAKEN_OFF_SQL}), 0)"
 )
 
 #: Money on its way back to, or returned to, the client's own card or bank: refunds, and
@@ -264,7 +275,8 @@ class Drawdown:
     calls_inr: Decimal
     ai_assist_inr: Decimal
     #: Operator corrections that took credit BACK. A positive adjustment is money added and
-    #: is counted in `added_inr` below, where a client will look for it.
+    #: is counted in `added_inr` below, where a client will look for it; one that takes off a
+    #: payment or a gift again lowers that figure (`_TAKEN_OFF_SQL`) and is not counted here.
     adjustments_inr: Decimal
     spent_inr: Decimal
     #: Payments, pack bonuses and positive adjustments that landed in the window.
