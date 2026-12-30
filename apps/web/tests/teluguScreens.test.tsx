@@ -8,6 +8,7 @@ import { NotificationCenter } from "@/components/arc/notification-center";
 import { useDraftHold } from "@/components/draftHold";
 import { OFFLINE_MOVE } from "@/components/leaveGuard";
 import { liveRatePhrase } from "@/lib/api/liveRate";
+import { walletEntryLabel } from "@/lib/api/wallet";
 import { ApiProblem } from "@/lib/api/client";
 import { UnsavedRegistry, useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { putWords, say } from "@/lib/words/say";
@@ -68,6 +69,11 @@ describe("in Telugu", () => {
 
   it("the price of the calls running now is not half in English", () => {
     expect(liveRatePhrase({ calls: 1, inr_per_min: "4.50" })).toBe("దాదాపు ₹4.50 నిమిషానికి");
+  });
+
+  it("the credit history names a charge as the rest of Billing does", () => {
+    expect(walletEntryLabel({ label: "Phone number rental", reason: "usage" })).toBe("Phone number rent");
+    expect(walletEntryLabel({ label: null, reason: "topup" })).toBe("Credit add అయింది");
   });
 
   it("the bell says both lines of an item, as Needs attention does", () => {
