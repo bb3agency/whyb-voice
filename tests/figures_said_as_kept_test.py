@@ -117,7 +117,6 @@ SENTENCES: tuple[tuple[str, str], ...] = (
     ("apps/api/ingest/policy_routes.py", f"between {OPENS} AM and {PM} PM"),
     ("apps/api/copilot/account_actions.py", f"{OPENS} AM-{PM} PM"),
     ("apps/api/copilot/set_actions.py", f"Between {OPENS}am and {PM}pm India time"),
-    ("apps/workers/first_run.py", f"within {OPENS}am to {PM}pm"),
     # Links and codes.
     ("apps/api/admin/routes.py", f"The {hours(admin_service.INVITE_TTL):.0f}-hour clock"),
     ("apps/api/tenancy/routes.py", f"the {hours(admin_service.INVITE_TTL):.0f}-hour clock"),

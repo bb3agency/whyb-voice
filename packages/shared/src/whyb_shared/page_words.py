@@ -34,7 +34,7 @@ def _raw() -> dict[str, Any]:
 
 #: Letters and digits of any script with the marks and joiners that belong to them: `\w` alone
 #: cuts a Telugu or Hindi word at each vowel sign.
-_WORD: Final = re.compile("[\\w\u0900-\u0963\u0966-\u0dff\u200c\u200d]+")
+_WORD: Final = re.compile(r"[\w\u0900-\u0963\u0966-\u0dff\u200c\u200d]+")
 _CAPITAL: Final = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|_")
 
 

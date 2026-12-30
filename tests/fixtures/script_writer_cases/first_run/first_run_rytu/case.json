@@ -16,9 +16,8 @@
   "facts": ["We are Rytu Khata, an app that helps farmers keep their farm expenses, crop sales and profit on their phone."],
   "rules": ["never promise", "never ask for an otp"],
   "numbers": [],
-  "calling_window": {"start": "09:00", "end": "18:00"},
+  "calling_window": null,
   "answers": [
-    {"match": "\\b(?:when|time|hours)\\b", "ticks": ["9am to 6pm", "9 am to 6 pm"]},
     {"match": "\\b(?:never|must not|avoid)\\b", "ticks": ["promise", "otp"]}
   ],
   "one_thing": "",

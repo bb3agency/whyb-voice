@@ -674,12 +674,10 @@ def test_the_first_run_cases_are_apart_from_the_script_case_set() -> None:
 def test_the_brief_is_read_by_the_products_own_code() -> None:
     case, rec = _first_run()
     made = ev.first_run_made(case, rec.questions)
-    # The gate drops the areas question for an app nobody comes to.
-    assert [q.prompt for q in made.questions] == [
-        "When may the agent call farmers?",
-        "What must the agent never say or promise?",
-    ]
-    assert made.calling_hours == {"start": "09:00", "end": "18:00"}
+    # The gate drops the areas question for an app nobody comes to, and when the agent may call,
+    # which the campaign's own hours settle (D-1350).
+    assert [q.prompt for q in made.questions] == ["What must the agent never say or promise?"]
+    assert made.calling_hours is None
     assert made.main_task.startswith(case.brief[:60])
     assert ("", "Never promise a call-back time") in made.pinned
 
@@ -710,7 +708,7 @@ def test_an_areas_question_kept_for_an_app_is_found() -> None:
     # business is remote, so the eval still finds it.
     unknown = replace(case, has_premises=None, goes_ahead=None)
     found = ev.score_first_run(unknown, rec).findings["questions"]
-    assert found == ["questions.q3: asks where a business nobody comes to is or serves"]
+    assert found == ["questions.q2: asks where a business nobody comes to is or serves"]
 
 
 def test_an_urgent_number_must_reach_the_call() -> None:
