@@ -20,7 +20,7 @@ and Call again follows the call that broke. It was no try of the campaign's, so 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Final, Literal
 from uuid import UUID
 
@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.crm.cut_short import party_sql, spoke_sql, was_cut_short
 from apps.api.crm.note_language import shown_line
+from apps.api.crm.outcomes import WRITTEN_UP_WITHIN
 from apps.api.db.result import rowcount_of
 
 #: The most people one read names; the total says how many there are.
@@ -106,9 +107,6 @@ _SPOKEN_SINCE_SQL: Final = text(
     "updated_at = now() WHERE cc.id = :contact AND cc.status = 'dialing' "
     f"AND EXISTS (SELECT 1 {_SINCE_THEIR_TRY})"
 )
-#: How long a call that is over may take to be written up. Past it, nobody will say that the person
-#: hung up at once, and it stands as a conversation.
-_WRITTEN_UP_WITHIN: Final = timedelta(minutes=30)
 #: NULL: no such call. False: there is one, and what it came to is not written yet.
 _SPOKEN_BEFORE_DIAL_SQL: Final = text(
     "SELECT (SELECT bool_or(k.outcome_tag IS NOT NULL OR k.played_s IS NOT NULL "
@@ -272,7 +270,7 @@ async def spoken_before_dial(
     tried again, and finds nobody waiting once this claim is made."""
     written = await session.scalar(
         _SPOKEN_BEFORE_DIAL_SQL,
-        {"contact": contact_id, "late": _WRITTEN_UP_WITHIN.total_seconds()},
+        {"contact": contact_id, "late": WRITTEN_UP_WITHIN.total_seconds()},
     )
     if written is None:
         return None

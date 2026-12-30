@@ -49,6 +49,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Final, get_args
 
 from whyb_shared.extraction import (
@@ -190,6 +191,20 @@ def unserved_sql(alias: str) -> str:
         f"(COALESCE({alias}.ending ->> 'agent_spoke', '') = 'false' "
         f"AND (COALESCE({alias}.ending ->> 'how', '') = 'provider_failed' "
         f"OR COALESCE({alias}.ending ->> 'cut_short', '') = 'true'))"
+    )
+
+
+#: How long a call that is over may take to be written up. Past it, nobody will say that the person
+#: hung up at once, and it stands as a conversation.
+WRITTEN_UP_WITHIN: Final = timedelta(minutes=30)
+
+
+def being_written_sql(alias: str) -> str:
+    """The `calls` row `alias`, known to be over, may yet turn out to have been no conversation:
+    what it came to is not written. True or false, never NULL."""
+    return (
+        f"({alias}.outcome_tag IS NULL AND {alias}.played_s IS NULL AND {alias}.updated_at > "
+        f"now() - interval '{int(WRITTEN_UP_WITHIN.total_seconds())} seconds')"
     )
 
 

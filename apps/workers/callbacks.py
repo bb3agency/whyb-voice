@@ -98,6 +98,11 @@ ENGINE_DOWN_REASON = "The phone system was not answering; we will try again shor
 #: ...and when a call with them was still on the line when it fell due.
 ON_A_CALL_REASON = "They were still on a call with us; we will try again shortly."
 
+#: They are off a call with the business that is not written up yet. The words are a campaign's for
+#: the same wait (`campaigns/waiting_words.json`).
+JUST_SPOKEN_RULE: Final = "just_spoken"
+JUST_SPOKEN_REASON: Final = "They were just on a call with you."
+
 #: The code of a dial refused because calls are starting too fast
 #: (`vendor_http.EngineRateLimitedError`, `dial_lines.engine_backoff_refusal`).
 ENGINE_RATE_LIMITED_RULE: Final = "engine_rate_limited"
@@ -188,15 +193,22 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     reason=appointment_calls.STALE_REASON,
                 )
                 continue
-            if (
-                step_call is not None
-                and await follow_up_runner.callback_still_wanted(session, step_call) == "stale"
-            ):
+            wanted = (
+                await follow_up_runner.callback_still_wanted(session, step_call)
+                if step_call is not None
+                else "dial"
+            )
+            if wanted == "stale":
                 await callbacks.settle(
                     session,
                     callback.id,
                     status="cancelled",
                     reason=follow_up_runner.STALE_CALLBACK_REASON,
+                )
+                continue
+            if wanted == "being_written":
+                await callbacks.defer(
+                    session, callback.id, rule=JUST_SPOKEN_RULE, reason=JUST_SPOKEN_REASON
                 )
                 continue
             # A RETRY OF A NEW LEAD'S CALL (D-716) was booked before the last try's outcome
@@ -226,6 +238,11 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 if verdict == "on_a_call":
                     await callbacks.defer(
                         session, callback.id, rule="lead_on_a_call", reason=ON_A_CALL_REASON
+                    )
+                    continue
+                if verdict == "being_written":
+                    await callbacks.defer(
+                        session, callback.id, rule=JUST_SPOKEN_RULE, reason=JUST_SPOKEN_REASON
                     )
                     continue
             if await callbacks.hold_if_campaign_paused(session, callback.id):
