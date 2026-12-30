@@ -703,7 +703,9 @@ def _from_structured_data(contact: _Contact, sources: list[str]) -> None:
             if not isinstance(thing, dict):
                 continue
             things += [held for held in thing.values() if isinstance(held, dict | list)]
-            sorts = {_text_of(sort).rsplit("/", 1)[-1].casefold() for sort in _all_of(thing.get("@type"))}
+            sorts = {
+                _text_of(sort).rsplit("/", 1)[-1].casefold() for sort in _all_of(thing.get("@type"))
+            }
             if not sorts or sorts & page_words.items("not_the_business"):
                 continue
             for number in _all_of(thing.get("telephone")):

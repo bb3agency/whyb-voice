@@ -57,9 +57,11 @@ def test_answers_and_tabs_that_open_with_a_tap_are_read() -> None:
 
 
 def test_the_contact_details_of_the_header_and_the_footer_are_kept_as_one_block() -> None:
-    page = f"""<header><a href="/"><img alt="logo"></a><a href="tel:+919848000000">Call us</a></header>
+    page = f"""<header><a href="/"><img alt="logo"></a>
+      <a href="tel:+919848000000">Call us</a></header>
     <main><h1>Prices</h1><p>{PROSE}</p></main>
-    <footer><h4>Quick links</h4><ul><li><a href="/a">About</a></li><li><a href="/b">Blog</a></li></ul>
+    <footer><h4>Quick links</h4><ul><li><a href="/a">About</a></li>
+      <li><a href="/b">Blog</a></li></ul>
       <h4>Visit us</h4><p>12-3 Main Road,<br>Kukatpally,<br>Hyderabad 500072</p>
       <p>Mon - Sat: 9:30 am - 8 pm</p>
       <p>Write to <a href="mailto:hello@example.in?subject=x">hello@example.in</a></p>
@@ -151,9 +153,7 @@ def test_a_hidden_item_with_no_end_tag_hides_only_itself() -> None:
 
 def test_a_telugu_page_is_read_with_its_words_whole() -> None:
     words = "మా క్లినిక్ ప్రతి రోజు ఉదయం తొమ్మిది గంటలకు తెరుస్తాము. మొదటి సందర్శన 300 రూపాయలు. " * 4
-    page = read_page(
-        f"<title>మా గురించి</title><nav><a href='/'>హోమ్</a></nav><p>{words}</p>".encode()
-    )
+    page = read_page(f"<title>మా గురించి</title><nav><a href='/'>హోమ్</a></nav><p>{words}</p>".encode())
     assert (page.text, page.title) == (words.strip(), "మా గురించి")
 
 
@@ -177,7 +177,8 @@ def test_a_page_a_script_draws_is_told_from_a_short_one() -> None:
     drawn = read_page(b"<title>x</title><div id=root>Loading</div><script src=a.js></script>")
     assert drawn.nothing_but_script
     short = read_page(
-        b"<p>We are closed on Mondays. Call us before you come, please.</p><script src=a.js></script>"
+        b"<p>We are closed on Mondays. Call us before you come, please.</p>"
+        b"<script src=a.js></script>"
     )
     assert short.text and not short.nothing_but_script
 

@@ -1,6 +1,7 @@
 """Ends Pip background jobs, teach-box teachings, spoken pieces of the first run's brief, a
-campaign's lists still being read (with their files) and knowledge readings ("Read it again",
-`kb_uploads.read_state = 'reading'`) that a worker abandoned mid-run.
+campaign's lists still being read (with their files), knowledge readings ("Read it again",
+`kb_uploads.read_state = 'reading'`) and websites being read (`kb_sites.state`) that a worker
+abandoned mid-run.
 
 Both workers claim a row by moving it out of `queued` (`copilot/jobs.claim_job`,
 `kb_teach.run_kb_teaching`). A redeploy cancels the attempt and arq retries it, and the
@@ -46,9 +47,11 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.first_run.service import HEAR_JOB
 from apps.api.kb.reading import READ_KB_UPLOAD_JOB
+from apps.api.kb.sites import READ_KB_SITE_JOB
 from apps.api.kb.uploads import drop_stored_files
 from apps.api.teach.teaching import TEACH_JOB, drop_voice_note
 from apps.workers.kb_read import SETTLE_STALE_READS_SQL
+from apps.workers.kb_site import SETTLE_STALE_SITES_SQL, SETTLE_WORDS
 
 log = get_logger(__name__)
 
@@ -149,7 +152,14 @@ async def tenants_with_recent_work(now: datetime) -> list[UUID]:
             await session.execute(
                 text(_TENANTS_SQL),
                 {
-                    "jobs": [COPILOT_JOB, TEACH_JOB, READ_KB_UPLOAD_JOB, HEAR_JOB, READ_LIST_JOB],
+                    "jobs": [
+                        COPILOT_JOB,
+                        TEACH_JOB,
+                        READ_KB_UPLOAD_JOB,
+                        READ_KB_SITE_JOB,
+                        HEAR_JOB,
+                        READ_LIST_JOB,
+                    ],
                     "since": now - TENANT_LOOKBACK,
                     "limit": MAX_TENANTS_PER_TICK,
                 },
@@ -217,6 +227,11 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
                     await drop_stored_files(session, tenant_id=tenant_id, upload_id=list_id)
                 readings_ended += rowcount_of(
                     await session.execute(text(SETTLE_STALE_READS_SQL), {"cutoff": cutoff})
+                )
+                readings_ended += rowcount_of(
+                    await session.execute(
+                        text(SETTLE_STALE_SITES_SQL), {"cutoff": cutoff, **SETTLE_WORDS}
+                    )
                 )
         except Exception as failure:
             failed += 1

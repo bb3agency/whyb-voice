@@ -87,6 +87,8 @@ def tidy(url: str) -> str:
     pairs = [pair for pair in parsed.query.decode("ascii", "ignore").split("&") if pair]
     kept = [pair for pair in pairs if _name_of(pair) not in page_words.items("tracking_queries")]
     query = "&".join(kept).encode() if kept else None
+    if parsed.path == "/":
+        parsed = parsed.copy_with(path="/")
     return str(parsed.copy_with(fragment=None, query=query))
 
 
@@ -430,9 +432,7 @@ def blocks_of_its_own(blocks: Sequence[str], elsewhere: Callable[[str], bool]) -
         block
         for at, block in enumerate(blocks)
         if not repeated[at]
-        or (
-            len(block.split()) < _SHORT_WORDS and at + 1 < len(blocks) and not repeated[at + 1]
-        )
+        or (len(block.split()) < _SHORT_WORDS and at + 1 < len(blocks) and not repeated[at + 1])
     ]
 
 
@@ -467,6 +467,10 @@ class KeptElsewhere:
 _TITLE_CUT: Final = re.compile(r"\s*[|\u00b7\u00bb]\s*|\s+[\-\u2013\u2014:]+\s+")
 
 
+#: The first part of a title shorter than this is not a name by itself.
+_LEAST_NAME: Final = 4
+
+
 def names_of(titles: Sequence[tuple[str, str]]) -> list[str]:
     """A name for each page from its `(title, first heading)`: "Fees" of "Fees | Example Clinic",
     the part most of the site's titles share being the site's. "" where a page has neither."""
@@ -475,7 +479,11 @@ def names_of(titles: Sequence[tuple[str, str]]) -> list[str]:
     names = []
     for parts, (_title, heading) in zip(cut, titles, strict=True):
         own = [p for p in parts if len(titles) < 3 or shared[p.casefold()] * 2 < len(titles)]
-        names.append(" ".join((own[0] if own else heading).split()))
+        name = own[0] if own else heading
+        if own[1:] and len(name) < _LEAST_NAME:
+            # "Top - Notch Dental Services" was one name.
+            name = f"{name} - {own[1]}"
+        names.append(" ".join(name.split()))
     return names
 
 

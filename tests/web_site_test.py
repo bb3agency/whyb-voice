@@ -202,12 +202,13 @@ def test_pages_are_named_by_their_own_part_of_the_title() -> None:
         ("Fees | Example Clinic", ""),
         ("Example Clinic", "Our doctors"),
         ("", ""),
+        ("Top - Notch Services | Example Clinic", ""),
     ]
-    assert web_site.names_of(titles) == ["Home", "Fees", "Our doctors", ""]
+    assert web_site.names_of(titles) == ["Home", "Fees", "Our doctors", "", "Top - Notch Services"]
 
 
 def test_every_word_list_is_one_the_code_can_read() -> None:
     for name in ("furniture", "opens_on_a_tap", "leave_out_words", "bot_check", "not_found"):
         assert page_words.phrases(name).search("zzz") is None
-    assert [kind.kind for kind in page_words.kinds()][0] == "about"
+    assert page_words.kinds()[0].kind == "about"
     assert all(kind.words.search("zzz") is None for kind in page_words.kinds())

@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
@@ -1142,7 +1142,15 @@ async def delivered_source_count(session: AsyncSession) -> int:
 
 
 async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> int:
-    """Make an APPROVED source the live version of its name for every agent of the tenant.
+    return (await publish_sources(session, tenant_id=tenant_id, source_ids=[source_id]))[0]
+
+
+async def publish_sources(
+    session: AsyncSession, *, tenant_id: UUID, source_ids: Sequence[UUID]
+) -> list[int]:
+    """Make each APPROVED source the live version of its name for every agent of the tenant, and
+    bring the agents up to all of them at once: a website is up to fifty pages, and every agent
+    would otherwise be compiled and sent fifty times under the client's knowledge lock.
 
     A source belongs to the client and every one of its agents answers from it (D-689): the
     agents carry what fits in their instructions (`agents/hot_facts.py`) and look the rest up
@@ -1155,6 +1163,40 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     ORDER: the activation flip first, then the projection, the agents and the search index, because
     each reads what the flip decided.
     """
+    names: list[str] = []
+    versions: list[int] = []
+    gone: list[str] = []
+    for source_id in source_ids:
+        name, version, replaced = await _go_live(session, tenant_id=tenant_id, source_id=source_id)
+        names.append(name)
+        versions.append(version)
+        gone.append(replaced)
+    await request_index(session, tenant_id=tenant_id)
+    await drop_from_training(session, tenant_id=tenant_id, gone="\n\n".join(filter(None, gone)))
+    refreshed = await _refresh_agents(session, tenant_id=tenant_id)
+    await _sync_search(session, tenant_id=tenant_id)
+    await _rewrite_training(session, tenant_id=tenant_id, names=names)
+    # AND THE EXTERNAL SEARCH INDEX (box 3). A no-op where box 3 is not adopted; where it
+    # is, it cannot fail the publish — the difference-driven sweep converges.
+    for source_id, version in zip(source_ids, versions, strict=True):
+        indexed = await refresh_indexed_source(session, tenant_id=tenant_id, source_id=source_id)
+        log.info(
+            "kb_published",
+            extra={
+                "source_id": str(source_id),
+                "version": version,
+                "agents": refreshed,
+                "indexed": indexed.ingested if indexed else None,
+            },
+        )
+    return versions
+
+
+async def _go_live(
+    session: AsyncSession, *, tenant_id: UUID, source_id: UUID
+) -> tuple[str, int, str]:
+    """The flip and the projection of one source: `(its name, its version, what the version it
+    replaces said)`."""
     row = (
         await session.execute(
             text("SELECT name, status, version, approved_at FROM kb_sources WHERE id = :sid"),
@@ -1228,27 +1270,12 @@ async def publish_source(session: AsyncSession, *, tenant_id: UUID, source_id: U
     # THE RETRIEVAL PROJECTION (D-502), in the publish's own transaction, which is the
     # property `docs/evidence/kb-retrieval-bakeoff.md` §5.2 picked pgvector for.
     await project_chunks(session, tenant_id=tenant_id, source_id=source_id)
-    await request_index(session, tenant_id=tenant_id)
-    await drop_from_training(session, tenant_id=tenant_id, gone=gone)
-    refreshed = await _refresh_agents(session, tenant_id=tenant_id)
-    await _sync_search(session, tenant_id=tenant_id)
-    await _rewrite_training(session, tenant_id=tenant_id, name=name)
-    # AND THE EXTERNAL SEARCH INDEX (box 3). A no-op where box 3 is not adopted; where it
-    # is, it cannot fail the publish — the difference-driven sweep converges.
-    indexed = await refresh_indexed_source(session, tenant_id=tenant_id, source_id=source_id)
-    log.info(
-        "kb_published",
-        extra={
-            "source_id": str(source_id),
-            "version": version,
-            "agents": refreshed,
-            "indexed": indexed.ingested if indexed else None,
-        },
-    )
-    return int(version)
+    return name, int(version), gone
 
 
-async def _rewrite_training(session: AsyncSession, *, tenant_id: UUID, name: str) -> None:
+async def _rewrite_training(
+    session: AsyncSession, *, tenant_id: UUID, names: Iterable[str]
+) -> None:
     """What the agents know changed, so Pip rewrites the company training from it (D-1034).
     The taught facts reach every agent as known facts already and are not written from."""
     # Deferred: `teach.facts` imports this module.
@@ -1257,7 +1284,7 @@ async def _rewrite_training(session: AsyncSession, *, tenant_id: UUID, name: str
     from apps.api.teach.facts import FACTS_SOURCE_NAME
     from apps.api.tenancy.business_copy import queue_on_change
 
-    if name != FACTS_SOURCE_NAME:
+    if any(name != FACTS_SOURCE_NAME for name in names):
         await queue_digests(session, tenant_id=tenant_id)
         await schedule_write(session, tenant_id, reason="knowledge_changed")
         # The business copy reads the knowledge on file by title.
@@ -1353,7 +1380,14 @@ async def publish_unless_superseded(
 async def withdraw_source(
     session: AsyncSession, *, tenant_id: UUID, source_id: UUID, keep: bool = False
 ) -> None:
-    """Take one source off every agent: stop it being live and searchable.
+    await withdraw_sources(session, tenant_id=tenant_id, source_ids=[source_id], keep=keep)
+
+
+async def withdraw_sources(
+    session: AsyncSession, *, tenant_id: UUID, source_ids: Sequence[UUID], keep: bool = False
+) -> None:
+    """Take sources off every agent, all at once for `publish_sources`' reason: stop them being
+    live and searchable.
 
     `keep`: it stays the client's approved version, only off the calls (`digest.use_on_calls`).
     Archived is what a replaced version is, which no list shows first and retention deletes.
@@ -1365,46 +1399,52 @@ async def withdraw_source(
     second "just delete it" path would be the place that forgets the instructions, and the
     agents would go on reciting a document nobody can find.
     """
-    exists = (
+    found = (
         await session.execute(
-            text("SELECT name, is_active FROM kb_sources WHERE id = :sid"), {"sid": source_id}
+            text("SELECT id, name, is_active FROM kb_sources WHERE id = ANY(:sids)"),
+            {"sids": list(source_ids)},
         )
-    ).first()
-    if exists is None:
+    ).all()
+    if len(found) < len(set(source_ids)):
         raise ProblemError.not_found("Knowledge source")
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
-    gone = await words_of(session, [source_id]) if exists.is_active else ""
+    live = [row for row in found if row.is_active]
+    gone = await words_of(session, [UUID(str(row.id)) for row in live]) if live else ""
 
     await session.execute(
         text(
             "UPDATE kb_sources SET is_active = false, updated_at = now(), "
             "status = CASE WHEN CAST(:keep AS boolean) THEN status ELSE 'archived' END "
-            "WHERE id = :sid"
+            "WHERE id = ANY(:sids)"
         ),
-        {"sid": source_id, "keep": keep},
+        {"sids": list(source_ids), "keep": keep},
     )
     await session.execute(
-        text("UPDATE kb_chunks SET is_active = false, updated_at = now() WHERE source_id = :sid"),
-        {"sid": source_id},
+        text(
+            "UPDATE kb_chunks SET is_active = false, updated_at = now() "
+            "WHERE source_id = ANY(:sids)"
+        ),
+        {"sids": list(source_ids)},
     )
     await drop_from_training(session, tenant_id=tenant_id, gone=gone)
     # For `publish_source`'s reason in the other direction: a withdrawal that left the
     # instructions alone would take the source off every screen while the agent recited it.
     refreshed = await _refresh_agents(session, tenant_id=tenant_id)
     await _sync_search(session, tenant_id=tenant_id)
-    if exists.is_active:
-        await _rewrite_training(session, tenant_id=tenant_id, name=str(exists.name))
+    if live:
+        await _rewrite_training(session, tenant_id=tenant_id, names=[str(r.name) for r in live])
     # AND THE EXTERNAL SEARCH INDEX: the chunks went inactive above, so every document this
     # source put in box 3 is an orphan and this call takes it out.
-    unindexed = await refresh_indexed_source(session, tenant_id=tenant_id, source_id=source_id)
-    log.info(
-        "kb_withdrawn",
-        extra={
-            "source_id": str(source_id),
-            "agents": refreshed,
-            "unindexed": unindexed.withdrawn if unindexed else None,
-        },
-    )
+    for source_id in source_ids:
+        unindexed = await refresh_indexed_source(session, tenant_id=tenant_id, source_id=source_id)
+        log.info(
+            "kb_withdrawn",
+            extra={
+                "source_id": str(source_id),
+                "agents": refreshed,
+                "unindexed": unindexed.withdrawn if unindexed else None,
+            },
+        )
 
 
 async def catch_up_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> bool | None:

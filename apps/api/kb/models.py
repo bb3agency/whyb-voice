@@ -24,8 +24,8 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
-from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -431,7 +431,7 @@ class KbUpload(PKMixin, TimestampMixin, Base):
             "calls_use IS NULL OR calls_use IN ('asked', 'yes', 'no')",
             name="ck_kb_uploads_calls_use",
         ),
-        Index("ix_kb_uploads_site", "site_id", postgresql_where=sql_text("site_id IS NOT NULL")),
+        Index("ix_kb_uploads_site", "site_id", postgresql_where=text("site_id IS NOT NULL")),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(

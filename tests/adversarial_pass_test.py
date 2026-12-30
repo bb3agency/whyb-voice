@@ -553,6 +553,14 @@ async def _seed_one_of_everything(tenant_id: uuid.UUID, user_id: uuid.UUID) -> d
                 "'connected')",
                 {},
             ),
+            # D-1348: a client's website. A neighbour removing it would take its pages off
+            # somebody else's agents.
+            (
+                "site_id",
+                "INSERT INTO kb_sites (id, tenant_id, home_url, host, state, pages_wanted) "
+                "VALUES (:i, :t, 'https://clinic.example/', 'clinic.example', 'ready', 15)",
+                {},
+            ),
             # D-904: a team address. A neighbour confirming, re-coding, defaulting or removing
             # it would decide who hears this business's callers' numbers.
             (
@@ -1461,6 +1469,9 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("GET", "/v1/kb/uploads/{upload_id}/text", {}, {}),
     ("PATCH", "/v1/kb/uploads/{upload_id}", {"name": "Summer prices"}, {}),
     ("POST", "/v1/kb/uploads/{upload_id}/read", {}, {}),
+    # D-1348: a whole website, read again or removed with every page under it.
+    ("POST", "/v1/kb/sites/{site_id}/read", {"more": True}, {}),
+    ("DELETE", "/v1/kb/sites/{site_id}", {}, {}),
     # A file's call instructions written into the agents' scripts as a suggestion.
     # D-893 L7: a typed note renamed, removed and put back from the knowledge page.
     ("PATCH", "/v1/kb/notes/{note_id}", {"name": "Summer hours"}, {}),

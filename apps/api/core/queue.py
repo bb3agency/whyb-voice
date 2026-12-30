@@ -137,6 +137,8 @@ BULK_JOBS: Final[frozenset[str]] = frozenset(
         # Document reads: text extraction, OCR, then the vendor upload.
         "ingest_kb_source",
         "read_kb_upload",
+        # A client's website, page after page, a second apart.
+        "read_kb_site",
         # A client's sources read by a model, up to eight files of four requests each.
         "write_kb_digests",
         # Simulated test conversations and the improvement pass: many model turns each.

@@ -255,7 +255,7 @@ LINK_TO_A_FILE_DETAIL: Final = (
 _FILE_STARTS: Final = (b"%PDF-", b"PK\x03\x04", b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")
 
 
-def _opens_a_file(body: bytes) -> bool:
+def opens_a_file(body: bytes) -> bool:
     return body.startswith(_FILE_STARTS) or b"\x00" in body[:1024]
 
 
@@ -679,7 +679,7 @@ async def read_saved_copy(
                 source_id=source_id,
                 detail="We could not open that page. Check the address works in a browser.",
             )
-        if _opens_a_file(body):
+        if opens_a_file(body):
             return await _not_read(
                 session, upload_id=upload_id, source_id=source_id, detail=LINK_TO_A_FILE_DETAIL
             )
@@ -782,6 +782,7 @@ __all__ = [
     "ScanReading",
     "UnreadablePdfError",
     "keep_words",
+    "opens_a_file",
     "page_of_its_own",
     "page_text",
     "read_kb_upload",

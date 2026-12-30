@@ -1063,7 +1063,13 @@ kb_uploads(id, tenant_id, agent_id, source_id, source_kind ENUM[pdf,url,docx,txt
   ocr], extractor, ingest_status ENUM[received,converting,conversion_unavailable,
   conversion_failed,processing,processed,error], ingest_detail, content_digest,
   last_checked_at, change_detected_at, read_state ENUM[reading,ready,failed] NULL,
-  read_detail, page_count, UNIQUE(source_id))
+  read_detail, page_count, site_id → kb_sites ON DELETE SET NULL, digest JSONB, digest_state
+  ENUM[writing,ready,failed,no_allowance] NULL, calls_use ENUM[asked,yes,no] NULL,
+  UNIQUE(source_id))
+  -- site_id (D-1348, migration c3d8f1a6e4b9): the website this page was found on. digest and
+  -- digest_state (D-1349): what it says in short (`kb/digest.py`). calls_use: the owner's answer on
+  -- a source written for somebody else than callers. A changed page's next version and a file sent
+  -- in place of another carry site_id and calls_use on.
   -- read_state/read_detail/page_count (D-893 L8, migration f2b7d4e9a1c6): how reading a
   -- PDF's or a link's words into kb_documents went, apart from ingest_status, because the
   -- PDF is published as its file whether or not its words could be read. NULL for every
@@ -1087,6 +1093,16 @@ kb_uploads(id, tenant_id, agent_id, source_id, source_kind ENUM[pdf,url,docx,txt
   -- a member linked it (D-658), for review when an operator did, the live one serving
   -- until the new one is published. FORCEd RLS `tenant_isolation` in the same migration: every row either is the
   -- client's content or names an object-storage key that dereferences to it.
+kb_sites(id, tenant_id, home_url, host, state ENUM[reading,ready,failed], detail, pages_wanted,
+  pages_found, auto_approve, created_by, read_at, digest JSONB, digest_state, UNIQUE(tenant_id,
+  host))
+  -- A WEBSITE the client gave by its home address (D-1348, migration c3d8f1a6e4b9), read by
+  -- `workers/kb_site.read_kb_site`. Its pages are ordinary kb_uploads links with site_id set, so
+  -- approval, publishing, re-reading and removal are the link's own. host is without `www.`, and
+  -- with the path of a shared host (`sites.google.com/view/its-name`). pages_wanted: how many this
+  -- reading may keep; pages_found: how many are worth reading, kept or not. auto_approve and
+  -- created_by are the last person's who asked for a reading. FORCEd RLS `tenant_isolation`;
+  -- deleted with the account (`workers/account_words.py`).
 kb_chunks(id, tenant_id, agent_id, source_id, document_id, tsv tsvector,
   embedding vector(1536), embed_model TEXT, embed_dim INT, embed_state TEXT,
   chunk_meta JSONB, version INT, is_active BOOL)   -- BUILT (D-502, migration dc1aaeeeff02)

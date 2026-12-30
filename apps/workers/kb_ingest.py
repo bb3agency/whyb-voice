@@ -119,6 +119,11 @@ SWEEP_MINUTES: Final = {7, 37}
 #: of weeks, and every read is a request to somebody else's server made on their behalf.
 RESCRAPE_AFTER = timedelta(days=1)
 
+#: The same for a page of a website that was read whole. A week, because fifty of them would be a
+#: tick's whole share every day, for one client and from one server; "Read again" reads them at
+#: once.
+RESCRAPE_SITE_PAGE_AFTER = timedelta(days=7)
+
 #: How many links one tick will read. The COST bound of the sweep, in somebody else's
 #: bandwidth as much as in our worker slots (`kb_gloss.MAX_CHUNKS_PER_TICK`'s argument).
 MAX_LINKS_PER_TICK: Final = 50
@@ -250,7 +255,8 @@ def reads_as_markdown(kind: str, filename: str | None, body: str) -> bool:
 
 _ROW_SQL = """
 SELECT u.id, u.source_kind, u.original_key, u.content_type, u.ingest_status,
-       u.original_sha256, s.status, u.text_provenance, s.submitted_by, u.original_filename
+       u.original_sha256, s.status, u.text_provenance, s.submitted_by, u.original_filename,
+       u.calls_use
 FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
 WHERE u.source_id = :sid
 """
@@ -584,6 +590,15 @@ NOTHING_READ_DETAIL: Final[dict[str, str]] = {
     "and upload it, or send its pages as photos.",
 }
 
+#: An item its owner keeps off calls, sent again: the version before it, off the calls too, is
+#: replaced as a publish would replace it.
+_REPLACES_KEPT_OFF_SQL = """
+UPDATE kb_sources o SET status = 'archived', updated_at = now()
+FROM kb_sources n
+WHERE n.id = :sid AND o.tenant_id = n.tenant_id AND o.name = n.name AND o.version < n.version
+  AND o.status = 'approved' AND NOT o.is_active
+"""
+
 _EARLIER_WORDS_LIVE_SQL = """
 SELECT EXISTS (
   SELECT 1 FROM kb_sources n
@@ -794,6 +809,11 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
                 {"id": upload_id},
             )
             return "awaiting_review"
+
+        if row[10] == "no":
+            await session.execute(text(_REPLACES_KEPT_OFF_SQL), {"sid": source_id})
+            await _mark(session, upload_id, UPLOAD_PROCESSED)
+            return "kept_off_calls"
 
         keeps_earlier = (
             kind in READ_COPY_KINDS
@@ -1025,9 +1045,12 @@ _DUE_LINKS_SQL = """
 SELECT u.id, u.tenant_id, u.source_id, u.source_url, u.content_digest
 FROM kb_uploads u
 WHERE u.source_kind = 'url'
-  AND (u.last_checked_at IS NULL OR u.last_checked_at < :due)
+  AND (u.last_checked_at IS NULL OR u.last_checked_at
+       < CASE WHEN u.site_id IS NULL THEN CAST(:due AS timestamptz) ELSE :site_due END)
   AND u.tenant_id <> ALL(:closed)
-ORDER BY u.last_checked_at NULLS FIRST
+-- Each client's oldest first, then each one's second: one client's site does not take the tick.
+ORDER BY row_number() OVER (PARTITION BY u.tenant_id ORDER BY u.last_checked_at NULLS FIRST, u.id),
+         u.last_checked_at NULLS FIRST
 LIMIT :limit
 """
 
@@ -1148,7 +1171,7 @@ LIMIT :limit
 _REPARSE_ROW_SQL = """
 SELECT u.source_id, u.original_key, u.original_filename, u.original_sha256, s.name, s.uri,
        s.submitted_by, s.approved_by, s.status, u.call_instructions, u.text_parser,
-       u.source_kind, u.content_type
+       u.source_kind, u.content_type, u.calls_use
 FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
 WHERE u.id = :id
 """
@@ -1268,10 +1291,11 @@ async def reparse_kb_upload(*, tenant_id: UUID, upload_id: UUID) -> str:
                 text(
                     "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, original_key, "
                     "original_filename, original_bytes, original_sha256, content_type, "
-                    "ingest_status, created_at, updated_at) VALUES (:id, :tid, :sid, :kind, :key, "
-                    ":fname, :bytes, :sha, :content_type, :status, now(), now())"
+                    "ingest_status, calls_use, created_at, updated_at) VALUES (:id, :tid, :sid, "
+                    ":kind, :key, :fname, :bytes, :sha, :content_type, :status, :use, now(), now())"
                 ),
                 {
+                    "use": row[13],
                     "id": new_upload,
                     "tid": tenant_id,
                     "sid": new_source,
@@ -1348,6 +1372,7 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
                 text(_DUE_LINKS_SQL),
                 {
                     "due": now - RESCRAPE_AFTER,
+                    "site_due": now - RESCRAPE_SITE_PAGE_AFTER,
                     "limit": MAX_LINKS_PER_TICK,
                     "closed": list(closed),
                 },
@@ -1688,6 +1713,13 @@ def _runs(words: str) -> list[tuple[str, ...]]:
     return [tuple(said[at : at + 3]) for at in range(max(1, len(said) - 2))] if said else []
 
 
+def same_page_share(before: str, now: str) -> float:
+    """How much of what a page says now it said before, from 0 to 1."""
+    runs = _runs(now)
+    held = set(_runs(before))
+    return sum(run in held for run in runs) / len(runs) if runs else 0.0
+
+
 async def _was_the_front_page(*, tenant_id: UUID, upload_id: UUID, page: bytes) -> bool:
     """Did the owner link another address of the front page (`/index.html`, `/en`, `/?ref=1`)? It
     then reads the same as `/` on every day, and its changes are changes. Told apart from an
@@ -1698,9 +1730,8 @@ async def _was_the_front_page(*, tenant_id: UUID, upload_id: UUID, page: bytes) 
     async with tenant_session(tenant_id) as session:
         held = await session.scalar(text(_HELD_WORDS_SQL), {"id": upload_id})
     # Taken apart, since a page of many blocks is slow to read and this is the event loop.
-    now = _runs(await asyncio.to_thread(page_text, page))
-    before = set(_runs(held or ""))
-    return bool(now) and sum(run in before for run in now) >= _SAME_PAGE_SHARE * len(now)
+    now = await asyncio.to_thread(page_text, page)
+    return same_page_share(held or "", now) >= _SAME_PAGE_SHARE
 
 
 async def _recheck_link(
@@ -1739,7 +1770,7 @@ async def _recheck_link(
         still_linked = (
             await session.execute(
                 text(
-                    "SELECT s.name, u.site_id FROM kb_uploads u "
+                    "SELECT s.name, u.site_id, u.calls_use FROM kb_uploads u "
                     "JOIN kb_sources s ON s.id = u.source_id WHERE u.id = :id FOR UPDATE OF u"
                 ),
                 {"id": upload_id},
@@ -1801,11 +1832,12 @@ async def _recheck_link(
         await session.execute(
             text(
                 "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, "
-                "source_url, ingest_status, content_digest, last_checked_at, site_id, created_at, "
-                "updated_at) VALUES (gen_random_uuid(), :tid, :sid, 'url', :url, "
-                ":status, :digest, now(), :site, now(), now())"
+                "source_url, ingest_status, content_digest, last_checked_at, site_id, calls_use, "
+                "created_at, updated_at) VALUES (gen_random_uuid(), :tid, :sid, 'url', :url, "
+                ":status, :digest, now(), :site, :use, now(), now())"
             ),
             {
+                "use": still_linked[2],
                 "site": still_linked[1],
                 "tid": tenant_id,
                 "sid": source_id,
@@ -2024,5 +2056,6 @@ __all__ = [
     "open_page",
     "page_digest",
     "publish_kb_source",
+    "same_page_share",
     "sweep_kb_uploads",
 ]

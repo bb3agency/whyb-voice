@@ -1257,6 +1257,7 @@ class TestRedactionExposure:
             "FirstWordsPartOut.text",
             # A call instruction read out of a document the business uploaded.
             "CallInstructionOut.text",
+            "DigestPointOut.text",
             # D-744: the platform's spoken-style table under review, platform words.
             "EntryValue.text",
             "TurnBody.text",
