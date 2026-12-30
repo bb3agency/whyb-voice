@@ -14,6 +14,7 @@ import {
   correctableEntries,
   entryLabel,
   isFullyReversed,
+  wasCorrected,
   type Credits,
   type LedgerEntry,
   type Payment,
@@ -176,7 +177,7 @@ function LedgerView({
       hideBelow: "sm",
       cell: (entry) => (
         <span className="whitespace-nowrap tabular-nums text-ink-muted">
-          {isFullyReversed(entry) ? "fully corrected" : formatINRExact(entry.reversible_inr)}
+          {!isFullyReversed(entry) ? formatINRExact(entry.reversible_inr) : wasCorrected(entry, wallet.entries) ? "fully corrected" : "nothing"}
         </span>
       ),
     },
