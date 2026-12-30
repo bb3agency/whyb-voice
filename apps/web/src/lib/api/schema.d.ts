@@ -81835,6 +81835,7 @@ export interface operations {
                  */
                 agent_id?: string | null;
                 limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;

@@ -23,7 +23,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
-from apps.api.core.schemas import Strict
+from apps.api.core.schemas import MAX_OFFSET, Strict
 from apps.api.core.upload_route import UploadRoute
 from apps.api.kb import service, sites, store, uploads, versions
 from apps.api.kb.curation import (
@@ -612,12 +612,12 @@ async def list_uploads(
     # Bounded (D-302): a client mints one of these per document they upload and nothing
     # prunes them, so the length is caller-controlled — `list_sources`' ceiling and number.
     limit: int = Query(uploads.MAX_UPLOADS_PAGE, ge=1, le=uploads.MAX_UPLOADS_PAGE),
+    offset: int = Query(0, ge=0, le=MAX_OFFSET),
     _: Principal = Depends(requires("agents:read")),
 ) -> list[UploadOut]:
     del agent_id
-    return [
-        UploadOut.model_validate(row) for row in await uploads.list_uploads(session, limit=limit)
-    ]
+    rows = await uploads.list_uploads(session, limit=limit, offset=offset)
+    return [UploadOut.model_validate(row) for row in rows]
 
 
 @router.get(

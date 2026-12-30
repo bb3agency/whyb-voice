@@ -103,8 +103,11 @@ async def test_a_page_that_changes_every_day_leaves_the_files_in_use_on_the_list
             )
     async with tenant_session(tenant_id) as session:
         listed = await uploads.list_uploads(session, limit=3)
+        rest = await uploads.list_uploads(session, limit=3, offset=3)
     assert listed[0]["id"] == in_use["id"]
     assert [row["review_state"] for row in listed] == ["approved", "archived", "archived"]
+    # Past the first page nothing is missed and nothing comes twice, also at one same minute.
+    assert len({row["id"] for row in listed + rest}) == len(listed) + len(rest) == 6
 
 
 @pytest.mark.parametrize("went_back", [False, True])
