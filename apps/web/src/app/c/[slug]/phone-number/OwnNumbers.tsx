@@ -763,6 +763,9 @@ function BoughtNumberLine({ lineId }: { lineId: string | null }) {
       </div>
     );
   }
+  if (line.isError && !line.data) {
+    return <ProblemNotice what="This line did not load." error={line.error} onRetry={() => void line.refetch()} />;
+  }
   if (!line.data) return null;
   if (off) {
     return (

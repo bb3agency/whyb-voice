@@ -558,6 +558,15 @@ describe("buying a number", () => {
     expect(screen.queryByText(never)).toBeNull();
   });
 
+  it("says that the new number's line did not load, and offers it again", async () => {
+    await buyAnswering(
+      { attachment: "unchanged", replayed: false, first_period: "charged", inbound_line_id: "l1" },
+      { "/v1/inbound-lines/l1": problem(503, { title: "Unavailable" }) },
+    );
+    expect(await screen.findByText("This line did not load.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /try again/i })).toBeTruthy();
+  });
+
   it("says an earlier request already bought it, and claims no charge, on a replay", async () => {
     await buyAnswering({ attachment: "unchanged", replayed: true, first_period: "replayed" });
     expect(screen.getByText("Your earlier try already bought this number.")).toBeTruthy();
