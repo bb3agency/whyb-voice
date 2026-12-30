@@ -540,6 +540,9 @@ def _alarm_refused(row: CallRow, cause: str) -> None:
 #: How long somebody has to have been on a call nobody took before it says that calls do not reach
 #: our loop: one who picks up and puts the phone down at once is gone before any stream opens.
 HEARD_NOTHING_S: Final = 5
+#: A person on the line for less than this can be gone before their stream has opened, so a call
+#: nobody took that was over sooner says nothing against our loop.
+GONE_AT_ONCE_S: Final = 3
 #: How long dials wait after the phone company took one and would not place it for our account:
 #: one reading of the balance (`workers/carrier_balance`), so money added is met soon.
 OUR_REFUSAL_HOLD: Final = timedelta(minutes=5)
@@ -577,7 +580,8 @@ async def _close_unopened(session: AsyncSession, row: CallRow, event: CarrierEve
         await _close_played(session, row, event, plays)
         return
     refused = row.cause
-    if connected and not refused:
+    gone_at_once = event.duration_s is not None and event.duration_s < GONE_AT_ONCE_S
+    if connected and not refused and not gone_at_once:
         _alarm_unanswered(row)
         await count_engine_failure(records.ENGINE, kind="unreachable")
         if row.direction == "outbound" and (event.duration_s or 0) >= HEARD_NOTHING_S:
