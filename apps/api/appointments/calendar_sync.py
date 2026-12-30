@@ -233,10 +233,13 @@ async def _write(
             await _apply(session, row, theirs, tenant_id=tenant_id)
             return "theirs"
         if theirs is not None and not theirs.cancelled:
+            untimed = theirs.all_day and await service.waits_for_a_time(session, row)
             response = await _ask(
                 gcal.build_patch_event(
                     event_id=row.event_id,
-                    event=events.body_for(row, title=title, there=None if erased else there),
+                    event=events.body_for(
+                        row, title=title, there=None if erased else there, timed=not untimed
+                    ),
                     etag=theirs.etag or None,
                     **where,
                 ),
@@ -560,7 +563,7 @@ async def _apply(
         etag = event.etag or row.event_etag
         await service.cancel(session, row, tenant_id=tenant_id, by=service.CALENDAR, etag=etag)
         return 1
-    if event.starts_at is None or event.ends_at is None:
+    if (event.starts_at is None or event.ends_at is None) and not event.all_day:
         return 0
     also: dict[str, Any] = {}
     renamed = False
@@ -569,8 +572,19 @@ async def _apply(
         renamed = True
     if row.source == "calendar" and event.phone_e164 and event.phone_e164 != row.phone_e164:
         also["phone_e164"] = event.phone_e164
-    if (event.starts_at, event.ends_at) != (row.starts_at, row.ends_at) or (
-        row.state == "cancelled"
+    if event.starts_at is None or event.ends_at is None:
+        if row.state == "cancelled":
+            return 0
+        if row.state != "wants_time":
+            etag = event.etag or row.event_etag or "all-day"
+            await service.lost_its_time(
+                session, row, tenant_id=tenant_id, by=service.CALENDAR, etag=etag, also=also
+            )
+            return 1
+    elif (
+        (event.starts_at, event.ends_at) != (row.starts_at, row.ends_at)
+        or row.state == "cancelled"
+        or await service.waits_for_a_time(session, row)
     ):
         await service.move(
             session,
