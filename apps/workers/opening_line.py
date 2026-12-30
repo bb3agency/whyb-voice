@@ -34,6 +34,7 @@ from whyb_shared.opening_notices import (
     OpeningNotices,
     SaidNotices,
     WovenNotices,
+    opening_max_chars,
     says_ai,
     says_recorded,
     unwoven_notice_problems,
@@ -62,11 +63,10 @@ from whyb_shared.spoken_guard import (
 from apps.api.agents.call_rules import (
     ANSWERED_CALL_RULE,
     ANSWERED_OPENING_RULE,
-    OPENING_CEILING_CHARS,
     OPENING_LINE_MAX_CHARS,
-    PLACED_OPENING_MAX_CHARS,
     PLACED_OPENING_RULE,
     PLACED_REASON_RULE,
+    opening_asked,
     opening_most,
     placed_opening_problems,
     said_line_problem,
@@ -143,10 +143,10 @@ def length_problem(where: str, text: str, *, placed: bool = False) -> str | None
     """Too long, with the room a notice said in the line earns (D-971) and, on a call the
     agent places, the room its name and reason take (`call_rules.opening_most`)."""
     size = len(text.strip())
-    most = opening_most(text, placed=placed)
-    if size <= most:
+    if size <= opening_most(text, placed=placed):
         return None
-    return f"{where}: {size} characters; keep it to at most {most} characters"
+    asked = opening_asked(opening_max_chars(0, text), placed=placed)
+    return f"{where}: {size} characters; keep it to at most {asked} characters"
 
 
 def opening_problems(
@@ -219,13 +219,12 @@ def opening_rules(
     line opens an Inbound line's calls."""
     kept = [name.strip() for name in names if name.strip()]
     introduced = introduced and not (woven is not None and woven.ai)
-    most = PLACED_OPENING_MAX_CHARS if placed else OPENING_MAX_CHARS
+    room = 0
     if woven is not None:
-        most += (WOVEN_AI_CHARS if woven.ai else 0) + (
+        room = (WOVEN_AI_CHARS if woven.ai else 0) + (
             WOVEN_RECORDING_CHARS if woven.recording else 0
         )
-    if placed:
-        most = min(most, OPENING_CEILING_CHARS)
+    most = opening_asked(room, placed=placed)
     rules = [
         f"at most {most} characters",
         QUESTION_END_RULE,
@@ -352,6 +351,7 @@ def opening_request(
     return f"{brief.user_message()}\n\nRules for opening_line:\n{rules}\n\n{task}"
 
 
+_QUOTED: Final = re.compile(r"“[^”]*”")
 _SENTENCE_BREAK: Final = re.compile(r"(?<=[.?!\N{DEVANAGARI DANDA}])\s+")
 
 
@@ -459,8 +459,16 @@ async def write_opening(
             written, brief, names, lint, said, placed=placed, placed_rules=placed_rules
         )
         if found:
-            # Counts only: the line is the business's words (hard rule 6).
-            log.info("opening_line_sent_back", extra={"problems": len(found)})
+            # The rules it broke without what they quote: the line is the business's words
+            # (hard rule 6), and a count alone never said which rule kept refusing one.
+            log.info(
+                "opening_line_sent_back",
+                extra={
+                    "problems": len(found),
+                    "characters": len(written),
+                    "rules": [_QUOTED.sub("“”", p.partition(";")[0])[:80] for p in found],
+                },
+            )
             raise UnusableAnswerError("; ".join(found))
         return WrittenOpening(line=written, said=said)
 

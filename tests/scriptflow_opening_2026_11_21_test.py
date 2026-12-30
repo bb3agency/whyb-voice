@@ -18,6 +18,7 @@ from apps.api.agents.call_rules import (
     OPENING_LINE_MAX_CHARS,
     PLACED_OPENING_MAX_CHARS,
     PLACED_OPENING_RULE,
+    opening_asked,
     opening_most,
     placed_opening_problems,
     said_line_problem,
@@ -108,19 +109,39 @@ def test_the_check_reads_structure_in_any_language() -> None:
 
 
 def test_a_placed_opening_has_room_for_its_name_and_reason() -> None:
-    long = GOOD + " " + "x" * (PLACED_OPENING_MAX_CHARS - len(GOOD) - 1)
-    assert len(long) == PLACED_OPENING_MAX_CHARS > OPENING_LINE_MAX_CHARS
+    long = GOOD + " " + "x" * (OPENING_CEILING_CHARS - len(GOOD) - 1)
+    assert len(long) == OPENING_CEILING_CHARS > PLACED_OPENING_MAX_CHARS > OPENING_LINE_MAX_CHARS
     assert said_line_problem(WHERE, long, opening=True, placed=True) is None
     assert said_line_problem(WHERE, long, opening=True) is not None
     assert opening_line.length_problem(WHERE, long, placed=True) is None
     assert opening_line.length_problem(WHERE, long) is not None
+    # Asked for the shorter length still, when one past the ceiling is sent back.
+    assert f"at most {PLACED_OPENING_MAX_CHARS} " in str(
+        opening_line.length_problem(WHERE, f"{long}x", placed=True)
+    )
+
+
+def test_a_whole_hindi_opening_with_every_part_is_kept() -> None:
+    line = (
+        "नमस्ते {{lead_name}} जी, मैं Ziya Foods से Ajay बोल रहा हूँ। हम होटल और रेस्टोरेंट को "
+        "रोज़ सुबह ताज़ी सब्ज़ी और फल सीधे किसान के खेत से पहुँचाते हैं। क्या अभी दो मिनट बात हो सकती है?"
+    )
+    assert PLACED_OPENING_MAX_CHARS < len(line) <= OPENING_CEILING_CHARS
+    assert opening_line.length_problem(WHERE, line, placed=True) is None
 
 
 def test_with_notices_woven_it_stays_inside_the_ceiling_answering_lines_reach() -> None:
     both = "I am an AI assistant and this call is recorded."
     assert opening_most(both, placed=True) == OPENING_CEILING_CHARS
     assert opening_most(both) == OPENING_CEILING_CHARS
-    assert opening_most("Hello?", placed=True) == PLACED_OPENING_MAX_CHARS
+    assert opening_most("Hello?", placed=True) == OPENING_CEILING_CHARS
+    # What the writer is asked, what a long line is told and the room a notice earns are one figure.
+    for notices, room in (("", 0), (both, OPENING_CEILING_CHARS - OPENING_LINE_MAX_CHARS)):
+        long = f"{notices} {'x' * OPENING_CEILING_CHARS}?"
+        for placed in (False, True):
+            asked = f"at most {opening_asked(room, placed=placed)} characters"
+            assert asked in str(opening_line.length_problem(WHERE, long, placed=placed))
+            assert asked in str(said_line_problem(WHERE, long, opening=True, placed=placed))
 
 
 # --- 3. the writers are told it, and hold it ------------------------------------------------
