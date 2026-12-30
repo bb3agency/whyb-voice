@@ -10,8 +10,10 @@
 import { CircleCheck } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
-import { FieldMessage } from "@/components/formValidation";
+import { useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { formatDateShort } from "@/components/arc/ist-dates";
+import { CHOICE_CARD, CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
+import { FieldMessage } from "@/components/formValidation";
 import { ProblemNotice } from "@/components/ui";
 import { useConfirmNotColdCalling, type CampaignProgress, type NotColdCalling } from "@/lib/api/campaigns";
 import type { Session } from "@/lib/api/client";
@@ -32,20 +34,16 @@ function Tick({
   const id = useId();
   return (
     <span className="mt-4 block">
-      <label
-        className={`flex cursor-pointer items-start gap-3 rounded-card border p-3.5 text-left ${
-          checked ? "border-brand-strong bg-brand-soft" : "border-line bg-surface"
-        }`}
-      >
+      <label className={`${CHOICE_CARD} ${checked ? CHOICE_ON : CHOICE_OFF} text-left`}>
         <input
           type="checkbox"
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
           aria-describedby={`${id}-detail${error ? ` ${id}-error` : ""}`}
           aria-invalid={error ? true : undefined}
-          className="mt-0.5"
+          className="absolute left-3.5 top-3.5"
         />
-        <span className="min-w-0">
+        <span className="block pl-7">
           <span className="block text-body font-semibold text-ink">{words.label}</span>
           <span id={`${id}-detail`} className="mt-0.5 block text-body text-ink-muted">
             {words.detail}
@@ -66,14 +64,17 @@ export function useNotColdCallingTick(
   session: Session,
   campaignId: string,
   progress: CampaignProgress | undefined,
-): { box: ReactNode; then: (go: () => void) => void; pending: boolean } {
+): { box: ReactNode; then: (go: () => void) => void; pending: boolean; status: FeedbackStatus } {
   const words = progress?.not_cold_calling;
   const confirm = useConfirmNotColdCalling(session, campaignId);
+  // Its refusal is shown under the box, and its success is the start that follows.
+  const said = useActionFeedback(confirm, { errorDisplay: "inline" });
   const [checked, setChecked] = useState(false);
   const [tried, setTried] = useState(false);
   const asks = words?.needed === true;
   return {
     pending: confirm.isPending,
+    status: said.status,
     box:
       asks && words ? (
         <>

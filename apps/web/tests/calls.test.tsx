@@ -830,9 +830,6 @@ describe("calling the unanswered again from one campaign's calls", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Marked done" }), { target: { value: "not_done" } });
     fireEvent.click(await screen.findByRole("button", { name: "Call again" }));
     const dialog = await screen.findByRole("dialog", { name: "Call again" });
-    fireEvent.change(within(dialog).getByLabelText(/How did these people agree/), {
-      target: { value: "inbound_enquiry" },
-    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Show me the plan" }));
 
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/v1/copilot/plans")).toBe(true));
