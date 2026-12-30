@@ -245,6 +245,11 @@ _CALLBACK_NEVER_DIALLED_SAY: Final = (
     "that plainly, do NOT promise that anyone will call them, and say they are welcome to call "
     "the business whenever suits them."
 )
+#: They have had their calls of the day, so that time would ring nobody.
+_CALLBACK_CAPPED_GAVE: Final = (
+    "That call-back was NOT booked: we have called them as often as we may in one day, so nobody "
+    "can ring them at that time."
+)
 CALLBACK_NOT_BOOKABLE_RULE: Final = "not_bookable_now"
 CALLBACK_NOT_BOOKABLE_SAY: Final = (
     "That time was NOT saved. Do NOT tell the caller it is booked, and do NOT promise that "
@@ -359,6 +364,16 @@ def _offer_for_day(date_text: str, language: str | None = None) -> CallbackToolO
     rather than another "what time?" (D-1088)."""
     offered = offer_on_day(date_text, now=datetime.now(UTC), round_minutes=_round_minutes())
     return _offer(offered, "They gave a day only.", language)
+
+
+def _first_after(opens_at: datetime) -> Slot | SlotRefusal:
+    """The first time from `opens_at` on that we may ring somebody at."""
+    now = datetime.now(UTC)
+    wait = (opens_at - now).total_seconds() / 60
+    found = slot_after(wait, now=now, round_minutes=_wait_round())
+    if isinstance(found, SlotRefusal) and found.alternative is not None:
+        return found.alternative
+    return found
 
 
 def _round_minutes() -> int:
@@ -478,6 +493,15 @@ async def book_callback_for(
             return CallbackToolOut(
                 status="not_booked", reason=never.rule or "", say=_CALLBACK_NEVER_DIALLED_SAY
             )
+        capped = await callbacks.over_the_cap(
+            session, tenant_id=tenant_id, phone_e164=phone, at=slot.at_utc
+        )
+        if capped is not None and capped.opens_at is not None:
+            log.info(
+                "worker_tool_callback_over_the_cap",
+                extra={"tenant_id": str(tenant_id), "call_id": str(call.id)},
+            )
+            return _offer(_first_after(capped.opens_at), _CALLBACK_CAPPED_GAVE, request.language)
         # Before the promise, because the booking IS the consent row
         # (`record_callback_request_consent`), and that writer refuses it in the window.
         if await reask_locked_until(

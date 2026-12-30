@@ -482,6 +482,8 @@ async def corrected_booking(
     after_ms = int((row[1] - call_at).total_seconds() * 1000)
     if not named_another_time(turns, booked=booked, named=named, after_ms=after_ms):
         return None
+    if await callbacks.over_the_cap(session, tenant_id=tenant_id, phone_e164=row[5], at=named):
+        return None
     moved = await callbacks.book(
         session,
         callback_id=uuid7(),
@@ -625,6 +627,9 @@ async def book_requested_callback(
         # A campaign's own hours may be narrower than the platform's window.
         at = first_dial_not_before(at, await _campaign_hours(session, call_id))
         time_from = "caller" if named is not None else "default"
+    if await callbacks.over_the_cap(session, tenant_id=tenant_id, phone_e164=phone_e164, at=at):
+        # As above: they have had their calls of the day, so it would ring nobody.
+        return None
     prefix = (
         callbacks.AFTER_CALL_PREFIX
         if time_from == "caller"

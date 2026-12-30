@@ -189,6 +189,9 @@ async def _book_callback_for(
         return False
     now = datetime.now(UTC)
     when = next_ring_opening(ist_wall_clock(now)).astimezone(UTC)
+    # Nor to somebody who has had their calls of the day: the call reads "Needs you" at once.
+    if await callbacks.over_the_cap(session, tenant_id=tenant_id, phone_e164=phone, at=when):
+        return False
     agent_row = (
         await session.execute(
             text("SELECT agent_id FROM handoff_attempts WHERE id = :id"), {"id": attempt_id}

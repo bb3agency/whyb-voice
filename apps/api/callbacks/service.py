@@ -52,7 +52,7 @@ from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import RowMapping, text
@@ -71,6 +71,9 @@ from apps.api.db.result import rowcount_of
 from apps.api.engine.vendor_http import ENGINE_UNREACHABLE_CODE, LINES_BUSY_CODE
 from apps.workers.caller_name import is_own_name
 from apps.workers.redaction import redact
+
+if TYPE_CHECKING:
+    from apps.api.compliance.service import DispatchDecision
 
 #: How long past the promised time we keep trying before giving up and SAYING SO, for a
 #: business that has not set its own (`lead_call_policies.callback_grace_minutes`, 30
@@ -1066,6 +1069,33 @@ async def defer_to_window(
         return None
     await wait_until_open(session, callback.id, at=opens, rule=rule, reason=reason)
     return opens
+
+
+async def over_the_cap(
+    session: AsyncSession, *, tenant_id: UUID, phone_e164: str, at: datetime
+) -> DispatchDecision | None:
+    """The gate's refusal of a call back at `at` that is already certain: this person has had their
+    calls of the day (`person_daily_call_cap`), and the oldest of them is 24 hours old only once
+    the call back's grace is over. Promised all the same, it rings nobody, and the business learns
+    of it at the end of the grace. `opens_at` is when they may be rung again."""
+    from apps.api.compliance.pacing import next_callable_instant, pacing_reason, person_calls_now
+    from apps.api.compliance.service import PERSON_CONTACT_PACING_RULE, DispatchDecision
+    from apps.api.core.settings import get_settings
+    from apps.api.ingest.lead_policy import load_callback_policy
+
+    cap = get_settings().person_daily_call_cap
+    calls = await person_calls_now(session, tenant_id=tenant_id, phone_e164=phone_e164, cap=cap)
+    if calls.opens_at is None:
+        return None
+    grace = timedelta(minutes=(await load_callback_policy(session)).grace_minutes)
+    if next_callable_instant(calls.opens_at) < at + grace:
+        return None
+    return DispatchDecision(
+        allowed=False,
+        rule=PERSON_CONTACT_PACING_RULE,
+        reason=pacing_reason(cap, calls.opens_at),
+        opens_at=calls.opens_at,
+    )
 
 
 async def give_to(session: AsyncSession, callback_id: UUID, *, agent_id: UUID) -> None:

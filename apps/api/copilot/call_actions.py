@@ -606,7 +606,11 @@ async def _exclude_change(
             left_out[callback_id] = "It is no longer waiting."
         elif change.get("change") == "move":
             refused = await swipe.standing_refusal(
-                session, tenant_id=actor.tenant_id, agent_id=UUID(str(r[2])), phone=str(r[3])
+                session,
+                tenant_id=actor.tenant_id,
+                agent_id=UUID(str(r[2])),
+                phone=str(r[3]),
+                at=datetime.fromisoformat(str(change["at"])),
             )
             if refused is not None:
                 left_out[callback_id] = refused.reason or "The calling rules do not allow it."

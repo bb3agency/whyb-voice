@@ -228,14 +228,14 @@ async def make_lead(
 
 
 async def _gate_new_person(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, phone: str, later: bool
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, phone: str, later: datetime | None
 ) -> DispatchDecision | None:
-    """The gate's refusal for a person not on file yet, or None. A call later is refused
+    """The gate's refusal for a person not on file yet, or None. A call at `later` is refused
     now only for what waiting cannot lift (`swipe.STANDING_REFUSALS`), like every booked
     call; the rest is the gate's to apply at its time."""
-    if later:
+    if later is not None:
         return await swipe.standing_refusal(
-            session, tenant_id=tenant_id, agent_id=agent_id, phone=phone
+            session, tenant_id=tenant_id, agent_id=agent_id, phone=phone, at=later
         )
     # A person not on file has no campaign or earlier call: a live line in the agent's voice,
     # else the agent's own engine agent (D-1019), which is what `place_lead_call` finds too.
@@ -375,7 +375,7 @@ async def _book(session: AsyncSession, *, tenant_id: UUID, request: OneCallIn) -
         found = await _existing_lead(session, phone=phone, agent_id=agent_id)
         if found is None:
             refused = await _gate_new_person(
-                session, tenant_id=tenant_id, agent_id=agent_id, phone=phone, later=True
+                session, tenant_id=tenant_id, agent_id=agent_id, phone=phone, later=request.at
             )
             if refused is not None:
                 return _blocked(refused.rule, refused.reason)
@@ -431,7 +431,7 @@ async def _book_about_a_message(
     plan = await service.plan_callback(session, call_id)
     agent_id = plan.agent_id if again is None else again.agent_id
     refused = await swipe.standing_refusal(
-        session, tenant_id=tenant_id, agent_id=agent_id, phone=plan.phone_e164
+        session, tenant_id=tenant_id, agent_id=agent_id, phone=plan.phone_e164, at=at
     )
     if refused is not None:
         return _blocked(refused.rule, refused.reason)
@@ -513,7 +513,7 @@ async def place_one_call(
         found = await _existing_lead(session, phone=phone, agent_id=agent_id)
         if found is None:
             refused = await _gate_new_person(
-                session, tenant_id=tenant_id, agent_id=agent_id, phone=phone, later=False
+                session, tenant_id=tenant_id, agent_id=agent_id, phone=phone, later=None
             )
             if refused is not None:
                 return _blocked(refused.rule, refused.reason)

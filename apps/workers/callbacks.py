@@ -30,6 +30,7 @@ from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
 from apps.api.campaigns.waiting import named_reason
 from apps.api.compliance.optout import DETECTED_POST_CALL, record_call_optout
+from apps.api.compliance.pacing import said_now
 from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE
 from apps.api.compliance.service import (
     BIG_RED_SWITCH_REASON,
@@ -410,7 +411,14 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                         session, callback.id, at=opens, rule=rule, reason=decision.reason
                     )
                 else:
-                    await callbacks.defer(session, callback.id, rule=rule, reason=decision.reason)
+                    # No day in it: past its grace this call back is over, whenever they may be
+                    # rung again, and the sentence is read on later days too.
+                    await callbacks.defer(
+                        session,
+                        callback.id,
+                        rule=rule,
+                        reason=decision.reason and said_now(decision.reason, None),
+                    )
                 blocked += 1
                 log.info(
                     "callback_blocked",

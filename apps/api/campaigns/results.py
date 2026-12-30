@@ -40,6 +40,7 @@ from apps.api.campaigns.contact_details import contact_details_of
 from apps.api.campaigns.played_message import results as played_results
 from apps.api.campaigns.service import ON_THE_LIST_SQL
 from apps.api.compliance.optout import OPTOUT_PURPOSE
+from apps.api.compliance.pacing import said_now
 from apps.api.core.errors import ProblemError
 from apps.api.crm.cut_short import cut_short_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND, LEAD_BAND
@@ -278,7 +279,7 @@ async def contacts_page(
                 "goal_reason": r[10] if r[9] else None,
                 "included": bool(r[11]),
                 "business_outcome_label": r[12],
-                "waiting_reason": r[13] if waiting else None,
+                "waiting_reason": said_now(r[13], r[6], now=r[14]) if waiting else None,
                 "number_gone": r[7] in gone,
                 "waiting_until": r[6] if waiting and r[6] is not None and r[6] > r[14] else None,
                 "details": contact_details_of(r[15]),
