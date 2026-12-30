@@ -68,8 +68,11 @@ describe("a folded row on a narrow phone", () => {
   it("lets the state beside its name wrap, so the arrow stays on the screen", () => {
     const fold = read(join(SRC, "app/c/[slug]/campaigns/FoldSection.tsx"));
     const state = /data-place="festival"[\s\S]*?className=\{`([^`]*)`/.exec(fold)?.[1] ?? "";
-    expect(state).toMatch(/max-sm:min-w-0/);
+    // Beside the name while both fit, under it when they do not, and never wider than the row.
+    expect(state).toMatch(/max-sm:max-w-full/);
     expect(state.split(/\s+/)).not.toContain("shrink-0");
+    const around = /waits \? "(contents [^"]*)"/.exec(fold)?.[1] ?? "";
+    expect(around.split(/\s+/)).toEqual(expect.arrayContaining(["max-sm:min-w-0", "max-sm:flex-wrap"]));
   });
 });
 

@@ -5,7 +5,8 @@ a history the owner's statistics know of."""
 from __future__ import annotations
 
 import uuid
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
@@ -29,6 +30,7 @@ from apps.api.quality.sampling import draw_week_sample, ist_week_start
 from apps.api.tenancy import setup_nudges
 from apps.workers import call_translation, pipeline
 from sqlalchemy import event, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from tests.conftest import create_org_with_receptionist
 from whyb_shared.config import Settings
@@ -124,6 +126,36 @@ def _nodes(plan: dict[str, Any]) -> Iterator[dict[str, Any]]:
         yield from _nodes(child)
 
 
+#: Indexes that find an account's calls, or an agent's, of every day.
+ALL_OF_THEM: Final = ("ix_calls_tenant_id", "ix_calls_agent_id", "ix_calls_needs_you")
+
+
+@asynccontextmanager
+async def _without_all_of_an_account(tenant: uuid.UUID) -> AsyncIterator[AsyncSession]:
+    """The account's session, as the app's own role, where `ALL_OF_THEM` are gone until it ends.
+
+    On an account as small as this one, reading every call costs nothing, so PostgreSQL may prefer
+    it whatever the statement says. Without them it reads the days alone when it can, and every
+    call when the statement does not let it: the question here."""
+    settings = Settings()
+    assert settings.alembic_database_url, "ALEMBIC_DATABASE_URL required: an index is its owner's"
+    app_role = make_url(settings.database_url).username
+    engine = create_async_engine(settings.alembic_database_url)
+    try:
+        async with AsyncSession(engine) as session:
+            for name in ALL_OF_THEM:
+                await session.execute(text(f"DROP INDEX {name}"))
+            await session.execute(text(f"SET LOCAL ROLE {app_role}"))
+            await session.execute(
+                text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant)}
+            )
+            await session.execute(text("SET LOCAL cpu_tuple_cost = 100"))
+            yield session
+            await session.rollback()
+    finally:
+        await engine.dispose()
+
+
 async def _read(
     tenant: uuid.UUID,
     table: str,
@@ -131,6 +163,7 @@ async def _read(
     count: Callable[[dict[str, Any]], int],
     *,
     fewest: bool = False,
+    indexes: set[str] | None = None,
 ) -> int:
     """`count` over every node that reads `table`, in the statements `ask` makes, each planned
     again as it stood."""
@@ -151,16 +184,16 @@ async def _read(
     assert asked, f"nothing read {table}"
     read = 0
     for statement, params in asked:
-        async with tenant_session(tenant) as session:
-            if fewest:
-                # The fewest rows the statement allows, whatever the suite's other calls did to
-                # the statistics: what can serve it is the question, not what is cheapest here.
-                await session.execute(text("SET LOCAL cpu_tuple_cost = 100"))
+        async with (
+            _without_all_of_an_account(tenant) if fewest else tenant_session(tenant) as session
+        ):
             connection = await session.connection()
             plan = await connection.exec_driver_sql(
                 "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + statement, params
             )
             for node in _nodes(plan.scalar_one()[0]["Plan"]):
+                if indexes is not None and "Index Name" in node:
+                    indexes.add(node["Index Name"])
                 if node.get("Relation Name") == table:
                     read += count(node)
             await session.rollback()
@@ -290,12 +323,37 @@ async def test_no_session_compiles_a_plan() -> None:
         assert await session.scalar(text("SHOW jit")) == "off"
 
 
+async def _of_others(tenant: uuid.UUID, days: int) -> int:
+    """The campaign calls of those days that other tests left here. The index by campaign, which
+    names no account, reads them too, and the policy then leaves them out."""
+    owner_url = Settings().alembic_database_url
+    assert owner_url, "ALEMBIC_DATABASE_URL required: every account's calls are the owner's to see"
+    engine = create_async_engine(owner_url)
+    try:
+        async with engine.begin() as conn:
+            found = await conn.execute(
+                text(
+                    "SELECT count(*) FROM calls WHERE tenant_id <> :t AND campaign_id IS NOT NULL "
+                    "AND started_at >= :since"
+                ),
+                {"t": tenant, "since": datetime.now(UTC) - days * DAY},
+            )
+            return int(found.scalar_one())
+    finally:
+        await engine.dispose()
+
+
 @pytest.mark.parametrize("what", WINDOWED)
 async def test_a_read_of_some_days_reads_those_days(big: Big, what: str) -> None:
     days, ask = WINDOWED[what]
-    read = await _read(big.tenant, "calls", ask(big), _rows, fewest=True)
+    indexes: set[str] = set()
+    read = await _read(big.tenant, "calls", ask(big), _rows, fewest=True, indexes=indexes)
     # Twice over: a statement may join the call back, and an index range is not exact.
-    assert read <= 2 * A_DAY * (days + 2), f"{what} read {read} of {A_DAY * DAYS} calls"
+    by_campaign = "ix_calls_campaign_started" in indexes
+    others = await _of_others(big.tenant, days + 2) if by_campaign else 0
+    assert read <= 2 * A_DAY * (days + 2) + others, (
+        f"{what} read {read}, of {A_DAY * DAYS} calls and {others} of others"
+    )
 
 
 async def test_a_page_of_callers_reads_only_their_contacts(big: Big) -> None:

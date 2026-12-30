@@ -64,8 +64,8 @@ _BLOCKS: Final = _HEADINGS | _CELLS | _LISTS | frozenset(
 _FIELDS: Final = frozenset({"select", "option", "optgroup", "textarea", "datalist", "input"})
 
 #: What a new element closes, and where the looking stops (the HTML standard's optional end tags,
-#: html.spec.whatwg.org, "Optional tags"). Without it a hidden `<li>` with no end tag would hide
-#: every item after it.
+#: html.spec.whatwg.org, "Optional tags", and its rule for an open `a`). Without it a hidden `<li>`
+#: with no end tag would hide every item after it.
 _CLOSES: Final[dict[str, tuple[frozenset[str], frozenset[str]]]] = {
     "li": (frozenset({"li"}), frozenset({"ul", "ol", "menu"})),
     "dt": (frozenset({"dt", "dd"}), frozenset({"dl"})),
@@ -76,6 +76,9 @@ _CLOSES: Final[dict[str, tuple[frozenset[str], frozenset[str]]]] = {
     "tbody": (frozenset({"tbody", "thead", "tfoot"}), frozenset({"table"})),
     "tfoot": (frozenset({"tbody", "thead", "tfoot"}), frozenset({"table"})),
     "option": (frozenset({"option"}), frozenset({"select", "datalist"})),
+    # No link holds a link: one left open would say the words of every link after it. Not reached
+    # for through a box, which would end with it.
+    "a": (frozenset({"a"}), _BLOCKS),
 }
 _ENDS_P: Final = (
     frozenset({"p"}),

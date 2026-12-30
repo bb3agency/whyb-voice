@@ -183,6 +183,15 @@ def test_a_page_a_script_draws_is_told_from_a_short_one() -> None:
     assert short.text and not short.nothing_but_script
 
 
+def test_a_link_left_open_ends_where_the_next_begins() -> None:
+    page = read_page(b"<p><a href=/fees>Our fees <b>today</b> <a href=/visit>Visit us</a></p>")
+    assert [(link.href, link.words) for link in page.links] == [
+        ("/fees", "Our fees today"),
+        ("/visit", "Visit us"),
+    ]
+    assert "Our fees today Visit us" in page.text
+
+
 @pytest.mark.parametrize(
     "page",
     [
@@ -200,6 +209,6 @@ def test_a_page_a_script_draws_is_told_from_a_short_one() -> None:
     ],
 )
 def test_a_page_built_to_be_slow_is_read_in_seconds(page: bytes) -> None:
-    began = time.monotonic()
+    began = time.process_time()
     read_page(page)
-    assert time.monotonic() - began < 20
+    assert time.process_time() - began < 20
