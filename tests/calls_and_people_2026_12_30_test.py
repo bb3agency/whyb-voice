@@ -11,13 +11,16 @@ from apps.api.db.session import tenant_session
 from sqlalchemy import text
 from tests.one_caller_walk_2026_12_25_test import _our_loop_selected, place
 from tests.own_call_loop_test import CALLER, Place, carrier, loop, rings
+from whyb_shared.call_script import OUTBOUND_OPENING_HEADER
 from whyb_shared.engine import (
     CALL_NUMBER_RULE,
     CONFIDENTIALITY_MARKER,
     TRUTHFUL_ANSWER_MARKER,
     WE_RANG_VARIABLE,
     WITHHELD_NUMBER_RULE,
+    placed_call_first_words,
 )
+from whyb_shared.opening_notices import first_words_disclose
 
 __all__ = ["_our_loop_selected", "carrier", "loop", "place"]
 
@@ -135,3 +138,51 @@ async def test_a_call_the_agent_talked_on_is_still_told_by_its_task(place: Place
         known = await caller_variables(session, agent_id=place.agent, phone_e164=CALLER)
     assert f"about: {MAIN_TASK}" in known[WE_RANG_VARIABLE]
     assert len(known[WE_RANG_VARIABLE]) <= 150
+
+
+# --- 3. who is calling is said once ----------------------------------------------------------
+
+BUSINESS = "शर्मा क्लिनिक"
+AI_LINE = f"मैं {BUSINESS} से रिया, एआई असिस्टेंट, बात कर रही हूँ।"
+RECORDED = "यह कॉल रिकॉर्ड हो रही है।"
+QUESTION = "क्या अभी बात कर सकते हैं?"
+
+
+def _placed(opening: str, *, ai: str = AI_LINE) -> str:
+    said = placed_call_first_words(
+        body=f"{OUTBOUND_OPENING_HEADER}\n{opening}\n",
+        notices=f"{ai} {RECORDED}",
+        ai_notice=ai,
+        language="hi-IN",
+        business=BUSINESS,
+        agent_name="रिया",
+    )
+    assert first_words_disclose(said, ai_notice=ai, recording_notice=RECORDED)
+    return said
+
+
+def test_a_placed_call_names_the_business_once() -> None:
+    said = _placed(f"नमस्ते जी, मैं {BUSINESS} से बोल रही हूँ। {QUESTION}")
+    assert said == f"नमस्ते जी, {AI_LINE} {QUESTION} {RECORDED}"
+
+
+def test_the_persons_name_in_that_sentence_is_still_said() -> None:
+    said = _placed(f"{{{{lead_name}}}} जी, मैं {BUSINESS} से बोल रही हूँ। {QUESTION}")
+    assert said.count(BUSINESS) == 1 and f"{{{{lead_name}}}} जी, {QUESTION}" in said
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        # Why it calls, and a notice in the same sentence, are not said by the introduction.
+        f"मैं {BUSINESS} से आपकी अपॉइंटमेंट के लिए बोल रही हूँ।",
+        f"हम {BUSINESS} से बोल रहे हैं और यह कॉल रिकॉर्ड हो रही है।",
+    ],
+)
+def test_a_sentence_that_says_more_than_the_business_stays(sentence: str) -> None:
+    assert sentence in _placed(f"नमस्ते जी, {sentence} {QUESTION}")
+
+
+def test_the_business_is_kept_where_the_introduction_does_not_say_it() -> None:
+    sentence = f"मैं {BUSINESS} से बोल रही हूँ।"
+    assert sentence in _placed(f"नमस्ते जी, {sentence} {QUESTION}", ai="मैं एक एआई असिस्टेंट हूँ।")

@@ -374,6 +374,16 @@ def platform_prompt_revision() -> str:
         join_first_words("A N", "hello, O", ai_notice="A", language=language)
         for language in sorted(INTRODUCTION_SALUTATIONS)
     ]
+    # What of an opening is left out after an introduction from the same business (D-1359).
+    parts.append(
+        join_first_words(
+            "A from Bee.",
+            "We are calling from Bee. O?",
+            ai_notice="A from Bee.",
+            language="te-IN",
+            calls_from=("Bee",),
+        )
+    )
     # How an opening line says a taught name and the business's own spelling (D-947).
     parts.append(
         said_as_taught(

@@ -70,6 +70,7 @@ from whyb_shared.speech_stops import SpeechStop
 from whyb_shared.spoken_guard import (
     WRITTEN_FORM_RULE,
     names_used,
+    only_says_calling_from,
     opens_with_greeting,
     without_greeting,
 )
@@ -4920,10 +4921,13 @@ def introduces_itself(*, ai_notice: str, language: str) -> bool:
 _PERSON_NAME_FIELD: Final = re.compile(r"\{\{\s*\w*name\w*\s*\}\}(?:\s+[^\s,.!?।]+(?=\s*[,.!?।]))?")
 
 
-def _without_introduction(opening: str, names: Sequence[str]) -> str:
-    """`opening` without the sentences before its last that say one of `names`: said after
-    the agent's introduction, they would tell the caller who is calling a second time. The
-    last sentence stays whatever it says, because it holds the opening's question.
+def _without_introduction(
+    opening: str, names: Sequence[str], calls_from: Sequence[str] = ()
+) -> str:
+    """`opening` without the sentences before its last that say one of `names`, or that say only
+    that the call is from `calls_from`: said after the agent's introduction, they would tell the
+    caller who is calling a second time. The last sentence stays whatever it says, because it
+    holds the opening's question.
 
     A dropped sentence that also greets the person by name ("{{lead_name}} గారు, వర్షను
     రైతు ఖాతా నుండి.") gives its name and title to the next sentence kept, so the call
@@ -4931,12 +4935,12 @@ def _without_introduction(opening: str, names: Sequence[str]) -> str:
     # A one-letter name (a placeholder agent) would match inside any word.
     wanted = [name for name in names if len(name.strip()) > 1]
     sentences = [s for s in _SENTENCE_END_SPACE.split(opening.strip()) if s]
-    if len(sentences) < 2 or not wanted:
+    if len(sentences) < 2 or not (wanted or calls_from):
         return opening.strip()
     kept: list[str] = []
     carried = ""
     for sentence in sentences[:-1]:
-        if names_used(sentence, wanted):
+        if names_used(sentence, wanted) or only_says_calling_from(sentence, calls_from):
             person = _PERSON_NAME_FIELD.search(sentence)
             if person is not None:
                 carried = f"{person.group(0).strip()},"
@@ -4950,8 +4954,16 @@ def _without_introduction(opening: str, names: Sequence[str]) -> str:
 def introduction_names(*, name: str, business: str, body: str | None) -> tuple[str, ...]:
     """The agent's and the business's names as stored and as the owner taught the voice
     (`said_as_taught`): an opening is spoken in its taught form."""
-    stored = (name, business)
-    return (*stored, *(said_as_taught(n, body=body, business="") for n in stored))
+    return (*_stored_and_taught(name, body), *_stored_and_taught(business, body))
+
+
+def _stored_and_taught(name: str, body: str | None) -> tuple[str, str]:
+    return name, said_as_taught(name, body=body, business="")
+
+
+def calls_from_names(business: str, *, body: str | None) -> tuple[str, ...]:
+    """The business's names for `join_first_words`' `calls_from`; none while it has none."""
+    return _stored_and_taught(business, body) if len(business.strip()) > 1 else ()
 
 
 def join_first_words(
@@ -4961,6 +4973,7 @@ def join_first_words(
     ai_notice: str,
     language: str,
     names: Sequence[str] = (),
+    calls_from: Sequence[str] = (),
     said: SaidNotices = NONE_SAID,
 ) -> str:
     """What a caller hears first, one turn before they say anything.
@@ -4975,7 +4988,9 @@ def join_first_words(
       D-865 greets, and the salutation already did) and without a sentence before its
       question that says one of `names` (D-965, an agent whose opening was written while the
       notice was off: the agent's and the business's on a call it answers, the agent's on
-      one it places), then the other notices switched on.
+      one it places), then the other notices switched on. On a call it places, a sentence that
+      says only that it calls from the business (`calls_from`) goes too where the AI sentence
+      names that business (D-1359); one that also says why it calls stays.
     * **Otherwise** (D-861): the opening line, then the notices switched on.
 
     A notice the opening line says in the words the notice writer wove into it (D-971,
@@ -5007,7 +5022,9 @@ def join_first_words(
     if salutation is None or not introduced:
         return plain_joins(_spoken_join(opening.strip(), rest))
     others = rest.removeprefix(lead).strip().removeprefix(".").strip()
-    line = _without_introduction(without_greeting(opening), names)
+    line = _without_introduction(
+        without_greeting(opening), names, calls_from if names_used(lead, calls_from) else ()
+    )
     if recording_in_opening and not said.says_recorded_in(line):
         # The woven words sat in the greeting or in a sentence naming the agent, both cut
         # after the introduction: without this the call would carry no recording notice.
@@ -5088,6 +5105,7 @@ def compose_first_utterance(cfg: AgentConfig) -> str:
             business="" if cfg.direction == "outbound" else cfg.business,
             body=cfg.system_prompt,
         ),
+        calls_from=calls_from_names(cfg.business, body=cfg.system_prompt),
         said=said_notices(cfg.system_prompt, business=cfg.business),
     )
 
@@ -5163,14 +5181,15 @@ def placed_call_first_words(
     rule 5 and D-163 hold as on an answered call. Takes the parts rather than a config so the
     dial (`agents.service.dial_first_words`) and the prompt compose one text."""
     line = placed_call_line(body=body, language=language, business=business, ai_notice=ai_notice)
-    # The agent's name only: a placed call's reason names the business ("calling from X about
-    # your order"), which the introduction does not say.
+    # The agent's name only among `names`: a placed call's reason names the business ("calling
+    # from X about your order"), which the introduction does not say.
     return join_first_words(
         notices,
         line,
         ai_notice=ai_notice,
         language=language,
         names=introduction_names(name=agent_name, business="", body=body),
+        calls_from=calls_from_names(business, body=body),
         # Found only in the agent's own placed-call opening; a composed line has none.
         said=said_notices(body, business=business, placed=True),
     )
@@ -7309,6 +7328,7 @@ __all__ = [
     "call_reason_value",
     "call_variable_key",
     "call_variable_value",
+    "calls_from_names",
     "contact_call_variables",
     "engine_prompt_layers",
     "fenced_script",
