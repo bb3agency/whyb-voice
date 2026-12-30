@@ -55,6 +55,7 @@ from apps.api.engine.outage import ENGINE_DOWN_CODES
 from apps.api.engine.vendor_http import DialsQueuedError
 from apps.api.follow_ups import runner as follow_up_runner
 from apps.api.ingest.lead_policy import (
+    RetryVerdict,
     book_retry,
     new_lead_attempt,
     retry_still_wanted,
@@ -124,6 +125,11 @@ _WAIT_REFUSALS = {
     **dict.fromkeys(ENGINE_DOWN_CODES, ENGINE_DOWN_REASON),
 }
 
+#: They rang in, or somebody of the business rang them, at the time of a call back they were
+#: promised: that was the talk it was for.
+TALKED_AT_ITS_TIME_REASON: Final = "You were talking with them at that time, so no call was needed."
+#: How long before the promised time a talk still is the one it was promised for.
+TALKED_AT_ITS_TIME: Final = timedelta(minutes=15)
 #: ...and when a new lead's retry stood down because they answered (or rang in) since.
 RETRY_NOT_NEEDED_REASON = "They answered an earlier call, so this retry was not needed."
 
@@ -153,6 +159,22 @@ def _why_not_placed(code: str) -> str:
 _MESSAGE_WAITS: Final = frozenset(
     {played_message.MESSAGE_MAKING, played_message.MESSAGE_CANNOT_PLAY}
 )
+
+
+async def _talking_at_its_time(
+    session: AsyncSession, callback: callbacks.DueCallback
+) -> RetryVerdict:
+    """Has this person talked with the business at the promised time? Rung after that, they are
+    asked again about what they have just said. A talk from before it was promised never counts,
+    and one in which they asked for a call again has booked its own."""
+    # `retry_still_wanted` looks from a minute before the moment it is given.
+    promised = (callback.booked_at or callback.requested_at) + timedelta(minutes=1)
+    return await retry_still_wanted(
+        session,
+        lead_id=callback.lead_id,
+        phone_e164=callback.phone_e164,
+        booked_at=max(promised, callback.requested_at - TALKED_AT_ITS_TIME),
+    )
 
 
 async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
@@ -326,6 +348,18 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                         )
                     blocked += 1
                     continue
+            if again is None and step_call is None and attempt is None and booking is None:
+                spoken = await _talking_at_its_time(session, callback)
+                if spoken == "answered":
+                    await callbacks.settle(
+                        session, callback.id, status="cancelled", reason=TALKED_AT_ITS_TIME_REASON
+                    )
+                    continue
+                if spoken == "being_written":
+                    await callbacks.defer(
+                        session, callback.id, rule=JUST_SPOKEN_RULE, reason=JUST_SPOKEN_REASON
+                    )
+                    continue
             agent_id = callback.agent_id if again is None else again.agent_id
             via = (
                 await dial_through(
@@ -417,7 +451,10 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                         session,
                         callback.id,
                         rule=rule,
-                        reason=decision.reason and said_now(decision.reason, None),
+                        # Nor "on a call now": it is read once that call is over too.
+                        reason=ON_A_CALL_REASON
+                        if rule == PERSON_ON_A_CALL_RULE
+                        else decision.reason and said_now(decision.reason, None),
                     )
                 blocked += 1
                 log.info(

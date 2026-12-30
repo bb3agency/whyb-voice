@@ -12,6 +12,8 @@ from functools import cache
 from importlib import resources
 from typing import Any
 
+from apps.api.compliance.pacing import PERSON_ON_A_CALL_RULE
+
 
 @cache
 def _words() -> dict[str, Any]:
@@ -21,8 +23,9 @@ def _words() -> dict[str, Any]:
 
 
 def waiting_reason(rule: str, given: str | None = None) -> str:
-    """The sentence the people list shows for a person waiting under `rule`."""
-    if given:
+    """The sentence the people list shows for a person waiting under `rule`. The gate's own for
+    somebody on a call says that they are on one now; it is read for half an hour after."""
+    if given and rule != PERSON_ON_A_CALL_RULE:
         return given
     words = _words()
     return str(words["rules"].get(rule) or words["default"])
