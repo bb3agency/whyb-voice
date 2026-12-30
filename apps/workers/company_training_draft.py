@@ -72,7 +72,7 @@ from apps.api.teach.facts import FACTS_SOURCE_NAME
 from apps.workers.campaign_script_ask import quoted_in
 from apps.workers.extraction import ASSIST_LADDER_LEGS
 from apps.workers.first_run import documents_block
-from apps.workers.lead_fields_draft import business_context
+from apps.workers.lead_fields_draft import business_context, without_reading
 from apps.workers.redaction import MASK, redact
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
 from apps.workers.script_proposal import PROPOSAL_MAX_TOKENS, PROPOSAL_REQUEST_TIMEOUT_S
@@ -943,6 +943,9 @@ async def draft_company_training(ctx: dict[str, Any], payload: dict[str, Any]) -
         for fact in verbatim:
             current = current.replace(fact.text, "")
         ask = TRAINING_ASK + (EDIT_TAIL if current.strip() else "")
+        sources = review_sources(
+            business=without_reading(business), overview=claim.overview, documents=documents
+        )
         run = _Run(
             tenant_id=tenant_id,
             started=started,
@@ -953,11 +956,8 @@ async def draft_company_training(ctx: dict[str, Any], payload: dict[str, Any]) -
                 current=current.strip() or None,
                 edits=edits,
             ),
-            sources=review_sources(business=business, overview=claim.overview, documents=documents),
-            corpus=corpus_of(
-                review_sources(business=business, overview=claim.overview, documents=documents),
-                [fact.text for fact in edits.said],
-            ),
+            sources=sources,
+            corpus=corpus_of(sources, [fact.text for fact in edits.said]),
             edits=edits,
             ask=ask + (OWNER_EDITS_TAIL if edits.said or edits.removed else ""),
             tenant_leg=tenant_leg,

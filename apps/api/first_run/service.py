@@ -366,7 +366,7 @@ async def save_brief(
         ),
         {"id": row.id, "brief": cleaned or None, "job": job},
     )
-    await _brief_as_overview(session, tenant_id=tenant_id, brief=cleaned)
+    await _brief_as_overview(session, tenant_id=tenant_id, brief=cleaned, was=row.brief or "")
     # The owner's own words describe the business as well as a list of what it sells does:
     # each is enough to name its details, write its job steps (`starter_plans`) and word its
     # business profile (`profile_wording`).
@@ -424,16 +424,21 @@ async def save_brief(
     return await read_state(session, tenant_id=tenant_id)
 
 
-async def _brief_as_overview(session: AsyncSession, *, tenant_id: UUID, brief: str) -> None:
+async def _brief_as_overview(
+    session: AsyncSession, *, tenant_id: UUID, brief: str, was: str
+) -> None:
     """The owner's words about the business are the company training's overview (founder,
-    16 Nov 2026), the words Pip writes the training from. Only while no training is saved:
-    after that the overview is edited under How they speak, never from here."""
+    16 Nov 2026), the words Pip writes the training from. Once the owner has touched either
+    under How they speak, both are changed there and never from here. Until then a description
+    put right (`was` the one before) reaches a training Pip has already written, which is a
+    minute after the agent is made and often before the owner has gone back."""
     from apps.api.agents import company_training
 
     if not brief:
         return
     training = await company_training.read_training(session, tenant_id)
-    if training.version == 0:
+    copied = training.overview == was[: company_training.OVERVIEW_MAX].strip()
+    if training.version == 0 or (copied and not training.owner_edited):
         await company_training.save_overview(
             session, tenant_id, brief[: company_training.OVERVIEW_MAX]
         )

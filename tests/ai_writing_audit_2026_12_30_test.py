@@ -9,9 +9,15 @@ from typing import Any
 
 import pytest
 from apps.api.agents import company_training
+from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
+from apps.workers import business_copy as copy_worker
+from apps.workers import company_training_draft as training_worker
+from apps.workers import script_context
 from apps.workers.campaign_script_ask import sourced_in
+from apps.workers.lead_fields_draft import READ_AS, business_context
 from apps.workers.training_sections import refused_as, within, written
+from sqlalchemy import text
 from tests.company_training_background_test import (
     OVERVIEW,
     QUOTE,
@@ -26,6 +32,7 @@ from tests.company_training_background_test import (
     alerts,
     sections,
 )
+from tests.first_run_reading_test import BRIEF, READ, _client, _described, _part
 
 __all__ = ["alerts"]
 
@@ -113,3 +120,92 @@ async def test_a_long_training_the_owner_wrote_themselves_keeps_every_sentence(
     assert await _run(monkeypatch, tenant, proposal_id, Carrying([], [])) == "saved"
     live = (await _read(tenant)).training
     assert [s for s in theirs if s not in live] == []
+
+
+# --- the owner's description, and what it was read as saying ------------------------------------
+
+
+async def test_what_a_model_read_out_of_the_description_is_no_proof_of_anything(
+    monkeypatch: pytest.MonkeyPatch, alerts: list[Any]
+) -> None:
+    """FAILS IF: a reading's own words, which no owner said, back a line of the training or what
+    the business is judged to do."""
+    invented = "Clinics get a free trial and book a visit with a doctor"
+    monkeypatch.setitem(READ, "offer", _part(invented, 1))
+    tenant, _headers, _ = await _described(monkeypatch)
+    described, _ = await business_context(tenant)
+    assert READ_AS in described and invented in described, "still a guide for whoever writes"
+
+    inputs = await copy_worker.gather_inputs(tenant)
+    assert invented in inputs.description
+    assert invented not in inputs.evidence and "doctor" not in inputs.owner_words
+    judged = {"capabilities": {"takes_bookings": {"evidence": "book a visit", "applies": True}}}
+    grounded, unsupported = copy_worker.ground_capabilities(judged, inputs.evidence)
+    assert grounded["capabilities"]["takes_bookings"]["applies"] is None and unsupported
+
+    raw = sections("")
+    raw["offer"] = [{"text": "Every clinic gets a free trial", "quote": "Clinics get a free trial"}]
+    read = {}
+
+    async def ask(request: str, _instruction: str, **kwargs: Any) -> Any:
+        read["request"] = request
+        read["kept"] = kwargs["salvage"](raw)
+        raise ProblemError.business_rule("stopped_here", "Enough was seen.")
+
+    async with tenant_session(tenant) as session:
+        proposal = await company_training.request_rewrite(
+            session, tenant_id=tenant, requested_by=None
+        )
+    monkeypatch.setattr(training_worker, "ask_json", ask)
+    payload = {"tenant_id": str(tenant), "proposal_id": str(proposal.id)}
+    await training_worker.draft_company_training({}, payload)
+    assert invented in read["request"] and read["kept"] is None
+
+
+async def test_a_description_said_again_since_replaces_the_one_from_sign_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: an owner who rewrites "About the business" goes on being described, as in their own
+    words, by what they typed at sign-up, which no screen lets them change."""
+    tenant, headers, _ = await _described(monkeypatch)
+    before, _ = await business_context(tenant)
+    assert BRIEF[:40] in before and "What it offers" in before
+    async with _client() as http:
+        await http.put(
+            "/v1/first-run/agent",
+            headers=headers,
+            json={"name": "Asha", "language_primary": "en-IN", "languages_extra": []},
+        )
+        await http.post("/v1/first-run/work", headers=headers, json={"job": "call_leads"})
+    async with tenant_session(tenant) as session:
+        campaign = (await session.execute(text("SELECT id FROM campaigns"))).scalar_one()
+        await company_training.save_overview(session, tenant, "We only sell printers now.")
+    now, _ = await business_context(tenant)
+    assert "In the owner's words: We only sell printers now." in now
+    assert BRIEF[:40] not in now and "What it offers" not in now
+    assert "Who is on its calls: clinic owners" in now
+    context = await script_context.holder_context(tenant, "campaign", campaign)
+    assert context.words[0][1] == "We only sell printers now."
+
+
+async def test_a_description_put_right_at_sign_up_reaches_a_training_already_written(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant, headers, _ = await _described(monkeypatch)
+    async with _client() as http:
+        await http.put(
+            "/v1/first-run/agent",
+            headers=headers,
+            json={"name": "Asha", "language_primary": "en-IN", "languages_extra": []},
+        )
+    async with tenant_session(tenant) as session:
+        await company_training.save_written(
+            session, tenant, training=WRITTEN, base_version=0, owner_edits={}, last_write={}
+        )
+        await session.execute(text("UPDATE company_trainings SET proposal = NULL"))
+    right = "We sell cloth to boutiques in Guntur and Vijayawada, never to shoppers."
+    async with _client() as http:
+        await http.put("/v1/first-run/brief", headers=headers, json={"brief": right})
+    read = await _read(tenant)
+    assert read.overview == right
+    assert read.proposal is not None and read.proposal.reasons == ("owner_words",)

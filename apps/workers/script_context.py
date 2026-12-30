@@ -41,6 +41,7 @@ from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
 from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import TONES, situation_block
 from apps.workers.first_run import cleaned_documents, fenced_documents
+from apps.workers.lead_fields_draft import OWNERS_WORDS_SQL
 from apps.workers.script_assist import ScriptBrief
 
 if TYPE_CHECKING:
@@ -340,7 +341,10 @@ async def _said_at_sign_up(
     theirs for the writer to use."""
     row = (
         await session.execute(
-            text("SELECT brief, reading, campaign_id, line_id FROM first_runs LIMIT 1")
+            text(
+                f"SELECT {OWNERS_WORDS_SQL} AS brief, r.reading, r.campaign_id, r.line_id "
+                "FROM first_runs r LIMIT 1"
+            )
         )
     ).first()
     if row is None:

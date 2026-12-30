@@ -41,6 +41,7 @@ from whyb_shared.extraction import (
 from whyb_shared.lead_fields import CORE_KEYS, CORE_LEAD_FIELDS, OUTPUT_KEYS, core_meaning
 
 from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.company_training import OVERVIEW_MAX
 from apps.api.agents.draft_checks import (
     asks_sensitive,
     carries_personal_data,
@@ -64,7 +65,7 @@ from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.crm.columns import FIXED_KEYS
 from apps.api.db.session import tenant_session
-from apps.api.first_run.reading import stored_reading
+from apps.api.first_run.reading import NOTHING_READ, Reading, stored_reading
 from apps.api.tenancy.business_profile import load_profile
 from apps.workers.extraction import SpentRefusalError, TenantModelLeg
 from apps.workers.redaction import redact
@@ -93,6 +94,18 @@ MIN_DRAFTED_FIELDS: Final = 3
 MAX_CONTEXT_CHARS: Final = 6000
 #: The owner's brief inside it, so a long brief leaves room for the profile's own lines.
 MAX_BRIEF_CONTEXT_CHARS: Final = 1500
+
+#: What the owner last said their business is: the overview they keep under How they speak, once it
+#: is no longer the description it was copied from (`first_run/service._brief_as_overview`), which
+#: no screen lets them change after sign-up. Correlated on `r`, the `first_runs` row.
+OWNERS_WORDS_SQL: Final = (
+    "coalesce((SELECT btrim(t.overview) FROM company_trainings t WHERE t.tenant_id = r.tenant_id "
+    "AND btrim(t.overview) <> '' AND regexp_replace(btrim(t.overview), '\\s+', ' ', 'g') <> "
+    f"regexp_replace(btrim(left(btrim(r.brief), {OVERVIEW_MAX})), '\\s+', ' ', 'g')), r.brief)"
+)
+#: The line saying what the owner's description was read as (`first_run/reading`). A model wrote it,
+#: so nothing it says may stand as the owner's word (`without_reading`).
+READ_AS: Final = "Read from the owner's words (a guide, never to be quoted):"
 
 _CORE_LABELS = ", ".join(f.label.lower() for f in CORE_LEAD_FIELDS)
 
@@ -320,20 +333,31 @@ async def business_context(
         ).all()
         # The owner's own description from "Meet your agent" (D-855): the richest thing we
         # know about the business, in their words.
-        run = (await session.execute(text("SELECT brief, reading FROM first_runs LIMIT 1"))).first()
-    brief, reading = (None, None) if run is None else (run.brief, run.reading)
+        run = (
+            await session.execute(
+                text(
+                    f"SELECT {OWNERS_WORDS_SQL} AS said, r.brief, r.reading "
+                    "FROM first_runs r LIMIT 1"
+                )
+            )
+        ).first()
+    said, reading = (None, NOTHING_READ) if run is None else (run.said, stored_reading(run.reading))
+    if run is not None and said != run.brief:
+        # Who is on its calls is still so; what the business is has been said again since.
+        reading = Reading(people=reading.people, people_kind=reading.people_kind)
     name = str(org[0]) if org else ""
     vertical = None if org is None or org[1] is None else str(org[1])
     lines = [f"Business name: {name}"]
     if include_type:
         lines.append(f"Business type: {business_type_label(vertical)}")
-    if brief:
+    if said:
         # Redacted whole, then cut: cut first, a phone number across the cut keeps too few
         # digits for `redact` to know it, and those reach the model unmasked.
-        lines.append(f"In the owner's words: {brief_excerpt(str(brief))}")
+        lines.append(f"In the owner's words: {brief_excerpt(str(said))}")
         # What those words were read as saying (D-1350): who is on its calls decides more than its
         # trade does.
-        lines += stored_reading(reading).lines()
+        if read_as := reading.lines():
+            lines.append(f"{READ_AS} {'; '.join(read_as)}")
     for item in profile.services[:40]:
         note = f" ({item.notes})" if item.notes else ""
         lines.append(f"Sells or offers: {item.name}{note}")
@@ -357,6 +381,12 @@ async def business_context(
         lines.append(f"Phone agent '{agent_name}' {job}")
     description = redact("\n".join(" ".join(line.split()) for line in lines)).text
     return description[:MAX_CONTEXT_CHARS], vertical
+
+
+def without_reading(description: str) -> str:
+    """`description` less what the owner's words were read as saying: the text a quote, or a word a
+    writer may use, is looked for in."""
+    return "\n".join(line for line in description.splitlines() if not line.startswith(READ_AS))
 
 
 def brief_excerpt(brief: str) -> str:
@@ -518,10 +548,13 @@ async def draft_lead_fields(ctx: dict[str, Any], payload: dict[str, Any]) -> str
 
 __all__ = [
     "JOB_NAME",
+    "OWNERS_WORDS_SQL",
+    "READ_AS",
     "SYSTEM_PROMPT",
     "brief_excerpt",
     "business_context",
     "draft_fields",
     "draft_lead_fields",
     "fields_from_model",
+    "without_reading",
 ]

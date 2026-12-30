@@ -122,7 +122,7 @@ from apps.api.tenancy.models import BUSINESS_COPY_TRIGGERS
 from apps.api.tenancy.own_words import keep_suggested
 from apps.workers.campaign_script_ask import copied_in
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
-from apps.workers.lead_fields_draft import business_context
+from apps.workers.lead_fields_draft import READ_AS, business_context, without_reading
 from apps.workers.model_tiers import FlexAllowance
 from apps.workers.redaction import redact
 from apps.workers.script_assist import (
@@ -514,8 +514,9 @@ def parse_answer(raw: dict[str, Any], *, inputs: Inputs) -> GeneratedCopy:
 #: refuses a name alone for the same reason. The agents' names: on an account once given a
 #: type by default they were written from that default. The lead details: a type's standard
 #: set seeds them. Callers' questions: a caller asking for delivery does not mean the business
-#: delivers.
+#: delivers. What the owner's words were read as saying: a model wrote it.
 _NOT_EVIDENCE: Final = (
+    READ_AS,
     "Business name:",
     "Phone agent ",
     "Details its agents write down:",
@@ -867,7 +868,7 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
     # Without the type on file and the agents' names: on an account given a type by default
     # both were written from that default, and a default "clinic" must not license medical
     # words for a shop (D-722).
-    owner_words, _ = await business_context(tenant_id, include_type=False)
+    owner_words = without_reading((await business_context(tenant_id, include_type=False))[0])
     async with tenant_session(tenant_id) as session:
         language = (
             (await session.execute(text(_MAIN_LANGUAGE))).scalar()
