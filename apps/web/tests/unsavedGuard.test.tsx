@@ -8,7 +8,7 @@ import {
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
-import { Handover } from "@/app/c/[slug]/agents/panels/handover";
+import { TransferPage } from "@/app/c/[slug]/agents/[agentId]/transfer/TransferPage";
 import type { Agent, HandoffOut } from "@/lib/api/agents";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -145,6 +145,8 @@ const HANDOFF: HandoffOut = {
   urgent: URGENT_CLOSED,
   whatsapp: true,
   whatsapp_notice: WHATSAPP_NOTICE,
+  whatsapp_preview: "Caller for Sri Clinic",
+  opening_today: null,
   recent: [],
   on_duty_member_id: "m1",
   unavailable_reason: null,
@@ -154,19 +156,21 @@ const HANDOFF: HandoffOut = {
 
 describe("an editor that has been touched", () => {
   it("blocks the unload of the handover list once a note is changed", async () => {
-    await renderClientPage(<Handover agent={AGENT} />, {
+    await renderClientPage(<TransferPage slug="acme" agentId="agent-1" />, {
       "/v1/me": OWNER_ME,
+      "/v1/agents/agent-1": AGENT,
       "/v1/agents/agent-1/handoff": HANDOFF,
       "/v1/business-profile": {
         contacts: [{ id: "c1", label: "Ravi", phone_e164: "+919000000001", note: null }],
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Change: Ravi, for callers who ask" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Ravi" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add a note" }));
 
     // Nothing typed yet: the same screen must not ask.
     expect(unloadWasBlocked()).toBe(false);
 
-    fireEvent.change(screen.getByPlaceholderText("Ask for the manager first"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Note about Ravi" }), {
       target: { value: "Mornings only" },
     });
     await waitFor(() => expect(unloadWasBlocked()).toBe(true));

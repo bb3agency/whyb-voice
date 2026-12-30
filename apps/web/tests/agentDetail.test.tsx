@@ -1180,7 +1180,7 @@ describe("the order of the page (founder, 26 Dec 2026)", () => {
     await renderClientPage(page, routes());
 
     const jobs = await screen.findByRole("heading", { name: "Its jobs" });
-    const rows = ["Opening", "Voice", "What it knows", "Actions", "Hand over to", "Settings"].map((name) =>
+    const rows = ["Opening", "Voice", "What it knows", "Actions", "Transfer to a person", "Settings"].map((name) =>
       screen.getByRole("heading", { level: 2, name }),
     );
     const setUp = screen.getByRole("heading", { name: "Set up" });
@@ -1247,7 +1247,7 @@ describe("the order of the page (founder, 26 Dec 2026)", () => {
     await screen.findByRole("heading", { level: 2, name: "Settings" });
     expect(row("Settings").textContent).toContain("Memory paused");
     await waitFor(() => expect(row("What it knows").textContent).toContain("3 questions"));
-    await waitFor(() => expect(row("Hand over to").textContent).toContain("Nobody chosen"));
+    await waitFor(() => expect(row("Transfer to a person").textContent).toContain("Nobody chosen"));
   });
 
   it("opens a row in place, and keeps what was typed in it when it is folded", async () => {
@@ -2610,8 +2610,6 @@ describe("progressive disclosure defaults", () => {
     [WHAT_IT_IS_ANCHOR, "Settings"],
     [TEAM_ALERTS_ANCHOR, "Settings"],
     ["how-it-thinks", "Settings"],
-    // Written before who takes a call had a row of its own.
-    [TRANSFER_ANCHOR, "Hand over to"],
     [TRY_PANEL_ANCHOR, "What it knows"],
     [PRACTICE_CALLERS_ANCHOR, "What it knows"],
   ])("opens the row that holds #%s and lands on it", async (anchor, title) => {
@@ -2630,6 +2628,18 @@ describe("progressive disclosure defaults", () => {
     } finally {
       Element.prototype.scrollIntoView = scroll;
     }
+  });
+
+  it.each([
+    ["handover", ""],
+    // Written before who takes a call had a row of its own.
+    ["settings", `#${TRANSFER_ANCHOR}`],
+  ])("sends a link to ?section=%s%s on to the page of who takes a call", async (section, hash) => {
+    openSection(section);
+    window.history.replaceState(null, "", `/c/acme/agents/agent-1?section=${section}${hash}`);
+    await renderClientPage(page, routes());
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/c/acme/agents/agent-1/transfer"));
+    window.history.replaceState(null, "", "/");
   });
 
   it("sends an old link to what it notes on to What is noted: the list is each job's own", async () => {

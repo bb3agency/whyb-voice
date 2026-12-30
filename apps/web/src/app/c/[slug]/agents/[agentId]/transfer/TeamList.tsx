@@ -245,8 +245,8 @@ function Person({
               }}
             />
           </label>
-          <button type="button" className={`${TEXT_ACTION_SM} min-h-9`} onClick={() => setNoting(false)}>
-            Done<span className="sr-only"> with the note about {name}</span>
+          <button type="button" aria-label={`Done with the note about ${name}`} className={`${TEXT_ACTION_SM} min-h-9`} onClick={() => setNoting(false)}>
+            Done
           </button>
         </div>
       ) : null}

@@ -119,6 +119,7 @@ import TenantDetailPage from "@/app/admin/tenants/[tenantId]/page";
 import TenantCampaignSetupPage from "@/app/admin/tenants/[tenantId]/campaign-setup/page";
 import TenantCampaignsPage from "@/app/admin/tenants/[tenantId]/campaigns/page";
 import AgentDetailPage from "@/app/c/[slug]/agents/[agentId]/page";
+import AgentTransferPage from "@/app/c/[slug]/agents/[agentId]/transfer/page";
 import NewAgentPage from "@/app/c/[slug]/agents/new/page";
 import FirstAgentPage from "@/app/c/[slug]/agents/first/page";
 import GoLivePage from "@/app/c/[slug]/go-live/page";
@@ -2940,14 +2941,18 @@ const CLIENT_SCREENS: Screen[] = [
           suggested: false,
         },
         whatsapp: true,
+        whatsapp_preview: "Urgent caller for Sri Clinic\nName: Lakshmi",
+        opening_today: [{ opens: "09:00", closes: "20:00" }],
         whatsapp_notice: { version: "v1", text: "The people listed have agreed to get these messages." },
         recent: [
           {
             id: "attempt-1",
             urgent: true,
+            caller: "Lakshmi",
+            call_id: "call-1",
             rang: ["Reception desk"],
             member: "Reception desk",
-            outcome: "connected",
+            outcome: "unreached",
             explanation:
               "The caller asked for a person and Reception desk answered.",
             started_at: "2026-09-05T04:30:00Z",
@@ -6673,7 +6678,7 @@ const TRAINING_TAB_ROUTES = {
 const AGENT_WORKSPACE = CLIENT_SCREENS.find(
   (entry) => entry.file === "c/[slug]/agents/[agentId]/page.tsx",
 ) as Screen;
-const AGENT_SECTION_SCREENS: Screen[] = ["opening", "voice", "actions", "notes", "handover", "settings", "training"].map((id) => ({
+const AGENT_SECTION_SCREENS: Screen[] = ["opening", "voice", "actions", "notes", "settings", "training"].map((id) => ({
   ...AGENT_WORKSPACE,
   search: `section=${id}`,
   ...(id === "training" ? { routes: { ...AGENT_WORKSPACE.routes, ...TRAINING_TAB_ROUTES } } : {}),
@@ -6692,6 +6697,12 @@ const AGENT_SECTION_SCREENS: Screen[] = ["opening", "voice", "actions", "notes",
       }
     : {}),
 }));
+// Who a caller is put through to, a page of its own opened from the agent's row of that name.
+AGENT_SECTION_SCREENS.push({
+  ...AGENT_WORKSPACE,
+  file: "c/[slug]/agents/[agentId]/transfer/page.tsx",
+  element: () => <AgentTransferPage params={Promise.resolve({ slug: "acme", agentId: "agent-1" })} />,
+});
 // The page with its tour open (D-855): `?tour=1` opens it on mount, as the first-call link does.
 AGENT_SECTION_SCREENS.push({ ...AGENT_WORKSPACE, search: "tour=1" });
 

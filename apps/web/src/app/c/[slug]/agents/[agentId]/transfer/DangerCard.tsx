@@ -60,7 +60,9 @@ export function DangerCard({
             <p className="text-body text-ink">“Please call {help || usual} now. I am connecting you to the team.”</p>
           </div>
         </div>
-        <p className="text-meta leading-5 text-ink-muted">Your agent never judges how serious it is. When unsure, it connects the call.</p>
+        <p className="text-meta leading-5 text-ink-muted">
+          <span>Your agent never judges how serious it is.</span> <span>When unsure, it connects the call.</span>
+        </p>
       </section>
     </Panel>
   );

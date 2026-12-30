@@ -658,7 +658,7 @@ async def test_the_message_shown_is_the_template_with_this_business_in_it(
     urgent_open: list[uuid.UUID], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tenant_id, agent_id, headers = await _account()
-    await _store_signs(tenant_id, agent_id, ("Gas smell", "ai"))
+    await _store_signs(tenant_id, agent_id, ("gas smell", "ai"))
     path = f"/v1/agents/{agent_id}/handoff"
     async with _client() as client:
         urgent = (await client.get(path, headers=headers)).json()["whatsapp_preview"]

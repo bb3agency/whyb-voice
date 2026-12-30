@@ -61,10 +61,14 @@ export function UrgentSigns({
           {writing && signs.length === 0 ? (
             <p data-place="evening" className="mx-(--panel-x) mb-4 flex gap-2.5 rounded-xl bg-(--place-tint) px-3.5 py-3 text-body text-(--place)">
               <Sparkles aria-hidden className="mt-0.5 size-4.5 shrink-0" />
-              <span>AI is reading your business and writing this list. It takes a minute.</span>
+              <span>
+                <span>AI is reading your business and writing this list.</span> <span>It takes a minute.</span>
+              </span>
             </p>
           ) : signs.length === 0 ? (
-            <p className="px-(--panel-x) pb-4 text-body text-ink-muted">Nothing listed. Anybody clearly in danger is still connected.</p>
+            <p className="px-(--panel-x) pb-4 text-body text-ink-muted">
+              <span>Nothing listed.</span> <span>Anybody clearly in danger is still connected.</span>
+            </p>
           ) : null}
         </div>
         {signs.length > 0 ? (
@@ -104,9 +108,14 @@ export function UrgentSigns({
                   if (next.trim() && !twice) add();
                 }}
               />
-              <button type="button" className={`${SECONDARY_BUTTON} min-h-11 shrink-0`} disabled={!next.trim() || twice} onClick={add}>
+              <button
+                type="button"
+                aria-label="Add to what counts as urgent"
+                className={`${SECONDARY_BUTTON} min-h-11 shrink-0`}
+                disabled={!next.trim() || twice}
+                onClick={add}
+              >
                 Add
-                <span className="sr-only"> to what counts as urgent</span>
               </button>
             </div>
             {twice ? (

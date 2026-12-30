@@ -27,6 +27,8 @@ def hand_over_preview(*, urgent: bool, business: str, reason: str | None) -> str
     _business, name, number, example = template["examples"]
     body = str(template["body"])
     why = (reason or "not given") if urgent else example
+    # A real reason is a sentence of the agent's; a sign is a few words, often in lower case.
+    why = why[:1].upper() + why[1:] if urgent and reason else why
     for at, value in enumerate((business, name, number, why), start=1):
         body = body.replace(f"{{{{{at}}}}}", str(value))
     return body

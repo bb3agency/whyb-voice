@@ -38,8 +38,8 @@ export function RecentTransfers({ recent, slug, agentId }: { recent: readonly Ha
             id={id}
             title={today.length > 0 ? "Today" : "Lately"}
             end={
-              <Link href={href(`/c/${slug}/calls?agent_id=${encodeURIComponent(agentId)}`)} className={`${TEXT_ACTION} -my-1.5`}>
-                See all<span className="sr-only"> of this agent&apos;s calls</span>
+              <Link href={href(`/c/${slug}/calls?agent_id=${encodeURIComponent(agentId)}`)} aria-label="See all of this agent's calls" className={`${TEXT_ACTION} -my-1.5`}>
+                See all
               </Link>
             }
           />

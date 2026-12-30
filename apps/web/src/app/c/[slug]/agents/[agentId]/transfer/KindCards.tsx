@@ -23,7 +23,7 @@ function KindCard({
   icon,
   tone,
   light,
-  tips,
+  info,
   on,
   onSwitch,
   switchLabel,
@@ -37,7 +37,8 @@ function KindCard({
   icon: LucideIcon;
   tone: "danger" | "brand";
   light: LightName;
-  tips: readonly string[];
+  /** Behind the (i). */
+  info: readonly string[];
   on: boolean;
   onSwitch: (on: boolean) => void;
   switchLabel: string;
@@ -58,7 +59,7 @@ function KindCard({
               {title}
               <InfoTip label={title.toLowerCase()} afterWords>
                 <ul className="list-disc space-y-1 pl-4">
-                  {tips.map((tip) => (
+                  {info.map((tip) => (
                     <li key={tip}>{tip}</li>
                   ))}
                 </ul>
@@ -150,7 +151,7 @@ export function UrgentKind({
       icon={Siren}
       tone="danger"
       light="evening"
-      tips={[
+      info={[
         "Whoever picks up first gets the caller, and the other phones stop.",
         "Save your WHYB number as a favourite, so it can ring on silent.",
         "Switch voicemail off on these phones, or it may pick up first.",
@@ -217,7 +218,7 @@ export function AskKind({
       icon={Users}
       tone="brand"
       light="green"
-      tips={[
+      info={[
         "Whoever picks up gets the caller at once.",
         "If nobody picks up, the agent offers a call-back.",
         "To pass to another agent, add its number to your profile as a person.",
@@ -232,9 +233,8 @@ export function AskKind({
           <div className="flex min-h-11 items-center gap-2.5 rounded-[0.625rem] border border-line bg-app px-3 py-1">
             <Clock aria-hidden className="size-4.25 shrink-0 text-ink-muted" />
             <span className="min-w-0 flex-1 text-body leading-5.5 text-ink">{today ? openingWords(today) : "No opening hours for today"}</span>
-            <Link href={hoursHref} className={`${TEXT_ACTION_SM} shrink-0`}>
+            <Link href={hoursHref} aria-label={today ? "Change opening hours" : "Add opening hours"} className={`${TEXT_ACTION_SM} shrink-0`}>
               {today ? "Change" : "Add"}
-              <span className="sr-only"> opening hours</span>
             </Link>
           </div>
         </>

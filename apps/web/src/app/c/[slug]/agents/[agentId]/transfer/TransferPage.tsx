@@ -43,6 +43,9 @@ import { WhatsAppCard } from "./WhatsAppCard";
 import { Warning } from "./parts";
 import { isChanged, notAgreed, ontoLatest, toEdit, toSave, type TransferEdit } from "./transferDraft";
 
+/** With this many lines the urgent list stands about as tall as the card beside it. */
+const EVEN_SIGNS = 4;
+
 export function TransferPage({ slug, agentId }: { slug: string; agentId: string }) {
   const { session, href } = useClientRealm();
   const agent = useAgent(session, agentId);
@@ -179,7 +182,7 @@ function Transfer({ agent, slug }: { agent: Agent; slug: string }) {
       ) : null}
       {/* Held while it saves: a change made then would be read over by the saved list. */}
       <fieldset disabled={held} className="flex min-w-0 flex-col gap-(--panel-gap)">
-        <div className={`grid gap-3 @2xl:gap-4 ${urgentToo ? "@2xl:grid-cols-2" : ""}`}>
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 @2xl:gap-4 ${urgentToo ? "@2xl:grid-cols-2" : ""}`}>
           {urgentToo ? (
             <UrgentKind
               urgent={edit.urgent}
@@ -212,7 +215,10 @@ function Transfer({ agent, slug }: { agent: Agent; slug: string }) {
           onChange={(people) => change({ people, agreed: edit.agreed && people.length > edit.people.length ? null : edit.agreed })}
         />
         {urgentToo ? (
-          <div className="grid gap-(--panel-gap) @2xl:grid-cols-2 @2xl:gap-4">
+          <div
+            // As tall as each other, until the list is so long that the other would be mostly empty.
+            className={`grid grid-cols-[minmax(0,1fr)] gap-(--panel-gap) @2xl:grid-cols-2 @2xl:gap-4 ${edit.urgent.signs.length > EVEN_SIGNS ? "items-start" : ""}`}
+          >
             <UrgentSigns urgent={edit.urgent} writing={began.urgent.writing} canChange={!held} onChange={changeUrgent} />
             {nobody ? null : <DangerCard help={edit.urgent.help} usual={began.urgent.default_help_number} onChange={(help) => changeUrgent({ help })} />}
           </div>

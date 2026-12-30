@@ -458,6 +458,8 @@ export function handoffOff(agentId: string): HandoffOut {
     urgent: URGENT_CLOSED,
     whatsapp: true,
     whatsapp_notice: WHATSAPP_NOTICE,
+    whatsapp_preview: "Caller for Sri Clinic\nName: Lakshmi",
+    opening_today: [{ opens: "09:00", closes: "20:00" }],
     recent: [],
     on_duty_member_id: null,
     unavailable_reason: "disabled",
