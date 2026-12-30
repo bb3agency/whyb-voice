@@ -15,6 +15,7 @@ from voice_worker.manners import Conductor
 from voice_worker.providers import _without_lead_in
 from voice_worker.stages import Turns, answered_words
 from voice_worker.turn_taking import CallerWords
+from whyb_shared import voice_lines
 from whyb_shared.said_aloud import said_aloud
 from whyb_shared.voice_session import TurnTaking, VoiceSession
 
@@ -469,7 +470,8 @@ async def test_words_taken_back_leave_no_silence_where_they_stopped_the_agent(
     stand: Stand, over_the_agent: bool
 ) -> None:
     """The recogniser shows words and ends with none. The agent had stopped for them, and three
-    seconds went by before anything was said; on a quiet line nothing is."""
+    seconds went by before anything was said; on a quiet line they are asked to say it again, as
+    anybody is who spoke and was not understood (D-1358)."""
     key, call = stand.call(
         LONG, "Yes, I am here.", words=("when do you open", "hello are you there")
     )
@@ -490,10 +492,14 @@ async def test_words_taken_back_leave_no_silence_where_they_stopped_the_agent(
             while len(phone.received) == sent:  # noqa: ASYNC110 - the phone keeps a buffer
                 await asyncio.sleep(0.01)
     waited = time.monotonic() - stopped
-    assert waited < 1.2 if over_the_agent else waited >= 4.5
+    assert waited < 1.2
+    if not over_the_agent:
+        await phone.until_agent_stops()
     await phone.hang_up()
     report = await report_of(call)
     assert said_by(report, "caller")[1:] == (["hello are you there"] if over_the_agent else [])
+    if not over_the_agent:
+        assert said_by(report, "agent")[-1] == voice_lines.said("say_again", "te-IN").text
 
 
 async def test_a_noise_that_goes_on_does_not_hold_the_answer_back(stand: Stand) -> None:
