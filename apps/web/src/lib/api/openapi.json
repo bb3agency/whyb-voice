@@ -6637,7 +6637,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 75,
+            "maxItems": 80,
             "title": "Off",
             "type": "array"
           },
@@ -41513,6 +41513,18 @@
         "additionalProperties": false,
         "description": "One handover that actually happened, as the client sees it.\n\n**THE NUMBER IS NOT ON THIS OBJECT AND THE LABEL MAY BE NULL**, which is deliberate\nrather than an oversight. `handoff_attempts.destination_e164` records the number that\nrang because an operator may have to answer for it; a client's own screen already knows\nwho is on the list and gains nothing from seeing the digits again on every row (hard\nrule 6, minimum necessary). `member` is null when that person has since been removed\nfrom the roster \u2014 the FK is `SET NULL` precisely so removing somebody does not rewrite\nthe history of the calls they took \u2014 and the row still says what happened.",
         "properties": {
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
           "callback_id": {
             "anyOf": [
               {
@@ -41524,6 +41536,17 @@
               }
             ],
             "title": "Callback Id"
+          },
+          "caller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caller"
           },
           "duration_s": {
             "anyOf": [
@@ -41587,6 +41610,8 @@
           "urgent",
           "member",
           "rang",
+          "caller",
+          "call_id",
           "outcome",
           "explanation",
           "duration_s",
@@ -41678,6 +41703,17 @@
               }
             ],
             "title": "Whatsapp"
+          },
+          "whatsapp_agreed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Agreed"
           },
           "whatsapp_notice": {
             "anyOf": [
@@ -41915,6 +41951,20 @@
             ],
             "title": "On Duty Member Id"
           },
+          "opening_today": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HandoffDayWindow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opening Today"
+          },
           "published": {
             "title": "Published",
             "type": "boolean"
@@ -41972,6 +42022,10 @@
           },
           "whatsapp_notice": {
             "$ref": "#/components/schemas/HandoffWhatsappNotice"
+          },
+          "whatsapp_preview": {
+            "title": "Whatsapp Preview",
+            "type": "string"
           }
         },
         "required": [
@@ -41984,6 +42038,8 @@
           "urgent",
           "whatsapp",
           "whatsapp_notice",
+          "whatsapp_preview",
+          "opening_today",
           "on_duty_member_id",
           "unavailable_reason",
           "remediation",

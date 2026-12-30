@@ -34363,8 +34363,12 @@ export interface components {
          *     the history of the calls they took — and the row still says what happened.
          */
         HandoffAttemptOut: {
+            /** Call Id */
+            call_id: string | null;
             /** Callback Id */
             callback_id: string | null;
+            /** Caller */
+            caller: string | null;
             /** Duration S */
             duration_s: number | null;
             /** Explanation */
@@ -34422,6 +34426,8 @@ export interface components {
             urgent?: components["schemas"]["HandoffUrgentIn"] | null;
             /** Whatsapp */
             whatsapp?: boolean | null;
+            /** Whatsapp Agreed */
+            whatsapp_agreed?: boolean | null;
             /** Whatsapp Notice */
             whatsapp_notice?: string | null;
         };
@@ -34502,6 +34508,8 @@ export interface components {
             members: components["schemas"]["HandoffMemberOut"][];
             /** On Duty Member Id */
             on_duty_member_id: string | null;
+            /** Opening Today */
+            opening_today: components["schemas"]["HandoffDayWindow"][] | null;
             /** Published */
             published: boolean;
             /** Recent */
@@ -34518,6 +34526,8 @@ export interface components {
             /** Whatsapp */
             whatsapp: boolean;
             whatsapp_notice: components["schemas"]["HandoffWhatsappNotice"];
+            /** Whatsapp Preview */
+            whatsapp_preview: string;
         };
         /**
          * HandoffUrgentIn

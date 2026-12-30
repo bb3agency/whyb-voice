@@ -645,7 +645,7 @@ AGENT_PAGE_TABS: Final[tuple[AgentTab, ...]] = (
     AgentTab("Voice", "voice, languages"),
     AgentTab("What it knows", "questions, mistakes, try it, facts, tests"),
     AgentTab("Actions", "what it does on calls"),
-    AgentTab("Hand over to", "who takes a call"),
+    AgentTab("Transfer to a person", "who takes a call, urgent calls"),
     AgentTab("Settings", "call handling, caller memory, alerts, AI model, name"),
 )
 

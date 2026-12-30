@@ -46,10 +46,11 @@ from fastapi import APIRouter, Depends
 from pydantic import Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.agents import handoff as handoff_service
 from apps.api.agents import urgent_calls
-from apps.api.agents.business_hours import DAYS
+from apps.api.agents.business_hours import DAYS, day_sittings
 from apps.api.agents.models import is_published
 from apps.api.agents.transfer_providers import transfer_blocked_reason
 from apps.api.agents.where_it_works import engine_of_agent
@@ -62,8 +63,10 @@ from apps.api.core.edit_digest import digest_of
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
+from apps.api.crm.cut_short import party_sql
 from apps.api.db.ownership import assert_visible
 from apps.api.engine import engine_named
+from apps.api.notifications.hand_over_preview import hand_over_preview
 from apps.api.tenancy.closed_days import closed_on, hours_in_force
 
 router = APIRouter(prefix="/v1/agents/{agent_id}/handoff", tags=["agents"])
@@ -161,8 +164,10 @@ class HandoffIn(Strict):
     urgent: HandoffUrgentIn | None = None
     #: Send the people rung the caller's details on WhatsApp. Omitted, it stays as it is stored.
     whatsapp: bool | None = None
-    #: The version of `HandoffOut.whatsapp_notice` that stood beside the switch: this save then says
-    #: that everybody on the list agreed. Omitted, nobody new is messaged.
+    #: The box beside `HandoffOut.whatsapp_notice`. True: everybody on the list has agreed. False:
+    #: they have not, and none of them is messaged. Omitted, what was said before stands.
+    whatsapp_agreed: bool | None = None
+    #: The version of the sentence the box stood beside; without it a tick records nothing.
     whatsapp_notice: str | None = Field(default=None, max_length=64)
     #: The `digest` of the list the edit began from. Sent, a save over a list changed since is
     #: refused (409), because the body is the whole list.
@@ -208,6 +213,10 @@ class HandoffAttemptOut(Strict):
     member: str | None
     #: Everybody whose phone rang and who is still on the list.
     rang: list[str]
+    #: Who was put through, by the name we hold, and their call; null when either is not known.
+    #: Never their number: the call's own page has it.
+    caller: str | None
+    call_id: UUID | None
     #: `started` (still in progress), `connected`, `unreached`, `unknown`, `abandoned`.
     outcome: str
     #: One sentence a client can read, because `unreached` is our word and not theirs.
@@ -280,6 +289,11 @@ class HandoffOut(Strict):
     #: Send the people rung the caller's details on WhatsApp.
     whatsapp: bool
     whatsapp_notice: HandoffWhatsappNotice
+    #: The message the people rung are sent, for a made-up caller.
+    whatsapp_preview: str
+    #: When the business is open today, a holiday counted: empty when it is closed, null when
+    #: nobody has said.
+    opening_today: list[HandoffDayWindow] | None
     #: Null when nobody is on duty; then `unavailable_reason` and `remediation` say why.
     on_duty_member_id: UUID | None
     unavailable_reason: str | None
@@ -303,7 +317,8 @@ class HandoffOut(Strict):
 _AGENT_SQL = (
     "SELECT a.tenant_id, "
     "(SELECT bp.hours FROM business_profiles bp WHERE bp.tenant_id = a.tenant_id), "
-    "a.language_primary, a.status FROM agents a "
+    "a.language_primary, a.status, a.urgent_judgement, "
+    "(SELECT o.name FROM organizations o WHERE o.id = a.tenant_id) FROM agents a "
     "WHERE a.id = :aid AND a.deleted_at IS NULL"
 )
 
@@ -322,13 +337,14 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
     said somebody was available while the publish thought otherwise would be worse than a
     screen that said nothing.
     """
-    tenant_id, opening_hours, language, status = await _agent(session, agent_id)
+    tenant_id, opening_hours, language, status, judged, business = await _agent(session, agent_id)
     choices = await handoff_service.stored_choices(session, agent_id=agent_id)
     now = datetime.now(UTC)
     members = await handoff_service.roster(session, agent_id=agent_id)
     # THE PLATFORM IS ASKED THE SAME WAY THE PUBLISH ASKS IT (`agents/handoff.spec_for`).
     # A screen that named somebody as on duty while the publish sends no destination would
     # be telling a client their next caller reaches a person when nothing will dial.
+    hours = hours_in_force(opening_hours, await closed_on(session), at=now)
     engine = await engine_of_agent(session, agent_id=agent_id)
     blocked = transfer_blocked_reason(engine_named(engine))
     duty = (
@@ -337,7 +353,7 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
         else handoff_service.resolve_on_duty(
             [m for m in members if m.takes_calls],
             enabled=choices.enabled,
-            agent_hours=hours_in_force(opening_hours, await closed_on(session), at=now),
+            agent_hours=hours,
             at=now,
         )
     )
@@ -368,11 +384,17 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
             )
             for m in members
         ],
-        urgent=_urgent_out(tenant_id, choices.urgent, members),
+        urgent=(urgent := _urgent_out(tenant_id, choices.urgent, members, judged)),
         whatsapp=choices.whatsapp,
         whatsapp_notice=HandoffWhatsappNotice(
             version=hand_over_optin.NOTICE_VERSION, text=hand_over_optin.NOTICE_TEXT
         ),
+        whatsapp_preview=hand_over_preview(
+            urgent=urgent.available,
+            business=str(business or ""),
+            reason=next((sign.text for sign in urgent.signs), None),
+        ),
+        opening_today=_open_today(hours, now),
         recent=await _recent(session, agent_id),
         on_duty_member_id=duty.member.id if duty.member is not None else None,
         unavailable_reason=duty.reason,
@@ -386,7 +408,9 @@ def _urgent_out(
     tenant_id: UUID,
     urgent: handoff_service.UrgentChoice,
     members: list[handoff_service.RosterMember],
+    judged: object,
 ) -> HandoffUrgentOut:
+    judgement = urgent_calls.read_judgement(judged)
     available = urgent_calls.urgent_open_to(tenant_id)
     return HandoffUrgentOut(
         enabled=urgent.enabled,
@@ -395,12 +419,28 @@ def _urgent_out(
             HandoffUrgentSign(text=words, by="ai" if by == "ai" else "owner")
             for words, by in urgent.signs or ()
         ],
-        writing=available and urgent.signs is None,
+        # One that stopped without an answer is tried again later; meanwhile nobody is told to wait.
+        writing=available
+        and urgent.signs is None
+        and (judgement is None or judgement.state not in ("failed", "skipped")),
         help_number=urgent.help_number,
         default_help_number=urgent_calls.help_number_of(None),
         available=available,
         suggested=available and handoff_service.urgent_suggested(urgent, members),
     )
+
+
+def _open_today(hours: dict[str, Any] | None, now: datetime) -> list[HandoffDayWindow] | None:
+    day = DAYS[now.astimezone(IST).weekday()]
+    if hours is None or day not in hours:
+        return None
+    if hours[day] is None:
+        return []
+    sittings = day_sittings(hours[day])
+    return sittings and [
+        HandoffDayWindow(opens=f"{opens:%H:%M}", closes=f"{closes:%H:%M}")
+        for opens, closes in sittings
+    ]
 
 
 #: How many past handovers the configuration screen carries. BOUNDED because the list
@@ -413,9 +453,16 @@ _RECENT_SQL = (
     "SELECT h.id, h.started_at, m.label, h.outcome, h.leg_duration_s, "
     "  h.leg_recording_present, h.callback_id, h.urgent, "
     "  ARRAY(SELECT r.label FROM agent_handoff_members r "
-    "        WHERE r.id = ANY(h.rang_member_ids) ORDER BY r.position) "
+    "        WHERE r.id = ANY(h.rang_member_ids) ORDER BY r.position), c.id, c.name "
     "FROM handoff_attempts h "
     "LEFT JOIN agent_handoff_members m ON m.id = h.member_id "
+    "LEFT JOIN LATERAL ("
+    "  SELECT c.id, COALESCE(l.name, (SELECT p.name FROM leads p WHERE p.agent_id = h.agent_id "
+    f"    AND p.phone_e164 = {party_sql('c')} AND p.deleted_at IS NULL "
+    "    ORDER BY p.updated_at DESC LIMIT 1)) AS name "
+    "  FROM calls c LEFT JOIN leads l ON l.id = c.lead_id "
+    "  WHERE c.id = h.source_call_id OR c.engine_call_id = h.source_execution_id LIMIT 1"
+    ") c ON true "
     "WHERE h.agent_id = :aid ORDER BY h.started_at DESC LIMIT :lim"
 )
 
@@ -432,6 +479,8 @@ async def _recent(session: AsyncSession, agent_id: UUID) -> list[HandoffAttemptO
             outcome=row[3],
             urgent=row[7],
             rang=list(row[8]),
+            call_id=row[9],
+            caller=row[10],
             explanation=_URGENT_UNREACHED
             if row[7] and row[3] == "unreached"
             else _OUTCOME_SENTENCES.get(
@@ -487,7 +536,11 @@ def _hours_out(raw: dict[str, Any] | None) -> dict[str, HandoffDayWindow | None]
 async def get_handoff(agent_id: UUID, session: Session, principal: Reader) -> HandoffOut:
     await assert_visible(session, "agent", agent_id)
     answer = await _render(session, agent_id)
-    if answer.urgent.writing:
+    if (
+        answer.urgent.available
+        and not answer.urgent.signs
+        and (await handoff_service.stored_choices(session, agent_id=agent_id)).urgent.signs is None
+    ):
         # Asked for by the first look, so the owner finds the list written rather than empty.
         assert principal.tenant_id is not None  # client realm; `requires()` resolves it
         await urgent_calls.queue_judgement(
@@ -549,11 +602,12 @@ async def put_handoff(
         whatsapp=payload.whatsapp,
         expected_digest=payload.expected_digest,
     )
-    if payload.whatsapp:
-        await hand_over_optin.record_agreed(
+    if payload.whatsapp_agreed is not None:
+        await hand_over_optin.record_answer(
             session,
             actor=principal,
             phones=[m.phone_e164 for m in await handoff_service.roster(session, agent_id=agent_id)],
+            agreed=payload.whatsapp_agreed,
             notice_version=payload.whatsapp_notice,
             ip=ip,
         )

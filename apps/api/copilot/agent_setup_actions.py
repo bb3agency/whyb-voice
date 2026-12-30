@@ -17,7 +17,7 @@ Each executor calls the function the page's own button calls (`docs/COPILOT-CONT
 * `agent_settings_set` — the Settings tab's voice, call-handling, longest-call, model and
   caller-memory controls, each through its own writer; `scope` `all_agents` is the
   call-handling rows' "All my agents" (`call_handling.set_call_handling_for_all_agents`).
-* `agent_handover_set` — `handoff.replace_handoff` (Hand-over list → Save).
+* `agent_handover_set` — `handoff.replace_handoff` (Transfer to a person → Save changes).
 
 Everything that can reach a caller of a live agent is `confirm`. A tool's tier is fixed per
 tool, and a twin per setting for draft agents would cost the cached prefix more than the
@@ -1032,7 +1032,7 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
         + people(members)
         + (f". {said_now}" if said_now else ""),
         cost=None,
-        reversal="Change the list again on the agent's Hand-over section.",
+        reversal="Change the list again on the agent's Transfer to a person page.",
         args={
             "agent_id": str(parsed.agent_id),
             "enabled": parsed.enabled,
@@ -1119,7 +1119,7 @@ AGENT_HANDOVER_SET: Final = ActionTool(
     permission="org:manage",
     object_type="agent",
     audit_action="agent.handoff.replace",
-    where="on the agent's Hand-over section",
+    where="on the agent's Transfer to a person page",
     schema=action_schema(
         "agent_handover_set",
         "Propose who an agent may put a caller through to, in order. People are business "

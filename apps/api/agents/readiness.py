@@ -324,7 +324,7 @@ async def _urgent_advice(session: AsyncSession, agent_id: UUID) -> tuple[Readine
         ReadinessAdviceOut(
             kind="urgent",
             action="Choose who we ring",
-            href=f"/agents/{agent_id}?section=handover",
+            href=f"/agents/{agent_id}/transfer",
             detail="Your callers may have emergencies.",
         ),
     )

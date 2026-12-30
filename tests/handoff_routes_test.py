@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 from apps.api.agents import urgent_calls
+from apps.api.agents.business_hours import DAYS
 from apps.api.agents.handoff import (
     HANDOFF_TRIGGER_DEFAULT,
     MAX_HANDOFF_MEMBERS,
@@ -571,13 +572,14 @@ async def test_nobody_is_messaged_until_a_save_said_they_agreed() -> None:
         assert opened["whatsapp"] is True
         notice = opened["whatsapp_notice"]
         assert "have agreed" in notice["text"]
-        shown = {"whatsapp": True, "whatsapp_notice": notice["version"]}
-        # An older client shows no sentence, another wording is not ours, and off asks nothing.
-        assert await agreed(client, members=[ravi]) == [False]
-        assert await agreed(client, members=[ravi], whatsapp=True, whatsapp_notice="x") == [False]
-        off = {**shown, "whatsapp": False}
-        assert await agreed(client, members=[ravi], **off) == [False]
-        assert await agreed(client, members=[ravi], **shown) == [True]
+        ticked = {"whatsapp_agreed": True, "whatsapp_notice": notice["version"]}
+        # A save that says nothing of the box, and a tick beside another wording, record nothing.
+        assert await agreed(client, members=[ravi], whatsapp=True) == [False]
+        assert await agreed(client, members=[ravi], **{**ticked, "whatsapp_notice": "x"}) == [False]
+        assert await agreed(client, members=[ravi], **ticked) == [True]
+        # Taken back, and said again: the last answer stands.
+        assert await agreed(client, members=[ravi], whatsapp_agreed=False) == [False]
+        assert await agreed(client, members=[ravi], **ticked) == [True]
         # Somebody added by a save that showed nothing is not covered by the one before.
         assert await agreed(client, members=[ravi, priya]) == [True, False]
         # Nor is another mobile.
@@ -626,3 +628,86 @@ async def test_a_past_urgent_call_says_who_was_rung_and_who_took_it() -> None:
         (True, None, ["Ravi", "Priya"]),
     ]
     assert recent[1]["explanation"] == "Please ring this caller."
+
+
+async def test_the_read_says_when_the_business_is_open_today() -> None:
+    tenant_id, agent_id, headers = await _account()
+
+    async def today(hours: dict[str, Any] | None) -> list[dict[str, str]] | None:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE business_profiles SET hours = CAST(:h AS jsonb)"),
+                {"h": None if hours is None else json.dumps(hours)},
+            )
+        async with _client() as client:
+            read = await client.get(f"/v1/agents/{agent_id}/handoff", headers=headers)
+        assert read.status_code == 200, read.text
+        said: list[dict[str, str]] | None = read.json()["opening_today"]
+        return said
+
+    twice = {"opens": "10:00", "shut_from": "13:00", "opens_again": "17:00", "closes": "21:00"}
+    assert await today(dict.fromkeys(DAYS, twice)) == [
+        {"opens": "10:00", "closes": "13:00"},
+        {"opens": "17:00", "closes": "21:00"},
+    ]
+    assert await today(dict.fromkeys(DAYS)) == []
+    assert await today({}) is None
+
+
+async def test_the_message_shown_is_the_template_with_this_business_in_it(
+    urgent_open: list[uuid.UUID], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id, agent_id, headers = await _account()
+    await _store_signs(tenant_id, agent_id, ("Gas smell", "ai"))
+    path = f"/v1/agents/{agent_id}/handoff"
+    async with _client() as client:
+        urgent = (await client.get(path, headers=headers)).json()["whatsapp_preview"]
+        monkeypatch.setattr(get_settings(), "urgent_hand_over_for", "")
+        ordinary = (await client.get(path, headers=headers)).json()["whatsapp_preview"]
+    assert urgent.startswith("Urgent caller for Handoff routes\n")
+    assert "Reason: Gas smell\n" in urgent
+    assert ordinary.startswith("Caller for Handoff routes\n")
+    assert "{{" not in urgent + ordinary
+
+
+async def test_a_past_transfer_names_the_caller_and_their_call() -> None:
+    tenant_id, agent_id, headers = await _account()
+    call_id, lead_id, execution = uuid.uuid4(), uuid.uuid4(), f"exec-{uuid.uuid4().hex}"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source) "
+                "VALUES (:l, :t, :a, '+919000000077', 'Lakshmi', 'inbound_call')"
+            ),
+            {"l": lead_id, "t": tenant_id, "a": agent_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
+                "from_e164, to_e164, started_at, lead_id) VALUES (:c, :t, :a, :e, 'inbound', "
+                "'completed', '+919000000077', '+914000000000', now(), :l)"
+            ),
+            {"c": call_id, "t": tenant_id, "a": agent_id, "e": execution, "l": lead_id},
+        )
+        for handle in (execution, f"exec-{uuid.uuid4().hex}"):
+            await session.execute(
+                text(
+                    "INSERT INTO handoff_attempts (id, tenant_id, agent_id, source_execution_id, "
+                    "destination_e164, started_at) VALUES (:id, :t, :a, :e, '+919000000001', "
+                    "now() - CASE WHEN :e = :known THEN interval '0' ELSE interval '1 hour' END)"
+                ),
+                {
+                    "id": uuid.uuid4(),
+                    "t": tenant_id,
+                    "a": agent_id,
+                    "e": handle,
+                    "known": execution,
+                },
+            )
+    async with _client() as client:
+        read = await client.get(f"/v1/agents/{agent_id}/handoff", headers=headers)
+    assert [(one["caller"], one["call_id"]) for one in read.json()["recent"]] == [
+        ("Lakshmi", str(call_id)),
+        (None, None),
+    ]
+    assert "9000000077" not in read.text

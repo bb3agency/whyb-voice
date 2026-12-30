@@ -32,6 +32,8 @@ NOTICE_TEXT: Final = "The people listed have agreed to get these messages from W
 _STANDING: Final = (NOTICE_VERSION,)
 
 AGREED_ACTION: Final = "handoff.whatsapp_agreed"
+#: The business took its statement back. The later of the two entries of a number stands.
+WITHDRAWN_ACTION: Final = "handoff.whatsapp_withdrawn"
 _OBJECT_TYPE: Final = "handoff_whatsapp_optin"
 
 
@@ -50,38 +52,52 @@ async def agreed_at(
     rows = await session.execute(
         # By tenant, which is indexed: the log is never pruned and holds every client.
         text(
-            "SELECT object_id, max(at) FROM audit_log WHERE tenant_id = :tid AND action = :action "
-            "AND object_id = ANY(:named) GROUP BY object_id"
+            "SELECT object_id, at, action FROM audit_log WHERE tenant_id = :tid "
+            "AND action = ANY(:actions) AND object_id = ANY(:named) ORDER BY at"
         ),
-        {"tid": tenant_id, "action": AGREED_ACTION, "named": list(named)},
+        {
+            "tid": tenant_id,
+            "actions": [AGREED_ACTION, WITHDRAWN_ACTION],
+            "named": list(named),
+        },
     )
-    return {named[str(row[0])]: row[1] for row in rows}
+    last = {named[str(row[0])]: (row[1], row[2]) for row in rows}
+    return {phone: at for phone, (at, action) in last.items() if action == AGREED_ACTION}
 
 
-async def record_agreed(
+async def record_answer(
     session: AsyncSession,
     *,
     actor: Principal,
     phones: Iterable[str],
+    agreed: bool,
     notice_version: str | None,
     ip: str | None,
 ) -> None:
-    """The save that carried `NOTICE_TEXT`. Any other wording, or none, records nothing."""
-    if notice_version != NOTICE_VERSION or actor.is_admin or actor.tenant_id is None:
+    """The box beside `NOTICE_TEXT`, ticked or cleared, for everybody listed. A tick beside any
+    other wording, or none, records nothing."""
+    if actor.is_admin or actor.tenant_id is None or (agreed and notice_version != NOTICE_VERSION):
         return
     listed = list(dict.fromkeys(phones))
     held = await agreed_at(session, tenant_id=actor.tenant_id, phones=listed)
     for phone in listed:
-        if phone not in held:
+        if agreed is not (phone in held):
             await write_audit(
                 session,
                 actor=actor,
                 tenant_id=actor.tenant_id,
-                action=AGREED_ACTION,
+                action=AGREED_ACTION if agreed else WITHDRAWN_ACTION,
                 object_type=_OBJECT_TYPE,
                 object_id=f"{NOTICE_VERSION}:{active_caller_ref(actor.tenant_id, phone).ref}",
                 ip=ip,
             )
 
 
-__all__ = ["AGREED_ACTION", "NOTICE_TEXT", "NOTICE_VERSION", "agreed_at", "record_agreed"]
+__all__ = [
+    "AGREED_ACTION",
+    "NOTICE_TEXT",
+    "NOTICE_VERSION",
+    "WITHDRAWN_ACTION",
+    "agreed_at",
+    "record_answer",
+]
