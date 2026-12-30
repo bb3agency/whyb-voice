@@ -180,6 +180,10 @@ def test_a_length_of_time_says_what_it_is_counted_in() -> None:
 def test_a_share_from_zero_to_one_is_a_percentage() -> None:
     assert _control("inbound_reserve_ratio").kind == "percent"
     assert _control("otel_traces_sample_ratio").kind == "percent"
+    # The box takes 50 for half, so its own words may not ask for 0.5.
+    for key in _fields():
+        if _control(key).kind == "percent":
+            assert "0 to 1" not in f"{FIELD_META[key].description} {FIELD_META[key].details}", key
 
 
 def test_formats_are_carried_for_checking_as_you_type() -> None:

@@ -3590,7 +3590,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "observability",
         "tracing",
         "Trace sampling ratio",
-        "Share of traces kept, from 0 to 1.",
+        "Share of traces kept.",
         details="A sampled call is traced end to end.",
     ),
     "release_version": _m(
