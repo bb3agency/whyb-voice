@@ -33,6 +33,7 @@ from apps.api.copilot.agent_reads import (
 from apps.api.copilot.tools import READ_TOOLS, ToolContext
 from apps.api.copilot.write_tools_test import _audit, _confirm, _principal, _user_of
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.main import app
 
@@ -773,3 +774,69 @@ async def test_a_first_publish_and_an_edit_a_line_refused_are_not_called_done(
         done = await _confirm(tenant_id, user_id, card.token)
         assert done.applied is True, name
         assert ("trying that one again" in done.detail) is refuse, (name, done.detail)
+
+
+# --- urgent calls (D-1380) ------------------------------------------------------------------
+
+
+async def test_urgent_calls_are_read_and_set_by_name_with_a_card(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _slug, token = await _make_tenant()
+    agent_id = await _agent(tenant_id)
+    ravi = await business_contact(tenant_id, phone="+919000000741", label="Ravi")
+    priya = await business_contact(tenant_id, phone="+919000000742", label="Priya")
+    kept = {"agent_id": str(agent_id), "enabled": False, "trigger": None, "members": None}
+    urgent = {
+        "enabled": True,
+        "hours": "always",
+        "signs": ["Water is coming into the house"],
+        "help_number": None,
+        "people": [str(ravi), str(priya)],
+    }
+    with pytest.raises(write_tools.WriteRefusedError, match="not open"):
+        await _propose(tenant_id, token, "agent_handover_set", {**kept, "urgent": urgent})
+    monkeypatch.setattr(get_settings(), "urgent_hand_over_for", "all")
+    with pytest.raises(write_tools.WriteRefusedError, match="nobody is chosen"):
+        await _propose(
+            tenant_id, token, "agent_handover_set", {**kept, "urgent": {**urgent, "people": None}}
+        )
+    card = await _propose(tenant_id, token, "agent_handover_set", {**kept, "urgent": urgent})
+    for shown in ("day and night", "Ravi, Priya", "Water is coming into the house", "112"):
+        assert shown in card.summary
+    assert "90000007" not in json.dumps(card.model_dump(mode="json"))
+    assert (await _confirm(tenant_id, _user_of(token), card.token)).applied is True
+
+    async with tenant_session(tenant_id) as session:
+        listed = await roster(session, agent_id=agent_id)
+    assert [(m.label, m.takes_calls, m.takes_urgent) for m in listed] == [
+        ("Ravi", False, True),
+        ("Priya", False, True),
+    ]
+    row = await _one(
+        tenant_id, "SELECT urgent_enabled, urgent_signs FROM agents WHERE id = :a", a=agent_id
+    )
+    assert (row[0], row[1]) == (True, [{"text": "Water is coming into the house", "by": "owner"}])
+
+    # One of them off, everything else as it was.
+    less = {"enabled": None, "hours": "open", "signs": None, "help_number": "108",
+            "people": [str(priya)]}  # fmt: skip
+    card = await _propose(tenant_id, token, "agent_handover_set", {**kept, "urgent": less})
+    assert (await _confirm(tenant_id, _user_of(token), card.token)).applied is True
+    async with tenant_session(tenant_id) as session:
+        listed = await roster(session, agent_id=agent_id)
+    assert [m.label for m in listed] == ["Priya"]
+    row = await _one(
+        tenant_id,
+        "SELECT urgent_enabled, urgent_hours, urgent_help_number FROM agents WHERE id = :a",
+        a=agent_id,
+    )
+    assert tuple(row) == (True, "open", "108")
+    async with tenant_session(tenant_id) as session:
+        read = await AGENT_SETTINGS_READ.run(
+            session,
+            ToolContext(tenant_id=tenant_id, role="owner"),
+            {"agent_id": str(agent_id), "part": "handover"},
+        )
+    assert "Urgent calls: on, in opening hours. Rung all at once: Priya" in read
+    assert "Water is coming into the house" in read and "108" in read
