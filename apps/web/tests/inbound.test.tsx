@@ -318,6 +318,15 @@ describe("what Pip is told on a line's page", () => {
 });
 
 describe("one inbound line", () => {
+  it("says the agent changed when another is chosen, the name of the box it was chosen in", async () => {
+    await renderLine(
+      <ToastProvider>{linePage()}</ToastProvider>,
+      lineRoutes(line(), { [`PATCH /v1/inbound-lines/${LINE_ID}`]: line({ agent_id: OTHER_AGENT_ID, agent_name: "Evening desk" }) }),
+    );
+    fireEvent.change(await screen.findByLabelText("Agent"), { target: { value: OTHER_AGENT_ID } });
+    expect(await screen.findByText("Agent changed")).toBeTruthy();
+  });
+
   it("saves the main task", async () => {
     const rendered = await renderLine(
       <ToastProvider>{linePage()}</ToastProvider>,
@@ -329,7 +338,7 @@ describe("one inbound line", () => {
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(bodyOf(rendered.calls, "PATCH", `/v1/inbound-lines/${LINE_ID}`)).toEqual({ main_task: "Book visits." });
     // The box closes on success: a toast says it was kept, and the keyboard goes on to Edit.
-    expect(await screen.findByText("Purpose saved")).toBeTruthy();
+    expect(await screen.findByText("Goal saved")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit" })));
     // Phone numbers names each number's line, so a change to the line reads that list again.
     const numberReads = () => rendered.calls.filter((c) => c.path === "/v1/campaigns/numbers").length;

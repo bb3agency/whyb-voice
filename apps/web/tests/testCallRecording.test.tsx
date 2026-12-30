@@ -72,4 +72,18 @@ describe("a test call's recording", () => {
     );
     expect(container.querySelector("audio")).not.toBeNull();
   });
+
+  it("sends a live call's buttons under its words on a phone, where beside them the words stood a letter wide", async () => {
+    await renderClientPage(<TestCallList slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
+      "/v1/me": OWNER_ME,
+      [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/test-calls`]: [
+        { call_id: "call-1", placed_at: "2026-11-16T04:00:00Z", status: "in_progress", duration_s: null, has_recording: false, can_end: true },
+      ],
+    });
+    const words = (await screen.findByText("On the call")).closest("p");
+    // jsdom has no layout: a row wraps only for words that hold a width.
+    expect(words?.className).toContain("max-sm:basis-28");
+    expect(words?.parentElement?.className).toContain("max-sm:flex-wrap");
+    expect(words?.parentElement?.contains(screen.getByRole("button", { name: /^End call/ }))).toBe(true);
+  });
 });

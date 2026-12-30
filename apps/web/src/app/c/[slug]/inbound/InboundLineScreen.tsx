@@ -363,7 +363,7 @@ function VoiceSection({ line, canWrite, refusal }: Props) {
   const { session } = useClientRealm();
   const agents = useAgents(session);
   const update = useUpdateInboundLine(session, line.id);
-  const feedback = useActionFeedback(update, { errorDisplay: "inline", successToast: "Voice changed" });
+  const feedback = useActionFeedback(update, { errorDisplay: "inline", successToast: "Agent changed" });
   const awaitsPutLive = useLineAwaitsPutLive(session, line.id);
   const offered = (agents.data ?? []).filter((agent) => agent.status !== "archived" || agent.id === line.agent_id);
   return (
@@ -417,7 +417,7 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
   const placeholder = `For example: ${useVerticalExamples().callGoal}`;
   const { editing, setEditing, text, setText, reset } = useTaskBox(line.main_task);
   const save = useUpdateInboundLine(session, line.id);
-  useActionFeedback(save, { errorDisplay: "inline", successToast: "Purpose saved" });
+  useActionFeedback(save, { errorDisplay: "inline", successToast: "Goal saved" });
   const { ref: editButton, arrive } = useArrivalFocus<HTMLButtonElement>();
   const dirty = text.trim() !== line.main_task.trim();
   useUnsavedGuard(editing && dirty);

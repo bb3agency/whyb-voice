@@ -141,7 +141,12 @@ describe("Pip writing a campaign's script", () => {
 
   it("sends the tone and the note with Generate", async () => {
     const rendered = await render({ [`POST ${base}/script/proposal`]: ready({ status: "drafting", script: null }) });
-    fireEvent.change(await screen.findByLabelText("Tone"), { target: { value: "respectful" } });
+    const tone = await screen.findByLabelText("Tone");
+    // One box to a row on a phone: side by side each cut its own words.
+    const room = tone.closest("label")?.parentElement;
+    expect(room?.className).toContain("min-[28rem]:grid-cols-2");
+    expect(room?.className).not.toMatch(/(^| )grid-cols-2/);
+    fireEvent.change(tone, { target: { value: "respectful" } });
     fireEvent.click(screen.getByRole("button", { name: "Add a note for Pip" }));
     fireEvent.change(screen.getByLabelText("Note for Pip"), { target: { value: "Say the price only when asked." } });
     fireEvent.click(screen.getByRole("button", { name: "Let Pip write it" }));

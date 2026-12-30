@@ -3,6 +3,27 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
+/** Under this much of the next box, all of it is inside the fade: 1.5rem, and the box's own padding. */
+const NEXT_SHOWS_PX = 34;
+
+/**
+ * A row cut just past one of its boxes ends cleanly there, and nothing says more follow: at 390px a
+ * campaign's tabs seemed to stop at Script. Such a row is marked `data-snug` and its boxes stand a
+ * little closer (`group-data-snug/row`), which brings the next one's first letters in. Measured
+ * unmarked each time, so the mark cannot undo its own reason.
+ */
+export function cueNext(row: HTMLElement): void {
+  row.removeAttribute("data-snug");
+  if (row.scrollWidth <= row.clientWidth + 1) return;
+  const start = row.getBoundingClientRect().left - row.scrollLeft;
+  for (const box of row.querySelectorAll("a, button")) {
+    const { left, right } = box.getBoundingClientRect();
+    if (right - start <= row.clientWidth + 1) continue;
+    row.toggleAttribute("data-snug", row.clientWidth - (left - start) < NEXT_SHOWS_PX);
+    return;
+  }
+}
+
 /**
  * A container that scrolls sideways, and can therefore be scrolled by a keyboard.
  *
@@ -56,8 +77,10 @@ export function ScrollRegion({
   useEffect(() => {
     const element = region.current;
     if (!element || typeof ResizeObserver === "undefined") return;
-    const measure = () =>
+    const measure = () => {
       setScrolls(element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
+      if (edgeCue === "fade") cueNext(element);
+    };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(element);
@@ -71,7 +94,7 @@ export function ScrollRegion({
       aria-label={label}
       className={clsx(
         "overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-strong",
-        edgeCue === "fade" ? "scroll-fade-x" : edgeCue && "scroll-shadow-x",
+        edgeCue === "fade" ? "group/row scroll-fade-x" : edgeCue && "scroll-shadow-x",
         className,
       )}
       style={style}

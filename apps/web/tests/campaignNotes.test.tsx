@@ -274,4 +274,17 @@ describe("an inbound line's What it notes", () => {
     fireEvent.click(items[0]);
     expect(await screen.findByText("Loaded from After hours. Save to keep it.")).toBeTruthy();
   });
+
+  it("says so when the other line notes the same, where the press seemed to do nothing", async () => {
+    await renderClientPage(<JobNotes kind="line" jobId="line-1" canWrite takeEffect={lineNotesTakeEffect} />, {
+      "/v1/me": OWNER_ME,
+      "/v1/inbound-lines": lines,
+      [linePath]: notesFixture({ fields: [], digest: "line-own" }),
+      "/v1/inbound-lines/line-2/notes": notesFixture({ fields: [], digest: "line-2" }),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Import from another line/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /After hours/ }));
+    expect(await screen.findByText("After hours notes the same details.")).toBeTruthy();
+    expect(screen.queryByText(/^Loaded from/)).toBeNull();
+  });
 });

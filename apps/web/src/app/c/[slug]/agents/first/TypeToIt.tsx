@@ -87,7 +87,20 @@ export type TypedTalk = ReturnType<typeof useTypedTalk>;
  *
  * Not a `<form>`, so Enter is taken here.
  */
-export function TalkCard({ agent, work, talk, status }: { agent: Agent; work: FirstWork; talk: TypedTalk; status?: string }) {
+export function TalkCard({
+  agent,
+  work,
+  talk,
+  status,
+  asked = false,
+}: {
+  agent: Agent;
+  work: FirstWork;
+  talk: TypedTalk;
+  status?: string;
+  /** Opened by a press, so its box comes to the reader, focused. */
+  asked?: boolean;
+}) {
   const { session } = useClientRealm();
   const access = useActAccess(session, "leads:dispatch", "billing.ai_assist", "try this agent");
   // `access.reason` is about sending calls, which is not what this reader came to do.
@@ -101,7 +114,7 @@ export function TalkCard({ agent, work, talk, status }: { agent: Agent; work: Fi
       </AgentSays>
     );
   return (
-    <AgentSays agent={agent} work={work} status={status} foot={<TalkBox agent={agent} talk={talk} />}>
+    <AgentSays agent={agent} work={work} status={status} foot={<TalkBox agent={agent} talk={talk} asked={asked} />}>
       <TalkTurns agent={agent} talk={talk} />
     </AgentSays>
   );
@@ -173,11 +186,19 @@ function TalkTurns({ agent, talk }: { agent: Agent; talk: TypedTalk }) {
   );
 }
 
-function TalkBox({ agent, talk }: { agent: Agent; talk: TypedTalk }) {
+function TalkBox({ agent, talk, asked }: { agent: Agent; talk: TypedTalk; asked: boolean }) {
   const { turns, note, runs } = talk.rehearsal;
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const foot = useRef<HTMLDivElement>(null);
+
+  // The press that opens it stands at a phone's foot and the card at the top of the page: from low on
+  // the page nothing seemed to happen, and the pressed button, gone, took the focus with it.
+  useEffect(() => {
+    if (!asked) return;
+    input.current?.focus({ preventScroll: true });
+    foot.current?.scrollIntoView?.({ block: "center" });
+  }, [asked]);
 
   // A line sent or answered pushes the box down; it is followed, or the reply lands out of sight.
   useEffect(() => {

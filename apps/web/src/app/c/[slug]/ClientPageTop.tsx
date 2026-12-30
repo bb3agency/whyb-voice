@@ -186,6 +186,16 @@ export function RecordLoading({ list }: { list: RecordList }) {
   return <RecordOpening list={list} slug={session.orgSlug} own={useOwnWords()} href={href} />;
 }
 
+/**
+ * A part's own pages, while the code of the next one arrives. The shell's `loading.tsx` shows only when
+ * the part itself changes: from a list to one of its records, or back, the old page stayed with no sign
+ * that the press was taken.
+ */
+export function SectionLoading() {
+  const list = recordList(addressWords(usePathname()).slice(3));
+  return list ? <RecordLoading list={list} /> : <PageLoading />;
+}
+
 function RecordOpening({
   list,
   slug,

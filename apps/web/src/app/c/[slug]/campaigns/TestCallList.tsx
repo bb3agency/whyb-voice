@@ -163,7 +163,8 @@ function TestCallRow({
   return (
     <li className="py-2.5">
       <div className="flex items-center gap-x-3 gap-y-2 max-sm:flex-wrap">
-        <p className="min-w-0 flex-1 text-body text-ink">
+        {/* A width to keep on a phone: with none, a live call's buttons left it one letter wide. */}
+        <p className="min-w-0 flex-1 text-body text-ink max-sm:basis-28">
           <b className="font-semibold">{when}</b>{" "}
           <span className="text-ink-muted tabular-nums">
             {call.status === "completed" && call.duration_s ? (

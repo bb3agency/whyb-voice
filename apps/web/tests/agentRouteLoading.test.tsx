@@ -3,9 +3,11 @@ import { join } from "node:path";
 
 import { render, screen } from "@testing-library/react";
 import { CalendarDays } from "lucide-react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ActionRow } from "@/app/c/[slug]/agents/actions/ActionRow";
+import CampaignsLoading from "@/app/c/[slug]/campaigns/loading";
+import LeadsLoading from "@/app/c/[slug]/leads/loading";
 import RealmLoading from "@/app/c/[slug]/loading";
 import AgentsLoading from "@/app/c/[slug]/agents/loading";
 import AgentLoading from "@/app/c/[slug]/agents/[agentId]/loading";
@@ -19,6 +21,9 @@ import { PageTopFrame } from "@/components/console/pageTop";
 
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { renderClientPage } from "./harness";
+
+const usePathname = vi.hoisted(() => vi.fn(() => "/"));
+vi.mock("next/navigation", () => ({ usePathname, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
 /**
  * A tap on a phone must change the screen at once.
@@ -42,6 +47,26 @@ describe("every agents screen has a loading boundary", () => {
     ["the first run", "agents/first"],
   ])("%s", (_name, dir) => {
     expect(existsSync(join(APP, dir, "loading.tsx"))).toBe(true);
+  });
+
+  // The realm's own shows only when the part changes: inside one part the old screen stayed.
+  it.each(["calls", "campaigns", "follow-ups", "help", "inbound", "integrations", "leads", "phone-number", "settings"])(
+    "every page inside %s",
+    (dir) => {
+      expect(existsSync(join(APP, dir, "loading.tsx"))).toBe(true);
+    },
+  );
+
+  it("shows a campaign's way back while it opens, and a grey list on the way back to all of them", async () => {
+    usePathname.mockReturnValue("/c/acme/campaigns/0192f0aa-0000-7000-8000-0000000000a1");
+    const one = await renderClientPage(<CampaignsLoading />, { "/v1/me": OWNER_ME });
+    expect(screen.getByRole("link", { name: "All campaigns" }).getAttribute("href")).toBe("/c/acme/campaigns");
+    expect(screen.getByRole("status").textContent).toBe("Opening the campaign…");
+    one.unmount();
+    usePathname.mockReturnValue("/c/acme/leads");
+    await renderClientPage(<LeadsLoading />, { "/v1/me": OWNER_ME });
+    expect(screen.getByRole("status").textContent).toBe("Opening…");
+    usePathname.mockReturnValue("/");
   });
 
   it("draws the fallback without code of its own to download", () => {

@@ -72,7 +72,8 @@ export function PipGenerateBand({
           {reason ?? (plain ? refusal : undefined) ?? from}
         </p>
       </div>
-      <div className={`shrink-0 items-end gap-3 sm:flex sm:flex-wrap ${beside ? "grid grid-cols-2 [&>*]:min-w-0 max-sm:[&>button]:col-span-2" : "flex flex-wrap"}`}>
+      {/* Side by side on a phone the two boxes cut their own words ("Pip decide"). */}
+      <div className={`shrink-0 items-end gap-3 sm:flex sm:flex-wrap ${beside ? "grid min-[28rem]:grid-cols-2 [&>*]:min-w-0 max-sm:[&>button]:col-span-full" : "flex flex-wrap"}`}>
       {beside}
       <ActionButton
         variant={again ? "secondary" : "primary"}

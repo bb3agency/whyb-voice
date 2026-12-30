@@ -236,7 +236,7 @@ function MainTask({ campaignId, space, canWrite, refusal, judgedBy }: Props & { 
   const { editing, setEditing, text, setText, reset } = useTaskBox(space.main_task);
   const save = useSaveMainTask(session, campaignId);
   const caps = useBusinessCapabilities();
-  useActionFeedback(save, { errorDisplay: "inline", successToast: "Purpose saved" });
+  useActionFeedback(save, { errorDisplay: "inline", successToast: "Goal saved" });
   const { ref: editButton, arrive } = useArrivalFocus<HTMLButtonElement>();
   const dirty = text.trim() !== space.main_task.trim();
   useUnsavedGuard(editing && dirty);
