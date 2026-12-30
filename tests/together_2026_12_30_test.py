@@ -6,16 +6,24 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from apps.api.admin.closure_routes import close_account_confirmation
+from apps.api.callbacks import service as callbacks
 from apps.api.compliance import audit
+from apps.api.crm import swipe
+from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.tenancy import app_language
+from apps.workers import pipeline
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from tests.owner_alert_erasure_test import _lead_and_call, _phone
+from tests.owner_alert_erasure_test import _tenant as _shop
 from tests.tenant_closure_test import _admin, _client, _close, _tenant
-from tests.two_at_once import held_until_it_waits
+from tests.two_at_once import beside, held_until_it_waits
+from whyb_shared.engine import ExecutionSnapshot
 
 
 async def _closes(tenant_id: uuid.UUID, token: str) -> None:
@@ -76,3 +84,59 @@ async def test_an_account_changes_while_something_of_it_is_being_recorded(
     async with tenant_session(tenant_id) as session:
         kept = await session.scalars(text("SELECT action FROM audit_log ORDER BY at"))
         assert "call.transcript_read" in kept.all()
+
+
+async def test_a_call_back_is_called_off_while_its_call_is_written_up() -> None:
+    """FAILS IF: the write-up holds the call and waits for the call back, which holds the call back
+    and waits for the call: the owner's press, or the write-up, is thrown away."""
+    tenant_id, agent_id = await _shop()
+    phone = _phone()
+    lead_id, call_id = await _lead_and_call(tenant_id, agent_id, phone)
+    callback_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await callbacks.book(
+            session,
+            callback_id=callback_id,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            source_call_id=call_id,
+            source_execution_id=f"exec_{call_id.hex}",
+            lead_id=None,
+            phone_e164=phone,
+            requested_at=datetime.now(UTC) + timedelta(hours=3),
+            booked_at=datetime.now(UTC),
+            note=None,
+            language=None,
+        )
+    snapshot = ExecutionSnapshot(
+        engine_call_id=f"exec_{call_id.hex}",
+        status="completed",
+        raw_status="completed",
+        terminal=True,
+        billable_ready=True,
+        from_e164=phone,
+    )
+
+    async def written_up() -> uuid.UUID | None:
+        return await pipeline._upsert_lead(
+            tenant_id, agent_id, call_id, snapshot, direction="inbound", data={}, schema_version=1
+        )
+
+    async def pressed(session: AsyncSession) -> None:
+        await session.execute(text(swipe._WAITING_ROW), {"id": callback_id})
+
+    async def called_off(session: AsyncSession) -> None:
+        changed = await swipe.change_callback(
+            session, tenant_id=tenant_id, callback_id=callback_id, change="cancel"
+        )
+        assert changed.status == "cancelled"
+
+    assert await beside(tenant_id, pressed, written_up, then=called_off) == lead_id
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text("SELECT status, lead_id FROM scheduled_callbacks WHERE id = :id"),
+                {"id": callback_id},
+            )
+        ).one()
+    assert tuple(row) == ("cancelled", lead_id)
