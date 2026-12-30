@@ -210,7 +210,7 @@ async def test_nobody_is_said_to_be_rung_within_a_minute_at_night(
 ) -> None:
     tenant_id, _, _ = await clinic()
     row, owner = await book(tenant_id, soon()), await _owner(tenant_id)
-    monkeypatch.setattr(appointment_routes, "within_window", lambda _at: False)
+    monkeypatch.setattr(appointment_routes, "may_ring", lambda _at: False)
     async with _client() as http:
         ring = await http.post(f"{BASE}/{row.id}/call-now", headers=owner)
     assert ring.status_code == 409
