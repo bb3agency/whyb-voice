@@ -69,6 +69,8 @@ class AnswerOut(Strict):
     words: str | None = None
     services: list[ServiceItem] = Field(default_factory=list)
     hours: HoursIn | None = None
+    #: Given before the description, or what stands beside it, last changed the questions.
+    earlier: bool = False
 
 
 class QuestionsOut(Strict):

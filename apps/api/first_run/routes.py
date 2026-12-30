@@ -103,7 +103,8 @@ def _step_out(step: BuildStep, found: dict[str, Any], names: dict[str, str]) -> 
 
 def _answer_out(kept: dict[str, Any]) -> AnswerOut:
     """A stored answer without the question that is kept beside it."""
-    given = {key: kept[key] for key in ("id", "choices", "services", "hours") if kept.get(key)}
+    keys = ("id", "choices", "services", "hours", "earlier")
+    given = {key: kept[key] for key in keys if kept.get(key)}
     return AnswerOut.model_validate(given | {"words": kept.get("text")})
 
 
@@ -121,6 +122,8 @@ async def _out(session: AsyncSession, tenant_id: UUID) -> FirstRunOut:
         )
         for question in state.questions
     ]
+    # While they are being written, and after, an answer belongs only to the question it answered.
+    asked = {question.id for question in state.questions}
     chosen = (state.build_steps.get("voice") or {}).get("voice_id")
     names = await client_voice_names(session, [str(chosen)] if chosen else [])
     steps = [_step_out(step, state.build_steps.get(step) or {}, names) for step in BUILD_STEPS]
@@ -146,7 +149,7 @@ async def _out(session: AsyncSession, tenant_id: UUID) -> FirstRunOut:
         questions=QuestionsOut(
             status=state.questions_status,
             items=items,
-            answers=[_answer_out(kept) for kept in state.answers],
+            answers=[_answer_out(kept) for kept in state.answers if kept.get("id") in asked],
             disclosure=state.questions_disclosure,
         ),
         websites=[SiteOut.model_validate(site) for site in await list_sites(session)],

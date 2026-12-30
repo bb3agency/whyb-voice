@@ -22650,6 +22650,11 @@ export interface components {
         AnswerOut: {
             /** Choices */
             choices?: string[];
+            /**
+             * Earlier
+             * @default false
+             */
+            earlier: boolean;
             hours?: components["schemas"]["HoursIn"] | null;
             /** Id */
             id: string;
