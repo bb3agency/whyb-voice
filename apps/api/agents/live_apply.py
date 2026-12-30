@@ -743,40 +743,59 @@ def held_back_from(failure: dict[str, Any], failed_at: datetime | None) -> HeldB
     )
 
 
+#: The instant whose settings the agent did not take: when the update was begun, or, when it was
+#: written and read back different, when that was found.
+_NOT_TAKEN_AT: Final = (
+    "COALESCE(CAST(CASE WHEN f.value->>'code' = 'live_apply_settings_not_held' THEN NULL "
+    "ELSE f.value->>'tried_at' END AS timestamptz), "
+    "CAST(f.value->>'at' AS timestamptz), r.updated_at)"
+)
 _HELD_BACK: Final = text(
     "SELECT f.value, COALESCE(CAST(f.value->>'at' AS timestamptz), r.updated_at) AS at "
     "FROM live_apply_runs r CROSS JOIN LATERAL jsonb_array_elements(r.failures) AS f(value) "
     "WHERE f.value->>'agent_id' = :aid "
     "AND (CAST(:since AS timestamptz) IS NULL "
-    "OR COALESCE(CAST(f.value->>'at' AS timestamptz), r.updated_at) > CAST(:since AS timestamptz)) "
+    f"OR {_NOT_TAKEN_AT} > CAST(:since AS timestamptz)) "
     "ORDER BY at DESC LIMIT 1"
 )
 
 
-#: When a publish of this agent last went through: the newest publish stamped on any of
-#: its engine agents (its own, its lines', campaigns' and arms'), its test copy left out,
-#: since a copy taking a change says nothing about what callers reach.
+#: When what this agent's callers reach was last written: the oldest of its live lines', going
+#: campaigns' and its own engine agent's last publishes, because each publish writes one of them and
+#: says nothing about the one that refused. With none of them, the newest publish on any of its
+#: engine agents, its test copy left out: a copy taking a change is not a caller hearing it.
 _LAST_PUBLISHED: Final = text(
-    "SELECT max(r.published_at) FROM engine_agent_routes r WHERE r.agent_id = :aid "
+    "WITH held AS (SELECT engine_agent_ref FROM agents WHERE id = :aid "
+    "UNION ALL SELECT engine_agent_ref FROM inbound_lines WHERE agent_id = :aid "
+    "AND archived_at IS NULL AND published_at IS NOT NULL "
+    "UNION ALL SELECT engine_agent_ref FROM campaigns WHERE agent_id = :aid "
+    "AND archived_at IS NULL AND status = ANY(:holding)) "
+    "SELECT COALESCE((SELECT min(r.published_at) FROM engine_agent_routes r "
+    "WHERE r.agent_id = :aid AND r.engine_agent_ref IN (SELECT engine_agent_ref FROM held)), "
+    "(SELECT max(r.published_at) FROM engine_agent_routes r WHERE r.agent_id = :aid "
     "AND NOT EXISTS (SELECT 1 FROM agent_test_copies c "
-    "WHERE c.agent_id = :aid AND c.engine_agent_ref = r.engine_agent_ref)"
+    "WHERE c.agent_id = :aid AND c.engine_agent_ref = r.engine_agent_ref)))"
 )
 
 
 async def held_back_since(
     session: AsyncSession, *, agent_id: UUID, verified_at: datetime | None
 ) -> datetime | None:
-    """The instant a refusal must postdate to still be held back: the later of the last
-    proven publish (`verified_at`) and the last publish that went through at all.
+    """The instant an update must have been tried after to still be held back: the last publish of
+    whatever its callers reach (`_LAST_PUBLISHED`), else its last proven one (`verified_at`).
 
-    Not `verified_at` alone: a publish whose read-back was unreadable or unreachable records
-    no proof time (`service.publish_agent`), and an agent holding no engine agent of its own
-    (D-1019) never records one, so a refusal from before such a publish was shown as still
-    holding the agent back after the agent took the later update. `session` is the tenant's
-    (`agent_test_copies` is tenant-scoped)."""
-    published = (await session.execute(_LAST_PUBLISHED, {"aid": agent_id})).scalar()
-    stamps = [stamp for stamp in (verified_at, published) if stamp is not None]
-    return max(stamps) if stamps else None
+    Not `verified_at` first: a publish whose read-back was unreadable or unreachable records
+    no proof time (`service.publish_agent`), an agent holding no engine agent of its own
+    (D-1019) never records one, and one that holds its own proves only that one while a line
+    of it refused. `session` is the tenant's (`agent_test_copies` is tenant-scoped)."""
+    from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
+
+    published = (
+        await session.execute(
+            _LAST_PUBLISHED, {"aid": agent_id, "holding": list(CAMPAIGN_HOLDING_STATUSES)}
+        )
+    ).scalar()
+    return published or verified_at
 
 
 async def held_back(
