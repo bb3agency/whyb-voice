@@ -12,6 +12,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { lookup } from "@/lib/lookup";
+import { ofAnotherYear } from "@/lib/istTime";
 
 import { adminSession } from "./admin";
 import { apiRequest } from "./client";
@@ -214,6 +215,7 @@ export function formatDay(day: string): string {
     weekday: "short",
     day: "numeric",
     month: "short",
+    ...(ofAnotherYear(day) ? { year: "numeric" } : {}),
     timeZone: "UTC",
   });
 }

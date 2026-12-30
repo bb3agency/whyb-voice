@@ -161,6 +161,14 @@ def clock_words(at: datetime | time) -> str:
     return f"{at.hour % 12 or 12}:{at.minute:02d} {'AM' if at.hour < 12 else 'PM'}"
 
 
+def day_words(day: date, *, now: datetime | None = None) -> str:
+    """ "30 Dec" as a person reads a day, and "30 Dec 2026" where that is not this year in India.
+
+    `day`: a calendar day, or an instant already read in India's time."""
+    this_year = ist_wall_clock(now or datetime.now(UTC)).year
+    return f"{day.day} {day:%b}" + ("" if day.year == this_year else f" {day.year}")
+
+
 def _spoken(at_ist: datetime) -> str:
     return f"{at_ist:%A} {at_ist.day} {at_ist:%B} at {clock_words(at_ist)}"
 
@@ -446,6 +454,7 @@ __all__ = [
     "Slot",
     "SlotRefusal",
     "clock_words",
+    "day_words",
     "ist_wall_clock",
     "next_day_at",
     "next_window_opening",

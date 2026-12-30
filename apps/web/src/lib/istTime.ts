@@ -6,7 +6,9 @@ const IST = "Asia/Kolkata";
 const DAY_AND_TIME = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" } as const;
 const IST_WHEN = new Intl.DateTimeFormat("en-IN", { ...DAY_AND_TIME, timeZone: IST });
 const IST_WHEN_YEAR = new Intl.DateTimeFormat("en-IN", { ...DAY_AND_TIME, timeZone: IST, year: "numeric" });
-const IST_LONG_DAY = new Intl.DateTimeFormat("en-IN", { timeZone: IST, weekday: "long", day: "numeric", month: "long" });
+const LONG_DAY = { weekday: "long", day: "numeric", month: "long" } as const;
+const IST_LONG_DAY = new Intl.DateTimeFormat("en-IN", { ...LONG_DAY, timeZone: IST });
+const IST_LONG_DAY_YEAR = new Intl.DateTimeFormat("en-IN", { ...LONG_DAY, timeZone: IST, year: "numeric" });
 const IST_SHORT_DAY = new Intl.DateTimeFormat("en-IN", { timeZone: IST, day: "numeric", month: "short" });
 const IST_DAY_YEAR = new Intl.DateTimeFormat("en-IN", { timeZone: IST, day: "numeric", month: "short", year: "numeric" });
 const IST_STAMP = new Intl.DateTimeFormat("en-CA", { timeZone: IST });
@@ -22,43 +24,54 @@ const IST_STAMP = new Intl.DateTimeFormat("en-CA", { timeZone: IST });
  * a JavaScript runtime in front of a shop owner. "—" is the same absence marker the null
  * arm above already uses, and it is honest: we do not know when this happened.
  *
- * `year` is for a money document and for a record read long afterwards (activity, erasure,
- * do-not-call). It is the caller's choice rather than "whenever the year is not this one",
- * which would change what a page says on 1 January with nothing having happened.
+ * The year is said of every day that is not of this one: on 2 January "30 Dec" is three days ago
+ * or a year ahead, and only the year tells them apart. `year` says it of this year's days too, for
+ * a money document and for a record read long afterwards (activity, erasure, do-not-call).
  */
 export function formatIST(value: string | null | undefined, { year = false }: { year?: boolean } = {}): string {
   if (!value) return "—";
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return "—";
-  const said = (year ? IST_WHEN_YEAR : IST_WHEN).format(at);
+  const said = (year || ofAnotherYear(istDateStamp(at)) ? IST_WHEN_YEAR : IST_WHEN).format(at);
   // The time never parts from its am or pm in a narrow cell.
   return said.replace(/\s(?=[ap]m$)/i, "\u00a0");
 }
 
+/** Whether a day ("2026-12-30") is of another year than today in India: such a day says its year. */
+export function ofAnotherYear(day: string, now: Date = new Date(serverNow())): boolean {
+  return day.slice(0, 4) !== istDateStamp(now).slice(0, 4);
+}
+
 /**
  * The calendar day in India an instant falls on, as a person reads a deadline: "Saturday,
- * 7 November". `null` when there is no instant or it does not parse, so the caller words the
+ * 7 November", with its year where that is not this one. `null` when there is no instant or it does not parse, so the caller words the
  * sentence without a date rather than printing a placeholder inside one.
  */
 export function formatISTDay(value: string | null | undefined): string | null {
   if (!value) return null;
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return null;
-  return IST_LONG_DAY.format(at);
+  return (ofAnotherYear(istDateStamp(at)) ? IST_LONG_DAY_YEAR : IST_LONG_DAY).format(at);
 }
 
-/**
- * The calendar day in India an instant falls on, with the year: "27 Oct 2027". For a date a
- * year or more away, such as when credit lapses, where `formatIST`'s day and month alone
- * would not say which year. `null` when there is no instant or it does not parse.
- */
-/** "26 Dec", in IST: the day of something recent, inside a sentence. */
+/** "26 Dec", in IST: the day of something recent, inside a sentence; "26 Dec 2025" of another year. */
 export function formatISTDayShort(value: string | null | undefined): string | null {
   if (!value) return null;
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return null;
-  return IST_SHORT_DAY.format(at);
+  return (ofAnotherYear(istDateStamp(at)) ? IST_DAY_YEAR : IST_SHORT_DAY).format(at);
 }
+
+/** The same of a calendar day the server sends as one ("2026-12-26"), the same in any zone. */
+export function formatDayShort(day: string): string {
+  return formatISTDayShort(`${day}T12:00:00+05:30`) ?? day;
+}
+
+/**
+ * The calendar day in India an instant falls on, always with the year: "27 Oct 2027". For a date
+ * a year or more away, such as when credit lapses. `null` when there is no instant or it does not
+ * parse.
+ */
 
 export function formatISTDate(value: string | null | undefined): string | null {
   if (!value) return null;

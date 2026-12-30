@@ -26,6 +26,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import day_words
 from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
 
 from apps.api.agents import caller_help
@@ -531,7 +532,8 @@ async def _execute_repeat(
         at=datetime.strptime(parsed.at.strip(), "%H:%M").time(),
         until=_until_instant(parsed.until),
     )
-    first = result.next_occurrence_at.astimezone(IST).strftime("%a %d %b, %H:%M IST")
+    start = result.next_occurrence_at.astimezone(IST)
+    first = f"{start:%a} {day_words(start)}, {start:%H:%M} IST"
     return Executed(
         applied=True,
         detail=f"It repeats; the next start is {first}.",

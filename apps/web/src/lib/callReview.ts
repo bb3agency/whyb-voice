@@ -19,6 +19,7 @@ import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 import { serverNow } from "@/lib/serverClock";
 import { say } from "@/lib/words/say";
+import { istDateStamp, ofAnotherYear } from "@/lib/istTime";
 
 export type CallOutcome = NonNullable<CallSummary["outcome_tag"]>;
 type Callback = NonNullable<CallSummary["callback"]>;
@@ -451,24 +452,25 @@ const CALLBACK_WORDS: Record<Callback["status"], string> = {
 /** Statuses whose line carries the time: when it is due, or when it was tried. */
 const CALLBACK_TIMED = new Set<Callback["status"]>(["scheduled", "completed"]);
 
-const APPOINTMENT = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
+const APPOINTMENT_PARTS = {
   weekday: "short",
   day: "numeric",
   month: "short",
   hour: "numeric",
   minute: "2-digit",
-});
+} as const;
+const APPOINTMENT = new Intl.DateTimeFormat("en-IN", { ...APPOINTMENT_PARTS, timeZone: "Asia/Kolkata" });
+const APPOINTMENT_YEAR = new Intl.DateTimeFormat("en-IN", { ...APPOINTMENT_PARTS, timeZone: "Asia/Kolkata", year: "numeric" });
 
 /**
- * An instant as a person reads an appointment: "Thu, 6 Nov, 7:00 pm", in IST (D-709). The
- * weekday is there because "tomorrow" is how an owner thinks about a call back.
+ * An instant as a person reads an appointment: "Thu, 6 Nov, 7:00 pm", in IST (D-709), with
+ * its year where that is not this one. The weekday is there because "tomorrow" is how an owner thinks about a call back.
  */
 export function callbackWhen(value: string | null | undefined): string {
   if (!value) return "—";
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return "—";
-  return APPOINTMENT.format(at);
+  return (ofAnotherYear(istDateStamp(at)) ? APPOINTMENT_YEAR : APPOINTMENT).format(at);
 }
 
 /** Who booked it, for a call back still to come; the reason an owner trusts the time. */

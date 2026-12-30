@@ -17,7 +17,7 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
 } from "@/components/ui";
-import { shortDay, useCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
+import { useCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { type CampaignProgress, type useCampaignProgress, type useLaunchCheck } from "@/lib/api/campaigns";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
@@ -29,6 +29,7 @@ import { MESSAGE_SECTION, complianceCardId, useOpenCampaignSection } from "./cam
 import { LaunchConfirm } from "./LaunchConfirm";
 import { CONSENT_SOURCES } from "./choices";
 import { Why } from "@/components/why";
+import { formatDayShort } from "@/lib/istTime";
 import { AskForLicenceCheck } from "../CallingOutNotice";
 import {
   ANSWERS_ONLY_RULE,
@@ -345,7 +346,7 @@ function DeclarationDue({
   return (
     <NoticeBox
       tone="warn"
-      title={`Confirm your calling numbers before ${shortDay(declaration.enforced_from)}`}
+      title={`Confirm your calling numbers before ${formatDayShort(declaration.enforced_from)}`}
       className="mb-4"
       action={
         <Link href={href} className={SECONDARY_BUTTON_SM}>

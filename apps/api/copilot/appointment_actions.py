@@ -15,7 +15,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST, clock_words
+from whyb_shared.calling_window import IST, clock_words, day_words
 
 from apps.api.appointments import rules, service
 from apps.api.appointments import settings as own
@@ -52,7 +52,7 @@ Change = Literal["move", "cancel", "arrived", "not_arrived"]
 
 def _when(at: datetime) -> str:
     local = at.astimezone(IST)
-    return f"{local:%a} {local.day} {local:%b}, {clock_words(local)}"
+    return f"{local:%a} {day_words(local)}, {clock_words(local)}"
 
 
 def _instant(raw: str) -> datetime:
@@ -88,7 +88,7 @@ async def _appointments_list(
         return "`day` must look like 2026-10-12."
     rows = await service.of_day(session, day)
     if not rows:
-        return f"Nobody is booked on {day:%a} {day.day} {day:%b}."
+        return f"Nobody is booked on {day:%a} {day_words(day)}."
     counts, never = (
         await service.counts_of(session, day),
         await service.never_rung(session, rows[:_SHOWN]),
@@ -96,7 +96,7 @@ async def _appointments_list(
     needs = sum(counts.get(state, 0) for state in rules.NEEDS_OWNER)
     off, booked = counts.get("cancelled", 0), sum(counts.values())
     lines = [
-        f"{day:%a} {day.day} {day:%b}: {booked - off} booked"
+        f"{day:%a} {day_words(day)}: {booked - off} booked"
         + (f", {off} cancelled" if off else "")
         + f", {needs} waiting on the owner.",
         *(

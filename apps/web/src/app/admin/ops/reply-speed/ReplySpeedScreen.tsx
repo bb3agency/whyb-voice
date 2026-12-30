@@ -26,20 +26,14 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
+import { formatDayShort } from "@/lib/istTime";
 
 /** Where seven columns are read as lines instead: under Tailwind's `sm`. */
 const PHONE = "(max-width: 639px)";
 const WEEK_CHOICES = [4, 8, 12] as const;
 
-function weekLabel(date: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (match === null) return date;
-  const at = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return at.toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
-}
-
 const COLUMNS: DataColumn<WeekSpeed>[] = [
-  { id: "week", header: "Week of", cell: (row) => weekLabel(row.week_start) },
+  { id: "week", header: "Week of", cell: (row) => formatDayShort(row.week_start) },
   {
     id: "language",
     header: "Language",
@@ -205,7 +199,7 @@ function PhoneWeeks({ rows }: { rows: readonly WeekSpeed[] }) {
             <span className="font-semibold text-ink">
               {row.language === ALL_LANGUAGES ? "Every language" : speedLanguageName(row.language)}
             </span>
-            <span className="shrink-0 text-ink-muted">{weekLabel(row.week_start)}</span>
+            <span className="shrink-0 text-ink-muted">{formatDayShort(row.week_start)}</span>
           </p>
           <p className="mt-0.5 text-meta text-ink">
             Usual wait {secondsText(row.reply_typical_ms) ?? "not measured"}, slow{" "}

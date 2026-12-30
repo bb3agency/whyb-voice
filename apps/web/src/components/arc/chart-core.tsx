@@ -28,6 +28,7 @@ import { Table2 } from "lucide-react";
 
 import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION_SM } from "@/components/console/section";
+import { formatISTDayShort } from "@/lib/istTime";
 import { SECONDARY_BUTTON_SM, ScrollRegion, Skeleton, formatCount } from "@/components/ui";
 import { say } from "@/lib/words/say";
 
@@ -52,15 +53,9 @@ export function formatCompact(value: number): string {
   return Math.abs(value) < 1000 ? formatCount(Math.round(value * 100) / 100) : COMPACT.format(value);
 }
 
-/** "24 Oct" for an instant, in IST. */
-const IST_SHORT_DAY = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata",
-  day: "numeric",
-  month: "short",
-});
+/** "24 Oct" for an instant, in IST, with its year where that is not this one. */
 export function istShortDay(instant: string | Date): string {
-  const at = typeof instant === "string" ? new Date(instant) : instant;
-  return Number.isNaN(at.getTime()) ? "—" : IST_SHORT_DAY.format(at);
+  return formatISTDayShort(typeof instant === "string" ? instant : Number.isNaN(instant.getTime()) ? null : instant.toISOString()) ?? "—";
 }
 
 /** Round tick values from 0 to at least `max`: 0 / 5 / 10, never 0 / 3.7 / 7.4. */

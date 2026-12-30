@@ -1,7 +1,7 @@
 import { addDays, type ISODate } from "@/components/arc/ist-dates";
 import { formatPhone, istDateStamp, type NoticeTone } from "@/components/ui";
 import type { Appointment, AppointmentCallKind, AppointmentStep, ListRead, NoCall } from "@/lib/api/appointments";
-import { formatISTDayShort, formatISTInput } from "@/lib/istTime";
+import { formatDayShort, formatISTInput } from "@/lib/istTime";
 import { clockAsInstant } from "@/lib/clock";
 import { lookup } from "@/lib/lookup";
 import { say, sayCount } from "@/lib/words/say";
@@ -18,18 +18,16 @@ export function timeParts(at: string): [string, string] {
   return [clock, half];
 }
 
-const shortDay = (day: ISODate) => formatISTDayShort(`${day}T12:00:00+05:30`) ?? day;
-
-/** A day inside a sentence: "today", "tomorrow", "30 Dec". */
+/** A day inside a sentence: "today", "tomorrow", "30 Dec", "1 Jan 2027" of another year. */
 export function dayInside(day: ISODate, today: ISODate): string {
   if (day === today) return say("today");
-  return day === addDays(today, 1) ? say("tomorrow") : shortDay(day);
+  return day === addDays(today, 1) ? say("tomorrow") : formatDayShort(day);
 }
 
 /** The same where a line begins. */
 export function dayFirst(day: ISODate, today: ISODate): string {
   if (day === today) return say("Today");
-  return day === addDays(today, 1) ? say("Tomorrow") : shortDay(day);
+  return day === addDays(today, 1) ? say("Tomorrow") : formatDayShort(day);
 }
 
 /** Who it is: the name, or the number with its middle hidden, which a front desk's screen shows to

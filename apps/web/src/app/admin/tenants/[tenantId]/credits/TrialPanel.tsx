@@ -31,8 +31,9 @@ import {
 } from "@/lib/api/trials";
 
 import { usePaidStatus } from "@/lib/api/paidStatus";
+import { formatISTDayShort } from "@/lib/istTime";
 
-import { ClientRow, RowParts, shortDay } from "../clientRows";
+import { ClientRow, RowParts } from "../clientRows";
 import { CostBreakdownList, costSoFar, unpricedLine } from "../CostBreakdownList";
 import { ROW } from "../tenantSections";
 
@@ -131,7 +132,7 @@ export function TrialRow({
             ? "Never had one"
             : active
               ? `${formatCountOf(state.days_remaining ?? 0, "day")} left`
-              : `Ended ${state.ended_at ? shortDay(state.ended_at) : ""}`
+              : `Ended ${state.ended_at ? formatISTDayShort(state.ended_at) : ""}`
       }
       chip={active ? "Running" : undefined}
       chipTone="ok"

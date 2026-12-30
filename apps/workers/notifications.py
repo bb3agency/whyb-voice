@@ -61,7 +61,7 @@ from arq import Retry
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
-from whyb_shared.calling_window import IST, clock_words
+from whyb_shared.calling_window import IST, clock_words, day_words
 
 from apps.api.campaigns import results as campaign_results
 from apps.api.core.alerting import alert
@@ -880,7 +880,7 @@ async def notify_campaign_not_started(ctx: dict[str, Any], payload: dict[str, An
             return "no_longer_waiting"
         when = datetime.fromisoformat(due_at).astimezone(IST)
         title = campaign_not_started.title(
-            str(row[0]), f"{when.day} {when:%b} at {clock_words(when)}", stage
+            str(row[0]), f"{day_words(when)} at {clock_words(when)}", stage
         )
         href = f"/campaigns/{campaign_id}"
         decision = await preferences.gate(

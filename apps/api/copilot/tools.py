@@ -57,6 +57,7 @@ from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import day_words
 
 from apps.api.agents import roster
 from apps.api.agents.schemas import AgentOut
@@ -484,8 +485,14 @@ async def _no_calls_in_window(session: AsyncSession, *, days: int) -> str:
 MAX_SUMMARY_ROWS: Final = 14
 
 
+def day_and_time(at: datetime) -> str:
+    """ "30 Dec 16:30", India time, with the year where that is not this one."""
+    local = at.astimezone(IST)
+    return f"{day_words(local)} {local:%H:%M}"
+
+
 def _span(first: date, last: date) -> str:
-    return f"{first:%d %b}" if first == last else f"{first:%d %b} to {last:%d %b}"
+    return day_words(first) if first == last else f"{day_words(first)} to {day_words(last)}"
 
 
 async def _summary_text(
@@ -563,9 +570,7 @@ async def _groups_text(session: AsyncSession, *, days: int, by: CallGroupBy) -> 
             who = group.key or "no outcome recorded"
         else:
             who = group.label or "an agent since removed"
-        latest = (
-            f", latest {group.latest_at.astimezone(IST):%d %b %H:%M}" if group.latest_at else ""
-        )
+        latest = f", latest {day_and_time(group.latest_at)}" if group.latest_at else ""
         ended = (
             f", last ended: {group.latest_outcome}"
             if by != "outcome" and group.latest_outcome

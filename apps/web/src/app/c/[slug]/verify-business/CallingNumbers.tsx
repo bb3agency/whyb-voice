@@ -21,7 +21,6 @@ import {
 } from "@/components/ui";
 import { isAcceptanceStale } from "@/lib/api/agreements";
 import {
-  shortDay,
   useCallingNumbers,
   useDeclareCallingNumbers,
   type CallingNumberDeclaration,
@@ -34,6 +33,7 @@ import { useFromHere } from "@/lib/useWayBack";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill, type CopilotFact } from "@/lib/copilot/types";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
+import { formatDayShort } from "@/lib/istTime";
 
 /** The anchor the announcement, the readiness rows and the launch screen link to. */
 export const CALLING_NUMBERS_ANCHOR = "calling-numbers";
@@ -143,7 +143,7 @@ function DeclarationBody({
             </li>
           ))}
         </ul>
-        {data.notified_on && <p className={FIELD_HINT}>Confirmed on {shortDay(data.notified_on)}.</p>}
+        {data.notified_on && <p className={FIELD_HINT}>Confirmed on {formatDayShort(data.notified_on)}.</p>}
       </NumbersCard>
     );
   }
@@ -205,7 +205,7 @@ function NoNumberYet({ session }: { session: Session }) {
 
 /** Where the account stands, in one notice: due by a date, paused, or a later start date. */
 function DeclarationStatus({ data }: { data: CallingNumberDeclaration }) {
-  const day = shortDay(data.enforced_from);
+  const day = formatDayShort(data.enforced_from);
   // A row confirmed on an older wording covers nothing; the account confirms once more.
   const again = data.recorded && data.state === "notified" && !data.attested;
   if (data.blocker?.rule === "a2p_declaration_not_yet_effective") {

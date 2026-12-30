@@ -22,16 +22,9 @@ import {
   type SpendWindowDays,
 } from "@/lib/api/billingHistory";
 import { say } from "@/lib/words/say";
+import { formatDayShort } from "@/lib/istTime";
 
 const WINDOWS: SpendWindowDays[] = [7, 30, 90];
-
-/** "2026-10-01" → "1 Oct", built and read in UTC so the day is the one the string names. */
-function dayLabel(date: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (match === null) return date;
-  const at = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return at.toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
-}
 
 const AGENT_COLUMNS: DataColumn<AgentDailySpend>[] = [
   {
@@ -138,7 +131,7 @@ function DailyBars({ days }: { days: SpendDay[] }) {
       hideTitle
       description={say("Rupees spent each day")}
       labelColumn={say("Day")}
-      categories={days.map((day) => dayLabel(day.date))}
+      categories={days.map((day) => formatDayShort(day.date))}
       series={[
         {
           label: say("Spent"),

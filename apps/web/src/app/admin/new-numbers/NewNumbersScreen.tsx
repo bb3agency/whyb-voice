@@ -15,7 +15,6 @@ import { NAME_LINK, QueueList, QueueRow } from "@/app/admin/QueueRow";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { todayIST } from "@/components/arc/ist-dates";
 import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { WaitingTable } from "@/components/arc/waiting";
@@ -32,7 +31,6 @@ import {
   RestrictionNote,
   SECONDARY_BUTTON_SM,
   formatCountOf,
-  formatISTDate,
   formatPhone,
 } from "@/components/ui";
 import {
@@ -49,6 +47,7 @@ import { useNumberAccounts } from "@/lib/api/numbers";
 import { providerLabel } from "@/lib/api/llmModels";
 import { engineInSentence } from "@/lib/engineLabel";
 import { lookup } from "@/lib/lookup";
+import { formatISTDayShort } from "@/lib/istTime";
 
 import { PapersDrawer } from "./PapersDrawer";
 
@@ -325,7 +324,7 @@ function Row({
         client.told_at && !suspended ? (
           <StatusPill tone={turn.tone}>
             {client.turn === "client" ? null : `${turn.label}, `}
-            {client.turn === "client" ? "Told" : "told"} {shortDay(client.told_at)}
+            {client.turn === "client" ? "Told" : "told"} {formatISTDayShort(client.told_at)}
           </StatusPill>
         ) : (
           <StatusPill tone={turn.tone}>{turn.label}</StatusPill>
@@ -338,12 +337,6 @@ function Row({
       )}
     </QueueRow>
   );
-}
-
-/** "2 Dec", with the year only where it is another one. */
-function shortDay(at: string): string {
-  const day = formatISTDate(at) ?? "";
-  return day.replace(` ${todayIST().slice(0, 4)}`, "");
 }
 
 /** Chosen for the other platform while that one was picked above; nothing is filed there yet. */

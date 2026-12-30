@@ -33,7 +33,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import clock_words
+from whyb_shared.calling_window import clock_words, day_words
 from whyb_shared.extraction import owner_step
 
 from apps.api.agents.call_outcomes import CALL_OUTCOMES_SQL, outcome_lead_move
@@ -1633,7 +1633,7 @@ def rights_request_title(kind: str, due_at: datetime) -> str:
     """`Answer a customer's request to delete their data by 3 Dec`, the day in IST."""
     what = RIGHTS_REQUEST_WORDS.get(kind, "request about their data")
     day = due_at.astimezone(IST)
-    return f"Answer a customer's {what} by {day.day} {day:%b}"
+    return f"Answer a customer's {what} by {day_words(day)}"
 
 
 _RIGHTS_DUE_SQL = (
@@ -1712,7 +1712,7 @@ async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT)
 
 def _day_and_time(at: datetime) -> str:
     local = at.astimezone(IST)
-    return f"{local:%a} {local.day} {local:%b}, {clock_words(local)}"
+    return f"{local:%a} {day_words(local)}, {clock_words(local)}"
 
 
 async def save_number_message(session: AsyncSession) -> AttentionSource:
@@ -1795,7 +1795,7 @@ async def whatsapp_stopped(session: AsyncSession) -> AttentionSource:
                 id=f"whatsapp-{one.because}-{one.message or 'account'}",
                 title=title.format(
                     message=MESSAGE_NAMES[one.message] if one.message else "",
-                    ends=f"{one.ends.astimezone(IST):%d %b}" if one.ends else "",
+                    ends=day_words(one.ends.astimezone(IST)) if one.ends else "",
                 ),
                 detail=detail,
                 rule=f"whatsapp_{one.because}",

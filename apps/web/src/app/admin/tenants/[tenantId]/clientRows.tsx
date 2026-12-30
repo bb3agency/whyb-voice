@@ -15,7 +15,7 @@ import { RowOpen } from "@/app/c/[slug]/agents/rowSurface";
 import { FoldGroup, FoldSection, NOT_LOADED, openFold, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
 import { PanelSections } from "@/components/console/panel";
 import { OPEN_ALL_UNDER, RowBody, RowValue } from "@/components/console/rowValue";
-import { formatISTDate, istDateStamp, type NoticeTone } from "@/components/ui";
+import { type NoticeTone } from "@/components/ui";
 import { useCachedTenant } from "@/lib/api/admin";
 
 import { rowsAt, TENANT_TABS, type TenantTab } from "./tenantSections";
@@ -254,12 +254,6 @@ export function ClientRow({
       </WhenOpened>
     </FoldSection>
   );
-}
-
-/** "15 Dec" on a folded row, and "15 Dec 2025" for another year's. */
-export function shortDay(instant: string): string {
-  const year = istDateStamp(new Date()).slice(0, 4);
-  return (formatISTDate(instant) ?? "").replace(` ${year}`, "");
 }
 
 /** Where the client's header leaves room for the open tab's own buttons; null until it is drawn. */

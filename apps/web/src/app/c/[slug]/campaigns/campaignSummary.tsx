@@ -3,6 +3,7 @@
 import { formatCount, formatIST, formatPhone } from "@/components/ui";
 import type { CampaignProgress, CostEstimate } from "@/lib/api/campaigns";
 import { formatINR, formatWholeINR } from "@/lib/numberDisplay";
+import { formatDayShort } from "@/lib/istTime";
 
 import { whenWords } from "./callingWindow";
 import { describeRepeat } from "./scheduleCopy";
@@ -13,16 +14,9 @@ const plural = (n: number, one: string, many: string) => `${formatCount(n)} ${n 
 
 const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "2 Dec": a business holiday, a calendar day in India, read the same in any zone. */
-export function holidayWords(day: string): string {
-  const [y, m, d] = day.split("-").map(Number);
-  if (!y || !m || !d) return day;
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
-}
-
 /** "Skips your holidays: 2 Dec, 25 Dec", or null when none are coming. */
 export function holidaysWords(days: readonly string[]): string | null {
-  return days.length > 0 ? `Skips your holidays: ${days.map(holidayWords).join(", ")}` : null;
+  return days.length > 0 ? `Skips your holidays: ${days.map(formatDayShort).join(", ")}` : null;
 }
 
 /** Where a receipt line takes the owner: the tab (and section) that changes it. */

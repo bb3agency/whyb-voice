@@ -32,9 +32,10 @@ import { lookup } from "@/lib/lookup";
 import { useMakePaid, usePaidStatus, type MakePaidResult, type PaidStatus } from "@/lib/api/paidStatus";
 
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { formatISTDayShort } from "@/lib/istTime";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
-import { ClientRow, shortDay } from "../clientRows";
+import { ClientRow } from "../clientRows";
 import { ROW } from "../tenantSections";
 import { Field, describedBy } from "./fields";
 import { LandedReceipt, moneyInDoubt } from "./Landed";
@@ -99,7 +100,7 @@ export function PaidStatusRow({
       value={
         state
           ? state.paid
-            ? `Since ${state.paid_at ? shortDay(state.paid_at) : "an unrecorded date"}`
+            ? `Since ${state.paid_at ? formatISTDayShort(state.paid_at) : "an unrecorded date"}`
             : "Not paid yet"
           : null
       }

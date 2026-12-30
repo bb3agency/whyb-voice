@@ -27,6 +27,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
+from whyb_shared.calling_window import day_words
 
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
@@ -372,7 +373,8 @@ def script_changed_elsewhere() -> ProblemError:
 
 def restored_reason(at: datetime) -> str:
     """The reason a restore records: which version came back, its time in IST."""
-    return f"You put back the version from {at.astimezone(IST).strftime('%d %b, %H:%M')}."
+    local = at.astimezone(IST)
+    return f"You put back the version from {day_words(local)}, {local:%H:%M}."
 
 
 class ScriptVersionOut(BaseModel):

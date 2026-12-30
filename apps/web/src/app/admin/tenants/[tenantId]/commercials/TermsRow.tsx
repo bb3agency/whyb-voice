@@ -31,8 +31,9 @@ import {
 import { noFill } from "@/lib/copilot/types";
 
 import { InfoTip } from "@/components/console/infoTip";
+import { formatISTDayShort } from "@/lib/istTime";
 
-import { ClientRow, RowParts, shortDay } from "../clientRows";
+import { ClientRow, RowParts } from "../clientRows";
 import { FoldedPanel } from "../FoldedPanel";
 import { ROW } from "../tenantSections";
 import { TermsForm } from "./TermsForm";
@@ -85,7 +86,7 @@ export function TermsRow({ tenantId, clientName, prepaid }: { tenantId: string; 
           terms.data
             ? inEffect
               ? inEffect.effective_from
-                ? `Since ${shortDay(inEffect.effective_from)}`
+                ? `Since ${formatISTDayShort(inEffect.effective_from)}`
                 : "Always in effect"
               : prepaid
                 ? "Standard"

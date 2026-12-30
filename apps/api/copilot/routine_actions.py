@@ -22,6 +22,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import day_words
 
 from apps.api.billing.plans import IST
 from apps.api.copilot import routines
@@ -68,7 +69,8 @@ def _when(days: int, at_minute: int) -> str:
 
 
 def _ist(instant: datetime) -> str:
-    return instant.astimezone(IST).strftime("%d %b %H:%M")
+    local = instant.astimezone(IST)
+    return f"{day_words(local)} {local:%H:%M}"
 
 
 def _person(actor: ToolActor) -> UUID:

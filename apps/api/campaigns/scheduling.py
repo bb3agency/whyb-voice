@@ -155,7 +155,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST, clock_words
+from whyb_shared.calling_window import IST, clock_words, day_words
 
 from apps.api.campaigns.business_window import day_open, effective_hours_sql
 from apps.api.campaigns.engine_agent import end_campaign_agent
@@ -832,7 +832,7 @@ def describe_recurrence(raw: object) -> dict[str, Any] | None:
 
 def _ist_words(at: datetime) -> str:
     local = at.astimezone(IST)
-    return f"{local.day} {local:%b} at {clock_words(local)}"
+    return f"{day_words(local)} at {clock_words(local)}"
 
 
 @dataclass(frozen=True, slots=True)

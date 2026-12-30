@@ -26,6 +26,7 @@ from typing import Any, Final, Literal
 
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import day_words
 
 from apps.api.admin import service as admin_service
 from apps.api.admin.health import client_health
@@ -36,7 +37,6 @@ from apps.api.analytics import service as analytics
 from apps.api.analytics.data_query import DataQueryError
 from apps.api.analytics.schemas import SummaryBucket
 from apps.api.billing.history import spend_series
-from apps.api.billing.plans import IST
 from apps.api.callbacks import service as callbacks_service
 from apps.api.copilot import owner_labels
 from apps.api.copilot.ask_data import count, read_query
@@ -55,7 +55,7 @@ from apps.api.copilot.chart_spec import (
 )
 from apps.api.copilot.data_answer import answer_spec
 from apps.api.copilot.screens import PEOPLE
-from apps.api.copilot.tools import ReadTool, ToolContext, _clean
+from apps.api.copilot.tools import ReadTool, ToolContext, _clean, day_and_time
 from apps.api.core.rbac import Permission, role_has
 from apps.api.core.shares import percent_words
 from apps.api.crm import lens as crm_lens
@@ -433,7 +433,7 @@ async def _hot_leads(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -
             lead.name or "No name yet",
             _n(lead.call_count),
             lead.assigned_to_name or "Nobody",
-            f"{lead.updated_at.astimezone(IST):%d %b %H:%M}",
+            day_and_time(lead.updated_at),
         ]
         for lead in page.items
     ]
@@ -469,7 +469,7 @@ async def _callbacks_due(session: AsyncSession, ctx: ToolContext, args: ChartArg
     shown = found[:MAX_CHART_ROWS]
     rows = [
         [
-            f"{row['requested_at'].astimezone(IST):%d %b %H:%M}",
+            day_and_time(row["requested_at"]),
             "Held: campaign paused" if row["held"] else "Waiting",
             _n(int(row["attempts"])),
         ]
@@ -633,7 +633,7 @@ async def _reply_speed(session: AsyncSession, ctx: ToolContext, args: ChartArgs)
     totals = [w for w in speed.weeks if w.language == proof.ALL_LANGUAGES]
     rows = [
         [
-            f"{w.week_start:%d %b}",
+            day_words(w.week_start),
             _n(w.calls),
             "-" if w.calls == 0 else percent_words(w.answered, w.calls),
             _seconds(w.reply_typical_ms),

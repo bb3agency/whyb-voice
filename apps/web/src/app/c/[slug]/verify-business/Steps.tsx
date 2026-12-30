@@ -23,13 +23,12 @@ import {
   ProblemNotice,
   RestrictionNote,
   formatIST,
-  istDateStamp,
   type NoticeTone,
 } from "@/components/ui";
 import type { WriteAccess } from "@/lib/api/hooks";
 import { ENTITY_TYPES, entityTypeLabel, type KycRecord } from "@/lib/api/kyc";
 import { isAcceptanceStale } from "@/lib/api/agreements";
-import { shortDay } from "@/lib/api/autodialerNotice";
+import { formatISTDayShort } from "@/lib/istTime";
 import { ApiProblem, type Session, type UploadProgress } from "@/lib/api/client";
 import { ViewerBlockedError } from "@/lib/api/protectedFile";
 import {
@@ -1083,7 +1082,7 @@ function PledgeBody({
   const changed = isAcceptanceStale(accept.error);
   const acceptFeedback = useActionFeedback(accept, { errorDisplay: "inline" });
   const [read, setRead] = useState(false);
-  const acceptedOn = pledge.accepted_at ? shortDay(istDateStamp(new Date(pledge.accepted_at))) : null;
+  const acceptedOn = pledge.accepted_at ? formatISTDayShort(pledge.accepted_at) : null;
   return (
     <div className="space-y-3">
       {/* The server separates the pledge and the disclosure with a blank line (D-762). A rule
