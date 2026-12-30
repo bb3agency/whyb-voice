@@ -75,6 +75,28 @@ async def test_a_part_that_stays_away_is_told_and_so_is_its_return(
     assert told[1:] == ["over dashboard"]
 
 
+@pytest.mark.parametrize(
+    ("inside", "says"),
+    [
+        (307, "the web process answered (status 307)"),
+        (502, "the web process was away (status 502)"),
+        (httpx.ReadTimeout("silent"), "the web process said nothing"),
+        (403, "would not say whether the web process answers (403)"),
+        (httpx.ConnectError("refused"), "could not be asked for it (ConnectError)"),
+    ],
+)
+async def test_the_alarm_says_whether_the_web_process_itself_answers(
+    site: Site, told: list[str], inside: int | Exception, says: str
+) -> None:
+    site.away = {DASHBOARD: 522, site_watch._INSIDE: inside}
+    for _ in range(3):
+        await site_watch.watch_site({})
+        site.clock += 120
+    [said] = [line for line in told if line.startswith("dashboard")]
+    assert says in said
+    assert ("look at Cloudflare" in said) is (inside == 307)
+
+
 async def test_a_page_that_asks_for_a_person_is_an_answer(site: Site, told: list[str]) -> None:
     site.away[DASHBOARD] = 403
     assert await site_watch.watch_site({}) == "ok"
