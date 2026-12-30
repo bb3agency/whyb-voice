@@ -74,7 +74,7 @@ export function FacetPanel({
     return <Skeleton rows={1} label={say("Loading the filters")} />;
   }
   if (error) {
-    return <ProblemNotice error={error} onRetry={onRetry} />;
+    return <ProblemNotice what={say("Some filters did not load.")} error={error} onRetry={onRetry} />;
   }
   // An agent whose capture list has no enum fields has no facets, and that is a fact
   // rather than a failure — the panel simply is not there, and the status chips above it

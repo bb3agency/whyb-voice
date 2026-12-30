@@ -895,7 +895,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
 
             {leads.error && <ProblemNotice what={leads.data ? undefined : say("Your {people} did not load.", { people: own.people })} error={leads.error} onRetry={() => leads.refetch()} />}
             {/* The team list failing leaves the rows fine and only the owner picker dead. */}
-            {members.error != null && <ProblemNotice error={members.error} onRetry={() => void members.refetch()} />}
+            {members.error != null && <ProblemNotice what="Your team did not load." error={members.error} onRetry={() => void members.refetch()} />}
           </div>
 
           {/* Loading and failure are one answer for both views. `leads.data` can survive a

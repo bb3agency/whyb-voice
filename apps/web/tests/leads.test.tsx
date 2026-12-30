@@ -947,6 +947,8 @@ describe("who owns a lead", () => {
     await showTheTable();
     expect(screen.queryByLabelText("Owner of Ramesh Kumar")).toBeNull();
     expect(container.textContent).toContain("Kiran Babu");
+    // Named, or a red box over the list says only that something did not load.
+    expect(container.textContent).toContain("Your team did not load.");
     expect(container.textContent).toContain("We could not read your team");
   });
 
