@@ -140,7 +140,9 @@ After the script, in WHAT YOU CAN DO, where a script cannot override them:
   it on this call; otherwise the agent says what happens next. An action the client
   connected still confirms.
 - The agent already has the number the call is on. It never asks for it, at most "this same
-  number?". A forwarded line with a hidden number keeps its own rule.
+  number?". A forwarded line with a hidden number keeps its own rule. On our own loop a caller
+  who withheld their number puts `WITHHELD_NUMBER_RULE` in that one call's instructions: the
+  agent asks for a number when a call back, a booking or a message needs one (D-1359).
 
 In HOW TO SPEAK:
 - Never write actions or notes (no brackets).

@@ -3714,8 +3714,9 @@ DAYS_RULE: Final = (
 )
 
 
-#: Filled by the caller lookup with `yes` when a forwarded call shows the client's own
-#: published number instead of the caller's (D-746, `worker/engine_lookups.py`).
+#: Filled with `yes` when a forwarded call shows the client's own published number instead of the
+#: caller's (D-746, `worker/engine_lookups.py`), and on our own loop when the caller withheld
+#: theirs (`worker/voice_service`).
 CALLER_HIDDEN_VARIABLE: Final = "caller_number_hidden"
 
 #: The one line an agent of a client with a forwarded number carries (D-746). Composed only
@@ -3726,6 +3727,15 @@ CALLER_HIDDEN_VARIABLE: Final = "caller_number_hidden"
 FORWARDED_LINE_RULE: Final = (
     "- Only if THIS CALL says caller number hidden: yes, ask for a number to call them back "
     "on and read it back digit by digit."
+)
+
+#: `FORWARDED_LINE_RULE`'s place on a call whose number was withheld, for an agent with no
+#: forwarded number. Put in for that call only (`engine/voice_sessions.call_prompt`), so no other
+#: call reads it. It asks when a number is needed and not on every such call: somebody who withheld
+#: theirs and only wants the opening hours owes us none.
+WITHHELD_NUMBER_RULE: Final = (
+    "- THIS CALL says caller number hidden: you do not have their number. When a call back, a "
+    "booking or a message needs one, ask for it and read it back digit by digit."
 )
 
 #: The header of the prompt's last section, which holds the values the engine fills per call.
@@ -7237,6 +7247,7 @@ __all__ = [
     "WEBHOOK_AUTH_BY_ENGINE",
     "WE_RANG_LINE",
     "WE_RANG_VARIABLE",
+    "WITHHELD_NUMBER_RULE",
     "ActionParamType",
     "ActionToolParam",
     "ActionToolSpec",
