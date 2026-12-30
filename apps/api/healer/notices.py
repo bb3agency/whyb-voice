@@ -44,8 +44,9 @@ class Notice:
         )
 
 
-def _ending(phone: str | None) -> str:
-    return phone[-4:] if phone else ""
+def _your_number(phone: str | None) -> str:
+    """The backup number the calls went to. An owner may have taken it off the page since."""
+    return f"your number ending {phone[-4:]}" if phone else "your backup number"
 
 
 def line_notice(
@@ -103,7 +104,7 @@ def line_notice(
             what_happened="Our calling service is having a problem that is not limited to "
             "your account.",
             what_we_did=(
-                f"We are passing your callers to your number ending {_ending(fallback_phone)}."
+                f"We are passing your callers to {_your_number(fallback_phone)}."
                 if protection == "forwarded"
                 else "Callers hear a short message asking them to try again later."
             )
@@ -127,10 +128,7 @@ def line_notice(
             must_act=has_proposal,
         )
     if protection == "forwarded":
-        did = (
-            f"Callers are being passed to your number ending {_ending(fallback_phone)} "
-            f"while we fix it.{paused}"
-        )
+        did = f"Callers are being passed to {_your_number(fallback_phone)} while we fix it.{paused}"
         part = "Keep that phone with you until we tell you the line is back."
     elif protection == "paused":
         did = (

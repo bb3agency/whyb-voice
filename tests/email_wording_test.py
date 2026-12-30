@@ -115,6 +115,23 @@ def _line_notice(state: str) -> Email:
     )
 
 
+def test_a_line_notice_names_the_backup_number_only_while_there_is_one() -> None:
+    for kind in ("broken", "platform_outage"):
+        for phone, said in (("+919800000123", "your number ending 0123"), (None, "backup number")):
+            notice = notices.line_notice(
+                kind=kind,
+                protection="forwarded",
+                agent_name="Anjali",
+                campaigns_paused=0,
+                fallback_phone=phone,
+                state="open",
+                missed_calls=0,
+                requeued=0,
+            )
+            assert said in notice.what_we_did
+            assert "ending ." not in notice.what_we_did and "ending  " not in notice.what_we_did
+
+
 #: (email, the path its button opens, or None for an email with no button).
 EMAILS: Final[dict[str, tuple[Email, str | None]]] = {
     "closed": (_closure("closed", erase_on="6 Dec 2026", reason="Moved away"), None),
