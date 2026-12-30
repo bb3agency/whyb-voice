@@ -587,14 +587,12 @@ async def check_papers(
             )
     # A correction keeps the application's id, so one that never arrived reads as the rejection
     # it was sent to answer.
-    unanswered = application.status == "sending" and application.ref is not None
-    not_arrived = unanswered and state is not None and state.status == "rejected"
-    if state is None or not_arrived:
-        if (
-            application.status == "sending"
-            and datetime.now(UTC) - application.sent_at < FILING_WITHIN
-        ):
-            return None
+    sending = application.status == "sending"
+    corrected = sending and application.ref is not None
+    not_arrived = corrected and state is not None and state.status == "rejected"
+    on_its_way = sending and datetime.now(UTC) - application.sent_at < FILING_WITHIN
+    if on_its_way and (state is None or not_arrived):
+        return None
     if state is None:
         # Deleted there, or it never arrived: it has to be sent again.
         state = PapersState(status="expired", note="The account holds no such application.")
