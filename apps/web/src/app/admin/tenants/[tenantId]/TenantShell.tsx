@@ -23,6 +23,7 @@ import { useBusinessTypeLabel } from "@/lib/businessTypes";
 import { useLook } from "@/lib/look";
 import { lookup } from "@/lib/lookup";
 import { formatPayableINR } from "@/lib/numberDisplay";
+import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { useTabTitle } from "@/lib/tabTitle";
 import { useOpenInView } from "@/lib/useOpenInView";
 
@@ -256,9 +257,11 @@ function ClientMenu({ tenant }: { tenant: TenantSummary }) {
       detail: address,
       icon: <Link2 aria-hidden className="h-4 w-4" />,
       onSelect: () => {
-        void navigator.clipboard?.writeText(address).then(
-          () => toast({ kind: "success", title: "Copied", description: address }),
-          () => toast({ kind: "info", title: "Not copied", description: address }),
+        // Whole, on the clients' own hostname: the path alone opens nothing when pasted in a chat.
+        const link = new URL(clientConsoleUrl(address), window.location.origin).href;
+        void navigator.clipboard?.writeText(link).then(
+          () => toast({ kind: "success", title: "Copied", description: link }),
+          () => toast({ kind: "info", title: "Not copied", description: link }),
         );
       },
     },
