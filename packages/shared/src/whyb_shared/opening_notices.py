@@ -37,8 +37,11 @@ from whyb_shared.invisible_text import plain_joins
 #: Words that say "AI" in the languages agents speak. The staged languages write "AI" in
 #: Latin letters (`compliance/disclosure.AI_DISCLOSURE_TEMPLATES`), which the first
 #: alternatives match; the Indian-language words are the founder's (`call_words.json`).
+#: An English word here ends where its letters do and not at `\b`, because callers and scripts join
+#: a Telugu or Hindi ending on to it ("AIనా").
 AI_WORDS: Final = _LivePattern(
-    lambda: _extend(r"\bAI\b|\bA\.I\.|artificial", "opening_notices.AI_WORDS"), re.IGNORECASE
+    lambda: _extend(r"(?<![a-z])AI(?![a-z])|\bA\.I\.|artificial", "opening_notices.AI_WORDS"),
+    re.IGNORECASE,
 )
 #: Words that say "recorded". Not the records somebody keeps ("medical records", "it is on our
 #: records"), which are an ordinary subject of a hospital's or a land office's calls: "records" is
