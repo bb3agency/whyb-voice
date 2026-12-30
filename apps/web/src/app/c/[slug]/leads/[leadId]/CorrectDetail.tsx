@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Pencil } from "lucide-react";
 
 import { DatePicker } from "@/components/arc/calendar";
@@ -14,6 +14,7 @@ import type { Session } from "@/lib/api/client";
 import { useCorrectDetail, type CapturedField } from "@/lib/api/leadFields";
 import { useClientRealm } from "@/lib/api/session";
 import { capturedValue } from "@/lib/leadLabels";
+import { tabbablesWithin } from "@/lib/tabbables";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 /** `DetailCorrectionIn.value`'s limit. */
@@ -92,6 +93,16 @@ export function CorrectDetail({
     save.mutate({ key: field.key, value, expected: seen }, { onSuccess: onDone });
   };
 
+  // The pencil gives its place to this form. The other kinds of box take the focus themselves; the
+  // day's button is drawn a second time once its calendar has its place, so it is given it after that.
+  const form = useRef<HTMLFormElement>(null);
+  const isDay = field.type === "date";
+  useEffect(() => {
+    if (!isDay) return undefined;
+    const timer = window.setTimeout(() => tabbablesWithin(form.current)[0]?.focus());
+    return () => window.clearTimeout(timer);
+  }, [isDay]);
+
   // Escape puts away a box nothing was typed in; typed words need Cancel, said on purpose.
   const escape = (event: KeyboardEvent) => {
     if (event.key === "Escape" && typed === asTyped(field)) onDone();
@@ -99,6 +110,7 @@ export function CorrectDetail({
 
   return (
     <form
+      ref={form}
       noValidate
       className="space-y-2"
       onSubmit={(event) => {
@@ -106,7 +118,7 @@ export function CorrectDetail({
         send(typed);
       }}
     >
-      {field.type === "date" ? (
+      {isDay ? (
         <DatePicker
           label={field.label}
           hideLabel
