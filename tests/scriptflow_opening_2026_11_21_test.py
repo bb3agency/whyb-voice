@@ -18,6 +18,7 @@ from apps.api.agents.call_rules import (
     OPENING_LINE_MAX_CHARS,
     PLACED_OPENING_MAX_CHARS,
     PLACED_OPENING_RULE,
+    opening_asked,
     opening_most,
     placed_opening_problems,
     said_line_problem,
@@ -134,6 +135,13 @@ def test_with_notices_woven_it_stays_inside_the_ceiling_answering_lines_reach() 
     assert opening_most(both, placed=True) == OPENING_CEILING_CHARS
     assert opening_most(both) == OPENING_CEILING_CHARS
     assert opening_most("Hello?", placed=True) == OPENING_CEILING_CHARS
+    # What the writer is asked, what a long line is told and the room a notice earns are one figure.
+    for notices, room in (("", 0), (both, OPENING_CEILING_CHARS - OPENING_LINE_MAX_CHARS)):
+        long = f"{notices} {'x' * OPENING_CEILING_CHARS}?"
+        for placed in (False, True):
+            asked = f"at most {opening_asked(room, placed=placed)} characters"
+            assert asked in str(opening_line.length_problem(WHERE, long, placed=placed))
+            assert asked in str(said_line_problem(WHERE, long, opening=True, placed=placed))
 
 
 # --- 3. the writers are told it, and hold it ------------------------------------------------
