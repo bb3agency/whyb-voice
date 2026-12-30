@@ -12,7 +12,7 @@ import { ResultChip } from "@/components/console/resultChip";
 import type { CallDetail } from "@/lib/api/client";
 import { callTitle } from "@/lib/callReview";
 import { callResult } from "@/lib/resultTone";
-import { say } from "@/lib/words/say";
+import { say, sayGiven } from "@/lib/words/say";
 
 import { FollowUpMark, NeedsYouMark, TestCallTag, isLive } from "../callColumns";
 import { type CallSource, CallSourceLabel, callSource } from "../callSource";
@@ -114,7 +114,7 @@ function CallerLines({ detail }: { detail: CallDetail }) {
         </span>
       )}
       {/* D-842: a call that was waiting to be placed and never rang; the server's sentence. */}
-      {detail.not_placed_reason && <span className="mt-1 block text-meta text-ink-muted">{detail.not_placed_reason}</span>}
+      {detail.not_placed_reason && <span className="mt-1 block text-meta text-ink-muted">{sayGiven(detail.not_placed_reason)}</span>}
     </>
   );
 }

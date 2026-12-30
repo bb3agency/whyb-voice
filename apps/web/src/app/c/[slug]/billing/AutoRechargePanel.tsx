@@ -56,7 +56,7 @@ import { wordsFor } from "@/lib/plainWords";
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
-import { say, sayCount, sayWith } from "@/lib/words/say";
+import { say, sayCount, sayGiven, sayWith } from "@/lib/words/say";
 import { MoneySetting } from "./MoneySetting";
 import { answeredBy } from "./unconfirmed";
 
@@ -286,7 +286,7 @@ export function AutoRechargePanel({
             {say("{amount} when below {threshold}", { amount: formatPayableINR(data.amount_inr), threshold: formatPayableINR(data.threshold_inr) })}
           </RowValue>
         ) : data.disabled_reason ? (
-          <RowValue chip={say("Off")}>{data.disabled_reason}</RowValue>
+          <RowValue chip={say("Off")}>{sayGiven(data.disabled_reason)}</RowValue>
         ) : (
           <RowValue>{say("Off")}</RowValue>
         )
@@ -294,7 +294,7 @@ export function AutoRechargePanel({
       done={data.enabled && !(unchecked && withTheBank)}
     >
       <RowCards>
-        {data.disabled_reason && <NoticeBox tone="warn" title={data.disabled_reason} />}
+        {data.disabled_reason && <NoticeBox tone="warn" title={sayGiven(data.disabled_reason)} />}
         <OneEditorOpen>
           <SentenceCard title={say("Auto top-up")}>
             <SentenceRow

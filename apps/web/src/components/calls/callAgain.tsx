@@ -12,7 +12,7 @@ import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
 import { useMarkCallFollowUp } from "@/lib/api/swipe";
-import { say } from "@/lib/words/say";
+import { say, sayGiven } from "@/lib/words/say";
 
 /** A row's title as a link, beside buttons of its own. */
 export const ROW_LINK =
@@ -80,7 +80,7 @@ export function useCallAgain(callId: string, who: string): { buttons: ReactNode;
     ),
     answer: blocked ? (
       <span role="status" className="mt-1 block text-ink">
-        {blocked.blocked_reason}
+        {sayGiven(blocked.blocked_reason)}
         {fix ? (
           <span className="mt-2 flex">
             <Link href={fix.href} className={SECONDARY_BUTTON_SM}>

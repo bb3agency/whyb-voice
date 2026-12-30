@@ -42,7 +42,7 @@ import { ApiProblem, type Session } from "@/lib/api/client";
 
 import { useWayBack } from "@/lib/useWayBack";
 import { Why } from "@/components/why";
-import { say, sayWith } from "@/lib/words/say";
+import { say, sayGiven, sayWith } from "@/lib/words/say";
 import {
   VOICE_TIERS,
   formatWhole,
@@ -351,8 +351,8 @@ function DoNotPayAgain({ error }: { error: Error | null }) {
   const reference = error instanceof ApiProblem ? error.traceId : undefined;
   return (
     <NoticeBox tone="warn" role="alert" title={say("Do not pay again")}>
-      <p>{problem?.message ?? UNCONFIRMED()}</p>
-      {problem?.remediation ? <p>{problem.remediation}</p> : null}
+      <p>{sayGiven(problem?.message) ?? UNCONFIRMED()}</p>
+      {problem?.remediation ? <p>{sayGiven(problem.remediation)}</p> : null}
       <Why>
         <p>
           {say("If the money has left your account, the credit is added when the payment is confirmed. Send us the reference below if your balance does not move.")}

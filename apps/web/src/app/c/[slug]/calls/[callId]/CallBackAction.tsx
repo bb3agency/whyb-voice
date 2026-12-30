@@ -6,7 +6,7 @@ import { PhoneForwarded } from "lucide-react";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ANY_LENGTH_LABEL, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import type { useCallbackEligibility, useWriteAccess } from "@/lib/api/hooks";
-import { say } from "@/lib/words/say";
+import { say, sayGiven } from "@/lib/words/say";
 
 /** The eligibility rule for "a call back booked on this call is still to come". */
 const ALREADY_BOOKED = "callback_already_booked";
@@ -103,7 +103,7 @@ export function CallBackAction({
           // as something that happened on this call (4 Nov 2026 call review).
           <p className="flex items-start gap-2 text-body text-ink-muted [text-wrap:pretty]">
             <PhoneForwarded aria-hidden className="mt-1 h-4 w-4 shrink-0" />
-            {eligibility.data.reason}
+            {sayGiven(eligibility.data.reason)}
           </p>
         )}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 empty:hidden">
