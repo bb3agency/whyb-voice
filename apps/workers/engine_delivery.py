@@ -54,15 +54,23 @@ def talked(snapshot: ExecutionSnapshot) -> bool:
     return snapshot.status == "completed" and (snapshot.duration_s or 0) > 0
 
 
+def nobody_spoke(snapshot: ExecutionSnapshot) -> bool:
+    """Our own loop's record is whole once the loop has reported, so a call of ours with no turns
+    then is one nobody spoke on."""
+    told = snapshot.ending is not None and snapshot.ending.reported
+    return told and not snapshot.transcript
+
+
 def awaiting_transcript(snapshot: ExecutionSnapshot) -> bool:
     """An answered call whose record carries no turns, and not because they were deleted.
 
     That is the record before the engine finished analysing the call, or a loss; never a
-    call in which nothing was said (D-848). Our own loop's record is whole once the loop has
-    reported, so a call of ours with no turns then is one nobody spoke on."""
-    told = snapshot.ending is not None and snapshot.ending.reported
+    call in which nothing was said (D-848)."""
     return (
-        talked(snapshot) and not snapshot.transcript and not snapshot.content_deleted and not told
+        talked(snapshot)
+        and not snapshot.transcript
+        and not snapshot.content_deleted
+        and not nobody_spoke(snapshot)
     )
 
 
@@ -330,6 +338,7 @@ __all__ = [
     "content_final",
     "delivered_document",
     "execution_truth",
+    "nobody_spoke",
     "placed_call_id",
     "post_call_truth",
     "seal_listing",

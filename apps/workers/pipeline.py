@@ -256,6 +256,7 @@ from apps.workers.engine_delivery import (
     FindsPlacedCalls,
     awaiting_transcript,
     execution_truth,
+    nobody_spoke,
     placed_call_id,
     post_call_truth,
     seal_listing,
@@ -4046,11 +4047,14 @@ async def _record_reading(
     if english or local:
         state = "ready"
     elif snapshot.status != "voicemail" and (
-        turns or (model_failed and not snapshot.engine_summary) or talked(snapshot)
+        turns
+        or (model_failed and not snapshot.engine_summary)
+        or (talked(snapshot) and not nobody_spoke(snapshot))
     ):
         # `empty` is read as "nothing was said". Turns with no summary from any source are
         # a summary we could not write, and an answered call with talk time and no turns
-        # was not a silence: its transcript never reached us (D-848). A mailbox is not read,
+        # was not a silence: its transcript never reached us (D-848), except where our own loop
+        # says that nobody spoke. A mailbox is not read,
         # so it owes none.
         state = "failed"
     else:

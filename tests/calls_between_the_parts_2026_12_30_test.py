@@ -130,6 +130,21 @@ async def test_who_hangs_up_in_the_first_second_is_no_outage_of_ours(
     assert (row.status, row.cause) == ("failed", "loop_unreachable")
 
 
+async def test_a_call_nobody_spoke_on_says_so_and_waits_for_no_transcript(
+    place: Place,
+    loop: httpx.AsyncClient,
+    owner: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The page said "Could not write a summary" and "No transcript yet" for good."""
+    handle = (await rings(loop, place.e164))["engine_call_id"]
+    assert (await report(loop, handle, turns=[], recorded=False)).is_success
+    await _workers(monkeypatch, handle)
+    page = await _read(owner, f"/v1/calls/{records.parse_call_ref(handle)[1]}")
+    assert (page["status"], page["summary_state"]) == ("completed", "empty")
+    assert page["transcript"] == [] and page["outcome_tag"] == "hung_up_early"
+
+
 # --- numbers no phone has ---------------------------------------------------------------------
 
 
