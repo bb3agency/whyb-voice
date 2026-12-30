@@ -26,6 +26,7 @@ import { formatPayableINR } from "@/lib/numberDisplay";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { useTabTitle } from "@/lib/tabTitle";
 import { useOpenInView } from "@/lib/useOpenInView";
+import { useNameInBar } from "@/app/admin/clientInBar";
 
 import { HeaderSlot } from "./clientRows";
 import { recordPaymentHref } from "./credits/acts";
@@ -201,12 +202,14 @@ function ClientFacts({ tenant }: { tenant: TenantSummary }) {
 }
 
 function TenantHeader({ tenant, onSlot }: { tenant: TenantSummary; onSlot: (slot: HTMLElement | null) => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useNameInBar(heading, tenant.name);
   return (
     // A div, not a <header>: the console's own header is the page banner, and a second one is a duplicate landmark (axe).
     <div data-tenant-header className="flex flex-wrap items-start gap-x-2 gap-y-3 sm:items-center">
       <div className="min-w-0 flex-1 pr-2 sm:pr-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <h1 className="min-w-0 text-page font-medium! text-ink [overflow-wrap:anywhere]">{tenant.name}</h1>
+          <h1 ref={heading} className="min-w-0 text-page font-medium! text-ink [overflow-wrap:anywhere]">{tenant.name}</h1>
           <StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>
             {tenantStateLabel(tenant.status)}
           </StatusPill>

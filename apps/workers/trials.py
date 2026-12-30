@@ -98,9 +98,14 @@ async def _end_if_minutes_used(
 ) -> bool:
     """THE FREE MINUTES CAN RUN OUT FIRST (D-697). The test-call gate already refuses once
     they are used; this records that the trial ended, from now, and promises the client one
-    email about it in the same transaction, keyed on the trial."""
+    email about it in the same transaction, keyed on the trial.
+
+    Only on an account that has not paid. A trial given to a paying client puts its real calls
+    on us and it is told the date they are free until (`trial_notices.compose_started`), so its
+    test calls must not end that sooner (D-1361)."""
     if (
         trial.free_minutes is None
+        or await has_paid(scoped, tenant_id=tenant_id)
         or await trial_seconds_used(scoped, tenant_id=tenant_id, trial=trial)
         < trial.free_minutes * 60
     ):

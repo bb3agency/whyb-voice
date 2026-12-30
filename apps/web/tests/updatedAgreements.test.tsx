@@ -64,7 +64,9 @@ describe("agreements that changed", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     cleanup();
 
-    const again = await page(due("reacceptance_required"));
+    // Also when a page has changed once more since (D-1361).
+    const changed = due("reacceptance_required");
+    const again = await page({ ...changed, documents: changed.documents.map((doc) => ({ ...doc, version: `${doc.version}9` })) });
     await settled(again.calls);
     expect(screen.queryByRole("dialog")).toBeNull();
     cleanup();

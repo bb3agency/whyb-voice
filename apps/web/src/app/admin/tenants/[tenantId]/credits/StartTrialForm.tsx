@@ -123,7 +123,8 @@ export function StartTrialForm({
           Number(minutesRaw) > MAX_FREE_MINUTES
         ? `Free minutes are a whole number between ${MIN_FREE_MINUTES} and ${MAX_FREE_MINUTES}.`
         : null;
-  const minutesReady = minutesRaw !== "" && minutesProblem === null;
+  // A paying client's trial ends on its date, so it is given none (D-1361).
+  const minutesReady = paid === true || (minutesRaw !== "" && minutesProblem === null);
   const reason = draft.reason.trim();
   const reasonReady = reason.length >= 3;
   const ready =
@@ -156,7 +157,7 @@ export function StartTrialForm({
             days,
             reason,
             erasureGraceDays: Number(draft.grace.trim()),
-            freeMinutes: Number(minutesRaw),
+            freeMinutes: paid === true ? null : Number(minutesRaw),
           },
           { onSuccess: () => setDraft(NO_START) },
         );
@@ -203,27 +204,27 @@ export function StartTrialForm({
         </Field>
       </div>
 
-      <Field
-        label="Free test-call minutes"
-        id="trial-minutes"
-        hint={`${MIN_FREE_MINUTES} to ${MAX_FREE_MINUTES} minutes.`}
-        why={`The trial ends when these are used or on its last day, whichever comes first.${
-          paid ? " Adding credit does not end it." : " A client that has never paid also ends it with its first payment; a paying client keeps it when it adds credit."
-        }`}
-        error={minutesProblem}
-      >
-        <input
+      {paid !== true && (
+        <Field
+          label="Free test-call minutes"
           id="trial-minutes"
-          value={draft.minutes}
-          disabled={!write.allowed}
-          onChange={(event) => set("minutes", event.target.value)}
-          inputMode="numeric"
-          autoComplete="off"
-          aria-describedby={describedBy("trial-minutes", minutesProblem !== null)}
-          aria-invalid={minutesProblem !== null}
-          className={FIELD}
-        />
-      </Field>
+          hint={`${MIN_FREE_MINUTES} to ${MAX_FREE_MINUTES} minutes.`}
+          why="The trial ends when these are used or on its last day, whichever comes first. A client that has never paid also ends it with its first payment; a paying client keeps it when it adds credit."
+          error={minutesProblem}
+        >
+          <input
+            id="trial-minutes"
+            value={draft.minutes}
+            disabled={!write.allowed}
+            onChange={(event) => set("minutes", event.target.value)}
+            inputMode="numeric"
+            autoComplete="off"
+            aria-describedby={describedBy("trial-minutes", minutesProblem !== null)}
+            aria-invalid={minutesProblem !== null}
+            className={FIELD}
+          />
+        </Field>
+      )}
 
       <Field
         label="Why this client is being carried (required)"
@@ -307,7 +308,7 @@ export function StartTrialForm({
           </Why>
           {replacing && (
             <p className="mt-1 font-semibold text-ink">
-              It replaces the trial running now. The days and minutes you enter start
+              It replaces the trial running now. {paid ? "The days" : "The days and minutes"} you enter start
               again from the moment you press it.
             </p>
           )}

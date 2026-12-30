@@ -1,8 +1,10 @@
+import { useRef, type ReactNode } from "react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { AdminTopHeader } from "@/app/admin/AdminTopHeader";
+import { useNameInBar } from "@/app/admin/clientInBar";
 import { ToastProvider } from "@/components/arc/toast";
 import { ALERTS_PATH } from "@/lib/api/alerts";
 import { BALANCES_PATH } from "@/lib/api/balances";
@@ -35,12 +37,13 @@ const ME: AdminMe = {
 };
 const ALERTS = `${ALERTS_PATH}?days=7`;
 
-async function bar(over: Partial<Routes> = {}, me: AdminMe = ME) {
+async function bar(over: Partial<Routes> = {}, me: AdminMe = ME, page: ReactNode = null) {
   let result!: ReturnType<typeof renderAdminPage>;
   await act(async () => {
     result = renderAdminPage(
       <ToastProvider>
         <AdminTopHeader onMenuToggle={vi.fn()} />
+        {page}
       </ToastProvider>,
       {
         [ADMIN_ME_PATH]: me,
@@ -158,6 +161,41 @@ describe("one client's pages", () => {
     expect(crumb.getAttribute("href")).toBe("/admin");
     // The box still says how calls are.
     await waitFor(() => expect(screen.getByText("Calls running")).toBeTruthy());
+  });
+
+  it("name the client in the phone's bar once its heading is scrolled away, and not before", async () => {
+    let scrolled: (inView: boolean) => void = () => undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(tell: (entries: { isIntersecting: boolean }[]) => void) {
+          scrolled = (inView) => act(() => tell([{ isIntersecting: inView }]));
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    function Heading() {
+      const heading = useRef<HTMLHeadingElement>(null);
+      useNameInBar(heading, "Example Traders");
+      return <h1 ref={heading}>Example Traders</h1>;
+    }
+    pathname = "/admin/tenants/t1/credits";
+    const { unmount } = await bar({}, ME, <Heading />);
+    const crumb = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    scrolled(true);
+    expect(crumb.queryByText("Example Traders")).toBeNull();
+    scrolled(false);
+    expect(crumb.getByText("Example Traders")).toBeTruthy();
+    // The way back is still there, and still says where it goes.
+    expect(crumb.getByRole("link", { name: "Clients" }).getAttribute("href")).toBe("/admin");
+    scrolled(true);
+    expect(crumb.queryByText("Example Traders")).toBeNull();
+    // Left while scrolled: the next client's bar starts without this one's name.
+    scrolled(false);
+    unmount();
+    await bar();
+    expect(screen.queryByText("Example Traders")).toBeNull();
   });
 });
 

@@ -31,7 +31,7 @@ const HUB = HUBS["/industries"];
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/industries",
-  title: "AI phone agents by industry — WHYB Voice",
+  title: "AI phone agents by industry in India — WHYB Voice",
   description: HUB.description,
   image: contentShareImage("/industries", HUB.heading),
 });
