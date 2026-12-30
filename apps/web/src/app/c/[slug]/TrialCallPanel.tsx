@@ -384,7 +384,10 @@ export function TrialCallCard({
         <div className={`${PANE} space-y-4`}>
           <div>
             <h2 className="text-heading text-ink">{TRIAL.title}</h2>
-            <p className="text-meta text-ink-muted">{TRIAL.rules(minutesText(trial.max_call_seconds))}</p>
+            {/* An ended trial makes no test calls, and the line below says so. */}
+            {trial.days_remaining == null ? null : (
+              <p className="text-meta text-ink-muted">{TRIAL.rules(minutesText(trial.max_call_seconds))}</p>
+            )}
           </div>
           {!trial.pledge_accepted && (
             <NoticeBox
