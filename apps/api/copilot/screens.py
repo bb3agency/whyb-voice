@@ -207,8 +207,9 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         name="Knowledge",
         group=KNOWLEDGE,
         summary=(
-            "Everything the agents can tell callers: facts and answers, files and links, and "
-            "the questions they could not answer, and the company training."
+            "Everything the agents can tell callers: facts and answers, files, links and whole "
+            "websites, what each says in short, whether to use it on calls, the questions they "
+            "could not answer, and the company training."
         ),
         aliases=(
             "what your agents know",
@@ -217,6 +218,10 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
             "training",
             "documents",
             "sources",
+            "website",
+            "our site",
+            "website pages",
+            "use on calls",
         ),
         formerly=("What your agents know",),
     ),

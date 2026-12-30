@@ -247,7 +247,13 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | knowledge | "What questions are unanswered?" | knowledge_find:knowledge_questions | read | COVERED |
 | knowledge | Add one fact | knowledge_do:propose_knowledge | confirm | COVERED |
 | knowledge | Teach from typed text / attachment | knowledge_do:knowledge_teach | confirm | COVERED |
+| knowledge | "What does this file, page or website say, in short?" | knowledge_find:knowledge_sources (`find` = its ref) | read | BUILT (D-1349) |
+| knowledge | "Which files need my answer?", "What is kept off calls?" | knowledge_find:knowledge_sources (`state` asked, kept_off_calls) | read | BUILT (D-1349) |
 | knowledge | Add a web page | knowledge_do:knowledge_link_add | confirm | COVERED |
+| knowledge | Add a whole website | knowledge_do:knowledge_link_add (`whole_site`) | confirm | BUILT (D-1348) |
+| knowledge | Read more pages of a website, or read it again | knowledge_do:knowledge_refresh (`read_more`, `read_again`) | confirm | BUILT (D-1348) |
+| knowledge | Use a file, page or website on calls, or keep it off | knowledge_do:knowledge_refresh (`use_on_calls`, `keep_off_calls`) | confirm | BUILT (D-1349) |
+| knowledge | Remove a website and its pages | knowledge_do:knowledge_remove | confirm | BUILT (D-1348) |
 | knowledge | Upload a document or photo | knowledge_do:knowledge_teach (Pip attachment) | confirm | COVERED |
 | knowledge | Rename a file/link/note | knowledge_do:knowledge_rename | now | COVERED |
 | knowledge | Edit a note / correcting note | knowledge_do:knowledge_note_save | confirm | COVERED |

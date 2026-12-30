@@ -14,12 +14,12 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.kb import uploads
+from apps.api.kb import store, uploads
 from apps.api.teach import facts as fact_store
 from apps.api.teach import pinned as pinned_store
 
 ItemKind = Literal["document", "photo", "page"]
-ItemState = Literal["live", "getting_ready", "in_review", "needs_attention"]
+ItemState = Literal["live", "getting_ready", "in_review", "needs_attention", "kept_off_calls"]
 
 _STUCK = ("conversion_unavailable", "conversion_failed", "error")
 
@@ -55,6 +55,7 @@ def _upload_state(row: dict[str, object]) -> ItemState:
 
 async def what_it_knows(session: AsyncSession) -> Knows:
     items: list[KnownItem] = []
+    kept_off = await store.kept_off_uploads(session)
     for row in await uploads.list_uploads(session):
         if row["review_state"] == "archived":
             continue
@@ -70,7 +71,7 @@ async def what_it_knows(session: AsyncSession) -> Knows:
                 id=row["id"],
                 kind=kind,
                 name=str(row["name"]),
-                state=_upload_state(row),
+                state="kept_off_calls" if row["id"] in kept_off else _upload_state(row),
                 url=row["source_url"] if kind == "page" else None,
                 updated_at=row["updated_at"],
             )

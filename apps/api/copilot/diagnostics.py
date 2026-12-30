@@ -239,8 +239,8 @@ async def _agent_row(session: AsyncSession, agent_id: UUID) -> Mapping[str, Any]
     return None if row is None else dict(row)
 
 
-_UNUSED_ONE: Final = "saved file or link is"
-_UNUSED_MANY: Final = "saved files or links are"
+_UNUSED_ONE: Final = "saved file, link or website page is"
+_UNUSED_MANY: Final = "saved files, links or website pages are"
 _ASKED_MANY: Final = "questions callers asked are"
 
 
@@ -1090,7 +1090,7 @@ async def diagnose_knowledge(
     session: AsyncSession, tenant_id: UUID, agent_id: UUID | None
 ) -> Diagnosis:
     from apps.api.kb import service as kb_service
-    from apps.api.kb.store import find_items, undelivered_source_ids
+    from apps.api.kb.store import ASKED, find_items, undelivered_source_ids
     from apps.api.teach import questions as teach_questions
 
     sources = await kb_service.list_sources(session, limit=200)
@@ -1172,6 +1172,32 @@ async def diagnose_knowledge(
             )
         return ok("delivered", label, "Yes.", "kb_sources")
 
+    async def on_calls() -> Check:
+        label = "Nothing is kept off calls"
+        kept, kept_total = await find_items(
+            session, tenant_id=tenant_id, states=["kept_off_calls"], limit=5
+        )
+        if kept_total:
+            return problem(
+                "on_calls",
+                label,
+                f"“{_clean(kept[0].name)[:60]}” is kept off calls, your choice."
+                if kept_total == 1
+                else f"{counted(kept_total, 'item is', 'items are')} kept off calls, your choice.",
+                *[item.ref for item in kept],
+                fix=ask_fix("Use on calls", "What do I keep off calls? Help me use it on calls."),
+            )
+        asked, asked_total = await find_items(session, tenant_id=tenant_id, states=[ASKED], limit=5)
+        if asked_total:
+            return problem(
+                "on_calls",
+                label,
+                f"{counted(asked_total, 'item needs', 'items need')} your answer: use on calls?",
+                *[item.ref for item in asked],
+                fix=ask_fix("Answer", "Which files need my answer?"),
+            )
+        return ok("on_calls", label, "Nothing is.", "kb_uploads")
+
     async def gaps() -> Check:
         label = "Callers' questions are covered"
         found = await teach_questions.list_questions(
@@ -1195,6 +1221,7 @@ async def diagnose_knowledge(
             ("published", "It has been approved", published),
             ("states", "Nothing is stuck", states),
             ("delivered", "The agents get the words", delivered),
+            ("on_calls", "Nothing is kept off calls", on_calls),
             ("gaps", "Callers' questions are covered", gaps),
         ),
     )

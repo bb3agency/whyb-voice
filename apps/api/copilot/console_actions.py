@@ -93,7 +93,11 @@ from apps.api.copilot.campaign_actions import (
     brief_line,
     refuse_archived_campaign,
 )
-from apps.api.copilot.knowledge_actions import KNOWLEDGE_REMOVE
+from apps.api.copilot.knowledge_actions import (
+    AI_HELP_COST,
+    KNOWLEDGE_REMOVE,
+    refuse_unreadable_site,
+)
 from apps.api.copilot.quotes import owners_wording
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.set_actions import CAMPAIGN_ADD_LEADS, LEADS_BULK_UPDATE
@@ -3105,12 +3109,42 @@ class _KnowledgeLinkArgs(BaseModel):
 
     name: Annotated[str, Field(max_length=200)] | None
     url: Annotated[str, Field(max_length=2048)]
+    #: Read the site's main pages (`kb/sites`) rather than the one page given.
+    whole_site: bool | None = None
+
+
+async def _plan_whole_site(session: AsyncSession, *, url: str, host: str, live: bool) -> Plan:
+    from apps.api.core.settings import get_settings
+    from apps.api.kb import store
+
+    held = await store.held_site(session, host)
+    if held is not None:
+        refuse_unreadable_site(held.state)
+        title = "Read your website again"
+        summary = f"We already have {held.name}. Read its pages again and add what is new"
+    else:
+        settings = get_settings()
+        pages = min(settings.site_pages_first, settings.site_pages_most)
+        title = "Add your website to your knowledge"
+        summary = f"Read the main pages of {host}, up to {pages}"
+    return Plan(
+        object_id="",
+        title=title,
+        summary=(
+            f"{summary}. They arrive over a few minutes and "
+            + ("go to every agent." if live else "go to review first.")
+        ),
+        current=None if held is None else held.note,
+        proposed=url,
+        cost=AI_HELP_COST,
+        reversal="You can remove the website, or any page of it, on the Knowledge screen.",
+        args={"name": None, "url": url, "whole_site": True},
+    )
 
 
 async def _plan_knowledge_link(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
-    del session
     from urllib.parse import urlsplit
 
     from apps.api.copilot.actions import actor_realm
@@ -3122,6 +3156,8 @@ async def _plan_knowledge_link(
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise WriteRefusedError("`url` must be a web address starting with https://")
     live = goes_live_without_review(realm=actor_realm(actor), impersonating=actor.impersonating)
+    if parsed.whole_site:
+        return await _plan_whole_site(session, url=url, host=parts.hostname, live=live)
     name = None if parsed.name is None else (strip_invisible(parsed.name.strip()) or None)
     return Plan(
         object_id="",
@@ -3134,30 +3170,50 @@ async def _plan_knowledge_link(
         ),
         current=None,
         proposed=f"{name}: {url}" if name else url,
-        cost=None,
+        cost=AI_HELP_COST,
         reversal="You can remove it from the Knowledge screen.",
-        args={"name": name, "url": url},
+        args={"name": name, "url": url, "whole_site": None},
     )
 
 
 async def _execute_knowledge_link(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`kb.uploads.create_link` — `POST /v1/kb/links`'s call, with its SSRF gate."""
+    """`kb.uploads.create_link` — `POST /v1/kb/links`'s call, with its SSRF gate — or, for a
+    whole website, `kb.sites.add_site`, `POST /v1/kb/sites`'s."""
     from apps.api.copilot.actions import actor_realm
     from apps.api.kb.curation import goes_live_without_review
     from apps.api.kb.uploads import create_link
 
     parsed = parse_args(_KnowledgeLinkArgs, args)
+    live = goes_live_without_review(realm=actor_realm(actor), impersonating=actor.impersonating)
+    if parsed.whole_site:
+        from apps.api.kb.sites import add_site
+
+        site = await add_site(
+            session,
+            tenant_id=actor.tenant_id,
+            url=parsed.url,
+            submitted_by=actor.user_id,
+            auto_approve=live,
+        )
+        return Executed(
+            applied=True,
+            detail=(
+                "We are reading your website. Its pages appear on the Knowledge screen over a "
+                "few minutes."
+            ),
+            audit_summary={"site_id": str(site["id"])},
+            object_id=str(site["id"]),
+            audit_action="kb.site_added",
+        )
     created = await create_link(
         session,
         tenant_id=actor.tenant_id,
         name=parsed.name,
         url=parsed.url,
         submitted_by=actor.user_id,
-        auto_approve=goes_live_without_review(
-            realm=actor_realm(actor), impersonating=actor.impersonating
-        ),
+        auto_approve=live,
     )
     return Executed(
         applied=True,
@@ -3181,14 +3237,18 @@ KNOWLEDGE_LINK_ADD: Final = ActionTool(
     where="on the Knowledge screen",
     schema=action_schema(
         "knowledge_link_add",
-        "Add a web page the person gave you, never one you chose, to what the agents know."
-        + PROPOSES_ONLY,
+        "Add a web page or a whole website the person gave you, never one you chose, to what "
+        "the agents know." + PROPOSES_ONLY,
         {
             "name": {
                 "anyOf": [{"type": "string"}, {"type": "null"}],
                 "description": "A short title, or null for the page's own.",
             },
             "url": {"type": "string"},
+            "whole_site": {
+                "anyOf": [{"type": "boolean"}, {"type": "null"}],
+                "description": "True to read the whole website; null for that one page.",
+            },
         },
     ),
     plan=_plan_knowledge_link,

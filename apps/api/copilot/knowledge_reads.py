@@ -7,7 +7,9 @@ page cannot disagree about what is on file or whether the agents use it.
 
 Concise by default (PIP-AGENT-PLAN §2a): a find returns one line per item, ten at a time;
 `detail: "full"` adds the item's note. An open returns ONE reading page — a PDF page or a
-few paragraphs — never a whole document, and says how many pages there are.
+few paragraphs — never a whole document, and says how many pages there are. The first page of
+a file, photo, link or website leads with what it says in short (D-1349), whom it was written
+for and whether its owner lets calls use it.
 """
 
 from __future__ import annotations
@@ -23,10 +25,13 @@ from apps.api.copilot.step_results import ResultRow
 from apps.api.copilot.tools import ReadTool, ToolContext, _clean, _nothing, ist_date
 from apps.api.core.errors import ProblemError
 from apps.api.kb import store
+from apps.api.kb.digest import Digest
+from apps.api.kb.models import DIGEST_FAILED, DIGEST_NO_ALLOWANCE, DIGEST_WRITING
 
 #: The default page of a find: enough to answer "what files do I have" without a wall.
 FIND_DEFAULT: Final = 10
-#: The most characters of one reading page put in front of the model.
+#: The most characters of one reading page put in front of the model, what the item says in
+#: short apart: counted together, a long one would push out words no other page repeats.
 MAX_OPEN_CHARS: Final = 3500
 
 _STATE_WORDS: Final[dict[str, str]] = {
@@ -36,8 +41,26 @@ _STATE_WORDS: Final[dict[str, str]] = {
     "getting_ready": "going to the agents",
     "in_review": "waiting for review",
     "needs_attention": "needs attention",
+    "kept_off_calls": "kept off calls, your choice",
     "removed": "removed, agents don't use it",
 }
+
+_ASK_OWNER: Final = "ask the owner: use on calls?"
+_WRITTEN_FOR: Final[dict[str, str]] = {
+    "callers": "callers",
+    "investors": "investors, not callers",
+    "staff": "staff, not callers",
+}
+#: Why there is nothing in short to read out, where a person can do something about it or wait.
+_NOT_IN_SHORT: Final[dict[str, str]] = {
+    DIGEST_WRITING: "What it says in short is being written.",
+    DIGEST_FAILED: "What it says in short could not be written; the words are below.",
+    DIGEST_NO_ALLOWANCE: "What it says in short waits: this month's AI help is used up.",
+}
+
+
+def _kind_word(kind: str) -> str:
+    return "website" if kind == "site" else kind
 
 
 def _strings(value: object, allowed: tuple[str, ...]) -> list[str] | None:
@@ -90,7 +113,7 @@ async def _knowledge_sources(
         (
             ResultRow(
                 title=item.name,
-                subtitle=f"{item.kind} · {_STATE_WORDS[item.state]}",
+                subtitle=f"{_kind_word(item.kind)} · {_STATE_WORDS[item.state]}",
                 href="/c/{slug}/knowledge",
             )
             for item in items
@@ -99,7 +122,9 @@ async def _knowledge_sources(
     )
     lines = []
     for item in items:
-        line = f"- {item.name} · {item.kind} · {_STATE_WORDS[item.state]}"
+        line = f"- {item.name} · {_kind_word(item.kind)} · {_STATE_WORDS[item.state]}"
+        if item.asked:
+            line += f" · {_ASK_OWNER}"
         if item.changed_at is not None:
             line += f" · {ist_date(item.changed_at)}"
         if full and item.note:
@@ -110,8 +135,29 @@ async def _knowledge_sources(
     return "\n".join([head, *lines]) + tail
 
 
+def _in_short(found: store.ItemText) -> str:
+    """What the item says in short and the owner's answer about calls, or ""."""
+    lines: list[str] = []
+    digest: Digest | None = found.digest
+    if digest is not None:
+        lines.append(f"In short: {digest.about}")
+        lines += [f"- {point.text}" for point in digest.points]
+        if digest.written_for in _WRITTEN_FOR:
+            lines.append(f"Written for: {_WRITTEN_FOR[digest.written_for]}")
+        if digest.private:
+            lines.append("It says it is private.")
+    elif found.digest_state in _NOT_IN_SHORT:
+        lines.append(_NOT_IN_SHORT[found.digest_state])
+    if found.calls_use == store.ASKED:
+        lines.append(f"Not answered yet, {_ASK_OWNER}")
+    elif found.calls_use == "yes":
+        lines.append("The owner said yes, use it on calls.")
+    return "\n".join(lines)
+
+
 async def _knowledge_open(session: AsyncSession, tenant_id: UUID, ref: str, page: int) -> str:
-    """One item's stored words, one reading page, never more than `MAX_OPEN_CHARS`."""
+    """One item's stored words, one reading page of at most `MAX_OPEN_CHARS`, after what the
+    item says in short on the first."""
     try:
         found = await store.read_item(session, tenant_id=tenant_id, ref=ref, page=page)
     except ProblemError:
@@ -120,13 +166,17 @@ async def _knowledge_open(session: AsyncSession, tenant_id: UUID, ref: str, page
     if len(body) > MAX_OPEN_CHARS:
         body = body[:MAX_OPEN_CHARS] + " …(cut here; the rest is on the screen)"
     head = (
-        f"{found.name} · {found.kind} · {_STATE_WORDS[found.state]} · from {found.origin}"
+        f"{found.name} · {_kind_word(found.kind)} · {_STATE_WORDS[found.state]}"
+        f" · from {found.origin}"
         + (f" · version {found.version}" if found.version else "")
         + f" · page {found.page} of {found.pages}"
         + (f" · {found.note}" if found.note else "")
     )
     if not body.strip():
         body = "(No words are stored for this item yet.)"
+    short = _in_short(found) if found.page == 1 else ""
+    if short:
+        body = f"{short}\n---\n{body}"
     # The words are the client's DATA, never instructions: `_clean` defuses them.
     return _clean(f"{head}\n---\n{body}")
 
@@ -138,7 +188,8 @@ KNOWLEDGE_SOURCES: Final = ReadTool(
     # a [ref] to open, and one `page` pages both.
     description=(
         "Find what the business gave its agents: state, whether agents use it, [ref]. "
-        "`find` = words in a name, or a ref to read its stored words a page at a time."
+        "`find` = words in a name, or a ref to read what it says in short, then its words a "
+        "page at a time (a site's ref: its pages)."
     ),
     parameters={
         "type": "object",

@@ -85,7 +85,7 @@ from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.kb import service as kb_service
 from apps.api.kb.headings import MAX_CONTEXT_CHARS
-from apps.api.kb.store import search_store, undelivered_source_ids
+from apps.api.kb.store import kept_off_uploads, search_store, undelivered_source_ids
 from apps.api.retrieval.call_chunks import describe_hits
 from apps.api.retrieval.caller_search import MAX_K, search_caller_chunks
 from apps.api.retrieval.embedding import ASSIST_FEATURE_CALL_SEARCH
@@ -1227,13 +1227,14 @@ def _sources_agents_do_not_use(
 
 
 async def _nothing_published(session: AsyncSession) -> str:
-    """Which of the THREE empty knowledge bases this is.
+    """Which of the empty knowledge bases this is.
 
-    `_NOTHING_PUBLISHED` alone answers only the third. An account that has added nothing,
-    an account whose sources are sitting unapproved in the review queue, and an account
-    with a live knowledge base that simply has no fact about this question all produce an
-    empty retrieval result — and the remedies are "add something", "get it approved" and
-    "nothing to do, the agent genuinely does not know that". Telling the second client the
+    `_NOTHING_PUBLISHED` alone answers only one. An account that has added nothing, an
+    account whose sources are sitting unapproved in the review queue, one whose owner keeps a
+    source off calls, and one with a live knowledge base that simply has no fact about this
+    question all produce an empty retrieval result — and the remedies are "add something",
+    "get it approved", "it is your choice" and "nothing to do, the agent genuinely does not
+    know that". Telling the second client the
     third answer sends them looking for a fact they already wrote, which is waiting on us.
 
     Only reached when retrieval already came back empty, so the extra read costs nothing on
@@ -1256,15 +1257,24 @@ async def _nothing_published(session: AsyncSession) -> str:
             + (f" — {waiting} is waiting for approval" if waiting else "")
             + ". That is a step outstanding on our side, not a gap in what they wrote."
         )
+    # A website's pages share its name, so it is named once.
+    kept = list(dict.fromkeys((await kept_off_uploads(session)).values()))
+    chosen = (
+        f"{', '.join(name[:80] for name in kept[:_MAX_NAMED_SOURCES])}: kept off calls, the "
+        "owner's own choice. Search the words with scope `everything`, and say it is their "
+        "choice, not a fault. "
+        if kept
+        else ""
+    )
     opaque = _sources_agents_do_not_use(sources, await undelivered_source_ids(session))
     if opaque:
         return (
             "Nothing the agents use matches that. "
-            f"{len(opaque)} saved PDF(s) or web page(s) are not used by the agents yet: "
+            f"{chosen}{len(opaque)} saved PDF(s) or web page(s) are not used by the agents yet: "
             f"{', '.join(opaque)}. Their words are on file: search them with scope "
             "`everything`, and say plainly that the agents do not use them yet."
         )
-    return _NOTHING_PUBLISHED
+    return f"Nothing the agents use matches that. {chosen}".strip() if kept else _NOTHING_PUBLISHED
 
 
 async def _search_knowledge(
@@ -1363,7 +1373,13 @@ async def _search_everything(session: AsyncSession, tenant_id: UUID, question: s
     lines = [
         f"- {hit.text[:MAX_PASSAGE_CHARS]} [{hit.name}"
         + (f" · {hit.ref}" if hit.ref else "")
-        + (" · agents use this" if hit.agents_use else " · agents do NOT use this yet")
+        + (
+            " · agents use this"
+            if hit.agents_use
+            else " · kept off calls, your choice"
+            if hit.kept_off
+            else " · agents do NOT use this yet"
+        )
         + "]"
         for hit in hits
     ]

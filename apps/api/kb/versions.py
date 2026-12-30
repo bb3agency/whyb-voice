@@ -128,8 +128,9 @@ async def earlier_counts(session: AsyncSession, source_ids: list[UUID]) -> dict[
 async def put_back(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> int:
     """Make this version the one the agents answer from. Returns its number.
 
-    Refused for the taught facts and for an item the client removed: going back is about what
-    an item says, never about whether the client has it. Judged under the knowledge lock
+    Refused for the taught facts, for an item the client removed and for one they keep off
+    calls (`digest.use_on_calls`): going back is about what an item says, never about whether the
+    client has it or lets calls use it. Judged under the knowledge lock
     `publish_source` takes again, so a removal cannot land in between.
     """
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
@@ -137,7 +138,10 @@ async def put_back(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -
         await session.execute(
             text(
                 "SELECT s.name, s.status, EXISTS (SELECT 1 FROM kb_sources live "
-                "WHERE live.tenant_id = s.tenant_id AND live.name = s.name AND live.is_active) "
+                "WHERE live.tenant_id = s.tenant_id AND live.name = s.name AND live.is_active), "
+                "EXISTS (SELECT 1 FROM kb_sources k JOIN kb_uploads u ON u.source_id = k.id "
+                "WHERE k.tenant_id = s.tenant_id AND k.name = s.name AND NOT k.is_active "
+                "AND k.status = 'approved' AND u.calls_use = 'no') "
                 "FROM kb_sources s WHERE s.id = :sid"
             ),
             {"sid": source_id},
@@ -149,6 +153,12 @@ async def put_back(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -
             "These are the facts the client taught, kept one by one. An old list would leave "
             "out facts their page still shows.",
             remediation="Change the facts themselves on the client's Knowledge page.",
+        )
+    if row is not None and not row[2] and row[3]:
+        raise ProblemError.business_rule(
+            "kb_kept_off_calls",
+            "The client keeps this off calls, and that is their choice.",
+            remediation="They can use it on calls again on their Knowledge page.",
         )
     if row is not None and row[1] == "archived" and not row[2]:
         raise ProblemError.business_rule(

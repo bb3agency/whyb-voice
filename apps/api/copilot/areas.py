@@ -166,8 +166,9 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry(
         "knowledge_sources",
         "knowledge",
-        "facts, notes, files, photos, links, rules and the profile, each with its state and "
-        "[ref]; `find` = words in a name, or a [ref] to read it a page at a time",
+        "facts, notes, files, photos, links, websites and the profile, each with its state and "
+        "[ref]; state asked = the owner must say if calls may use it; `find` = words in a name, "
+        "or a [ref] to read what it says in short, then in full",
     ),
     AreaEntry("numbers_list", "numbers", "the account's numbers and their agents"),
     AreaEntry(
@@ -248,11 +249,16 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry("agent_deactivate", "agents", "pause a live agent"),
     AreaEntry("agent_delete", "agents", "delete an agent that is not live"),
     AreaEntry("business_hours_set", "settings", "opening hours, all seven days"),
-    AreaEntry("knowledge_link_add", "knowledge", "add a web page the person gave"),
+    AreaEntry(
+        "knowledge_link_add",
+        "knowledge",
+        "add a web page the person gave, or whole_site: their whole website",
+    ),
     AreaEntry(
         "knowledge_remove",
         "knowledge",
-        "remove a file, photo, link or note by [ref]; put_back restores a removed note",
+        "remove a file, photo, link, whole website or note by [ref]; put_back restores a "
+        "removed note",
     ),
     AreaEntry("number_release", "numbers", "give up a number"),
     AreaEntry(
@@ -437,7 +443,12 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
         "which calls of a campaign or line tell the owner and team after they end",
     ),
     AreaEntry("team_alert_contact", "team", "add or remove a team email on the lead alert list"),
-    AreaEntry("knowledge_refresh", "knowledge", "approve a waiting file or link, or read it again"),
+    AreaEntry(
+        "knowledge_refresh",
+        "knowledge",
+        "a file, link or website by [ref]: approve it, read it again, read_more pages of a "
+        "website, use_on_calls or keep_off_calls (still kept) as the owner says",
+    ),
     AreaEntry("connection_disconnect", "integrations", "disconnect a connected account"),
     AreaEntry(
         "account_switch_set",

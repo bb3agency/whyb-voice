@@ -980,6 +980,28 @@ The knowledge page's typed notes use the functions Pip's `knowledge_rename` and
 (`remove_note`) and `POST /v1/kb/notes/{id}/restore` (`restore_note`), each `kb:write`
 with curation and audited (`kb.renamed`, `kb.removed`, `kb.restored`). Tests:
 `tests/kb_notes_routes_test.py`, `apps/web/tests/knowledgeNotes.test.tsx`.
+
+**Whole websites, what a source says in short, and use on calls** (D-1348, D-1349,
+`docs/KNOWLEDGE-READING.md`) are arguments of the tools there were, so no tool was added:
+
+* `knowledge_sources` lists a website as one `site:<id>` item that stands for its pages; a page
+  has its own `link:<id>` and is found by its name, or by opening the site. Opening a file, photo,
+  link or website leads with what it says in short, whom it was written for and the owner's
+  answer. `state` also takes `asked` (the owner has not said whether calls may use it) and
+  `kept_off_calls`.
+* `knowledge_link_add {whole_site}` calls `kb.sites.add_site` (audit `kb.site_added`);
+  `knowledge_remove` calls `kb.sites.remove_site` for a site (`kb.site_removed`). A site is not
+  renamed or corrected as a whole; its pages are.
+* `knowledge_refresh` acts: `approve`, `read_again`, `read_more` (sites only,
+  `kb.sites.read_site`), `use_on_calls` and `keep_off_calls` (`kb.digest.use_on_calls`, on every
+  page of a site), audited `kb.approved`, `kb.reread`, `kb.site_read_further`,
+  `kb.used_on_calls`, `kb.kept_off_calls`.
+* A site being read, or kept off calls, is refused a further reading: pages found then have no
+  answer of their own and would go live against the owner's.
+* "Kept off calls" is the owner's choice and its own state in `kb/store`, `GET /v1/kb/knows`,
+  `search_knowledge` and `knowledge_diagnose`; an operator cannot put such an item back
+  (`kb_kept_off_calls`). Tests: `apps/api/copilot/knowledge_sites_test.py`.
+
 ## 23. Leads, do-not-call, saved views and exports (D-893 lane L2, `copilot/lead_actions.py`, `LEAD_ACTIONS`)
 
 | Area | Tool (tier, permission) | The button's function |
