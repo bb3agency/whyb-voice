@@ -82514,6 +82514,10 @@
             "title": "Question",
             "type": "string"
           },
+          "question_kept": {
+            "title": "Question Kept",
+            "type": "boolean"
+          },
           "times": {
             "title": "Times",
             "type": "integer"
@@ -82547,7 +82551,8 @@
           "draft",
           "draft_source_kind",
           "draft_source_label",
-          "drafting"
+          "drafting",
+          "question_kept"
         ],
         "title": "TeachQuestionOut",
         "type": "object"

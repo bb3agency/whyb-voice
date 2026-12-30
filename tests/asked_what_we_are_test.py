@@ -5,7 +5,13 @@ takes the question, however it is asked and whatever is said in the same breath.
 from __future__ import annotations
 
 import pytest
-from whyb_shared.opening_notices import may_ask_about_us, says_ai
+from whyb_shared.opening_notices import (
+    WovenNotices,
+    may_ask_about_us,
+    says_ai,
+    says_recorded,
+    woven_notice_problems,
+)
 from whyb_shared.speech_stops import SpeechRules, SpeechWatch, Spoken
 
 #: Written as the recogniser writes them, with no question mark.
@@ -112,6 +118,14 @@ EVERYDAY = (
     "ఎంత అవుతుంది",
     "ట్రాన్స్‌మిషన్ ప్రాబ్లం ఉంది కారులో",
     "రేపు పొద్దున్న రమ్మంటారా",
+    "my mail id is on your records",
+    "should I bring my medical records",
+    "I need the land records of my village",
+    "give me my medical record",
+    "మెడికల్ రికార్డులు తీసుకురావాలా",
+    "భూమి రికార్డులు ఉన్నాయి",
+    "ల్యాండ్ రికార్డ్స్ ఆఫీస్ ఇదేనా",
+    "मेडिकल रिकॉर्ड्स लाने हैं क्या",
 )
 #: Everyday lines about somebody else or a machine of their own. They may be taken for the question,
 #: which costs them nothing: they are answered by the model as any other words.
@@ -119,7 +133,6 @@ OF_SOMETHING_ELSE = (
     "my washing machine is not working",
     "the computer course fees please",
     "do you do human resources training",
-    "my mail id is on your records",
     "do you have a computer science branch",
     "I came for the machine repair",
     "the lift machine is broken",
@@ -136,8 +149,6 @@ OF_SOMETHING_ELSE = (
     "కుట్టు మిషన్ రిపేర్ చేస్తారా",
     "రేపు ఒక మనిషి వస్తాడు",
     "మనిషికి ఎంత పడుతుంది",
-    "మెడికల్ రికార్డులు తీసుకురావాలా",
-    "భూమి రికార్డులు ఉన్నాయి",
 )
 
 
@@ -161,3 +172,38 @@ def test_words_about_something_else_are_answered_as_any_other(said: str, languag
 )
 def test_ai_is_still_heard_however_it_is_written(said: str) -> None:
     assert says_ai(said)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "do you record this call",
+        "are you recording me",
+        "is it recorded",
+        "who records the calls",
+        "does it record",
+        "is this on record",
+        "do you keep call records",
+        "who records what I say",
+        "I sent my medical records, is this call recorded",
+        "కాల్ రికార్డులు ఉంచుతారా",
+        "కాల్ రికార్డ్స్ ఉంటాయా",
+        "మీరు రికార్డు చేస్తున్నారా",
+        "మెడికల్ రికార్డులు పంపాను, ఈ కాల్ రికార్డ్ అవుతుందా",
+        "कॉल रिकॉर्ड्स रखते हो क्या",
+        "ये कॉल रिकॉर्ड हो रही है क्या",
+        "मेडिकल रिकॉर्ड्स भेजे, आप रिकॉर्ड कर रहे हो",
+    ],
+)
+def test_a_question_about_recording_is_always_heard(said: str) -> None:
+    assert says_recorded(said) and may_ask_about_us(said)
+
+
+def test_a_business_that_keeps_records_may_say_so_in_its_opening() -> None:
+    """The writer of a script is sent back only for a line that says the CALL is recorded."""
+    off = WovenNotices(ai=False, recording=False)
+    named = "Hello, Village Land Records office. How can I help you?"
+    assert woven_notice_problems("opening_line", named, off) == []
+    assert woven_notice_problems("opening_line", "This call is recorded. How can I help?", off)
+    on = WovenNotices(ai=False, recording=True)
+    assert woven_notice_problems("opening_line", named, on)

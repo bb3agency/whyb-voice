@@ -2855,6 +2855,7 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
           draft_source_kind: null,
           draft_source_label: null,
           drafting: false,
+          question_kept: true,
         },
       ],
       open_count: 1,

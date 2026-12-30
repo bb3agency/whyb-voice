@@ -65,6 +65,7 @@ function question(key: string, callers: number): TeachQuestion {
     draft_source_kind: null,
     draft_source_label: null,
     drafting: false,
+    question_kept: true,
   };
 }
 

@@ -412,6 +412,33 @@ async def replan_stopped(session: AsyncSession, *, tenant_id: UUID, now: datetim
     return planned
 
 
+async def unplan_without_agent(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> int:
+    """Bookings whose page still promises a call that nobody can place any more, because the last
+    agent that calls was switched off or deleted. They say so now and not when the call is due,
+    while there is time to ring by hand; `replan_stopped` plans them again once an agent calls. A
+    call a person asked for is left for its own answer. How many."""
+    promised = (
+        "next_call_at > :now AND NOT call_by_person AND call_booked_at IS NULL "
+        "AND state NOT IN ('arrived', 'cancelled')"
+    )
+    if (
+        await session.scalar(
+            text(f"SELECT 1 FROM appointments WHERE {promised} LIMIT 1"), {"now": now}
+        )
+        is None
+        or (await own.resolve(session, tenant_id=tenant_id)).agent_id is not None
+    ):
+        return 0
+    rows = await session.execute(
+        text(
+            "UPDATE appointments SET call_kind = NULL, call_attempt = 0, next_call_at = NULL, "
+            f"no_call_reason = 'no_agent' WHERE {promised} RETURNING id"
+        ),
+        {"now": now},
+    )
+    return len(rows.all())
+
+
 # --- changing one ---------------------------------------------------------------------------
 
 
@@ -1058,5 +1085,6 @@ __all__ = [
     "steps",
     "tell_calendar",
     "today",
+    "unplan_without_agent",
     "wants_time",
 ]

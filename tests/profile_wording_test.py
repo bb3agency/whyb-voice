@@ -24,7 +24,9 @@ from apps.api.agents import starter_plans
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.main import app
+from apps.api.teach import questions
 from apps.api.tenancy import profile_wording
+from apps.api.tenancy.business_profile import profile_fact_lines
 from apps.api.tenancy.profile_wording import NEUTRAL, clean_wording
 from apps.workers import profile_wording as worker
 from apps.workers.extraction import AssistCapability
@@ -188,6 +190,26 @@ async def test_a_business_reads_its_own_words_once_written(
     assert wording["examples"]["offer_name"] == "Crop records plan"
     # The draft is current: reading it queues nothing more.
     assert await _queued(tenant_id, known) == 1
+
+
+@pytest.mark.rls
+async def test_a_price_on_file_is_told_to_callers_whatever_the_wording_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The screen shows a price already on file whatever the draft says, so the agent says it; it
+    says nothing of an offer that has none, and the owner is not asked for a price list."""
+    tenant_id, _token = await _tenant("custom", "Rytu Khata")
+    known = await _describe(
+        tenant_id, '[{"name": "Crop records"}, {"name": "Soil test", "price_inr": "150"}]'
+    )
+    monkeypatch.setattr(worker, "ask_json", _answer(_raw(price_label="")))
+    payload = {"tenant_id": str(tenant_id), "known": known}
+    assert await worker.write_profile_wording({}, payload) == "written"
+    async with tenant_session(tenant_id) as session:
+        lines = await profile_fact_lines(session, tenant_id=tenant_id)
+        asked = (await questions.list_questions(session, tenant_id=tenant_id)).items
+    assert "Plan: Crop records" in lines and "Plan: Soil test — ₹150" in lines
+    assert "pricing" not in {question.key for question in asked}
 
 
 @pytest.mark.rls

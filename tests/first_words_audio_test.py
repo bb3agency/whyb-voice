@@ -7,6 +7,7 @@ speak.
 
 from __future__ import annotations
 
+import json
 import uuid
 
 import pytest
@@ -19,6 +20,8 @@ from apps.api.agents.first_words_audio import (
     spoken_parts,
 )
 from apps.api.agents.service import _load_agent, held_greeting
+from apps.api.copilot.console_reads import CONSOLE_READ_TOOLS
+from apps.api.copilot.tools import ToolContext, run_read_tool
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.core.redis import get_redis
@@ -133,6 +136,23 @@ async def test_a_studio_agent_is_heard_saying_its_whole_first_words_and_a_replay
     assert len(engine.preview_lines) == len(spoken)
     counted = await get_redis().get(voice_tuning._preview_key(tenant_id, None))
     assert int(counted or 0) == 1
+
+
+async def test_pip_says_the_same_first_words_as_the_job_s_page() -> None:
+    """The opening is the line's own. Pip read the agent's, which nobody hears, and answered that no
+    opening was written."""
+    tenant_id, agent_id, _headers = await _tenant()
+    line_id = await _line(tenant_id, agent_id, CallScript(opening_line=OPENING))
+    empty = await _line(tenant_id, agent_id, None)
+    said = await run_read_tool(
+        "agent_detail",
+        json.dumps({"agent_id": str(agent_id)}),
+        context=ToolContext(tenant_id=tenant_id, role="owner"),
+        registry={tool.name: tool for tool in CONSOLE_READ_TOOLS},
+    )
+    assert f"callers hear first: {await _composed(tenant_id, agent_id, line_id)}" in said
+    assert "callers hear first: nothing yet, no script" in said, empty
+    assert "none written yet" not in said
 
 
 async def test_a_clear_voice_gets_the_words_and_why_it_cannot_be_heard_here(

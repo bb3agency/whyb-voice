@@ -408,6 +408,74 @@ async def test_a_doubt_on_two_agents_calls_is_asked_once_and_answered_on_every_n
     assert "team will explain" not in found["facts"]
 
 
+async def test_what_the_call_page_says_went_unanswered_is_asked_when_no_steps_were_read() -> None:
+    """An owner who has not turned Pip on gets no step reading. The first reading's mark is on the
+    call's page ("Agent could not answer"), so the owner is asked too, in any language's letters."""
+    tenant_id, agent_id = await _tenant()
+    call_id = await _call(tenant_id, agent_id, None)
+    transcript = [
+        TranscriptTurn(call_id="x", idx=0, speaker="agent", text="నమస్తే, ఏం కావాలండి?"),
+        TranscriptTurn(call_id="x", idx=1, speaker="caller", text="లేడీ డాక్టర్ ఉన్నారా"),
+        TranscriptTurn(call_id="x", idx=2, speaker="agent", text="ఆ details నా దగ్గర లేవు అండి."),
+        TranscriptTurn(call_id="x", idx=3, speaker="caller", text="hello"),
+        TranscriptTurn(call_id="x", idx=4, speaker="agent", text="ఆ వినపడుతుందండి."),
+    ]
+
+    async def read(marked: int, progress: StepProgress | None) -> list[str]:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("DELETE FROM call_extractions WHERE call_id = :c"), {"c": call_id}
+            )
+            await session.execute(
+                text(
+                    "INSERT INTO call_extractions (id, tenant_id, call_id, schema_version, data, "
+                    "moments, created_at, updated_at) VALUES (:id, :t, :c, 1, '{}'::jsonb, "
+                    "CAST(:m AS jsonb), now(), now())"
+                ),
+                {
+                    "id": uuid.uuid4(),
+                    "t": tenant_id,
+                    "c": call_id,
+                    "m": json.dumps(
+                        [{"kind": "could_not_answer", "source": "model", "turn_idx": marked}]
+                    ),
+                },
+            )
+            if progress is not None:
+                await store_progress(session, call_id, progress)
+        await pipeline._knowledge_gaps_stage(tenant_id, agent_id, call_id, transcript)
+        async with tenant_session(tenant_id) as session:
+            rows = await session.execute(
+                text("SELECT question_redacted FROM knowledge_gap_occurrences WHERE call_id = :c"),
+                {"c": call_id},
+            )
+            return [str(row) for row in rows.scalars()]
+
+    async with tenant_session(tenant_id) as session:
+        for turn in transcript:
+            await session.execute(
+                text(
+                    "INSERT INTO transcript_turns (id, tenant_id, call_id, idx, speaker, text, "
+                    "text_redacted, created_at, updated_at) VALUES (:id, :t, :c, :i, :s, :x, :x, "
+                    "now(), now())"
+                ),
+                {
+                    "id": uuid.uuid4(),
+                    "t": tenant_id,
+                    "c": call_id,
+                    "i": turn.idx,
+                    "s": turn.speaker,
+                    "x": turn.text,
+                },
+            )
+    # Marked on the caller's line or on the agent's reply, it is the same question.
+    assert await read(1, None) == ["లేడీ డాక్టర్ ఉన్నారా"]
+    assert await read(2, None) == ["లేడీ డాక్టర్ ఉన్నారా"]
+    # A hello is no question, and a reading of the steps has the last word.
+    assert await read(3, None) == []
+    assert await read(1, StepProgress(steps=())) == []
+
+
 async def test_a_later_call_the_answer_did_not_cover_asks_again_and_a_dismissed_one_does_not(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -580,6 +648,11 @@ async def test_a_finished_campaigns_likely_questions_leave_the_list() -> None:
         # A neighbour's row is nobody else's (hard rule 1).
         seen = await session.execute(text("SELECT count(*) FROM teach_questions"))
         assert seen.scalar() == 0
+    # A campaign put away calls nobody, and brought back it asks again.
+    for put_away, asked in (("now()", False), ("NULL", True)):
+        async with tenant_session(tenant_id) as session:
+            await session.execute(text(f"UPDATE campaigns SET archived_at = {put_away}"))
+        assert ("t_app_fee" in await _keys(tenant_id)) is asked
     async with tenant_session(tenant_id) as session:
         await session.execute(text("UPDATE campaigns SET status = 'cancelled'"))
     assert "t_app_fee" not in await _keys(tenant_id)

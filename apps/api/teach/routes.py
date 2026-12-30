@@ -619,6 +619,9 @@ class TeachQuestionOut(Strict):
     draft_source_label: str | None
     #: A draft is being written; read again shortly.
     drafting: bool
+    #: The answer is kept with this question in front of it. False for words only callers used,
+    #: which are never copied out of their call: the answer has to make sense without them.
+    question_kept: bool
 
 
 class TeachQuestionsOut(Strict):
@@ -642,6 +645,7 @@ def _question_out(q: questions.Question) -> TeachQuestionOut:
         draft_source_kind=q.draft_source_kind,
         draft_source_label=q.draft_source_label,
         drafting=q.drafting,
+        question_kept=questions.keeps_the_question(q),
     )
 
 

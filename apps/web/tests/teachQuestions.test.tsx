@@ -43,6 +43,7 @@ function question(over: Partial<TeachQuestion> = {}): TeachQuestion {
     draft_source_kind: null,
     draft_source_label: null,
     drafting: false,
+    question_kept: true,
     ...over,
   };
 }
@@ -84,6 +85,15 @@ async function renderList(items: TeachQuestion[], over: Routes = {}, focus: stri
 }
 
 describe("the questions to answer", () => {
+  it("asks for a whole answer where only a caller's words asked, for they are never kept", async () => {
+    await renderList([question({ key: "q_lady", question: "Is there a lady doctor?", question_kept: false })]);
+    fireEvent.click(await screen.findByRole("button", { name: /^Answer: / }));
+    const box = screen.getByRole("textbox", { name: /Is there a lady doctor/ });
+    expect(document.getElementById(box.getAttribute("aria-describedby")!)!.textContent).toContain(
+      "without the question, so write it whole",
+    );
+  });
+
   it("lists each question with who asked and a link to the latest call", async () => {
     await renderList([
       question(),

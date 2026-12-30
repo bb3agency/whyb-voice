@@ -350,10 +350,12 @@ class FactWords:
 
     `offer_label` is its own word for one thing it offers ("Service", "Plan", "Feature",
     `profile_wording.ProfileWording.offer_label`). `quotes_prices=False` drops the price
-    clause: "price on request" told a free app's agent that its features had a price."""
+    clause: "price on request" told a free app's agent that its features had a price.
+    `on_request=False` drops only that sentence, so a price the owner gave is still said."""
 
     offer_label: str = "Service"
     quotes_prices: bool = True
+    on_request: bool = True
 
 
 #: The business's first language (`business_profiles.languages`, primaries first), for a read
@@ -386,7 +388,8 @@ def fact_lines(profile: Profile, words: FactWords | None = None) -> list[str]:
         if not words.quotes_prices:
             price = ""
         else:
-            price = f" — ₹{item.price_inr}" if item.price_inr else " — price on request"
+            unpriced = " — price on request" if words.on_request else ""
+            price = f" — ₹{item.price_inr}" if item.price_inr else unpriced
         notes = f" ({_one_line(item.notes)})" if item.notes else ""
         lines.append(f"{offer}: {_one_line(item.name)}{price}{notes}")
     for faq in profile.faqs:
@@ -410,18 +413,21 @@ def _one_line(value: str) -> str:
 
 
 async def fact_words(session: AsyncSession, *, tenant_id: UUID) -> FactWords:
-    """This business's `FactWords`: its drafted offer word, and no prices when its wording
-    has no price column or its capability profile says it quotes none. A business with
-    neither judged reads as before ("Service", prices shown)."""
+    """This business's `FactWords`: its drafted offer word, no prices when its capability
+    profile says it quotes none, and nothing said of a missing price when its wording has no
+    price column. That column still shows a price already on file (`showsPrice` on the screen),
+    so an agent says it too. A business with neither judged reads as before ("Service", prices
+    shown)."""
     from apps.api.tenancy.business_copy import capabilities_for
     from apps.api.tenancy.profile_wording import stored_wording
 
     wording = await stored_wording(session, tenant_id=tenant_id)
     caps = await capabilities_for(session, tenant_id)
-    no_prices = caps.quotes_prices.applies is False or (
-        wording.drafted and wording.price_label is None
+    return FactWords(
+        offer_label=wording.offer_label,
+        quotes_prices=caps.quotes_prices.applies is not False,
+        on_request=not wording.drafted or wording.price_label is not None,
     )
-    return FactWords(offer_label=wording.offer_label, quotes_prices=not no_prices)
 
 
 async def fact_slots(session: AsyncSession, *, tenant_id: UUID) -> tuple[FactSlot, ...]:

@@ -292,17 +292,8 @@ function LiveAgent({ agent, slug, onDelete }: { agent: Agent; slug: string; onDe
         { key: "also_speaks", label: "Also replies in", value: also.length ? also.join(", ") : "no other language" },
         { key: "ai_disclosure_enabled", label: "Says it is an AI at the start (all calls)", value: agent.ai_disclosure_enabled ? "yes" : "no" },
         { key: "recording_notice_enabled", label: "Says the call is recorded at the start (all calls)", value: agent.recording_notice_enabled ? "yes" : "no" },
-        { key: "script_opening_line", label: "Opening line (its greeting, from the script)", value: agent.script_opening_line.trim() || "none written" },
-        { key: "first_words", label: "What callers hear first", value: agent.first_words.trim() || "nothing yet" },
-        ...(agent.first_words_when_calling != null
-          ? [
-              {
-                key: "first_words_when_calling",
-                label: "What people it calls hear first",
-                value: agent.first_words_when_calling.trim() || "nothing yet",
-              },
-            ]
-          : []),
+        // The opening is each line's and campaign's own: the agent's is heard by nobody who rings one.
+        { key: "first_words", label: "What callers hear first", value: "its own on each line and campaign: read the agent to say them" },
         {
           key: "pending",
           label: "Changes waiting to go live",

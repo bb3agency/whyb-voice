@@ -299,8 +299,10 @@ async def business_context(
             (
                 await session.execute(
                     text(
-                        "SELECT name FROM kb_sources WHERE status <> 'rejected' "
-                        "ORDER BY created_at DESC LIMIT 30"
+                        # Each once: every change of a document is a version of its own, and an
+                        # owner who taught thirty facts left room for none of their files.
+                        "SELECT name FROM kb_sources WHERE status NOT IN ('rejected', "
+                        "'archived') GROUP BY name ORDER BY max(created_at) DESC LIMIT 30"
                     )
                 )
             )

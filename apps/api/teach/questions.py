@@ -192,21 +192,23 @@ _LIKELY_SQL: Final = (
     "SELECT q.question_key, q.question, q.topic, q.likely_rank FROM teach_questions q "
     "WHERE q.likely_rank IS NOT NULL AND q.settled IS NULL AND q.question IS NOT NULL AND ("
     "EXISTS (SELECT 1 FROM campaigns c WHERE c.id = q.likely_for "
-    "        AND c.status NOT IN ('completed', 'cancelled')) "
+    "        AND c.archived_at IS NULL AND c.status NOT IN ('completed', 'cancelled')) "
     "OR EXISTS (SELECT 1 FROM inbound_lines l WHERE l.id = q.likely_for "
     "           AND l.archived_at IS NULL)) "
     "ORDER BY q.likely_rank, q.question_key LIMIT :limit"
 )
 
 #: What a draft is written from, as change markers: any edit to the facts, the profile, the
-#: live knowledge or the earlier answers moves it, and nothing else does.
+#: live knowledge or the earlier answers moves it, and nothing else does. The document the facts
+#: are published as is not counted beside them: it follows each fact by seconds, and every open
+#: question was drafted twice, on the client's AI allowance, for one fact typed.
 _INPUTS_SQL: Final = (
     "SELECT concat_ws('|', "
     "(SELECT COALESCE(max(updated_at)::text, '-') || ':' || count(*) FROM kb_facts "
     " WHERE removed_at IS NULL), "
     "(SELECT COALESCE(max(updated_at)::text, '-') FROM business_profiles), "
     "(SELECT COALESCE(max(updated_at)::text, '-') || ':' || count(*) FROM kb_sources "
-    " WHERE is_active), "
+    " WHERE is_active AND name <> :facts), "
     "(SELECT COALESCE(max(resolved_at)::text, '-') || ':' || count(*) FROM knowledge_gaps "
     " WHERE status = 'taught'))"
 )
@@ -294,9 +296,10 @@ async def _open_questions(
     # The setup questions ask only for what this business has: no price list from one that
     # quotes none, no address from one callers never visit (`Capabilities`, False only).
     extra: list[Question] = await _likely_questions(session)
-    quotes_prices = (await fact_words(session, tenant_id=tenant_id)).quotes_prices
+    words = await fact_words(session, tenant_id=tenant_id)
     if (
-        quotes_prices
+        words.quotes_prices
+        and words.on_request
         and "prices" in await missing_facts(session)
         and not await said_in_knowledge(session, PRICE_PATTERN(), scripts=True)
     ):
@@ -544,7 +547,8 @@ async def _settled_keys(session: AsyncSession, keys: list[str]) -> set[str]:
 
 
 async def inputs_marker(session: AsyncSession) -> str:
-    return str((await session.execute(text(_INPUTS_SQL))).scalar_one())
+    marker = await session.execute(text(_INPUTS_SQL), {"facts": fact_store.FACTS_SOURCE_NAME})
+    return str(marker.scalar_one())
 
 
 def inputs_hash(marker: str, question: Question) -> str:
@@ -774,6 +778,13 @@ def _asked_in_our_words(question: Question) -> str:
     if question.why != "callers":
         return question.question
     return TOPIC_QUESTIONS.get(question.key, "")
+
+
+def keeps_the_question(question: Question) -> bool:
+    """Whether the fact an answer becomes says what it answers. Where it does not, "Yes, till
+    eight" tells the agents nothing and no search finds it, so whoever answers is asked for words
+    that stand by themselves."""
+    return bool(_asked_in_our_words(question))
 
 
 def refuse_holding(answer: str) -> None:
@@ -1092,6 +1103,7 @@ __all__ = [
     "find_question",
     "inputs_hash",
     "inputs_marker",
+    "keeps_the_question",
     "latest_dismissal",
     "list_questions",
     "plain_question",

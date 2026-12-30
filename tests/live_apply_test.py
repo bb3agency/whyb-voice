@@ -537,6 +537,47 @@ async def test_a_run_that_never_started_is_resumed_however_many_saves_it_absorbs
             )
 
 
+async def test_a_run_whose_retry_was_lost_is_walked_again_and_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One agent's retry never came back (a worker killed on its last try). The agent kept its
+    old settings and the run stayed open for ever, with nothing to finish it."""
+    resumed: list[uuid.UUID] = []
+
+    async def resume(run_id: uuid.UUID, *, tick: int) -> None:
+        resumed.append(run_id)
+
+    monkeypatch.setattr(worker, "resume_walk", resume)
+    tenant_id, agent_id, _bearer = await _tenant()
+    await _published(tenant_id, agent_id)
+    run_id = await _queue(tenant_id)
+    original = worker.converge_agent
+
+    async def not_now(**kwargs: Any) -> Any:
+        raise ConnectionError("the platform blinked")
+
+    monkeypatch.setattr(worker, "converge_agent", not_now)
+    await worker.apply_live_settings({}, {"run_id": str(run_id)})
+    monkeypatch.setattr(worker, "converge_agent", original)
+    waiting = await _run(run_id)
+    assert (waiting.status, waiting.retrying) == ("running", 1)
+
+    await worker.resume_live_apply({})
+    assert run_id not in resumed, "its retry is still on the way"
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "UPDATE live_apply_runs SET updated_at = now() - interval '3 hours' WHERE id = :id"
+            ),
+            {"id": run_id},
+        )
+    await worker.resume_live_apply({})
+    assert run_id in resumed
+    await worker.apply_live_settings({}, {"run_id": str(run_id)})
+    ended = await _run(run_id)
+    assert (ended.status, ended.total, ended.applied, ended.retrying) == ("done", 1, 1, 0)
+
+
 def test_a_live_setting_is_not_a_live_agents_setting() -> None:
     from apps.api.core.platform_config import LIVE, applies_rule
 

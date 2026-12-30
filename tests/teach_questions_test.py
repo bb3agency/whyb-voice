@@ -25,6 +25,7 @@ from apps.api.main import app
 from apps.api.teach import facts as fact_store
 from apps.api.teach import questions
 from apps.workers import teach_questions as draft_worker
+from apps.workers.kb_ingest import publish_kb_source
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -255,7 +256,10 @@ async def test_a_short_answer_is_kept_with_the_question_it_answers() -> None:
     await _gap(tenant_id, agent_id, "Can I get a refund?")
     await _gap(tenant_id, agent_id, "What about the warranty?")
     await _gap(tenant_id, agent_id, "Zumba classes for grandmother Lakshmi?")
-    raw = next(q for q in (await _list(tenant_id)).items if q.key.startswith("q_"))
+    listed = (await _list(tenant_id)).items
+    raw = next(q for q in listed if q.key.startswith("q_"))
+    # Whoever answers is told which answers have to stand without their question.
+    assert [q.key for q in listed if not questions.keeps_the_question(q)] == [raw.key]
     await _answer(tenant_id, "refund", "No")
     await _answer(tenant_id, "warranty", "No")
     await _answer(tenant_id, raw.key, "Yes, on Sundays")
@@ -539,6 +543,22 @@ async def test_a_read_queues_one_draft_per_inputs_and_none_without_a_change() ->
             created_by=None,
             auto_approve=True,
         )
+    await _list(tenant_id, queue_drafts=True)
+    assert await _queued(tenant_id) == 2 * len(first.items)
+
+    # Nor do the seconds it takes that fact to reach the agents' knowledge.
+    async with tenant_session(tenant_id) as session:
+        published = (
+            await session.execute(
+                text(
+                    "SELECT payload FROM outbox_messages WHERE job = 'publish_kb_source' "
+                    "AND payload->>'tenant_id' = :t"
+                ),
+                {"t": str(tenant_id)},
+            )
+        ).scalars()
+    for payload in published.all():
+        await publish_kb_source({}, dict(payload))
     await _list(tenant_id, queue_drafts=True)
     assert await _queued(tenant_id) == 2 * len(first.items)
 

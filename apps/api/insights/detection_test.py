@@ -115,6 +115,13 @@ def test_the_same_topic_twice_in_one_call_is_one_gap_with_hit_count_two() -> Non
     assert gaps[0].question_redacted == "How much for a cleaning?"
 
 
+def test_the_words_our_own_tool_tells_the_agent_to_say_are_heard() -> None:
+    """`worker/in_call_knowledge` tells it to say it does not have that detail."""
+    for said in ("I do not have that detail with me.", "We do not have that information."):
+        gaps = detect_gaps(_turns(("caller", "Is there a lady doctor?"), ("agent", said)))
+        assert [g.signal for g in gaps] == ["dont_know"], said
+
+
 def test_a_telugu_dont_know_is_detected() -> None:
     gaps = detect_gaps(
         _turns(
