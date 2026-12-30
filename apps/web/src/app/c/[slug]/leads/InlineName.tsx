@@ -71,6 +71,8 @@ export function InlineName({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(lead.name ?? "");
   const input = useRef<HTMLInputElement>(null);
+  /** The number only while there is no name: read out, it is twelve digits a row. */
+  const called = lead.name?.trim() || lead.phone_e164;
 
   /** The box closed on a key: the keyboard goes back to the pencil it opened from. */
   const byKey = useRef(false);
@@ -111,7 +113,7 @@ export function InlineName({
           value={draft}
           // The API caps the column at 120 characters and 422s beyond it.
           maxLength={120}
-          aria-label={say("Name for {phoneE164}", { phoneE164: lead.phone_e164 })}
+          aria-label={say("Name for {phoneE164}", { phoneE164: called })}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
@@ -164,7 +166,7 @@ export function InlineName({
             }}
             // Names the LEAD, like every other per-row control here: a screen reader
             // meeting a hundred buttons called "Edit" cannot tell which row it is on.
-            aria-label={say("Edit the name for {phoneE164}", { phoneE164: lead.phone_e164 })}
+            aria-label={say("Edit the name for {phoneE164}", { phoneE164: called })}
             title={editReason ?? say("Edit this name")}
             className={`rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 text-ink-faint touch:inline-flex touch:min-h-11 touch:min-w-11 touch:items-center touch:justify-center ${
               oneLine && !saving ? "opacity-0 transition-opacity duration-(--duration-fast) group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100" : ""

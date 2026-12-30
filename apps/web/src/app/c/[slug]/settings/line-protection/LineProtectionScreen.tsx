@@ -353,6 +353,7 @@ function Problem({
             <button type="button" className={SECONDARY_BUTTON} aria-expanded={opened === "calls"} onClick={press("calls")}>
               <PhoneCall aria-hidden className="size-4" />
               {`${formatCount(calls)} ${calls === 1 ? "call" : "calls"} to ring back`}
+              <span className="sr-only">{`: ${item.headline}`}</span>
             </button>
           )}
           <button

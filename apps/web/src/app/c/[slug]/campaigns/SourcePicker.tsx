@@ -19,6 +19,7 @@ import { ProblemNotice, Skeleton } from "@/components/ui";
 import type { NewCampaignSource } from "@/lib/api/campaignWorkspace";
 import { useKbNotes, useKbUploads, type KbUpload } from "@/lib/api/kb";
 import { useClientRealm } from "@/lib/api/session";
+import { useSwapFocus } from "@/lib/useSwapFocus";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { AddSourceForm } from "./AddSource";
@@ -126,6 +127,7 @@ export function SourcePicker<TData, TError, TContext>({
   add: Pick<UseMutationResult<unknown, Error, NewCampaignSource>, "mutateAsync" | "isPending" | "error" | "reset">;
 }) {
   const [adding, setAdding] = useState(false);
+  const { opener, form } = useSwapFocus<HTMLDivElement>(adding);
   const sources = useSourceChoices();
   const [picked, setPicked] = useState<string[] | null>(null);
   const [query, setQuery] = useState("");
@@ -208,6 +210,7 @@ export function SourcePicker<TData, TError, TContext>({
         )}
         {adding ? null : (
           <button
+            ref={opener}
             type="button"
             disabled={!canWrite}
             title={refusal}
@@ -221,18 +224,20 @@ export function SourcePicker<TData, TError, TContext>({
       </div>
       {sources.choices.length > 0 && shown.length === 0 && <p className="text-meta text-ink-muted">Nothing matches “{query}”.</p>}
       {adding ? (
-        <AddSourceForm
-          onAdd={(item) => {
-            add.reset();
-            return add.mutateAsync(item);
-          }}
-          adding={add.isPending}
-          addError={add.error}
-          onClose={() => {
-            add.reset();
-            setAdding(false);
-          }}
-        />
+        <div ref={form}>
+          <AddSourceForm
+            onAdd={(item) => {
+              add.reset();
+              return add.mutateAsync(item);
+            }}
+            adding={add.isPending}
+            addError={add.error}
+            onClose={() => {
+              add.reset();
+              setAdding(false);
+            }}
+          />
+        </div>
       ) : null}
       {(dirty || save.isPending) && (
         <div className="flex flex-wrap gap-2">

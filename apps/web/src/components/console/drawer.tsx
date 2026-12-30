@@ -26,7 +26,8 @@ import { X } from "lucide-react";
 
 import { DANGER_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { SheetHandle, useSheetDrag } from "@/components/arc/bottom-sheet";
-import { tabbablesWithin, useFocusTrap, type InitialFocus } from "@/lib/focusTrap";
+import { useFocusTrap, type InitialFocus } from "@/lib/focusTrap";
+import { tabbablesWithin } from "@/lib/tabbables";
 import {
   isWritten,
   UnsavedRegistry,

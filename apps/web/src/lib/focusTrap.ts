@@ -3,7 +3,8 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 import { useCloseRequest } from "@/lib/closeRequest";
-import { chainOf, nearestStanding, rest } from "@/lib/mainFocus";
+import { openerOf, placeOf, restNear, type Place } from "@/lib/mainFocus";
+import { tabbablesWithin } from "@/lib/tabbables";
 
 /**
  * The WAI-ARIA APG modal-dialog focus contract, in one hook, for every modal in the app.
@@ -64,29 +65,6 @@ import { chainOf, nearestStanding, rest } from "@/lib/mainFocus";
  * change to both shells' DOM shape.
  */
 
-/** Elements that can hold focus from a Tab press, in DOM order when queried. */
-const TABBABLE =
-  'a[href], summary, button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/**
- * Elements a Tab press can actually reach. The selector alone is not that list: a control
- * hidden by CSS (`hidden lg:flex`, as the sidebar's collapse toggle is below `lg`) still
- * matches it, `focus()` on it does nothing, and a trap that picks it as `first` swallows
- * every Tab without moving focus. `checkVisibility()` answers "is it rendered" (display:
- * none on it or an ancestor, `visibility: hidden`); jsdom has no layout and no such
- * method, so there the list is the selector's. `[inert]` and `[hidden]` subtrees are
- * dropped by hand because jsdom implements neither for focus.
- */
-export function tabbablesWithin(root: HTMLElement | null): HTMLElement[] {
-  if (!root) return [];
-  return Array.from(root.querySelectorAll<HTMLElement>(TABBABLE)).filter(
-    (element) =>
-      element.closest("[inert],[hidden]") === null &&
-      (typeof element.checkVisibility !== "function" ||
-        element.checkVisibility({ visibilityProperty: true })),
-  );
-}
-
 /** Round choices of one name are one stop for Tab, whichever of them holds focus. */
 function isSameStop(a: Element | null, b: HTMLElement): boolean {
   if (a === b) return true;
@@ -125,22 +103,6 @@ export function pressedInAnotherLayer(event: KeyboardEvent, own: HTMLElement | n
  */
 export type InitialFocus = "first-tabbable" | "container";
 
-/**
- * What to give focus back to. A dialog opened from a menu item (a row's ⋯ → "Remove") was
- * opened from an element the menu removes as it closes, so focus came back to `<body>`;
- * the menu's own button, which names it through `aria-controls`, is where the person was.
- */
-function openerOf(active: Element | null): HTMLElement | null {
-  const menu = active?.closest('[role="menu"]');
-  if (menu?.id) {
-    const button = Array.from(document.querySelectorAll<HTMLElement>("[aria-controls]")).find(
-      (element) => element.getAttribute("aria-controls") === menu.id,
-    );
-    if (button) return button;
-  }
-  return active as HTMLElement | null;
-}
-
 export function useFocusTrap(
   panel: RefObject<HTMLElement | null>,
   active: boolean,
@@ -149,25 +111,25 @@ export function useFocusTrap(
 ): void {
   const escape = useRef(onEscape);
   escape.current = onEscape;
-  const openedFrom = useRef<HTMLElement[]>([]);
+  const openedFrom = useRef<Place>([]);
   useCloseRequest(active, onEscape);
 
   useEffect(() => {
     if (!active) return;
-    openedFrom.current = chainOf(openerOf(document.activeElement));
+    openedFrom.current = placeOf(openerOf(document.activeElement));
     const target =
       initialFocus === "container" ? panel.current : tabbablesWithin(panel.current)[0];
     (target ?? panel.current)?.focus();
     return () => {
-      const [trigger, ...around] = openedFrom.current;
+      const from = openedFrom.current;
       openedFrom.current = [];
+      const trigger = from[0]?.at;
       if (!trigger) return;
       if (trigger.isConnected) trigger.focus();
       if (document.activeElement === trigger) return;
       // The confirmed act took its own button away (or greyed it): stay in the panel it stood in,
       // where the answer is, rather than falling to the top of the page.
-      const next = nearestStanding(around);
-      if (next) rest(next);
+      restNear(from);
     };
   }, [active, panel, initialFocus]);
 
@@ -184,7 +146,8 @@ export function useFocusTrap(
         if (topmost && !pressedInAnotherLayer(event, panel.current)) escape.current();
         return;
       }
-      if (event.key !== "Tab") return;
+      // Already moved on from the place of a control that left (`MainFocus`).
+      if (event.key !== "Tab" || event.defaultPrevented) return;
       if (!topmost) return;
       const items = tabbablesWithin(panel.current);
       const first = items[0];

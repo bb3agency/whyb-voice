@@ -114,7 +114,7 @@ describe("the client's line protection screen", () => {
     fireEvent.click(screen.getByRole("button", { name: /^What happened/ }));
     expect(screen.getByText(INCIDENT.what_we_did)).toBeTruthy();
     expect(screen.getByText(INCIDENT.your_part)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "1 call to ring back" }));
+    fireEvent.click(screen.getByRole("button", { name: `1 call to ring back: ${INCIDENT.headline}` }));
     expect(screen.getByRole("link", { name: /Ring back, called/ }).getAttribute("href")).toContain(
       "/c/acme/calls/call-1",
     );

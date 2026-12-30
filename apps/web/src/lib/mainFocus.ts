@@ -4,18 +4,74 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
+import { tabbablesWithin } from "@/lib/tabbables";
 
 const nothingHasFocus = () => document.activeElement === null || document.activeElement === document.body;
 
 /**
- * The nearest thing around a control that left which can still take focus: in the page, a menu or
- * a dialog, and not in a part drawn empty (a hidden element refuses focus without a word).
+ * What to give focus back to. A dialog opened from a menu item (a row's ⋯ → "Remove") was
+ * opened from an element the menu removes as it closes, so focus came back to `<body>`;
+ * the menu's own button, which names it through `aria-controls`, is where the person was.
  */
-export function nearestStanding(around: HTMLElement[]): HTMLElement | null {
-  const near = around.find(
-    (at) => at.isConnected && at.closest("main,nav,header,[role=dialog]") && at.checkVisibility?.() !== false,
+export function openerOf(active: Element | null): HTMLElement | null {
+  const menu = active?.closest('[role="menu"]');
+  if (menu?.id) {
+    const button = Array.from(document.querySelectorAll<HTMLElement>("[aria-controls]")).find(
+      (element) => element.getAttribute("aria-controls") === menu.id,
+    );
+    if (button) return button;
+  }
+  return active as HTMLElement | null;
+}
+
+/** A control and everything that holds it, innermost first, each with what stood just before it. */
+export type Place = { at: HTMLElement; before: Element | null; path: string }[];
+
+export function placeOf(from: Element | null): Place {
+  const place: Place = [];
+  for (let at = from as HTMLElement | null; at && at !== document.body; at = at.parentElement) {
+    place.push({ at, before: at.previousElementSibling, path: window.location.pathname });
+  }
+  return place;
+}
+
+/** Where the control that left stood: in the thing focus rests on, after `after`. */
+let gap: { on: HTMLElement; after: Element } | null = null;
+
+/**
+ * Rests focus on the nearest thing around a control that left which can still take it: in the page,
+ * a menu or a dialog, and not in a part drawn empty (a hidden element refuses focus without a word).
+ * Never on the control itself, which may still be there but greyed or hidden.
+ */
+export function restNear(place: Place): HTMLElement | null {
+  const near = place.findIndex(
+    ({ at }, i) => i > 0 && at.isConnected && at.closest("main,nav,header,[role=dialog]") && at.checkVisibility?.() !== false,
   );
-  return near ?? document.getElementById(MAIN_CONTENT_ID);
+  const on = place[near]?.at ?? document.getElementById(MAIN_CONTENT_ID);
+  if (!on) return null;
+  rest(on);
+  const left = place[near - 1];
+  // Not on another page, whose first Tab starts at its top.
+  if (left?.before && on.contains(left.before) && left.path === window.location.pathname) gap = { on, after: left.before };
+  return on;
+}
+
+/**
+ * Tab from a resting place goes on from where the control stood, as a browser does by itself when
+ * nothing takes the focus: somebody who deletes the fortieth of a hundred rows goes on to the
+ * forty-first, and not to the first. True when it moved the focus.
+ */
+function tabFromGap(back: boolean): boolean {
+  if (!gap || document.activeElement !== gap.on || !gap.after.isConnected) return false;
+  const { on, after } = gap;
+  const stops = tabbablesWithin(on.closest<HTMLElement>("[role=dialog]") ?? document.body).filter((at) => at.tabIndex >= 0);
+  const next = stops.findIndex(
+    (at) => !after.contains(at) && (after.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  );
+  const target = back ? stops[(next === -1 ? stops.length : next) - 1] : stops[next];
+  if (!target) return false;
+  target.focus();
+  return true;
 }
 
 const BACK_WITHIN_MS = 3000;
@@ -25,15 +81,9 @@ const PLACE_WITHIN_MS = 6000;
 /** What a person does to move the page or to go on in it. */
 const MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
-/** An element and everything that holds it, innermost first. */
-export function chainOf(from: Element | null): HTMLElement[] {
-  const chain: HTMLElement[] = [];
-  for (let at = from as HTMLElement | null; at && at !== document.body; at = at.parentElement) chain.push(at);
-  return chain;
-}
-
 /** Puts focus on something that is not a control, so the next Tab goes on from there. */
 export function rest(on: HTMLElement): void {
+  gap = null;
   if (!on.hasAttribute("tabindex")) on.tabIndex = -1;
   on.setAttribute("data-focus-rest", "");
   on.focus({ preventScroll: true });
@@ -47,7 +97,7 @@ export function rest(on: HTMLElement): void {
  *   the menu gives focus up too, as following a link does on any website.
  * - When what had focus leaves (a row that was removed, a button swapped for its answer) or is
  *   greyed, focus rests on the nearest thing around it that is still there, so the next Tab goes
- *   on from the same place. A control that was only greyed gets focus back when it returns.
+ *   on from the same place (`tabFromGap`). A control that was only greyed gets focus back when it returns.
  * - Back from a page opened with the keyboard returns to the link that opened it, not to the top of
  *   a list of a hundred rows.
  * - Back, and the line that leads back over a page's name, open a page where it was left: a browser
@@ -155,7 +205,7 @@ export function MainFocus(): null {
   }, [path]);
 
   useEffect(() => {
-    let around: HTMLElement[] = [];
+    let around: Place = [];
     let greyed: { control: HTMLElement; restingOn: HTMLElement } | null = null;
     let frame = 0;
     let tabbed = false;
@@ -163,17 +213,21 @@ export function MainFocus(): null {
     const pressed = (event: Event) => {
       // Only the keyboard: a box that moves under the mouse puts the caret where nobody pressed.
       tabbed = event instanceof KeyboardEvent && event.key === "Tab";
+      if (event instanceof KeyboardEvent && tabbed && !event.altKey && !event.ctrlKey && !event.metaKey && tabFromGap(event.shiftKey)) {
+        event.preventDefault();
+      }
     };
     const remember = (event: FocusEvent) => {
       if (tabbed && event.target instanceof HTMLTextAreaElement) {
         event.target.style.scrollMarginBlock ||= "1rem";
         event.target.scrollIntoView?.({ block: "nearest" });
       }
-      around = chainOf(event.target as Element | null);
+      // From a menu, its button: the menu is gone once an item is picked, and the button may go with it.
+      around = placeOf(openerOf(event.target as Element | null));
       if (greyed && event.target !== greyed.restingOn) greyed = null;
     };
     const check = () => {
-      const [control] = around;
+      const control = around[0]?.at;
       if (greyed && !greyed.control.matches(":disabled") && document.activeElement === greyed.restingOn) {
         const { control: back } = greyed;
         greyed = null;
@@ -187,10 +241,8 @@ export function MainFocus(): null {
       // A row hidden while its removal is on the way drops the focus as one taken away does.
       const isHidden = control.checkVisibility?.() === false;
       if (control.isConnected && !isGreyed && !isHidden) return;
-      const next = nearestStanding(around.slice(1));
-      if (!next) return;
-      greyed = isGreyed ? { control, restingOn: next } : null;
-      rest(next);
+      const next = restNear(around);
+      greyed = next && isGreyed ? { control, restingOn: next } : null;
     };
     const watch = new MutationObserver(() => {
       cancelAnimationFrame(frame);

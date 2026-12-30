@@ -462,7 +462,7 @@ export function CallbacksScreen() {
       id: "who",
       header: "Who",
       cell: (row) => (
-        <div className="min-w-40 xl:min-w-52">
+        <div className="min-w-40 min-[84rem]:min-w-52">
           <Person row={row} />
           {underStatus ? <p className="mt-1 text-meta">{agentOf(row)}</p> : null}
         </div>

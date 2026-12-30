@@ -47,7 +47,21 @@ describe("the box of incoming calls on the home page", () => {
   it("says nobody answers, and leads to where that is chosen", async () => {
     await renderClientPage(<IncomingCalls slug="acme" />, routes({ answering: false }));
     expect(await screen.findByText("Not answering")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Choose who answers" }).getAttribute("href")).toBe("/c/acme/inbound");
+    expect(screen.getByRole("link", { name: /^Choose who answers/ }).getAttribute("href")).toBe("/c/acme/inbound");
+  });
+
+  it("tells the buttons of several numbers apart", async () => {
+    const numbers = [NUMBER, { ...NUMBER, id: "n2", e164: "+918000000011" }].map((n) => ({ ...n, answering: false }));
+    await renderClientPage(<IncomingCalls slug="acme" />, routes({ numbers }));
+    await screen.findAllByRole("link", { name: /^Choose who answers/ });
+    expect(screen.getAllByRole("button", { name: /^Copy the number/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Copy the number: +91 80000 00010",
+      "Copy the number: +91 80000 00011",
+    ]);
+    expect(screen.getAllByRole("link", { name: /^Choose who answers/ }).map((a) => a.textContent)).toEqual([
+      "Choose who answers: +91 80000 00010",
+      "Choose who answers: +91 80000 00011",
+    ]);
   });
 
   it("offers to keep an old number until Not now, and keeps the rest of the box", async () => {

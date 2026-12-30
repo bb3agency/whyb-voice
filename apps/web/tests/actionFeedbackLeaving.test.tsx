@@ -267,6 +267,126 @@ it("rests on the list when the row that held it is hidden while its removal is o
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("list")));
 });
 
+/** A list whose rows are removed after a question, as every list here removes them. */
+function DeletableRows({ names }: { names: string[] }) {
+  const [rows, setRows] = useState(names);
+  const [asked, setAsked] = useState<string | null>(null);
+  return (
+    <main id={MAIN_CONTENT_ID} tabIndex={-1}>
+      <MainFocus />
+      <button type="button">Add</button>
+      <ul>
+        {rows.map((name) => (
+          <li key={name}>
+            <button type="button" onClick={() => setAsked(name)}>
+              Delete {name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button">After the list</button>
+      {asked ? (
+        <Ask
+          onYes={() => {
+            setRows(rows.filter((name) => name !== asked));
+            setAsked(null);
+          }}
+        />
+      ) : null}
+    </main>
+  );
+}
+
+function Ask({ onYes }: { onYes: () => void }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useFocusTrap(panel, true, () => {});
+  return (
+    <div ref={panel} role="dialog" aria-label="Delete it?" tabIndex={-1}>
+      <button type="button" onClick={onYes}>
+        Yes, delete
+      </button>
+    </div>
+  );
+}
+
+it.each([
+  ["two", false, "Delete three"],
+  ["two", true, "Delete one"],
+  ["three", false, "After the list"],
+  ["one", false, "Delete two"],
+])("after %s is deleted, Tab goes on from where it stood (back: %s)", async (name, shiftKey, to) => {
+  render(<DeletableRows names={["one", "two", "three"]} />);
+  const button = screen.getByRole("button", { name: `Delete ${name}` });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+  act(() => button.focus());
+  fireEvent.click(button);
+  fireEvent.click(await screen.findByRole("button", { name: "Yes, delete" }));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("list")));
+  const notMoved = fireEvent.keyDown(document.activeElement as Element, { key: "Tab", shiftKey });
+  if (name === "one") {
+    // Nothing stood before it: the browser's own Tab from the list is already right.
+    expect(notMoved).toBe(true);
+    return;
+  }
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: to }));
+});
+
+it("stays by a menu's button when the choice made in the menu takes the button away", async () => {
+  const page = (more: boolean) => (
+    <main id={MAIN_CONTENT_ID} tabIndex={-1}>
+      <MainFocus />
+      <div data-testid="bar">
+        <button type="button">All</button>
+        {more ? (
+          <button type="button" aria-controls="states">
+            More
+          </button>
+        ) : null}
+        <button type="button">Search</button>
+      </div>
+      <span>
+        {more ? (
+          <div role="menu" id="states">
+            <div role="menuitem" tabIndex={-1}>
+              Archived
+            </div>
+          </div>
+        ) : null}
+      </span>
+    </main>
+  );
+  const { rerender } = render(page(true));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+  act(() => screen.getByRole("menuitem").focus());
+  rerender(page(false));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("bar")));
+  fireEvent.keyDown(document.activeElement as Element, { key: "Tab" });
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Search" }));
+});
+
+it("goes on after the form when its save button leaves with the save", async () => {
+  const page = (changed: boolean) => (
+    <main id={MAIN_CONTENT_ID} tabIndex={-1}>
+      <MainFocus />
+      <form>
+        <div>
+          <input aria-label="Opens" />
+          <input aria-label="Closes" />
+        </div>
+        {changed ? <button type="button">Save</button> : null}
+      </form>
+      <button type="button">Branches</button>
+    </main>
+  );
+  const { rerender } = render(page(true));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+  act(() => screen.getByRole("button", { name: "Save" }).focus());
+  rerender(page(false));
+  await waitFor(() => expect(document.activeElement?.tagName).toBe("FORM"));
+  fireEvent.keyDown(document.activeElement as Element, { key: "Tab" });
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Branches" }));
+});
+
 it("says a save once: the message says it, so the button's hidden words stay out of it", async () => {
   function Save({ toast }: { toast?: string }) {
     const save = useMutation({ mutationFn: () => Promise.resolve() });

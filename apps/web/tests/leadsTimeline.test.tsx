@@ -540,6 +540,14 @@ describe("correcting a captured detail", () => {
     expect(JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "null")).toEqual({ value: "Miyapur", expected: null });
   });
 
+  it("puts the keyboard on the day to correct, as it does in every other kind of box", async () => {
+    const DAY = { ...BUDGET, key: "day", label: "Preferred day", type: "date", value: "2026-12-30" };
+    await renderClientPage(page(), routes(captured(DAY)));
+    fireEvent.click(await screen.findByRole("button", { name: "Correct Preferred day" }));
+    const form = screen.getByRole("button", { name: "Save" }).closest("form");
+    await vi.waitFor(() => expect(document.activeElement).toBe(form?.querySelector("button")));
+  });
+
   it("keeps what was typed when the save is refused, with the reason", async () => {
     await renderClientPage(
       page(),

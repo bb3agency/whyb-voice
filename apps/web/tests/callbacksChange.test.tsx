@@ -68,6 +68,15 @@ describe("a call-back about a message a campaign plays", () => {
   });
 });
 
+describe("the list on a small laptop", () => {
+  it("keeps the wide name column for windows it leaves the buttons room in", async () => {
+    await renderClientPage(<CallbacksPage />, { "/v1/me": OWNER, [LIST]: [{ ...waiting(1), name: "Neha" }] });
+    // At 1280 the wider column pushed Move and Cancel over the words of the status (measured in a browser).
+    const column = (await screen.findByText("Neha")).closest('[class*="min-w-40"]');
+    expect(column?.className.split(" ")).toEqual(["min-w-40", "min-[84rem]:min-w-52"]);
+  });
+});
+
 describe("moving a call-back", () => {
   it("offers only the call-back hours and sends the time with its India offset", async () => {
     const row = waiting(1);

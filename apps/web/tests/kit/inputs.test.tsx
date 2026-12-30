@@ -473,6 +473,59 @@ describe("inline edit follows the feedback standard", () => {
   });
 });
 
+describe("leaving a rename for another box", () => {
+  function Beside(props: { onSave?: (next: string) => void; status?: "idle" | "pending" | "success" }) {
+    return (
+      <>
+        <InlineEdit label="Agent name" value="Reception" onSave={props.onSave ?? (() => {})} status={props.status} />
+        <input aria-label="Search" />
+      </>
+    );
+  }
+  const open = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Edit Agent name: Reception" }));
+    const box = screen.getByRole("textbox", { name: "Agent name" });
+    // A browser's select() takes the focus too; jsdom's does not.
+    act(() => box.focus());
+    return box;
+  };
+
+  it("does not take the focus back when nothing was changed", () => {
+    render(<Beside />);
+    open();
+    const search = screen.getByRole("textbox", { name: "Search" });
+    act(() => search.focus());
+    expect(screen.queryByRole("textbox", { name: "Agent name" })).toBeNull();
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("does not take it back when the save it started ends later", () => {
+    const { rerender } = render(<Beside status="idle" />);
+    fireEvent.change(open(), { target: { value: "Front desk" } });
+    const search = screen.getByRole("textbox", { name: "Search" });
+    act(() => search.focus());
+    rerender(<Beside status="pending" />);
+    rerender(<Beside status="success" />);
+    expect(screen.queryByRole("textbox", { name: "Agent name" })).toBeNull();
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("says why a name is refused without holding the person in the box", () => {
+    render(<Beside />);
+    fireEvent.change(open(), { target: { value: "" } });
+    const search = screen.getByRole("textbox", { name: "Search" });
+    act(() => search.focus());
+    expect(screen.getByText(/Enter a name/)).toBeTruthy();
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("gives the focus back to the name after Escape", () => {
+    render(<Beside />);
+    fireEvent.keyDown(open(), { key: "Escape" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Agent name: Reception" }));
+  });
+});
+
 describe("FIELD_FLUSH", () => {
   it("has no top margin of its own: its wrapper carries the gap under the label", () => {
     expect(FIELD_FLUSH).not.toMatch(/mt-1(?:\s|$)/);

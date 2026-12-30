@@ -179,6 +179,12 @@ describe("How it sounds", () => {
     expect(speed.getAttribute("aria-valuetext")).toBe("1.01 times normal");
   });
 
+  it("says what each value is set to, not only what it is of", async () => {
+    await mount({ [`GET ${PATH}`]: tuning({ volume: "1.00", emotion: "calm" }) });
+    expect(screen.getByRole("button", { name: "Change: Loudness", description: "normal loudness" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change: Emotion", description: "calm" })).toBeTruthy();
+  });
+
   it("offers neither loudness nor emotion where calls ignore them, and sends neither", async () => {
     let sent: unknown = null;
     const base = tuning({ volume: "1.50", emotion: "calm" });

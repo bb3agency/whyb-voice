@@ -34,7 +34,8 @@ import {
   questionOverBy,
   tooLongLine,
 } from "@/lib/copilot/questionLimit";
-import { pressedInAnotherLayer, tabbablesWithin } from "@/lib/focusTrap";
+import { pressedInAnotherLayer } from "@/lib/focusTrap";
+import { tabbablesWithin } from "@/lib/tabbables";
 import {
   useAssistantRequests,
   useConversationInPage,

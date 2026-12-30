@@ -786,10 +786,10 @@ describe("inline edit says so on the row when it fails", () => {
 
     fireEvent.click(
       await screen.findByLabelText(
-        "Edit the name for +919876541001",
+        "Edit the name for Ramesh Kumar",
       ),
     );
-    const input = screen.getByLabelText("Name for +919876541001");
+    const input = screen.getByLabelText("Name for Ramesh Kumar");
 
     // Escape restores the stored value and sends nothing.
     fireEvent.change(input, { target: { value: "Nonsense" } });
@@ -797,9 +797,9 @@ describe("inline edit says so on the row when it fails", () => {
     expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
 
     fireEvent.click(
-      screen.getByLabelText("Edit the name for +919876541001"),
+      screen.getByLabelText("Edit the name for Ramesh Kumar"),
     );
-    const again = screen.getByLabelText("Name for +919876541001");
+    const again = screen.getByLabelText("Name for Ramesh Kumar");
     fireEvent.change(again, { target: { value: "Ramesh K" } });
     fireEvent.keyDown(again, { key: "Enter" });
 
@@ -815,18 +815,18 @@ describe("inline edit says so on the row when it fails", () => {
 
     fireEvent.click(
       await screen.findByLabelText(
-        "Edit the name for +919876541001",
+        "Edit the name for Ramesh Kumar",
       ),
     );
-    fireEvent.blur(screen.getByLabelText("Name for +919876541001"));
+    fireEvent.blur(screen.getByLabelText("Name for Ramesh Kumar"));
     // A cell clicked into and out of must not PATCH: the write bumps `updated_at`, which
     // is this table's sort key, so a no-op edit would re-order the client's screen.
     expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
 
     fireEvent.click(
-      screen.getByLabelText("Edit the name for +919876541001"),
+      screen.getByLabelText("Edit the name for Ramesh Kumar"),
     );
-    const input = screen.getByLabelText("Name for +919876541001");
+    const input = screen.getByLabelText("Name for Ramesh Kumar");
     fireEvent.change(input, { target: { value: "Ramesh Gupta" } });
     fireEvent.blur(input);
     const posted = await lastCallTo(calls, "/v1/leads/lead-1001", "PATCH");

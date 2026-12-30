@@ -22,6 +22,7 @@ import { Check, Pencil } from "lucide-react";
 import clsx from "clsx";
 
 import { FieldMessage } from "@/components/formValidation";
+import { isLost } from "@/lib/useArrivalFocus";
 
 import { ActionButton, hasFailed, type FeedbackStatus } from "./feedback";
 
@@ -88,6 +89,8 @@ export function InlineEdit({
   const [awaiting, setAwaiting] = useState(false);
   const [saved, setSaved] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  /** The person left for another control: neither the end of the edit nor a refusal takes them from it. */
+  const wentOn = useRef(false);
   const display = useRef<HTMLButtonElement>(null);
   const messageId = useId();
 
@@ -111,7 +114,7 @@ export function InlineEdit({
     } else if (hasFailed(status)) {
       setAwaiting(false);
       setProblem(errorMessage);
-      input.current?.focus();
+      if (!wentOn.current) input.current?.focus();
     }
   }, [status, awaiting, errorMessage]);
 
@@ -121,10 +124,13 @@ export function InlineEdit({
     return () => window.clearTimeout(timer);
   }, [saved]);
 
-  // Focus goes back to the text when an edit ends, never on first render.
+  // Focus goes back to the text when an edit ends, never on first render, and only from the edit
+  // itself: a save can end seconds later, when the person is typing in another box.
   const wasEditing = useRef(false);
   useEffect(() => {
-    if (wasEditing.current && !editing) display.current?.focus({ preventScroll: true });
+    if (wasEditing.current && !editing && !wentOn.current && isLost(document.activeElement)) {
+      display.current?.focus({ preventScroll: true });
+    }
     wasEditing.current = editing;
   }, [editing]);
 
@@ -153,7 +159,7 @@ export function InlineEdit({
     const refusal = next === "" ? "Enter a name, or press Escape to keep the old one." : (validate?.(next) ?? null);
     if (refusal) {
       setProblem(refusal);
-      input.current?.focus();
+      if (!wentOn.current) input.current?.focus();
       return;
     }
     setProblem(null);
@@ -247,6 +253,9 @@ export function InlineEdit({
             setDraft(event.target.value);
             setProblem(null);
           }}
+          onFocus={() => {
+            wentOn.current = false;
+          }}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
@@ -257,6 +266,7 @@ export function InlineEdit({
           onBlur={(event) => {
             // Moving to Save or Cancel is not leaving the edit.
             if (event.currentTarget.form?.contains(event.relatedTarget as Node | null)) return;
+            wentOn.current = event.relatedTarget !== null;
             if (!busy) commit();
           }}
           className={clsx(
