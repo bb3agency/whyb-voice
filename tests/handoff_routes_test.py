@@ -11,10 +11,19 @@ through to, in what order. Two things are worth asserting through the route:
 
 from __future__ import annotations
 
+import json
 import uuid
 from typing import Any
 
-from apps.api.agents.handoff import HANDOFF_TRIGGER_DEFAULT, MAX_HANDOFF_MEMBERS
+import pytest
+from apps.api.agents import urgent_calls
+from apps.api.agents.handoff import (
+    HANDOFF_TRIGGER_DEFAULT,
+    MAX_HANDOFF_MEMBERS,
+    MAX_URGENT_SIGN_CHARS,
+    MAX_URGENT_SIGNS,
+)
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
 from apps.api.main import app
@@ -318,3 +327,266 @@ async def test_a_list_changed_meanwhile_is_not_saved_over() -> None:
         assert (
             await client.put(path, json={"enabled": False, "members": []}, headers=headers)
         ).status_code == 200
+
+
+@pytest.fixture
+def urgent_open(monkeypatch: pytest.MonkeyPatch) -> list[uuid.UUID]:
+    """Urgent calls open to every account; returns the agents the AI was asked to judge."""
+    asked: list[uuid.UUID] = []
+
+    async def _queue(_session: object, *, tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+        del tenant_id
+        asked.append(agent_id)
+
+    monkeypatch.setattr(get_settings(), "urgent_hand_over_for", "all")
+    monkeypatch.setattr(urgent_calls, "queue_judgement", _queue)
+    return asked
+
+
+async def _store_signs(tenant_id: uuid.UUID, agent_id: uuid.UUID, *signs: tuple[str, str]) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET urgent_signs = CAST(:s AS jsonb) WHERE id = :a"),
+            {"s": json.dumps([{"text": t, "by": by} for t, by in signs]), "a": agent_id},
+        )
+
+
+async def test_urgent_choices_round_trip_and_one_person_may_take_only_one_kind(
+    urgent_open: list[uuid.UUID],
+) -> None:
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001", takes_urgent=True, takes_calls=False)
+    priya = await _member(tenant_id, "Priya", "+919000000002")
+    path = f"/v1/agents/{agent_id}/handoff"
+    async with _client() as client:
+        saved = await client.put(
+            path,
+            json={
+                "enabled": True,
+                "members": [ravi, priya],
+                "urgent": {"enabled": True, "hours": "open", "signs": [], "help_number": "108"},
+                "whatsapp": False,
+            },
+            headers=headers,
+        )
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert body["urgent"] == {
+        "enabled": True,
+        "hours": "open",
+        "signs": [],
+        "writing": False,
+        "help_number": "108",
+        "default_help_number": get_settings().emergency_number,
+        "available": True,
+        "suggested": False,
+    }
+    assert body["whatsapp"] is False
+    assert [(m["label"], m["takes_calls"], m["takes_urgent"]) for m in body["members"]] == [
+        ("Ravi", False, True),
+        ("Priya", True, False),
+    ]
+    # Ravi is first on the list and is rung only for urgent calls.
+    assert body["on_duty_member_id"] == body["members"][1]["id"]
+
+
+async def test_a_save_that_says_nothing_of_urgent_calls_leaves_them_as_they_are(
+    urgent_open: list[uuid.UUID],
+) -> None:
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001")
+    path = f"/v1/agents/{agent_id}/handoff"
+    urgent = {
+        "enabled": True,
+        "hours": "open",
+        "signs": [{"text": "Water is coming in"}],
+        "help_number": "108",
+    }
+    async with _client() as client:
+        first = await client.put(
+            path,
+            json={
+                "enabled": True,
+                "members": [{**ravi, "takes_urgent": True}],
+                "urgent": urgent,
+                "whatsapp": False,
+            },
+            headers=headers,
+        )
+        assert first.status_code == 200, first.text
+        older = await client.put(path, json={"enabled": True, "members": [ravi]}, headers=headers)
+    assert older.status_code == 200, older.text
+    before, after = first.json(), older.json()
+    for kept in ("urgent", "whatsapp", "members", "digest"):
+        assert after[kept] == before[kept]
+
+
+async def test_urgent_calls_need_somebody_to_ring(urgent_open: list[uuid.UUID]) -> None:
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001")
+    async with _client() as client:
+        refused = await client.put(
+            f"/v1/agents/{agent_id}/handoff",
+            json={"enabled": True, "members": [ravi], "urgent": {"enabled": True}},
+            headers=headers,
+        )
+    assert refused.status_code == 422
+    assert refused.json()["type"].endswith("handoff_urgent_nobody")
+    assert refused.json()["remediation"]
+
+
+async def test_a_person_rung_only_for_urgent_calls_does_not_take_the_others(
+    urgent_open: list[uuid.UUID],
+) -> None:
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001", takes_calls=False, takes_urgent=True)
+    async with _client() as client:
+        refused = await client.put(
+            f"/v1/agents/{agent_id}/handoff",
+            json={"enabled": True, "members": [ravi]},
+            headers=headers,
+        )
+    assert refused.json()["type"].endswith("handoff_no_members")
+
+
+async def test_a_sign_the_owner_changes_is_the_owners(urgent_open: list[uuid.UUID]) -> None:
+    tenant_id, agent_id, headers = await _account()
+    await _store_signs(tenant_id, agent_id, ("Gas smell", "ai"), ("No power", "ai"))
+    path = f"/v1/agents/{agent_id}/handoff"
+    async with _client() as client:
+        saved = await client.put(
+            path,
+            json={
+                "enabled": False,
+                "members": [],
+                "urgent": {
+                    "enabled": False,
+                    "signs": [
+                        {"text": "Gas smell", "by": "ai"},
+                        {"text": "  No power  at night ", "by": "ai"},
+                        {"text": "gas SMELL"},
+                        {"text": "   "},
+                    ],
+                },
+            },
+            headers=headers,
+        )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["urgent"]["signs"] == [
+        {"text": "Gas smell", "by": "ai"},
+        {"text": "No power at night", "by": "owner"},
+    ]
+
+
+async def test_signs_and_the_help_number_are_bounded() -> None:
+    _tenant_id, agent_id, headers = await _account()
+    many = [{"text": f"Sign {n}"} for n in range(MAX_URGENT_SIGNS + 1)]
+    async with _client() as client:
+        for urgent in (
+            {"signs": many},
+            {"signs": [{"text": "x" * (MAX_URGENT_SIGN_CHARS + 1)}]},
+            {"help_number": "+91 112"},
+            {"help_number": "12"},
+        ):
+            refused = await client.put(
+                f"/v1/agents/{agent_id}/handoff",
+                json={"enabled": False, "members": [], "urgent": {"enabled": False, **urgent}},
+                headers=headers,
+            )
+            assert refused.status_code == 422, urgent
+
+
+async def test_the_first_look_and_switching_on_ask_the_ai_for_the_signs(
+    urgent_open: list[uuid.UUID],
+) -> None:
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001", takes_urgent=True)
+    path = f"/v1/agents/{agent_id}/handoff"
+    async with _client() as client:
+        looked = (await client.get(path, headers=headers)).json()["urgent"]
+        assert (looked["writing"], looked["signs"], urgent_open) == (True, [], [agent_id])
+        saved = await client.put(
+            path,
+            json={"enabled": False, "members": [ravi], "urgent": {"enabled": True}},
+            headers=headers,
+        )
+        assert saved.json()["urgent"]["writing"] is True, saved.text
+        assert urgent_open == [agent_id, agent_id]
+        await _store_signs(tenant_id, agent_id)
+        assert (await client.get(path, headers=headers)).json()["urgent"]["writing"] is False
+    assert urgent_open == [agent_id, agent_id]
+
+
+async def test_urgent_calls_not_open_to_the_account_are_neither_shown_nor_written(
+    urgent_open: list[uuid.UUID], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "urgent_hand_over_for", str(uuid.uuid4()))
+    _tenant_id, agent_id, headers = await _account()
+    async with _client() as client:
+        urgent = (await client.get(f"/v1/agents/{agent_id}/handoff", headers=headers)).json()[
+            "urgent"
+        ]
+    assert (urgent["available"], urgent["writing"], urgent_open) == (False, False, [])
+
+
+async def test_a_business_with_urgent_callers_is_asked_to_choose_who_we_ring(
+    urgent_open: list[uuid.UUID],
+) -> None:
+    """On the panel, and among the agent's set-up checks, until somebody is chosen."""
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001")
+    path = f"/v1/agents/{agent_id}/handoff"
+
+    async def said(client: AsyncClient) -> tuple[bool, bool]:
+        panel = (await client.get(path, headers=headers)).json()["urgent"]["suggested"]
+        checks = (await client.get(f"/v1/agents/{agent_id}/readiness", headers=headers)).json()
+        return panel, "urgent" in [one["kind"] for one in checks["advice"]]
+
+    async with _client() as client:
+        # Nothing urgent for this business, which is the AI's answer too.
+        await _store_signs(tenant_id, agent_id)
+        assert await said(client) == (False, False)
+        await _store_signs(tenant_id, agent_id, ("Gas smell", "ai"))
+        assert await said(client) == (True, True)
+        chosen = {"enabled": False, "members": [{**ravi, "takes_urgent": True}]}
+        assert (await client.put(path, json=chosen, headers=headers)).status_code == 200
+        assert await said(client) == (False, False)
+
+
+async def test_a_past_urgent_call_says_who_was_rung_and_who_took_it() -> None:
+    tenant_id, agent_id, headers = await _account()
+    people = [
+        await _member(tenant_id, "Ravi", "+919000000001"),
+        await _member(tenant_id, "Priya", "+919000000002"),
+    ]
+    path = f"/v1/agents/{agent_id}/handoff"
+    async with _client() as client:
+        saved = await client.put(path, json={"enabled": True, "members": people}, headers=headers)
+        ids = [uuid.UUID(m["id"]) for m in saved.json()["members"]]
+        async with tenant_session(tenant_id) as session:
+            for minutes, (outcome, took) in enumerate((("connected", ids[1]), ("unreached", None))):
+                await session.execute(
+                    text(
+                        "INSERT INTO handoff_attempts (id, tenant_id, agent_id, "
+                        "source_execution_id, member_id, destination_e164, started_at, outcome, "
+                        "urgent, rang_member_ids, settled_at) VALUES (:id, :t, :a, :ecid, :m, "
+                        "'+919000000001', now() - make_interval(mins => :ago), :outcome, true, "
+                        ":rang, now())"
+                    ),
+                    {
+                        "id": uuid.uuid4(),
+                        "t": tenant_id,
+                        "a": agent_id,
+                        "ecid": f"exec-{uuid.uuid4().hex}",
+                        "m": took,
+                        "ago": minutes,
+                        "outcome": outcome,
+                        "rang": ids,
+                    },
+                )
+        recent = (await client.get(path, headers=headers)).json()["recent"]
+    assert [(one["urgent"], one["member"], one["rang"]) for one in recent] == [
+        (True, "Priya", ["Ravi", "Priya"]),
+        (True, None, ["Ravi", "Priya"]),
+    ]
+    assert recent[1]["explanation"] == "Please ring this caller."

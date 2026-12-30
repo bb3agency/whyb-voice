@@ -884,7 +884,9 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
     del actor
     parsed = parse_args(_HandoverArgs, args)
     name, _status = await _name_status(session, parsed.agent_id)
-    roster = await handoff_service.roster(session, agent_id=parsed.agent_id)
+    roster = [
+        m for m in await handoff_service.roster(session, agent_id=parsed.agent_id) if m.takes_calls
+    ]
     contacts = await _contacts(session)
     held = (
         await session.execute(
@@ -947,7 +949,8 @@ async def _execute_handover(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
     """`handoff.replace_handoff`; a person already on the list keeps their own hours and note,
-    and a null `trigger` or `members` keeps what the agent has now."""
+    somebody rung only for urgent calls stays on it, and a null `trigger` or `members` keeps what
+    the agent has now."""
     agent_id = UUID(str(args["agent_id"]))
     trigger = args["trigger"]
     if trigger is None:
@@ -969,12 +972,21 @@ async def _execute_handover(
             note=kept[UUID(str(m["contact_id"]))].note
             if UUID(str(m["contact_id"])) in kept
             else None,
+            takes_calls=None if args["members"] is None else True,
         )
         for m in (
             [{"contact_id": one, "active": held.active} for one, held in kept.items()]
             if args["members"] is None
             else list(args["members"])
         )
+    ]
+    named = {m.contact_id for m in members}
+    members += [
+        handoff_service.HandoffMemberWrite(
+            contact_id=one, active=held.active, hours=held.hours, note=held.note, takes_calls=False
+        )
+        for one, held in kept.items()
+        if one not in named and held.takes_urgent
     ]
     await handoff_service.replace_handoff(
         session,

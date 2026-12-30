@@ -41560,6 +41560,13 @@
             "title": "Outcome",
             "type": "string"
           },
+          "rang": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rang",
+            "type": "array"
+          },
           "second_recording_at_platform": {
             "title": "Second Recording At Platform",
             "type": "boolean"
@@ -41568,12 +41575,18 @@
             "format": "date-time",
             "title": "Started At",
             "type": "string"
+          },
+          "urgent": {
+            "title": "Urgent",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "started_at",
+          "urgent",
           "member",
+          "rang",
           "outcome",
           "explanation",
           "duration_s",
@@ -41644,6 +41657,27 @@
               }
             ],
             "title": "Trigger"
+          },
+          "urgent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandoffUrgentIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp"
           }
         },
         "required": [
@@ -41698,6 +41732,28 @@
               }
             ],
             "title": "Note"
+          },
+          "takes_calls": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Calls"
+          },
+          "takes_urgent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Urgent"
           }
         },
         "required": [
@@ -41777,6 +41833,14 @@
           "position": {
             "title": "Position",
             "type": "integer"
+          },
+          "takes_calls": {
+            "title": "Takes Calls",
+            "type": "boolean"
+          },
+          "takes_urgent": {
+            "title": "Takes Urgent",
+            "type": "boolean"
           }
         },
         "required": [
@@ -41788,6 +41852,8 @@
           "active",
           "hours",
           "note",
+          "takes_calls",
+          "takes_urgent",
           "on_duty"
         ],
         "title": "HandoffMemberOut",
@@ -41879,6 +41945,13 @@
               }
             ],
             "title": "Unavailable Reason"
+          },
+          "urgent": {
+            "$ref": "#/components/schemas/HandoffUrgentOut"
+          },
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "boolean"
           }
         },
         "required": [
@@ -41888,6 +41961,8 @@
           "effective_trigger",
           "spoken_line",
           "members",
+          "urgent",
+          "whatsapp",
           "on_duty_member_id",
           "unavailable_reason",
           "remediation",
@@ -41896,6 +41971,146 @@
           "digest"
         ],
         "title": "HandoffOut",
+        "type": "object"
+      },
+      "HandoffUrgentIn": {
+        "additionalProperties": false,
+        "description": "What the owner chose for urgent callers (D-1380).",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "help_number": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{3,12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Help Number"
+          },
+          "hours": {
+            "default": "always",
+            "enum": [
+              "always",
+              "open"
+            ],
+            "title": "Hours",
+            "type": "string"
+          },
+          "signs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HandoffUrgentSign"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signs"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "HandoffUrgentIn",
+        "type": "object"
+      },
+      "HandoffUrgentOut": {
+        "additionalProperties": false,
+        "description": "Urgent callers, as the owner set them (D-1380).",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "default_help_number": {
+            "title": "Default Help Number",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "help_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Help Number"
+          },
+          "hours": {
+            "enum": [
+              "always",
+              "open"
+            ],
+            "title": "Hours",
+            "type": "string"
+          },
+          "signs": {
+            "items": {
+              "$ref": "#/components/schemas/HandoffUrgentSign"
+            },
+            "title": "Signs",
+            "type": "array"
+          },
+          "suggested": {
+            "title": "Suggested",
+            "type": "boolean"
+          },
+          "writing": {
+            "title": "Writing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "hours",
+          "signs",
+          "writing",
+          "help_number",
+          "default_help_number",
+          "available",
+          "suggested"
+        ],
+        "title": "HandoffUrgentOut",
+        "type": "object"
+      },
+      "HandoffUrgentSign": {
+        "additionalProperties": false,
+        "description": "One thing that is urgent for this business, in a few words.",
+        "properties": {
+          "by": {
+            "default": "owner",
+            "enum": [
+              "ai",
+              "owner"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 120,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "HandoffUrgentSign",
         "type": "object"
       },
       "HealerActionOut": {
@@ -70068,7 +70283,10 @@
             "type": "string"
           },
           "kind": {
-            "const": "calendar",
+            "enum": [
+              "urgent",
+              "calendar"
+            ],
             "title": "Kind",
             "type": "string"
           }

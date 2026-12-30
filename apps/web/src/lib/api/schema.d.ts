@@ -34378,6 +34378,8 @@ export interface components {
             member: string | null;
             /** Outcome */
             outcome: string;
+            /** Rang */
+            rang: string[];
             /** Second Recording At Platform */
             second_recording_at_platform: boolean;
             /**
@@ -34385,6 +34387,8 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+            /** Urgent */
+            urgent: boolean;
         };
         /**
          * HandoffDayWindow
@@ -34415,6 +34419,9 @@ export interface components {
             members?: components["schemas"]["HandoffMemberIn"][];
             /** Trigger */
             trigger?: string | null;
+            urgent?: components["schemas"]["HandoffUrgentIn"] | null;
+            /** Whatsapp */
+            whatsapp?: boolean | null;
         };
         /**
          * HandoffMemberIn
@@ -34439,6 +34446,10 @@ export interface components {
             } | null;
             /** Note */
             note?: string | null;
+            /** Takes Calls */
+            takes_calls?: boolean | null;
+            /** Takes Urgent */
+            takes_urgent?: boolean | null;
         };
         /** HandoffMemberOut */
         HandoffMemberOut: {
@@ -34465,6 +34476,10 @@ export interface components {
             phone_e164: string;
             /** Position */
             position: number;
+            /** Takes Calls */
+            takes_calls: boolean;
+            /** Takes Urgent */
+            takes_urgent: boolean;
         };
         /** HandoffOut */
         HandoffOut: {
@@ -34495,6 +34510,66 @@ export interface components {
             trigger: string | null;
             /** Unavailable Reason */
             unavailable_reason: string | null;
+            urgent: components["schemas"]["HandoffUrgentOut"];
+            /** Whatsapp */
+            whatsapp: boolean;
+        };
+        /**
+         * HandoffUrgentIn
+         * @description What the owner chose for urgent callers (D-1380).
+         */
+        HandoffUrgentIn: {
+            /** Enabled */
+            enabled: boolean;
+            /** Help Number */
+            help_number?: string | null;
+            /**
+             * Hours
+             * @default always
+             * @enum {string}
+             */
+            hours: "always" | "open";
+            /** Signs */
+            signs?: components["schemas"]["HandoffUrgentSign"][] | null;
+        };
+        /**
+         * HandoffUrgentOut
+         * @description Urgent callers, as the owner set them (D-1380).
+         */
+        HandoffUrgentOut: {
+            /** Available */
+            available: boolean;
+            /** Default Help Number */
+            default_help_number: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Help Number */
+            help_number: string | null;
+            /**
+             * Hours
+             * @enum {string}
+             */
+            hours: "always" | "open";
+            /** Signs */
+            signs: components["schemas"]["HandoffUrgentSign"][];
+            /** Suggested */
+            suggested: boolean;
+            /** Writing */
+            writing: boolean;
+        };
+        /**
+         * HandoffUrgentSign
+         * @description One thing that is urgent for this business, in a few words.
+         */
+        HandoffUrgentSign: {
+            /**
+             * By
+             * @default owner
+             * @enum {string}
+             */
+            by: "ai" | "owner";
+            /** Text */
+            text: string;
         };
         /**
          * HealerActionOut
@@ -44253,9 +44328,9 @@ export interface components {
             href: string;
             /**
              * Kind
-             * @constant
+             * @enum {string}
              */
-            kind: "calendar";
+            kind: "urgent" | "calendar";
         };
         /** ReadinessComponentOut */
         ReadinessComponentOut: {
