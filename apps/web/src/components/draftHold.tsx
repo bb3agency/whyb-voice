@@ -4,6 +4,7 @@ import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } fr
 
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { UnsavedRegistry, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
+import { say } from "@/lib/words/say";
 
 /**
  * Asks before a part of the page that holds unsaved typing is taken away (a tab). Forms inside
@@ -41,9 +42,9 @@ export function useDraftHold(): {
       waiting === null ? null : (
         <ConfirmDialog
           title="Leave without saving?"
-          confirmLabel="Discard changes"
+          confirmLabel={say("Discard changes")}
           pendingLabel="Discarding…"
-          cancelLabel="Keep editing"
+          cancelLabel={say("Keep editing")}
           error={null}
           onCancel={() => setWaiting(null)}
           onConfirm={() => {
