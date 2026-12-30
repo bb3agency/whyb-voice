@@ -364,18 +364,23 @@ async def change_callbacks(
                 remediation="Pick a time between 9am and 9pm India time.",
             )
         swipe.check_schedule_time(payload.at, now=datetime.now(UTC))
-    results: list[swipe.CallbackChangeOut] = []
-    for callback_id in dict.fromkeys(payload.callback_ids):
-        out = await swipe.change_callback(
+    # In one order whatever was ticked first, and every change before the first audit row: the audit
+    # chain's lock is held to the end, so a row waited for under it stops two people changing the
+    # same call-backs, each holding what the other waits for.
+    asked = list(dict.fromkeys(payload.callback_ids))
+    changed: dict[UUID, swipe.CallbackChangeOut] = {}
+    for callback_id in sorted(asked):
+        changed[callback_id] = await swipe.change_callback(
             session,
             tenant_id=principal.tenant_id,
             callback_id=callback_id,
             change=payload.action,
             at=payload.at,
         )
+    results = [changed[callback_id] for callback_id in asked]
+    for out in results:
         if out.status in ("cancelled", "moved"):
             await _audit_change(session, request, principal, out)
-        results.append(out)
     return CallbacksBulkOut(
         results=results,
         changed=sum(1 for out in results if out.status in ("cancelled", "moved")),
