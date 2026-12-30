@@ -17,6 +17,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents import caller_help
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -70,6 +71,10 @@ async def rewrite_first_work(session: AsyncSession, *, tenant_id: UUID) -> bool:
         ("campaign", row.campaign_id),
         ("line", row.line_id),
     )
+    # Their agents first, as every save of a script takes the two (`caller_help.hold_agent`).
+    for kind, holder_id in held:
+        if holder_id is not None:
+            await caller_help.hold_agent(session, kind, holder_id)
     ready: list[tuple[HolderKind, UUID]] = []
     for kind, holder_id in held:
         if holder_id is None:
