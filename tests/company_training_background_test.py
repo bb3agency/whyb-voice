@@ -40,8 +40,8 @@ pytestmark = pytest.mark.rls
 OVERVIEW = "We are Sunrise Homes. We build flats in Kompally. A 2BHK starts at 60 lakh."
 WRITTEN = "Sunrise Homes builds flats in Kompally.\nA 2BHK starts at 60 lakh."
 #: Every line the fake writer answers rests on this passage of OVERVIEW, so the code's quote
-#: check keeps it (`training_sections`).
-QUOTE = "We build flats in Kompally"
+#: and figure checks keep it (`training_sections`).
+QUOTE = "We build flats in Kompally. A 2BHK starts at 60 lakh"
 
 
 def sections(text: str) -> dict[str, Any]:

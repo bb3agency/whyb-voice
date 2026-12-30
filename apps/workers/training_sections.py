@@ -20,6 +20,7 @@ arxiv.org/pdf/2605.30995; SafePassage, arxiv.org/html/2510.00276v1; read 24 Nov 
   never kept on the model's word. Dropped at once, one letter different in a quote of the
   owner's spoken brief emptied "What it offers" and "Who its customers are" while the owner
   had said both (a client's account, 30 Dec 2026);
+* a figure an item says stands in its own quote, so a true passage never backs a changed price;
 * the text agents read is built here under fixed headings, so every training has the same
   shape and nothing is written that no source says;
 * a part only material about the business can give (`MISSING_PARTS`) with no checked item is
@@ -29,10 +30,11 @@ arxiv.org/pdf/2605.30995; SafePassage, arxiv.org/html/2510.00276v1; read 24 Nov 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from apps.api.agents.draft_checks import clip_words
+from apps.api.kb.figures import figures
 from apps.workers.campaign_script_ask import sourced_in
 
 #: (key, heading) in the order agents read them. The first three are what the business is;
@@ -107,14 +109,24 @@ FIELDS_ASK: Final = (
 
 
 @dataclass(frozen=True, slots=True)
+class Refused:
+    """One item the material does not back: its quote is not there, or, with `figure`, is there
+    and does not hold a figure the item says."""
+
+    key: str
+    line: str
+    quote: str
+    figure: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Written:
     """The training as agents read it, and the parts the material did not give."""
 
     text: str
     missing: tuple[str, ...]
-    #: Items dropped because their quote is not in the material: (section key, the item's
-    #: words, its quote).
-    refused: tuple[tuple[str, str, str], ...] = ()
+    #: The items dropped because nothing in the material backs them.
+    refused: tuple[Refused, ...] = ()
 
     @property
     def unsourced(self) -> int:
@@ -131,13 +143,12 @@ def _sentence(text: str) -> str:
     return text if text[-1:] in ".?!" else f"{text}."
 
 
-def _kept(
-    raw: Mapping[str, Any], key: str, corpus: str
-) -> tuple[list[str], list[tuple[str, str, str]]]:
-    """(lines, refused) of one section: items whose quote is a passage of `corpus`."""
+def _kept(raw: Mapping[str, Any], key: str, corpus: str) -> tuple[list[str], list[Refused]]:
+    """(lines, refused) of one section: items whose quote is a passage of `corpus` and holds every
+    figure they say."""
     value = raw.get(key)
     lines: list[str] = []
-    refused: list[tuple[str, str, str]] = []
+    refused: list[Refused] = []
     for item in (value if isinstance(value, list) else [])[:_ITEMS_PER_SECTION]:
         if not isinstance(item, Mapping):
             continue
@@ -146,14 +157,17 @@ def _kept(
             question, answer = _clean(item.get("question")), _clean(item.get("answer"))
             if not (question and answer):
                 continue
-            line = f"Asked: {_sentence(question)} Answer: {_sentence(answer)}"
+            said, line = answer, f"Asked: {_sentence(question)} Answer: {_sentence(answer)}"
         else:
-            text = _clean(item.get("text"))
-            if not text:
+            said = _clean(item.get("text"))
+            if not said:
                 continue
-            line = _sentence(text)
+            line = _sentence(said)
         if not sourced_in(quote, corpus):
-            refused.append((key, line, quote))
+            refused.append(Refused(key, line, quote))
+            continue
+        if not figures(said) <= figures(quote):
+            refused.append(Refused(key, line, quote, figure=True))
             continue
         if line not in lines:
             lines.append(line)
@@ -166,7 +180,7 @@ def written(raw: Mapping[str, Any], corpus: str) -> Written:
     says) and built into the text agents read."""
     blocks: list[str] = []
     missing: list[str] = []
-    refused: list[tuple[str, str, str]] = []
+    refused: list[Refused] = []
     for key, heading in SECTIONS:
         lines, dropped = _kept(raw, key, corpus)
         refused += dropped
@@ -182,22 +196,51 @@ _REFUSED_SAID: Final = 12
 _REFUSED_CHARS: Final = 160
 
 
-def refused_as(found: Written) -> str | None:
-    """What a first answer is sent back with, or None when it stands: every item whose quote is
-    not in the material, and each of `MISSING_PARTS` left empty, since the owner's own words
-    mostly hold it among other things. The second answer is taken as it is (`written`)."""
-    said = [
-        f'in {key}, the quote "{clip_words(quote, _REFUSED_CHARS)}" is not in the material word '
-        f'for word: for "{clip_words(line, _REFUSED_CHARS)}" copy the words the material really '
-        "has, or leave the item out when it does not say it"
-        for key, line, quote in found.refused[:_REFUSED_SAID]
-    ]
+def _sent_back(item: Refused) -> str:
+    line = clip_words(item.line, _REFUSED_CHARS)
+    if item.figure:
+        return (
+            f'in {item.key}, "{line}" has a figure its quote does not: quote the words that hold '
+            "it, with the figure as they write it"
+        )
+    return (
+        f'in {item.key}, the quote "{clip_words(item.quote, _REFUSED_CHARS)}" is not in the '
+        f'material word for word: for "{line}" copy the words the material really has, or leave '
+        "the item out when it does not say it"
+    )
+
+
+def refused_as(found: Written, *, limit: int | None = None) -> str | None:
+    """What a first answer is sent back with, or None when it stands: every item the material does
+    not back, each of `MISSING_PARTS` left empty, since the owner's own words mostly hold it among
+    other things, and a text over `limit` characters. The second answer is taken as it is
+    (`written`, `within`)."""
+    said = [_sent_back(item) for item in found.refused[:_REFUSED_SAID]]
     said += [
         f"{key} is empty: read the owner's overview and the documents again for {PART_ASKED[key]}, "
         "and leave it empty only when neither says it"
         for key in found.missing
     ]
+    if limit is not None and len(found.text) > limit:
+        said.append(
+            f"every text, question and answer together come to {len(found.text)} characters and "
+            f"at most {limit} characters fit: keep what is needed on most calls, in fewer words"
+        )
     return "; ".join(said) or None
+
+
+def within(found: Written, limit: int) -> Written:
+    """`found` with no more than `limit` characters of text: the longest section gives up its last
+    line until it fits. Without this a business with much to say was told its training could not be
+    written, and kept the old one."""
+    blocks = [block.split("\n") for block in found.text.split("\n\n")]
+    while len(text := "\n\n".join("\n".join(block) for block in blocks)) > limit:
+        longest = max(blocks, key=lambda block: sum(map(len, block[1:])) if block[2:] else 0)
+        if longest[2:]:
+            longest.pop()
+        else:
+            blocks.pop()
+    return found if text == found.text else replace(found, text=text)
 
 
 def corpus_of(sources: str, owner_words: Sequence[str]) -> str:
@@ -211,8 +254,10 @@ __all__ = [
     "PART_ASKED",
     "SCHEMA",
     "SECTIONS",
+    "Refused",
     "Written",
     "corpus_of",
     "refused_as",
+    "within",
     "written",
 ]

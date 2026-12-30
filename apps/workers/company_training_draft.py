@@ -76,7 +76,7 @@ from apps.workers.lead_fields_draft import business_context
 from apps.workers.redaction import MASK, redact
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
 from apps.workers.script_proposal import PROPOSAL_MAX_TOKENS, PROPOSAL_REQUEST_TIMEOUT_S
-from apps.workers.training_sections import FIELDS_ASK, SCHEMA, corpus_of, refused_as
+from apps.workers.training_sections import FIELDS_ASK, SCHEMA, corpus_of, refused_as, within
 from apps.workers.training_sections import written as built_training
 
 log = get_logger(__name__)
@@ -220,7 +220,8 @@ async def knowledge_words(
 
 # --- the owner's edits -------------------------------------------------------------------
 
-#: The most owner's facts, and sentences they took out, carried from write to write.
+#: The most owner's facts a writer is given to carry, and sentences they took out that it is told
+#: of. The owner's older facts past it are put back word for word (`private_edits`).
 OWNER_EDITS_KEPT: Final = 60
 
 
@@ -292,17 +293,18 @@ def carried_edits(stored: Any, pip_text: str | None, live: str) -> OwnerEdits:
     said += [OwnerFact(sentence) for sentence in added if sentence not in known]
     # A sentence the owner took out and then wrote back in is theirs again.
     out = [s for s in dict.fromkeys([*before.removed, *removed]) if not quoted_in(s, live)]
-    return OwnerEdits(said[-OWNER_EDITS_KEPT:], out[-OWNER_EDITS_KEPT:])
+    return OwnerEdits(said, out[-OWNER_EDITS_KEPT:])
 
 
 def private_edits(edits: OwnerEdits) -> tuple[OwnerEdits, list[OwnerFact]]:
-    """(the edits the writer is given, the owner's sentences holding a phone number, email or
-    other detail `redact` masks). No model may read those (D-127 G-1), and a writer given the
-    mask would drop the detail, so they are kept out of what it reads and put back word for
-    word after it (`with_verbatim`)."""
+    """(the edits the writer is given, the owner's sentences kept out of what it reads and put back
+    word for word after it, `with_verbatim`): those holding a phone number, email or other detail
+    `redact` masks, which no model may read (D-127 G-1) and a writer given the mask would drop, and
+    the older ones past `OWNER_EDITS_KEPT`, which nothing would check it had carried."""
     private = [fact for fact in edits.said if redact(fact.text).changed]
     shared = [fact for fact in edits.said if fact not in private]
-    return OwnerEdits(shared, edits.removed), private
+    older = shared[:-OWNER_EDITS_KEPT]
+    return OwnerEdits(shared[len(older) :], edits.removed), [*older, *private]
 
 
 def with_verbatim(training: str, verbatim: Sequence[OwnerFact]) -> str:
@@ -603,8 +605,14 @@ class _Run:
     corpus: str = ""
     #: The parts the first write found no source for (`training_sections.MISSING_PARTS`).
     missing: tuple[str, ...] = ()
-    #: The owner's sentences no model may read (`private_edits`), put back word for word.
+    #: The owner's sentences the writer is not given (`private_edits`), put back word for word.
     verbatim: list[OwnerFact] = field(default_factory=list)
+
+    @property
+    def room(self) -> int:
+        """The characters the written part may take, with the owner's own put back after it."""
+        theirs = sum(len(fact.text) + 1 for fact in self.verbatim)
+        return company_training.TRAINING_MAX - theirs
 
     def timeout(self) -> float:
         left = WORKER_JOB_TIMEOUT_S - _JOB_MARGIN_S - (time.monotonic() - self.started)
@@ -622,10 +630,11 @@ class _Run:
 
         def parse(raw: dict[str, Any], *, last: bool = False) -> str | None:
             built = built_training(raw, self.corpus)
-            wrong = None if last else refused_as(built)
+            wrong = None if last else refused_as(built, limit=self.room)
             if wrong is not None:
                 raise UnusableAnswerError(wrong)
-            if not built.text or len(built.text) > company_training.TRAINING_MAX:
+            built = within(built, self.room)
+            if not built.text:
                 return None
             # Repairs and shortenings rewrite the same material: the first write's answer
             # is the one about what the material holds.
