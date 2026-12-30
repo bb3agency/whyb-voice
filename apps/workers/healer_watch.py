@@ -48,6 +48,7 @@ from apps.api.healer.health import (
     SHORT_CALL_S,
     SILENT_CALL_SQL,
     call_check_params,
+    hung_up_on_campaign_sql,
     silent_call_sql,
 )
 from apps.api.healer.models import MAX_SUMMARY
@@ -94,7 +95,8 @@ async def repeat_callers(session: AsyncSession) -> dict[UUID, RingBacks]:
     caller ringing again within `healer_repeat_call_minutes` of a short or silent call.
 
     Of our own calls out, only one an agent spoke on: somebody ringing back about a call they
-    missed, or a message they were played, says nothing of how the agent is."""
+    missed, or a message they were played, says nothing of how the agent is, and neither does one
+    about a campaign's call they ended themselves at once."""
     settings = get_settings()
     first = _PARTY.format(a="a")
     rows = (
@@ -113,7 +115,9 @@ async def repeat_callers(session: AsyncSession) -> dict[UUID, RingBacks]:
                 "AND a.created_at > now() - make_interval(mins => :window + :within, days => 2) "
                 "AND NOT a.trial_call "
                 "AND (a.direction = 'inbound' OR (a.status = 'completed' AND a.played_s IS NULL)) "
-                "AND (coalesce(a.duration_s, 0) < :short OR "
+                "AND ((coalesce(a.duration_s, 0) < :short AND NOT "
+                + hung_up_on_campaign_sql("a")
+                + ") OR "
                 + silent_call_sql("a")
                 + " OR coalesce(a.ended_before_agent, false)) GROUP BY b.agent_id"
             ),

@@ -140,7 +140,9 @@ After the script, in WHAT YOU CAN DO, where a script cannot override them:
   it on this call; otherwise the agent says what happens next. An action the client
   connected still confirms.
 - The agent already has the number the call is on. It never asks for it, at most "this same
-  number?". A forwarded line with a hidden number keeps its own rule.
+  number?". A forwarded line with a hidden number keeps its own rule. On our own loop a caller
+  who withheld their number puts `WITHHELD_NUMBER_RULE` in that one call's instructions: the
+  agent asks for a number when a call back, a booking or a message needs one (D-1359).
 
 In HOW TO SPEAK:
 - Never write actions or notes (no brackets).
@@ -339,6 +341,8 @@ the writer now do:
 - *Opening.* After the agent's AI introduction, a call it places says why before its one
   question: the language's `openings.outbound_reason` in `spoken_style.json`, else the
   statement half of its `outbound` line (the founder's "we are calling from {business}").
+  A sentence that says only which business calls is left out when the introduction has just
+  said it (D-1359, `engine.join_first_words`); one with a reason in it stays.
   A call to a lead whose name is known asks the name as its one question where the language
   has `openings.outbound_name_check` (`engine.named_lead_opening`, chosen per dial by
   `agents.service.dial_first_words`). Telugu and Hindi have neither line yet; the founder

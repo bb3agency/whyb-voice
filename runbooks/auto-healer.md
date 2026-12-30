@@ -87,6 +87,14 @@ Most of an agent's recent real calls failed or ended inside ten seconds. The pla
 4. if the line breaks again in that watch, holds it again and pages
    `healer_line_relapsed`; it will not give it back on its own after that.
 
+**One campaign (`campaign_hung_up_on`, D-1359).** A campaign's call the person ends inside ten
+seconds says nothing of the line, so it never counts there. When most calls of one running campaign
+end so, that campaign alone goes through the same steps: the agent is repaired once, the campaign is
+paused, started again after at least thirty minutes and watched for two hours. The line goes on
+answering, the agent's other campaigns go on calling, nobody is given a try back, and the client reads
+it on the campaign's page and under Needs attention. If it happens again in the watch it stays paused
+until a person decides: "Mark as handled" starts it, and so does the owner's own Start.
+
 An agent with no copy on an engine we can reach has nothing to read back or publish to, so its
 line waits for it to go live (`agent_not_live`); its first publish there comes up held and is then
 checked and given back as in step 3. When every call behind the hold ran on a retired engine, the

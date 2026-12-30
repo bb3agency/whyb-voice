@@ -140,6 +140,23 @@ def dedupe_key(playbook: str, *parts: object) -> str:
     return ":".join([playbook, *(str(p) for p in parts if p is not None)])
 
 
+#: Between an agent and the campaign in the key of a check on that campaign alone (D-1359).
+_CAMPAIGN_PART: Final = "campaign"
+
+
+def campaign_key(agent_id: UUID, campaign_id: UUID) -> str:
+    """The key of the check on one campaign of `agent_id`, which `held_campaign` reads back."""
+    return dedupe_key("line_protection", agent_id, _CAMPAIGN_PART, campaign_id)
+
+
+def held_campaign(incident: Incident) -> UUID | None:
+    """The one campaign `incident` may hold back, or None for one about the agent's whole line."""
+    if incident.playbook != "line_protection":
+        return None
+    _, found, campaign = incident.dedupe_key.partition(f":{_CAMPAIGN_PART}:")
+    return UUID(campaign) if found else None
+
+
 async def open_incident(
     session: AsyncSession,
     *,

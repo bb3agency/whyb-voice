@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import Any, Final, cast
 from uuid import UUID
 
 from apps.api.actions import calendar as gcal
@@ -47,6 +47,8 @@ class Event:
     phone_e164: str | None
     #: The booking it was made for, on an event of ours.
     booking_id: UUID | None
+    #: It lasts whole days, so nothing in it says at what time anybody comes.
+    all_day: bool = False
 
 
 def _moment(raw: Any) -> datetime | None:
@@ -58,6 +60,10 @@ def _moment(raw: Any) -> datetime | None:
     except ValueError:
         return None
     return at.astimezone(UTC) if at.tzinfo is not None else None
+
+
+def _whole_days(raw: Any) -> bool:
+    return isinstance(raw, dict) and isinstance(raw.get("date"), str)
 
 
 def _stamp(raw: Any) -> datetime | None:
@@ -127,6 +133,7 @@ def read(raw: Any) -> Event | None:
         name=name or None,
         phone_e164=phone,
         booking_id=booking,
+        all_day=starts_at is None and _whole_days(raw.get("start")),
     )
 
 
@@ -147,18 +154,24 @@ def id_for(row: Row, *, again: bool = False) -> str:
     return f"{base}v{int(earlier) + 1 if earlier.isdigit() else 1}"
 
 
-def body_for(row: Row, *, title: str, there: Any = None) -> dict[str, object]:
+def body_for(row: Row, *, title: str, there: Any = None, timed: bool = True) -> dict[str, object]:
     """What our event says: who and when, with the number for the desk. Never what it is for.
 
     `there`: the event as Google holds it, for a change of one. What the desk wrote on it stays:
     on an event of its own only the time is changed, unless the name or number was put right here;
-    on one of ours, only the lines we wrote ourselves."""
+    on one of ours, only the lines we wrote ourselves. `timed` False: the desk made it last all day
+    and nobody has said at what time they come, so its day is left as they put it."""
     said = "\n".join(line for line in (row.phone_e164, row.with_whom) if line)
     marks = {gcal.MARK: "1", gcal.BOOKING_MARK: str(row.id)}
     when: dict[str, object] = {
         "start": {"dateTime": row.starts_at.isoformat(), "timeZone": gcal.CALENDAR_TIME_ZONE},
         "end": {"dateTime": row.ends_at.isoformat(), "timeZone": gcal.CALENDAR_TIME_ZONE},
     }
+    if not timed:
+        when = {}
+    elif isinstance(there, dict) and _whole_days(there.get("start")):
+        # A patch merges: the day it lasted would stay beside the time, and an event has one.
+        when = {key: {**cast(dict[str, object], at), "date": None} for key, at in when.items()}
     who = row.name or row.phone_e164 or title
     held = read(there) if there is not None else None
     if held is not None and row.source == "calendar":

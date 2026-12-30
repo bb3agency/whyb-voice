@@ -14,6 +14,11 @@ asked to be rung back; an unrequested automated call is exactly what the dial ga
 to refuse. The client sees how many callers reached the broken line and opens those calls
 from the incident to ring them back themselves.
 
+ONE CAMPAIGN (D-1359): when it is only that campaign's people who end the call at once, the
+campaign alone is paused (`hold_campaign`); the line answers and the agent's other campaigns call.
+The client has no incident for it, because nothing is wrong with their line: the campaign's page
+and Needs attention say that it is paused.
+
 OUTBOUND: the agent's running campaigns are paused and marked with the incident
 (`campaigns.paused_by_heal_id`), so the restore resumes only its own pauses; on restore,
 contacts whose last attempt during the incident was a broken call get the attempt back,
@@ -222,6 +227,66 @@ async def protect_agent(
     return Held(hold=hold, campaigns_paused=len(paused))
 
 
+async def hold_campaign(session: AsyncSession, *, incident_id: UUID, campaign_id: UUID) -> bool:
+    """Pause this campaign under the incident and nothing else; False when it is not running."""
+    paused = (
+        await session.execute(
+            text(
+                "UPDATE campaigns SET status = 'paused', paused_by_heal_id = :iid, "
+                "updated_at = now() WHERE id = :cid AND status = 'running' RETURNING id"
+            ),
+            {"iid": incident_id, "cid": campaign_id},
+        )
+    ).first()
+    if paused is None:
+        return False
+    await integration_events.emit_campaign_status_changed(
+        session, campaign_ids=[campaign_id], change="paused"
+    )
+    return True
+
+
+async def campaign_is_held(session: AsyncSession, *, incident_id: UUID, campaign_id: UUID) -> bool:
+    """Is the campaign still paused by this incident? Not once a person started or stopped it."""
+    return (
+        await session.execute(
+            text(
+                "SELECT 1 FROM campaigns WHERE id = :cid AND status = 'paused' "
+                "AND paused_by_heal_id = :iid"
+            ),
+            {"cid": campaign_id, "iid": incident_id},
+        )
+    ).first() is not None
+
+
+async def restore_campaigns(
+    session: AsyncSession, *, incident_id: UUID, agent_id: UUID, resume: bool = True
+) -> int:
+    """Start the campaigns this incident paused again, and say how many call now. With `resume`
+    False they stay paused, for the owner to start."""
+    resumed = (
+        await session.execute(
+            text(
+                # An archived campaign stays put (F-10), as at a maintenance window's end:
+                # only Restore, then Resume, wakes it. Nor does one whose agent was archived.
+                "UPDATE campaigns SET status = CASE WHEN status = 'paused' "
+                "AND archived_at IS NULL AND CAST(:resume AS boolean) "
+                "AND EXISTS (SELECT 1 FROM agents a WHERE a.id = campaigns.agent_id "
+                "  AND a.status <> 'archived' AND a.deleted_at IS NULL) "
+                "THEN 'running' "
+                "ELSE status END, paused_by_heal_id = NULL, updated_at = now() "
+                "WHERE paused_by_heal_id = :iid AND agent_id = :aid RETURNING status, id"
+            ),
+            {"iid": incident_id, "aid": agent_id, "resume": resume},
+        )
+    ).all()
+    calling = [UUID(str(r[1])) for r in resumed if r[0] == "running"]
+    await integration_events.emit_campaign_status_changed(
+        session, campaign_ids=calling, change="resumed", reason="protection_ended"
+    )
+    return len(calling)
+
+
 @dataclass(frozen=True, slots=True)
 class Restored:
     lifted: bool
@@ -250,28 +315,7 @@ async def restore_agent(
     ).first()
     since: datetime | None = opened[0] if opened and opened[1] == "open" else None
     lifted = await lift_healer_silence(session, tenant_id=tenant_id, agent_id=agent_id)
-    resumed = (
-        await session.execute(
-            text(
-                # An archived campaign stays put (F-10), as at a maintenance window's end:
-                # only Restore, then Resume, wakes it. Nor does one whose agent was archived.
-                "UPDATE campaigns SET status = CASE WHEN status = 'paused' "
-                "AND archived_at IS NULL "
-                "AND EXISTS (SELECT 1 FROM agents a WHERE a.id = campaigns.agent_id "
-                "  AND a.status <> 'archived' AND a.deleted_at IS NULL) "
-                "THEN 'running' "
-                "ELSE status END, paused_by_heal_id = NULL, updated_at = now() "
-                "WHERE paused_by_heal_id = :iid AND agent_id = :aid RETURNING status, id"
-            ),
-            {"iid": incident_id, "aid": agent_id},
-        )
-    ).all()
-    await integration_events.emit_campaign_status_changed(
-        session,
-        campaign_ids=[UUID(str(r[1])) for r in resumed if r[0] == "running"],
-        change="resumed",
-        reason="protection_ended",
-    )
+    resumed = await restore_campaigns(session, incident_id=incident_id, agent_id=agent_id)
     requeued = 0
     missed = 0
     if since is not None:
@@ -321,7 +365,7 @@ async def restore_agent(
     )
     return Restored(
         lifted=lifted,
-        campaigns_resumed=sum(1 for row in resumed if row[0] == "running"),
+        campaigns_resumed=resumed,
         requeued=requeued,
         missed_calls=missed,
     )
@@ -418,13 +462,16 @@ __all__ = [
     "Held",
     "Restored",
     "agent_engines",
+    "campaign_is_held",
     "client_incident",
     "fallback_phone",
     "forward_target",
     "healer_holds_line",
+    "hold_campaign",
     "live_answering_agents",
     "outage_covers",
     "protect_agent",
     "resolve_client_rows",
     "restore_agent",
+    "restore_campaigns",
 ]

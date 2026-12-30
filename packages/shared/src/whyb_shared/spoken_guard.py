@@ -505,6 +505,26 @@ def names_used(text: str, names: Sequence[str]) -> list[str]:
     return [name.strip() for name in names if name.strip() and _name(name).search(text)]
 
 
+#: What a sentence that only says who is calling is made of beside the name, in every language.
+_CALLING_FROM: Final = _Live(
+    lambda: frozenset(word.casefold() for word in _words("spoken_guard._CALLING_FROM"))
+)
+_FIELD: Final = re.compile(r"\{\{[^{}]*\}\}")
+
+
+def only_says_calling_from(text: str, names: Sequence[str]) -> bool:
+    """Does `text` say one of `names` (a business's) and nothing more than that the call is from
+    it? "We are calling from <business>." does; "about your order" beside it does not."""
+    said = names_used(text, names)
+    if not said:
+        return False
+    rest = _FIELD.sub(" ", text)
+    for name in sorted(said, key=len, reverse=True):
+        rest = _name(name).sub(" ", rest)
+    known = _CALLING_FROM()
+    return all(word.casefold() in known for word in re.findall(r"[^\s,.?!।:;-]+", rest))
+
+
 def introduced_opening_problem(where: str, text: str, *, names: Sequence[str] = ()) -> str | None:
     """What an opening line said right after the agent's own introduction must not do (D-865):
     greet, or say who is calling or from which business. None when it does neither."""
@@ -690,6 +710,7 @@ __all__ = [
     "markdown_in",
     "markdown_problem",
     "names_used",
+    "only_says_calling_from",
     "opens_with_greeting",
     "own_script_problem",
     "question_end_problem",
