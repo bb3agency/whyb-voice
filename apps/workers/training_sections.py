@@ -21,6 +21,8 @@ arxiv.org/pdf/2605.30995; SafePassage, arxiv.org/html/2510.00276v1; read 24 Nov 
   owner's spoken brief emptied "What it offers" and "Who its customers are" while the owner
   had said both (a client's account, 30 Dec 2026);
 * a figure an item says stands in its own quote, so a true passage never backs a changed price;
+* an item resting on an answer the owner gave is read as they gave it: a writer's rewording added
+  "in specific regions" to one that said no such thing (a client's account, 30 Dec 2026);
 * the text agents read is built here under fixed headings, so every training has the same
   shape and nothing is written that no source says;
 * a part only material about the business can give (`MISSING_PARTS`) with no checked item is
@@ -35,7 +37,7 @@ from typing import Any, Final
 
 from apps.api.agents.draft_checks import clip_words
 from apps.api.kb.figures import figures
-from apps.workers.campaign_script_ask import sourced_in
+from apps.workers.campaign_script_ask import quoted_in, sourced_in
 
 #: (key, heading) in the order agents read them. The first three are what the business is;
 #: the rest are true on every call. Nothing here is about one piece of work.
@@ -143,7 +145,29 @@ def _sentence(text: str) -> str:
     return text if text[-1:] in ".?!" else f"{text}."
 
 
-def _kept(raw: Mapping[str, Any], key: str, corpus: str) -> tuple[list[str], list[Refused]]:
+@dataclass(frozen=True, slots=True)
+class Answer:
+    """What the owner answered about their business: as agents read it, and their words alone."""
+
+    line: str
+    words: str
+
+
+def _answered(quote: str, answers: Sequence[Answer], corpus: str) -> Answer | None:
+    """The owner's answer `quote` rests on, or None: one it holds half of, or whose words nothing
+    else in the material has."""
+    for answer in answers:
+        if not quoted_in(quote, answer.line):
+            continue
+        whole = len(quote.split()) * 2 >= len(answer.words.split())
+        if whole or not quoted_in(quote, corpus.replace(answer.words, "")):
+            return answer
+    return None
+
+
+def _kept(
+    raw: Mapping[str, Any], key: str, corpus: str, answers: Sequence[Answer] = ()
+) -> tuple[list[str], list[Refused]]:
     """(lines, refused) of one section: items whose quote is a passage of `corpus` and holds every
     figure they say."""
     value = raw.get(key)
@@ -166,7 +190,9 @@ def _kept(raw: Mapping[str, Any], key: str, corpus: str) -> tuple[list[str], lis
         if not sourced_in(quote, corpus):
             refused.append(Refused(key, line, quote))
             continue
-        if not figures(said) <= figures(quote):
+        if (theirs := _answered(quote, answers, corpus)) is not None:
+            line = _sentence(theirs.line)
+        elif not figures(said) <= figures(quote):
             refused.append(Refused(key, line, quote, figure=True))
             continue
         if line not in lines:
@@ -174,15 +200,19 @@ def _kept(raw: Mapping[str, Any], key: str, corpus: str) -> tuple[list[str], lis
     return lines, refused
 
 
-def written(raw: Mapping[str, Any], corpus: str) -> Written:
+def written(raw: Mapping[str, Any], corpus: str, answers: Sequence[Answer] = ()) -> Written:
     """The sections of `raw` checked against `corpus` (what the writer was given about the
     business, never the current training: quoting it would carry forward what no source
-    says) and built into the text agents read."""
+    says) and built into the text agents read. `answers`: the owner's own, which `corpus` holds
+    too, each given once and in their words."""
+    told: set[str] = set()
     blocks: list[str] = []
     missing: list[str] = []
     refused: list[Refused] = []
     for key, heading in SECTIONS:
-        lines, dropped = _kept(raw, key, corpus)
+        lines, dropped = _kept(raw, key, corpus, answers)
+        lines = [line for line in lines if line not in told]
+        told.update(lines)
         refused += dropped
         if lines:
             blocks.append("\n".join([f"{heading}:", *lines]))
@@ -254,6 +284,7 @@ __all__ = [
     "PART_ASKED",
     "SCHEMA",
     "SECTIONS",
+    "Answer",
     "Refused",
     "Written",
     "corpus_of",

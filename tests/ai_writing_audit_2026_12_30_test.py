@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -27,7 +28,9 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import GeneratedCopy
+from apps.api.tenancy.business_profile import BusinessFact, Faq
 from apps.api.tenancy.own_words import OwnWords, keep_suggested, words_for
+from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 from apps.workers import business_copy as copy_worker
 from apps.workers import campaign_script, lead_fields_draft, script_context
 from apps.workers import company_training_draft as training_worker
@@ -422,3 +425,48 @@ async def test_a_rewrite_that_is_not_saved_still_takes_the_urgent_step_out(
         space = await workspace.read_workspace(session, campaign)
     assert space.proposal is None and space.script is not None
     assert URGENT_STEP_NAME not in [s.name for s in space.script.stages]
+
+
+# --- what the owner answered --------------------------------------------------------------------
+
+
+async def test_an_answer_the_owner_gave_stands_as_they_gave_it(
+    monkeypatch: pytest.MonkeyPatch, alerts: list[Any]
+) -> None:
+    """FAILS IF: Pip's rewording of an answer puts a claim in it, or an answer the owner gave is
+    not shown to the writer at all."""
+    tenant, _ = await _org()
+    await _with_overview(tenant)
+    answer = "Yes, we fit it at your place."
+    patch = ProfilePatch(
+        faqs=[Faq(question="Do you fit the kitchen?", answer=answer)],
+        facts=[BusinessFact(label="Areas served", value="Guntur and Vijayawada")],
+    )
+    async with tenant_session(tenant) as session:
+        await save_profile(session, tenant_id=tenant, patch=patch, user_id=None)
+    proposal_id = await _rewrite_now(tenant)
+    raw = sections(WRITTEN)
+    raw["offer"] = [{"text": "We fit kitchens in specific regions", "quote": answer}]
+    raw["policies"] = [
+        {"text": "Homes near the river in Guntur are served", "quote": "Guntur and Vijayawada"},
+        {"text": "We fit at home", "quote": "we fit it at your place"},
+    ]
+    asked: list[str] = []
+
+    async def ask(request: str, instruction: str, **kwargs: Any) -> Any:
+        asked.append(request)
+        stock = [{"said": answer, "detail": "fits any business"}]
+        review = instruction == training_worker.REVIEW_INSTRUCTION
+        value = kwargs["parse"](_review(problems=stock)) if review else kwargs["salvage"](raw)
+        return SimpleNamespace(
+            value=value, capability=SimpleNamespace(disclosure=None), model="m", earlier=()
+        )
+
+    monkeypatch.setattr(training_worker, "ask_json", ask)
+    payload = {"tenant_id": str(tenant), "proposal_id": str(proposal_id)}
+    assert await training_worker.draft_company_training({}, payload) == "saved"
+    live = (await _read(tenant)).training
+    assert answer in asked[0]
+    assert f"Asked: Do you fit the kitchen? Answer: {answer}" in live and live.count(answer) == 1
+    assert "Areas served: Guntur and Vijayawada." in live
+    assert "specific regions" not in live and "river" not in live
