@@ -69,31 +69,44 @@ def language_heard(said: str, language: str, tags: Sequence[str]) -> str:
     return next((tag for tag in tags if script_for(tag) == script), language)
 
 
-def call_language(caller_lines: Sequence[str], own: str, others: Sequence[str]) -> str:
+def call_languages(caller_lines: Sequence[str], own: str, others: Sequence[str]) -> tuple[str, ...]:
     """The language the call is in after `caller_lines`, oldest first. `own` is the agent's, which
-    it opened in, and `others` what else it speaks."""
+    it opened in, and `others` what else it speaks.
+
+    Two of them while the first was only named, in the words of the second: "I want a Hindi class"
+    names Hindi as "speak Hindi" does, and only what they say next tells the two apart. One full
+    sentence of the second's own ends it, as any word of the first's does."""
     tags = list(dict.fromkeys((own, *others)))
-    speaks, towards, run = own, "", 0
+    speaks, before, towards, run = own, "", "", 0
     if len(tags) == 1:
-        return own
+        return (own,)
     for line in caller_lines:
         asked = asks_for_language(line, tags)
         if asked is not None:
+            if script_of(line) == script_for(asked):
+                before = ""
+            elif asked != speaks:
+                before = speaks
             speaks, towards, run = asked, "", 0
             continue
         for sentence in checks.sentences(line):
             heard = language_heard(sentence, speaks, tags)
             if heard == speaks:
                 if script_of(sentence) not in ("", LATIN):
-                    towards, run = "", 0
+                    before, towards, run = "", "", 0
                 continue
             if len(checks._words(sentence)) < FULL_SENTENCE_WORDS:
                 continue
             run = run + 1 if heard == towards else 1
             towards = heard
-            if run >= SWITCH_SENTENCES:
-                speaks, towards, run = heard, "", 0
-    return speaks
+            if run >= SWITCH_SENTENCES or heard == before:
+                speaks, before, towards, run = heard, "", "", 0
+    return (speaks, before) if before else (speaks,)
+
+
+def call_language(caller_lines: Sequence[str], own: str, others: Sequence[str]) -> str:
+    """The likelier of `call_languages`."""
+    return call_languages(caller_lines, own, others)[0]
 
 
 def in_another_language(text: str, language: str) -> bool:
@@ -109,6 +122,7 @@ __all__ = [
     "asks_for_language",
     "base_of",
     "call_language",
+    "call_languages",
     "in_another_language",
     "language_heard",
     "name_of",

@@ -28,8 +28,8 @@
     "Do not use \"as I said\" or \"as I told you\": state the fact itself."
   ],
   "wrong_language": [
-    "Answer in the language of the caller's last line.",
-    "Keep every sentence in the language they are speaking, except names they know in English."
+    "Keep to the language of the call. Change it only when they ask, or say two full sentences in another.",
+    "Keep every sentence in the language of the call, except names they know in English."
   ],
   "third_person": [
     "Speak to the person as \"you\"; never call them the caller or the customer.",
