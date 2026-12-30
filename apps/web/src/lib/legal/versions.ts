@@ -499,8 +499,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:4e85b56674f33e8cfec75846eb318c86101146fd7268a5d8a3afc38714d3ac3f",
       },
+      // D-1380: section 7 says that a client can have its own people told on WhatsApp, from our number,
+      // who is being put through to them. MATERIAL: an existing company receives more.
+      {
+        revision: "44",
+        material: true,
+        contentHash: "sha256:3dd67446b326cabe21d9190fb329ddbb7ebd909f0a69368ee1b6d20b9036b9c2",
+      },
     ],
-    effectiveDate: "2026-12-30",
+    effectiveDate: "2026-12-31",
   },
   terms: {
     title: "Terms of Service",
@@ -1435,8 +1442,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:e3b6b241e4fd8cfb972584b2870d060f28678fa5f774c4a6994bb9117fe6d079",
       },
+      // D-1380: the messaging row says that our own number tells a client's people who is being put
+      // through to them. MATERIAL: an existing company receives more.
+      {
+        revision: "38",
+        material: true,
+        contentHash: "sha256:25a50c9240f99f1579493bb69c80e5ac6468b17e5436e016f11ea7d6a0c3d4c7",
+      },
     ],
-    effectiveDate: "2026-12-30",
+    effectiveDate: "2026-12-31",
   },
   refunds: {
     title: "Refunds & Cancellation",

@@ -964,6 +964,13 @@ export const PRIVACY_POLICY: LegalDocument = {
             "have agreed to receive WhatsApp messages from that business and your number " +
             "is not on its do-not-call list.",
         },
+        {
+          kind: "para",
+          text:
+            "When a client switches it on, WHYB Voice also sends the people that client chose " +
+            "to take calls a WhatsApp message from its own number, through Meta, about a caller " +
+            "being put through to them: the caller's name, number and the reason for the call.",
+        },
       ],
     },
     {
