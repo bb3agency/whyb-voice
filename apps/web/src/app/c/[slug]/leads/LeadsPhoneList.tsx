@@ -157,7 +157,12 @@ const LeadRow = memo(function LeadRow({
           <span className="min-w-0 flex-1 text-body text-ink-muted max-sm:[&_a]:pointer-events-none">{lastLine(lead)}</span>
         </PersonRow>
         </div>
-        {details ? <p className="line-clamp-2 pb-3 px-(--panel-x,1rem) text-meta text-ink-muted">{details}</p> : null}
+        {details ? (
+          // The room below is the box's own: inside the clamped words it would show the top of a third line.
+          <div className="px-(--panel-x,1rem) pb-3">
+            <p className="line-clamp-2 text-meta text-ink-muted [overflow-wrap:anywhere]">{details}</p>
+          </div>
+        ) : null}
         {failure(lead)}
       </SwipeActions>
     </li>
