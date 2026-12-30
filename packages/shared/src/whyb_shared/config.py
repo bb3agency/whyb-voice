@@ -2054,8 +2054,8 @@ class Settings(BaseSettings):
     healer_founder_whatsapp: str | None = Field(
         default=None, max_length=16, pattern=r"^\+[1-9][0-9]{7,14}$"
     )
-    # A whole website read as knowledge (D-1348): how many of its pages are read at first, how many
-    # "Read more pages" may reach, and how often they are read again. ElevenLabs' own receptionist
+    # A whole website read as knowledge (D-1348): how many of its pages are read at first (never
+    # above the most), and how many "Read more pages" may reach. ElevenLabs' own receptionist
     # reads 15 pages quickly and 80 at most (elevenlabs.io/docs/reception-ai/knowledge-base/
     # website-scraping, read 30 Dec 2026).
     site_pages_first: int = Field(default=15, ge=1, le=100)

@@ -316,3 +316,39 @@ async def test_the_writer_waits_for_a_document_being_read_then_goes_on(
     text_block, used = await worker.owner_documents(tenant_id, (await _run(tenant_id)).id)
     assert len(polls) == 2, "it looked again until the words were there"
     assert "65 lakh" in text_block and used == {"documents_used": 1, "left_out": []}
+
+
+async def test_the_writer_waits_for_the_website_and_reads_its_pages(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del s3
+    tenant_id = await _tenant()
+    page_id = await _upload(tenant_id, "home.txt")
+    async with tenant_session(tenant_id) as session:
+        site_id = (
+            await session.execute(
+                text(
+                    "INSERT INTO kb_sites (id, tenant_id, home_url, host, pages_wanted) "
+                    "VALUES (gen_random_uuid(), :t, 'https://shop.example/', 'shop.example', 15) "
+                    "RETURNING id"
+                ),
+                {"t": tenant_id},
+            )
+        ).scalar_one()
+        await first_run.save_brief(session, tenant_id=tenant_id, brief=LONG_BRIEF)
+        await session.execute(
+            text("UPDATE kb_uploads SET site_id = :s WHERE id = :u"),
+            {"s": site_id, "u": page_id},
+        )
+
+    async def read_it(_seconds: float) -> None:
+        await _read(tenant_id, page_id, CUSTOMER_SHEET)
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE kb_sites SET state = 'ready' WHERE id = :s"), {"s": site_id}
+            )
+
+    monkeypatch.setattr(worker, "_sleep", read_it)
+    text_block, used = await worker.owner_documents(tenant_id, (await _run(tenant_id)).id)
+    assert "shop.example" in text_block and "65 lakh" in text_block and PHONE not in text_block
+    assert used == {"documents_used": 0, "left_out": []}

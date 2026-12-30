@@ -99,6 +99,25 @@ async def read_documents(session: AsyncSession, ids: Sequence[UUID]) -> list[Doc
 INSTRUCTIONS_LEAD: Final = "How the agent should handle the call:"
 
 
+async def website_words(session: AsyncSession) -> tuple[bool, list[tuple[str, str]]]:
+    """Whether a website is still being read, and each website's words so far, its home page
+    first. An account signing up has only the websites its owner just gave."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT k.host, k.state, coalesce(w.words, '') AS words FROM kb_sites k "
+                "LEFT JOIN LATERAL (SELECT string_agg(d.content, E'\\n' ORDER BY u.id, d.idx) "
+                "AS words FROM kb_uploads u JOIN kb_documents d ON d.source_id = u.source_id "
+                "WHERE u.site_id = k.id) w ON true ORDER BY k.id"
+            )
+        )
+    ).all()
+    return (
+        any(row.state == "reading" for row in rows),
+        [(str(row.host), str(row.words)) for row in rows if str(row.words).strip()],
+    )
+
+
 async def document_words(session: AsyncSession, upload_id: UUID) -> str:
     """Every stored chunk of one upload, in reading order, unredacted, then the call
     instructions read out of it (`kb_uploads.call_instructions`): kept off the knowledge the

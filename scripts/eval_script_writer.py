@@ -1778,6 +1778,7 @@ async def first_run_live(case: FirstRunCase, spend: Spend) -> FirstRunRecorded:
 
     from apps.api.agents.assist_leg import google_assist_leg
     from apps.api.first_run.questions import QuestionWords, closed_topics, given_in
+    from apps.api.first_run.reading import numbered
     from apps.api.tenancy.business_profile import Profile
     from apps.workers import first_run as fr
     from apps.workers.script_assist import ask_json
@@ -1787,11 +1788,12 @@ async def first_run_live(case: FirstRunCase, spend: Spend) -> FirstRunRecorded:
     words = QuestionWords(has_premises=case.has_premises, goes_ahead=case.goes_ahead)
     known = ", ".join(sorted(closed_topics(Profile(tenant_id=uuid4()), words))) or "none"
     # The worker's own request, assembled the same way (`write_first_run_questions`).
-    request = (
-        f"The owner's description:\n{case.brief}\n\n"
-        f"What the agent does: {fr._JOB_CONTEXT[case.job]}"
-        f"\nBusiness details sections already known: {known}"
-        + (f"\nAlready given, so never asked: {given.said()}" if given.said() else "")
+    request = fr.questions_request(
+        business="not said",
+        lines=numbered(case.brief),
+        jobs=fr._JOB_CONTEXT[case.job],
+        known=known,
+        given=given,
     )
     leg = google_assist_leg()
 
@@ -1804,7 +1806,8 @@ async def first_run_live(case: FirstRunCase, spend: Spend) -> FirstRunRecorded:
         fr.questions_instruction([case.job]),
         parse=raw_questions,
         tenant_leg=leg,
-        max_tokens=900,
+        azure_format=fr.QUESTIONS_FORMAT,
+        max_tokens=1_800,
         task="first_run_questions",
         gemini_only=True,
     )

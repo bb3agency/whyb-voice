@@ -52,7 +52,12 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
-from apps.api.first_run.documents import Document, document_words, read_documents
+from apps.api.first_run.documents import (
+    Document,
+    document_words,
+    read_documents,
+    website_words,
+)
 from apps.api.first_run.models import (
     DOCUMENT_CHARS,
     MAX_QUESTIONS,
@@ -371,9 +376,11 @@ def fenced_documents(cleaned: Sequence[tuple[str, str]]) -> str:
     return "\n".join(parts)
 
 
-async def _settled_documents(tenant_id: UUID, run_id: UUID) -> list[Document]:
-    """The run's documents once none is still being read, or as they stand when
-    `DOCUMENT_WAIT_S` runs out."""
+async def _settled_documents(
+    tenant_id: UUID, run_id: UUID
+) -> tuple[list[Document], list[tuple[str, str]]]:
+    """The run's documents and the words of its websites once none is still being read, or as
+    they stand when `DOCUMENT_WAIT_S` runs out. A website gives the pages read so far."""
     deadline = time.monotonic() + DOCUMENT_WAIT_S
     while True:
         async with tenant_session(tenant_id) as session:
@@ -383,8 +390,10 @@ async def _settled_documents(tenant_id: UUID, run_id: UUID) -> list[Document]:
                 )
             ).scalar()
             documents = await read_documents(session, list(ids or []))
-        if all(doc.state != "reading" for doc in documents) or time.monotonic() >= deadline:
-            return documents
+            sites_reading, sites = await website_words(session)
+        reading = sites_reading or any(doc.state == "reading" for doc in documents)
+        if not reading or time.monotonic() >= deadline:
+            return documents, sites
         await _sleep(DOCUMENT_POLL_S)
 
 
@@ -401,7 +410,7 @@ async def owner_documents(tenant_id: UUID, run_id: UUID) -> tuple[str, dict[str,
 
 
 async def _owner_documents(tenant_id: UUID, run_id: UUID) -> tuple[str, dict[str, Any]]:
-    documents = await _settled_documents(tenant_id, run_id)
+    documents, sites = await _settled_documents(tenant_id, run_id)
     used = [doc for doc in documents if doc.state == "read"]
     words: list[tuple[str, str]] = []
     if used:
@@ -418,7 +427,7 @@ async def _owner_documents(tenant_id: UUID, run_id: UUID) -> tuple[str, dict[str
             "first_run_documents_left_out",
             extra={"run_id": str(run_id), "left_out": [item["upload_id"] for item in left_out]},
         )
-    return documents_block(words), {"documents_used": len(used), "left_out": left_out}
+    return documents_block([*words, *sites]), {"documents_used": len(used), "left_out": left_out}
 
 
 # --------------------------------------------------------------------------- ask
@@ -506,6 +515,31 @@ QUESTIONS_FORMAT: Final[dict[str, object]] = {
 }
 
 
+def questions_request(
+    *,
+    business: str,
+    lines: Sequence[str],
+    jobs: str,
+    known: str,
+    given: Given,
+    documents: str = "",
+    asked: str = "",
+) -> str:
+    """What the question writer is given beside its instruction (`scripts/eval_script_writer`
+    asks with the same). The documents first and the owner last: what stands last weighs most
+    with a model, and a website repeated often enough outweighs a source it is told to trust more
+    (arxiv.org/abs/2601.03746, read 30 Dec 2026)."""
+    return (
+        (f"{documents}\n\n" if documents else "")
+        + (f"Callers of this kind of business usually ask:\n{asked}\n" if asked else "")
+        + f"Business profile sections already known: {known}"
+        + (f"\nAlready given, so never asked: {given.said()}" if given.said() else "")
+        + f"\nWhat the agent does: {jobs or 'not said'}"
+        + f"\nThe business's name: {business}"
+        + f"\n\nThe owner's description, line by line:\n{as_numbered(lines) or 'none given'}"
+    )
+
+
 async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Write the follow-up questions for one brief and store them on the run."""
     del ctx
@@ -543,16 +577,15 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
     reading = NOTHING_READ
     try:
         answer: JsonAnswer[Asked] = await ask_json(
-            # The documents first and the owner last: what stands last weighs most with a model,
-            # and a website repeated often enough outweighs a source it is told to trust more
-            # (arxiv.org/abs/2601.03746, read 30 Dec 2026).
-            (f"{documents}\n\n" if documents else "")
-            + (f"Callers of this kind of business usually ask:\n{asked}\n" if asked else "")
-            + f"Business profile sections already known: {known}"
-            + (f"\nAlready given, so never asked: {given.said()}" if given.said() else "")
-            + f"\nWhat the agent does: {jobs or 'not said'}"
-            + f"\nThe business's name: {row.business}"
-            + f"\n\nThe owner's description, line by line:\n{as_numbered(lines) or 'none given'}",
+            questions_request(
+                business=str(row.business),
+                lines=lines,
+                jobs=jobs,
+                known=known,
+                given=given,
+                documents=documents,
+                asked=asked,
+            ),
             questions_instruction(picked),
             parse=_questions_parser(profile, words, given, lines),
             azure_format=QUESTIONS_FORMAT,
