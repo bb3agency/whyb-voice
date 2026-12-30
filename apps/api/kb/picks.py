@@ -6,6 +6,7 @@ A pick names a `kb_sources` row. A typed note gets a new row on every edit, so a
 is read as its newest version (by name); a file or link keeps its row until Replace file
 archives it, and is then read as the live version of that name. A picked note that was removed is
 left out until it is put back: named alone it would leave its work written from no knowledge.
+A page of a website stands for the whole of it (`_SITE_PAGES_SQL`), as it is picked.
 """
 
 from __future__ import annotations
@@ -50,6 +51,33 @@ def _holder_of(picks: PickTable) -> str:
     return "inbound_line_id" if picks == LINE_PICKS else "campaign_id"
 
 
+#: The pick list offers a website as one choice, and shows it ticked while any page of it is. The
+#: pages found by a later reading are part of that choice: kept to the ones there on the day it was
+#: ticked, the work went on being written without them under a tick that said it was not.
+_SITE_PAGES_SQL: Final = """
+SELECT mine.source_id AS picked, u.source_id AS page
+FROM kb_uploads mine JOIN kb_uploads u ON u.site_id = mine.site_id
+JOIN kb_sources s ON s.id = u.source_id
+WHERE mine.source_id = ANY(:picked) AND s.status NOT IN ('archived', 'rejected')
+ORDER BY u.created_at, u.id
+"""
+
+
+async def _with_their_sites(
+    session: AsyncSession, found: dict[UUID, list[UUID]]
+) -> dict[UUID, list[UUID]]:
+    picked = list({source_id for sources in found.values() for source_id in sources})
+    pages: dict[UUID, list[UUID]] = defaultdict(list)
+    for row in await session.execute(text(_SITE_PAGES_SQL), {"picked": picked}):
+        pages[row.picked].append(row.page)
+    if not pages:
+        return found
+    for sources in found.values():
+        own = [page for source_id in sources for page in pages.get(source_id, ())]
+        sources[:] = dict.fromkeys([*sources, *own])
+    return found
+
+
 async def read_picks(
     session: AsyncSession, picks: PickTable, holder_ids: list[UUID]
 ) -> dict[UUID, list[UUID]]:
@@ -89,7 +117,7 @@ async def read_picks(
         # Two picks can resolve to one live version: an old copy and its replacement.
         if source_id not in found[holder_id]:
             found[holder_id].append(source_id)
-    return found
+    return await _with_their_sites(session, found) if found else found
 
 
 async def _refuse_unknown(session: AsyncSession, wanted: list[UUID]) -> None:
