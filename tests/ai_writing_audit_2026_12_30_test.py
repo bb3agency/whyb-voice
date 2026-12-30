@@ -42,7 +42,14 @@ from apps.workers.campaign_script import write_request
 from apps.workers.campaign_script_ask import sourced_in
 from apps.workers.core_labels import labels_from_model
 from apps.workers.lead_fields_draft import READ_AS, Wording, business_context, draft_fields
-from apps.workers.script_writer import WriteRequest, adopting, write_script
+from apps.workers.script_assist import UnusableAnswerError
+from apps.workers.script_writer import (
+    OPENING_UNWRITTEN_RULE,
+    WriteRequest,
+    adopting,
+    write_script,
+)
+from apps.workers.step_writer import parsed_step
 from apps.workers.training_sections import refused_as, within, written
 from sqlalchemy import text
 from tests.business_copy_test import copy_dict
@@ -61,8 +68,9 @@ from tests.company_training_background_test import (
     sections,
 )
 from tests.first_run_reading_test import BRIEF, READ, _client, _described, _part
-from tests.script_writer_rebuild_2026_11_26_test import FakeModel, _context, fake
+from tests.script_writer_rebuild_2026_11_26_test import FakeModel, _context, _good, fake
 from whyb_shared.call_script import CallScript
+from whyb_shared.spoken_guard import in_own_letters
 
 __all__ = ["alerts", "fake"]
 
@@ -582,3 +590,43 @@ async def test_a_script_written_again_after_its_goal_changed_has_new_steps(
     async with tenant_session(tenant) as session:
         await workspace.save_script(session, campaign, old, author="pip_draft", reason="again")
     assert not (await asked("campaign", campaign)).outline, "written since for this goal"
+
+
+# --- the call's languages -----------------------------------------------------------------------
+
+HINDI, TELUGU = "नमस्ते जी, यह एक लाइन है।", "ఇది ఒక లైన్."
+
+
+def test_a_line_in_another_indian_language_is_not_the_calls_own() -> None:
+    assert in_own_letters(HINDI, "hi-IN") and in_own_letters(TELUGU, "te-IN")
+    assert not in_own_letters(TELUGU, "hi-IN") and not in_own_letters("Hello there.", "hi-IN")
+    assert not in_own_letters(f"{HINDI} {TELUGU}", "hi-IN")
+    assert in_own_letters("Hello there.", "en-IN")
+    raw = _good("Demo")
+    raw["examples"] = {"hi-IN": {"turns": [HINDI, HINDI, TELUGU], "confused": "", "stuck": ""}}
+    with pytest.raises(UnusableAnswerError, match="in Hindi, in its own letters"):
+        parsed_step(raw, languages=("hi-IN",), first=False, close=False)
+
+
+async def test_a_step_is_told_each_language_it_is_written_in_and_how_it_is_spoken(
+    fake: FakeModel,
+) -> None:
+    """FAILS IF: the examples in the call's second language are held to a list of words the writer
+    was never shown, which no repair can clear."""
+    context = _context(extra_languages=("te-IN",))
+    context = replace(context, brief=replace(context.brief, language="hi-IN"))
+    fake.answer = lambda name, _req: {
+        **_good(name),
+        "examples": {
+            "hi-IN": {"turns": [HINDI] * 3, "confused": "", "stuck": "", "busy": ""},
+            "te-IN": {"turns": [TELUGU] * 3, "confused": "", "stuck": "", "busy": ""},
+        },
+    }
+    await write_script(WriteRequest("whole", context))
+    asked = next(r for r in fake.requests if "THIS STEP" in r)
+    assert "Call languages: Hindi (hi-IN), Telugu (te-IN)" in asked
+    assert "How Hindi is spoken" in asked and "How Telugu is spoken" in asked
+
+
+def test_an_unwritten_opening_is_not_said_to_open_with_nothing() -> None:
+    assert "nothing" not in OPENING_UNWRITTEN_RULE and "standard line" in OPENING_UNWRITTEN_RULE

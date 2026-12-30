@@ -2011,8 +2011,8 @@ async def _whole(request: WriteRequest) -> WriteResult:
 
 #: A part of a whole script whose own request was refused, as the owner reads it.
 OPENING_UNWRITTEN_RULE: Final = (
-    "Pip could not write the opening line this time, and a call with none opens with nothing; "
-    "ask Pip again, or write it."
+    "Pip could not write the opening line this time. Calls start with our standard line "
+    "until there is one. Ask Pip again, or write it."
 )
 FRAME_UNWRITTEN_RULE: Final = (
     "Pip could not write the answers to worries, the goal and the ending this time; ask Pip "
