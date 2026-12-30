@@ -33,6 +33,7 @@ from whyb_shared.events import CALLER_HEARD_FAILURE
 
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
+from apps.api.engine.carriers import never_rang_causes
 
 WINDOW: Final = timedelta(minutes=15)
 #: A window with fewer real calls than this is recorded but never judged.
@@ -190,6 +191,15 @@ def call_check_params() -> dict[str, Any]:
     }
 
 
+#: A dial no phone rang for: a number that does not exist, a full account, a dial we took back.
+#: The agent was never on it. Counted, a list with wrong numbers in it reads as a broken agent,
+#: whose campaigns are then paused and whose own callers are turned away.
+NEVER_RANG_SQL: Final = (
+    "(c.direction = 'outbound' AND c.status = 'failed' AND (c.not_placed_reason IS NOT NULL"
+    " OR lower(btrim(coalesce(c.ending ->> 'how', ''))) = ANY(CAST(:never_rang AS text[]))))"
+)
+
+
 #: A call that met no agent of the client's: its line was held by the healer or stopped for
 #: want of credit, so the caller heard one sentence and was let go. Counted, every such call reads
 #: as a caller giving up in ten seconds: a held line goes on looking broken, an account out of
@@ -209,7 +219,11 @@ _COUNTS = text(
     " FROM calls c WHERE c.created_at >= :start AND c.created_at < :end"
     # A call that played a message says nothing of how an agent is.
     " AND NOT c.trial_call AND c.played_s IS NULL AND c.status IN ('completed', 'failed')"
-    " AND NOT " + TURNED_AWAY_SQL + " AND (CAST(:aid AS uuid) IS NULL OR c.agent_id = :aid))"
+    " AND NOT "
+    + NEVER_RANG_SQL
+    + " AND NOT "
+    + TURNED_AWAY_SQL
+    + " AND (CAST(:aid AS uuid) IS NULL OR c.agent_id = :aid))"
     " SELECT a.id, count(c.id),"
     " count(c.id) FILTER (WHERE c.status = 'completed' AND coalesce(c.duration_s, 0) < :short"
     # Counted once: a short call the caller heard fail is in the next count, and the two are
@@ -276,6 +290,7 @@ async def count_between(
                 **call_check_params(),
                 "short": SHORT_CALL_S,
                 "slow": SLOW_REPLY_MS,
+                "never_rang": never_rang_causes(),
                 "aid": agent_id,
             },
         )
@@ -402,7 +417,7 @@ _SINCE = (
     "SELECT count(*), count(*) FILTER (WHERE c.status = 'failed' OR (c.status = 'completed' "
     "AND coalesce(c.duration_s, 0) < :short) OR " + HEARD_SQL + ") FROM calls c "
     "WHERE c.agent_id = :aid AND c.created_at >= :since AND NOT c.trial_call "
-    "AND c.played_s IS NULL AND c.status IN ('completed', 'failed')"
+    "AND c.played_s IS NULL AND c.status IN ('completed', 'failed') AND NOT " + NEVER_RANG_SQL
 )
 
 
@@ -418,7 +433,13 @@ async def calls_since(
     row = (
         await session.execute(
             text(_SINCE + ("" if while_held else " AND NOT " + TURNED_AWAY_SQL)),
-            {**call_check_params(), "aid": agent_id, "since": since, "short": SHORT_CALL_S},
+            {
+                **call_check_params(),
+                "aid": agent_id,
+                "since": since,
+                "short": SHORT_CALL_S,
+                "never_rang": never_rang_causes(),
+            },
         )
     ).one()
     return int(row[0]), int(row[1])
@@ -446,6 +467,7 @@ __all__ = [
     "DEAD_AIR_SQL",
     "HEARD_SQL",
     "MIN_WINDOW_CALLS",
+    "NEVER_RANG_SQL",
     "SILENT_CALL_SQL",
     "SPOKE_SQL",
     "SUSTAINED_WINDOWS",
