@@ -39,7 +39,7 @@ from apps.api.callbacks import service as callbacks
 from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.email_layout import NO_NAME
 from apps.api.core.errors import ProblemError
-from apps.api.core.owner_text import shown_phone
+from apps.api.core.owner_text import number_ending, shown_phone
 from apps.api.crm.attention import goal_outcome_labels
 from apps.api.crm.lead_definition import (
     BECAME_LEADS_SQL,
@@ -50,6 +50,7 @@ from apps.api.crm.lead_definition import (
 from apps.api.crm.lens import CALL_AT, CALL_STATUS_GROUPS
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.crm.stage_labels import stage_labels
+from apps.api.legal.service import full_numbers_in_emails
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 
 #: When the summary goes (D-1048): `evening` (20:58 IST) covers up to `EVENING_CUT`, `morning`
@@ -74,7 +75,8 @@ NAME_MAX: Final = 40
 class HotLead:
     #: The lead's name on one line, or None when none was captured.
     name: str | None
-    #: Whole, in E.164. Never logged (hard rule 6).
+    #: Whole, in E.164, once the owner has been told (`full_numbers_in_emails`), else its ending in
+    #: words. Never logged (hard rule 6).
     phone: str
     #: The business's own outcome their latest goal call ended on, or None.
     goal: str | None = None
@@ -262,6 +264,7 @@ async def build_summary(
     leads, hot = (await session.execute(_LEADS_SQL, {**binds, "goal": list(GOAL_BAND)})).one()
     top = (await session.execute(_TOP_HOT_SQL, {**binds, "n": TOP_HOT_LEADS})).all()
     goals = await goal_outcome_labels(session, [row[2] for row in top])
+    whole = await full_numbers_in_emails(session, tenant_id=tenant_id)
     follow_ups = await callbacks.count_waiting(session)
     spent = await spent_between(session, tenant_id=tenant_id, start=over.start, end=over.end)
     return DailySummary(
@@ -275,7 +278,7 @@ async def build_summary(
         top_hot=tuple(
             HotLead(
                 name=_one_line(row[0]),
-                phone=str(row[1]),
+                phone=str(row[1]) if whole else number_ending(str(row[1])),
                 goal=goals.get(row[2]),
             )
             for row in top

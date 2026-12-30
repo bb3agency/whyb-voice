@@ -124,6 +124,40 @@ async def assistant_instructed_at(session: AsyncSession, *, tenant_id: UUID) -> 
     return max(since, default=None)
 
 
+async def owner_told_of(
+    session: AsyncSession, *, tenant_id: UUID, slug: str, revision: str, today: date | None = None
+) -> bool:
+    """Whether what `revision` of `slug` says may be done for this account now: its owner has
+    accepted it, or the email that announces it has gone. Privacy Policy section 13 promises that
+    a material change is told before it takes effect."""
+    spec = catalogue.document(slug)
+    if spec is None:
+        return False
+    change = next((rev for rev in spec.revisions if rev.revision == revision), None)
+    if change is None or change.notified_on is None:
+        return False
+    day = today or datetime.now(IST).date()
+    if day > catalogue.announced_on(change.notified_on):
+        return True
+    versions = await session.scalars(
+        text(
+            "SELECT document_version FROM legal_acceptances "
+            "WHERE tenant_id = :tid AND document_slug = :slug"
+        ),
+        {"tid": tenant_id, "slug": slug},
+    )
+    return any(catalogue.reached_revision(spec, str(found), revision) for found in versions)
+
+
+async def full_numbers_in_emails(
+    session: AsyncSession, *, tenant_id: UUID, today: date | None = None
+) -> bool:
+    """Whether this account's own emails may carry a person's whole number (D-1364)."""
+    return await owner_told_of(
+        session, tenant_id=tenant_id, slug="privacy", revision="43", today=today
+    )
+
+
 def outstanding_slugs(accepted: dict[str, Acceptance]) -> list[str]:
     """Which BLOCKING documents still need accepting, in catalogue order.
 
@@ -378,8 +412,10 @@ __all__ = [
     "agreements_refusal",
     "assert_agreements_accepted",
     "assistant_instructed_at",
+    "full_numbers_in_emails",
     "latest_acceptances",
     "outstanding_slugs",
+    "owner_told_of",
     "record_acceptance",
     "stopping_slugs",
 ]

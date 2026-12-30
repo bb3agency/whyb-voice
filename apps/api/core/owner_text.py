@@ -57,6 +57,11 @@ def shown_phone(e164: str) -> str:
     return e164
 
 
+def number_ending(e164: str) -> str:
+    """`number ending 21`, where the whole number may not be said."""
+    return f"number ending {e164[-2:]}" if e164[-2:].isdecimal() else "number hidden"
+
+
 def group_indian(whole: str) -> str:
     """12,34,567 — the last three digits, then pairs."""
     if len(whole) <= 3:

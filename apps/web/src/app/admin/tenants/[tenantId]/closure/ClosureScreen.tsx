@@ -180,11 +180,8 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
         </>
       ) : record.closed_at != null ? (
         <>
-          {erasures.isError && !erasures.data ? (
-            // Not knowing whether an erasure is filed, the days left may not be theirs.
-            <ProblemNotice what="The erasure requests did not load." error={erasures.error} onRetry={() => erasures.refetch()} />
-          ) : null}
-          <ClosedPanel record={record} erasing={erasing} />
+          {/* The erasure panel below says that the read failed and tries it again. */}
+          <ClosedPanel record={record} erasing={erasing} unread={erasures.error != null && !erasures.data} />
           <SignupBlock tenantId={tenantId} blocked={record.signups_blocked} write={write} />
           {reopenable && (
             <Panel className="space-y-3">
@@ -271,10 +268,21 @@ function ErasedNotice({ erasedAt }: { erasedAt: string }) {
  * A closed account: what happens next and by when. The deadline is stated as the date
  * (what the client was told) and the whole days left (what makes it a decision).
  */
-function ClosedPanel({ record, erasing }: { record: Closure; erasing: boolean }) {
+function ClosedPanel({
+  record,
+  erasing,
+  unread,
+}: {
+  record: Closure;
+  erasing: boolean;
+  /** Whether an erasure is filed could not be read, so the days left may not be theirs. */
+  unread: boolean;
+}) {
   const undo = !record.restorable
     ? "none. This close can no longer be undone"
-    : erasing
+    : unread
+      ? "not known until the erasure record below loads"
+      : erasing
       ? "only until the erasure starts, which is any moment now"
       : record.days_remaining == null
         ? "no erasure is scheduled, so there is no deadline"

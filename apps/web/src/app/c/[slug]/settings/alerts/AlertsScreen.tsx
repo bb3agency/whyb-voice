@@ -232,7 +232,7 @@ export function AlertsScreen() {
                   descriptionOnPhone
                   info={
                     <p>
-                      The email has the caller&apos;s name, full number and a link, so{" "}
+                      The email has the caller&apos;s name and a link to their page, so{" "}
                       {forOwner ? "you" : "the owner"} and your team can call back.
                     </p>
                   }

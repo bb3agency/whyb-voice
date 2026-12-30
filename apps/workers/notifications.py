@@ -67,7 +67,7 @@ from apps.api.compliance.deletion import was_emptied
 from apps.api.core.alerting import alert
 from apps.api.core.email_layout import NO_NAME
 from apps.api.core.logging import get_logger
-from apps.api.core.owner_text import shown_or, shown_phone
+from apps.api.core.owner_text import number_ending, shown_or, shown_phone
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport, mail_round
@@ -78,6 +78,7 @@ from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.legal.service import full_numbers_in_emails
 from apps.api.notifications import (
     campaign_finished,
     campaign_not_started,
@@ -234,9 +235,10 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             return f"email_{decision}"
 
         if to:
+            whole = await full_numbers_in_emails(session, tenant_id=tenant_id)
             message = _compose(
                 name,
-                phone,
+                phone if whole else number_ending(phone).capitalize(),
                 status,
                 summary,
                 triggers,
