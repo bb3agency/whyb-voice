@@ -422,11 +422,13 @@ async def still_running(session: AsyncSession, *, window: Window) -> list[StillR
 #: never placed (`not_placed_reason`: lines full, our account refused) rang nobody.
 _DIALS_RANGE = "c.created_at >= :start AND c.created_at < :end AND c.not_placed_reason IS NULL"
 
+#: Counted before the campaigns are joined: joined first, each campaign read every call it ever
+#: made to keep the window's.
 _TOP_CAMPAIGNS_SQL: Final = (
-    "SELECT cp.id, cp.name, cp.status, count(c.id) AS dials FROM campaigns cp "
-    f"JOIN calls c ON c.campaign_id = cp.id AND {_DIALS_RANGE} "
-    "GROUP BY cp.id, cp.name, cp.status, cp.created_at "
-    "ORDER BY dials DESC, cp.created_at DESC, cp.id LIMIT :limit"
+    "SELECT cp.id, cp.name, cp.status, d.dials FROM (SELECT c.campaign_id, count(*) AS dials "
+    f"FROM calls c WHERE c.campaign_id IS NOT NULL AND {_DIALS_RANGE} GROUP BY 1) d "
+    "JOIN campaigns cp ON cp.id = d.campaign_id "
+    "ORDER BY d.dials DESC, cp.created_at DESC, cp.id LIMIT :limit"
 )
 _ONE_CAMPAIGN_SQL: Final = "SELECT cp.id, cp.name, cp.status FROM campaigns cp WHERE cp.id = :cid"
 
@@ -700,10 +702,13 @@ def _groups_sql(by: CallGroupBy) -> str:
     # A caller with no lead name is named from the campaign list that holds their number:
     # the people a campaign rang were named by the owner who uploaded the list. Matched on
     # the number rather than the call's campaign, so a listed person who rings back is named
-    # too. Only the caller grouping reads it, and only for the rows the page shows.
+    # too. Only the caller grouping reads it, and only for the rows the page shows. Through the
+    # campaigns, whose key with the number is indexed: on the number alone each row of the page
+    # read every contact on file.
     listed = (
-        "(SELECT cc.name FROM campaign_contacts cc WHERE cc.phone_e164 = g.party "
-        "AND btrim(cc.name) <> '' ORDER BY cc.created_at DESC LIMIT 1)"
+        "(SELECT cc.name FROM campaigns cm JOIN campaign_contacts cc "
+        "ON cc.campaign_id = cm.id AND cc.phone_e164 = g.party "
+        "WHERE btrim(cc.name) <> '' ORDER BY cc.created_at DESC LIMIT 1)"
         if by == "caller"
         else "NULL"
     )
