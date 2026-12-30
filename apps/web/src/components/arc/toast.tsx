@@ -52,8 +52,6 @@ import { readToastScene, toastPlace } from "./toast-place";
 import { ToastContext, createStore, timeToRead, type Store, type ToastKind, type ToastRecord } from "./toastStore";
 
 const MAX_VISIBLE = 3;
-/** A phone, upright or on its side. */
-const SMALL_SCREEN = "(max-width: 639.98px), (max-height: 500px)";
 const EMPTY: ToastRecord[] = [];
 
 export type ToastProviderProps = {
@@ -114,14 +112,14 @@ function useDocumentHidden(): boolean {
   );
 }
 
+/** A phone, upright or on its side. */
 function useSmallScreen(): boolean {
   return useSyncExternalStore(
     (onChange) => {
-      const query = window.matchMedia?.(SMALL_SCREEN);
-      query?.addEventListener?.("change", onChange);
-      return () => query?.removeEventListener?.("change", onChange);
+      window.addEventListener("resize", onChange);
+      return () => window.removeEventListener("resize", onChange);
     },
-    () => window.matchMedia?.(SMALL_SCREEN).matches ?? false,
+    () => window.innerWidth < 640 || window.innerHeight <= 500,
     () => false,
   );
 }

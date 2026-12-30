@@ -108,8 +108,6 @@ function stubDesktopViewport(): void {
         return noopList(query, false);
       // A phone on its side, where the strips over the bar scroll away with the page.
       if (query === "(max-height: 500px)") return noopList(query, false);
-      // The messages: one at a time on a phone.
-      if (query === "(max-width: 639.98px), (max-height: 500px)") return noopList(query, false);
       // The client's top bar: a phone's own view of a page is offered on a computer, and a phone's menu
       // also holds Help.
       if (query === "(min-width: 64rem)") return noopList(query, true);
