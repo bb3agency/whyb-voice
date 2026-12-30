@@ -7,6 +7,7 @@ prefix (`numbers/phone-numbers.md`, read 19 Dec 2026)."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator
@@ -380,6 +381,19 @@ async def _application(tenant_id: UUID) -> Any:
         ).one()
 
 
+async def _certificate_notes(tenant_id: UUID) -> int:
+    """How many times the client was promised word about its number."""
+    async with untenanted_session() as session:
+        found = await session.scalar(
+            text(
+                "SELECT count(*) FROM outbox_messages WHERE job = 'notify_new_number' "
+                "AND payload->>'tenant_id' = :t"
+            ),
+            {"t": str(tenant_id)},
+        )
+    return int(found or 0)
+
+
 async def _verdict(tenant_id: UUID) -> str:
     async with tenant_session(tenant_id) as session:
         return await papers_by_itself.read_verdict(session, tenant_id=tenant_id)
@@ -712,6 +726,43 @@ async def test_a_new_certificate_still_goes_after_a_try_that_filed_nothing(
     ran = await jobs.send_number_papers({"job_try": 2}, {"tenant_id": str(tenant_id)})
     assert ran == "send"
     assert (await _application(tenant_id)).status == "submitted"
+
+
+@pytest.mark.parametrize("stopped", [asyncio.CancelledError(), httpx.ReadTimeout("no answer")])
+async def test_a_new_certificate_that_never_arrived_is_sent_again(
+    hooks: httpx.AsyncClient,
+    phones: Phones,
+    store: dict[str, bytes],
+    alarms: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    stopped: BaseException,
+) -> None:
+    """FAILS IF: a worker stopped, or an answer lost, while the certificate that answers a
+    rejection was on its way has the old rejection read as the answer to it: nothing is filed
+    again, and the client is told a second time that its certificate was not accepted."""
+    tenant_id = await _client()
+    await _filed(tenant_id, store)
+    await _run_owed(tenant_id)
+    phones.decide("rejected", reason="Plivo: the certificate is blurred")
+    await _tell_decision(hooks, phones, tenant_id)
+    told, turned_down = await _certificate_notes(tenant_id), list(alarms)
+    await _certificate(tenant_id, store, kind="udyam", slot="business_second")
+    payload = {"tenant_id": str(tenant_id)}
+
+    async def lost(*_a: Any, **_kw: Any) -> None:
+        raise stopped
+
+    with monkeypatch.context() as patched:
+        patched.setattr(PlivoPapers, "send", lost)
+        with pytest.raises((asyncio.CancelledError, Retry)):
+            await jobs.send_number_papers({"job_try": 1}, payload)
+    # Too soon to say it never arrived.
+    with pytest.raises(Retry):
+        await jobs.send_number_papers({"job_try": 2}, payload)
+    await _age_filing(tenant_id)
+    assert await jobs.send_number_papers({"job_try": 3}, payload) == "send"
+    assert (await _application(tenant_id)).status == "submitted"
+    assert await _certificate_notes(tenant_id) == told and alarms == turned_down
 
 
 async def test_papers_the_phone_company_will_not_take_are_kept_for_a_person_and_not_retried(

@@ -173,7 +173,10 @@ async def _store(
             "EXCLUDED.attempt THEN number_applications.vendor_ref END), "
             "filed_by = EXCLUDED.filed_by, attempt = EXCLUDED.attempt, note = EXCLUDED.note, "
             "sent_at = CASE WHEN :sent THEN now() ELSE number_applications.sent_at END, "
-            "checked_at = now(), updated_at = now(), carrier_account_ref = "
+            # A filing is no reading, and the last one is what `check_papers` puts a correction
+            # that never arrived back to.
+            "checked_at = CASE WHEN :sent THEN number_applications.checked_at ELSE now() END, "
+            "updated_at = now(), carrier_account_ref = "
             "COALESCE(EXCLUDED.carrier_account_ref, number_applications.carrier_account_ref)"
         ),
         {
@@ -332,10 +335,15 @@ async def _put_back(tenant_id: UUID, *, account: PapersAccount, before: Applicat
         # (`papers_by_itself`): left at this one's, the certificate that caused it reads as sent.
         await session.execute(
             text(
-                "UPDATE number_applications SET sent_at = :sent WHERE tenant_id = :tid "
-                "AND account = :acc"
+                "UPDATE number_applications SET sent_at = :sent, checked_at = :checked "
+                "WHERE tenant_id = :tid AND account = :acc"
             ),
-            {"sent": before.sent_at, "tid": tenant_id, "acc": account},
+            {
+                "sent": before.sent_at,
+                "checked": before.checked_at,
+                "tid": tenant_id,
+                "acc": account,
+            },
         )
 
 
@@ -577,12 +585,17 @@ async def check_papers(
                 marker=_marker(tenant_id, application.attempt),
                 account_ref=application.account_ref,
             )
-    if state is None:
+    # A correction keeps the application's id, so one that never arrived reads as the rejection
+    # it was sent to answer.
+    unanswered = application.status == "sending" and application.ref is not None
+    not_arrived = unanswered and state is not None and state.status == "rejected"
+    if state is None or not_arrived:
         if (
             application.status == "sending"
             and datetime.now(UTC) - application.sent_at < FILING_WITHIN
         ):
             return None
+    if state is None:
         # Deleted there, or it never arrived: it has to be sent again.
         state = PapersState(status="expired", note="The account holds no such application.")
     async with tenant_session(tenant_id) as session:
@@ -617,6 +630,21 @@ async def check_papers(
             attempt=application.attempt,
             sent=False,
         )
+        if not_arrived:
+            # Back to the reading that asked for this certificate, which is newer than that and so
+            # is filed again (`papers_by_itself`). The client was told of that rejection then.
+            await session.execute(
+                text(
+                    "UPDATE number_applications SET sent_at = :read WHERE tenant_id = :tid "
+                    "AND account = :acc"
+                ),
+                {
+                    "read": application.checked_at or application.sent_at,
+                    "tid": tenant_id,
+                    "acc": account,
+                },
+            )
+            return None
         if state.status != now.status:
             await _say_what_is_next(
                 session, tenant_id=tenant_id, account=account, status=state.status
