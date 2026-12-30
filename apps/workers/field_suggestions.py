@@ -6,7 +6,8 @@ Queued through the outbox by `agents/field_suggestions.queue_pass`. One pass:
 
 1. **Claim** `field_suggestions_state` from `queued` to `running` (compare-and-swap).
 2. **Read** the business's details, the job's script, the quick facts, the job's list,
-   and the unlisted answers and captured choices of its calls in the last `RECENT_DAYS` days.
+   and the unlisted answers (once the owner has turned Pip on) and captured choices of its calls
+   in the last `RECENT_DAYS` days.
    Everything a caller said is redacted first (D-127 G-1/G-2), and the question goes to Gemini only
    (`gemini_only`, D-827's rule for caller words: Sarvam's terms permit training on inputs).
 3. **Unchanged?** When these hash the same as the last finished pass, nothing is spent. The
@@ -85,6 +86,7 @@ from apps.api.billing.models import (
     ASSIST_FEATURE_FIELD_SUGGESTIONS_ABSORBED,
 )
 from apps.api.billing.trials import trial_billing_active
+from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -795,6 +797,10 @@ async def gather(tenant_id: UUID, kind: JobKind, job_id: UUID, *, dismissed: lis
         facts = await list_pinned(session)
         fields = await current_fields(session, kind, job_id)
         choice_keys = [f.key for f in fields if f.type == "enum"]
+        # The one part of this that callers said. A pass runs before Pip is turned on too (the
+        # business's details or its facts changed, "Check again"), and then reads only what the
+        # business wrote: nothing from its calls reaches a model before the owner's yes.
+        pip_on = await account_content_may_reach_models(session, tenant_id=tenant_id)
         unlisted_rows = (
             (
                 await session.execute(
@@ -808,7 +814,7 @@ async def gather(tenant_id: UUID, kind: JobKind, job_id: UUID, *, dismissed: lis
                     {"jid": job_id},
                 )
             ).all()
-            if choice_keys
+            if choice_keys and pip_on
             else []
         )
         captured_rows = (
