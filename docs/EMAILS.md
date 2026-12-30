@@ -79,10 +79,10 @@ company's support desk.
 | N2 | Account reopened | a closed account is restored before erasure | billing address + active owners | `workers/account_closure.py` |
 | N1b | Account suspended | an operator suspends an account (Account state) | billing address + active owners | `workers/account_closure.py` |
 | N1c | Suspension lifted | an operator makes a suspended account active | billing address + active owners | `workers/account_closure.py` |
-| N1d | Agreements changed | a material revision of an agreement the client accepted is released, 30 days before it binds (D-1230) | billing address + active owners | `workers/terms_notice.py` |
+| N1d | Agreements changed | a material revision of an agreement the client accepted, or of a page nobody accepts, is released; one email a week at most, 30 days before it binds (D-1230, D-1361) | billing address + active owners | `workers/terms_notice.py` |
 | N3 | Trial started | a free trial begins | billing address | `workers/trial_notices.py` |
 | N4 | Trial ending | about a day before the trial ends | billing address | `workers/trial_notices.py` |
-| N5 | Free test minutes used | trial minutes run out before the end date | billing address | `workers/trial_notices.py` |
+| N5 | Free test minutes used | the minutes of a client that has not paid run out before the end date | billing address | `workers/trial_notices.py` |
 | N6 | Maintenance planned / changed / started / finished | an operator schedules, amends, opens or closes a window | billing address + active owners | `workers/maintenance.py` |
 | N7 | Line notice (healer) | an agent's line is struggling, down, back, its script or voice was changed, or a platform outage (D-701) | billing address + active owners | `workers/healer.py`, `healer/notices.py` |
 | N8 | Number held / about to be released / released | a number goes on hold, its release is near, or it is released | billing address + active owners | `workers/number_holds.py` |

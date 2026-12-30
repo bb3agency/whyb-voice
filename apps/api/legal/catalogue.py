@@ -105,6 +105,13 @@ PRE_REVIEW_SUFFIX = "+pre-review"
 #: Thirty whole days between the day the email goes and the day the revision binds.
 NOTICE: Final = timedelta(days=31)
 
+#: One email a week at most says that our agreements changed (D-1361): what is released within this
+#: long of the last one waits for the end of it and goes out together.
+EMAIL_EVERY: Final = timedelta(days=7)
+#: The first release day that waits. Until then each day's revisions were emailed on their own, and
+#: the days those accounts were told to accept by stand.
+WEEKLY_FROM: Final = date(2026, 12, 30)
+
 
 @dataclass(frozen=True, slots=True)
 class Revision:
@@ -121,9 +128,10 @@ class Revision:
     material: bool
     #: WHY this revision exists, for the reader deciding whether `material` is right.
     note: str
-    #: The IST day the owners are emailed that it changes (`workers/terms_notice`), which starts
-    #: the notice our Terms promise ("we may amend these terms on 30 days' notice by email").
-    #: Every material revision from D-1230 on has one; the older ones, None, bind at once.
+    #: The IST day it is released. The owners are emailed that day, or when the week's email goes
+    #: (`announced_on`, `workers/terms_notice`), which starts the notice our Terms promise ("we may
+    #: amend these terms on 30 days' notice by email"). Every material revision from D-1230 on has
+    #: one; the older ones, None, bind at once.
     notified_on: date | None = None
     #: What changes, in the client's words, for that email. Goes with `notified_on`.
     summary: str = ""
@@ -131,7 +139,7 @@ class Revision:
     @property
     def binds_from(self) -> date | None:
         """The first IST day an account that has not accepted it is stopped; None for at once."""
-        return None if self.notified_on is None else self.notified_on + NOTICE
+        return None if self.notified_on is None else announced_on(self.notified_on) + NOTICE
 
 
 @dataclass(frozen=True, slots=True)
@@ -232,7 +240,7 @@ _CALENDAR_BOTH_WAYS: Final = (
 #
 # A MATERIAL one also takes `notified_on`, the day it is released, and `summary`: every account
 # that accepted the version before is emailed, and goes on under it for the thirty days our Terms
-# promise.
+# promise. One of a document nobody accepts is told in the same email.
 #
 # THE MIRROR'S ENTRY CARRIES ONE MORE FIELD THAN THIS ONE: a `contentHash` of the words
 # that revision publishes (see the header). Append the revision in both files, and print
@@ -1816,6 +1824,24 @@ BLOCKING_SLUGS: tuple[str, ...] = tuple(doc.slug for doc in DOCUMENTS if doc.blo
 ACCEPTABLE_SLUGS: frozenset[str] = frozenset(BLOCKING_SLUGS)
 
 
+def announced_on(released: date) -> date:
+    """The IST day the email about what was released on `released` goes to the owners.
+
+    From the release days alone, so the email, the day an agreement binds and the day the console
+    says to accept by are the same for everybody and never disagree. A release on the very day a
+    week's email goes waits for the next: that email may have left already."""
+    last: date | None = None
+    days = {rev.notified_on for spec in DOCUMENTS for rev in spec.revisions if rev.notified_on}
+    for day in sorted(days):
+        if day > released:
+            break
+        if last is None or day < WEEKLY_FROM or day - last >= EMAIL_EVERY:
+            last = day
+        elif day >= last:
+            last += EMAIL_EVERY
+    return released if last is None else last
+
+
 def document(slug: str) -> LegalDocumentSpec | None:
     """Resolve a slug. A linear scan over eight entries rather than a dict, for the
     reason `apps/web/src/lib/legal/index.ts::legalDocument` gives: the argument comes off
@@ -1922,12 +1948,15 @@ __all__ = [
     "ACCEPTABLE_SLUGS",
     "BLOCKING_SLUGS",
     "DOCUMENTS",
+    "EMAIL_EVERY",
     "NOTICE",
     "PENDING_LEGAL_REVIEW",
     "PRE_REVIEW_SUFFIX",
+    "WEEKLY_FROM",
     "LegalDocumentSpec",
     "Revision",
     "accept_by",
+    "announced_on",
     "awaiting_acceptance",
     "binds_now",
     "changed_since",
