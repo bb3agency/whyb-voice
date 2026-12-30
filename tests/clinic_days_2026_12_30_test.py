@@ -2,12 +2,29 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime, time, timedelta
+from uuid import uuid4
 
 import pytest
-from apps.api.appointments import lists
+from apps.api.appointments import calendar_sync, lists, service
+from apps.api.appointments.rules import Figures, as_good_as_reminded
 from apps.api.campaigns.list_table import from_text
+from apps.api.crm import attention
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL
+from apps.api.db.session import tenant_session
+from apps.workers.appointments import appointment_tick
+from apps.workers.pipeline import _withdraw_goal_stage
+from sqlalchemy import text
+from tests.appointments_calendar_test import _channel
+from tests.appointments_calls_test import _ring
+from tests.appointments_routes_test import BASE
+from tests.appointments_support import RAVI, Calendar, book, clinic, google, held, soon, times
+from tests.business_profile_test import _owner
+from tests.callback_dispatch_test import _daytime
+from tests.lead_columns_test import _client
 from whyb_shared.calling_window import IST
+
+__all__ = ["_daytime", "google"]
 
 #: Tuesday, with the list for that day.
 NOW = datetime(2026, 12, 29, 8, 30, tzinfo=IST)
@@ -78,3 +95,184 @@ def test_somebody_with_no_number_gives_nobody_else_their_day() -> None:
         [("Ravi", "29 Dec 2026 17:00"), ("Uma", "29 Dec 2026 18:00")],
         ["no_phone"],
     )
+
+
+@pytest.mark.parametrize(
+    ("talked", "starts", "told"),
+    [
+        # Before calls open, for that morning: the reminder would ring them ten minutes later.
+        ("29 08:50", "29 10:15", True),
+        ("29 10:00", "29 11:30", True),
+        # The night before, and long enough ahead: they are reminded in the morning.
+        ("29 21:30", "30 10:30", False),
+        ("29 08:50", "29 16:30", False),
+        ("29 12:00", "30 10:15", False),
+    ],
+)
+def test_somebody_who_took_a_time_before_nine_is_not_rung_at_nine(
+    talked: str, starts: str, told: bool
+) -> None:
+    """FAILS IF: somebody books at 8:50 for 10:15 and their phone rings at 9 to remind them."""
+    figures = Figures(
+        reminder_on=True,
+        reminder_minutes=120,
+        evening_at=time(19),
+        tries=1,
+        retry_minutes=20,
+        late_on=False,
+        late_minutes=10,
+    )
+
+    def at(words: str) -> datetime:
+        return datetime.strptime(f"2026-12-{words}", "%Y-%m-%d %H:%M").replace(tzinfo=IST)
+
+    assert as_good_as_reminded(at(starts), figures, talked_at=at(talked)) is told
+
+
+@pytest.mark.parametrize(
+    ("wanted_in", "listed"),
+    [(timedelta(hours=26), True), (None, True), (-timedelta(minutes=5), False)],
+)
+async def test_another_time_asked_for_on_the_late_call_waits_for_the_owner(
+    wanted_in: timedelta | None, listed: bool
+) -> None:
+    """FAILS IF: ten minutes after their time somebody says "tomorrow at 11 instead", and Needs
+    attention and the bell never tell the owner."""
+    tenant_id, _, _ = await clinic()
+    row, now = await book(tenant_id, soon()), datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE appointments SET starts_at = :at WHERE id = :id"),
+            {"at": now - timedelta(minutes=12), "id": row.id},
+        )
+    row = await held(tenant_id, row.id)
+    async with tenant_session(tenant_id) as session:
+        await service.wants_time(
+            session,
+            row,
+            wanted_at=None if wanted_in is None else now + wanted_in,
+            words=None,
+            tenant_id=tenant_id,
+            by=service.Actor("caller"),
+        )
+    async with tenant_session(tenant_id) as session:
+        found = await attention.bookings_waiting(session)
+    assert [item.id for item in found.items] == ([str(row.id)] if listed else [])
+
+
+@pytest.mark.parametrize(("starts_in", "why"), [(3, "too_late"), (30, None)])
+async def test_a_reminder_that_has_to_wait_past_the_time_says_so(
+    starts_in: int, why: str | None
+) -> None:
+    """FAILS IF: somebody rung three times about today's visit moves it to tomorrow morning, may
+    not be rung again before it, and the page goes on as if a reminder were coming."""
+    tenant_id, agent_id, _ = await clinic()
+    row = await book(tenant_id, soon())
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE appointments SET starts_at = now() + make_interval(hours => :h)"),
+            {"h": starts_in},
+        )
+        for _ in range(3):
+            await session.execute(
+                text(
+                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                    "status, from_e164, to_e164, created_at, updated_at) VALUES "
+                    "(gen_random_uuid(), :t, :a, gen_random_uuid()::text, 'outbound', "
+                    "'no_answer', '+918000000001', :p, now() - interval '2 hours', now())"
+                ),
+                {"t": tenant_id, "a": agent_id, "p": RAVI},
+            )
+    assert (await _ring(tenant_id, row.id))["dialled"] == 0
+    await appointment_tick({})
+    async with _client() as http:
+        shown = await http.get(f"{BASE}/{row.id}", headers=await _owner(tenant_id))
+    assert (shown.json()["next_call"], shown.json()["no_call_reason"]) == (None, why)
+    assert (await held(tenant_id, row.id)).state == "booked"
+
+
+async def test_two_children_written_into_the_calendar_for_one_time_are_both_here(
+    google: Calendar,
+) -> None:
+    """FAILS IF: the doctor writes Rahul and Priya in for four, and the desk's page has Rahul."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    for event_id, title in (
+        ("typed1", f"Rahul fever {RAVI}"),
+        ("typed2", f"Priya fever {RAVI}"),
+        ("copied", f"Rahul fever {RAVI}"),
+    ):
+        google.by_hand(event_id, summary=title, created="2026-12-01T10:00:00Z", **times(soon()))
+    for added in (2, 0):
+        assert (await calendar_sync.pull(tenant_id, await _channel(tenant_id))).added == added
+    async with tenant_session(tenant_id) as session:
+        names = await session.execute(text("SELECT name FROM appointments ORDER BY name"))
+        assert names.scalars().all() == ["Priya fever", "Rahul fever"]
+
+
+@pytest.mark.parametrize("test_call", [True, False])
+async def test_a_visit_booked_on_a_call_is_the_calls_move_and_not_the_teams(
+    test_call: bool,
+) -> None:
+    """FAILS IF: the owner's test call that books a visit is counted as an interested patient, or
+    a caller who booked reads "Set by your team"."""
+    tenant_id, agent_id, _ = await clinic()
+    call_id = uuid4()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
+                "from_e164, to_e164, paid_test_call, created_at, updated_at) VALUES (:id, :t, :a, "
+                ":e, 'inbound', 'in_progress', :p, '+918000000001', :test, now(), now())"
+            ),
+            {
+                "id": call_id,
+                "t": tenant_id,
+                "a": agent_id,
+                "e": str(call_id),
+                "p": RAVI,
+                "test": test_call,
+            },
+        )
+        row, _ = await service.create(
+            session,
+            service.New(
+                name="Ravi",
+                phone_e164=RAVI,
+                starts_at=soon(),
+                ends_at=soon() + timedelta(minutes=30),
+                source="call",
+                agent_id=agent_id,
+                source_call_id=call_id,
+            ),
+            tenant_id=tenant_id,
+            by=service.Actor("agent", call_id=call_id),
+        )
+    async with tenant_session(tenant_id) as session:
+        counted = await session.scalar(text(f"SELECT count(*) FROM {BECAME_LEADS_SQL} AS bl"))
+        found = await session.execute(text("SELECT id, status, status_set_by FROM leads"))
+        lead_id, status, set_by = found.one()
+        # What a later reading of that call says of the goal leaves a visit that stands alone.
+        await session.execute(text("UPDATE leads SET last_call_id = :c"), {"c": call_id})
+        withdrawn = await _withdraw_goal_stage(session, lead_id, "interested", call_id=call_id)
+    assert (counted, status, set_by) == (0 if test_call else 1, "hot", "system")
+    assert not withdrawn
+    async with tenant_session(tenant_id) as session:
+        await service.cancel(
+            session,
+            await service.get(session, row.id, lock=True),
+            tenant_id=tenant_id,
+            by=service.Actor("caller", call_id=call_id),
+        )
+        assert await _withdraw_goal_stage(session, lead_id, "interested", call_id=call_id)
+
+
+@pytest.mark.parametrize("days", [-1, 500])
+async def test_a_day_that_cannot_be_kept_is_refused_in_whole_sentences(days: int) -> None:
+    """FAILS IF: under "That time has passed" the desk reads a list of one, "in the past"."""
+    tenant_id, _, _ = await clinic()
+    body = {"name": "Nila", "phone": RAVI, "starts_at": soon(days).isoformat()}
+    async with _client() as http:
+        answer = await http.post(BASE, json=body, headers=await _owner(tenant_id))
+    said = answer.json()
+    assert (answer.status_code, said["remediation"]) == (422, "Nothing was saved.")
+    assert not said.get("errors")
