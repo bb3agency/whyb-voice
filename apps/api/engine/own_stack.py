@@ -35,6 +35,8 @@ from whyb_shared.engine import (
     PLATFORM_CALL_VARIABLES,
     REASON_VARIABLE,
     TODAY_VARIABLE,
+    WE_RANG_MAX,
+    WE_RANG_VARIABLE,
     AgentConfig,
     CallContext,
     ExecutionSnapshot,
@@ -403,7 +405,12 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
             if not ctx.details_from_lead or reads_as_a_detail(value)
         }
     )
-    named = {key: call_variable_value(value) for key, value in ctx.fields.items()}
+    named = {
+        key: call_variable_value(value, WE_RANG_MAX)
+        if key == WE_RANG_VARIABLE
+        else call_variable_value(value)
+        for key, value in ctx.fields.items()
+    }
     platform = {
         PHONE_VARIABLE: phone_value(to),
         DETAILS_VARIABLE: call_details_value(dict(ctx.contact_details)),

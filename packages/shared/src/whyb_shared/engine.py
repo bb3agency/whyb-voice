@@ -3887,6 +3887,9 @@ CALL_BACK_LINE: Final = f"Call back booked: {{{{{CALL_BACK_VARIABLE}}}}}"
 #: call of 20 Dec 2026 the agent did not know, and said nothing to it.
 WE_RANG_VARIABLE: Final = "rang"
 WE_RANG_LINE: Final = f"We rang: {{{{{WE_RANG_VARIABLE}}}}}"
+#: Its own room: where that call played a campaign's message it also holds what the message said
+#: (D-1359), which 150 characters cut in half.
+WE_RANG_MAX: Final = 1_200
 
 #: What a placed call actually opened with (D-1026). One engine agent serves every dial of a
 #: campaign or line, and its START OF THE CALL quotes one greeting, while a dial may open with
@@ -7246,6 +7249,7 @@ __all__ = [
     "VOICE_STYLE_GUIDANCE",
     "WEBHOOK_AUTH_BY_ENGINE",
     "WE_RANG_LINE",
+    "WE_RANG_MAX",
     "WE_RANG_VARIABLE",
     "WITHHELD_NUMBER_RULE",
     "ActionParamType",
