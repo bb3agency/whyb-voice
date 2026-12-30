@@ -74,9 +74,9 @@ from apps.workers.extraction import ASSIST_LADDER_LEGS
 from apps.workers.first_run import documents_block
 from apps.workers.lead_fields_draft import business_context
 from apps.workers.redaction import MASK, redact
-from apps.workers.script_assist import JsonAnswer, ask_json
+from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
 from apps.workers.script_proposal import PROPOSAL_MAX_TOKENS, PROPOSAL_REQUEST_TIMEOUT_S
-from apps.workers.training_sections import FIELDS_ASK, SCHEMA, corpus_of
+from apps.workers.training_sections import FIELDS_ASK, SCHEMA, corpus_of, refused_as
 from apps.workers.training_sections import written as built_training
 
 log = get_logger(__name__)
@@ -570,8 +570,11 @@ class _Run:
         if fix:
             request += f"\n\nFIX THESE:\n{fix}"
 
-        def parse(raw: dict[str, Any]) -> str | None:
+        def parse(raw: dict[str, Any], *, last: bool = False) -> str | None:
             built = built_training(raw, self.corpus)
+            wrong = None if last else refused_as(built)
+            if wrong is not None:
+                raise UnusableAnswerError(wrong)
             if not built.text or len(built.text) > company_training.TRAINING_MAX:
                 return None
             # Repairs and shortenings rewrite the same material: the first write's answer
@@ -586,6 +589,9 @@ class _Run:
             request,
             self.ask + tail,
             parse=parse,
+            # What passes of the answer that came back after the one repair, or of the first
+            # one when the repair never did.
+            salvage=lambda raw: parse(raw, last=True),
             azure_format=_WRITE_FORMAT,
             tenant_leg=self.tenant_leg,
             quota_exhausted=self.quota_exhausted,
