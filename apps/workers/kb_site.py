@@ -91,6 +91,9 @@ SITEMAPS: Final = 10
 SITEMAP_ADDRESSES: Final = 5_000
 #: Links are followed this far from the front page.
 DEPTH: Final = 2
+#: The different links looked at of one page, half from its start and half from its end, where the
+#: menu and the footer are. A list of a hundred thousand would be minutes of work a page.
+LINKS_A_PAGE: Final = 2_000
 #: A page with fewer words of its own than this says nothing ("Page 2").
 LEAST_WORDS: Final = 5
 #: Pages in a row a site may refuse before it is left alone.
@@ -333,28 +336,42 @@ def _is_of_no_pages(url: str) -> bool:
     return bool(names & page_words.spoken_items("leave_out_steps"))
 
 
+def _add_all(visit: _Visit, plan: Plan, pages: Sequence[str]) -> None:
+    for page in pages:
+        if visit.over():
+            return
+        plan.add(page, depth=1)
+
+
+def _ours(plan: Plan, maps: Sequence[str], asked: set[str]) -> list[str]:
+    """The maps that are this site's own, each once and none that stands in `asked`, where they are
+    put: a map may name thousands of others."""
+    new = {address_key(url): url for url in maps[:SITEMAP_ADDRESSES] if plan.site.holds(url)}
+    found = [url for key, url in new.items() if key not in asked]
+    asked |= new.keys()
+    return found
+
+
 async def _sitemap_pages(visit: _Visit, plan: Plan, home: str) -> None:
-    waiting = [*plan.robots.sitemaps]
-    waiting += [absolute(path, page=home) for path in ("/sitemap.xml", "/sitemap_index.xml")]
-    asked: set[str] = set()
+    known: set[str] = set()
+    usual = [absolute(path, page=home) for path in ("/sitemap.xml", "/sitemap_index.xml")]
+    waiting = _ours(plan, plan.robots.sitemaps, known) + _ours(plan, usual, known)
+    asked = 0
     named = False
-    while waiting and len(asked) < SITEMAPS and not visit.over():
+    while waiting and asked < SITEMAPS and not visit.over():
         # The map of the pages before the map of the tags.
         waiting.sort(key=_is_of_no_pages)
         url = waiting.pop(0)
-        if address_key(url) in asked or not plan.site.holds(url):
-            continue
-        asked.add(address_key(url))
         if named and url.endswith("/sitemap_index.xml"):
             continue
+        asked += 1
         answer = await visit.open(url, accept="application/xml,text/xml,*/*")
         if answer is None or not answer.body:
             continue
         pages, maps = await asyncio.to_thread(read_sitemap, answer.body, most=SITEMAP_ADDRESSES)
         named = named or bool(pages or maps)
-        waiting = [*maps, *waiting]
-        for page in pages:
-            plan.add(page, depth=1)
+        waiting = [*_ours(plan, maps, known), *waiting]
+        await asyncio.to_thread(_add_all, visit, plan, pages)
 
 
 # --- reading ------------------------------------------------------------------------------
@@ -402,7 +419,7 @@ class _Reader:
                     return
                 done, _ = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
                 for task in done:
-                    self.settle(running.pop(task), *task.result())
+                    await self.settle(running.pop(task), *task.result())
         finally:
             for task in running:
                 task.cancel()
@@ -414,7 +431,7 @@ class _Reader:
     def _may_follow(self, url: str) -> bool:
         return self.plan.site.holds(url) and self.plan.robots.allows(url)
 
-    def settle(self, target: _Target, answer: Answer | None, page: Page | None) -> None:
+    async def settle(self, target: _Target, answer: Answer | None, page: Page | None) -> None:
         reading, held = self.reading, target.held
         if answer is None:
             if held is None:
@@ -440,7 +457,8 @@ class _Reader:
                 reading.unanswered += 1
             return
         if target.depth < DEPTH:
-            self.follow(answer.url, page, depth=target.depth + 1)
+            # In a thread, since a page of many links is slow to go through and this is the loop.
+            await asyncio.to_thread(self.follow, answer.url, page, depth=target.depth + 1)
         self.plan.knows(answer.url)
         if key in self._keys and held is None:
             return
@@ -456,7 +474,12 @@ class _Reader:
             reading.pages.append(found)
 
     def follow(self, url: str, page: Page, *, depth: int) -> None:
-        for link in page.links:
+        links = list(dict.fromkeys(page.links))
+        if len(links) > LINKS_A_PAGE:
+            links = links[: LINKS_A_PAGE // 2] + links[-LINKS_A_PAGE // 2 :]
+        for link in links:
+            if self.visit.over():
+                return
             self.plan.add(absolute(link.href, page=url, base=page.base), link.words, depth=depth)
 
     def _twice(self, new: _Found) -> bool:
@@ -495,7 +518,7 @@ async def _look(
     reader = _Reader(visit, plan, reading, wanted=0)
     by_key = {address_key(h.url): h for h in held if site.holds(h.url)}
     front_held = by_key.get(address_key(home))
-    reader.settle(_Target(home, 0, front_held), answer, page)
+    await reader.settle(_Target(home, 0, front_held), answer, page)
     if reading.scripted and not of_site and not page.links:
         raise SiteNotReadError(SCRIPTED)
     for known in of_site:

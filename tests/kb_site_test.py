@@ -782,3 +782,44 @@ async def test_the_routes_answer_as_agreed_and_each_write_is_audited(web: Web) -
             (action, str(user), site["id"])
             for action in ("kb.site_added", "kb.site_read", "kb.site_removed")
         ]
+
+
+async def test_a_page_of_endless_links_costs_a_bounded_look(web: Web) -> None:
+    """The menu and the footer of such a page are still followed."""
+    endless = "".join(f'<a href="/shop/item{n}z">w</a>' for n in range(30_000))
+    web.site(CLINIC | {"/": CLINIC["/"].replace("</main>", f"{endless}</main>")})
+    web.site({"/": web.pages[f"{HOST}/"].replace("</footer>", '<a href="/map">Map</a></footer>')})
+    looked: list[str] = []
+    add = kb_site.Plan.add
+
+    def counted(plan: kb_site.Plan, url: str, words: str = "", *, depth: int) -> None:
+        looked.append(url)
+        add(plan, url, words, depth=depth)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(kb_site.Plan, "add", counted)
+        site = await _read(await _tenant())
+    assert {"/fees", "/contact", "/map"} <= {p["url"].removeprefix(HOST) for p in site["pages"]}
+    assert len(looked) < 3 * kb_site.LINKS_A_PAGE
+
+
+async def test_a_site_that_names_endless_sitemaps_is_read_without_them(
+    web: Web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ns = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
+    many = "".join(f"\nSitemap: https://else{n}.example/a.xml" for n in range(20_000))
+    maps = "".join(f"<sitemap><loc>{HOST}/m.xml?utm_id={n}</loc></sitemap>" for n in range(9_000))
+    index = f"<sitemapindex {ns}>{maps}</sitemapindex>"
+    web.site(CLINIC | {"/robots.txt": f"User-agent: *{many}", "/sitemap.xml": index})
+    sorts: list[str] = []
+    named = kb_site._is_of_no_pages
+
+    def counted(url: str) -> bool:
+        sorts.append(url)
+        return named(url)
+
+    monkeypatch.setattr(kb_site, "_is_of_no_pages", counted)
+    site = await _read(await _tenant())
+    assert (site["state"], site["pages_read"]) == ("ready", 6)
+    assert len([url for url in web.asked if ".xml" in url]) <= kb_site.SITEMAPS
+    assert f"{HOST}/sitemap.xml" in web.asked and len(sorts) < 100
