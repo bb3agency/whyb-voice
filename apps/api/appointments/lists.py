@@ -66,6 +66,11 @@ _WEEKDAY: Final = re.compile(
     r"(mon|tue|wed|thu|fri|sat|sun))\b",
     re.I,
 )
+#: A line that is a weekday and nothing else, over the rows of that day.
+_ONE_WEEKDAY: Final = re.compile(
+    r"\W*(mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|ur)?(?:day)?\W*", re.I
+)
+_NOON: Final = re.compile(r"\b(?:12(?:[:.]00)?\s*)?noon\b", re.I)
 _NEAR_DAY: Final = re.compile(r"\b(?:day after tomorrow|tomorrow|today)\b", re.I)
 #: As much of a name as a booking keeps (`schemas.Name`).
 _NAME_MAX: Final = 120
@@ -116,6 +121,19 @@ def day_in(text: str, *, today: date) -> date | None:
     if (numeric := _NUMERIC_DAY.search(said)) is not None:
         return _coming(int(numeric[1]), int(numeric[2]), numeric[3], today)
     return None
+
+
+def _over(said: str, day: date | None, *, today: date, first: bool) -> tuple[date | None, bool]:
+    """The day the rows below a line are for, and whether the line is one that says it: "Wed 30
+    Dec" over that day's rows, or "Appointments 2 Jan" at the top of the list.
+
+    A weekday alone says only that they are not for the day on screen, so they have none."""
+    on = day_in(said, today=today)
+    if on is not None:
+        return (on, True) if first or not _name_alone(said) else (day, False)
+    if (named := _ONE_WEEKDAY.fullmatch(said)) is not None:
+        return (day if day is not None and f"{day:%a}".lower() == named[1].lower() else None), True
+    return day, False
 
 
 def _names_another(cell: str, day: date) -> bool:
@@ -253,7 +271,8 @@ def read(
     person: str | None,
     columns: Mapping[Part, int | None] | None = None,
 ) -> Read:
-    """`day`: the day the list is for, when its rows name none. `columns`: as a person set them."""
+    """`day`: the day the list is for, when neither its rows nor a line over them names one.
+    `columns`: as a person set them."""
     where = dict(columns) if columns is not None else _guess(table, person=person)
     today = ist_wall_clock(now).date()
     bookings: list[Booking] = []
@@ -265,7 +284,7 @@ def read(
         return row[index].strip() if index is not None and index < len(row) else ""
 
     for number, given in enumerate(table.rows, start=1):
-        row = [_in_india(value) for value in given]
+        row = [_NOON.sub("12:00 pm", _in_india(value)) for value in given]
         if not any(value.strip() for value in row):
             continue
         said = " ".join(value for value in row if value.strip())[:80]
@@ -277,6 +296,10 @@ def read(
             own_day = dated
         else:
             clock, own_day = _time_and_rest(cell(row, "day"), known=clock)
+        if not phones and clock is None:
+            day, says_it = _over(said, day, today=today, first=not bookings and not left)
+            if says_it:
+                continue
         apart = {where.get("phone"), where.get("time"), where.get("day")}
         # A row's own words beside its number, for a list with no column of its own for them.
         others = " ".join(value for i, value in enumerate(row) if i not in apart)
@@ -310,10 +333,14 @@ def read(
             left.append(Skipped(number, "twice", said))
             continue
         seen.add((phone, starts_at))
+        # "10 am, 98765 43210, Ravi": what stands before the number is not always who it is.
+        name = _name_alone(cell(row, "name"))
+        if not name and cell(row, "name"):
+            name = _name_alone(others)
         bookings.append(
             Booking(
                 number,
-                _name_alone(cell(row, "name"))[:_NAME_MAX].strip() or None,
+                name[:_NAME_MAX].strip() or None,
                 phone,
                 starts_at,
                 cell(row, "with_whom")[:_NAME_MAX].strip() or None,
