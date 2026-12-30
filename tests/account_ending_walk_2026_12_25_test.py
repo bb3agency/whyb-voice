@@ -387,6 +387,31 @@ async def test_reopening_switches_the_calls_about_bookings_off(mailbox: Mailbox)
     assert not any("bookings" in m["body"] for m in await _read_mail(other, mailbox))
 
 
+async def test_a_booking_call_that_waited_at_the_closing_is_not_told_as_a_call_back(
+    mailbox: Mailbox,
+) -> None:
+    """FAILS IF: the owner is sent to Call-backs for a call about a booking, which is not on that
+    page, or the booking goes on promising the call."""
+    from apps.workers.appointments import appointment_tick
+    from tests.appointments_support import book, clinic, due_now, held, soon
+
+    token = await _admin()
+    tenant_id, _agent, _ = await clinic()
+    await _colleague(tenant_id, role="owner")
+    row = await book(tenant_id, soon())
+    await due_now(tenant_id, row.id)
+    await appointment_tick({})
+    assert (await held(tenant_id, row.id)).call_booked_at is not None
+    await _close(token, tenant_id)
+    await _read_mail(tenant_id, mailbox)
+    await _reopen(token, tenant_id)
+    told = await _read_mail(tenant_id, mailbox)
+    assert told and not any("Call-backs page" in m["body"] for m in told)
+    await appointment_tick({})
+    after = await held(tenant_id, row.id)
+    assert (after.call_booked_at, after.next_call_at, after.no_call_reason) == (None, None, "off")
+
+
 async def test_reopening_rings_nobody_promised_a_call_back_before_the_closing(
     mailbox: Mailbox,
 ) -> None:
