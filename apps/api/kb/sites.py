@@ -227,8 +227,10 @@ async def read_site(
     with `submitted_by`: an operator who reads a client's site again adds pages for review, not in
     the owner's name. Left out, the site's own answer stands.
 
-    A site being read queues nothing: a second job would open the same pages beside the first. One
-    whose job died is settled by `workers/interrupted_work`, after which this works again."""
+    A site being read queues nothing: a second job would open the same pages beside the first. But
+    a `page` given meanwhile is asked for once that reading is over (`kb_site`, `then`), or its
+    address would be lost without a word. One whose job died is settled by
+    `workers/interrupted_work`, after which this works again."""
     settings = get_settings()
     marked = (
         await session.execute(
@@ -253,15 +255,26 @@ async def read_site(
     ).first()
     if marked is not None:
         await _queue(session, tenant_id=tenant_id, site_id=site_id, page=page)
-    return await get_site(session, site_id)
+    site = await get_site(session, site_id)
+    if marked is None and page is not None and _asks_for_more(page, str(site["home_url"])):
+        given = {"then": page, "auto": auto_approve, "by": str(submitted_by or "") or None}
+        await _queue(session, tenant_id=tenant_id, site_id=site_id, **given)
+    return site
 
 
-async def _queue(
-    session: AsyncSession, *, tenant_id: UUID, site_id: UUID, page: str | None = None
-) -> None:
-    payload = {"tenant_id": str(tenant_id), "site_id": str(site_id)}
+def _asks_for_more(page: str, home_url: str) -> bool:
+    """Whether `page` is more than the address the reading that is on began from."""
+    from apps.workers.web_site import address_key, front_page_of
+
+    return address_key(page) not in (address_key(home_url), address_key(front_page_of(home_url)))
+
+
+async def _queue(session: AsyncSession, *, tenant_id: UUID, site_id: UUID, **asked: Any) -> None:
+    given = {key: value for key, value in asked.items() if value is not None}
     await enqueue_outbox(
-        session, job=READ_KB_SITE_JOB, payload={**payload, "page": page} if page else payload
+        session,
+        job=READ_KB_SITE_JOB,
+        payload={"tenant_id": str(tenant_id), "site_id": str(site_id), **given},
     )
 
 
