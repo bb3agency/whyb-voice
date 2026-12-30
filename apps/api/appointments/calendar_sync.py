@@ -563,8 +563,10 @@ async def _apply(
     if event.starts_at is None or event.ends_at is None:
         return 0
     also: dict[str, Any] = {}
+    renamed = False
     if event.name and event.name != row.name and event.name != row.phone_e164:
         also["name"] = event.name
+        renamed = True
     if row.source == "calendar" and event.phone_e164 and event.phone_e164 != row.phone_e164:
         also["phone_e164"] = event.phone_e164
     if (event.starts_at, event.ends_at) != (row.starts_at, row.ends_at) or (
@@ -580,6 +582,9 @@ async def _apply(
             etag=event.etag,
             also=also,
         )
+        if renamed:
+            # A line of its own: whose word the name is decides if a call may say it.
+            await service.note(session, row.id, "edited", service.CALENDAR, tenant_id=tenant_id)
         return 1
     if also:
         await service.edit(
