@@ -19,6 +19,7 @@ import { needsReauthentication } from "@/lib/authn/problems";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
+import { say } from "@/lib/words/say";
 
 import { feeWaiverConfirmation, feePaymentConfirmation } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
@@ -52,7 +53,7 @@ export interface FeeStatusCopy {
 }
 
 export const FEE_STATUS_COPY: Record<FeeStatus, FeeStatusCopy> = {
-  paid: { label: "Paid", tone: "ok" },
+  paid: { get label() { return say("Paid"); }, tone: "ok" },
   due: { label: "Due", tone: "warn" },
   overdue: { label: "Overdue — outgoing calls paused", tone: "stop" },
   waived: { label: "Not charged", tone: "neutral" },

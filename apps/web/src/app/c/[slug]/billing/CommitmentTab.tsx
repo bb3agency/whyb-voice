@@ -12,6 +12,7 @@ import type { Session } from "@/lib/api/client";
 import { useAnswerCommitment, type Commitment, type MyCommitment } from "@/lib/api/commitment";
 import { useOwnAccess } from "@/lib/api/hooks";
 import { formatPayableINR } from "@/lib/numberDisplay";
+import { say } from "@/lib/words/say";
 
 /** "Clear ₹3.75, Studio ₹5.25". */
 export const pricesInOneLine = (commitment: Commitment): string =>
@@ -64,7 +65,7 @@ function OfferToAnswer({ session, commitment, offer }: { session: Session; commi
                   {formatINRExact(voice.standard_inr_per_min)}
                 </s>
               ) : null}
-              <span className="font-semibold">{formatINRExact(voice.price_inr_per_min)} a minute</span>
+              <span className="font-semibold">{say("{join} a minute", { join: formatINRExact(voice.price_inr_per_min) })}</span>
             </Line>
           ))}
           <Line name="Starts">The day you accept</Line>
@@ -98,7 +99,7 @@ function OfferToAnswer({ session, commitment, offer }: { session: Session; commi
             disabled={!write.allowed || (pending && saying !== "decline")}
             onClick={() => feedback.run({ id: offer.id, answer: "decline" })}
           >
-            Not now
+            {say("Not now")}
           </ActionButton>
         </div>
         <RestrictionNote reason={write.reason} />
@@ -149,7 +150,7 @@ function Running({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-2 text-heading text-ink">
-            {amount} a month <StatusPill tone="ok">Active</StatusPill>
+            {say("{minutes} a month", { minutes: amount })} <StatusPill tone="ok">Active</StatusPill>
           </h2>
           <p className="mt-1 text-body text-ink-muted">
             {pricesInOneLine(running)} a minute.
@@ -160,7 +161,7 @@ function Running({
         </div>
         {onAddCredit ? (
           <button type="button" className={PRIMARY_BUTTON} onClick={onAddCredit}>
-            Add credit
+            {say("Add credit")}
           </button>
         ) : null}
       </div>

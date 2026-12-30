@@ -9,6 +9,7 @@ import { ProblemNotice, Skeleton } from "@/components/ui";
 import { usePaymentReceipt } from "@/lib/api/wallet";
 import type { Session } from "@/lib/api/client";
 import { PRINT_FAILED, usePrintDocument } from "@/lib/printDocument";
+import { say } from "@/lib/words/say";
 
 /**
  * One payment's receipt, in the console's shared Drawer.
@@ -42,14 +43,14 @@ export function ReceiptSheet({
           <div className="flex flex-wrap items-center gap-3">
           <ActionButton
             status={printing.preparing ? "pending" : "idle"}
-            pendingLabel="Preparing…"
+            pendingLabel={say("Preparing…")}
             onClick={() => {
               if (sheet.current) {
                 printing.print(sheet.current, { title: `Receipt ${paymentRef ?? ""}`.trim() });
               }
             }}
           >
-            Print or save as PDF
+            {say("Print or save as PDF")}
           </ActionButton>
           {printing.failed && <p role="alert" className="text-meta text-danger">{PRINT_FAILED}</p>}
           </div>
