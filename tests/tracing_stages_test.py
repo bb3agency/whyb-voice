@@ -722,11 +722,15 @@ def test_the_export_filter_is_off_the_latency_path(spans: Any) -> None:
         raise ValueError(f"boom {TRANSCRIPT}")
     readable = by_name(spans, "pipeline.extract")[0]
 
+    # The best of three: a busy machine can only make a reading slower.
     iterations = 2000
-    started = time.process_time()
-    for _ in range(iterations):
-        observability._redact_span(readable)
-    per_span_us = (time.process_time() - started) / iterations * 1_000_000
+    readings = []
+    for _ in range(3):
+        started = time.process_time()
+        for _ in range(iterations):
+            observability._redact_span(readable)
+        readings.append((time.process_time() - started) / iterations * 1_000_000)
+    per_span_us = min(readings)
 
     print(f"\nexport-time span redaction: {per_span_us:.2f}us/span (export thread)")
     assert per_span_us < 200.0, (
