@@ -19,6 +19,7 @@ from typing import Final, get_args
 from uuid import UUID
 
 import pytest
+from apps.api.agents import handoff_messages
 from apps.api.billing.platform_fee import FeeCharge
 from apps.api.campaigns.weekly_summary import WeekFigures, composed_summary
 from apps.api.core import owner_text
@@ -51,6 +52,7 @@ from apps.workers import (
     team_alerts,
     whatsapp,
 )
+from apps.workers import handoff_messages as worker_handoff_messages
 from apps.workers.email_render import Email
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[1]
@@ -432,6 +434,27 @@ def test_credit_kyc_and_campaign_notices() -> None:
 # --- WHYB Voice's own WhatsApp template drafts ---------------------------------------------
 
 
+def _told(*, known: bool) -> worker_handoff_messages.Told:
+    return worker_handoff_messages.Told(
+        agent_id=LEAD_ID,
+        call_id=CALL_ID if known else None,
+        urgent=True,
+        whatsapp_on=True,
+        over=False,
+        taken_by=None,
+        business="Acme Homes",
+        slug="acme",
+        name="Lakshmi" if known else "",
+        phone="+91 98765 43210" if known else "",
+        reason="Water is coming in" if known else "",
+        at=AT,
+    )
+
+
+def _hand_over(kind: handoff_messages.Kind, *, known: bool = True) -> tuple[str, ...]:
+    return worker_handoff_messages.whatsapp_variables(kind, _told(known=known), who="Ravi")
+
+
 def test_whatsapp_template_drafts() -> None:
     """The drafts the founder submits to Meta: no "hot lead", nothing internal, at most
     1024 characters, and as many blanks as the code fills."""
@@ -440,6 +463,10 @@ def test_whatsapp_template_drafts() -> None:
         "hot_lead": whatsapp.TEMPLATE_VARIABLE_COUNT,
         "owner_digest": len(whatsapp_variables(_summary("evening"))),
         "new_number": 2,
+        "urgent_ringing": len(_hand_over("ringing")),
+        "caller_ringing": len(_hand_over("ringing")),
+        "urgent_taken": len(_hand_over("taken")),
+        "urgent_missed": len(_hand_over("missed")),
     }
     assert set(drafts) == set(filled)
     for purpose, draft in drafts.items():
@@ -449,4 +476,24 @@ def test_whatsapp_template_drafts() -> None:
         blanks = [int(n) for n in re.findall(r"\{\{(\d+)\}\}", body)]
         assert blanks == list(range(1, filled[purpose] + 1)), purpose
         assert len(draft["variables"]) == len(draft["examples"]) == filled[purpose], purpose
-        assert_clean(re.sub(r"\{\{\d+\}\}", "X", body), draft["button"]["text"])
+        button = draft.get("button", {}).get("text", "")
+        assert_clean(re.sub(r"\{\{\d+\}\}", "X", body), button)
+        # Meta refuses a body that begins or ends with a blank.
+        assert not body.startswith("{{") and not body.endswith("}}"), purpose
+        # A caller is named only to the business's own people, and only where the draft says so.
+        names_them = any("caller's" in v.lower() for v in draft["variables"])
+        assert names_them is draft.get("names_the_caller", False), purpose
+
+
+@pytest.mark.parametrize("kind", ["ringing", "taken", "missed"])
+@pytest.mark.parametrize("known", [True, False])
+def test_hand_over_whatsapp_variables(kind: handoff_messages.Kind, known: bool) -> None:
+    said = _hand_over(kind, known=known)
+    assert_clean(*said)
+    assert all(said), "an empty blank is refused by Meta"
+    assert "+919876543210" not in " ".join(said)
+
+
+def test_missed_urgent_caller_email() -> None:
+    assert_clean(*_email(worker_handoff_messages.compose_missed(_told(known=True))))
+    assert_clean(*_email(worker_handoff_messages.compose_missed(_told(known=False))))

@@ -85,7 +85,8 @@ class AlertKind:
 #: (`workers/push_alerts`, D-1054), the low-credit
 #: email (`workers/wallet_alerts`), number, complaint and KYC emails (`workers/number_holds`,
 #: `workers/carrier_complaints`,
-#: `workers/new_numbers`, `workers/kyc_notices`), the campaign-finished and
+#: `workers/new_numbers`, `workers/kyc_notices`), callers put through
+#: (`workers/handoff_messages`), the campaign-finished and
 #: campaign-not-started emails (`workers/notifications`), and the first-round summary
 #: (`workers/campaign_round`).
 KINDS: Final[tuple[AlertKind, ...]] = (
@@ -117,6 +118,13 @@ KINDS: Final[tuple[AlertKind, ...]] = (
         ("bell", "computer", "phone"),
         always=True,
         why="Callers are not being answered until this is fixed.",
+    ),
+    AlertKind(
+        "put_through",
+        "A caller put through to your team",
+        ("bell", "phone", "email"),
+        always=True,
+        why="A caller is waiting for one of you, or nobody answered an urgent one.",
     ),
     AlertKind(
         "call_failed",

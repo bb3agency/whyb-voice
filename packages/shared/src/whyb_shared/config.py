@@ -2042,6 +2042,15 @@ class Settings(BaseSettings):
     # The next step of a client's new number (D-1117). Empty until Meta has approved the draft in
     # `notifications/owner_whatsapp_templates.json`: the email and the bell carry it meanwhile.
     whatsapp_template_new_number: str | None = Field(default=None, max_length=128)
+    # To the business's people about a caller being put through to them (D-1380), worded in the same
+    # file. Each is empty until Meta approved it, and an empty one is not sent.
+    whatsapp_template_urgent_ringing: str | None = Field(default=None, max_length=128)
+    whatsapp_template_caller_ringing: str | None = Field(default=None, max_length=128)
+    whatsapp_template_urgent_taken: str | None = Field(default=None, max_length=128)
+    whatsapp_template_urgent_missed: str | None = Field(default=None, max_length=128)
+    #: How late the message saying "your phone is ringing" may leave. Later than this the ringing is
+    #: over, or nearly (`urgent_ring_seconds`), so it is dropped.
+    hand_over_message_late_seconds: int = Field(default=20, ge=5, le=60)
     # The admins' own warnings that an outside service is running out (D-1169). Their wording is
     # `ops/admin_whatsapp_templates.json`; each is sent only once Meta answers that it approved it.
     whatsapp_template_service_low: str = Field(default="whyb_service_balance_v1", max_length=128)

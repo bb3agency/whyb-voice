@@ -594,6 +594,12 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "whatsapp_template_line_notice": AppliesRule(LIVE),
     "whatsapp_template_owner_digest": AppliesRule(LIVE),
     "whatsapp_template_new_number": AppliesRule(LIVE),
+    # `agents/handoff_messages` reads these when a caller is put through and again when sending.
+    "whatsapp_template_urgent_ringing": AppliesRule(LIVE),
+    "whatsapp_template_caller_ringing": AppliesRule(LIVE),
+    "whatsapp_template_urgent_taken": AppliesRule(LIVE),
+    "whatsapp_template_urgent_missed": AppliesRule(LIVE),
+    "hand_over_message_late_seconds": AppliesRule(LIVE),
     # `ops/admin_warnings` reads these through `get_settings()` on every check or send (D-1169).
     "whatsapp_template_service_low": AppliesRule(LIVE),
     "whatsapp_template_service_fine": AppliesRule(LIVE),

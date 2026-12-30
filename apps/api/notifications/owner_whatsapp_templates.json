@@ -1,5 +1,5 @@
 {
-  "_about": "WHYB Voice's own WhatsApp templates for business owners, worded as submitted to Meta on 19 Dec 2026 (category Utility, language English; in review that day). Nothing here is sent: a template is used only once Meta approves it and the console setting named under 'setting' points at the approved name. Each body names no caller, no number and no provider; the variables are filled by the code named under 'filled_by'.",
+  "_about": "WHYB Voice's own WhatsApp templates for business owners, worded as submitted to Meta on 19 Dec 2026 (category Utility, language English; in review that day). Nothing here is sent: a template is used only once Meta approves it and the console setting named under 'setting' points at the approved name. Each body names no caller, no number and no provider, except those marked 'names_the_caller': they go to the business's own people while or after a caller is put through to them, and must say who to ring and on what number (founder, 30 Dec 2026, D-1380). A call button cannot do it, because its number is fixed when the template is made (developers.facebook.com/documentation/business-messaging/whatsapp/templates/components, read 30 Dec 2026), so the number is in the body. A body may not begin or end with a blank (.../templates/template-review, same day). The variables are filled by the code named under 'filled_by'.",
   "templates": {
     "hot_lead": {
       "setting": "whatsapp_template_hot_lead",
@@ -40,6 +40,46 @@
       "examples": ["Sunrise Homes", "Verify your business"],
       "body": "Account alert from WHYB Voice: the phone number requested for {{1}} is waiting for one step from you. Step needed: {{2}}. Open your dashboard to complete this request.",
       "button": {"type": "url", "text": "Open dashboard", "url": "https://app.whybvoice.com"}
+    },
+    "urgent_ringing": {
+      "setting": "whatsapp_template_urgent_ringing",
+      "proposed_name": "whyb_urgent_caller_v1",
+      "status": "not submitted to Meta; not sent while the setting is empty",
+      "names_the_caller": true,
+      "filled_by": "apps/workers/handoff_messages.py whatsapp_variables",
+      "variables": ["Business name", "Caller's name", "Caller's number", "What they need"],
+      "examples": ["Sunrise Homes", "Lakshmi", "+91 98765 43210", "Water is coming in through the roof"],
+      "body": "Urgent caller for {{1}}\nName: {{2}}\nNumber: {{3}}\nReason: {{4}}\nYour phone is ringing now. If you miss it, tap the number to call them."
+    },
+    "caller_ringing": {
+      "setting": "whatsapp_template_caller_ringing",
+      "proposed_name": "whyb_caller_waiting_v1",
+      "status": "not submitted to Meta; not sent while the setting is empty",
+      "names_the_caller": true,
+      "filled_by": "apps/workers/handoff_messages.py whatsapp_variables",
+      "variables": ["Business name", "Caller's name", "Caller's number", "What they need"],
+      "examples": ["Sunrise Homes", "Lakshmi", "+91 98765 43210", "Wants to talk about the payment plan"],
+      "body": "Caller for {{1}}\nName: {{2}}\nNumber: {{3}}\nReason: {{4}}\nYour phone is ringing now. If you miss it, tap the number to call them."
+    },
+    "urgent_taken": {
+      "setting": "whatsapp_template_urgent_taken",
+      "proposed_name": "whyb_urgent_taken_v1",
+      "status": "not submitted to Meta; not sent while the setting is empty",
+      "names_the_caller": true,
+      "filled_by": "apps/workers/handoff_messages.py whatsapp_variables",
+      "variables": ["Who took the call", "Caller's name"],
+      "examples": ["Ravi", "Lakshmi"],
+      "body": "Update: {{1}} has taken the urgent call from {{2}}. You don't need to do anything."
+    },
+    "urgent_missed": {
+      "setting": "whatsapp_template_urgent_missed",
+      "proposed_name": "whyb_urgent_missed_v1",
+      "status": "not submitted to Meta; not sent while the setting is empty",
+      "names_the_caller": true,
+      "filled_by": "apps/workers/handoff_messages.py whatsapp_variables",
+      "variables": ["Caller's name", "Business name", "Time of the call", "Caller's number", "What they need"],
+      "examples": ["Lakshmi", "Sunrise Homes", "4:05 pm", "+91 98765 43210", "Water is coming in through the roof"],
+      "body": "Nobody answered an urgent caller\n{{1}} called {{2}} at {{3}}.\nNumber: {{4}}\nReason: {{5}}\nPlease call now."
     }
   }
 }
