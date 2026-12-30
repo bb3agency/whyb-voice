@@ -337,6 +337,8 @@ function NotesEditor({
   const [data, setData] = useState(latest);
   const [rows, setRows] = useState<DraftRow[]>(() => data.fields.map(toDraft));
   const [imported, setImported] = useState<string | null>(null);
+  // The one just imported whose list is this one already: with nothing to load the press looked dead.
+  const [same, setSame] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<unknown>(null);
 
@@ -348,6 +350,7 @@ function NotesEditor({
     setData(latest);
     setRows(latest.fields.map(toDraft));
     setImported(null);
+    setSame(null);
   };
   if (latest !== data) {
     if (latest.digest === data.digest) setData(latest);
@@ -370,19 +373,24 @@ function NotesEditor({
       [next[index], next[target]] = [next[target], next[index]];
       return next;
     });
+  const load = (fields: Notes["fields"], from: string) => {
+    const next = fields.map(toDraft);
+    const nothingNew = canonical(toWireFields(next)) === saved;
+    setRows(next);
+    setImported(nothingNew ? null : from);
+    setSame(nothingNew ? from : null);
+  };
   const importFrom = async (choice: { id: string; name: string } | OfferedSet) => {
     setImportError(null);
     save.reset();
     if ("fields" in choice) {
-      setRows(choice.fields.map(toDraft));
-      setImported(choice.label);
+      load(choice.fields, choice.label);
       return;
     }
     setImporting(true);
     try {
       const other = await fetchNotes(choice.id);
-      setRows(other.fields.map(toDraft));
-      setImported(choice.name);
+      load(other.fields, choice.name);
     } catch (error) {
       setImportError(error);
     } finally {
@@ -454,6 +462,11 @@ function NotesEditor({
         {imported && dirty && (
           <p role="status" className="border-b border-line py-3 text-meta text-ink-muted">
             Loaded from {imported}. Save to keep it.
+          </p>
+        )}
+        {same && !dirty && (
+          <p role="status" className="border-b border-line py-3 text-meta text-ink-muted">
+            {same} notes the same details.
           </p>
         )}
         {rows.length === 0 ? (
