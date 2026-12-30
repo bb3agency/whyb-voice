@@ -283,6 +283,11 @@ export function placementWords(
   return `${kind}, ${from}${form.templateId ? ", with your registered template" : ""}.`;
 }
 
+/** `choices` with the one in use, in order. */
+function withSaved(choices: readonly number[], saved: number): number[] {
+  return choices.includes(saved) ? [...choices] : [...choices, saved].sort((a, b) => a - b);
+}
+
 /**
  * HOW OFTEN TO TRY ONE PERSON (D-773): 1 to the console's most tries, and a gap before each
  * retry from the gaps it allows (`GET /v1/campaigns/limits`). Changing the count keeps the
@@ -298,7 +303,9 @@ export function RetryChoice({
 }) {
   const { session } = useClientRealm();
   const limits = useCampaignLimits(session);
-  const tries = Array.from({ length: limits.max_retry_attempts }, (_, i) => String(i + 1));
+  // What a campaign was saved with stays listed after the limits are lowered: a list without it
+  // would show its first choice as if that were the saved one.
+  const tries = withSaved(Array.from({ length: limits.max_retry_attempts }, (_, i) => i + 1), value.max_attempts).map(String);
   const firstGap = limits.retry_gap_choices.includes(30) ? 30 : (limits.retry_gap_choices[0] ?? 30);
   const gapList = value.gaps_minutes ?? [];
   const setAttempts = (attempts: number) => {
@@ -336,7 +343,7 @@ export function RetryChoice({
                 }}
                 className={FIELD}
               >
-                {limits.retry_gap_choices.map((choice) => (
+                {withSaved(limits.retry_gap_choices, gap).map((choice) => (
                   <option key={choice} value={choice}>
                     {gapWords(choice)}
                   </option>
