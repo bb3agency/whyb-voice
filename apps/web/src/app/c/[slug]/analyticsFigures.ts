@@ -1,6 +1,5 @@
 import type { StatItem } from "@/components/arc/stats-band";
 import type { MetricDelta } from "@/components/console/metric";
-import { formatDateShort } from "@/components/arc/ist-dates";
 import { formatCount, formatDecimal, formatDuration, formatINR, formatPercent } from "@/components/ui";
 import type { Stats, StatsMetric } from "@/lib/api/analytics";
 import { capitalised, leadWords, type OwnWords } from "@/lib/ownWords";
@@ -46,11 +45,6 @@ const HINTS: Partial<Record<MetricKey, string>> = {
   get interested_rate_pct() { return say("Of the people who answered"); },
   get spent_inr() { return say("Taken from your credit"); },
 };
-
-/** "24 Oct" from an IST calendar day "2026-10-24", read and never re-parsed as an instant. */
-export function istDayLabel(istDate: string): string {
-  return formatDateShort(istDate).replace(/ \d{4}$/, "");
-}
 
 /** The server's decimal string as the figure a reader sees; "—" when nothing was measured. */
 export function statValue(metric: StatsMetric): string {

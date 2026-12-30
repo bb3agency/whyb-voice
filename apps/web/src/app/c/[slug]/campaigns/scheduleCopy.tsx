@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 
 import { type CampaignRecurrence } from "@/lib/api/campaigns";
+import { istDateStamp, ofAnotherYear } from "@/lib/istTime";
 
 import { WEEKDAYS } from "./choices";
 
@@ -34,6 +35,7 @@ export function formatOccurrence(value: string | null | undefined): string {
     weekday: "long",
     day: "numeric",
     month: "short",
+    ...(ofAnotherYear(istDateStamp(parsed)) ? { year: "numeric" } : {}),
     hour: "numeric",
     minute: "2-digit",
   });

@@ -30,6 +30,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import day_words
 
 from apps.api.analytics.proof import per_unit
 from apps.api.billing.display import display_count, display_inr
@@ -124,7 +125,7 @@ def window_for(
 def _clock(at: datetime) -> str:
     local = at.astimezone(IST)
     hour = local.strftime("%I").lstrip("0")
-    return f"{local.day} {local:%b}, {hour}:{local:%M} {local:%p}".replace("AM", "am").replace(
+    return f"{day_words(local)}, {hour}:{local:%M} {local:%p}".replace("AM", "am").replace(
         "PM", "pm"
     )
 
@@ -159,10 +160,10 @@ class DailySummary:
             return plain
         since = self.window.start.astimezone(IST)
         if self.slot == "morning" or since.time() == time.min:
-            return f"since {since.day} {since:%b}"
+            return f"since {day_words(since)}"
         if self.window.start == _cut(self.day - timedelta(days=1), "evening"):
             return "since yesterday evening"
-        return f"since the evening of {since.day} {since:%b}"
+        return f"since the evening of {day_words(since)}"
 
     @property
     def covers(self) -> str | None:

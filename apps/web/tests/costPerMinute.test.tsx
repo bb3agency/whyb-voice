@@ -82,7 +82,7 @@ describe("the bars", () => {
     });
     await show(undefined, { [`${COST_PER_MINUTE_PATH}?unit=week`]: weeks });
     fireEvent.click(await screen.findByRole("radio", { name: "Week" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /^28 Dec to 3 Jan: / })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: /^28 Dec to 3 Jan 2027: / })).toBeTruthy());
     expect((await figures()).textContent).toContain("less than the 4 weeks before");
   });
 });

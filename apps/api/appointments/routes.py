@@ -723,7 +723,7 @@ def _refuse_far(starts_at: datetime, now: datetime) -> None:
             code="appointment_day_too_far",
             title="That day is too far away",
             detail="Choose a day within a year of today.",
-            fields=[{"field": "starts_at", "rule": "near", "message": "too far ahead"}],
+            remediation="Nothing was saved.",
         )
 
 
@@ -735,7 +735,7 @@ def _refuse_past(starts_at: datetime, now: datetime) -> None:
             code="appointment_in_past",
             title="That time has passed",
             detail="Choose a time from now on.",
-            fields=[{"field": "starts_at", "rule": "future", "message": "in the past"}],
+            remediation="Nothing was saved.",
         )
 
 

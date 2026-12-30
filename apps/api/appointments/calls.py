@@ -39,6 +39,8 @@ KEY_PREFIX: Final = "appointment:"
 BOOKED_PER_TICK: Final = 50
 #: What the client reads on a call that was stood down before it was dialled.
 STALE_REASON: Final = "The booking changed, so this call was not needed."
+#: And on a reminder nobody may place before the time it reminds of.
+NO_TIME_LEFT_REASON: Final = "They could not be called before their time."
 #: A late call booked but not dialled within this long of its moment is no longer worth placing:
 #: they have come, or are not coming.
 LATE_CALL_LASTS: Final = timedelta(minutes=30)
@@ -107,7 +109,8 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         kind = row.call_kind
         assert kind is not None and row.phone_e164 is not None
         if kind == "late" and not (marks_arrivals or row.call_by_person):
-            await _no_call(session, appointment_id, "off")
+            # Not "off": the business has its late calls on, and the page would say otherwise.
+            await _no_call(session, appointment_id, "answered")
             continue
         assert row.next_call_at is not None
         if kind == "late" and now - row.next_call_at > LATE_CALL_LASTS:
@@ -198,6 +201,16 @@ async def still_wanted(session: AsyncSession, ref: CallRef, *, now: datetime | N
     if ref.kind == "reminder":
         return bool(found[1] == "booked" and moment < found[2])
     return bool(found[1] != "wants_time" and moment - found[3] <= LATE_CALL_LASTS)
+
+
+async def comes_in_time(session: AsyncSession, ref: CallRef, *, at: datetime) -> bool:
+    """Whether a call that has to wait until `at` still comes before the time it reminds of."""
+    if ref.kind != "reminder":
+        return True
+    starts_at = await session.scalar(
+        text("SELECT starts_at FROM appointments WHERE id = :id"), {"id": ref.appointment_id}
+    )
+    return starts_at is not None and at < starts_at
 
 
 def link_if_wanted(
@@ -335,6 +348,7 @@ async def settle(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> in
     said_no: dict[str, rules.NoCall] = {
         CALLBACK_SUPPRESSED_REASON: "refused",
         CANCELLED_BY_CALLER_REASON: "answered",
+        NO_TIME_LEFT_REASON: "too_late",
     }
     resolved = await own.resolve(session, tenant_id=tenant_id)
     done = 0
@@ -395,12 +409,18 @@ async def _called_off(
 ) -> None:
     """Stopped before it was dialled. By what changed here: planned again as the booking stands
     now. By the person, who may not be called or told us on a call of theirs not to ring back:
-    they are not planned again, and `said_no` is why."""
+    they are not planned again, and `said_no` is why. For want of time before it: a late call may
+    still follow."""
     await _read_back(session, row, rang=False)
     if said_no is not None:
         await service.note(
             session, row.id, f"{ref.kind}_refused", service.SYSTEM, tenant_id=tenant_id
         )
+        if said_no == "too_late":
+            fresh = await service.get(session, row.id)
+            await service.replan(session, fresh, resolved, now=now)
+            if (await service.get(session, row.id)).next_call_at is not None:
+                return
         await _no_call(session, row.id, said_no)
         return
     await service.replan(session, await service.get(session, row.id), resolved, now=now)
@@ -477,10 +497,12 @@ async def _record(
 
 __all__ = [
     "KEY_PREFIX",
+    "NO_TIME_LEFT_REASON",
     "STALE_REASON",
     "CallRef",
     "book_due",
     "brief",
+    "comes_in_time",
     "key_of",
     "line_for",
     "link_if_wanted",

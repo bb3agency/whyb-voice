@@ -328,8 +328,7 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
 
 
 async def _just_told(session: AsyncSession, row: Row, figures: rules.Figures) -> bool:
-    """Whether they took this time themselves on a call, at a moment when its reminder would have
-    gone out at once: that talk was the reminder, and another call a minute later is not."""
+    """Whether they took this time themselves on a call that was as good as its reminder."""
     taken = (
         await session.execute(
             text(
@@ -341,7 +340,7 @@ async def _just_told(session: AsyncSession, row: Row, figures: rules.Figures) ->
     ).first()
     if taken is None or taken.call_id is None:
         return False
-    return rules.reminder_at(row.starts_at, figures, now=taken.at) in (taken.at, None)
+    return rules.as_good_as_reminded(row.starts_at, figures, talked_at=taken.at)
 
 
 async def _set_plan(
@@ -503,8 +502,12 @@ async def _already(session: AsyncSession, new: New) -> Row | None:
         "phone_e164 = :phone AND starts_at = :at AND state <> 'cancelled'",
         {"phone": new.phone_e164, "at": new.starts_at},
     )
-    if held is None or held.event_id is not None or new.event_id is None or new.calendar is None:
+    if held is None or new.event_id is None or new.calendar is None:
         return held
+    if held.event_id is not None:
+        # Two children written into the calendar for one time under their mother's number: both
+        # stand there already, so both are here.
+        return None if of_another(held, new.name) else held
     # Written down in both places before either was told: the event there is this booking's.
     await session.execute(
         text(
@@ -606,7 +609,7 @@ async def create(
     await replan(session, row, settings, now=moment)
     if not in_step:
         await tell_calendar(session, row, tenant_id=tenant_id)
-    await _move_lead(session, lead_id, "booked", tenant_id=tenant_id)
+    await _move_lead(session, lead_id, "booked", tenant_id=tenant_id, by=by)
     return await get(session, appointment_id), True
 
 
@@ -683,7 +686,7 @@ async def tell_calendar(session: AsyncSession, row: Row, *, tenant_id: UUID) -> 
 
 
 async def _move_lead(
-    session: AsyncSession, lead_id: UUID | None, what: str, *, tenant_id: UUID
+    session: AsyncSession, lead_id: UUID | None, what: str, *, tenant_id: UUID, by: Actor
 ) -> None:
     """Keep the person's stage with their booking, so nobody marks two places.
 
@@ -706,7 +709,11 @@ async def _move_lead(
     else:
         return
     if current != target and await set_lead_status(
-        session, lead_id, status=target, actor="appointments"
+        session,
+        lead_id,
+        status=target,
+        actor="appointments",
+        on_call=by.call_id if by.kind in ("agent", "caller") else None,
     ):
         # Left to its callers by `set_lead_status`: the client's CRM hears the move.
         await emit_lead_updated(session, [lead_id])
@@ -815,7 +822,7 @@ async def _changed(
     if resolved is not None:
         await replan(session, fresh, resolved, now=now)
     if renumbered and fresh.state not in rules.OVER:
-        await _move_lead(session, fresh.lead_id, "booked", tenant_id=tenant_id)
+        await _move_lead(session, fresh.lead_id, "booked", tenant_id=tenant_id, by=by)
     if row.lead_id != fresh.lead_id and not await _has_a_booking(session, row.lead_id):
         await _take_stage_back(session, row.lead_id, "hot")
     if etag is None:
@@ -983,7 +990,7 @@ async def mark_arrived(
         },
     )
     if arrived:
-        await _move_lead(session, row.lead_id, "arrived", tenant_id=tenant_id)
+        await _move_lead(session, row.lead_id, "arrived", tenant_id=tenant_id, by=by)
     else:
         await _take_stage_back(session, row.lead_id, "won")
     return done

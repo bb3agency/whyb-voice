@@ -165,7 +165,7 @@ async def test_the_late_call_waits_for_a_desk_that_marks_who_has_come() -> None:
                 text("UPDATE appointments SET call_kind = 'late' WHERE id = :id"), {"id": one.id}
             )
     assert (await _ring(tenant_id, late.id))["dialled"] == 0
-    assert (await held(tenant_id, late.id)).no_call_reason == "off"
+    assert (await held(tenant_id, late.id)).no_call_reason == "answered"
 
     async with tenant_session(tenant_id) as session:
         await service.mark_arrived(

@@ -1,4 +1,5 @@
 import type { CampaignProgress } from "@/lib/api/campaigns";
+import { istDateStamp, ofAnotherYear } from "@/lib/istTime";
 
 /** When a campaign ends, in words (D-1210). Every instant is the server's, read in India's time. */
 
@@ -6,9 +7,10 @@ type Finish = CampaignProgress["finish"];
 type Speed = CampaignProgress["speed"];
 
 const ZONE = "Asia/Kolkata";
-const DAY = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE });
 const CLOCK = new Intl.DateTimeFormat("en-IN", { timeZone: ZONE, hour: "numeric", minute: "2-digit", hour12: true });
-const DATE = new Intl.DateTimeFormat("en-IN", { timeZone: ZONE, weekday: "short", day: "numeric", month: "short" });
+const DAY_WORDS = { weekday: "short", day: "numeric", month: "short" } as const;
+const DATE = new Intl.DateTimeFormat("en-IN", { ...DAY_WORDS, timeZone: ZONE });
+const DATE_YEAR = new Intl.DateTimeFormat("en-IN", { ...DAY_WORDS, timeZone: ZONE, year: "numeric" });
 
 const FIVE_MINUTES = 5 * 60_000;
 const DAY_MS = 86_400_000;
@@ -18,9 +20,10 @@ const rounded = (iso: string) => new Date(Math.round(Date.parse(iso) / FIVE_MINU
 const clock = (at: Date) => CLOCK.format(at).toLowerCase().replaceAll("\u202f", " ");
 
 function dayWord(at: Date, now: Date): string {
-  if (DAY.format(at) === DAY.format(now)) return "today";
-  if (DAY.format(at) === DAY.format(new Date(now.getTime() + DAY_MS))) return "tomorrow";
-  return DATE.format(at);
+  const day = istDateStamp(at);
+  if (day === istDateStamp(now)) return "today";
+  if (day === istDateStamp(new Date(now.getTime() + DAY_MS))) return "tomorrow";
+  return (ofAnotherYear(day, now) ? DATE_YEAR : DATE).format(at);
 }
 
 /** "1:15 pm today", "11:00 am tomorrow", "4:30 pm, Tue, 29 Dec". */
@@ -33,7 +36,7 @@ export function endWords(iso: string, now: Date): string {
 /** "1:00 pm and 1:50 pm", with the day said where the two ends fall on different ones. */
 export function rangeWords(from: string, to: string, now: Date): string {
   const [a, b] = [rounded(from), rounded(to)];
-  if (DAY.format(a) !== DAY.format(b)) return `${endWords(from, now)} and ${endWords(to, now)}`;
+  if (istDateStamp(a) !== istDateStamp(b)) return `${endWords(from, now)} and ${endWords(to, now)}`;
   const day = dayWord(a, now);
   return `${clock(a)} and ${clock(b)}${day === "today" ? "" : day === "tomorrow" ? " tomorrow" : `, ${day}`}`;
 }

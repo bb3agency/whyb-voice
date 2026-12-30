@@ -43,7 +43,7 @@ from typing import Literal
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import IST, day_words
 
 from apps.api.billing.caps import limit_is_theirs, read_caps, read_spend_counters
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, dispute_hold_active
@@ -482,7 +482,7 @@ async def a2p_readiness_row(
     return (
         ReadinessRow(
             rule=blocker[0],
-            title=f"Confirm your calling numbers before {due.day} {due:%b}",
+            title=f"Confirm your calling numbers before {day_words(due)}",
             reason=(
                 f"From {due.day} {due:%b %Y}, the law needs the numbers your agent calls from "
                 "to be registered. WHYB Voice registers them once you confirm them. Incoming "

@@ -3,6 +3,7 @@ import { type NoticeTone } from "@/components/ui";
 import type { PauseReason } from "@/lib/api/campaigns";
 import { lookup } from "@/lib/lookup";
 import { wordsFor } from "@/lib/plainWords";
+import { formatISTDayShort } from "@/lib/istTime";
 
 import { OUTAGE_WAIT, PAUSE_COPY } from "./blockerCopy";
 
@@ -61,19 +62,17 @@ export function CampaignStatusPill({
   );
 }
 
-/** "14 Dec, 9 am": the day and time a scheduled campaign starts, in India. */
+/** "14 Dec, 9 am", "1 Jan 2027, 9 am" of another year: when a scheduled campaign starts, in India. */
 function startsWords(at: string): string {
   const parts = new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "short",
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
   }).formatToParts(new Date(at));
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
   const minutes = part("minute") === "00" ? "" : `:${part("minute")}`;
-  return `${part("day")} ${part("month")}, ${part("hour")}${minutes} ${part("dayPeriod").toLowerCase()}`;
+  return `${formatISTDayShort(at)}, ${part("hour")}${minutes} ${part("dayPeriod").toLowerCase()}`;
 }
 
 /** The kind of call a campaign or message template is filed under, in an owner's words. */

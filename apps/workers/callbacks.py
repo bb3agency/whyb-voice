@@ -432,6 +432,21 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     if step_call is not None:
                         await follow_up_runner.call_refused(session, step_call, rule=rule)
                 elif (
+                    booking is not None
+                    and decision.opens_at is not None
+                    and not await appointment_calls.comes_in_time(
+                        session, booking, at=decision.opens_at
+                    )
+                ):
+                    # Called as often as one person may be in a day, until after their time: said
+                    # on the booking now, while there is time to ring them by hand.
+                    await callbacks.settle(
+                        session,
+                        callback.id,
+                        status="cancelled",
+                        reason=appointment_calls.NO_TIME_LEFT_REASON,
+                    )
+                elif (
                     rule == CALLING_HOURS_RULE
                     and step_call is not None
                     and (

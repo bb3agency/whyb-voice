@@ -32,7 +32,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import parse_clock
+from whyb_shared.calling_window import day_words, parse_clock
 from whyb_shared.voice_session import HAND_OVER
 
 from apps.api.agents.own_stack_chat import OWN_KNOWLEDGE_TOOL, chat_engine
@@ -256,7 +256,7 @@ def _spoken_day(raw: str) -> str | None:
         day = date.fromisoformat(raw.strip())
     except ValueError:
         return None
-    return f"{day.day} {day.strftime('%b')}"
+    return day_words(day)
 
 
 def action_words(tool: TestChatTool, *, knowledge_tool: str | None) -> RehearsedAction:

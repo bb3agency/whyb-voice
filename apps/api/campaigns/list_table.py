@@ -203,9 +203,14 @@ def _column_of_numbers(rows: Sequence[Sequence[str]], width: int) -> int | None:
 
 #: What stands between two values on a line of text: a tab, a bar, or the gap a PDF leaves.
 _GAP: Final = re.compile(r"\t|\s*\|\s*|\s{2,}")
-#: A row's own number in front of a name: "12.", "12)", "#12".
-#: Never the hour of "9.10 am".
-_ITS_PLACE: Final = re.compile(r"^\s*#?\d{1,4}\s*[.)\]:-]*\s+(?=\D)|^\s*\d{1,4}[.)](?!\d)\s*")
+#: A row's own number in front of a name: "12.", "12)", "#12". Never the hour of "9.10 am Ravi" or
+#: "11 am Ravi", nor the day of "1 Jan 11 am Ravi": without it they are put down for another day.
+_ITS_PLACE: Final = re.compile(
+    r"^(?!\s*\d{1,2}\s*(?:[ap]\.?m|noon|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?"
+    r"|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b)"
+    r"(?:\s*#?\d{1,4}\s*[.)\]:-]*\s+(?=\D)|\s*\d{1,4}[.)](?!\d)\s*)",
+    re.IGNORECASE,
+)
 #: A word that only says a number follows, and the marks round it.
 _LABEL: Final = re.compile(
     r"\b(?:ph(?:one)?|mob(?:ile)?|cell|tel|contact|whats\s?app|wa|no|num(?:ber)?)\b\.?\s*(?:no\.?)?\s*[:=-]*\s*$",
@@ -214,15 +219,17 @@ _LABEL: Final = re.compile(
 _EDGES: Final = " \t,;:|/-–—.()[]*•"  # noqa: RUF001 -- the dashes a list is typed with
 
 
-#: A whole mobile with only a space between it and the figures of a day or a time, either side:
-#: "98480 01212 31 Dec", "4.30 98480 01212". Read together they are no number.
+#: A whole mobile with only a space or a dash between it and the figures of a day or a time, either
+#: side: "98480 01212 31 Dec", "98480 01212 - 10 am", "4.30 98480 01212". Read together they are no
+#: number.
 _MOBILE: Final = r"(?:(?:\+?91[\s-]?)|0)?[6-9]\d{4}[\s-]?\d{5}"
+_SPACE_OR_DASH: Final = r"\s+(?:[-–—]\s*)?|[-–—]\s*"  # noqa: RUF001 -- as a list is typed
 _THEN_WHEN: Final = re.compile(
-    rf"(?<![\d+])({_MOBILE})(\s+)(?=\d{{1,2}}\s*(?:[:/.-]\s*\d|[ap]\.?\s?m\b|(?:st|nd|rd|th)\b"
+    rf"(?<![\d+])({_MOBILE})({_SPACE_OR_DASH})(?=\d{{1,2}}\s*(?:[:/.-]\s*\d|[ap]\.?\s?m\b|(?:st|nd|rd|th)\b"
     r"|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)))",
     re.IGNORECASE,
 )
-_AFTER_WHEN: Final = re.compile(rf"(\d[:/.-]\d{{1,4}})(\s+)(?={_MOBILE}(?!\d))")
+_AFTER_WHEN: Final = re.compile(rf"(\d[:/.-]\d{{1,4}})({_SPACE_OR_DASH})(?={_MOBILE}(?!\d))")
 
 
 def _when_apart(line: str) -> str:

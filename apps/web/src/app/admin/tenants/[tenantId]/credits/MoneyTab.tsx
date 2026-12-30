@@ -38,8 +38,9 @@ import {
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
+import { formatISTDayShort } from "@/lib/istTime";
 
-import { ClientRow, ClientRows, ClientTab, HeaderActions, RowParts, shortDay } from "../clientRows";
+import { ClientRow, ClientRows, ClientTab, HeaderActions, RowParts } from "../clientRows";
 import { PlatformFeeRow } from "../commercials/PlatformFeePanel";
 import { TermsRow } from "../commercials/TermsRow";
 import { InvoiceRow } from "../invoice/InvoiceScreen";
@@ -275,7 +276,7 @@ function lastEntry(wallet: Credits): string {
   const charge = newest.reason === "usage";
   const words = entryLabel(newest);
   const amount = formatINRExact(charge ? newest.delta_inr.replace(/^-/, "") : newest.delta_inr);
-  return `Last: ${words.charAt(0).toLowerCase()}${words.slice(1)}, ${amount}, ${shortDay(newest.occurred_at)}`;
+  return `Last: ${words.charAt(0).toLowerCase()}${words.slice(1)}, ${amount}, ${formatISTDayShort(newest.occurred_at)}`;
 }
 
 /**

@@ -2240,6 +2240,7 @@ async def set_lead_status(
     actor: str,
     expected_status: str | None = None,
     follow_up_run_id: UUID | None = None,
+    on_call: UUID | None = None,
 ) -> bool:
     """Move one lead into `status`. True when THIS call moved it, False when it was there.
 
@@ -2256,6 +2257,10 @@ async def set_lead_status(
     leaves the lead as the mark found it: who set its status goes back too, or the after-call
     rules would never move it again for a tap somebody took back, and both moves are marked
     `undone`, so the person is not counted as a lead for it (`lead_definition`).
+
+    `on_call`: the agent made this move on that call, by booking a visit. It is then the
+    system's own, as the after-call rules' are: nobody reads that their team set it, and one
+    made on a test call makes no lead.
     """
     before = (
         await session.execute(
@@ -2286,7 +2291,9 @@ async def set_lead_status(
         # A PERSON chose this status, so the after-call rules leave it alone from now on
         # (founder decision 8, `workers/pipeline._advance_lead_status`).
         extra_set=(
-            "status_set_by = 'person', status_set_at = now()"
+            "status_set_by = 'system', status_set_at = now()"
+            if on_call is not None
+            else "status_set_by = 'person', status_set_at = now()"
             if taken_back is None
             else "status_set_by = :set_by, status_set_at = CAST(:set_at AS timestamptz)"
         ),
@@ -2297,6 +2304,8 @@ async def set_lead_status(
     )
     if moved:
         payload: dict[str, Any] = {"status": status}
+        if on_call is not None:
+            payload |= {"by": "after_call_rules", "call_id": str(on_call)}
         if taken_back is not None:
             payload["undone"] = True
             await session.execute(

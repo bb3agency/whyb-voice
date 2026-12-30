@@ -43,6 +43,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_words import Live, LivePattern, say, words
 from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import day_words as short_day
 from whyb_shared.extraction import ExtractionField, ExtractionSchemaSpec
 from whyb_shared.lead_fields import core_meaning
 
@@ -175,8 +176,8 @@ def checked(text: str, facts: BookedFacts) -> str:
 
 
 def day_words(day: date) -> str:
-    """A day as the owner reads one: "Mon 7 Dec"."""
-    return f"{day:%a} {day.day} {day:%b}"
+    """A day as the owner reads one: "Mon 7 Dec", with its year where that is not this one."""
+    return f"{day:%a} {short_day(day)}"
 
 
 def slot_words(at: datetime) -> str:

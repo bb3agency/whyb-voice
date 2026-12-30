@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { CallingNumbers, WE_REGISTER } from "@/app/c/[slug]/verify-business/CallingNumbers";
 import { NoticePill, announcementNotice } from "@/components/noticePill";
-import { shortDay, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
+import { type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import type { Me } from "@/lib/api/client";
 
 import { renderClientPage } from "./harness";
@@ -213,11 +213,5 @@ describe("the banner that sends accounts to the card", () => {
     expect(screen.getByRole("link", { name: "Confirm numbers" }).getAttribute("href")).toContain(
       "#calling-numbers",
     );
-  });
-});
-
-describe("dates on the card", () => {
-  it("reads a calendar day without a zone shift", () => {
-    expect(shortDay("2026-11-17")).toBe("17 Nov");
   });
 });

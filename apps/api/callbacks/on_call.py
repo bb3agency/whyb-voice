@@ -32,7 +32,7 @@ BOOKED_WORDS: Final = "Call back booked"
 
 #: Those words with the time after them, as `slot_words` writes it.
 _BOOKED_PATTERN: Final = (
-    f"^{BOOKED_WORDS}( for [A-Z][a-z]{{2}} [0-9]{{1,2}} [A-Z][a-z]{{2}}, "
+    f"^{BOOKED_WORDS}( for [A-Z][a-z]{{2}} [0-9]{{1,2}} [A-Z][a-z]{{2}}( [0-9]{{4}})?, "
     "[0-9]{1,2}:[0-9]{2} [ap]m)?"
 )
 
@@ -58,14 +58,21 @@ _BROKEN: Final = (
     "  AND (k.to_e164 = s.phone_e164 OR k.from_e164 = s.phone_e164))"
 )
 _OF_THIS_CALL: Final = "(s.source_call_id = c.id OR s.source_execution_id = c.engine_call_id)"
-_WHEN: Final = "to_char({at} AT TIME ZONE 'Asia/Kolkata', 'Dy FMDD Mon, FMHH12:MI am')"
+_WHEN: Final = (
+    "(to_char({at} AT TIME ZONE 'Asia/Kolkata', 'Dy FMDD Mon') || CASE "
+    "WHEN date_part('year', {at} AT TIME ZONE 'Asia/Kolkata') "
+    "  = date_part('year', now() AT TIME ZONE 'Asia/Kolkata') THEN '' "
+    "ELSE to_char({at} AT TIME ZONE 'Asia/Kolkata', ' YYYY') END "
+    "|| to_char({at} AT TIME ZONE 'Asia/Kolkata', ', FMHH12:MI am'))"
+)
 #: One ended before its time came, because the account had closed, was never missed.
 _NOT_MADE: Final = (
     "'Call them back (' || CASE WHEN b.ahead THEN 'due ' ELSE 'we missed ' END || "
     f"{_WHEN.format(at='b.broken_at')} || ')'"
 )
 
-#: `to_char` writes the time as `reading_truth.slot_words` does: "Fri 4 Dec, 1:33 pm".
+#: `_WHEN` writes the time as `reading_truth.slot_words` does: "Fri 4 Dec, 1:33 pm", with the year
+#: of a day that is not of this one.
 _RESTATE: Final = (
     "WITH facts AS ("
     "  SELECT c.id, (SELECT min(s.requested_at) FROM scheduled_callbacks s "

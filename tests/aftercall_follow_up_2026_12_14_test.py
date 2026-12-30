@@ -44,6 +44,7 @@ def _at(day: date, hour: int, minute: int = 0) -> datetime:
     return datetime(day.year, day.month, day.day, hour, minute, tzinfo=IST)
 
 
+@pytest.mark.usefixtures("_in_2026")
 @pytest.mark.parametrize(
     ("slot", "previous", "start", "end", "when"),
     [
@@ -87,6 +88,7 @@ def test_a_summary_begins_where_the_last_one_stopped_and_says_so(
     assert daily_summary.email_subject(summary).startswith(when[0].upper() + when[1:] + ":")
 
 
+@pytest.mark.usefixtures("_in_2026")
 def test_an_evening_summary_says_exactly_what_it_covers() -> None:
     window = daily_summary.window_for(DAY, "evening", previous=date(2026, 12, 13))
     summary = proof._summary(day=DAY, window=window)
@@ -98,6 +100,7 @@ def test_an_evening_summary_says_exactly_what_it_covers() -> None:
     assert proof._summary(day=DAY, slot="morning", window=morning).covers is None
 
 
+@pytest.mark.usefixtures("_in_2026")
 @pytest.mark.parametrize(
     ("slot", "covered_to", "start", "when"),
     [

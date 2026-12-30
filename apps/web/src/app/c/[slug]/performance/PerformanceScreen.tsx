@@ -51,7 +51,8 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { useKeptState } from "@/lib/keptState";
 
-import { istDayLabel, metricLabel, statItems } from "../analyticsFigures";
+import { formatDayShort } from "@/lib/istTime";
+import { metricLabel, statItems } from "../analyticsFigures";
 import { EVEN_ROWS, RowValue, WholeFigures } from "@/components/console/rowValue";
 import { FoldGroup, FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { chartError } from "../ChartRetry";
@@ -360,7 +361,7 @@ export function PerformanceScreen() {
             // The year only when the stretch crosses one, where "24 Oct" would name two days.
             labels={drawnDays.map((day) =>
               drawnDays[0]?.ist_date.slice(0, 4) === drawnDays[drawnDays.length - 1]?.ist_date.slice(0, 4)
-                ? istDayLabel(day.ist_date)
+                ? formatDayShort(day.ist_date)
                 : formatDateShort(day.ist_date),
             )}
             values={drawnDays.map((day) => day.calls)}

@@ -320,6 +320,7 @@ def test_every_event_has_owner_words() -> None:
     assert set(EVENT_WORDS) == set(EVENT_TYPES)
 
 
+@pytest.mark.usefixtures("_in_2026")
 @pytest.mark.parametrize("kind", [*RIGHTS_REQUEST_WORDS, "unheard_of"])
 def test_rights_request_titles(kind: str) -> None:
     title = rights_request_title(kind, datetime(2026, 12, 2, 20, 0, tzinfo=UTC))

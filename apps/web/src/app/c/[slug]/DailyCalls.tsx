@@ -7,7 +7,7 @@ import { RESULT_FILL } from "@/lib/resultTone";
 import { say } from "@/lib/words/say";
 
 import { HOME } from "./_ui/copy";
-import { istDayLabel } from "./analyticsFigures";
+import { formatDayShort } from "@/lib/istTime";
 
 /**
  * Calls each day for the last 7 days, stacked by how they ended, from `daily_7d`.
@@ -40,7 +40,7 @@ export function DailyCalls({ days, today }: { days: Dashboard["daily_7d"]; today
       info={say("The last 7 days, in India time.")}
       labelColumn={say("Day")}
       // `ist_date` is already an IST calendar day; it is read, never re-parsed as an instant.
-      categories={days.map((day) => istDayLabel(day.ist_date))}
+      categories={days.map((day) => formatDayShort(day.ist_date))}
       series={shown.map((cls) => ({ label: cls.label, color: cls.color, values: days.map((day) => day[cls.key]) }))}
       stacked
       height={210}

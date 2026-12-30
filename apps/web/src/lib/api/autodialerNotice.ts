@@ -67,9 +67,3 @@ export function useDeclareCallingNumbers(session: Session) {
   });
 }
 
-/** "17 Nov" from "2026-11-17", read as a calendar day with no zone shift. */
-export function shortDay(isoDay: string): string {
-  const [year, month, day] = isoDay.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(date);
-}

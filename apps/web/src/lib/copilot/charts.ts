@@ -7,7 +7,7 @@
 
 import type { HeatmapCell } from "@/components/arc/activity-heatmap";
 import type { ChartTable } from "@/components/arc/chart-core";
-import { formatDateShort } from "@/components/arc/ist-dates";
+import { formatDayShort } from "@/lib/istTime";
 import { hourWords } from "@/lib/clock";
 import { tableCsv } from "@/lib/csvDownload";
 import { formatINR } from "@/lib/numberDisplay";
@@ -37,10 +37,11 @@ export function plotValue(value: string): number {
 
 const DATES: readonly string[] = ["day", "week", "month"];
 
-/** An x label as a person reads it: IST dates short, months by name, the rest as they are. */
+/** An x label as a person reads it: IST dates short, months by name, each with its year where that is not
+ *  this one, and the rest as they are. */
 export function axisLabel(spec: Pick<ChartSpec, "x" | "chart">, label: string): string {
   if (!spec.x || !DATES.includes(spec.x.bucket)) return label;
-  const short = formatDateShort(label).replace(/ \d{4}$/, "");
+  const short = formatDayShort(label);
   return spec.chart === DATA_CHART && spec.x.bucket === "month" ? short.replace(/^\d+ /, "") : short;
 }
 

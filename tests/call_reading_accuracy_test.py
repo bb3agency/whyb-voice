@@ -82,6 +82,7 @@ def _score(stored_of: Callable[[dict[str, Any]], str | None]) -> dict[str, list[
     }
 
 
+@pytest.mark.usefixtures("_in_2026")
 def test_every_reading_case_is_stored_true_to_the_call() -> None:
     """FAILS IF: a summary, headline or next step keeps a booking, a call back or a
     hand-over the platform does not hold, loses the day, time or detail beside it, or a
@@ -360,7 +361,8 @@ async def test_the_pipeline_stores_the_booked_call_back_and_softens_an_unheld_bo
     next_step = await _scalar(tenant_id, "SELECT next_step FROM calls WHERE id = :c", c=call_id)
     assert "agreed a site visit for Saturday at 5 pm" in summary
     assert "a call back was scheduled for the evening" in summary, "the booked one stands"
-    assert next_step == "Call back booked for Mon 30 Nov, 6:00 pm."
+    # "Mon 30 Nov, 6:00 pm", and with its year once that is not this one.
+    assert next_step == f"Call back booked for {reading_truth.slot_words(promised)}."
 
 
 async def test_a_hand_over_that_connected_is_read_from_the_call() -> None:

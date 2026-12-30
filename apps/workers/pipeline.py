@@ -4488,7 +4488,9 @@ async def _withdraw_goal_stage(
     Only `no` withdraws it. `unclear` means the call never came to the goal (a caller who
     said "call me later"), which says nothing against an earlier call that reached it. Only
     the lead's latest call (`last_call_id`, set by the upsert in this transaction), so a
-    re-drive of an older call cannot undo a newer one. A person's stage is never touched.
+    re-drive of an older call cannot undo a newer one. A person's stage is never touched, nor
+    that of somebody with a booking that stands: the visit is still made, whatever this call
+    came to.
     """
     moved = rowcount_of(
         await session.execute(
@@ -4496,7 +4498,8 @@ async def _withdraw_goal_stage(
                 "UPDATE leads SET status = :target, status_set_by = 'system', "
                 "status_set_at = now(), updated_at = now() "
                 "WHERE id = :lid AND deleted_at IS NULL AND status_set_by = 'system' "
-                "AND status = 'hot' AND last_call_id = :cid"
+                "AND status = 'hot' AND last_call_id = :cid AND NOT EXISTS (SELECT 1 FROM "
+                "appointments ap WHERE ap.lead_id = leads.id AND ap.state <> 'cancelled')"
             ),
             {"lid": lead_id, "target": target, "cid": call_id},
         )

@@ -1,4 +1,5 @@
 import type { CostKind, CostPeriod, CostRise, CostUnit, MinuteCost, PartCost } from "@/lib/api/costPerMinute";
+import { formatDayShort } from "@/lib/istTime";
 import { formatINRExact, roundDecimalString } from "@/lib/numberDisplay";
 
 /** The words of the cost per minute page: what each part, period and change is called. */
@@ -21,17 +22,17 @@ export const rupees = (value: string | null | undefined): string =>
 const written = (day: string, how: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", ...how }).format(new Date(`${day}T00:00:00Z`));
 
-/** "December 2026", or "28 Dec to 3 Jan". */
+/** "December 2026", or "28 Dec to 3 Jan", each day with its year where that is not this one. */
 export function periodName(unit: CostUnit, period: Pick<CostPeriod, "start" | "end">): string {
   if (unit === "month") return written(period.start, { month: "long", year: "numeric" });
   return `${shortDay(period.start)} to ${shortDay(period.end)}`;
 }
 
-export const shortDay = (day: string): string => written(day, { day: "numeric", month: "short" });
+export const shortDay = formatDayShort;
 
 /** Under a bar, where there is room for one word. */
 export const barName = (unit: CostUnit, period: Pick<CostPeriod, "start">): string =>
-  unit === "month" ? written(period.start, { month: "short" }) : shortDay(period.start);
+  unit === "month" ? written(period.start, { month: "short" }) : written(period.start, { day: "numeric", month: "short" });
 
 /** What a period is judged beside: the month before it, or the four weeks before it together. */
 export function beforeName(unit: CostUnit, before: CostPeriod | undefined): string {

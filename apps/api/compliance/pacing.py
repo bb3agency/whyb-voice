@@ -49,7 +49,7 @@ from uuid import UUID
 
 from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import DEFAULT_WINDOW, IST
+from whyb_shared.calling_window import DEFAULT_WINDOW, IST, day_words
 
 from apps.api.core.errors import ProblemError
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
@@ -259,7 +259,7 @@ def when_text(at: datetime, *, now: datetime | None = None) -> str:
         return f"at {_clock(local)}"
     if local.date() == today + timedelta(days=1):
         return f"tomorrow at {_clock(local)}"
-    return f"on {local.day} {local:%b} at {_clock(local)}"
+    return f"on {day_words(local, now=now)} at {_clock(local)}"
 
 
 def pacing_reason(cap: int, opens_at: datetime, *, now: datetime | None = None) -> str:
