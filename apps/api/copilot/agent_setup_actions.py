@@ -46,6 +46,7 @@ from apps.api.agents import (
 )
 from apps.api.agents import handoff as handoff_service
 from apps.api.agents.call_handling import SETTING_FIELDS
+from apps.api.agents.handoff import HANDOFF_COLUMNS
 from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.llm_tiers import (
     LLM_TIER_LABELS,
@@ -962,7 +963,7 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
     contacts = await _contacts(session)
     held = (
         await session.execute(
-            text(f"SELECT {handoff_service.HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
+            text(f"SELECT {HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
             {"aid": parsed.agent_id},
         )
     ).one()
@@ -1096,7 +1097,7 @@ async def _execute_handover(
         asked = _Urgent.model_validate(args["urgent"])
         held_row = (
             await session.execute(
-                text(f"SELECT {handoff_service.HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
+                text(f"SELECT {HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
                 {"aid": agent_id},
             )
         ).one()

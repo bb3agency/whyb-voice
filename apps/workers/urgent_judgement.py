@@ -77,7 +77,8 @@ from apps.workers.script_assist import (
 
 log = get_logger(__name__)
 
-JOB_NAME: Final = urgent_calls.JOB
+#: The ARQ name; `agents/urgent_calls.JOB` is the enqueue side's spelling.
+JOB_NAME: Final = "judge_urgent_calls"
 TIMEOUT_S: Final = 45.0
 MAX_TOKENS: Final = 1_500
 #: The fewest signs that cover a business are the ones an agent can hold in mind on every turn.

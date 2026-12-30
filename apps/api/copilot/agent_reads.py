@@ -60,6 +60,7 @@ from apps.api.agents import handoff as handoff_service
 from apps.api.agents import lead_fields as lead_fields_service
 from apps.api.agents.business_fit import business_fit
 from apps.api.agents.capability_manifest import books_visits
+from apps.api.agents.handoff import HANDOFF_COLUMNS
 from apps.api.agents.jobs import MAX_JOBS_LISTED, OPEN_CAMPAIGN_STATUSES, agent_jobs
 from apps.api.agents.llm_tiers import LLM_TIER_LABELS, tier_of_model
 from apps.api.agents.script_edits import PART_LABELS
@@ -525,7 +526,7 @@ def _urgent_lines(
 async def _handover_part(session: AsyncSession, context: ToolContext, agent_id: UUID) -> list[str]:
     held = (
         await session.execute(
-            text(f"SELECT {handoff_service.HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
+            text(f"SELECT {HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
             {"aid": agent_id},
         )
     ).one()

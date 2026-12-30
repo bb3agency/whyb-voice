@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import replace
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
@@ -144,7 +145,7 @@ async def _switched_on(tenant_id: UUID, agent_id: UUID, *signs: str, said: str =
     contact = await business_contact(tenant_id, phone="+919000000761", label="Ravi")
     judged = Judgement(
         "done",
-        urgent_calls.datetime.now(urgent_calls.UTC),
+        datetime.now(UTC),
         version=urgent_calls.JUDGEMENT_VERSION,
         applies=True,
         signs=tuple(JudgedSign(sign, "", said) for sign in signs),

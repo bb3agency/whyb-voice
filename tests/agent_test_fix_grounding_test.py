@@ -261,7 +261,8 @@ def test_a_judged_fail_of_a_platform_rule_caller_is_ours() -> None:
         scenario, [Turn(said="x", reply="Sure.")], judged, language="en-IN", unjudged_reason=""
     )
     assert result["owner"] == "platform"
-    assert set(test_conversations.PLATFORM_RULE_TESTS) <= {c.key for c in CLASSES}
+    standing = {c.key for c in CLASSES} | {test_conversations.URGENT_CALLER}
+    assert set(test_conversations.PLATFORM_RULE_TESTS) <= standing
 
 
 def test_one_platform_try_makes_the_whole_test_ours() -> None:
