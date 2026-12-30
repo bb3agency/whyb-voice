@@ -319,30 +319,31 @@ async def verify_kyc_and_pledge_for_tests(tenant_id: uuid.UUID) -> None:
 
 
 async def turn_pip_on_for_tests(tenant_id: uuid.UUID) -> None:
-    """The account owner turning Pip on (D-788), through the production writer with the
-    current disclosure's version and hash, so it softens no gate:
-    `tests/pip_consent_test.py` proves the refusal by leaving it out. Idempotent."""
-    from apps.api.copilot.consent import (
-        DISCLOSURE_TEXT_SHA256,
-        DISCLOSURE_VERSION,
-        read_consent,
-        record_consent,
-    )
+    """An account Pip is on for by its owner's own act (D-788), through the production writer.
+    The agreements are left as they are, so the account passes no gate it did not pass before;
+    `tests/pip_consent_test.py` holds the way they turn Pip on. Idempotent."""
+    from apps.api.copilot import consent
     from apps.api.db.session import tenant_session
 
     async with tenant_session(tenant_id) as session:
-        if (await read_consent(session, tenant_id=tenant_id)).unmasked:
+        if (await consent.read_consent(session, tenant_id=tenant_id)).unmasked:
             return
     user_id = await _owner_of(tenant_id)
     async with tenant_session(tenant_id) as session:
-        await record_consent(
-            session,
-            tenant_id=tenant_id,
-            user_id=user_id,
-            version=DISCLOSURE_VERSION,
-            text_sha256=DISCLOSURE_TEXT_SHA256,
-            ip=None,
+        await consent._append(
+            session, tenant_id=tenant_id, user_id=user_id, kind="accepted", ip=None
         )
+        await consent.queue_what_waited(session, tenant_id=tenant_id)
+
+
+async def turn_pip_off_for_tests(tenant_id: uuid.UUID) -> None:
+    """The account owner turning Pip off in Settings, for an account it is on for."""
+    from apps.api.copilot.consent import withdraw_consent
+    from apps.api.db.session import tenant_session
+
+    user_id = await _owner_of(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await withdraw_consent(session, tenant_id=tenant_id, user_id=user_id, ip=None)
 
 
 async def make_tenant_with_pip(role: str = "owner") -> tuple[uuid.UUID, str, str]:

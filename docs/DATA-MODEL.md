@@ -1380,7 +1380,8 @@ platform_in_call_data_use(provider, attested_at, attested_by FK admin_users,
   -- Platform-scoped (RLS_EXEMPT_TENANT_COLUMNS), APPEND-ONLY, ENABLE ALWAYS.
 copilot_consents.kind TEXT NOT NULL DEFAULT 'accepted' IN (accepted, withdrawn)
   -- Same migration (D-839). The append-only consent table (D-788) records the owner turning
-  -- Pip off as a later `withdrawn` row; `copilot/consent.read_consent` judges the latest row.
+  -- Pip off as a later `withdrawn` row; `copilot/consent.read_consent` judges the latest row, and an
+  -- account without one by the agreements it accepted (D-1363).
 refund_intents gains failed_at NULL and refund_ref NULL (migration e5c1a9d3f720)
   -- A refund attempt that failed definitively is kept with `failed_at` (excluded from the
   -- refund ceiling) instead of being deleted, so the next attempt counts it and derives a new

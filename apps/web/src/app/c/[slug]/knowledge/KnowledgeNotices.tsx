@@ -32,18 +32,23 @@ export function FindByMeaning() {
     );
   }
   if (!consent.data || !pipLocked(consent.data)) return null;
+  const termsDue = consent.data.status === "terms_due";
   return (
     <Panel className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="min-w-0 text-body text-ink">
         With {ASSISTANT_NAME} on, agents also find answers by meaning, across languages.
-        {consent.data.can_accept ? null : " The account owner can turn it on."}
+        {consent.data.can_accept
+          ? null
+          : termsDue
+            ? " It starts once the account owner accepts our terms."
+            : " The account owner can turn it on."}
       </p>
       {consent.data.can_accept ? (
         <Link
-          href={href(`/c/${session.orgSlug}/assistant`)}
+          href={href(`/c/${session.orgSlug}/${termsDue ? "agreements" : "assistant"}`)}
           className={`${SECONDARY_BUTTON_SM} shrink-0`}
         >
-          Turn on {ASSISTANT_NAME}
+          {termsDue ? "Read our terms" : `Turn on ${ASSISTANT_NAME}`}
         </Link>
       ) : null}
     </Panel>

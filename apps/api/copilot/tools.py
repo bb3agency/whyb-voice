@@ -28,8 +28,8 @@ THE FOUR PROPERTIES, each of which is a rule from CLAUDE.md rather than a prefer
    function that only SELECTs. Nothing here inserts, updates or deletes, and nothing here
    meters, dials, publishes or spends — the metering for the whole answer is one row pair
    written by the route after the loop finishes (`crm/assist.meter_assist`).
-4. **WHAT IS MASKED DEPENDS ON WHO TURNED PIP ON (D-788, amending D-127 G-2).** A client
-   account whose owner turned Pip on, and the admin console, run with
+4. **WHAT IS MASKED DEPENDS ON WHETHER PIP IS ON (D-788, amending D-127 G-2).** A client
+   account Pip is on for, and the admin console, run with
    `ToolContext.unmasked` set: results reach the model as stored — a lead's number as
    digits, its captured details, a call's raw transcript (audited like the dashboard's raw
    read, hard rule 5). Without it every result still goes through `redact()`, so a number
@@ -155,7 +155,7 @@ class ToolContext:
 
 @dataclass(frozen=True, slots=True)
 class Unmasked:
-    """The account turned Pip on, or this is the admin console (D-788).
+    """Pip is on for the account, or this is the admin console (D-788).
 
     A `Principal` and an address, because the raw transcript read writes the same
     `transcript.read_raw` audit row `GET /v1/calls/{id}/transcript/raw` writes, and that row
@@ -257,8 +257,8 @@ def _clean(text: str) -> str:
     the one that was not, and it is the path that carries the least trustworthy text of
     the three.
 
-    THE REDACTION IS SKIPPED, AND THE DEFUSING NEVER IS, when the caller's account turned
-    Pip on (D-788, `_UNMASKED`): consent makes a caller's number something the model may
+    THE REDACTION IS SKIPPED, AND THE DEFUSING NEVER IS, when Pip is on for the
+    account (D-788, `_UNMASKED`): that makes a caller's number something the model may
     read, and it does not make a caller's words safe to put in a prompt.
     """
     return defuse(text if _UNMASKED.get() else redact(text).text)
@@ -712,7 +712,7 @@ async def _leads_search(
     tool can answer "how many leads do I have?" — which it could not, because a total only
     ever surfaced through `_listing`'s truncation note.
 
-    NO `data`. The phone is the full number when the account turned Pip on (D-788) and
+    NO `data`. The phone is the full number when Pip is on for the account (D-788) and
     `[phone ••NN]` otherwise (`_clean`). `search` is the leads screen's own search — a name,
     or the last digits of a number — so "find the lead on 98765 43210" is one call.
     """

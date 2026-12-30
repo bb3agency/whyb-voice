@@ -60,7 +60,7 @@ export function LaunchCheckMock() {
     "Business verified",
     "Calling number chosen",
     "People added",
-    "List came from: people who contacted us",
+    "Confirmed: not cold calling",
   ] as const;
   return (
     <Panel className="p-4 sm:p-5">

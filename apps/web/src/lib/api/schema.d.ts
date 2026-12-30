@@ -11553,15 +11553,15 @@ export interface paths {
         };
         /**
          * Whether Pip is on for this account, and who may switch it
-         * @description Whether Pip is on, off until the owner turns it on, or turned off by the owner, with the disclosure the owner reads. `can_accept` and `can_withdraw` say whether the person asking may turn it on or off. Readable while it is off, because that is when the answer matters.
+         * @description Whether Pip is on, waiting for the owner to accept the updated agreements, or turned off by the owner. `can_accept` and `can_withdraw` say whether the person asking may put that right or turn it off. Readable while it is off, because that is when the answer matters.
          */
         get: operations["read_copilot_consent_v1_copilot_consent_get"];
         put?: never;
         /**
-         * Turn Pip on for this account (the account owner, once)
-         * @description Records that the account owner read the disclosure Pip shows and turned Pip on for everyone on the account, with the version and a hash of the exact text, in an append-only record and the audit log. Only the account owner can do it, and an impersonated session cannot. A version or text that is no longer current is refused rather than recorded.
+         * Turn Pip on again for this account (the account owner)
+         * @description Records that the account owner turned Pip on again for everyone on the account after turning it off, in an append-only record and the audit log. Only the account owner can do it, and an impersonated session cannot. Refused `copilot_consent_required` while the account has not accepted the agreements that let Pip read it. Nothing is recorded when it is on already.
          */
-        post: operations["accept_copilot_consent_v1_copilot_consent_post"];
+        post: operations["turn_copilot_on_v1_copilot_consent_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11579,7 +11579,7 @@ export interface paths {
         put?: never;
         /**
          * Turn Pip off for this account (the account owner)
-         * @description Records that the account owner turned Pip off for everyone on the account, as a new row in the append-only record and the audit log; the acceptance it ends stays on record. From then on every ask and upload is refused, and a background task or routine that starts is refused `copilot_consent_required`, until the owner turns it on again. Only the account owner can do it, and an impersonated session cannot. Refused `copilot_consent_not_on` when Pip is not on.
+         * @description Records that the account owner turned Pip off for everyone on the account, as a new row in the append-only record and the audit log. From then on every ask and upload is refused, and a background task or routine that starts is refused `copilot_consent_required`, until the owner turns it on again. Only the account owner can do it, and an impersonated session cannot. Refused `copilot_consent_not_on` when Pip is not on.
          */
         post: operations["withdraw_copilot_consent_v1_copilot_consent_withdraw_post"];
         delete?: never;
@@ -29022,25 +29022,14 @@ export interface components {
             results: components["schemas"]["CopilotSetResult"][];
         };
         /**
-         * CopilotConsentIn
-         * @description Echoes what the panel showed, so a panel opened before a new version cannot accept
-         *     words the owner never saw.
-         */
-        CopilotConsentIn: {
-            /** Text Sha256 */
-            text_sha256: string;
-            /** Version */
-            version: string;
-        };
-        /**
          * CopilotConsentOut
-         * @description Whether Pip is on for this account, and what the owner reads to turn it on (D-788).
+         * @description Whether Pip is on for this account (D-1363).
          *
-         *     `status` is `accepted` or `not_required` (the admin console) when Pip may answer;
-         *     `required`, `outdated` and `withdrawn` (the owner turned it off, D-839) lock it.
-         *     `can_accept` and `can_withdraw` say whether THIS person may turn it on or off: the account
-         *     owner, signed in as themselves. The text is served rather than kept in the browser so the
-         *     words shown and the hash recorded cannot come from two places.
+         *     `status` is `accepted` or `not_required` (the admin console) when Pip may answer.
+         *     `terms_due` (the owner must accept the updated agreements first) and `withdrawn` (the owner
+         *     turned it off, D-839) lock it. `can_accept` says whether THIS person may do what unlocks it,
+         *     accepting the agreements or the switch, and `can_withdraw` whether they may turn it off: the
+         *     account owner, signed in as themselves.
          */
         CopilotConsentOut: {
             /** Accepted At */
@@ -29053,13 +29042,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "accepted" | "required" | "outdated" | "withdrawn" | "not_required";
-            /** Text */
-            text: string;
-            /** Text Sha256 */
-            text_sha256: string;
-            /** Version */
-            version: string;
+            status: "accepted" | "terms_due" | "withdrawn" | "not_required";
             /** Withdrawn At */
             withdrawn_at: string | null;
         };
@@ -29159,7 +29142,7 @@ export interface components {
          *     `redacted` says the browser has substituted a placeholder for a value it considers
          *     personal and will substitute the real one back locally, so the model can name the
          *     field's value by its placeholder. The server no longer refuses a screen that still
-         *     carries one (D-788: Pip runs only on accounts whose owner turned it on, and the admin
+         *     carries one (D-788: Pip runs only on accounts it is on for, and the admin
          *     console is exempt).
          */
         CopilotField: {
@@ -75581,18 +75564,14 @@ export interface operations {
             };
         };
     };
-    accept_copilot_consent_v1_copilot_consent_post: {
+    turn_copilot_on_v1_copilot_consent_post: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CopilotConsentIn"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             201: {

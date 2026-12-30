@@ -456,14 +456,14 @@ export const PRIVACY_POLICY: LegalDocument = {
                     "What you ask the in-app assistant, and what it remembers about your " +
                     "business",
                   detail:
-                    "The dashboard carries an assistant you can open on any screen. It is " +
-                    "off for every account until the account owner turns it on, once, " +
-                    "for the whole account, by ticking a box in the assistant's panel " +
-                    "after reading a short statement of what it sends; until then nobody " +
-                    "in the account can use it. We record who ticked it, when, and which " +
-                    "version of that statement they were shown, and if the statement " +
-                    "changes in a way that matters we ask the owner again. Once it is on, " +
-                    "three things go to the language-model providers that answer it " +
+                    "The dashboard carries an assistant you can open on any screen. The " +
+                    "in-app assistant is on from the start. By accepting these terms you " +
+                    "instruct us to let it read your account to help you. This includes " +
+                    "people's phone numbers, contact details and call transcripts, which " +
+                    "are sent unmasked to the AI models that answer it. The account owner " +
+                    "can turn it off in Settings at any time. We record who accepted " +
+                    "these terms, who turned it off or on again, and when. While it is " +
+                    "on, three things go to the language-model providers that answer it " +
                     "(section 8) as they are, with nothing masked: what a person types; " +
                     "the files they attach (below); and what the assistant reads in your " +
                     "own account to answer them — your leads and contacts, including their " +
@@ -706,8 +706,8 @@ export const PRIVACY_POLICY: LegalDocument = {
               kind: "para",
               text:
                 "The in-app assistant is the one thing in a client's account that reads " +
-                "the full transcript for anyone who asks it, and it does so only after " +
-                "the account owner has turned it on for the account (section 3.2). It " +
+                "the full transcript for anyone who asks it, and it does so only while " +
+                "it is on for the account (section 3.2). It " +
                 "sends the full text to its language-model provider to answer, and its " +
                 "answer can repeat what the transcript says. Each of those reads writes " +
                 "the same audit entry.",
@@ -863,8 +863,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "about them",
               "Performance of our contract with the client for their own account data, " +
                 "and the client's own instruction for anything it looks up about their " +
-                "callers. That instruction is given by the account owner turning the " +
-                "assistant on for the account, and nothing is sent before they do. It acts " +
+                "callers. That instruction is given by the account owner accepting " +
+                "these terms, and nothing is sent before they do. It acts " +
                 "only when a person asks. A change that can be taken " +
                 "back and reaches nobody — such as giving a lead to a colleague — is made " +
                 "at once and can be undone for a day; anything that calls someone, " +
@@ -1110,11 +1110,10 @@ export const PRIVACY_POLICY: LegalDocument = {
             },
             {
               term:
-                "What the in-app assistant sends to a language model, once the account " +
-                "owner has turned it on",
+                "What the in-app assistant sends to a language model, while it is on",
               detail:
-                "Nothing, until the account owner turns the assistant on (section 3.2). " +
-                "After that, the assistant looks things up in the account to answer: the " +
+                "Nothing while the account owner has it turned off (section 3.2). " +
+                "While it is on, the assistant looks things up in the account to answer: the " +
                 "client's leads and contacts, their calls, their campaigns, their " +
                 "agents, a count-based summary of how the business is doing, and their " +
                 "own knowledge content. What it reads goes to the model as it is, with " +
@@ -1313,7 +1312,7 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "notification. Besides the account owner's audited read (section 4.2), two " +
                   "processes read the full text, and sections 3.2 and 8 say where it goes: the " +
                   "first pass after each call, and the in-app " +
-                  "assistant once the account owner has turned it on. The redaction " +
+                  "assistant while it is on. The redaction " +
                   "pair also backs the log formatter, the error-reporting hook and every " +
                   "operator alert. Traces are redacted at the exporter rather than at each " +
                   "call site.",

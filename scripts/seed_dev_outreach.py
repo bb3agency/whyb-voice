@@ -42,8 +42,9 @@ DEMO_RANGE = "+91990000"
 
 #: (name, classification, confirmed as no cold calling, contact count, calling hours or None)
 #: Named for the seeded business, a property office (`seed_dev.DEMO_PROMPT`), so the demo never
-#: shows another trade's campaigns. All are "service": creating a promotional campaign is refused outright
-#: (`compliance/registration.PROMOTIONAL_UNAVAILABLE_RULE`), which ended the seed here.
+#: shows another trade's campaigns. All are "service": creating a promotional campaign is
+#: refused outright (`compliance/registration.PROMOTIONAL_UNAVAILABLE_RULE`), which ended the seed
+#: here.
 DEMO_CAMPAIGNS: tuple[tuple[str, str, bool, int, dict[str, str] | None], ...] = (
     ("Site-visit reminders for past enquiries", "service", True, 24, None),
     ("Gachibowli 2BHK enquiry follow-up", "service", False, 9, {"start": "10:00", "end": "18:00"}),

@@ -3099,7 +3099,7 @@ const CLIENT_SCREENS: Screen[] = [
       [`/v1/inbound-lines/${INBOUND_LINE.id}`]: INBOUND_LINE,
       "/v1/agents": [{ ...AGENT, status: "draft", published: false, script_opening_line: "Namaskaram! How can I help you today?" }],
       "/v1/business-profile": businessProfileFixture(),
-      "/v1/copilot/consent": { status: "accepted", can_accept: true, can_withdraw: true, text: "", text_sha256: "a", version: 1, accepted_at: null, withdrawn_at: null },
+      "/v1/copilot/consent": { status: "accepted", can_accept: true, can_withdraw: true, accepted_at: null, withdrawn_at: null },
       "/v1/trial": { on_trial: true, status: "active", days_remaining: 7, ends_at: "2026-10-29T00:00:00Z", free_minutes: 15, minutes_used: 0, minutes_left: 15, calls_today: 0, daily_cap: 10, can_call: true, blocked_reason: null, max_call_seconds: 180, pledge_accepted: false },
       "/v1/legal/readiness": {
         acceptance_statement: "By ticking, you accept on behalf of the business.",

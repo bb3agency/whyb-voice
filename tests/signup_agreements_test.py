@@ -165,6 +165,23 @@ async def test_a_signup_records_the_four_agreements_and_the_pledge_against_the_o
         assert str(ip) == CALLER
 
 
+async def test_a_new_account_has_pip_on_from_its_sign_up() -> None:
+    """D-1363: the ticks of the form are what lets Pip read the account; nothing else is asked."""
+    from apps.api.copilot.consent import account_content_may_reach_models, read_consent
+
+    response, _ = await _post(_signup_body())
+    assert response.status_code == 201, response.text
+    tenant_id = uuid.UUID(response.json()["tenant_id"])
+    async with tenant_session(tenant_id) as session:
+        state = await read_consent(session, tenant_id=tenant_id)
+        assert await account_content_may_reach_models(session, tenant_id=tenant_id)
+        switched = (
+            await session.execute(text("SELECT count(*) FROM copilot_consents"))
+        ).scalar_one()
+    assert state.status == "accepted" and state.accepted_at is not None
+    assert switched == 0
+
+
 @pytest.mark.parametrize(
     ("change", "code"),
     [

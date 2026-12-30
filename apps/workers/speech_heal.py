@@ -858,7 +858,7 @@ _LEFT_ALONE: Final[dict[str, str]] = {
     "nothing_due": "no mistake on its calls needs a rule now",
     "watching": "its rules are in; waiting for enough new calls to judge them",
     "agent_gone": "the agent was archived or deleted",
-    "pip_off": "the owner has Pip off, and a repair is proved on a model",
+    "pip_off": "Pip is not on for the account, and a repair is proved on a model",
     "client_ceiling": "today's replay budget for this client is used up",
     "platform_ceiling": "today's replay budget for all clients is used up",
     "ai_paused": "AI spend is paused platform-wide",

@@ -71,7 +71,7 @@ async def replay(client: str, agent: str, limit: Decimal) -> int:
     tenant_id, agent_id, name = await _find(client, agent)
     async with tenant_session(tenant_id) as session:
         if not await account_content_may_reach_models(session, tenant_id=tenant_id):
-            raise SystemExit("The client's owner has Pip off, so no call may be replayed.")
+            raise SystemExit("Pip is not on for this client, so no call may be replayed.")
     read = await worker.read_agent(tenant_id, agent_id, datetime.now(UTC))
     if read is None:
         raise SystemExit("That agent was archived or deleted.")

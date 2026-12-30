@@ -210,9 +210,9 @@ copy the body.
 
 ## 4. Redaction
 
-* **Consent decides (D-788).** Pip runs on a client account only after its owner turned it
-  on (`copilot/consent.py`; the ask, upload and job paths refuse `copilot_consent_required`
-  before), and the admin console never asks. Every run then carries
+* **`copilot/consent.py` decides (D-788, D-1363).** Pip is on for a client account whose agreements
+  instruct us to let it read the account, until the owner turns it off in Settings (the ask, upload
+  and job paths refuse `copilot_consent_required` otherwise), and the admin console never asks. Every run then carries
   `ToolContext.unmasked`, and `tools._clean` skips `redact()` while it is set, so a tool
   result reaches the model as stored. A tool that reads RAW transcript text must write the
   `transcript.read_raw` audit row with `context.unmasked.actor` and `.ip` in the same

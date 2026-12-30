@@ -16,7 +16,7 @@ and it fails silently if the two can differ.
 PERSONAL DETAILS ARE NOT THIS MODULE'S SUBJECT ANY MORE (D-788). It used to refuse a
 question that still matched `redact()` (D-127 G-2), which told a person who typed "call
 this number 98765…" to take the number out. The founder replaced that with consent: a
-client account's owner turns Pip on once (`consent.py`), after which what the person types
+client account has Pip on (`consent.py`), and while it does, what the person types
 reaches Pip's model as typed, and the admin console was never asked. Where masking still
 applies is named in `consent.py`.
 """

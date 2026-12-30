@@ -51,7 +51,7 @@ import { AnswerRating } from "./AnswerRating";
 import { ChartCard } from "./ChartCard";
 import { JobCard } from "./JobCard";
 import { NavigationReceipt } from "./NavigationReceipt";
-import { PipConsentGate } from "./PipConsent";
+import { PipNotOn } from "./PipConsent";
 import { ProposalCard } from "./ProposalCard";
 import { DiagnosisCard } from "./DiagnosisCard";
 import { StepList } from "./StepList";
@@ -627,12 +627,11 @@ export function CopilotPanel({
           three other scrollers in this tree (`interior/wizard-steps.tsx`,
           `show-more.tsx`, `skeleton-swap.tsx`) rather than a `useEffect` on
           `wheel`: one class, no listener, and it covers touch and trackpad alike. */}
-      {/* PIP IS OFF FOR THIS ACCOUNT until the owner turns it on (D-788): the owner sees
-          the disclosure and the tick, everyone else who can turn it on. Nothing below is
+      {/* PIP IS NOT ON FOR THIS ACCOUNT (D-1363): why, and the owner's button. Nothing below is
           offered, because the server would refuse it. */}
       {lockedConsent !== null ? (
-        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${inPage ? "sm:px-1" : ""}`}>
-          <PipConsentGate session={session} consent={lockedConsent} />
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 ${inPage ? "sm:px-5" : ""}`}>
+          <PipNotOn session={session} consent={lockedConsent} />
         </div>
       ) : (
       <>

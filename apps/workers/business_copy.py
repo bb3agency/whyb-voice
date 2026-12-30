@@ -1328,7 +1328,7 @@ async def _due(tenant_id: UUID, *, now: datetime) -> bool:
         behind = row is not None and bool(row[1])
         missing = row is not None and bool(row[2])
         # A refresh or a rewrite for a newer prompt is nobody asking, and its inputs include
-        # callers' questions, so it waits for the owner to turn Pip on. A copy that is still
+        # callers' questions, so it waits until Pip is on. A copy that is still
         # missing because signup's first run failed on our side finishes that run, which
         # the account's creation asked for, and is not gated.
         if not missing and not await account_content_may_reach_models(session, tenant_id=tenant_id):

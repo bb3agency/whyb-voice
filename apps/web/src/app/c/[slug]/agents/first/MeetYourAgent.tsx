@@ -91,7 +91,7 @@ const RAIL_STAGES: readonly Stage[] = ["brief", "agent", "hear"];
  * step. Moving between steps on the screen is local; the server only learns what the owner decided.
  *
  * Pip (D-854's chat) is offered as "Talk it through with Pip instead" inside the same screen; its
- * owner consent (D-788) is unchanged.
+ * own state for the account (D-1363) is unchanged.
  */
 export function MeetYourAgent({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
@@ -155,7 +155,9 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   const pipOff = session.impersonateOrg
     ? `${ASSISTANT_NAME} isn't available while you view this account.`
     : consent.data && pipLocked(consent.data) && !consent.data.can_accept
-      ? `${ASSISTANT_NAME} is off for this account until its owner turns it on.`
+      ? consent.data.status === "terms_due"
+        ? `${ASSISTANT_NAME} starts once the account owner accepts our terms.`
+        : `${ASSISTANT_NAME} is off for this account until its owner turns it on.`
       : null;
 
   // Leaves only once it is put away: the dashboard sends an owner whose first run is still due

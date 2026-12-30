@@ -213,8 +213,8 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             "Your account has two kinds of user, an owner and staff, and what staff may " +
               "do is partly yours to decide. Staff never reach billing, organisation " +
               "settings, or unredacted transcripts and exports on a screen. Two things they " +
-              "can do are worth knowing about before you invite somebody: once you as " +
-              "owner have turned the in-app assistant on, they may use it, which spends " +
+              "can do are worth knowing about before you invite somebody: while the " +
+              "in-app assistant is on, they may use it, which spends " +
               "the AI allowance on your account and lets them ask it about any call — it " +
               "reads the full transcript to answer, and its answer can repeat what the " +
               "transcript says; and " +
@@ -314,14 +314,16 @@ export const TERMS_OF_SERVICE: LegalDocument = {
               "is making that change, on your account, with the same effect and the same " +
               "checks as if they had used the screen. It is a language model too, and " +
               "the same sentence above applies to it.",
-            "Turning the in-app assistant on. It is off until the account owner ticks " +
-              "the box in its panel, and that tick is your instruction to us to send, " +
-              "unmasked, to the AI models that answer it: what your people type, the " +
-              "files they attach, and what it reads in your account for them — your " +
+            "Having the in-app assistant on. The in-app assistant is on from the start. By " +
+              "accepting these terms you instruct us to let it read your account to help you. " +
+              "This includes people's phone numbers, contact details and call transcripts, " +
+              "which are sent unmasked to the AI models that answer it. The account owner can " +
+              "turn it off in Settings at any time. What is sent is what your people type, " +
+              "the files they attach, and what it reads in your account for them — your " +
               "callers' and contacts' phone numbers and details, and full call " +
               "transcripts. The Privacy Policy (sections 3.2 and 8) and the " +
               "sub-processor page (section 3.5) describe what goes where. Before you " +
-              "tick it, make sure you have a lawful basis, and have given the notice " +
+              "accept these terms, make sure you have a lawful basis, and have given the notice " +
               "the law requires, for that processing of your callers', leads' and " +
               "contacts' data.",
             "What you and your people type into the in-app assistant, attach to it or " +
@@ -337,7 +339,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             "WHYB Voice is not responsible for: the personal data you put into WHYB Voice, " +
             "how it was collected and your lawful basis for it; the notices you give and " +
             "the consents you obtain from your callers, leads and contacts; your " +
-            "instructions, including turning the in-app assistant on; what you and your " +
+            "instructions, including letting the in-app assistant read your account; what you and your " +
             "people type into, attach to or ask the assistant to read; and the decisions " +
             "you take on what the assistant or an agent produces. You warrant the matters " +
             "in this clause, they are covered by your indemnity in clause 14.2, and our " +
@@ -842,8 +844,8 @@ export const TERMS_OF_SERVICE: LegalDocument = {
                 "for an agent to say or answer from; files your people attached to the " +
                 "in-app assistant without the right to share them or the notice and " +
                 "consent the law required; personal data your people typed into the " +
-                "in-app assistant or asked it to read, and the account owner's decision " +
-                "to turn it on, where you lacked the lawful basis or had not given the " +
+                "in-app assistant or asked it to read, and your instruction to let it " +
+                "read your account, where you lacked the lawful basis or had not given the " +
                 "notice the law required; decisions you took on what the assistant or an " +
                 "agent produced; a failure by you to give a notice or " +
                 "obtain a consent that the law required of you as Data Fiduciary or as " +

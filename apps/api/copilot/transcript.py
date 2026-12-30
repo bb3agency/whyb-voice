@@ -28,7 +28,7 @@ for the facts that matter" split (see `MAX_STORED_TURNS` for the citation).
 
 A client's turn AS SAID, since D-788 (an operator's stays redacted, `append_turn`): a
 question that names a caller's number keeps the number, and so does the answer. A client
-account reaches this only after its owner turned Pip on,
+account reaches this only while Pip is on for it,
 and the history window that answers the person's next question is read from these rows,
 so a masked copy would make "call that number back" unanswerable one turn later. The
 screen's own field values are still the wire form (`apps/web/src/lib/copilot/

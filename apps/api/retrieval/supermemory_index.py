@@ -248,7 +248,7 @@ class SupermemoryIndexer:
             tenant_id=tenant_id, source_id=source_id, limit=limit
         )
         # An ingest is an embedding plus the vendor's own model pass over the client's text,
-        # so it waits for the owner to turn Pip on (D-1011), as the embedding sweeps do; the
+        # so it waits until Pip is on (D-1011), as the embedding sweeps do; the
         # chunks stay different from the ledger, so the first sweep after consent sends them.
         # A withdrawal sends no content and is never held back.
         ingested = 0

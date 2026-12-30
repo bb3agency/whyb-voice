@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { SETTINGS_ROWS, SettingsScreen } from "@/app/c/[slug]/settings/SettingsScreen";
@@ -32,6 +32,26 @@ const READS = {
 const row = (title: string) => screen.getAllByRole("link").find((link) => link.textContent?.startsWith(title));
 
 describe("the Settings page", () => {
+  it.each([
+    ["accepted", "On", "Turn Pip off"],
+    ["withdrawn", "Off", "Turn on Pip"],
+  ])("has Pip's switch, where our Terms say it is: %s", async (status, value, button) => {
+    await renderClientPage(<SettingsScreen />, {
+      ...READS,
+      "/v1/copilot/consent": {
+        status,
+        can_accept: status !== "accepted",
+        can_withdraw: status === "accepted",
+        accepted_at: null,
+        withdrawn_at: null,
+      },
+    });
+    const head = await screen.findByRole("button", { name: /^Pip/ });
+    expect(head.closest("section")?.textContent).toMatch(new RegExp(`^Pip${value}`));
+    if (head.getAttribute("aria-expanded") !== "true") fireEvent.click(head);
+    expect(await screen.findByRole("button", { name: button })).toBeTruthy();
+  });
+
   it("has a row for every page under Settings in the menu, and one for Business details", async () => {
     await renderClientPage(<SettingsScreen />, READS);
     const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));

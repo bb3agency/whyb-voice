@@ -11,8 +11,8 @@ THE THREE THINGS THAT ARE DIFFERENT FROM A NAIVE MEMORY STORE, in the order they
 1. **REDACTION ON THE WAY IN, not only in logs.** Hard rule 6 governs log lines; this is
    stricter because it PERSISTS. `redacted_content` runs `workers.redaction.redact` — the
    same primitive `pipeline.py` and `run_assist` use — over every string before it reaches
-   a column. Since D-788 a question can carry a caller's number to the model (the account
-   turned Pip on), and a memory outlives the conversation by months, so this is the only
+   a column. Since D-788 a question can carry a caller's number to the model (while
+   Pip is on), and a memory outlives the conversation by months, so this is the only
    thing keeping that number out of a 180-day row: data minimisation the consent did not
    change.
 
@@ -183,7 +183,7 @@ def stored_content(*parts: str, cap: int = MAX_CONTENT_CHARS) -> str:
     """The parts, joined and capped, NOT redacted: a conversation turn's form (D-788).
 
     A turn is stored as said because the person's next question is answered from it (the
-    history window), and the account turned Pip on to allow exactly that. It lives only as
+    history window), and Pip being on for the account allows exactly that. It lives only as
     long as the conversation (`transcript.py`), and a caller's erasure by number still finds
     it. Distilled memories keep `redacted_content`: they outlive the conversation."""
     joined = "\n".join(part.strip() for part in parts if part and part.strip())

@@ -42,6 +42,7 @@ import { creditPacksKey } from "./billing";
 import { ApiProblem, apiRequest, type Session } from "./client";
 import { goLiveKey } from "./goLive";
 import type { components } from "./schema";
+import { consentKey, conversationKey } from "@/lib/copilot/conversation";
 
 type Schemas = components["schemas"];
 
@@ -114,6 +115,9 @@ export function useAcceptAgreement(session: Session) {
       // Accepting the Terms is what makes credit bought from now on lapse (D-900), and the
       // pack card states that term; it is otherwise cached for the session.
       void client.invalidateQueries({ queryKey: creditPacksKey(session.orgSlug) });
+      // Accepting the last one that lets Pip read the account turns it on (D-1363).
+      void client.invalidateQueries({ queryKey: consentKey(session.orgSlug) });
+      void client.invalidateQueries({ queryKey: conversationKey(session.orgSlug, "client") });
     },
   });
 }

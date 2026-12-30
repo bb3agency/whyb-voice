@@ -56,7 +56,7 @@ const CASE_WORDS = {
   watching: "fixed, watching calls",
   unseen: "not seen again on a replay, watching calls",
   waiting: "waiting for a new call, because the campaign or line has ended",
-  pip_off: "waiting for the owner to turn Pip on",
+  pip_off: "waiting until Pip is on for the account",
   off: "with repairs switched off",
   fixed: "fixed",
 } as const;

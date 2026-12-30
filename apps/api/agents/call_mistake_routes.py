@@ -642,7 +642,7 @@ class RepairTotalsOut(Strict):
     fixed: int
     proving: int
     waiting: int
-    #: Waits for the client's owner to turn Pip on.
+    #: Waits until Pip is on for the client.
     pip_off: int
 
 

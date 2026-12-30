@@ -422,10 +422,7 @@ export function stubApi(routes: Routes): ApiCall[] {
         if (scoped === "GET /v1/copilot/consent") {
           return jsonResponse({
             status: "accepted",
-            version: "1",
-            text: "",
-            text_sha256: "",
-            can_accept: true,
+            can_accept: false,
             can_withdraw: true,
             accepted_at: null,
             withdrawn_at: null,
