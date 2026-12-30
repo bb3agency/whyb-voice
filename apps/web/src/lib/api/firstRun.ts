@@ -16,12 +16,14 @@ import { agentKeys } from "./agents";
 import { apiRequest, apiUpload, type Session, type UploadProgress } from "./client";
 import { untilRefused } from "./queryRetry";
 import type { KbUpload } from "./kb";
+import type { FirstRunReading } from "./knowledgeReading";
 import type { components } from "./schema";
 import { businessProfileKeys, knowsKey } from "./sharedKeys";
 
 type Schemas = components["schemas"];
 
-export type FirstRun = Schemas["FirstRunOut"];
+/** `Partial`: a server that does not read websites yet leaves them out. */
+export type FirstRun = Schemas["FirstRunOut"] & Partial<FirstRunReading>;
 export type FirstRunQuestion = Schemas["QuestionOut"];
 export type FirstRunBuildStep = Schemas["BuildStepOut"];
 export type FirstRunRecording = Schemas["RecordingOut"];
@@ -40,6 +42,9 @@ export const FIRST_RUN_PATH = "/v1/first-run";
  *  of each other, so a slower poll would show them arriving in a lump. */
 const POLL_MS = 1_200;
 
+/** A website takes minutes, not seconds. */
+const SITE_POLL_MS = 3_000;
+
 export function firstRunKey(slug: string) {
   return ["first-run", slug] as const;
 }
@@ -57,7 +62,13 @@ export function useFirstRun(session: Session, enabled = true): UseQueryResult<Fi
     queryKey: firstRunKey(session.orgSlug),
     queryFn: () => apiRequest<FirstRun>(session, FIRST_RUN_PATH),
     enabled,
-    refetchInterval: untilRefused((query) => (isFirstRunBusy(query.state.data) ? POLL_MS : false)),
+    refetchInterval: untilRefused((query) =>
+      isFirstRunBusy(query.state.data)
+        ? POLL_MS
+        : (query.state.data?.websites ?? []).some((site) => site.state === "reading")
+          ? SITE_POLL_MS
+          : false,
+    ),
   });
 }
 

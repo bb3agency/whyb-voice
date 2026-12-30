@@ -15,7 +15,7 @@ import { HoursWeek } from "./HoursWeek";
 
 /** The box an answer is written in: the question is the screen, so its answer is larger than a
  *  settings field. */
-const ANSWER_BOX = `${FIELD} max-h-96 min-h-40 resize-y rounded-2xl! border-(--button-line)! [field-sizing:content] px-5! py-4! text-base! leading-6`;
+export const ANSWER_BOX = `${FIELD} max-h-96 min-h-40 resize-y rounded-2xl! border-(--button-line)! [field-sizing:content] px-5! py-4! text-base! leading-6`;
 
 /** One question's answer, drawn for its kind. Props are the contract's question and answer,
  *  so the components serve the AI-written questions unchanged. */

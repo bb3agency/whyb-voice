@@ -29,6 +29,7 @@ import {
   piecesOf,
   resumeStage,
   stepIndexOf,
+  stillReadingLine,
   studioFallbackLine,
   trialMinutesLine,
   voicePickNote,
@@ -260,19 +261,16 @@ function routes(over: Record<string, unknown> = {}) {
 }
 
 describe("what the brief's Continue waits for", () => {
-  const doc = (state: "reading" | "read" | "failed") =>
-    ({ upload_id: state, name: `${state}.pdf`, source_kind: "pdf", state, detail: null, reaches_agents: true }) as const;
+  it("waits for words being heard and for a job, and for nothing else", () => {
+    expect(briefWaitingFor({ hearing: true })).toBe("Waiting for your words to reach the box.");
+    expect(briefWaitingFor({ hearing: false, noJob: true })).toBe("Pick what it does first.");
+    expect(briefWaitingFor({ hearing: false })).toBeNull();
+  });
 
-  it("waits for words being heard, a file being sent, then files being read; never for a failed or read one", () => {
-    expect(briefWaitingFor({ documents: [], sending: false, hearing: true })).toBe("Waiting for your words to reach the box.");
-    expect(briefWaitingFor({ documents: [], sending: true, hearing: false })).toBe("Waiting for your file to finish sending.");
-    expect(briefWaitingFor({ documents: [doc("reading")], sending: false, hearing: false })).toBe(
-      "Waiting for your file to be read. Or remove it.",
-    );
-    expect(briefWaitingFor({ documents: [doc("reading"), doc("reading")], sending: false, hearing: false })).toBe(
-      "Waiting for your files to be read. Or remove them.",
-    );
-    expect(briefWaitingFor({ documents: [doc("failed"), doc("read")], sending: false, hearing: false })).toBeNull();
+  it("says what is still being read, and nothing once all of it is", () => {
+    expect(stillReadingLine({ websites: 1, files: 0 })).toBe("Still reading your website. Used when ready.");
+    expect(stillReadingLine({ websites: 1, files: 2 })).toBe("Still reading your website and files. Used when ready.");
+    expect(stillReadingLine({ websites: 0, files: 0 })).toBeNull();
   });
 });
 
@@ -989,25 +987,18 @@ describe("meet your agent", () => {
     );
   });
 
-  it("greys Continue with its reason while a file is read, and gives it back by itself when the read lands", async () => {
+  it("lets the owner go on while a file is read, and says it is still being read", async () => {
     const MENU = "0192f3a4-0000-7000-8000-00000000d020";
     const menu = { upload_id: MENU, name: "menu.jpg", source_kind: "image", state: "reading", detail: null, reaches_agents: true } as const;
     const reading = run({ jobs: ["answer_calls"], language_primary: "te-IN", documents: [menu], documents_left: 2 });
     const table = routes({ "/v1/first-run": reading, "PUT /v1/first-run/brief": reading });
     const { calls } = await renderClientPage(page, table);
     const go = (await screen.findByRole("button", { name: /Continue/ })) as HTMLButtonElement;
-    expect(go.getAttribute("aria-disabled")).toBe("true");
-    // Still in the tab order, so its reason can be heard where it is.
-    expect(go.disabled).toBe(false);
-    const reason = screen.getByText("Waiting for your file to be read. Or remove it.");
-    expect(go.getAttribute("aria-describedby")).toContain(reason.id);
-    fireEvent.click(go);
-    fireEvent.submit(go.closest("form")!);
-    expect(calls.some((call) => call.path === "/v1/first-run/brief")).toBe(false);
-    // The run is polled while a file is reading; the read lands and Continue comes back.
+    expect(go.getAttribute("aria-disabled")).toBeNull();
+    expect(screen.getByText("Still reading your file. Used when ready.")).toBeTruthy();
+    // The run is polled while a file is reading, so the line goes by itself.
     table["/v1/first-run"] = { ...reading, documents: [{ ...menu, state: "read" }] };
-    await waitFor(() => expect(go.getAttribute("aria-disabled")).toBeNull(), { timeout: 4000 });
-    expect(screen.queryByText(/Waiting for your file/)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(/Still reading/)).toBeNull(), { timeout: 4000 });
     fireEvent.click(go);
     await waitFor(() =>
       expect(calls.filter((call) => call.method === "PUT" && call.path === "/v1/first-run/brief")).toHaveLength(1),
@@ -1075,7 +1066,7 @@ describe("meet your agent", () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Add a file" }));
+    fireEvent.click(await screen.findByRole("button", { name: "File or photo" }));
     const input = container.querySelector<HTMLInputElement>("input[type=file]");
     const file = new File(["Idli 40"], "menu.docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
     fireEvent.change(input!, { target: { files: [file] } });

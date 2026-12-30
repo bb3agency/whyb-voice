@@ -96,6 +96,16 @@ export function isReadCopy(upload: Pick<KbUpload, "source_kind">): boolean {
   return READ_COPY_KINDS.has(upload.source_kind);
 }
 
+/** Whether the owner is still to say if agents may use this on calls. */
+export function asksAboutCalls(upload: Pick<KbUpload, "calls_use">): boolean {
+  return upload.calls_use === "asked";
+}
+
+/** What an upload counts as on its kind's row: one the owner is asked about is waiting for them. */
+export function uploadTone(upload: KbUpload): NoticeTone {
+  return asksAboutCalls(upload) && !isStopped(upload) ? WAIT_TONE : uploadState(upload).tone;
+}
+
 /** A refusal the owner has to act on, which outranks every other state on the row. */
 function isStopped(upload: KbUpload): boolean {
   return (
@@ -117,6 +127,18 @@ export function uploadState(upload: KbUpload): UploadState {
       label: isLink ? "Agents could not read it" : "Could not be added",
       meaning: upload.ingest_detail ?? `Could not add this ${thing}. Send it again.`,
       tone: STOP_TONE,
+      working: false,
+      awaitingConfirmation: false,
+    };
+  }
+
+  // The owner's own answer. The server says "approved, not live" of it, which on any other row
+  // means it is on its way to the agents.
+  if (upload.calls_use === "no" && upload.review_state !== "archived" && !isStopped(upload)) {
+    return {
+      label: "Off calls",
+      meaning: `Your agents do not use this ${thing} on calls.`,
+      tone: QUIET_TONE,
       working: false,
       awaitingConfirmation: false,
     };
@@ -341,6 +363,10 @@ export const PDF_NOTE = "Every PDF page is read, scans too. Rows show the result
 /** Said beside the link control: the agents read the page itself (D-868). */
 export const LINK_LINE = "Your agents read that one page.";
 export const LINK_NOTE = "You and Pip can open a copy. A failed read says why.";
+
+/** The same two, for a whole website (D-1348). */
+export const SITE_LINE = "We read its main pages for your agents.";
+export const SITE_NOTE = "Services, prices, contact, questions and rules.";
 
 /** `apps/api/kb/uploads.MAX_UPLOAD_BYTES`, said the way the refusal says it. */
 export const MAX_UPLOAD_MB = 20;

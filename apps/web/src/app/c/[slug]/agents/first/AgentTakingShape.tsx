@@ -7,6 +7,7 @@ import { AGENT_SAYS, CALLER_SAYS, CallCard, CallLine, CardFoot, NOT_SAID_YET } f
 import type { Agent } from "@/lib/api/agents";
 import type { FirstRunDocument } from "@/lib/api/firstRun";
 import { useMe } from "@/lib/api/hooks";
+import type { SiteOut } from "@/lib/api/knowledgeReading";
 import { useClientSession } from "@/lib/api/session";
 import { jobCard, languageShortLabel, type FirstWorkJob, type Piece, type PieceId } from "@/lib/firstAgent";
 import { useExampleQuestions } from "@/lib/useVerticalExamples";
@@ -40,6 +41,7 @@ export function AgentTakingShape({
   loaded,
   compact = false,
   documents = [],
+  websites = [],
   answered = 0,
   job = null,
   naming = false,
@@ -56,6 +58,8 @@ export function AgentTakingShape({
   compact?: boolean;
   /** The files added on the brief step (D-918). */
   documents?: readonly FirstRunDocument[];
+  /** The websites given there (D-1351). */
+  websites?: readonly SiteOut[];
   /** How many of the follow-up questions were answered. */
   answered?: number;
   /** What it does first, once picked. */
@@ -109,7 +113,7 @@ export function AgentTakingShape({
             </CardFoot>
           ) : (
             <CardFoot icon={<BookOpen />} title="What it knows">
-              {knownSoFar({ brief, documents, answered })}
+              {knownSoFar({ brief, documents, websites, answered })}
             </CardFoot>
           )
         }
@@ -152,15 +156,19 @@ export function listed(words: readonly string[]): string {
 export function knownSoFar({
   brief,
   documents,
+  websites = [],
   answered,
 }: {
   brief: string | null;
   documents: readonly FirstRunDocument[];
+  websites?: readonly SiteOut[];
   answered: number;
 }): string {
   const files = documents.filter((document) => document.state !== "failed").length;
+  const sites = websites.filter((site) => site.state !== "failed").length;
   return listed([
     (brief ?? "").trim() ? "Your description" : "Your business profile",
+    ...(sites > 0 ? [sites === 1 ? "your website" : `${sites} websites`] : []),
     ...(files > 0 ? [files === 1 ? "1 file" : `${files} files`] : []),
     ...(answered > 0 ? [answered === 1 ? "1 answer" : `${answered} answers`] : []),
   ]);

@@ -15,6 +15,7 @@ import { agentKeys, useAgents, type Agent } from "@/lib/api/agents";
 import type { CallSummary } from "@/lib/api/client";
 import { useDismissFirstRun, useFirstRun, type FirstRunDocument } from "@/lib/api/firstRun";
 import { useCalls, useWriteAccess } from "@/lib/api/hooks";
+import type { FirstRunReading, SiteOut } from "@/lib/api/knowledgeReading";
 import { useClientRealm } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { pipLocked, usePipConsent } from "@/lib/copilot/conversation";
@@ -41,10 +42,12 @@ import {
   type FirstWork,
   type Piece,
   type Stage,
+  siteLine,
 } from "@/lib/firstAgent";
 
 import { AgentStep } from "./AgentStep";
 import { AgentTakingShape, type Heard } from "./AgentTakingShape";
+import { NO_DRAFT } from "./BriefKnowledge";
 import { BriefStep } from "./BriefStep";
 import { HearItStep } from "./HearItStep";
 import { QuestionsStep, type GivenAnswers } from "./QuestionsStep";
@@ -121,6 +124,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   // The brief typed or spoken but not yet saved: kept here because the brief step unmounts on
   // Back and on "Talk it through with Pip", and each spoken piece used a recording.
   const [briefDraft, setBriefDraft] = useState<string | null>(null);
+  const [knowledgeDraft, setKnowledgeDraft] = useState(NO_DRAFT);
   const [given, setGiven] = useState<GivenAnswers | null>(null);
   const [typedName, setTypedName] = useState<string | null>(null);
   // What the step on the screen puts on the card: the voice being played, an answer as it is said.
@@ -203,6 +207,8 @@ export function MeetYourAgent({ slug }: { slug: string }) {
         agent={agent}
         pieces={pieces}
         documents={run.data?.documents ?? []}
+        websites={run.data?.websites ?? []}
+        understood={run.data?.understood ?? null}
         defaultName={run.data?.default_agent.name ?? ""}
         work={work}
         onClose={() => setPip(false)}
@@ -224,6 +230,8 @@ export function MeetYourAgent({ slug }: { slug: string }) {
             startLanguage={startLanguage}
             draft={briefDraft}
             onDraft={setBriefDraft}
+            knowledgeDraft={knowledgeDraft}
+            onKnowledgeDraft={setKnowledgeDraft}
             onDone={() => setStage("questions")}
             onPip={() => setPip(true)}
             pipOff={pipOff}
@@ -345,6 +353,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
       loaded={stage !== null}
       compact={compact}
       documents={run.data?.documents ?? []}
+      websites={run.data?.websites ?? []}
       answered={given?.kept.size ?? 0}
       job={held.job ?? (isFirstWorkJob(saved) ? saved : null)}
       sounding={sounding}
@@ -423,6 +432,8 @@ function PipPanel({
   agent,
   pieces,
   documents,
+  websites,
+  understood,
   defaultName,
   work,
   onClose,
@@ -431,6 +442,8 @@ function PipPanel({
   agent: Agent | null;
   pieces: readonly Piece[];
   documents: readonly FirstRunDocument[];
+  websites: readonly SiteOut[];
+  understood: FirstRunReading["understood"];
   defaultName: string;
   work: FirstWork | null;
   onClose: () => void;
@@ -443,7 +456,7 @@ function PipPanel({
     title: "Meet your agent",
     realm: "client",
     fields: [],
-    facts: surfaceFacts(agent, pieces, documents, defaultName, work),
+    facts: surfaceFacts(agent, pieces, { documents, websites, understood }, defaultName, work),
     apply: noFill,
   });
   const declared = useCopilotSurfaceHolder();
@@ -488,11 +501,17 @@ function PipPanel({
 function surfaceFacts(
   agent: Agent | null,
   pieces: readonly Piece[],
-  documents: readonly FirstRunDocument[],
+  given: { documents: readonly FirstRunDocument[]; websites: readonly SiteOut[] } & Pick<FirstRunReading, "understood">,
   defaultName: string,
   work: FirstWork | null,
 ) {
+  const { documents, websites, understood } = given;
   const facts = [
+    {
+      key: "understood",
+      label: "What we understood these calls are for",
+      value: understood ? `People on the phone: ${understood.people || "not said"}. Task: ${understood.task || "not said"}` : "not read yet",
+    },
     { key: "default_name", label: "The default agent's name", value: defaultName },
     {
       key: "first_work",
@@ -508,6 +527,11 @@ function surfaceFacts(
       key: "documents",
       label: "Files the owner added for the agent to read",
       value: documents.map((document) => `${document.name}: ${documentLine(document)}`).join("; ") || "none",
+    },
+    {
+      key: "websites",
+      label: "Websites the owner added for the agent to read",
+      value: websites.map((site) => `${site.host}: ${siteLine(site)}`).join("; ") || "none",
     },
   ];
   if (agent === null) return [...facts, { key: "agent", label: "The agent being set up", value: "none yet" }];

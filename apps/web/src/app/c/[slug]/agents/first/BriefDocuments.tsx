@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
-import { Check, FileText, LoaderCircle, Paperclip, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
+import { Check, FileText, LoaderCircle, RotateCcw, TriangleAlert, X } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION_SM } from "@/components/console/section";
@@ -23,9 +23,6 @@ import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { sizeProblem } from "../../knowledge/AddDocument";
 import { ACCEPT_ATTRIBUTE, MAX_UPLOAD_MB, READ_KINDS_LINE } from "../../knowledge/uploadCopy";
 
-/** The drop box's id, for the button that opens it. */
-export const BRIEF_FILE_DROP_ID = "first-run-file-drop";
-
 /**
  * FILES BESIDE THE BRIEF (D-918): a price list, a menu or a brochure the owner already has.
  *
@@ -34,24 +31,25 @@ export const BRIEF_FILE_DROP_ID = "first-run-file-drop";
  * any other and every agent uses it. Its words also go to the question and script writers,
  * with customers' numbers and emails removed first.
  *
- * On the first card it is split in three, so the card keeps one row of tools rather than a
- * standing drop box: "Add a file" in that row (`AddFileButton`) opens the kit's `FileDrop`
- * under the composer, and the files stand in the composer as chips (`BriefDocumentList`), the one
- * being sent included. A file dropped anywhere on the card is sent too (`onDrop`). `useBriefDocuments` is the one sender.
+ * On the first card it is one of the three ways of "What it should know" (`BriefKnowledge`): its
+ * way opens the kit's `FileDrop`, and the files stand there as chips, the one being sent included.
+ * A file dropped anywhere on the card is sent too (`onDrop`). `useBriefDocuments` is the one sender.
  */
-export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => void) {
+export function useBriefDocuments(
+  run: FirstRun,
+  /** Whether the drop box is open, and the way to open it. */
+  { open, show }: { open: boolean; show: () => void },
+) {
   const session = useClientSession();
   const add = useAddDocument(session);
   const remove = useRemoveDocument(session);
   const restore = useRestoreDocument(session);
-  const uploading = add.isPending;
-  useEffect(() => onBusy?.(uploading), [uploading, onBusy]);
-  // The progress bar and the row are the success; a refusal is drawn under the list.
-  useActionFeedback(add, { errorDisplay: "inline" });
+  // The progress bar and the row are the success; a refusal is drawn under the list, or is a toast
+  // where the owner went on before the file had gone.
+  useActionFeedback(add, { errorDisplay: "inline", errorTitle: "Could not add your file" });
   useActionFeedback(remove, { errorDisplay: "inline" });
   useActionFeedback(restore, { errorDisplay: "inline" });
   const zone = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
   // Counts the files the drop box itself turned away, which it says inside its own box.
   const [turnedAway, setTurnedAway] = useState(0);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
@@ -122,7 +120,6 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
     },
     zone,
     open,
-    toggle: () => setOpen((was) => !was),
     full,
     sending,
     percent,
@@ -137,7 +134,7 @@ export function useBriefDocuments(run: FirstRun, onBusy?: (busy: boolean) => voi
     tryAnother: (document: FirstRunDocument) =>
       remove.mutate(document.upload_id, {
         onSuccess: () => {
-          setOpen(true);
+          show();
           requestAnimationFrame(() => zone.current?.querySelector<HTMLInputElement>("input[type=file]")?.click());
         },
       }),
@@ -166,28 +163,12 @@ export type BriefDocumentsState = ReturnType<typeof useBriefDocuments>;
 /** Said in place of the button once no more files fit here. */
 export const FILES_FULL = "That's the most files for now. Add more under Knowledge.";
 
-/** "Add a file" in the card's tools. */
-export function AddFileButton({ files, className }: { files: BriefDocumentsState; className: string }) {
-  return (
-    <button
-      type="button"
-      className={className}
-      aria-expanded={files.open && files.sending === null}
-      aria-controls={BRIEF_FILE_DROP_ID}
-      onClick={files.toggle}
-    >
-      <Paperclip aria-hidden className="hidden size-4 shrink-0 text-brand-strong @min-[24rem]:block" />
-      Add a file
-    </button>
-  );
-}
-
-/** The kit's drop box, opened by "Add a file". A file on its way is a chip in the composer, so
- *  the box steps aside for it rather than showing the same file twice. */
+/** The kit's drop box. A file on its way is a chip under it, so the box steps aside for it rather
+ *  than showing the same file twice. */
 export function BriefFileDrop({ files }: { files: BriefDocumentsState }) {
   if (files.full || !files.open || files.sending !== null) return null;
   return (
-    <div ref={files.zone} id={BRIEF_FILE_DROP_ID} className="stage-in scroll-mb-44 space-y-1 lg:scroll-mb-28">
+    <div ref={files.zone} className="scroll-mb-44 space-y-1 lg:scroll-mb-28">
       <FileDrop
         compact
         label="Your file or photo"
@@ -204,46 +185,67 @@ export function BriefFileDrop({ files }: { files: BriefDocumentsState }) {
   );
 }
 
-/** The files in the composer, each with where it is, and any refusal. */
-export function BriefDocumentList({ files }: { files: BriefDocumentsState }) {
-  const { run, add, remove, restore, removed, refused, sending } = files;
-  if (run.documents.length === 0 && !sending && !removed && !refused && !add.error && !remove.error) return null;
+/** The files as chips, each with where it is, among the other things it should know. */
+export function DocumentChips({ files }: { files: BriefDocumentsState }) {
+  const { run, remove, sending } = files;
   return (
-    // The scroll margin is the height of the bar a phone pins over the foot of the step.
-    <div ref={files.list} className="scroll-mb-44 space-y-2 px-2.5 pt-1.5 pb-2.5 lg:scroll-mb-28">
-      {run.documents.length > 0 || sending ? (
-        <ul className="flex flex-wrap items-start gap-1.5">
-          {run.documents.map((document) => (
-            <DocumentChip
-              key={document.upload_id}
-              document={document}
-              busy={remove.isPending}
-              onRemove={() => files.takeOff(document)}
-              onTryAnother={() => files.tryAnother(document)}
-            />
-          ))}
-          {sending ? <SendingChip name={sending.name} percent={files.percent} /> : null}
-        </ul>
+    <>
+      {run.documents.map((document) => (
+        <DocumentChip
+          key={document.upload_id}
+          document={document}
+          busy={remove.isPending}
+          onRemove={() => files.takeOff(document)}
+          onTryAnother={() => files.tryAnother(document)}
+        />
+      ))}
+      {sending ? <SendingChip name={sending.name} percent={files.percent} /> : null}
+    </>
+  );
+}
+
+/** What was just taken off, and the way to put it back. */
+export function RemovedLine({
+  name,
+  line,
+  pending,
+  onUndo,
+}: {
+  name: string;
+  /** Takes the focus the removed chip's button had. */
+  line: RefObject<HTMLParagraphElement | null>;
+  pending: boolean;
+  onUndo: (() => void) | null;
+}) {
+  return (
+    <p
+      ref={line}
+      role="status"
+      tabIndex={-1}
+      className="flex flex-wrap items-center gap-x-3 px-1 text-meta text-ink-muted focus:outline-none"
+    >
+      <span className="min-w-0 [overflow-wrap:anywhere]">{`Removed ${name}.`}</span>
+      {onUndo ? (
+        <ActionButton variant="text" status={pending ? "pending" : "idle"} pendingLabel="Putting it back…" onClick={onUndo}>
+          Undo
+        </ActionButton>
       ) : null}
+    </p>
+  );
+}
+
+/** What is said of the files under the chips: one taken off, and any refusal. */
+export function DocumentNotices({ files }: { files: BriefDocumentsState }) {
+  const { add, remove, restore, removed, refused } = files;
+  return (
+    <>
       {removed ? (
-        <p
-          ref={files.removedLine}
-          role="status"
-          tabIndex={-1}
-          className="flex flex-wrap items-center gap-x-3 px-1 text-meta text-ink-muted focus:outline-none"
-        >
-          <span className="min-w-0 [overflow-wrap:anywhere]">{`Removed ${removed.name}.`}</span>
-          {files.full ? null : (
-            <ActionButton
-              variant="text"
-              status={restore.isPending ? "pending" : "idle"}
-              pendingLabel="Putting it back…"
-              onClick={files.putBack}
-            >
-              Undo
-            </ActionButton>
-          )}
-        </p>
+        <RemovedLine
+          name={removed.name}
+          line={files.removedLine}
+          pending={restore.isPending}
+          onUndo={files.full ? null : files.putBack}
+        />
       ) : null}
       {refused ? (
         <p role="alert" className="px-1 text-meta text-ink">
@@ -253,7 +255,7 @@ export function BriefDocumentList({ files }: { files: BriefDocumentsState }) {
       {add.error ? <ProblemNotice error={add.error} /> : null}
       {remove.error ? <ProblemNotice error={remove.error} /> : null}
       {restore.error ? <ProblemNotice error={restore.error} /> : null}
-    </div>
+    </>
   );
 }
 
@@ -268,7 +270,7 @@ export function FilesWhy({ run }: { run: FirstRun }) {
   );
 }
 
-const CHIP = "flex min-w-0 max-w-full items-start gap-2 rounded-md py-1.5 pl-2";
+export const CHIP = "flex min-w-0 max-w-full items-start gap-2 rounded-md py-1.5 pl-2";
 
 /** The file on its way: how far it is, measured or not said. */
 function SendingChip({ name, percent }: { name: string; percent: number | null }) {
@@ -334,21 +336,28 @@ function DocumentChip({
           </button>
         ) : null}
       </div>
-      <button
-        type="button"
-        onClick={() => (busy ? undefined : onRemove())}
-        aria-disabled={busy || undefined}
-        aria-label={`Remove ${document.name}`}
-        title="Remove"
-        className="press -my-0.5 grid size-7 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-disabled:cursor-progress aria-disabled:text-ink-faint touch:-my-1.5 touch:size-11"
-      >
-        <X aria-hidden className="size-4" />
-      </button>
+      <ChipRemove name={document.name} busy={busy} onRemove={onRemove} />
     </li>
   );
 }
 
-function StateIcon({ state }: { state: FirstRunDocument["state"] }) {
+/** The cross at a chip's end. */
+export function ChipRemove({ name, busy, onRemove }: { name: string; busy: boolean; onRemove: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => (busy ? undefined : onRemove())}
+      aria-disabled={busy || undefined}
+      aria-label={`Remove ${name}`}
+      title="Remove"
+      className="press -my-0.5 grid size-7 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand aria-disabled:cursor-progress aria-disabled:text-ink-faint touch:-my-1.5 touch:size-11"
+    >
+      <X aria-hidden className="size-4" />
+    </button>
+  );
+}
+
+export function StateIcon({ state }: { state: FirstRunDocument["state"] }) {
   if (state === "reading")
     return <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 animate-spin text-ink-muted motion-reduce:animate-none" />;
   if (state === "failed") return <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warn" />;

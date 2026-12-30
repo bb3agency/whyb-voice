@@ -180,7 +180,7 @@ describe("Pip writing a campaign's script", () => {
 
   it("says when no sources are picked, with a button to pick them", async () => {
     await render({ [`${base}/workspace`]: workspaceFixture() });
-    expect(await screen.findByText("No files or notes picked. Pip uses only what it is for.")).toBeTruthy();
+    expect(await screen.findByText("None picked. Pip uses everything your agents know.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pick files and notes" })).toBeTruthy();
   });
 

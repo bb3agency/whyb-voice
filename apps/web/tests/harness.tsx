@@ -363,6 +363,8 @@ export function stubApi(routes: Routes): ApiCall[] {
         if (PIN_LISTS.has(scoped)) return jsonResponse({ pins: [], max_pins: 12 });
         // A call, a lead and the phone numbers ask which numbers are not answered (D-1288).
         if (scoped === "GET /v1/blocked-callers") return jsonResponse([]);
+        // Knowledge reads the websites given whole (D-1348); none is the ordinary account.
+        if (scoped === "GET /v1/kb/sites") return jsonResponse([]);
         if (scoped === `GET ${CALLING_NUMBERS_PATH}`) return jsonResponse(CALLING_NUMBERS_NOT_APPLICABLE);
         // BOTH REALMS' SESSION RESTORE, answered by default (D-177) — the same shape as
         // the grant above and for the same reason. Every `/admin` and `/c/<slug>` screen

@@ -7,9 +7,11 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { FileDrop } from "@/components/fileDrop";
 import { InfoTip } from "@/components/console/infoTip";
+import { SegmentedControl } from "@/components/interior/segmented-control";
 import { FIELD_INLINE, FIELD_LABEL, ProblemNotice } from "@/components/ui";
 import { useFormValidation } from "@/components/formValidation";
 import { useAddLink, useUploadDocument } from "@/lib/api/kb";
+import { namesWholeSite, useAddSite, webAddress } from "@/lib/api/knowledgeReading";
 import { useClientSession } from "@/lib/api/session";
 import type { UploadProgress } from "@/lib/api/client";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
@@ -25,6 +27,8 @@ import {
   PDF_NOTE,
   READ_KINDS_LINE,
   READ_KINDS_SENTENCE,
+  SITE_LINE,
+  SITE_NOTE,
 } from "./uploadCopy";
 
 /**
@@ -149,6 +153,9 @@ export function AddFile({ allowed, onShowList }: { allowed: boolean; onShowList:
  * changes, and sent to the agents as its address (D-868); a page they cannot read says
  * why on its row. The button says "Save", not "Add to
  * your agents".
+ *
+ * A whole website is the same field (D-1348): an address with no page in it is taken for one, and
+ * the choice above it says which, so it can be the other.
  */
 export function AddLink({ allowed, reason }: { allowed: boolean; reason: string | null }) {
   const session = useClientSession();
@@ -158,8 +165,19 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
     successToast: "Link saved",
     successDescription: "Your agents get the page in a minute.",
   });
+  const site = useAddSite(session);
+  const siteFeedback = useActionFeedback(site, {
+    errorDisplay: "inline",
+    successToast: (added) => `Reading ${added.host}`,
+    successDescription: "Its pages show below, under Web pages.",
+  });
   const urlInputId = useId();
   const [url, setUrl] = useState("");
+  // Null until the owner says: then what the address itself looks like decides.
+  const [picked, setPicked] = useState<"page" | "site" | null>(null);
+  const whole = (picked ?? (namesWholeSite(url) ? "site" : "page")) === "site";
+  const status = whole ? siteFeedback.status : linkFeedback.status;
+  const pending = link.isPending || site.isPending;
   useUnsavedGuard(url.trim() !== "");
   // The house refusal: our sentence, in our surface, rather than Chrome's bubble in
   // whatever language Chrome is set to (`components/formValidation.tsx`).
@@ -170,14 +188,31 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
       className="space-y-3"
       noValidate
       onSubmit={valid.onSubmit(() => {
-        if (!allowed || link.isPending) return;
-        link.mutate({ url: url.trim() }, { onSuccess: () => setUrl("") });
+        const address = webAddress(url);
+        if (!allowed || pending || address === null) return;
+        const sent = {
+          onSuccess: () => {
+            setUrl("");
+            setPicked(null);
+          },
+        };
+        if (whole) site.mutate({ url: address }, sent);
+        else link.mutate({ url: address }, sent);
       })}
     >
+      <SegmentedControl
+        label="How much of it to read"
+        options={[
+          { value: "page", label: "This page" },
+          { value: "site", label: "Whole website" },
+        ]}
+        value={whole ? "site" : "page"}
+        onValueChange={(value) => setPicked(value === "site" ? "site" : "page")}
+      />
       <p className="flex items-center gap-1 text-body text-ink-muted">
-        <span>{LINK_LINE}</span>
-        <InfoTip label="links">
-          <p>{LINK_NOTE}</p>
+        <span>{whole ? SITE_LINE : LINK_LINE}</span>
+        <InfoTip label={whole ? "websites" : "links"}>
+          <p>{whole ? SITE_NOTE : LINK_NOTE}</p>
         </InfoTip>
       </p>
       <div>
@@ -194,18 +229,21 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
               <input
                 {...valid.field("url", "Enter the full web address.")}
                 id={urlInputId}
-                type="url"
+                // Not `type="url"`, which refuses "yourshop.in": people leave out the https://.
+                type="text"
                 inputMode="url"
+                pattern="https?://\S+|[^\s.]+\.\S+"
                 autoCapitalize="none"
                 autoCorrect="off"
                 enterKeyHint="done"
                 required
                 value={url}
-                disabled={!allowed || link.isPending}
+                disabled={!allowed || pending}
                 onChange={(event) => {
                   setUrl(event.target.value);
                   // The refusal was about the address before this one.
                   if (link.error != null) link.reset();
+                  if (site.error != null) site.reset();
                 }}
                 placeholder="https://your-website.in/about"
                 className={`${FIELD_INLINE} w-full pl-8`}
@@ -217,18 +255,19 @@ export function AddLink({ allowed, reason }: { allowed: boolean; reason: string 
             type="submit"
             variant="primary"
             // The toast says it was saved, and when the agents get it.
-            status={linkFeedback.status === "success" ? "idle" : linkFeedback.status}
-            pendingLabel="Saving…"
+            status={status === "success" ? "idle" : status}
+            pendingLabel={whole ? "Starting…" : "Saving…"}
             /* The empty-address rule is NOT repeated here: pressing answers in words,
                where a dead button answers with nothing. */
             disabled={!allowed}
             title={reason ?? undefined}
           >
-            Save link
+            {whole ? "Read website" : "Save link"}
           </ActionButton>
         </div>
       </div>
       {link.error && <ProblemNotice what="Could not save that link." error={link.error} />}
+      {site.error && <ProblemNotice what="Could not read that website." error={site.error} />}
     </form>
   );
 }

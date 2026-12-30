@@ -14,13 +14,6 @@ import { BRIEF_MAX_CHARS } from "@/lib/textLimits";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useBriefExamples, type BriefExample } from "@/lib/useVerticalExamples";
 
-import {
-  AddFileButton,
-  BriefDocumentList,
-  BriefFileDrop,
-  FILES_FULL,
-  type BriefDocumentsState,
-} from "./BriefDocuments";
 import { VoiceBars } from "./VoiceBars";
 import { FIRST } from "../../_ui/copy";
 
@@ -34,10 +27,8 @@ export const HEARD_FAILURES: Record<string, string> = {
 const COUNT_FROM = BRIEF_MAX_CHARS * 0.9;
 
 /**
- * THE COMPOSER: one surface to say what the agent should do, by writing, speaking or adding a
- * file. The files stand in it and its tools sit on its bottom edge, so there is one box on the card
- * and one focus ring, round the whole of it. What a tool opens (the file picker, the examples)
- * comes under it.
+ * THE COMPOSER: one surface to say what the agent should do, by writing or speaking. Its tools sit on
+ * its bottom edge, so there is one focus ring, round the whole of it. The examples open under it.
  */
 export function BriefComposer({
   run,
@@ -46,7 +37,7 @@ export function BriefComposer({
   text,
   placeholder,
   language,
-  files,
+  dragging,
   onFocus,
   onText,
   onAppend,
@@ -59,7 +50,8 @@ export function BriefComposer({
   text: string;
   placeholder: string;
   language: string;
-  files: BriefDocumentsState;
+  /** A file is over the card, which then says it can be dropped. */
+  dragging: boolean;
   onFocus: () => void;
   onText: (text: string) => void;
   /** Words heard or an example tapped, added after what the box shows. */
@@ -72,13 +64,12 @@ export function BriefComposer({
   const panelId = useId();
   const countId = useId();
   const canSpeak = run.recordings_left > 0;
-  const spent = [canSpeak ? null : FIRST.briefDone, files.full ? FILES_FULL : null].filter((line) => line !== null);
   const length = Array.from(text).length;
   return (
     <div className="space-y-3">
       <div
         className={`@container rounded-2xl border bg-surface transition-[border-color,background-color] duration-(--duration-fast) ease-out has-[textarea:focus]:border-brand has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-brand/20 ${
-          files.dragging ? "border-brand bg-brand-soft" : "border-(--button-line)"
+          dragging ? "border-brand bg-brand-soft" : "border-(--button-line)"
         }`}
       >
         <textarea
@@ -96,11 +87,9 @@ export function BriefComposer({
           className="block max-h-[min(17rem,40dvh)] min-h-26 w-full resize-y rounded-t-2xl bg-transparent px-5 pt-4 pb-2 text-base leading-6 text-ink field-sizing-content placeholder:text-ink-faint focus:outline-none supports-[field-sizing:content]:resize-none"
         />
 
-        <BriefDocumentList files={files} />
-
         <div className="relative flex flex-wrap items-center gap-1.5 px-2 pt-1 pb-2">
           {/* Laid over the tools, not in place of them: hiding the microphone button ends a recording. */}
-          {files.dragging ? (
+          {dragging ? (
             <p className="absolute inset-0 z-raised flex items-center rounded-b-2xl bg-brand-soft px-5 text-base font-emphasis text-brand-strong">
               Drop your file here
             </p>
@@ -113,7 +102,6 @@ export function BriefComposer({
             onBusy={onHearing}
             onSpeaking={() => setSpeaking(true)}
           />
-          {files.full ? null : <AddFileButton files={files} className={TOOL} />}
           {examples.length > 0 ? (
             <button
               type="button"
@@ -144,18 +132,8 @@ export function BriefComposer({
             {FIRST.sayIt(languageLabel(language), run.recordings_left)} {FIRST.audioNotKept}
           </p>
         ) : null}
-        {spent.length > 0 ? (
-          <p className={NOTE}>
-            {spent.map((line, index) => (
-              <span key={line}>
-                {index > 0 ? " " : null}
-                {line}
-              </span>
-            ))}
-          </p>
-        ) : null}
+        {canSpeak ? null : <p className={NOTE}>{FIRST.briefDone}</p>}
       </div>
-      <BriefFileDrop files={files} />
       {open && examples.length > 0 ? (
         <ExampleList id={panelId} examples={examples} text={text} onPick={onAppend} />
       ) : null}
@@ -168,7 +146,7 @@ const NOTE = "px-5 pb-3.5 text-meta text-ink-muted";
 /** A tool on the composer's edge. */
 const TOOL =
   "press inline-flex min-h-11 items-center gap-2 rounded-full bg-app px-3 text-sm font-emphasis whitespace-nowrap text-ink transition-colors duration-(--duration-fast) hover:bg-surface-muted aria-expanded:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand @min-[18rem]:px-4";
-/** On a phone the three tools share one line as words alone. */
+/** On a phone the tools share one line as words alone. */
 const TOOL_ICON = "hidden size-4 shrink-0 text-brand-strong @min-[24rem]:block";
 
 /**

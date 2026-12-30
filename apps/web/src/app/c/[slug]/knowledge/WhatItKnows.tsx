@@ -26,6 +26,7 @@ import {
 import { useFormValidation } from "@/components/formValidation";
 import { useBusinessProfile, type BusinessProfile } from "@/lib/api/businessProfile";
 import { useKbUploads, type KbUpload, type useKbNotes } from "@/lib/api/kb";
+import { useKbSites, type SiteOut } from "@/lib/api/knowledgeReading";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { PRICES_QUESTION } from "@/lib/api/teachQuestions";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
@@ -52,8 +53,9 @@ import { FindByMeaning, StillInScripts } from "./KnowledgeNotices";
 import { NotesList, noteTone } from "./NotesList";
 import { ProfileOffers, ProfileQuestions, ProfileRead, profileMatchCount, useProfileRows } from "./ProfileKnowledge";
 import { factTopics } from "./TeachBox";
+import { SiteRow, siteTone } from "./SiteList";
 import { UploadRow } from "./UploadList";
-import { uploadState } from "./uploadCopy";
+import { uploadState, uploadTone } from "./uploadCopy";
 
 const ROWS = `${EVEN_ROWS} ${OPEN_ROW_QUIET}`;
 
@@ -90,6 +92,7 @@ export function WhatItKnows({
   const session = useClientSession();
   const knows = useKnows(session);
   const uploads = useKbUploads(session);
+  const sitesRead = useKbSites(session);
   const profile = useBusinessProfile(session);
   const [typed, setTyped] = useState("");
   // The box shows each letter at once; up to 300 facts under it follow when there is time.
@@ -108,6 +111,9 @@ export function WhatItKnows({
   );
   const files = current.filter((u) => u.source_kind !== "url");
   const links = current.filter((u) => u.source_kind === "url");
+  // A website's pages stand under it. While the websites are not known, each stands on its own.
+  const sites = sitesRead.data ?? [];
+  const alone = links.filter((u) => !sites.some((site) => site.id === u.site_id));
   // Every typed note, removed ones included so the page can put them back; only the
   // others are knowledge and count toward what the agents were given.
   const allNotes = notesRead.data?.notes ?? [];
@@ -143,7 +149,11 @@ export function WhatItKnows({
   const shownOther = otherRows.rows;
   const uploadMatches = (u: KbUpload) => matches(query, u.name, u.filename, u.source_url);
   const shownFiles = files.filter(uploadMatches);
-  const shownLinks = links.filter(uploadMatches);
+  const shownAlone = alone.filter(uploadMatches);
+  const shownSites = sites.filter(
+    (site) =>
+      matches(query, site.host, site.home_url) || links.some((u) => u.site_id === site.id && uploadMatches(u)),
+  );
   const shownAnyNote = allNotes.some((n) => matches(query, n.name));
   const tally = knowledgeTally({
     pinned: pinned.length,
@@ -155,9 +165,9 @@ export function WhatItKnows({
   });
   // A count is said only once every read it adds up has answered.
   const counted =
-    Boolean(knows.data) && Boolean(uploads.data) && Boolean(notesRead.data) && Boolean(profile.data);
+    Boolean(knows.data) && Boolean(uploads.data) && Boolean(sitesRead.data) && Boolean(notesRead.data) && Boolean(profile.data);
   const anything =
-    pinned.length + other.length + files.length + links.length + notes.length + tally.business > 0;
+    pinned.length + other.length + files.length + links.length + sites.length + notes.length + tally.business > 0;
   // "Nothing yet" is said only when every read answered; a read still out is not empty.
   const empty =
     !anything &&
@@ -167,7 +177,8 @@ export function WhatItKnows({
     shownPinned.length +
     shownOther.length +
     shownFiles.length +
-    shownLinks.length +
+    shownAlone.length +
+    shownSites.length +
     (shownAnyNote ? 1 : 0) +
     profileMatchCount(profile.data, query) +
     (profile.data ? profileBasics(profile.data).filter((b) => matches(query, b.label, b.value)).length : 0);
@@ -207,6 +218,7 @@ export function WhatItKnows({
 
   // A re-read that failed after the list arrived keeps it (it was true when read).
   const uploadsFailed = !uploads.isLoading && !uploads.data;
+  const sitesFailed = !sitesRead.isLoading && !sitesRead.data;
 
   const factsShown = knows.data !== undefined && !(filtered && shownOther.length === 0);
   const questionsShown = profile.data !== undefined && !(filtered && profileRows.questions.rows.length === 0);
@@ -237,7 +249,7 @@ export function WhatItKnows({
       <FoldGroup rows className={ROWS}>
         {/* One read that failed takes only its own rows with it. After the page arrived, what is
             below was true when read. */}
-        {knows.error || (uploads.error && uploads.data) ? (
+        {knows.error || (uploads.error && uploads.data) || sitesFailed || sitesRead.error ? (
           <Panel className="space-y-3">
             {knows.error ? (
               <ProblemNotice
@@ -253,6 +265,14 @@ export function WhatItKnows({
                 note="The list below is from a moment ago."
                 error={uploads.error}
                 onRetry={() => void uploads.refetch()}
+              />
+            ) : null}
+            {sitesFailed || sitesRead.error ? (
+              <ProblemNotice
+                what={sitesRead.data ? "Your websites did not load again." : "Your websites did not load."}
+                note={sitesRead.data ? "The list below is from a moment ago." : undefined}
+                error={sitesRead.error ?? new Error("No answer yet.")}
+                onRetry={() => void sitesRead.refetch()}
               />
             ) : null}
           </Panel>
@@ -315,7 +335,7 @@ export function WhatItKnows({
               onRetry={() => void uploads.refetch()}
             />
           </Panel>
-        ) : uploads.isLoading ? (
+        ) : uploads.isLoading || (sitesRead.isLoading && links.some((u) => u.site_id)) ? (
           <Panel>
             <Skeleton rows={3} label="Loading your files and links" />
           </Panel>
@@ -327,7 +347,7 @@ export function WhatItKnows({
               tone="materials"
               icon={FileText}
               value={files.length > 0 ? files.map((upload) => upload.name).join(", ") : NONE_YET}
-              chip={waitingWords(files.map((upload) => uploadState(upload).tone))}
+              chip={waitingWords(files.map(uploadTone))}
               done={files.length > 0}
               searching={filtered}
               hidden={filtered && shownFiles.length === 0}
@@ -346,21 +366,27 @@ export function WhatItKnows({
 
             {/* Only once there is one: an empty group would invite a kind of item whose words do not
                 reach the agents yet (D-868). */}
-            {links.length > 0 ? (
+            {links.length + sites.length > 0 ? (
               <Group
                 id={ANCHORS.links}
                 title="Web pages"
                 tone="people"
                 icon={Link2}
-                value={formatCountOf(links.length, "page")}
-                chip={waitingWords(links.map((upload) => uploadState(upload).tone))}
+                value={webPagesValue(sites, alone.length)}
+                chip={waitingWords([
+                  ...sites.map((site) => siteTone(site, links.filter((u) => u.site_id === site.id))),
+                  ...alone.map(uploadTone),
+                ])}
                 done
                 searching={filtered}
-                hidden={filtered && shownLinks.length === 0}
+                hidden={filtered && shownAlone.length + shownSites.length === 0}
                 info={<p>Open a page to see what we read from it.</p>}
               >
                 <ul className="divide-y divide-line border-y border-line">
-                  {shownLinks.map((upload) => (
+                  {shownSites.map((site) => (
+                    <SiteRow key={site.id} site={site} uploads={links} canWrite={canWrite} />
+                  ))}
+                  {shownAlone.map((upload) => (
                     <UploadRow key={upload.id} upload={upload} canWrite={canWrite} />
                   ))}
                 </ul>
@@ -436,6 +462,16 @@ export function WhatItKnows({
       ) : null}
     </>
   );
+}
+
+/** "1 website, 2 pages": the pages are the ones given alone, as a website's own are inside it. */
+function webPagesValue(sites: readonly SiteOut[], alone: number): string {
+  return [
+    sites.length > 0 ? formatCountOf(sites.length, "website") : null,
+    alone > 0 ? formatCountOf(alone, "page") : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** What of a kind is not reaching the agents, for its row: refused, or waiting to be read or checked. */

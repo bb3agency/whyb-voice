@@ -27,12 +27,14 @@ import {
   useUploadDocument,
   type KbUpload,
 } from "@/lib/api/kb";
+import { useCallsUse } from "@/lib/api/knowledgeReading";
 import { useClientSession } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
 import { CallInstructions } from "./CallInstructions";
 import { FileContents } from "./FileContents";
 import { ReaderDrawer } from "./ReaderDrawer";
+import { CallsQuestion, DigestAbout, FULL_TEXT_BELOW, UseOnCalls, shownDigest } from "./SourceDigest";
 import { awaitsConfirmation, fileSize, isMachineRead, uploadState, uploadSteps } from "./uploadCopy";
 import { StatusPill } from "@/components/console/statusPill";
 
@@ -41,16 +43,21 @@ const KIND_ICONS = {
   image: ImageIcon,
 } as const;
 
-/** One file, photo or web page the account sent, watching itself while it moves. */
+/**
+ * One file, photo or web page the account sent, watching itself while it moves. `ofSite`: a page
+ * among a website's others, which says only what is different about it.
+ */
 export function UploadRow({
   upload,
   canWrite,
   query = "",
+  ofSite = false,
 }: {
   upload: KbUpload;
   /** `kb:write`: removing, discarding and replacing are refused without it. */
   canWrite: boolean;
   query?: string;
+  ofSite?: boolean;
 }) {
   const session = useClientSession();
   // The row's OWN poll while it is moving, and silence once it is not. `watch.data ?? upload`
@@ -84,12 +91,18 @@ export function UploadRow({
   });
   // Its pending face is the menu item's "Opening…"; the refusal is drawn under the row.
   useActionFeedback(original, { errorDisplay: "inline" });
+  const callsUse = useCallsUse(session);
+  useActionFeedback(callsUse, { errorTitle: "Your answer was not saved", successToast: "Kept off calls" });
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   /** What is open under the row: what it learned, or its call instructions. */
   const [panel, setPanel] = useState<"learned" | "instructions" | null>(null);
   const learned = shown.facts_count;
   const instructions = shown.call_instructions?.length ?? 0;
+  const says = shownDigest(shown) !== null;
+  const useAgain = canWrite && shown.calls_use === "no";
+  /** Nothing about this page needs the owner: its name is enough. */
+  const plain = ofSite && state.tone === "ok";
 
   const Icon = lookup(KIND_ICONS, shown.source_kind) ?? FileText;
   const size = fileSize(shown.byte_size);
@@ -99,9 +112,9 @@ export function UploadRow({
   const kind = shown.source_kind === "url" ? "Web page" : shown.source_kind === "image" ? "Photo" : "File";
 
   return (
-    <li className="py-3">
+    <li className={ofSite ? "py-2" : "py-3"}>
       <div className="flex items-start gap-3">
-        <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint touch:mt-3.5" />
+        {ofSite ? null : <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint touch:mt-3.5" />}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {/* The name opens the reader: what we hold for it, and whether the agents use it. */}
@@ -112,10 +125,10 @@ export function UploadRow({
             >
               {shown.name}
             </button>
-            <StatusPill tone={state.tone}>{state.label}</StatusPill>
+            {plain ? null : <StatusPill tone={state.tone}>{state.label}</StatusPill>}
           </div>
-          <p className="mt-0.5 flex flex-wrap gap-x-2 text-meta text-ink-faint">
-            <span>{kind}</span>
+          <p className="mt-0.5 flex flex-wrap gap-x-2 text-meta text-ink-faint empty:hidden">
+            {ofSite ? null : <span>{kind}</span>}
             {size && <span className="tabular-nums">{size}</span>}
             {shown.change_detected_at && (
               <span className="whitespace-nowrap">
@@ -123,8 +136,10 @@ export function UploadRow({
               </span>
             )}
           </p>
-          <p className="mt-1 text-meta text-ink-muted">{state.meaning}</p>
-          {learned > 0 || instructions > 0 ? (
+          {ofSite ? null : <DigestAbout of={shown} full={FULL_TEXT_BELOW} />}
+          {plain ? null : <p className="mt-1 text-meta text-ink-muted">{state.meaning}</p>}
+          <CallsQuestion upload={shown} canWrite={canWrite} />
+          {!ofSite && (learned > 0 || instructions > 0) ? (
             <p className="mt-1 text-meta text-ink-muted">
               {[
                 learned > 0
@@ -136,19 +151,20 @@ export function UploadRow({
                 .join(" · ")}
             </p>
           ) : null}
-          {learned > 0 || instructions > 0 ? (
+          {(!ofSite && (learned > 0 || instructions > 0)) || useAgain ? (
             <div className="mt-2 flex flex-wrap gap-2">
-              {learned > 0 ? (
+              {useAgain ? <UseOnCalls upload={shown} /> : null}
+              {!ofSite && learned > 0 ? (
                 <button
                   type="button"
                   className={SECONDARY_BUTTON_SM}
                   aria-expanded={panel === "learned"}
                   onClick={() => setPanel((open) => (open === "learned" ? null : "learned"))}
                 >
-                  {`${panel === "learned" ? "Hide" : "Show"} ${shown.source_kind === "url" ? "what we read" : "what it learned"}`}
+                  {`${panel === "learned" ? "Hide" : "Show"} ${says ? "what it says" : shown.source_kind === "url" ? "what we read" : "what it learned"}`}
                 </button>
               ) : null}
-              {instructions > 0 ? (
+              {!ofSite && instructions > 0 ? (
                 <button
                   type="button"
                   className={SECONDARY_BUTTON_SM}
@@ -226,6 +242,10 @@ export function UploadRow({
                       onSuccess: (answer) => window.open(answer.url, "_blank", "noopener,noreferrer"),
                     }),
                 },
+            // Changing a "yes": the question itself has gone.
+            ...(canWrite && shown.calls_use === "yes"
+              ? [{ id: "off-calls", label: "Keep it off calls", onSelect: () => callsUse.mutate({ uploadId: shown.id, use: false }) }]
+              : []),
             ...(canWrite
               ? [{ id: "remove", label: "Remove", tone: "danger" as const, onSelect: () => setConfirmingRemoval(true) }]
               : []),

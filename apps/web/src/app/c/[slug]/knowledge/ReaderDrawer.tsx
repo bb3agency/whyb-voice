@@ -28,6 +28,7 @@ import { useClientSession } from "@/lib/api/session";
 
 import { fileProblem } from "./AddDocument";
 import { CallInstructions } from "./CallInstructions";
+import { DigestAbout, DigestPoints, FULL_TEXT_BELOW, shownDigest } from "./SourceDigest";
 import { ACCEPT_ATTRIBUTE, MAX_UPLOAD_MB, isReadCopy, reachesAgents, uploadState } from "./uploadCopy";
 
 /**
@@ -58,7 +59,12 @@ export function ReaderDrawer({
 }) {
   const session = useClientSession();
   const [page, setPage] = useState(1);
-  const words = useKbUploadText(session, upload.id, page);
+  const digest = shownDigest(upload);
+  const shortFirst = digest !== null && digest.points.length > 0;
+  // Its points come first, and the full words are read once they are asked for.
+  const [full, setFull] = useState(false);
+  const reading = full || !shortFirst;
+  const words = useKbUploadText(session, reading ? upload.id : null, page);
   // The row watches itself while its words are read (`useKbUpload`); once that settles,
   // the reader shows the new words rather than the "still reading" it opened on.
   const { refetch } = words;
@@ -67,8 +73,8 @@ export function ReaderDrawer({
   useEffect(() => {
     if (readState === seenState) return;
     setSeenState(readState);
-    void refetch();
-  }, [readState, seenState, refetch]);
+    if (reading) void refetch();
+  }, [readState, seenState, refetch, reading]);
   const write = useWriteAccess(session, "kb:write", "change your knowledge");
   const [renaming, setRenaming] = useState(false);
   // Closed and opened again while a new file is on its way, it shows that file still going.
@@ -139,6 +145,7 @@ export function ReaderDrawer({
       <div ref={body} tabIndex={-1} className="space-y-4 focus:outline-none">
         <RestrictionNote reason={write.allowed ? null : write.reason} />
         <p className="text-meta text-ink-muted [text-wrap:pretty]">{state.meaning}</p>
+        <DigestAbout of={upload} full={FULL_TEXT_BELOW} />
         <CallInstructions upload={upload} />
         {renaming ? (
           <RenameForm
@@ -151,7 +158,16 @@ export function ReaderDrawer({
         ) : null}
         {replacing ? <ReplaceFile upload={upload} send={replace} onDone={onClose} /> : null}
 
-        {words.isLoading ? (
+        {digest && shortFirst ? (
+          <>
+            <DigestPoints digest={digest} />
+            <button type="button" className={SECONDARY_BUTTON_SM} aria-expanded={full} onClick={() => setFull((open) => !open)}>
+              {full ? "Hide everything on it" : "Show everything on it"}
+            </button>
+          </>
+        ) : null}
+
+        {!reading ? null : words.isLoading ? (
           <Skeleton rows={6} label={`Loading the words of ${upload.name}`} />
         ) : words.error || !words.data ? (
           <ProblemNotice
