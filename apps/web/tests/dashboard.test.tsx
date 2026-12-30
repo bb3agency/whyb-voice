@@ -1357,6 +1357,18 @@ describe("your agents", () => {
   const agentsCard = async () =>
     (await screen.findByRole("heading", { name: "Agents" })).closest("section") as HTMLElement;
 
+  it("shows eight of many agents, with a way to all of them, and every one of eight", async () => {
+    const many = (n: number) => Array.from({ length: n }, (_, at) => agentRow({ id: `agent-${at}`, name: `Desk ${at}` }));
+    await renderClientPage(page, routes({ "/v1/agents": many(100) }));
+    const card = await agentsCard();
+    expect(within(card).getAllByRole("listitem")).toHaveLength(8);
+    expect(within(card).getByRole("link", { name: "See all: Agents" }).getAttribute("href")).toBe("/c/acme/agents");
+    cleanup();
+    await renderClientPage(page, routes({ "/v1/agents": many(8) }));
+    expect(within(await agentsCard()).getAllByRole("listitem")).toHaveLength(8);
+    expect(within(await agentsCard()).queryByRole("link", { name: "See all: Agents" })).toBeNull();
+  });
+
   it("says each agent's state in the roster's words, with a way to it", async () => {
     await renderClientPage(
       page,

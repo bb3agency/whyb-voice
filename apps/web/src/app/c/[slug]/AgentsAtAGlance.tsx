@@ -17,6 +17,9 @@ import { HOME_ROW, HOME_ROW_LINK, HomeRows } from "./homeRows";
 
 const TITLE = () => say("Agents");
 
+/** Past this the page below would start screens further down; the rest are on the Agents page. */
+const MOST_SHOWN = 8;
+
 /**
  * EACH AGENT, ONE LINE: is it on. What it does, how many calls it has had and the last of them are on
  * the Agents page and the agent's own.
@@ -29,6 +32,8 @@ const TITLE = () => say("Agents");
  *
  * An agent on the line now says so in place of its state, counted from the live calls the top
  * bar reads (`live`).
+ *
+ * Past `MOST_SHOWN` the ones on a call come first, and the rest are behind See all.
  *
  * `add` is given when adding an agent is on offer and the page's top has no room for it: on any
  * width, or on a phone alone.
@@ -70,17 +75,30 @@ export function AgentsAtAGlance({
   // The setup checklist owns the "make your first agent" moment; an empty list here
   // would say the same thing a second time.
   if (current.length === 0) return null;
+  const cut = current.length > MOST_SHOWN;
+  const busy = (agent: Agent) => ((live.get(agent.id) ?? 0) > 0 ? 0 : 1);
+  const shown = cut ? [...current].sort((a, b) => busy(a) - busy(b)).slice(0, MOST_SHOWN) : current;
 
   return (
     <Section
       panel
       title={TITLE()}
       action={
-        add ? (
-          <Link href={add.href} className={`${TEXT_ACTION} ${add.phoneOnly ? "sm:hidden" : ""}`}>
-            <Plus aria-hidden className="size-4" />
-            {say("Add an agent")}
-          </Link>
+        add || cut ? (
+          <>
+            {add ? (
+              <Link href={add.href} className={`${TEXT_ACTION} ${add.phoneOnly ? "sm:hidden" : ""}`}>
+                <Plus aria-hidden className="size-4" />
+                {say("Add an agent")}
+              </Link>
+            ) : null}
+            {cut ? (
+              <Link href={href("/agents")} className={TEXT_ACTION}>
+                {say("See all")}
+                <span className="sr-only">: {TITLE()}</span>
+              </Link>
+            ) : null}
+          </>
         ) : undefined
       }
     >
@@ -91,7 +109,7 @@ export function AgentsAtAGlance({
         </div>
       ) : null}
       <HomeRows>
-        {current.map((agent) => (
+        {shown.map((agent) => (
           <AgentLine
             key={agent.id}
             agent={agent}
