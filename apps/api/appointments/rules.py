@@ -66,6 +66,15 @@ def _next_open(at: datetime) -> datetime:
     return opens if local < opens else opens + timedelta(days=1)
 
 
+def own_minute(starts_at: datetime, figures: Figures) -> datetime:
+    """The minute a reminder is meant for, whether or not it has passed: before the time by the
+    chosen notice, or the evening before when that falls outside calling hours."""
+    wanted = starts_at - timedelta(minutes=figures.reminder_minutes)
+    if within_window(ist_wall_clock(wanted)):
+        return wanted
+    return _evening_before(starts_at, figures.evening_at)
+
+
 def reminder_at(starts_at: datetime, figures: Figures, *, now: datetime) -> datetime | None:
     """When the reminder goes out, or None when it can no longer come before the time.
 
@@ -73,14 +82,22 @@ def reminder_at(starts_at: datetime, figures: Figures, *, now: datetime) -> date
     after its minute has passed goes out at once, as long as the person is told in time to
     matter: with less than half the usual notice left, a "reminder" is only noise.
     """
-    wanted = starts_at - timedelta(minutes=figures.reminder_minutes)
-    if not within_window(ist_wall_clock(wanted)):
-        wanted = _evening_before(starts_at, figures.evening_at)
+    wanted = own_minute(starts_at, figures)
     if wanted >= now:
         return wanted
     soonest = _next_open(now)
     left = starts_at - soonest
     return soonest if left >= timedelta(minutes=figures.reminder_minutes) / 2 else None
+
+
+def as_good_as_reminded(starts_at: datetime, figures: Figures, *, talked_at: datetime) -> bool:
+    """Whether a talk in which they took the time was its reminder: the reminder's own minute had
+    passed, so one would go out as that call ends, or minutes later as calls open that morning.
+    What a reminder comes before the time by is how long such a talk stands for one."""
+    if own_minute(starts_at, figures) >= talked_at:
+        return False
+    at = reminder_at(starts_at, figures, now=talked_at)
+    return at is None or at - talked_at < timedelta(minutes=figures.reminder_minutes)
 
 
 def late_at(starts_at: datetime, figures: Figures, *, now: datetime) -> datetime | None:
@@ -153,6 +170,7 @@ __all__ = [
     "Figures",
     "NoCall",
     "Planned",
+    "as_good_as_reminded",
     "is_late",
     "late_at",
     "next_try",

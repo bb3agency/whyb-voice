@@ -328,8 +328,7 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
 
 
 async def _just_told(session: AsyncSession, row: Row, figures: rules.Figures) -> bool:
-    """Whether they took this time themselves on a call, at a moment when its reminder would have
-    gone out at once: that talk was the reminder, and another call a minute later is not."""
+    """Whether they took this time themselves on a call that was as good as its reminder."""
     taken = (
         await session.execute(
             text(
@@ -341,7 +340,7 @@ async def _just_told(session: AsyncSession, row: Row, figures: rules.Figures) ->
     ).first()
     if taken is None or taken.call_id is None:
         return False
-    return rules.reminder_at(row.starts_at, figures, now=taken.at) in (taken.at, None)
+    return rules.as_good_as_reminded(row.starts_at, figures, talked_at=taken.at)
 
 
 async def _set_plan(
