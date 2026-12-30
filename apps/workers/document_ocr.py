@@ -128,6 +128,7 @@ from whyb_shared.engine import (
 
 from apps.api.agents.llm_models import client_content_data_use_reason, unofferable_reason
 from apps.api.core import provider_health
+from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.workers import chat
@@ -280,6 +281,17 @@ class PaidOcrUnusableError(OcrUnusableError):
         self.cached_prompt_tokens = cached_prompt_tokens
 
 
+def _reader_off(reason: str) -> OcrUnavailableError:
+    """The refusal, told to an operator too: only they can fix it, and the client's screen can
+    say no more than that pictures cannot be read right now."""
+    alert(
+        "WORKER_DELIVERY",
+        "picture_reader_off",
+        detail=f"no picture or scanned page is read ({DOCUMENT_OCR_MODEL}): {reason}",
+    )
+    return OcrUnavailableError(reason=reason)
+
+
 def ocr_leg() -> chat.ChatLeg:
     """Where a transcription goes, or `OcrUnavailableError` naming what an operator must fix.
 
@@ -320,15 +332,15 @@ def ocr_leg() -> chat.ChatLeg:
     """
     terms = client_content_data_use_reason(LLM_MODELS[DOCUMENT_OCR_MODEL].provider)
     if terms is not None:
-        raise OcrUnavailableError(reason=terms)
+        raise _reader_off(terms)
     reason = unofferable_reason(DOCUMENT_OCR_MODEL, off_call=True)
     if reason is not None:
-        raise OcrUnavailableError(reason=reason)
+        raise _reader_off(reason)
     api_key = get_settings().gemini_api_key
     if not api_key:
         # Belt and braces: `unofferable_reason` already asks about the credential, and a
         # None here would be a mypy narrowing hole rather than a state we expect.
-        raise OcrUnavailableError(reason="google_credential_missing")
+        raise _reader_off("google_credential_missing")
     return chat.ChatLeg(
         url=f"{google_openai_compat_base_url()}/chat/completions",
         api_key=api_key,

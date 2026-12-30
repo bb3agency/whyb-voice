@@ -219,6 +219,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-1034: Pip's background rewrite of a client's company training failed its grounding
     # review. The previous training stays live: work, not an outage.
     "company_training_not_saved": "attention",
+    # The model that reads pictures and scanned pages has no key, price or data-use record here.
+    # Documents still go live with the words around them: work, not an outage.
+    "picture_reader_off": "attention",
     # D-985: a real call showed a mistake and the healer opened its fix. Expected and
     # handled without anyone; the incident is the record.
     "call_mistake_seen": "record",
