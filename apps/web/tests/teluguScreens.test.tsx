@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountWords } from "@/app/c/[slug]/AccountWords";
 import { errorSentence } from "@/app/c/[slug]/leads/RowFailure";
+import { Calendar } from "@/components/arc/calendar";
 import { NotificationCenter } from "@/components/arc/notification-center";
 import { useDraftHold } from "@/components/draftHold";
 import { OFFLINE_MOVE } from "@/components/leaveGuard";
 import { liveRatePhrase } from "@/lib/api/liveRate";
 import { ApiProblem } from "@/lib/api/client";
 import { UnsavedRegistry, useUnsavedGuard } from "@/lib/useUnsavedGuard";
-import { putWords } from "@/lib/words/say";
+import { putWords, say } from "@/lib/words/say";
 import { loadTelugu } from "@/lib/words/telugu";
 
 import { renderBillingHub, hubUsageIdle } from "./billingHub";
@@ -54,6 +55,17 @@ describe("the language a page is marked with", () => {
 });
 
 describe("in Telugu", () => {
+  it("a sentence that begins with the business's own word begins with a capital, and nobody's name is touched", () => {
+    expect(say("Choose {people}", { people: "patients" })).toBe("Patients choose చెయ్యండి");
+    expect(say("Added by {who}", { who: "asha" })).toBe("asha add చేశారు");
+    expect(say("All {people}", { people: "OPD visits" })).toBe("OPD visits అందరూ");
+  });
+
+  it("the calendar says which day is today", () => {
+    render(<Calendar selected={null} onSelect={() => {}} />);
+    expect(screen.getByLabelText(/, ఈ రోజు$/)).toBeTruthy();
+  });
+
   it("the price of the calls running now is not half in English", () => {
     expect(liveRatePhrase({ calls: 1, inr_per_min: "4.50" })).toBe("దాదాపు ₹4.50 నిమిషానికి");
   });

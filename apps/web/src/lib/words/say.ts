@@ -68,9 +68,19 @@ const filled = (sentence: string, values: Readonly<Record<string, Value>> | unde
       })
     : sentence;
 
+/** The business's own word where the Telugu begins with it and the English did not: "Choose {people}"
+ *  is "{people} choose చెయ్యండి". Handed over in lower case, as it stands inside an English sentence. */
+const OWN_WORD_FIRST = /^\{(person|people|booking|bookings|a_booking)\}/;
+
 /** One sentence, its `{names}` filled in. Figures, names, dates and rupees go in as they are. */
 export function say(english: string, values?: Readonly<Record<string, Value>>): string {
-  return filled(worded(english), values);
+  const sentence = worded(english);
+  const first = english.startsWith("{") ? undefined : OWN_WORD_FIRST.exec(sentence)?.[1];
+  const word = first && values?.[first];
+  if (first && typeof word === "string") {
+    return filled(sentence, { ...values, [first]: word.charAt(0).toUpperCase() + word.slice(1) });
+  }
+  return filled(sentence, values);
 }
 
 /** A sentence that changes with a count. English and Telugu have the same two forms, one and
