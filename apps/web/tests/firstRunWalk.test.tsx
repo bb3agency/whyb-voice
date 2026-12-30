@@ -66,7 +66,7 @@ describe("questions that change while the step is open", () => {
   it("shows an answer only under the question it was given to", async () => {
     // What an older answer looked like while the new questions were being written.
     const writing = run({
-      questions: { status: "writing", items: [], answers: [{ id: "q1", words: "Kukatpally" }], disclosure: null },
+      questions: { status: "writing", items: [], answers: [{ id: "q1", words: "Kukatpally", earlier: false }], disclosure: null },
     });
     const ready = run({
       questions: {
