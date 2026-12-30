@@ -26,7 +26,7 @@ import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { Why } from "@/components/why";
 
 import { BriefComposer } from "./BriefComposer";
-import { BriefKnowledge, NO_DRAFT, useBriefKnowledge, type KnowledgeDraft } from "./BriefKnowledge";
+import { BriefKnowledge, NO_DRAFT, useBriefKnowledge, type HoldKnowledgeDraft, type KnowledgeDraft } from "./BriefKnowledge";
 import { JOB_GROUP, JobChoices } from "./JobChoice";
 import { GuideStep } from "./guide";
 import { FIRST } from "../../_ui/copy";
@@ -75,7 +75,7 @@ export function BriefStep({
   onDraft: (draft: string | null) => void;
   /** The same, for an address or a note typed and not yet sent. */
   knowledgeDraft?: KnowledgeDraft;
-  onKnowledgeDraft?: (draft: KnowledgeDraft) => void;
+  onKnowledgeDraft?: HoldKnowledgeDraft;
   onDone: () => void;
   onPip: () => void;
   /** Why Pip cannot be used here, or null when it can. */

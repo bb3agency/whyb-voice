@@ -39,6 +39,8 @@ export interface KnowledgeDraft {
   note: string;
 }
 export const NO_DRAFT: KnowledgeDraft = { address: "", note: "" };
+/** The screen's own copy, changed whole or from what it holds. */
+export type HoldKnowledgeDraft = (next: KnowledgeDraft | ((held: KnowledgeDraft) => KnowledgeDraft)) => void;
 
 const WAYS: readonly { way: Way; label: string; icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }> }[] = [
   { way: "site", label: "Website", icon: Globe },
@@ -57,7 +59,7 @@ const NOTES_SHOWN = 4;
  * Nothing here holds Continue, so what is typed and not sent is sent by it (`sendTyped`), and what
  * cannot be sent as it stands waits in the draft the screen keeps.
  */
-export function useBriefKnowledge(run: FirstRun, draft: KnowledgeDraft, onDraft?: (draft: KnowledgeDraft) => void) {
+export function useBriefKnowledge(run: FirstRun, draft: KnowledgeDraft, onDraft?: HoldKnowledgeDraft) {
   const session = useClientSession();
   const [way, setWay] = useState<Way | null>(draft.address ? "site" : draft.note ? "note" : null);
   const [address, setAddress] = useState(draft.address);
@@ -81,7 +83,9 @@ export function useBriefKnowledge(run: FirstRun, draft: KnowledgeDraft, onDraft?
   useActionFeedback(removeNote, { errorDisplay: "inline" });
 
   const leaving = useRef(NO_DRAFT);
-  leaving.current = { address: addSite.isPending ? "" : address, note: addNote.isPending ? "" : note };
+  // One on its way is kept too, and let go of once it has landed: Continue leaves before that, and
+  // a refusal would otherwise take the owner's words with it.
+  leaving.current = { address, note };
   useEffect(() => () => onDraft?.(leaving.current), [onDraft]);
   useUnsavedGuard(address.trim() !== "" || note.trim() !== "");
 
@@ -97,13 +101,26 @@ export function useBriefKnowledge(run: FirstRun, draft: KnowledgeDraft, onDraft?
     setAddressRefused(url === null);
     if (url === null || addSite.isPending) return;
     setRemoved(null);
-    addSite.mutate({ url }, { onSuccess: () => setAddress("") });
+    addSite.mutateAsync({ url }).then(
+      () => {
+        setAddress("");
+        onDraft?.((held) => (held.address === address ? { ...held, address: "" } : held));
+      },
+      // Said by its feedback.
+      () => undefined,
+    );
   };
   const saveNote = () => {
     const text = note.trim();
     if (text === "" || addNote.isPending) return;
     setRemoved(null);
-    addNote.mutate({ text, question: null, pinned: false }, { onSuccess: () => setNote("") });
+    addNote.mutateAsync({ text, question: null, pinned: false }).then(
+      () => {
+        setNote("");
+        onDraft?.((held) => (held.note === note ? { ...held, note: "" } : held));
+      },
+      () => undefined,
+    );
   };
 
   return {
