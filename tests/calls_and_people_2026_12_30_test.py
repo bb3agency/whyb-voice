@@ -10,11 +10,16 @@ from uuid import UUID
 
 import httpx
 import pytest
+from apps.api.agents.business_fit import business_fit
 from apps.api.crm.caller_lookup import WHEN_TO_SAY_IT, caller_variables
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.healer import health, incidents
+from apps.api.tenancy.own_words import save_own_words
 from apps.workers import healer, healer_watch
+from apps.workers.step_writer import frame_request, step_request
 from sqlalchemy import text
+from tests.business_fit_agents_test import _helpline_copy, _seed
+from tests.dynamic_script_writer_2026_11_29_test import PLAN, _ask
 from tests.healer_flow_test import _call, _org
 from tests.one_caller_walk_2026_12_25_test import _our_loop_selected, place
 from tests.own_call_loop_test import CALLER, Place, carrier, loop, rings
@@ -402,3 +407,37 @@ async def test_somebody_ringing_back_after_ending_a_campaign_call_checks_no_line
         # The same after a short call that was no campaign's: the line is looked at.
         await session.execute(text("UPDATE calls SET campaign_id = NULL"))
         assert (await healer_watch.repeat_callers(session))[agent_id].calls == 1
+
+
+# --- 5. a script says the owner's own word for a caller --------------------------------------
+
+
+async def test_scripts_are_written_with_the_word_the_owner_chose() -> None:
+    tenant_id, _agent, _slug = await _org("guest")
+    copied = _helpline_copy()
+    await _seed(tenant_id, copied.model_dump(mode="json"))
+    async with tenant_session(tenant_id) as session:
+        before = await business_fit(session, tenant_id)
+        assert (before.caller_noun, before.noun_is_owners) == (copied.caller_noun, False)
+        await save_own_words(
+            session, tenant_id=tenant_id, words={"person": "Guest", "people": "Guests"}
+        )
+        for fit in (await business_fit(session, tenant_id), await business_fit(session)):
+            assert (fit.caller_noun, fit.noun_is_owners) == ("guest", True)
+    ask = _ask(fit=fit)
+    for request in (step_request(ask), frame_request(ask.brief, PLAN, "", "")):
+        assert "It calls the people on its calls: guest. That is the owner's own word" in request
+        assert f"calls: {copied.caller_noun}" not in request
+
+
+async def test_a_word_for_a_list_is_never_said_to_a_caller() -> None:
+    """ "Lead" names a row on the owner's screen; nobody is called one to their face."""
+    tenant_id, _agent, _slug = await _org("lead")
+    copied = _helpline_copy()
+    await _seed(tenant_id, copied.model_dump(mode="json"))
+    async with tenant_session(tenant_id) as session:
+        await save_own_words(
+            session, tenant_id=tenant_id, words={"person": "lead", "people": "leads"}
+        )
+        fit = await business_fit(session, tenant_id)
+    assert (fit.caller_noun, fit.noun_is_owners) == (copied.caller_noun, False)
