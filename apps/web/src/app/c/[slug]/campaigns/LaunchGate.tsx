@@ -3,7 +3,7 @@
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 
-import type { ActionFeedback } from "@/components/arc/feedback";
+import { ActionButton, type ActionFeedback } from "@/components/arc/feedback";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { TEXT_ACTION } from "@/components/console/section";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
@@ -283,15 +283,18 @@ function ComplianceRecord({
           <>
             {tick.box}
             <RestrictionNote reason={write.reason} />
-            <button
-              type="button"
-              className={`${SECONDARY_BUTTON_SM} mt-4`}
-              disabled={!write.allowed || tick.pending}
-              title={write.reason ?? undefined}
-              onClick={() => tick.then(() => undefined)}
-            >
-              Confirm
-            </button>
+            <div className="mt-4">
+              <ActionButton
+                variant="secondary"
+                status={tick.status}
+                pendingLabel="Saving"
+                disabled={!write.allowed}
+                title={write.reason ?? undefined}
+                onClick={() => tick.then(() => undefined)}
+              >
+                Confirm
+              </ActionButton>
+            </div>
           </>
         ) : confirmed ? (
           <NotColdCallingRecord confirmed={confirmed} />
