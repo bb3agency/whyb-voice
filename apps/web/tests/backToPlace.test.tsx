@@ -79,6 +79,22 @@ describe("a page a person comes back to", () => {
     expect(main().scrollTop).toBe(0);
   });
 
+  it("opens a page at its top when a press low in a list leads there, but not over the part a link names", async () => {
+    const { rerender } = render(<Frame />);
+    const follow = (next: string) => {
+      scrollBy(1800);
+      window.history.replaceState(null, "", next);
+      path = next.split("#")[0]!;
+      act(() => rerender(<Frame />));
+    };
+    follow("/c/acme/make-a-call");
+    await frames();
+    expect(main().scrollTop).toBe(0);
+    follow("/c/acme/knowledge#links");
+    await frames();
+    expect(main().scrollTop).toBe(1800);
+  });
+
   it("lets go once the person moves the page themselves", async () => {
     const { rerender } = render(<Frame />);
     scrollBy(1800);
