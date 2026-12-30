@@ -96,7 +96,7 @@ STEP_LABELS: Final[dict[str, StepLabel]] = {
     "agent_deactivate": _l("Switching the agent off", "Switched the agent off"),
     "agent_delete": _l("Deleting the agent", "Deleted the agent"),
     "business_hours_set": _l("Setting your hours", "Set your hours"),
-    "knowledge_link_add": _l("Adding a web page", "Added a web page"),
+    "knowledge_link_add": _l("Adding a page or website", "Added a page or website"),
     "knowledge_remove": _l("Removing knowledge", "Removed knowledge"),
     "knowledge_rename": _l("Renaming knowledge", "Renamed knowledge"),
     "routines_list": _l("Looking up your routines", "Looked up your routines"),

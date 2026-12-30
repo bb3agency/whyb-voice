@@ -439,7 +439,10 @@ def test_the_guide_names_only_tools_that_exist() -> None:
 
     tools |= {tool.name for tool in service.realm_read_tools("client")}
     arguments = {"job", "answer_calls", "call_new_leads", "call_leads", "opening_line", "inbound"}
-    assert named - arguments <= tools, named - arguments - tools
+    arguments |= {"whole_site"}
+    screen_state = {"understood"}
+    others = arguments | screen_state
+    assert named - others <= tools, named - others - tools
 
 
 def test_only_one_lines_or_campaigns_own_page_says_what_this_means() -> None:

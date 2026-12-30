@@ -3,14 +3,17 @@ search (D-893 L8).
 
 What it is made of is not new: facts and pinned facts (`kb_facts`), typed notes
 (`kb_sources` kind `text`), files, photos and links (`kb_uploads`, with the words read into
-`kb_documents`) and the business profile (`organizations.intake`). This module reads them
+`kb_documents`), whole websites (`kb_sites`, whose pages are links) and the business profile
+(`organizations.intake`). This module reads them
 through their own owners' readers where one exists (`teach.facts`, `kb.uploads`,
 `tenancy.business_profile`) and gives each a readable reference — `file:<id>`, `note:<id>`,
 `fact:<id>` — so a model can name one item without holding a list of ids.
 
 `agents_use` is the honest half: whether this item's words reach the agents today. A PDF does
 once its words were read, a link once the platform read the page (D-868); anything waiting
-for review, still being read or refused does not.
+for review, still being read or refused does not. A source its owner keeps off calls
+(`kb/digest.use_on_calls`) is approved and not live: it is its own state, `kept_off_calls`,
+never "removed" or "not used yet".
 
 Reads only, except `rename_source`, which the page's Rename and Pip's `knowledge_rename` both
 call. Every query runs in the caller's tenant session (RLS is the tenancy control).
@@ -21,19 +24,23 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.core.settings import get_settings
 from apps.api.kb import uploads
+from apps.api.kb.digest import Digest, stored_digest
 from apps.api.kb.models import (
     READ_COPY_KINDS,
     READ_FAILED,
     READ_READING,
+    SITE_FAILED,
+    SITE_READING,
     stands_for_the_name,
 )
 from apps.api.kb.service import (
@@ -47,20 +54,24 @@ from apps.api.retrieval.query_terms import expanded, words
 from apps.api.teach import facts as fact_store
 from apps.api.teach.facts import FACTS_SOURCE_NAME
 
-ItemKind = Literal["pinned_fact", "fact", "note", "file", "photo", "link", "profile"]
+ItemKind = Literal["pinned_fact", "fact", "note", "file", "photo", "link", "site", "profile"]
 ItemState = Literal[
     "in_use", "not_used_yet", "being_read", "getting_ready", "in_review", "needs_attention",
-    "removed",
+    "kept_off_calls", "removed",
 ]  # fmt: skip
 
 ITEM_KINDS: Final[tuple[str, ...]] = (
-    "pinned_fact", "fact", "note", "file", "photo", "link", "profile",
+    "pinned_fact", "fact", "note", "file", "photo", "link", "site", "profile",
 )  # fmt: skip
-#: The states a find can filter on. "removed" (a note that can be put back) is listed but
+#: A filter beside the states: what waits for its owner to say whether calls may use it. It is
+#: not a state, because such an item is in use until they answer.
+ASKED: Final = "asked"
+#: What a find can filter on. "removed" (a note that can be put back) is listed but
 #: not offered as a filter: this vocabulary is spelled out in `knowledge_sources`' schema,
 #: which every Pip request pays for, and a removed note is found by its name.
 ITEM_STATES: Final[tuple[str, ...]] = (
     "in_use", "not_used_yet", "being_read", "getting_ready", "in_review", "needs_attention",
+    "kept_off_calls", ASKED,
 )  # fmt: skip
 
 #: Items one find returns at most; the store itself is bounded by its sources' ceilings
@@ -68,6 +79,8 @@ ITEM_STATES: Final[tuple[str, ...]] = (
 MAX_FIND: Final = 25
 #: Chunks shown per reading page of a document with no page numbers (a link, a note).
 CHUNKS_PER_PART: Final = 4
+#: A website's pages listed per reading page.
+SITE_PAGES_PER_PART: Final = 25
 #: Profile lines per reading page.
 PROFILE_LINES_PER_PART: Final = 40
 #: Hits one search returns at most.
@@ -75,7 +88,7 @@ MAX_HITS: Final = 8
 
 _UPLOAD_KINDS_SHOWN: Final[dict[str, ItemKind]] = {"url": "link", "image": "photo"}
 _STUCK: Final = ("conversion_unavailable", "conversion_failed", "error")
-_REF = re.compile(r"^(pinned_fact|fact|note|file|photo|link|profile)(?::([0-9a-fA-F-]{36}))?$")
+_REF = re.compile(r"^(pinned_fact|fact|note|file|photo|link|site|profile)(?::([0-9a-fA-F-]{36}))?$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +101,11 @@ class StoreItem:
     changed_at: datetime | None
     #: A short fact about the item a person would want: "12 pages", a reading's problem.
     note: str | None = None
+    #: Its owner is asked whether calls may use it, and has not answered.
+    asked: bool = False
+    #: The website this page belongs to. The website stands for it in a list; the page itself
+    #: is found by its name.
+    site_id: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +124,13 @@ class ItemText:
     #: The page's sections, each `(label, text)`: "Page 7", "Part 2", or "".
     sections: list[tuple[str, str]]
     note: str | None = None
+    #: What a file, photo, link or website says in short, once written, and how writing it went.
+    digest: Digest | None = None
+    digest_state: str | None = None
+    #: The owner's answer to "Should agents use it on calls?" (`digest.CallsUse`).
+    calls_use: str | None = None
+    #: How many pages a website holds; None for anything else.
+    site_pages: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +140,21 @@ class StoreHit:
     name: str
     agents_use: bool
     text: str
+    #: Its owner keeps it off calls.
+    kept_off: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class SitePage:
+    """One page of a website: an ordinary link with `site_id`."""
+
+    upload_id: UUID
+    name: str
+    url: str
+    state: ItemState
+    calls_use: str | None
+    is_live: bool
+    review_state: str
 
 
 def item_ref(kind: ItemKind, item_id: UUID | None = None) -> str:
@@ -140,7 +180,17 @@ def upload_kind(source_kind: str) -> ItemKind:
     return _UPLOAD_KINDS_SHOWN.get(source_kind, "file")
 
 
+def kept_off_calls(*, calls_use: object, is_live: object, review_state: object) -> bool:
+    """Did its owner take this approved source off calls? Not live like a replaced version or one
+    on its way to the agents, and neither of those."""
+    return calls_use == "no" and not is_live and review_state == "approved"
+
+
 def _upload_state(row: dict[str, object], *, reaches: bool) -> ItemState:
+    if kept_off_calls(
+        calls_use=row.get("calls_use"), is_live=row["is_live"], review_state=row["review_state"]
+    ):
+        return "kept_off_calls"
     if row["ingest_status"] in _STUCK or row["review_state"] == "rejected":
         return "needs_attention"
     if row.get("read_state") == READ_READING:
@@ -168,11 +218,21 @@ def _upload_note(row: dict[str, object]) -> str | None:
     return "; ".join(parts) or None
 
 
+#: The uploads that belong to a website or whose owner was asked about calls.
+_CALLS_USE_SQL = (
+    "SELECT id, site_id, calls_use FROM kb_uploads "
+    "WHERE site_id IS NOT NULL OR calls_use IS NOT NULL"
+)
+
+
 async def _uploads(session: AsyncSession) -> list[StoreItem]:
     items: list[StoreItem] = []
-    for row in await uploads.list_uploads(session):
-        if row["review_state"] == "archived":
+    more = {r.id: r for r in await session.execute(text(_CALLS_USE_SQL))}
+    for found in await uploads.list_uploads(session):
+        if found["review_state"] == "archived":
             continue
+        its = more.get(found["id"])
+        row = {**found, "calls_use": its.calls_use if its else None}
         reaches = upload_reaches_agents(
             source_kind=str(row["source_kind"]), read_state=row.get("read_state")
         )
@@ -187,9 +247,159 @@ async def _uploads(session: AsyncSession) -> list[StoreItem]:
                 agents_use=state == "in_use",
                 changed_at=row["updated_at"],
                 note=_upload_note(row),
+                asked=row["calls_use"] == ASKED,
+                site_id=its.site_id if its else None,
             )
         )
     return items
+
+
+_KEPT_OFF_SQL = (
+    "SELECT u.id, coalesce(k.host, s.name) AS name FROM kb_uploads u "
+    "JOIN kb_sources s ON s.id = u.source_id LEFT JOIN kb_sites k ON k.id = u.site_id "
+    "WHERE u.calls_use = 'no' AND s.status = 'approved' AND NOT s.is_active "
+    "ORDER BY u.updated_at DESC, u.id"
+)
+
+
+async def kept_off_uploads(session: AsyncSession) -> dict[UUID, str]:
+    """Every upload its owner keeps off calls (`kept_off_calls`, as a query), with its name; a
+    website's page has the website's."""
+    return {r.id: str(r.name) for r in await session.execute(text(_KEPT_OFF_SQL))}
+
+
+# --- whole websites (D-1348) ----------------------------------------------------------
+
+_SITE_PAGES_SQL = """
+SELECT u.id, u.site_id, s.name, u.source_url, u.source_kind, u.calls_use, u.ingest_status,
+       u.read_state, s.is_active AS is_live, s.status AS review_state
+FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
+WHERE u.site_id IS NOT NULL AND s.status <> 'archived'
+  AND (CAST(:only AS uuid) IS NULL OR u.site_id = :only)
+ORDER BY u.created_at, u.id
+"""
+
+
+async def pages_by_site(
+    session: AsyncSession, *, only: UUID | None = None
+) -> dict[UUID, list[SitePage]]:
+    """The pages held of each website, as first read; `only` narrows to one website."""
+    found: dict[UUID, list[SitePage]] = {}
+    for r in await session.execute(text(_SITE_PAGES_SQL), {"only": only}):
+        reaches = upload_reaches_agents(source_kind=str(r.source_kind), read_state=r.read_state)
+        found.setdefault(r.site_id, []).append(
+            SitePage(
+                upload_id=r.id,
+                name=str(r.name),
+                url=str(r.source_url or ""),
+                state=_upload_state(dict(r._mapping), reaches=reaches),
+                calls_use=r.calls_use,
+                is_live=bool(r.is_live),
+                review_state=str(r.review_state),
+            )
+        )
+    return found
+
+
+def _site_state(state: str, pages: list[SitePage]) -> ItemState:
+    """One state for the whole website. Being read and failing are said before its pages' own
+    states, which stand while it is read again."""
+    held = {page.state for page in pages}
+    if "kept_off_calls" in held and not any(page.is_live for page in pages):
+        return "kept_off_calls"
+    if state == SITE_READING:
+        return "being_read"
+    if state == SITE_FAILED:
+        return "needs_attention"
+    order: tuple[ItemState, ...] = ("in_use", "in_review", "being_read", "getting_ready")
+    return next((one for one in order if one in held), "needs_attention")
+
+
+def _site_calls_use(digest: Digest | None, pages: list[SitePage]) -> str | None:
+    """The owner's answer for a website, from its pages': unanswered or kept off for any page is
+    what is left to say yes to. With no answer at all, the website's own digest says whether to
+    ask: its pages have none."""
+    said = {page.calls_use for page in pages}
+    answer = next((one for one in (ASKED, "no", "yes") if one in said), None)
+    if answer is None and pages and digest is not None and digest.ask_first:
+        return ASKED
+    return answer
+
+
+def _site_note(site: dict[str, Any], held: int) -> str:
+    parts = [counted(held, "page")]
+    if site["state"] == SITE_FAILED:
+        parts.append(f"could not be read: {site['detail'] or 'no words found'}")
+    elif site["detail"]:
+        parts.append(str(site["detail"]))
+    if site["can_read_more"]:
+        parts.append("more pages can be read")
+    return "; ".join(parts)
+
+
+async def _sites(session: AsyncSession) -> list[StoreItem]:
+    # Most accounts gave no website, and the reader loads every page and what it says.
+    if (await session.execute(text("SELECT 1 FROM kb_sites LIMIT 1"))).first() is None:
+        return []
+    from apps.api.kb import sites
+
+    pages = await pages_by_site(session)
+    items: list[StoreItem] = []
+    for site in await sites.list_sites(session):
+        site_id = UUID(str(site["id"]))
+        held = pages.get(site_id, [])
+        items.append(
+            StoreItem(
+                ref=item_ref("site", site_id),
+                kind="site",
+                name=str(site["host"]),
+                state=_site_state(str(site["state"]), held),
+                agents_use=any(page.state == "in_use" for page in held),
+                changed_at=site["read_at"] or site["created_at"],
+                note=_site_note(site, len(held)),
+                asked=_site_calls_use(stored_digest(site["digest"]), held) == ASKED,
+            )
+        )
+    return items
+
+
+async def held_site(session: AsyncSession, host: str) -> StoreItem | None:
+    """The website already held at this host. One site is held once, however it is typed."""
+    bare = host.casefold().removeprefix("www.")
+    return next((item for item in await _sites(session) if item.name == bare), None)
+
+
+async def _site_text(session: AsyncSession, site_id: UUID, page: int) -> ItemText:
+    """A website opened: what it says in short, and its pages, each with its own reference."""
+    from apps.api.kb import sites
+
+    site = await sites.get_site(session, site_id)
+    held = (await pages_by_site(session, only=site_id)).get(site_id, [])
+    digest = stored_digest(site["digest"])
+    parts = max(1, -(-len(held) // SITE_PAGES_PER_PART))
+    page = min(max(1, page), parts)
+    listed = [
+        f"- {one.name} · {one.url} · {one.state.replace('_', ' ')} "
+        f"[{item_ref('link', one.upload_id)}]"
+        for one in held[(page - 1) * SITE_PAGES_PER_PART : page * SITE_PAGES_PER_PART]
+    ]
+    return ItemText(
+        ref=item_ref("site", site_id),
+        kind="site",
+        name=str(site["host"]),
+        state=_site_state(str(site["state"]), held),
+        agents_use=any(one.state == "in_use" for one in held),
+        origin=str(site["home_url"]),
+        version=None,
+        page=page,
+        pages=parts,
+        sections=[("Its pages", "\n".join(listed))] if listed else [],
+        note=_site_note(site, len(held)),
+        digest=digest,
+        digest_state=site["digest_state"],
+        calls_use=_site_calls_use(digest, held),
+        site_pages=len(held),
+    )
 
 
 #: The newest version of each typed note, one row per name, most recently changed first. A
@@ -344,6 +554,7 @@ async def all_items(session: AsyncSession, *, tenant_id: UUID) -> list[StoreItem
         *await _facts(session),
         *await _notes(session),
         *await _uploads(session),
+        *await _sites(session),
     ]
     if await _profile_lines(session, tenant_id):
         items.append(
@@ -373,13 +584,14 @@ async def find_items(
 ) -> tuple[list[StoreItem], int]:
     """A page of items matching every filter, and how many match in all. `contains` is
     matched against the item's name (a fact's words are its name); search the words of a
-    document with `search_store`."""
+    document with `search_store`. A website stands for its pages unless a name is looked for."""
     needle = (contains or "").strip().casefold()
     found = [
         item
         for item in await all_items(session, tenant_id=tenant_id)
         if (not kinds or item.kind in kinds)
-        and (not states or item.state in states)
+        and (not states or item.state in states or (item.asked and ASKED in states))
+        and (needle or item.site_id is None)
         and (not needle or needle in item.name.casefold())
     ]
     start = max(0, offset)
@@ -392,8 +604,8 @@ async def find_items(
 _UPLOAD_SQL = """
 SELECT u.id, u.source_id, s.name, u.source_kind, u.ingest_status, s.status, s.is_active,
        s.version, u.original_filename, u.source_url, u.read_state, u.read_detail,
-       u.page_count, u.updated_at
-FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
+       u.page_count, u.updated_at, u.calls_use, u.digest, u.digest_state, u.site_id, k.host
+FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id LEFT JOIN kb_sites k ON k.id = u.site_id
 WHERE u.id = :uid
 """
 
@@ -442,11 +654,15 @@ async def read_upload_text(session: AsyncSession, upload_id: UUID, *, page: int 
         "read_state": row[10],
         "read_detail": row[11],
         "page_count": row[12],
+        "calls_use": row.calls_use,
     }
     reaches = upload_reaches_agents(source_kind=str(row[3]), read_state=row[10])
     state = _upload_state(shaped, reaches=reaches)
     shown_page, pages, sections = _paged(await _chunks(session, UUID(str(row[1]))), page)
     kind = upload_kind(str(row[3]))
+    said = [_upload_note(shaped)]
+    if row.site_id is not None:
+        said.append(f"a page of {row.host} [{item_ref('site', row.site_id)}]")
     return ItemText(
         ref=item_ref(kind, UUID(str(row[0]))),
         kind=kind,
@@ -458,7 +674,10 @@ async def read_upload_text(session: AsyncSession, upload_id: UUID, *, page: int 
         page=shown_page,
         pages=pages,
         sections=sections,
-        note=_upload_note(shaped),
+        note="; ".join(filter(None, said)) or None,
+        digest=stored_digest(row.digest),
+        digest_state=row.digest_state,
+        calls_use=row.calls_use,
     )
 
 
@@ -497,6 +716,9 @@ async def read_item(session: AsyncSession, *, tenant_id: UUID, ref: str, page: i
     if kind in ("file", "photo", "link"):
         assert item_id is not None
         return await read_upload_text(session, item_id, page=page)
+    if kind == "site":
+        assert item_id is not None
+        return await _site_text(session, item_id, page)
     if kind == "note":
         assert item_id is not None
         return await _note_text(session, item_id, page)
@@ -579,7 +801,7 @@ LIMIT :k
 """
 
 _SOURCE_ITEM_SQL = """
-SELECT s.id, s.is_active, u.id, u.source_kind, u.read_state
+SELECT s.id, s.is_active, u.id, u.source_kind, u.read_state, u.calls_use, s.status
 FROM kb_sources s LEFT JOIN kb_uploads u ON u.source_id = s.id
 WHERE s.id = ANY(:ids)
 """
@@ -587,16 +809,18 @@ WHERE s.id = ANY(:ids)
 
 async def _source_items(
     session: AsyncSession, source_ids: list[UUID]
-) -> dict[UUID, tuple[str | None, ItemKind, bool]]:
-    """source id → (item ref, kind, agents use it) for the sources a search hit."""
+) -> dict[UUID, tuple[str | None, ItemKind, bool, bool]]:
+    """source id → (item ref, kind, agents use it, kept off calls) for the sources a search
+    hit."""
     rows = (await session.execute(text(_SOURCE_ITEM_SQL), {"ids": source_ids})).all()
-    found: dict[UUID, tuple[str | None, ItemKind, bool]] = {}
-    for source_id, is_active, upload_id, source_kind, read_state in rows:
+    found: dict[UUID, tuple[str | None, ItemKind, bool, bool]] = {}
+    for source_id, is_active, upload_id, source_kind, read_state, calls_use, status in rows:
         if upload_id is None:
             found[UUID(str(source_id))] = (
                 item_ref("note", UUID(str(source_id))),
                 "note",
                 bool(is_active),
+                False,
             )
             continue
         kind = upload_kind(str(source_kind))
@@ -605,6 +829,7 @@ async def _source_items(
             item_ref(kind, UUID(str(upload_id))),
             kind,
             bool(is_active) and reaches,
+            kept_off_calls(calls_use=calls_use, is_live=is_active, review_state=status),
         )
     return found
 
@@ -639,9 +864,8 @@ async def search_store(
             items = await _source_items(session, [i for i in ids if i is not None])
             for passage in result.passages:
                 sid = passage.provenance.source_id
-                ref, kind, used = (
-                    items.get(sid, (None, "fact", True)) if sid else (None, "fact", True)
-                )
+                absent: tuple[str | None, ItemKind, bool, bool] = (None, "fact", True, False)
+                ref, kind, used, kept_off = items.get(sid, absent) if sid else absent
                 if passage.provenance.label == FACTS_SOURCE_NAME:
                     ref, kind = None, "fact"
                 hits.append(
@@ -651,6 +875,7 @@ async def search_store(
                         name=passage.provenance.label,
                         agents_use=used,
                         text=passage.text,
+                        kept_off=kept_off,
                     )
                 )
     rows = (
@@ -667,11 +892,18 @@ async def search_store(
     ).all()
     items = await _source_items(session, [UUID(str(r[0])) for r in rows])
     for source_id, name, content, _rank in rows:
-        ref, kind, used = items.get(UUID(str(source_id)), (None, "note", False))
+        ref, kind, used, kept_off = items.get(UUID(str(source_id)), (None, "note", False, False))
         if any(h.ref == ref and h.text == content for h in hits):
             continue
         hits.append(
-            StoreHit(ref=ref, kind=kind, name=str(name), agents_use=used, text=str(content))
+            StoreHit(
+                ref=ref,
+                kind=kind,
+                name=str(name),
+                agents_use=used,
+                text=str(content),
+                kept_off=kept_off,
+            )
         )
 
     asked = _words(expanded(question))
@@ -884,6 +1116,7 @@ async def restore_note(session: AsyncSession, *, tenant_id: UUID, source_id: UUI
 
 
 __all__ = [
+    "ASKED",
     "ITEM_KINDS",
     "ITEM_STATES",
     "MAX_FIND",
@@ -893,12 +1126,17 @@ __all__ = [
     "ItemText",
     "Note",
     "NoteState",
+    "SitePage",
     "StoreHit",
     "StoreItem",
     "all_items",
     "find_items",
+    "held_site",
     "item_ref",
+    "kept_off_calls",
+    "kept_off_uploads",
     "list_notes",
+    "pages_by_site",
     "parse_ref",
     "read_item",
     "read_note",

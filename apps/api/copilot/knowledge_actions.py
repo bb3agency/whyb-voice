@@ -4,8 +4,8 @@ correct a file with a note, remove, and put a removed note back. A NEW note is
 
 Each calls the function the page calls: `kb/store.rename_source` (Rename on the reader),
 `kb.service.submit_source`, `kb.uploads.remove_upload`
-(`DELETE /v1/kb/uploads/{id}`), `kb/store.remove_note` and `restore_note`. Facts and pinned
-facts are not here: lane L5's tools change those.
+(`DELETE /v1/kb/uploads/{id}`), `kb.sites.remove_site`, `kb/store.remove_note` and
+`restore_note`. Facts and pinned facts are not here: lane L5's tools change those.
 
 Tiers (COPILOT-CONTRACT, PIP-AGENT-PLAN §1): a rename changes a heading, not an answer, and
 has an exact inverse, so it is `immediate` with Undo; everything that changes what a live
@@ -40,6 +40,7 @@ from apps.api.copilot.actions import (
 )
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.kb import service as kb_service
 from apps.api.kb import store
 from apps.api.kb.curation import CURATE_PERMISSION, goes_live_without_review
@@ -49,9 +50,36 @@ from apps.workers.redaction import redact
 MAX_NOTE_CHARS: Final = 4000
 
 _WHERE: Final = "on the Knowledge screen"
+
+#: What reading a file, page or website costs (D-1349): what it says in short is written from
+#: the client's own monthly AI help.
+AI_HELP_COST: Final = "Uses some of this month's AI help."
 #: An item's [ref], as `knowledge_sources` prints it. No description: every word of a
 #: schema is paid on every request, and the read's own output shows the form.
 _ITEM: Final = {"type": "string"}
+
+
+def _site_of(ref: str) -> UUID | None:
+    """The website `ref` names, or None for anything else, a malformed reference included."""
+    if not store.is_ref(ref):
+        return None
+    kind, item_id = store.parse_ref(ref)
+    return item_id if kind == "site" else None
+
+
+def refuse_unreadable_site(state: store.ItemState) -> None:
+    """A website is not read, again or further, while it is being read or kept off calls: pages
+    found now have no answer of their own and would go live against the owner's."""
+    if state == "being_read":
+        raise WriteRefusedError(
+            "that website is still being read; say so and wait",
+            plain="We are still reading that website.",
+        )
+    if state == "kept_off_calls":
+        raise WriteRefusedError(
+            "the owner keeps that website off calls; offer `knowledge_refresh` use_on_calls first",
+            plain="You keep that website off calls. Use it on calls first.",
+        )
 
 
 async def _source_of(session: AsyncSession, ref: str) -> tuple[str, UUID, UUID | None, str]:
@@ -64,6 +92,12 @@ async def _source_of(session: AsyncSession, ref: str) -> tuple[str, UUID, UUID |
         raise WriteRefusedError("facts are changed with the facts tools, not this one")
     if kind == "profile" or item_id is None:
         raise WriteRefusedError("the business profile is changed on its own screen")
+    if kind == "site":
+        raise WriteRefusedError(
+            "a whole website is not renamed or corrected; read the site's ref for its pages and "
+            "use the page's",
+            plain="A website keeps its address as its name. Name one of its pages instead.",
+        )
     if kind == "note":
         row = (
             await session.execute(
@@ -374,9 +408,36 @@ class _RemoveArgs(BaseModel):
     put_back: bool | None = None
 
 
+async def _plan_remove_site(session: AsyncSession, site_id: UUID, parsed: _RemoveArgs) -> Plan:
+    from apps.api.kb.sites import get_site
+
+    if parsed.put_back:
+        raise WriteRefusedError(
+            "only a removed note can be put back; add the website again",
+            plain="Only a note can be put back. Add the website again.",
+        )
+    host = str((await get_site(session, site_id))["host"])
+    held = len((await store.pages_by_site(session, only=site_id)).get(site_id, []))
+    return Plan(
+        object_id=str(site_id),
+        title="Remove this website from your knowledge",
+        summary=(
+            f"Take “{host}” and {counted(held, 'page')} read from it off every agent. Our copy is "
+            "deleted."
+        ),
+        current="In your knowledge",
+        proposed="Removed",
+        cost=None,
+        reversal="This cannot be undone; you would add the website again.",
+        args={"item": parsed.item, "put_back": None},
+    )
+
+
 async def _plan_remove(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
     del actor
     parsed = parse_args(_RemoveArgs, args)
+    if (site_id := _site_of(parsed.item)) is not None:
+        return await _plan_remove_site(session, site_id, parsed)
     kind, source_id, _upload, name = await _source_of(session, parsed.item)
     note = kind == "note"
     # A removed note keeps its ref, so either direction can be asked of a note already there.
@@ -431,11 +492,22 @@ async def _plan_remove(session: AsyncSession, actor: ToolActor, args: Mapping[st
 async def _execute_remove(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`kb.uploads.remove_upload` (`DELETE /v1/kb/uploads/{id}`), `kb/store.remove_note`,
-    or — `put_back` — `kb/store.restore_note`."""
+    """`kb.uploads.remove_upload` (`DELETE /v1/kb/uploads/{id}`), `kb.sites.remove_site`
+    (`DELETE /v1/kb/sites/{id}`), `kb/store.remove_note`, or — `put_back` —
+    `kb/store.restore_note`."""
     from apps.api.kb.uploads import remove_upload
 
     parsed = parse_args(_RemoveArgs, args)
+    if (site_id := _site_of(parsed.item)) is not None:
+        from apps.api.kb.sites import remove_site
+
+        pages = await remove_site(session, tenant_id=actor.tenant_id, site_id=site_id)
+        return Executed(
+            applied=True,
+            detail=f"The website and {counted(pages, 'page')} are off every agent and deleted.",
+            audit_summary={"site_id": str(site_id), "kind": "site", "pages": pages},
+            audit_action="kb.site_removed",
+        )
     kind, source_id, upload_id, _name = await _source_of(session, parsed.item)
     if parsed.put_back and kind == "note":
         if (await store.read_note(session, source_id)).state != "removed":
@@ -481,7 +553,7 @@ KNOWLEDGE_REMOVE: Final = ActionTool(
     where=_WHERE,
     schema=action_schema(
         "knowledge_remove",
-        "Propose removing a file, photo, link or note (put_back: restore a removed note)."
+        "Propose removing a file, photo, link, website or note (put_back: restore a removed note)."
         + PROPOSES_ONLY,
         {"item": _ITEM, "put_back": {"anyOf": [{"type": "boolean"}, {"type": "null"}]}},
     ),
@@ -494,9 +566,11 @@ KNOWLEDGE_REMOVE: Final = ActionTool(
 KNOWLEDGE_ACTIONS: Final[tuple[ActionTool, ...]] = (KNOWLEDGE_RENAME, KNOWLEDGE_NOTE_SAVE)
 
 __all__ = [
+    "AI_HELP_COST",
     "KNOWLEDGE_ACTIONS",
     "KNOWLEDGE_NOTE_SAVE",
     "KNOWLEDGE_REMOVE",
     "KNOWLEDGE_RENAME",
     "MAX_NOTE_CHARS",
+    "refuse_unreadable_site",
 ]

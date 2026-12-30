@@ -10,7 +10,9 @@ Each calls the service function its own button's route calls, under the same per
 * `team_alert_contact` — the team addresses, `/v1/team-alerts/contacts/**` (email only: a
   WhatsApp address needs the account's own template set up on the screen).
 * `knowledge_refresh` — approve a waiting upload, or read a PDF or page again,
-  `POST /v1/kb/uploads/{id}/confirm` and `/read`.
+  `POST /v1/kb/uploads/{id}/confirm` and `/read`; read a website again or further,
+  `POST /v1/kb/sites/{id}/read`; say whether calls may use a file, page or website,
+  `PUT /v1/kb/uploads/{id}/use-on-calls`.
 * `connection_disconnect` — `DELETE /v1/integrations/credentials/{id}`.
 * `account_switch_set` — seven owner switches: staff may curate knowledge
   (`PUT /v1/kb/staff-curation`), opt-in required before dialling
@@ -34,7 +36,7 @@ records.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, get_args
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, TypeAdapter, ValidationError
@@ -54,10 +56,13 @@ from apps.api.copilot.actions import (
 )
 from apps.api.copilot.actions import principal_of as _principal_of
 from apps.api.copilot.help import HELP_LOOKUP
+from apps.api.copilot.knowledge_actions import AI_HELP_COST, refuse_unreadable_site
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.tools import ReadTool, ToolContext
 from apps.api.core.errors import ProblemError
+from apps.api.core.owner_text import counted
 from apps.api.kb.proposals import CURATE_PERMISSION
+from apps.api.kb.store import ItemText
 from apps.api.whatsapp.caller_messages import MESSAGE_NAMES, CallerMessage
 from apps.workers.redaction import redact
 
@@ -558,35 +563,225 @@ TEAM_ALERT_CONTACT: Final = ActionTool(
 
 
 # =========================================================================================
-# KNOWLEDGE: APPROVE A WAITING UPLOAD, OR READ A FILE OR PAGE AGAIN
+# KNOWLEDGE: APPROVE, READ AGAIN OR FURTHER, USE ON CALLS OR NOT
 # =========================================================================================
+
+
+RefreshAct = Literal["approve", "read_again", "read_more", "use_on_calls", "keep_off_calls"]
+#: What each act is recorded as.
+_REFRESH_AUDIT: Final[dict[RefreshAct, str]] = {
+    "approve": "kb.approved",
+    "read_again": "kb.reread",
+    "read_more": "kb.site_read_further",
+    "use_on_calls": "kb.used_on_calls",
+    "keep_off_calls": "kb.kept_off_calls",
+}
+#: Whom a source was written for, as the card warns of it before calls use it.
+_NOT_FOR_CALLERS: Final[dict[str, str]] = {
+    "investors": "It was written for investors.",
+    "staff": "It was written for your staff.",
+}
 
 
 class _RefreshArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     item: str
-    act: Literal["approve", "read_again"]
+    act: RefreshAct
 
 
-async def _upload_of(session: AsyncSession, ref: str) -> dict[str, Any]:
-    from apps.api.kb import store, uploads
+async def _knowledge_item(
+    session: AsyncSession, actor: ToolActor, parsed: _RefreshArgs
+) -> ItemText:
+    from apps.api.kb import store
 
-    try:
-        kind, item_id = store.parse_ref(ref)
-    except ProblemError:
-        raise WriteRefusedError("`item` is not a reference from `knowledge_sources`") from None
-    if kind in ("fact", "pinned_fact", "note", "profile") or item_id is None:
-        raise WriteRefusedError("only a file, photo or link can be approved or read again")
-    return await uploads.get_upload(session, item_id)
+    ref = parsed.item
+    if not store.is_ref(ref) or store.parse_ref(ref)[0] not in ("file", "photo", "link", "site"):
+        raise WriteRefusedError(
+            "`item` is not a file, photo, link or site reference from `knowledge_sources`",
+            plain="That is not a file, photo, link or website.",
+        )
+    if parsed.act == "read_more" and store.parse_ref(ref)[0] != "site":
+        raise WriteRefusedError(
+            "read_more takes a website's ref (site:...); for a page, offer `knowledge_link_add` "
+            "with whole_site",
+            plain="Only a website has more pages to read.",
+        )
+    return await store.read_item(session, tenant_id=actor.tenant_id, ref=ref)
+
+
+def _item_words(found: ItemText) -> str:
+    """The item as a card names it."""
+    name = f"“{strip_invisible(found.name)}”"
+    if found.site_pages is None:
+        return name
+    return f"{name} ({counted(found.site_pages, 'page')})"
+
+
+def _plan_calls(found: ItemText, *, use: bool) -> tuple[str, str, str, str, str]:
+    """`(title, summary, current, proposed, reversal)` of the owner's answer about calls."""
+    kept = found.state == "kept_off_calls"
+    if not found.agents_use and not kept:
+        raise WriteRefusedError(
+            "the agents do not have that yet, so there is nothing to answer; say what it waits for",
+            plain="Your agents do not have this yet, so there is nothing to change.",
+        )
+    current = "Kept off calls" if kept else "Used on calls"
+    if use:
+        if found.calls_use not in ("asked", "no"):
+            raise WriteRefusedError(
+                "the agents already use that on calls", plain="Your agents already use this."
+            )
+        digest = found.digest
+        warned = [
+            "It says it is private." if digest is not None and digest.private else "",
+            _NOT_FOR_CALLERS.get(digest.written_for, "") if digest is not None else "",
+        ]
+        summary = " ".join(
+            filter(None, [f"Agents may use {_item_words(found)} on calls.", *warned])
+        )
+        return "Use this on calls", summary, current, "Used on calls", "You can keep it off again."
+    if kept:
+        raise WriteRefusedError(
+            "that is already kept off calls", plain="This is already kept off calls."
+        )
+    return (
+        "Keep this off calls",
+        f"Agents stop using {_item_words(found)} on calls. It stays in your knowledge.",
+        current,
+        "Kept off calls",
+        "You can use it on calls again.",
+    )
+
+
+async def _plan_site_act(session: AsyncSession, found: ItemText, act: RefreshAct) -> Plan:
+    """Approve a website's waiting pages, or read it again or further."""
+    from apps.api.core.settings import get_settings
+    from apps.api.kb.sites import get_site
+
+    site_id = _item_id(found)
+    words = _item_words(found)
+    refuse_unreadable_site(found.state)
+    proposed, cost = "reading", AI_HELP_COST
+    if act == "approve":
+        waiting = len(await _waiting_pages(session, site_id))
+        if not waiting:
+            raise WriteRefusedError(
+                "no page of that website is waiting for approval",
+                plain="No page of that website is waiting for approval.",
+            )
+        title = "Approve knowledge"
+        summary = f"{counted(waiting, 'page')} of “{found.name}” {_go(waiting)} to every agent."
+        proposed = "approved"
+    elif act == "read_more":
+        if not (await get_site(session, site_id))["can_read_more"]:
+            raise WriteRefusedError(
+                "there are no more pages of that website to read",
+                plain="There are no more pages of that website to read.",
+            )
+        title = "Read more pages"
+        summary = f"Read more pages of {words}, up to {get_settings().site_pages_most} in all."
+    else:
+        title = "Read it again"
+        summary = f"{words} is read again and agents get the new copy."
+    return Plan(
+        object_id=str(site_id),
+        title=title,
+        summary=summary,
+        current=found.note,
+        proposed=proposed,
+        cost=cost,
+        reversal="Remove any page on the Knowledge screen if it should not be there.",
+        args={"item": found.ref, "act": act},
+    )
+
+
+def _go(n: int) -> str:
+    return "goes" if n == 1 else "go"
+
+
+def _item_id(found: ItemText) -> UUID:
+    from apps.api.kb import store
+
+    item_id = store.parse_ref(found.ref)[1]
+    assert item_id is not None
+    return item_id
+
+
+async def _waiting_pages(session: AsyncSession, site_id: UUID) -> list[UUID]:
+    from apps.api.kb import store
+
+    pages = (await store.pages_by_site(session, only=site_id)).get(site_id, [])
+    return [page.upload_id for page in pages if page.state == "in_review"]
+
+
+async def _answer_about_calls(
+    session: AsyncSession, actor: ToolActor, found: ItemText, *, use: bool
+) -> None:
+    """`kb/digest.use_on_calls`, for a website on each of its pages."""
+    from apps.api.kb import store
+    from apps.api.kb.digest import use_on_calls
+
+    item_id = _item_id(found)
+    ids = [item_id]
+    if found.kind == "site":
+        pages = (await store.pages_by_site(session, only=item_id)).get(item_id, [])
+        ids = sorted(page.upload_id for page in pages)
+        # Every page's row before the first one takes the knowledge lock: a page answered by
+        # itself meanwhile holds its row and waits for that lock.
+        await session.execute(
+            text("SELECT 1 FROM kb_uploads WHERE id = ANY(:ids) ORDER BY id FOR UPDATE"),
+            {"ids": ids},
+        )
+    for upload_id in ids:
+        await use_on_calls(session, tenant_id=actor.tenant_id, upload_id=upload_id, use=use)
+
+
+async def _execute_site_act(
+    session: AsyncSession, actor: ToolActor, found: ItemText, act: RefreshAct
+) -> str:
+    """What was done to the website, in the person's words."""
+    from apps.api.kb import uploads
+    from apps.api.kb.sites import read_site
+
+    site_id = _item_id(found)
+    refuse_unreadable_site(found.state)
+    if act == "approve":
+        for upload_id in await _waiting_pages(session, site_id):
+            await uploads.confirm_upload(
+                session,
+                tenant_id=actor.tenant_id,
+                upload_id=upload_id,
+                principal=_principal_of(actor),
+            )
+        return "Approved. Agents use it from the next call."
+    await read_site(session, tenant_id=actor.tenant_id, site_id=site_id, more=act == "read_more")
+    return "We are reading it. Pages appear on the Knowledge screen over a few minutes."
 
 
 async def _plan_refresh(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
+    from apps.api.kb import uploads
     from apps.api.kb.models import READ_COPY_KINDS
 
-    del actor
     parsed = parse_args(_RefreshArgs, args)
-    row = await _upload_of(session, parsed.item)
+    found = await _knowledge_item(session, actor, parsed)
+    if parsed.act in ("use_on_calls", "keep_off_calls"):
+        title, summary, current, proposed, reversal = _plan_calls(
+            found, use=parsed.act == "use_on_calls"
+        )
+        return Plan(
+            object_id=str(_item_id(found)),
+            title=title,
+            summary=summary,
+            current=current,
+            proposed=proposed,
+            cost=None,
+            reversal=reversal,
+            args={"item": parsed.item, "act": parsed.act},
+        )
+    if found.kind == "site":
+        return await _plan_site_act(session, found, parsed.act)
+    row = await uploads.get_upload(session, _item_id(found))
     name = strip_invisible(str(row["name"]))
     if parsed.act == "approve":
         if row["review_state"] != "pending_approval":
@@ -602,7 +797,7 @@ async def _plan_refresh(session: AsyncSession, actor: ToolActor, args: Mapping[s
         summary=summary,
         current=str(row["review_state"] if parsed.act == "approve" else row["read_state"]),
         proposed="approved" if parsed.act == "approve" else "reading",
-        cost=None,
+        cost=AI_HELP_COST,
         reversal="Remove it on the Knowledge screen if it should not be there.",
         args={"item": parsed.item, "act": parsed.act},
     )
@@ -616,7 +811,28 @@ async def _execute_refresh(
     from apps.api.kb.reading import queue_read
 
     parsed = parse_args(_RefreshArgs, args)
-    row = await _upload_of(session, parsed.item)
+    found = await _knowledge_item(session, actor, parsed)
+    calls = parsed.act in ("use_on_calls", "keep_off_calls")
+    if calls or found.kind == "site":
+        if calls:
+            use = parsed.act == "use_on_calls"
+            _plan_calls(found, use=use)
+            await _answer_about_calls(session, actor, found, use=use)
+            detail = (
+                "Your agents use it on calls."
+                if use
+                else "It is off calls and still in your knowledge."
+            )
+        else:
+            detail = await _execute_site_act(session, actor, found, parsed.act)
+        its_id = "site_id" if found.kind == "site" else "upload_id"
+        return Executed(
+            applied=True,
+            detail=detail,
+            audit_summary={its_id: str(_item_id(found)), "act": parsed.act},
+            audit_action=_REFRESH_AUDIT[parsed.act],
+        )
+    row = await uploads.get_upload(session, _item_id(found))
     if parsed.act == "approve":
         await uploads.confirm_upload(
             session,
@@ -634,7 +850,7 @@ async def _execute_refresh(
         applied=True,
         detail=detail,
         audit_summary={"upload_id": str(row["id"]), "act": parsed.act},
-        audit_action="kb.approved" if parsed.act == "approve" else "kb.reread",
+        audit_action=_REFRESH_AUDIT[parsed.act],
     )
 
 
@@ -648,8 +864,13 @@ KNOWLEDGE_REFRESH: Final = ActionTool(
     where="on the Knowledge screen",
     schema=action_schema(
         "knowledge_refresh",
-        "Approve a waiting file or link, or read a PDF or web page again." + PROPOSES_ONLY,
-        {"item": {"type": "string"}, "act": {"type": "string", "enum": ["approve", "read_again"]}},
+        "Approve a waiting file, link or website, read a PDF, page or website again, read more "
+        "pages of a website, or record whether agents may use it on calls: only as the person "
+        "answered, never your own choice." + PROPOSES_ONLY,
+        {
+            "item": {"type": "string"},
+            "act": {"type": "string", "enum": list(get_args(RefreshAct))},
+        },
     ),
     plan=_plan_refresh,
     execute=_execute_refresh,

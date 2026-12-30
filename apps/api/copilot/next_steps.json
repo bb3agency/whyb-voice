@@ -13,7 +13,7 @@
   "voices_offered": [{ "ask": "What is the difference in price?" }, { "ask": "Use one of these for my agent", "needs": "org:manage" }],
   "agent_known_facts": [{ "ask": "What can it not answer yet?", "needs": "calls:read" }, { "ask": "Teach it something new", "needs": "kb:write" }, { "open": "Knowledge" }],
   "search_knowledge": [{ "ask": "How do I fix a wrong answer?" }, { "ask": "Add an answer callers ask for", "needs": "kb:write" }, { "open": "Knowledge" }],
-  "knowledge_sources": [{ "ask": "Is any file waiting to be checked?" }, { "ask": "What can my agents not answer?", "needs": "calls:read" }, { "open": "Knowledge" }],
+  "knowledge_sources": [{ "ask": "Which files need my answer?" }, { "ask": "Read our whole website", "needs": "kb:write" }, { "open": "Knowledge" }],
   "knowledge_questions": [{ "ask": "Help me answer the first one", "needs": "kb:write" }, { "ask": "Which one is asked most?" }, { "open": "Knowledge" }],
   "search_calls": [{ "ask": "Which of these callers need a call back?" }, { "ask": "Summarise what they said" }, { "open": "Calls" }],
   "call_detail": [{ "ask": "Should I call them back?" }, { "ask": "Book a call-back with them", "needs": "calls:place" }, { "ask": "What else have they called about?" }],
