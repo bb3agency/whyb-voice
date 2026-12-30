@@ -123,6 +123,19 @@ describe("closing your own account", () => {
     expect(screen.queryByText("Switch call forwarding off on your phone")).toBeNull();
   });
 
+  it("says it could not check forwarding, before and after, when that read fails", async () => {
+    await show({ "GET /v1/forwarding": problem(500, { title: "Down", detail: "We could not load this.", code: "internal" }) });
+    const box = await screen.findByRole("textbox");
+    expect(screen.getByText("We could not check whether your phone forwards calls here.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByText(/or your callers reach nobody/)).toBeTruthy();
+    fireEvent.change(box, { target: { value: "Sri Traders" } });
+    fireEvent.click(screen.getByRole("button", { name: "Close this account" }));
+    expect(await screen.findByText("We have emailed every owner.")).toBeTruthy();
+    expect(screen.getByText("Does your phone forward calls here?")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("keeps the page and says why when the server refuses", async () => {
     await show({
       [`POST ${PATH}`]: problem(409, {

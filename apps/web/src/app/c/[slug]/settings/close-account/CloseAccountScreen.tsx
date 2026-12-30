@@ -55,8 +55,12 @@ export function CloseAccountScreen() {
   const preview = useAccountClosurePreview(session, allowed);
   const close = useCloseOwnAccount(session);
   // Read before closing: once it is closed nothing of the account can be read.
-  const lines = useForwarding(session).data?.lines ?? [];
+  const forwarding = useForwarding(session);
+  const lines = forwarding.data?.lines ?? [];
   const stillForwards = lines.length > 0 ? <StillForwards session={session} lines={lines} /> : null;
+  // Not known is not "no number forwards here": the owner would close without the one warning that
+  // cannot be given afterwards.
+  const unread = forwarding.error != null && !forwarding.data;
 
   /* No fields and no button for Pip: closing an account is only ever an owner's own act. */
   useCopilotSurface({
@@ -71,7 +75,13 @@ export function CloseAccountScreen() {
     apply: noFill,
   });
 
-  if (close.data) return <Closed closed={close.data}>{stillForwards}</Closed>;
+  if (close.data)
+    return (
+      <Closed closed={close.data}>
+        {/* No retry here: a closed account can read nothing. */}
+        {unread ? <NoticeBox tone="warn" title="Does your phone forward calls here?">{SWITCH_IT_OFF}</NoticeBox> : stillForwards}
+      </Closed>
+    );
   return (
     <PageStack>
       <PageTop title={TITLE} summary="Stop using it for good. You have 30 days to come back." />
@@ -86,18 +96,29 @@ export function CloseAccountScreen() {
         <Panel>
           <ProblemNotice what="This page did not load." error={preview.error} onRetry={() => void preview.refetch()} />
         </Panel>
-      ) : !preview.data ? (
+      ) : !preview.data || forwarding.isLoading ? (
         <Panel>
           <Skeleton rows={5} label="Reading your account" />
         </Panel>
       ) : (
         <CloseForm preview={preview.data} close={close}>
-          {stillForwards}
+          {unread ? (
+            <ProblemNotice
+              what="We could not check whether your phone forwards calls here."
+              note={SWITCH_IT_OFF}
+              error={forwarding.error}
+              onRetry={() => void forwarding.refetch()}
+            />
+          ) : (
+            stillForwards
+          )}
         </CloseForm>
       )}
     </PageStack>
   );
 }
+
+const SWITCH_IT_OFF = "If it does, switch it off, or your callers reach nobody.";
 
 /**
  * An owner's own shop number that forwards here goes on doing so: it is a setting on their phone,
