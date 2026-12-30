@@ -281,6 +281,21 @@ async def test_used_minutes_end_the_trial_calls(open_hours: None) -> None:
     assert access is not None and access.minutes_used == 3 and access.minutes_left == 0
 
 
+async def test_free_minutes_are_left_exactly_while_a_test_call_can_use_them(
+    open_hours: None,
+) -> None:
+    """The card, the chip and the strip all say "used up" at zero, so zero is the end."""
+    tenant_id, agent_id = await _trial_tenant(minutes=2)
+    await _trial_call_row(tenant_id, agent_id, status="completed", seconds=90)
+    async with tenant_session(tenant_id) as session:
+        access = await read_trial_access(session, tenant_id=tenant_id)
+        assert access is not None
+        assert (access.ended, access.call_seconds, access.minutes_left) == (None, 60, 1)
+        later = await read_trial_access(session, tenant_id=tenant_id, at=access.trial.ends_at)
+    assert later is not None and later.ended is not None and later.ended[0] == "trial_ended"
+    assert later.minutes_left == 0
+
+
 async def test_the_daily_cap_counts_todays_test_calls(
     open_hours: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
