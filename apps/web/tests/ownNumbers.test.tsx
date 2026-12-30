@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -7,9 +8,10 @@ import PhoneNumberPage from "@/app/c/[slug]/phone-number/page";
 import VerifyBusinessPage from "@/app/c/[slug]/verify-business/page";
 import type { Me } from "@/lib/api/client";
 import { OWN_NUMBERS_PATHS, type OwnNumbersStatus } from "@/lib/api/ownNumbers";
+import { walletKey } from "@/lib/api/wallet";
 
 import { expectNoA11yViolations } from "./a11y";
-import { DLT_NOT_RECORDED, KYC_NOT_STARTED } from "./fixtures/sharedReads";
+import { DLT_NOT_RECORDED, KYC_NOT_STARTED, activeTrialBlock, prepaidWallet } from "./fixtures/sharedReads";
 import {
   CALLING_NUMBERS_NOT_APPLICABLE,
   CALLING_NUMBERS_PATH,
@@ -474,6 +476,19 @@ describe("buying a number", () => {
     fireEvent.click(screen.getByRole("button", { name: "See the new price" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(searches()).toBeGreaterThan(before));
+  });
+
+  it.each([
+    ["a trial, whose months are on us", activeTrialBlock({ test_calls_only: false }), "₹499 a month. Free until your trial ends."],
+    ["credit", null, "₹499 from your credit now, then every month you keep it."],
+  ])("says before Buy what the first month takes, on %s", async (_on, trial, price) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // As the shell round every screen has read it.
+    client.setQueryData(walletKey("acme"), prepaidWallet({ trial }));
+    await renderClientPage(<PhoneNumberPage />, routes(status(), { "/v1/new-number": newNumber("not_started", { old_numbers: [] }) }), "acme", client);
+    await search();
+    fireEvent.click(screen.getByRole("button", { name: "Buy +91 80123 45671" }));
+    expect((await screen.findByRole("dialog")).textContent).toContain(price);
   });
 
   it("offers a top-up when the credit cannot cover the first month", async () => {

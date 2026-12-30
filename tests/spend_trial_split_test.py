@@ -14,13 +14,14 @@ from uuid import UUID
 import pytest
 from apps.api.billing import spend_routes
 from apps.api.billing.attribution import month_trial_cost_inr, period_attribution
+from apps.api.billing.invoice import build_invoice
 from apps.api.billing.number_rental import (
     charge_number_rental,
     record_engine_number_rental,
     today_ist,
 )
 from apps.api.billing.service import current_billing_month
-from apps.api.billing.trials import start_trial
+from apps.api.billing.trials import end_trial, start_trial
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers.pipeline import _meter
@@ -144,6 +145,82 @@ async def test_the_fleet_board_sets_trial_cost_beside_the_margin() -> None:
     assert Decimal(body["paid_margin_inr"]) == Decimal(body["revenue_inr"]) - Decimal(
         body["paid_cost_inr"]
     )
+
+
+# ------------------------------------------------------------ the client's own breakdown
+
+
+async def _client_month(tenant_id: UUID) -> tuple[dict[str, object], dict[str, object]]:
+    """The two reads of one Billing tab: the month's figures and what they are made of."""
+    headers = {"Authorization": f"Bearer {await _make_member(tenant_id)}"}
+    async with _client() as http:
+        usage = await http.get("/v1/usage", headers=headers)
+        spend = await http.get("/v1/billing/spend", headers=headers)
+    assert usage.status_code == 200 and spend.status_code == 200, (usage.text, spend.text)
+    return usage.json(), spend.json()
+
+
+async def test_the_clients_breakdown_counts_the_months_own_calls_after_a_trial() -> None:
+    """Trial calls are on us, so the month the client paid in lists only the calls it paid for:
+    the same calls and minutes as the figures above them and the statement."""
+    tenant_id, agent_id = await _spend_tenant(monthly_fee=None)
+    now = datetime.now(UTC)
+    m = minute_inside(now, back=10)
+    await _open_trial(tenant_id, started=now - 4 * m)
+    free = await _metered_call(tenant_id, agent_id, seconds=120, unit_cost="0.1", at=now - 3 * m)
+    async with tenant_session(tenant_id) as session:
+        await end_trial(
+            session, tenant_id=tenant_id, outcome="converted", reason="paid", at=now - 2 * m
+        )
+    paid = await _metered_call(tenant_id, agent_id, seconds=60, unit_cost="0.1", at=now - m)
+
+    usage, spend = await _client_month(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        stated = (await build_invoice(session, tenant_id=tenant_id))["usage"]
+
+    assert (usage["calls"], Decimal(str(usage["minutes_used"]))) == (1, Decimal(1))
+    assert (stated["calls"], stated["minutes_used"]) == (1, Decimal(1))
+    assert (spend["calls"], Decimal(str(spend["minutes_used"]))) == (1, Decimal(1))
+    agents, calls = spend["by_agent"], spend["top_calls"]
+    assert isinstance(agents, list) and isinstance(calls, list)
+    assert [(a["calls"], Decimal(a["minutes"])) for a in agents] == [(1, Decimal(1))]
+    assert [c["call_id"] for c in calls] == [str(paid)] and str(free) not in str(spend)
+
+
+async def test_the_clients_breakdown_during_a_trial_is_the_trials_calls() -> None:
+    tenant_id, agent_id = await _spend_tenant(monthly_fee=None)
+    now = datetime.now(UTC)
+    m = minute_inside(now, back=10)
+    await _metered_call(tenant_id, agent_id, seconds=60, unit_cost="0.1", at=now - 3 * m)
+    await _open_trial(tenant_id, started=now - 2 * m)
+    await _metered_call(tenant_id, agent_id, seconds=120, unit_cost="0.1", at=now - m)
+
+    usage, spend = await _client_month(tenant_id)
+
+    assert (usage["calls"], spend["calls"]) == (1, 1)
+    assert Decimal(str(usage["minutes_used"])) == Decimal(str(spend["minutes_used"])) == 2
+    assert spend["itemised_charge_inr"] == spend["period_charge_inr"] == "0.00"
+
+
+async def test_an_invoiced_month_is_shared_among_the_calls_it_charges() -> None:
+    """A trial's calls took no part of the bill, so none of it is put on them."""
+    tenant_id, agent_id = await _spend_tenant(monthly_fee="999.00", included_min=0)
+    now = datetime.now(UTC)
+    m = minute_inside(now, back=10)
+    await _open_trial(tenant_id, started=now - 4 * m)
+    free = await _metered_call(tenant_id, agent_id, seconds=600, unit_cost="0.1", at=now - 3 * m)
+    async with tenant_session(tenant_id) as session:
+        await end_trial(
+            session, tenant_id=tenant_id, outcome="stopped", reason="over", at=now - 2 * m
+        )
+    paid = await _metered_call(tenant_id, agent_id, seconds=60, unit_cost="0.1", at=now - m)
+
+    async with tenant_session(tenant_id) as session:
+        period = await period_attribution(session, tenant_id=tenant_id)
+
+    assert period.period_charge_inr > 0
+    charged = {call.call_id: call.charged_inr for call in period.by_call}
+    assert charged == {free: Decimal("0.00"), paid: period.period_charge_inr}
 
 
 # --------------------------------------------------------------------- cost currency

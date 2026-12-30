@@ -221,8 +221,13 @@ class TrialAccess:
 
     @property
     def minutes_left(self) -> int | None:
+        """Whole free minutes a test call may still use. None are once the trial is over, however
+        many were unspent; until then there is always one, the 60-second floor of `call_seconds`,
+        so "used up" is never said while a call can still be placed."""
         free = self.free_seconds
-        return None if free is None else max(0, (free - self.seconds_used) // 60)
+        if free is None:
+            return None
+        return 0 if self.ended is not None else max(1, (free - self.seconds_used) // 60)
 
     @property
     def ended(self) -> tuple[str, str] | None:

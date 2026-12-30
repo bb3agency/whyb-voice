@@ -5,6 +5,7 @@ import { PhoneOff } from "lucide-react";
 import { NoticePill } from "@/components/noticePill";
 import { useMe } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { useWallet } from "@/lib/api/wallet";
 import { say } from "@/lib/words/say";
 
 /**
@@ -27,6 +28,36 @@ export function SuspendedNotice() {
             <li>{say("Campaigns and every other call out wait.")}</li>
             <li>{say("Your agents still answer the people who ring you.")}</li>
             <li>{say("To put it right, the owner can reply to that email.")}</li>
+          </ul>
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * A payment is disputed with the client's bank: the dial gate refuses every outgoing call until it is
+ * decided, and adding credit does not change that. Not shown while the account is suspended, which
+ * stops the same calls.
+ */
+export function DisputeNotice() {
+  const { session } = useClientRealm();
+  const disputed = useWallet(session).data?.payment_disputed === true;
+  const suspended = useMe(session).data?.organization?.status === "suspended";
+  if (!disputed || suspended) return null;
+  return (
+    <NoticePill
+      icon={PhoneOff}
+      tone="stop"
+      title={say("Outgoing calls are stopped")}
+      brief="A payment is disputed"
+      details={
+        <>
+          <p className="font-semibold text-ink">Your bank is deciding a disputed payment.</p>
+          <ul className="mt-1 space-y-0.5">
+            <li>{say("Campaigns and every other call out wait.")}</li>
+            <li>This pause does not stop incoming calls.</li>
+            <li>We email you once it is decided.</li>
           </ul>
         </>
       }

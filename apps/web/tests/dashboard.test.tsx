@@ -225,6 +225,7 @@ const USAGE: UsagePanel = {
  */
 function wallet(over: Partial<Wallet> = {}): Wallet {
   return {
+    payment_disputed: false,
     tenant_id: "o1",
     prepaid: true,
     balance_inr: "3400.00",

@@ -1,10 +1,10 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 
-import { SuspendedNotice } from "@/app/c/[slug]/SuspendedNotice";
+import { DisputeNotice, SuspendedNotice } from "@/app/c/[slug]/SuspendedNotice";
 
 import { expectNoA11yViolations } from "./a11y";
-import { OWNER_ME } from "./fixtures/sharedReads";
+import { OWNER_ME, prepaidWallet } from "./fixtures/sharedReads";
 import { renderClientPage } from "./harness";
 
 const me = (status: string) => ({
@@ -25,6 +25,28 @@ it("says nothing on any other account", async () => {
     const { container, calls, unmount } = await renderClientPage(<SuspendedNotice />, me(status));
     await waitFor(() => expect(calls.some((call) => call.path === "/v1/me")).toBe(true));
     expect(container.textContent).toBe("");
+    unmount();
+  }
+});
+
+it("tells everybody why no call goes out while a payment is disputed, whatever the credit", async () => {
+  const { container } = await renderClientPage(<DisputeNotice />, {
+    ...me("active"),
+    "/v1/billing/wallet": prepaidWallet({ payment_disputed: true }),
+  });
+  fireEvent.click(await screen.findByRole("button", { name: /^Outgoing calls are stopped/ }));
+  expect(container.textContent).toContain("Your bank is deciding a disputed payment.");
+  await expectNoA11yViolations(container, "the dispute notice");
+});
+
+it("says it once on a suspended account, and nothing with no dispute", async () => {
+  for (const [status, disputed] of [["suspended", true], ["active", false]] as const) {
+    const { container, calls, unmount } = await renderClientPage(<DisputeNotice />, {
+      ...me(status),
+      "/v1/billing/wallet": prepaidWallet({ payment_disputed: disputed }),
+    });
+    await waitFor(() => expect(calls.length).toBeGreaterThan(1));
+    await waitFor(() => expect(container.textContent).toBe(""));
     unmount();
   }
 });

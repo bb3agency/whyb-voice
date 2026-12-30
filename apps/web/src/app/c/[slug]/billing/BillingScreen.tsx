@@ -404,6 +404,15 @@ export function BillingScreen({ slug }: { slug: string }) {
             },
           ]
         : []),
+      ...(wallet.data?.payment_disputed
+        ? [
+            {
+              key: "payment_disputed",
+              label: "Is a payment disputed?",
+              value: "yes: the bank is deciding it, and no outgoing call is placed until then, even after adding credit",
+            },
+          ]
+        : []),
       {
         key: "gst",
         label: "Is GST added, and can a tax invoice be issued?",
