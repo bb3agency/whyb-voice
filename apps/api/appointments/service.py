@@ -312,11 +312,36 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
             if again is None
             else rules.Planned("reminder", max(again.at, now), again.attempt)
         )
+    if (
+        tried is None
+        and isinstance(planned, rules.Planned)
+        and planned.kind == "reminder"
+        and await _just_told(session, row, resolved.figures)
+    ):
+        after = plan(reminded=True)
+        planned = after if isinstance(after, rules.Planned) else "too_late"
     if isinstance(planned, rules.Planned) and not resolved.shown:
         planned = "off"
     if isinstance(planned, rules.Planned) and resolved.agent_id is None:
         planned = "no_agent"
     await _set_plan(session, row.id, planned)
+
+
+async def _just_told(session: AsyncSession, row: Row, figures: rules.Figures) -> bool:
+    """Whether they took this time themselves on a call, at a moment when its reminder would have
+    gone out at once: that talk was the reminder, and another call a minute later is not."""
+    taken = (
+        await session.execute(
+            text(
+                "SELECT at, call_id FROM appointment_steps WHERE appointment_id = :id "
+                "AND kind IN ('booked', 'moved', 'new_number') ORDER BY at DESC, id DESC LIMIT 1"
+            ),
+            {"id": row.id},
+        )
+    ).first()
+    if taken is None or taken.call_id is None:
+        return False
+    return rules.reminder_at(row.starts_at, figures, now=taken.at) in (taken.at, None)
 
 
 async def _set_plan(

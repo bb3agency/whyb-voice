@@ -52,7 +52,8 @@ calendar_id, channel_id, token_hash, resource_id, expires_at, last_pulled_at, la
 
 1. **Reminder**: `starts_at - reminder_minutes`. Outside the hours calls may be placed, the
    evening before at `evening_at`; if that has passed, the next minute allowed before the start.
-   Added too close to the time for either, there is no reminder and the page says so.
+   Added too close to the time for either, there is no reminder and the page says so. Nor is there
+   one for somebody who took the time themselves on a call, where it would go out as that call ends.
 2. **Not reached**: `tries` more, `retry_minutes` apart, while the time has not come. Then
    `no_answer`, which needs the owner. A try that rang nobody (no credit, a refusal) is not one
    they did not answer: the page says calls are stopped.
