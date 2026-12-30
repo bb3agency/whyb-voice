@@ -198,8 +198,8 @@ export function NumbersList({ tenantId }: { tenantId: string }) {
         >
           <p>
             {releasing.keep
-              ? "This client stops using and paying for it. Calls to it reach nobody. It stays ours, free to give again."
-              : "Calls to it reach nobody and the monthly charge stops. Anybody may take it next, so you may not get it back."}
+              ? `${tenant.data?.name ?? "This client"} stops using and paying for it. Calls to it reach nobody. It stays ours, free to give again.`
+              : `${tenant.data?.name ?? "This client"} loses it. Calls to it reach nobody and the monthly charge stops. Anybody may take it next, so you may not get it back.`}
           </p>
         </GiveUpDialog>
       )}

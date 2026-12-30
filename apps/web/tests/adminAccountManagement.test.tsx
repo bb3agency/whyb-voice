@@ -379,9 +379,6 @@ describe("the erasure panel", () => {
       "no skeleton in the erasure panel while the read is in flight",
     ).toBeGreaterThan(0);
     expect(screen.queryByRole("button", ERASE_BUTTON)).toBeNull();
-    // Nor days that are not left: it runs as soon as a worker takes it.
-    expect(screen.getByText("Closed. Their records are being erased now")).toBeTruthy();
-    expect(screen.getByText(/^only until the erasure starts/)).toBeTruthy();
     expect(container.textContent).not.toContain("Type the confirmation");
   });
 
@@ -457,6 +454,9 @@ describe("the erasure panel", () => {
     // Not run yet: reopening the account still withdraws it.
     await screen.findByText("Erasure filed. Reopening the account before it starts cancels it.");
     expect(screen.queryByRole("button", ERASE_BUTTON)).toBeNull();
+    // Nor days that are not left: it runs as soon as a worker takes it.
+    expect(screen.getByText("Closed. Their records are being erased now")).toBeTruthy();
+    expect(screen.getByText(/^only until the erasure starts/)).toBeTruthy();
   });
 
   /**
@@ -752,6 +752,13 @@ describe("a client's invitations", () => {
     expect(await screen.findByText("n***@sri.example")).toBeTruthy();
     // It closes on the answer, so a second press cannot send a second link.
     expect(screen.queryByLabelText("Their email address")).toBeNull();
+  });
+
+  it("says which client somebody is being let into, on the form that sends the key", async () => {
+    await renderInvitations();
+    fireEvent.click(await screen.findByRole("button", { name: "Invite someone" }));
+    // On a phone the drawer covers the page and the name at its top.
+    expect((await screen.findByRole("dialog")).textContent).toContain("To Sri Traders.");
   });
 
   it("never claims nobody holds a key when the read failed", async () => {

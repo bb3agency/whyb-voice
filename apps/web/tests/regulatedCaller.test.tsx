@@ -187,6 +187,7 @@ describe("the operator's panel", () => {
     const page = renderAdminPage(<RegulatedCallerPanel tenantId={TENANT} access={MAY} />, { [PATH]: CHECKED, [`POST ${PATH}`]: UNCHECKED });
     fireEvent.click(await screen.findByRole("button", { name: "Clear this answer" }));
     expect(page.calls.some((call) => call.method === "POST")).toBe(false);
+    expect(screen.getByText(/this client/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear it" }));
     expect(await screen.findByText("Answer cleared.")).toBeTruthy();
     expect((screen.getByRole("radio", { name: /^Yes/ }) as HTMLInputElement).getAttribute("aria-checked") ?? "false").not.toBe("true");

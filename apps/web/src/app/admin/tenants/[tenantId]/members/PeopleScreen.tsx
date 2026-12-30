@@ -34,7 +34,7 @@ import { WhatsAppAlertsPanel } from "../WhatsAppAlertsPanel";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { useLanded } from "@/app/admin/useLanded";
 
-import { RowTop } from "../clientRows";
+import { RowTop, useClientName } from "../clientRows";
 import { InviteRow } from "./InviteRow";
 import { MemberRow } from "./MemberRow";
 
@@ -290,6 +290,7 @@ function InviteDrawer({
   write: ReturnType<typeof useAdminAccess>;
   onClose: () => void;
 }) {
+  const clientName = useClientName(tenantId);
   const invite = useInvite();
   const { toast } = useToast();
   const sentTo = invite.variables?.email;
@@ -310,7 +311,7 @@ function InviteDrawer({
       open
       onClose={onClose}
       title="Invite someone"
-      description="The link is emailed to them and never shown here."
+      description={`To ${clientName}. The link is emailed to them and never shown here.`}
       footer={
         <>
           <ActionButton variant="secondary" onClick={onClose} disabled={invite.isPending}>

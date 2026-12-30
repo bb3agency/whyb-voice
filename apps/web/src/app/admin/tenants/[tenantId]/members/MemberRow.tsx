@@ -32,6 +32,7 @@ import {
 import { lookup } from "@/lib/lookup";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { useLanded } from "@/app/admin/useLanded";
+import { useClientName } from "../clientRows";
 
 /**
  * One person who can sign in: who they are, what they hold, and the two things an operator
@@ -69,6 +70,7 @@ export function MemberRow({
   write: ReturnType<typeof useAdminAccess>;
 }) {
   const who = member.name ?? member.email;
+  const clientName = useClientName(tenantId);
   const setRole = useSetTenantMemberRole(tenantId);
   const roleFeedback = useActionFeedback(setRole, {
     errorDisplay: "inline",
@@ -205,7 +207,7 @@ export function MemberRow({
             {/* The server refuses this one; said before the press, as the removal is. */}
             {lastOwner
               ? "This is the only owner on the account. Make somebody else an owner first."
-              : `${lookup(ROLE_COPY, asked)?.label}: ${lookup(ROLE_COPY, asked)?.can}`}
+              : `${lookup(ROLE_COPY, asked)?.label} at ${clientName}: ${lookup(ROLE_COPY, asked)?.can}`}
           </p>
         </ConfirmDialog>
       )}
@@ -214,6 +216,7 @@ export function MemberRow({
         open={removing}
         onClose={closeRemoval}
         title={`Remove ${who}'s access`}
+        description={clientName}
         initialFocus="container"
         footer={
           lastOwner || remove.data != null ? (

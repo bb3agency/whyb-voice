@@ -16,6 +16,7 @@ import { FoldGroup, FoldSection, NOT_LOADED, openFold, type FoldTone } from "@/a
 import { PanelSections } from "@/components/console/panel";
 import { OPEN_ALL_UNDER, RowBody, RowValue } from "@/components/console/rowValue";
 import { formatISTDate, istDateStamp, type NoticeTone } from "@/components/ui";
+import { useCachedTenant } from "@/lib/api/admin";
 
 import { rowsAt, TENANT_TABS, type TenantTab } from "./tenantSections";
 
@@ -50,6 +51,14 @@ function landOn(id: string): () => void {
   for (const kind of TAKEN_OVER) window.addEventListener(kind, stop, { passive: true });
   timer = window.setTimeout(look, 0);
   return stop;
+}
+
+/**
+ * This client's name, for a dialog that changes something of theirs: on a phone it covers the header
+ * that says whose page this is. The layout has read it; without it the words still stand.
+ */
+export function useClientName(tenantId: string): string {
+  return useCachedTenant(tenantId).data?.name ?? "this client";
 }
 
 /** The rows the page's address asked for, drawn open from the start. */

@@ -32,7 +32,7 @@ import {
 import { wordsFor } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-import { ClientRow, RowParts } from "./clientRows";
+import { ClientRow, RowParts, useClientName } from "./clientRows";
 import { EarlierVersions } from "./EarlierVersions";
 import { useKnowledgeWaits } from "./HealthSummary";
 import { SourceWords } from "./SourceWords";
@@ -102,6 +102,7 @@ export function KnowledgeRow({ tenant }: { tenant: TenantSummary }) {
 
 export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: string }) {
   const queue = useTenantKbQueue(slug);
+  const clientName = useClientName(tenantId);
   const approvedQueue = useTenantKbQueue(slug, "approved");
   const goingLive = unpublishedSources(approvedQueue.data ?? []);
   const [selected, setSelected] = useState<string | null>(null);
@@ -340,7 +341,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
             onCancel={() => setApproving(null)}
             onConfirm={() => approve(approving)}
           >
-            You have not opened its preview. Every agent of this client will use these words in its
+            You have not opened its preview. Every agent of {clientName} will use these words in its
             answers.
           </ConfirmDialog>
         )}

@@ -26,7 +26,7 @@ import { useCaps } from "@/lib/api/caps";
 import { useRecomputeSpendCap, viewAsSession } from "@/lib/api/admin";
 import { formatPayableINR } from "@/lib/numberDisplay";
 
-import { ClientRow } from "./clientRows";
+import { ClientRow, useClientName } from "./clientRows";
 import { ROW } from "./tenantSections";
 
 
@@ -84,6 +84,7 @@ export function SpendCapRow({
   directoryCapped: boolean;
 }) {
   const caps = useCaps(viewAsSession(slug));
+  const clientName = useClientName(tenantId);
   const recompute = useRecomputeSpendCap(tenantId);
   const recomputeFeedback = useActionFeedback(recompute, { errorDisplay: "inline" });
   // `ops:manage`, not `admin:tenants` — this is the one control on this screen whose route
@@ -275,8 +276,8 @@ export function SpendCapRow({
               onCancel={() => setAsking(false)}
               onConfirm={() => recompute.mutate(undefined, { onSuccess: () => setAsking(false) })}
             >
-              Under the limit, their outgoing calls and campaigns start again at once. At or over it,
-              they stop.
+              Under the limit, the outgoing calls and campaigns of {clientName} start again at once. At or
+              over it, they stop.
             </ConfirmDialog>
           )}
         </div>

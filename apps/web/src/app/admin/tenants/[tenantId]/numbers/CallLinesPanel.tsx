@@ -37,7 +37,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useAdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
-import { ClientRow } from "../clientRows";
+import { ClientRow, useClientName } from "../clientRows";
 import { ROW } from "../tenantSections";
 
 /** The query the bell's and the email's link carry (`core/console_links.CALL_LINES_FOCUS_QUERY`). */
@@ -246,6 +246,7 @@ function DeclineDialog({
   requestId: string;
   onClose: () => void;
 }) {
+  const clientName = useClientName(tenantId);
   const decline = useDeclineCallLinesRequest(tenantId);
   const feedback = useActionFeedback(decline, { errorDisplay: "inline", successToast: "Declined. The client is told." });
   const [reason, setReason] = useState("");
@@ -260,7 +261,7 @@ function DeclineDialog({
   return (
     <ModalDialog
       title="Decline the request"
-      description={`They keep ${callsAtOnce(data.call_lines)}. They read your reason on their bell.`}
+      description={`For ${clientName}. They keep ${callsAtOnce(data.call_lines)}. They read your reason on their bell.`}
       onClose={() => {
         if (!pending) onClose();
       }}

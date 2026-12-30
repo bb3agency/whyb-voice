@@ -46,6 +46,7 @@ import { carrierRent } from "@/lib/numberDisplay";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { SavedNote, StatusPill, sentenceCase } from "@/components/admin/kit";
+import { useClientName } from "../clientRows";
 
 type Agent = components["schemas"]["AgentOut"];
 
@@ -71,6 +72,7 @@ export function NumberRow({
   /** Take it off this client: kept in our account, or given up for good. */
   onRelease: (keep: boolean) => void;
 }) {
+  const clientName = useClientName(tenantId);
   const attach = useSetNumberAgent(tenantId);
   const link = useSetNumberEngineRef(tenantId);
   // Inline throughout: each write's refusal and the server's outcome sentence sit on the
@@ -226,7 +228,7 @@ export function NumberRow({
           onConfirm={() => attach.mutate({ numberId: number.id, agentId: null }, { onSuccess: () => setSilencing(false) })}
         >
           <p>
-            {number.agent_name ?? "An agent"} answers it now. Callers will reach nobody until you choose an agent again.
+            {number.agent_name ?? "An agent"} answers it for {clientName} now. Callers will reach nobody until you choose an agent again.
           </p>
         </ConfirmDialog>
       )}

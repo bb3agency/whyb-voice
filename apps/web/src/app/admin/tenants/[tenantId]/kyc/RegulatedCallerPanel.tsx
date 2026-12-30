@@ -15,6 +15,7 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { useLanded } from "@/app/admin/useLanded";
 
 import { FoldedPanel } from "../FoldedPanel";
+import { useClientName } from "../clientRows";
 
 const REASON_MAX = 500;
 
@@ -62,6 +63,7 @@ function RegulatedCallerCard({
   state: RegulatedCaller;
   access: AdminAccess;
 }) {
+  const clientName = useClientName(tenantId);
   const set = useSetRegulatedCaller(tenantId);
   const feedback = useActionFeedback(set, { errorDisplay: "inline" });
   const [choice, setChoice] = useState<string | null>(null);
@@ -180,8 +182,8 @@ function RegulatedCallerCard({
           }
         >
           {state.by_business_type
-            ? "Their outgoing calls are blocked until somebody checks again."
-            : "The client goes back to not checked."}
+            ? `Outgoing calls of ${clientName} are blocked until somebody checks again.`
+            : `The client goes back to not checked: ${clientName}.`}
         </ConfirmDialog>
       )}
     </FoldedPanel>
