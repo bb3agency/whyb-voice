@@ -15,6 +15,7 @@ import {
   type RetirementRun,
 } from "@/lib/api/engineRetirement";
 import { lookup } from "@/lib/lookup";
+import { useClientName } from "../clientRows";
 
 /** What a check says would happen, and what a run says did. */
 const OUTCOME: Record<
@@ -56,6 +57,7 @@ export function EngineRetirementPanel({
   nameOf: (agentId: string) => string;
 }) {
   const write = useAdminAccess("admin:tenants", "move this client's agents");
+  const clientName = useClientName(tenantId);
   const check = useCheckRetirement(tenantId);
   const run = useRunRetirement(tenantId);
   const checkFeedback = useActionFeedback(check, { errorDisplay: "inline" });
@@ -107,7 +109,7 @@ export function EngineRetirementPanel({
           onConfirm={() => run.mutate(undefined, { onSuccess: () => setConfirming(false) })}
         >
           <p>
-            Each line or campaign takes over the set-up its agent was using. A running script
+            Each line or campaign of {clientName} takes over the set-up its agent was using. A running script
             test ends first and keeps its current script. This cannot be undone.
           </p>
         </ConfirmDialog>

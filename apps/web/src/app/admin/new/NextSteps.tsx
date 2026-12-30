@@ -13,8 +13,9 @@ const LINK =
 
 /**
  * What the operator does next for a client just created and invited: what to do at the left, where
- * to do it at the right. The account starts HELD on its identity check and its commercial terms, so
- * both are steps here, in the order the holds bite, and not left to be found in Held accounts.
+ * to do it at the right. Numbers and calls out are held on the identity check, so it is a step here and
+ * not left to be found in Held accounts. The account pays from credit at the standard price from its
+ * first minute (D-707), so terms are a step only for limits of ours.
  */
 export function NextSteps({ created }: { created: { id: string; slug: string } }) {
   const client = `/admin/tenants/${created.id}`;
@@ -55,14 +56,14 @@ export function NextSteps({ created }: { created: { id: string; slug: string } }
         </Step>
         <Step
           n={4}
-          why="Nothing can be billed until the agreement is recorded."
+          why="They pay from credit at the standard price without this. Terms hold the spending and minute limits we set."
           action={
             <Link href={`${client}/commercials`} className={LINK}>
-              Commercial terms
+              Terms
             </Link>
           }
         >
-          Set their commercial terms
+          Set our limits, if you agreed any
         </Step>
         {/* D-692: outbound needs verified KYC and the owner's no-cold-calls pledge, and no DLT
             registration; D-693: the owner buys the number in their business's name. */}

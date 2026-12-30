@@ -326,6 +326,29 @@ describe("the trial control on the credits screen", () => {
     expect(screen.getByLabelText("Days on us")).toBeTruthy();
   });
 
+  it("tells the operator of a paying client what its trial does, not what an unpaid one is held to", async () => {
+    await render({
+      [paidPath(TENANT)]: {
+        tenant_id: TENANT,
+        paid: true,
+        paid_at: "2026-08-01T05:30:00Z",
+        via: "manual_topup",
+        reason: null,
+        trial: "none",
+      },
+      [`POST ${TRIAL_PATH}`]: started(),
+    });
+    await screen.findByText(/^Since 1 Aug/);
+    await fillTrial("14");
+    const form = screen.getByRole("dialog");
+    expect(form.textContent).toContain("They keep everything they have.");
+    expect(form.textContent).not.toContain("Test calls only");
+    // Its data is never erased for not buying (`billing/trials`), so it is not asked about.
+    expect(screen.queryByLabelText(/erase their data after/)).toBeNull();
+    fireEvent.click(startButton());
+    expect(await screen.findByText(/^On us for 14 days/)).toBeTruthy();
+  });
+
   it("reports a trial that has ENDED rather than showing nothing", async () => {
     await render({
       [TRIAL_PATH]: trial({

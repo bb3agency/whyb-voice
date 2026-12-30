@@ -39,6 +39,7 @@ import { useToast } from "@/components/arc/toast";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { FoldedPanel } from "../FoldedPanel";
+import { useClientName } from "../clientRows";
 
 /** Said under the two buttons and again in the question each one asks. */
 const FILE_GOES = "Either decision deletes the owner's ID file.";
@@ -377,6 +378,7 @@ function NextReview({ after }: { after: string }) {
 
 function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record: AdminKyc; access: AdminAccess }) {
   const set = useSetDigiLockerRequirement(tenantId);
+  const clientName = useClientName(tenantId);
   // One button takes the other's place as the save lands, so what happened is said in a toast.
   const setFeedback = useActionFeedback(set, {
     errorDisplay: "inline",
@@ -449,8 +451,8 @@ function DigiLockerCard({ tenantId, record, access }: { tenantId: string; record
           }
         >
           {record.digilocker_outstanding
-            ? "Their outgoing calls are paused until they finish it. This lets them call again."
-            : "They have already finished it. Their calls do not change."}
+            ? `Outgoing calls of ${clientName} are paused until they finish it. This lets them call again.`
+            : `They have already finished it. The calls of ${clientName} do not change.`}
         </ConfirmDialog>
       )}
     </FoldedPanel>

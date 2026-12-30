@@ -126,6 +126,18 @@ describe("the header's menu", () => {
     expect(screen.getByText(`/c/${SLUG}`)).toBeTruthy();
   });
 
+  it("copies a web address that opens when it is pasted, not a path", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    try {
+      await open();
+      fireEvent.click(screen.getByText("Copy their web address"));
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/c/${SLUG}`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("offers a closed account neither a payment nor a suspension", async () => {
     await open({ status: "churned" });
     expect(screen.queryByText("Record a payment")).toBeNull();

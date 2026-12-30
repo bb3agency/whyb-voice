@@ -12,6 +12,7 @@ import { useKbPutBack, useKbVersions, type KbSource, type KbVersion } from "@/li
 import { lookup } from "@/lib/lookup";
 
 import { SourceWords } from "./SourceWords";
+import { useClientName } from "./clientRows";
 
 /**
  * Going back to what something said before (FLOWS §7): each live item that has earlier versions,
@@ -71,6 +72,7 @@ function VersionList({
   allowed: boolean;
 }) {
   const list = useKbVersions(tenantId, live.id);
+  const clientName = useClientName(tenantId);
   const [reading, setReading] = useState<string | null>(null);
   const [choosing, setChoosing] = useState<KbVersion | null>(null);
   const putBack = useKbPutBack(tenantId);
@@ -155,7 +157,7 @@ function VersionList({
           onConfirm={() => putBack.mutate(choosing, { onSuccess: () => setChoosing(null) })}
         >
           <p>
-            From their next call, every agent of this client answers from version {choosing.version} and no longer from
+            From their next call, every agent of {clientName} answers from version {choosing.version} and no longer from
             version {live.version}.
           </p>
           <p>{lookup(WHAT_COMES_LATER, live.kind) ?? WHAT_COMES_LATER.text}</p>

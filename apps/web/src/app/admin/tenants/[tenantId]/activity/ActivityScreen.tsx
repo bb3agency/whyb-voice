@@ -77,6 +77,9 @@ const LOOKS: Record<string, string> = {
 export function actionWords(action: string): string {
   const look = lookup(LOOKS, action);
   if (look) return look;
+  // A role or a change of one is written after a colon: `admin.member_role_changed:staff->owner`.
+  const colon = action.indexOf(":");
+  if (colon > 0) return `${actionWords(action.slice(0, colon))}: ${action.slice(colon + 1).replace("->", " to ")}`;
   const [subject = "", ...rest] = action.split(".");
   // "admin" only says that one of us did it, which is the column beside this one.
   if (subject === "admin" && rest.length > 0) return plainWords(rest.join("_"));

@@ -120,7 +120,7 @@ export function ErasurePanel({
           </ul>
         )}
         {existing.limitations.length > 0 && (
-          <Why label={`What this erasure did not remove (${existing.limitations.length})`} className="mt-2">
+          <Why label={`What this erasure ${existing.proof || existing.status === "completed" ? "did" : "will"} not remove (${existing.limitations.length})`} className="mt-2">
             <ul className="list-disc space-y-1 pl-5">
               {existing.limitations.map((line) => (
                 <li key={line}>{line}</li>

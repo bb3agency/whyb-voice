@@ -160,6 +160,8 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
     closure.data.erased_at == null && finished
       ? { ...closure.data, erased_at: finished.completed_at ?? finished.requested_at, restorable: false }
       : closure.data;
+  // Filed by hand before its date, it is worked through at once: the days left are not theirs any more.
+  const erasing = erasures.data?.some((row) => row.status !== "completed") ?? false;
   const name = tenantQuery.data?.name ?? "this client";
   const reopenable = record.closed_at != null && record.erased_at == null && record.restorable;
 
@@ -178,7 +180,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
         </>
       ) : record.closed_at != null ? (
         <>
-          <ClosedPanel record={record} />
+          <ClosedPanel record={record} erasing={erasing} />
           <SignupBlock tenantId={tenantId} blocked={record.signups_blocked} write={write} />
           {reopenable && (
             <Panel className="space-y-3">
@@ -235,9 +237,10 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
 }
 
 /** The state in a few words, off the server's clock. Null for an account nobody has closed. */
-export function closureWords(record: Closure): string | null {
+export function closureWords(record: Closure, erasing = false): string | null {
   if (record.erased_at != null) return "Erased";
   if (record.closed_at == null) return null;
+  if (erasing) return "Closed, being erased";
   if (record.days_remaining == null) return "Closed";
   if (record.days_remaining === 0) return "Closed, erasure due today";
   return `Closed, ${formatCountOf(record.days_remaining, "day")} to undo`;
@@ -264,22 +267,26 @@ function ErasedNotice({ erasedAt }: { erasedAt: string }) {
  * A closed account: what happens next and by when. The deadline is stated as the date
  * (what the client was told) and the whole days left (what makes it a decision).
  */
-function ClosedPanel({ record }: { record: Closure }) {
+function ClosedPanel({ record, erasing }: { record: Closure; erasing: boolean }) {
   const undo = !record.restorable
     ? "none. This close can no longer be undone"
-    : record.days_remaining == null
-      ? "no erasure is scheduled, so there is no deadline"
-      : record.days_remaining === 0
-        ? "due today. The next hourly sweep will file the erasure"
-        : formatCountOf(record.days_remaining, "day");
+    : erasing
+      ? "only until the erasure starts, which is any moment now"
+      : record.days_remaining == null
+        ? "no erasure is scheduled, so there is no deadline"
+        : record.days_remaining === 0
+          ? "due today. The next hourly sweep will file the erasure"
+          : formatCountOf(record.days_remaining, "day");
   return (
     <Panel>
     <NoticeBox
       tone="stop"
       title={
-        record.erase_after
-          ? `Closed. Records are erased on ${formatIST(record.erase_after, { year: true })}`
-          : "Closed. No erasure is scheduled"
+        erasing
+          ? "Closed. Their records are being erased now"
+          : record.erase_after
+            ? `Closed. Records are erased on ${formatIST(record.erase_after, { year: true })}`
+            : "Closed. No erasure is scheduled"
       }
     >
       <dl className="mt-2 space-y-1 text-meta opacity-90">

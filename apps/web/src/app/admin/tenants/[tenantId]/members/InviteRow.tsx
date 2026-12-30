@@ -26,6 +26,7 @@ import {
 import { ROLE_COPY } from "@/lib/api/members";
 import { lookup } from "@/lib/lookup";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { useClientName } from "../clientRows";
 
 const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -49,6 +50,7 @@ export function InviteRow({
   invite: PendingInviteOut;
   write: ReturnType<typeof useAdminAccess>;
 }) {
+  const clientName = useClientName(tenantId);
   const resend = useResendTenantInvitation();
   const resendFeedback = useActionFeedback(resend, { errorDisplay: "inline" });
   const revoke = useRevokeTenantInvitation();
@@ -152,7 +154,7 @@ export function InviteRow({
           onConfirm={() => revokeFeedback.run({ tenantId, invitationId: invite.id })}
         >
           <p>
-            The link sent to {invite.email} stops working now. To let them in later, invite
+            The link to {clientName} sent to {invite.email} stops working now. To let them in later, invite
             them again.
           </p>
         </ConfirmDialog>
@@ -165,7 +167,7 @@ export function InviteRow({
         open={correcting}
         onClose={() => setCorrecting(false)}
         title="Send it to a different address"
-        description={`The invite to ${invite.email}.`}
+        description={`The invite to ${invite.email}, for ${clientName}.`}
         footer={
           <>
             <ActionButton variant="secondary" onClick={() => setCorrecting(false)} disabled={resend.isPending}>

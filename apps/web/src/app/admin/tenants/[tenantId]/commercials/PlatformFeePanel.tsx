@@ -34,7 +34,7 @@ import {
 } from "@/lib/api/platformFee";
 import { formatPayableINR } from "@/lib/numberDisplay";
 
-import { ClientRow } from "../clientRows";
+import { ClientRow, useClientName } from "../clientRows";
 import { ROW } from "../tenantSections";
 
 /**
@@ -158,6 +158,7 @@ function isOwed(charge: PlatformFeeCharge): boolean {
 }
 
 function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee }) {
+  const clientName = useClientName(tenantId);
   const waiver = useSetFeeWaiver(adminSession(), tenantId);
   const waiverFeedback = useActionFeedback(waiver, {
     errorDisplay: "inline",
@@ -196,7 +197,7 @@ function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee
             onConfirm={() => waiver.mutate(null, { onSuccess: () => setAsking(false) })}
           >
             <p>
-              The fee is raised for them again, like for every other client. What was waived until now stays
+              The fee is raised for {clientName} again, like for every other client. What was waived until now stays
               waived. You can waive it again later, with a new reason.
             </p>
           </ConfirmDialog>

@@ -301,6 +301,12 @@ describe("the commercials screen", () => {
     expect(JSON.parse(post?.body ?? "{}").hard_cap_spend_inr).toBe("10000.00");
   });
 
+  it("says the client's own spending limit stays, not that it has to be set again", async () => {
+    await renderWithTerms();
+    await screen.findByLabelText(/Spending limit/);
+    expect(screen.getByText("The client's own spending limit stays as it is.")).toBeTruthy();
+  });
+
   it("opens for another agreement without the last one's receipt", async () => {
     await renderWithTerms({
       [`POST ${TERMS_PATH}`]: { plan_id: "p", changed: true, superseded_plan_id: null, state: "set" },

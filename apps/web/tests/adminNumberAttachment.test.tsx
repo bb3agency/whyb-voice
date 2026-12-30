@@ -535,7 +535,7 @@ describe("taking back a number of our own account", () => {
     expect(screen.queryByRole("button", { name: "More actions for +91 80412 34568" })).toBeNull();
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Take it back" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/stays ours, free to give again/)).toBeTruthy();
+    expect(within(dialog).getByText(/^Attach Clinic stops using .*stays ours, free to give again/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Take it back" }));
     await waitFor(() => expect(kept).toEqual([NUMBER]));
     expect(await screen.findByText("+91 80412 34567 taken back")).toBeTruthy();

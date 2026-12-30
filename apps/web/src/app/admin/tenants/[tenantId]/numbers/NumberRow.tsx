@@ -46,6 +46,7 @@ import { carrierRent } from "@/lib/numberDisplay";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { SavedNote, StatusPill, sentenceCase } from "@/components/admin/kit";
+import { useClientName } from "../clientRows";
 
 type Agent = components["schemas"]["AgentOut"];
 
@@ -71,6 +72,7 @@ export function NumberRow({
   /** Take it off this client: kept in our account, or given up for good. */
   onRelease: (keep: boolean) => void;
 }) {
+  const clientName = useClientName(tenantId);
   const attach = useSetNumberAgent(tenantId);
   const link = useSetNumberEngineRef(tenantId);
   // Inline throughout: each write's refusal and the server's outcome sentence sit on the
@@ -138,7 +140,8 @@ export function NumberRow({
           <StatusPill tone="warn">Held by {number.held_by}</StatusPill>
         )}
         {!number.released && (
-          <div className="flex flex-wrap items-center gap-2 max-sm:grow max-sm:basis-36">
+          // Under the number on a phone, whole: beside it, it left the menu a line of its own.
+          <div className="flex flex-wrap items-center gap-2 max-sm:order-1 max-sm:basis-full">
             {agentsFailed ? (
               <p className="text-meta text-ink-muted">
                 Their agents did not load. Reload the page to try again.
@@ -191,24 +194,26 @@ export function NumberRow({
           </div>
         )}
         {number.engine_owned && !number.released && canWrite && (
-          <RowMenu
-            label={formatPhone(number.e164)}
-            items={[
-              {
-                id: "take-back",
-                label: "Take it back",
-                icon: <FileX aria-hidden className="h-4 w-4" />,
-                onSelect: () => onRelease(true),
-              },
-              {
-                id: "release",
-                label: "Give it up for good",
-                tone: "danger",
-                icon: <PhoneOff aria-hidden className="h-4 w-4" />,
-                onSelect: () => onRelease(false),
-              },
-            ]}
-          />
+          <span className="max-sm:ml-auto">
+            <RowMenu
+              label={formatPhone(number.e164)}
+              items={[
+                {
+                  id: "take-back",
+                  label: "Take it back",
+                  icon: <FileX aria-hidden className="h-4 w-4" />,
+                  onSelect: () => onRelease(true),
+                },
+                {
+                  id: "release",
+                  label: "Give it up for good",
+                  tone: "danger",
+                  icon: <PhoneOff aria-hidden className="h-4 w-4" />,
+                  onSelect: () => onRelease(false),
+                },
+              ]}
+            />
+          </span>
         )}
       </div>
       {attach.error && !silencing && <ProblemNotice error={attach.error} />}
@@ -223,7 +228,7 @@ export function NumberRow({
           onConfirm={() => attach.mutate({ numberId: number.id, agentId: null }, { onSuccess: () => setSilencing(false) })}
         >
           <p>
-            {number.agent_name ?? "An agent"} answers it now. Callers will reach nobody until you choose an agent again.
+            {number.agent_name ?? "An agent"} answers it for {clientName} now. Callers will reach nobody until you choose an agent again.
           </p>
         </ConfirmDialog>
       )}

@@ -16,11 +16,19 @@ import {
 } from "@/components/ui";
 import { Why } from "@/components/why";
 import { useClientPrice, type ClientPrice } from "@/lib/api/clientPrice";
+import { useCommitment, type AdminCommitment } from "@/lib/api/commitment";
 import { formatPayableINR } from "@/lib/numberDisplay";
 
 import { ClientRow } from "../clientRows";
 import { ROW } from "../tenantSections";
 import { EndPriceForm, SetPriceForm } from "./PriceForms";
+
+/** Why the server would refuse a price of their own now (`billing/commitments.assert_price_is_free`). */
+const HELD: Record<AdminCommitment["state"], string | null> = {
+  none: null,
+  offered: "An offer is waiting, with its own prices. To set another, take it back under Committed usage.",
+  active: "This price comes from their commitment. To change it, end that under Committed usage.",
+};
 
 /**
  * WHAT THIS CLIENT PAYS FOR A MINUTE (D-1183): the standard price, or the one agreed with them.
@@ -47,7 +55,12 @@ export function PriceRow({
   const failed = price.isError && open === null;
   const state = failed ? undefined : price.data;
   const set = state?.special ? state.history[0] : undefined;
-  const mayChange = state !== undefined && ready && !state.not_available && !write.reason;
+  const committed = useCommitment(tenantId).data?.state ?? "none";
+  const held = HELD[committed];
+  const mayWrite = state !== undefined && ready && !state.not_available && !write.reason;
+  const mayChange = mayWrite && held === null;
+  // A waiting offer holds a new price, not the way back to the standard one.
+  const mayEnd = mayWrite && state.special && committed !== "active";
 
   return (
     <>
@@ -107,18 +120,25 @@ export function PriceRow({
         <div className="mt-3">
           <RestrictionNote reason={write.reason} />
         </div>
-      ) : mayChange ? (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen("set")}>
-            {state.special ? "Change the price" : "Set a special price"}
-          </button>
-          {state.special && (
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen("end")}>
-              Back to standard
-            </button>
+      ) : (
+        <>
+          {held && <p className="mt-3 text-body text-ink-muted">{held}</p>}
+          {(mayChange || mayEnd) && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {mayChange && (
+                <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen("set")}>
+                  {state.special ? "Change the price" : "Set a special price"}
+                </button>
+              )}
+              {mayEnd && (
+                <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen("end")}>
+                  Back to standard
+                </button>
+              )}
+            </div>
           )}
-        </div>
-      ) : null}
+        </>
+      )}
 
       {/* The price in force is said above, so it is not among the earlier ones. */}
       {state.history.length > (set ? 1 : 0) && <PriceHistory history={set ? state.history.slice(1) : state.history} />}

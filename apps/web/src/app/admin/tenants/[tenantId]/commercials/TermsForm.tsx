@@ -278,7 +278,7 @@ export function TermsForm({
 
         {inEffect && (
           <p className="text-meta text-ink-muted">
-            The client sets their own spending limit again from their screen.
+            The client&apos;s own spending limit stays as it is.
           </p>
         )}
 

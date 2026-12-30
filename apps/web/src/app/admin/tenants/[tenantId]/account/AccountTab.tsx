@@ -5,11 +5,12 @@ import { DoorClosed, Flag, History, Pause, PhoneForwarded, Play, Store, UserPlus
 import { openFold } from "@/app/c/[slug]/campaigns/FoldSection";
 import { Panel } from "@/components/console/panel";
 import { SECONDARY_BUTTON_SM, formatCountOf, formatIST } from "@/components/ui";
-import { useCachedTenant, useTenant, useTenantInvitations, type TenantSummary } from "@/lib/api/admin";
+import { adminSession, useCachedTenant, useTenant, useTenantInvitations, type TenantSummary } from "@/lib/api/admin";
 import { useTenantActivity } from "@/lib/api/adminAccount";
 import { useAdminBusinessProfile } from "@/lib/api/businessProfile";
 import { agentOverridesSummary, pauseLabel, useAdminOrganizationCallHandling } from "@/lib/api/callHandling";
 import { useClosure } from "@/lib/api/closure";
+import { useTenantErasures } from "@/lib/api/erasure";
 import { useFeatureFlags } from "@/lib/api/featureFlags";
 import { useTenantMembers } from "@/lib/api/tenantMembers";
 
@@ -197,7 +198,8 @@ function StateRow({ tenant }: { tenant: TenantSummary }) {
 function CloseRow({ tenantId }: { tenantId: string }) {
   const closure = useClosure(tenantId);
   const data = closure.data;
-  const words = data ? closureWords(data) : null;
+  const erasures = useTenantErasures(adminSession(), tenantId, data?.closed_at != null);
+  const words = data ? closureWords(data, erasures.data?.some((row) => row.status !== "completed")) : null;
   return (
     <ClientRow
       id={ROW.close}
