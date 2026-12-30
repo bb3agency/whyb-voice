@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import Home from "@/app/page";
 import RoiPage from "@/app/roi/page";
 import SecurityPage from "@/app/security/page";
+import { Connects } from "@/components/marketing/home/connects";
 import { HOME } from "@/components/marketing/home/band";
 import { TryLine } from "@/components/marketing/home/tryLine";
 import { formatINRExact } from "@/lib/numberDisplay";
@@ -1425,5 +1426,18 @@ describe("the marketing shell's skip link", () => {
     const target = container.querySelector(first?.getAttribute("href") ?? "#none");
     expect(target?.tagName).toBe("MAIN");
     expect(target?.getAttribute("tabindex")).toBe("-1");
+  });
+});
+
+describe("the tools under the hero", () => {
+  it("stand in even rows of three until five fit on one line", () => {
+    const { container } = render(<Connects />);
+    const list = container.querySelector("ul")!;
+    expect(list.className).toMatch(/grid-cols-3/);
+    expect(list.className).not.toMatch(/\bsm:contents\b|\bmd:contents\b/);
+    expect(list.className).toMatch(/\blg:contents\b/);
+    const tools = [...list.querySelectorAll("li")];
+    expect(tools).toHaveLength(6);
+    for (const tool of tools) expect(tool.className).not.toMatch(/\b(sm|md)(:max-\w+)?:hidden/);
   });
 });
