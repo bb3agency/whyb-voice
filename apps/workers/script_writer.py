@@ -122,9 +122,11 @@ from apps.api.agents.owner_words import named_items, owner_tasks
 from apps.api.agents.retired_lines import retired_line_problem
 from apps.api.agents.script_lint import (
     LintContext,
+    agent_lines,
     answered_opening_problem,
     instruction_fields,
     kept_step,
+    line_language,
     offers_call_back,
     split_actions,
     unbacked_screen_problems,
@@ -1999,10 +2001,11 @@ async def _whole(request: WriteRequest) -> WriteResult:
     spends += read_spends
     done = await _rounds(context, plan, script, keys, started, check=lambda s: checked(s, context))
     script, fixed = await _frame_fixed(context, done.script, started)
+    mended = _changed_parts(done.script, script)
     script = _policies(context, script, base)
     left = [
         *_unwritten(context, script),
-        *_warnings(done.left, script),
+        *_warnings([p for p in done.left if p.partition(": ")[0] not in mended], script),
         *_off_step_warnings(context, script),
         *owner_parts_left(context, plan),
     ]
@@ -2039,6 +2042,31 @@ _FRAME_PARTS: Final = re.compile(
 )
 
 
+#: Faults of one line of a step that say in themselves how the line is put right, whatever the
+#: step's own rounds were spent on: an answer left in English on a Hindi call, a second greeting.
+_ONE_LINE_CHECKS: Final = ("wrong_language", "opening_redone_line")
+
+
+def _changed_parts(before: CallScript, after: CallScript) -> frozenset[str]:
+    """The paths of the lines `after` says differently from `before`."""
+    if before == after:
+        return frozenset()
+    return frozenset(path for path, text in agent_lines(after) if _string_at(before, path) != text)
+
+
+def _for_last_pass(context: ScriptContext, script: CallScript) -> list[str]:
+    registry = script_checks.CheckContext(lint=writer_lint(context), plan=context.owner_plan)
+    # One request writes in one language, the call's first.
+    single = [
+        f.text
+        for f in script_checks.run(script, registry, ids=_ONE_LINE_CHECKS)
+        if f.path.startswith("stages.")
+        and line_language(f.path, context.language) == context.language
+    ]
+    frame = [p for p in checked(script, context) if _FRAME_PARTS.match(p.partition(": ")[0])]
+    return [*frame, *single]
+
+
 async def _frame_fixed(
     context: ScriptContext, script: CallScript, started: float
 ) -> tuple[CallScript, list[Spent]]:
@@ -2047,8 +2075,10 @@ async def _frame_fixed(
     business line) fixed by one small parts request (`step_writer.write_parts`), each line
     kept only where it no longer has that finding. Before this a whole script's frame was
     never sent back, so its findings reached the owner as warnings and blocks they could
-    not clear (28 Nov 2026: "I am calling to help you install ...")."""
-    found = [p for p in checked(script, context) if _FRAME_PARTS.match(p.partition(": ")[0])]
+    not clear (28 Nov 2026: "I am calling to help you install ..."). A step's line that still
+    has a fault of `_ONE_LINE_CHECKS` after the rounds goes with them: a Hindi draft was kept
+    for its owner with three answers in English, which they were asked to translate."""
+    found = _for_last_pass(context, script)
     lines = [
         (path, said, [p.partition(": ")[2] for p in found if p.partition(": ")[0] == path])
         for path in dict.fromkeys(p.partition(": ")[0] for p in found)
