@@ -517,6 +517,12 @@ describe("saved tests and the chat", () => {
     expect(screen.getByRole("button", { name: "Write a test" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Save a test from a call" }).getAttribute("href")).toBe("/c/acme/calls?agent_id=agent-1");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
+
+    // The button gives its place to the form, and the keyboard goes with it, both ways.
+    fireEvent.click(screen.getByRole("button", { name: "Write a test" }));
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "What the caller says" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Write a test" }));
   });
 
   it("chats with the live agent and keeps the conversation going", async () => {

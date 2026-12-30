@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, type RefObject } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -24,6 +24,7 @@ import {
   useTestCases,
   type TestCase,
 } from "@/lib/api/teach";
+import { useSwapFocus } from "@/lib/useSwapFocus";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { scriptLang } from "@/lib/languageNames";
 
@@ -55,6 +56,7 @@ export function SavedTests({
     successToast: "Test deleted",
   });
   const [writing, setWriting] = useState(false);
+  const { opener, form } = useSwapFocus(writing);
   const [deleting, setDeleting] = useState<TestCase | null>(null);
 
   const data = cases.data;
@@ -96,10 +98,10 @@ export function SavedTests({
       )}
       {canWrite && data && !full ? (
         writing ? (
-          <WriteATest agentId={agentId} onClose={() => setWriting(false)} />
+          <WriteATest agentId={agentId} form={form} onClose={() => setWriting(false)} />
         ) : (
           <div className="flex flex-wrap items-center gap-x-6">
-            <button type="button" className={`${TEXT_ACTION_SM} -mx-2`} onClick={() => setWriting(true)}>
+            <button ref={opener} type="button" className={`${TEXT_ACTION_SM} -mx-2`} onClick={() => setWriting(true)}>
               Write a test
             </button>
             <Link href={href(`/c/${slug}/calls?agent_id=${encodeURIComponent(agentId)}`)} className={`${TEXT_ACTION_SM} -mx-2`}>
@@ -134,7 +136,15 @@ const MAX_CALLER_LINES = 20;
  * A test written by hand: what the caller says (a line per thing they say) and what the
  * agent should do. Opened only when asked for, so the list stays the first thing read.
  */
-function WriteATest({ agentId, onClose }: { agentId: string; onClose: () => void }) {
+function WriteATest({
+  agentId,
+  form,
+  onClose,
+}: {
+  agentId: string;
+  form: RefObject<HTMLFormElement | null>;
+  onClose: () => void;
+}) {
   const session = useClientSession();
   const create = useCreateTestCase(session, agentId);
   const feedback = useActionFeedback(create, { errorDisplay: "inline", successToast: "Test saved" });
@@ -154,6 +164,7 @@ function WriteATest({ agentId, onClose }: { agentId: string; onClose: () => void
     .filter(Boolean);
   return (
     <form
+      ref={form}
       noValidate
       className="max-w-xl space-y-3"
       onSubmit={valid.onSubmit(() =>

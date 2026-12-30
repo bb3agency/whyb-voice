@@ -8,7 +8,7 @@ const LOOK_MS = 50;
 const LOOKS = 12;
 
 /** Focus on nothing, or only parked: on a drawer's own panel, or where `MainFocus` rested it. */
-function isLost(at: Element | null): boolean {
+export function isLost(at: Element | null): boolean {
   return at === null || at === document.body || at.matches('[data-focus-rest], [role="dialog"][tabindex="-1"]');
 }
 
