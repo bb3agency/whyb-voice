@@ -155,6 +155,7 @@ async def add_site(
     held = (await session.execute(text("SELECT id, host FROM kb_sites"))).all()
     for row in held:
         if row.host == site.key:
+            await _wanted_after_all(session, site_id=row.id, url=url)
             return await read_site(
                 session,
                 tenant_id=tenant_id,
@@ -162,6 +163,7 @@ async def add_site(
                 more=False,
                 submitted_by=submitted_by,
                 auto_approve=auto_approve,
+                page=url,
             )
     if len(held) >= MAX_SITES:
         raise ProblemError.business_rule(
@@ -192,6 +194,21 @@ async def add_site(
     return await get_site(session, site_id)
 
 
+async def _wanted_after_all(session: AsyncSession, *, site_id: UUID, url: str) -> None:
+    """The page at `url`, if its owner had removed it: they have given its address again."""
+    from apps.workers.web_site import address_key
+
+    left_out = await session.scalar(
+        text("SELECT left_out FROM kb_sites WHERE id = :id FOR UPDATE"), {"id": site_id}
+    )
+    kept = [removed for removed in left_out or () if address_key(removed) != address_key(url)]
+    if len(kept) != len(left_out or ()):
+        await session.execute(
+            text("UPDATE kb_sites SET left_out = :kept WHERE id = :id"),
+            {"kept": kept, "id": site_id},
+        )
+
+
 async def read_site(
     session: AsyncSession,
     *,
@@ -200,9 +217,11 @@ async def read_site(
     more: bool,
     submitted_by: UUID | None = None,
     auto_approve: bool | None = None,
+    page: str | None = None,
 ) -> dict[str, Any]:
     """Read a website again: its new pages are added and those that are gone removed. `more`: up to
-    `site_pages_first` further pages, never past `site_pages_most`.
+    `site_pages_first` further pages, never past `site_pages_most`. `page`: an address of it given
+    with this, which is read whatever leads to it.
 
     `auto_approve` is whether THIS reader's pages go live unreviewed (`goes_live_without_review`),
     with `submitted_by`: an operator who reads a client's site again adds pages for review, not in
@@ -233,15 +252,16 @@ async def read_site(
         )
     ).first()
     if marked is not None:
-        await _queue(session, tenant_id=tenant_id, site_id=site_id)
+        await _queue(session, tenant_id=tenant_id, site_id=site_id, page=page)
     return await get_site(session, site_id)
 
 
-async def _queue(session: AsyncSession, *, tenant_id: UUID, site_id: UUID) -> None:
+async def _queue(
+    session: AsyncSession, *, tenant_id: UUID, site_id: UUID, page: str | None = None
+) -> None:
+    payload = {"tenant_id": str(tenant_id), "site_id": str(site_id)}
     await enqueue_outbox(
-        session,
-        job=READ_KB_SITE_JOB,
-        payload={"tenant_id": str(tenant_id), "site_id": str(site_id)},
+        session, job=READ_KB_SITE_JOB, payload={**payload, "page": page} if page else payload
     )
 
 

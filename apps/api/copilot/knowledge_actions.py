@@ -68,8 +68,8 @@ def _site_of(ref: str) -> UUID | None:
 
 
 def refuse_unreadable_site(state: store.ItemState) -> None:
-    """A website is not read, again or further, while it is being read or kept off calls: pages
-    found now have no answer of their own and would go live against the owner's."""
+    """A website is not read, again or further, while it is being read or kept off calls: the
+    pages found would be kept off them too, and reading them uses the client's AI help."""
     if state == "being_read":
         raise WriteRefusedError(
             "that website is still being read; say so and wait",

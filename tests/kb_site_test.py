@@ -3,6 +3,8 @@ the job, and a site that answers from memory. Nothing here opens a socket."""
 
 from __future__ import annotations
 
+import asyncio
+import threading
 import uuid
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -782,3 +784,148 @@ async def test_the_routes_answer_as_agreed_and_each_write_is_audited(web: Web) -
             (action, str(user), site["id"])
             for action in ("kb.site_added", "kb.site_read", "kb.site_removed")
         ]
+
+
+async def test_a_page_of_endless_links_costs_a_bounded_look(web: Web) -> None:
+    """The menu and the footer of such a page are still followed."""
+    endless = "".join(f'<a href="/shop/item{n}z">w</a>' for n in range(30_000))
+    web.site(CLINIC | {"/": CLINIC["/"].replace("</main>", f"{endless}</main>")})
+    web.site({"/": web.pages[f"{HOST}/"].replace("</footer>", '<a href="/map">Map</a></footer>')})
+    looked: list[str] = []
+    add = kb_site.Plan.add
+
+    def counted(plan: kb_site.Plan, url: str, words: str = "", *, depth: int) -> None:
+        looked.append(url)
+        add(plan, url, words, depth=depth)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(kb_site.Plan, "add", counted)
+        site = await _read(await _tenant())
+    assert {"/fees", "/contact", "/map"} <= {p["url"].removeprefix(HOST) for p in site["pages"]}
+    assert len(looked) < 3 * kb_site.LINKS_A_PAGE
+
+
+async def test_a_site_that_names_endless_sitemaps_is_read_without_them(
+    web: Web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ns = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
+    many = "".join(f"\nSitemap: https://else{n}.example/a.xml" for n in range(20_000))
+    maps = "".join(f"<sitemap><loc>{HOST}/m.xml?utm_id={n}</loc></sitemap>" for n in range(9_000))
+    index = f"<sitemapindex {ns}>{maps}</sitemapindex>"
+    web.site(CLINIC | {"/robots.txt": f"User-agent: *{many}", "/sitemap.xml": index})
+    sorts: list[str] = []
+    named = kb_site._is_of_no_pages
+
+    def counted(url: str) -> bool:
+        sorts.append(url)
+        return named(url)
+
+    monkeypatch.setattr(kb_site, "_is_of_no_pages", counted)
+    site = await _read(await _tenant())
+    assert (site["state"], site["pages_read"]) == ("ready", 6)
+    assert len([url for url in web.asked if ".xml" in url]) <= kb_site.SITEMAPS
+    assert f"{HOST}/sitemap.xml" in web.asked and len(sorts) < 100
+
+
+async def test_a_site_that_asked_us_to_stop_is_asked_no_more_whatever_was_on_its_way(
+    web: Web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two pages are asked for at once: one is refused, and then the other answers."""
+    web.site(CLINIC | {"/about-us": httpx.Response(429)})
+    both, refused = asyncio.Event(), asyncio.Event()
+    answer = web.answer
+
+    async def in_that_order(request: httpx.Request) -> httpx.Response:
+        found = await answer(request)
+        if found.status_code == 429:
+            await both.wait()
+            refused.set()
+        elif request.url.path in CLINIC.keys() - {"/"}:
+            both.set()
+            await refused.wait()
+            await asyncio.sleep(0.05)
+        return found
+
+    monkeypatch.setattr(web, "answer", in_that_order)
+    site = await _read(await _tenant())
+    assert len(web.paths()[web.paths().index("/about-us") + 1 :]) == 1
+    assert "did not let us read" in site["detail"]
+
+
+async def test_the_address_given_is_held_to_the_sites_own_rules(web: Web) -> None:
+    web.site(
+        CLINIC
+        | {
+            "/robots.txt": "User-agent: *\nDisallow: /offers",
+            "/offers/may": _html("May", "<p>Whitening costs 1,500 rupees in May.</p>"),
+        }
+    )
+    site = await _read(await _tenant(), f"{HOST}/offers/may")
+    assert "/offers/may" not in web.paths()
+    assert (site["state"], site["detail"]) == ("ready", "It did not let us read 1 page.")
+
+
+async def test_a_page_given_of_a_site_already_held_is_read_with_it(web: Web) -> None:
+    """Even one that its owner removed before: they have asked for it now."""
+    web.site(CLINIC | {"/offers/may": _html("May", "<p>Whitening costs 1,500 rupees in May.</p>")})
+    tenant_id = await _tenant()
+    site = await _read(tenant_id)
+    for _time in range(2):
+        await _add(tenant_id, f"{HOST}/offers/may")
+        async with tenant_session(tenant_id) as session:
+            payload = await session.scalar(
+                text(
+                    "SELECT payload FROM outbox_messages WHERE job = 'read_kb_site' "
+                    "AND payload ->> 'tenant_id' = :t ORDER BY id DESC LIMIT 1"
+                ),
+                {"t": str(tenant_id)},
+            )
+        assert await kb_site.read_kb_site({}, payload) == "read"
+        site = await _site(tenant_id, site["id"])
+        may = [p for p in site["pages"] if p["url"] == f"{HOST}/offers/may"]
+        assert len(may) == 1
+        async with tenant_session(tenant_id) as session:
+            await uploads.remove_upload(session, tenant_id=tenant_id, upload_id=may[0]["upload_id"])
+
+
+async def test_a_page_that_leads_to_one_left_out_is_left_out_too(web: Web) -> None:
+    web.site(CLINIC)
+    tenant_id = await _tenant()
+    site = await _read(tenant_id)
+    fees = next(p for p in site["pages"] if p["url"] == f"{HOST}/fees")
+    async with tenant_session(tenant_id) as session:
+        await uploads.remove_upload(session, tenant_id=tenant_id, upload_id=fees["upload_id"])
+    more = '<a href="/our-prices">Prices</a><a href="/portal">Your papers</a></main>'
+    web.site(
+        {
+            "/": CLINIC["/"].replace("</main>", more),
+            "/our-prices": httpx.Response(301, headers={"location": "/fees"}),
+            "/portal": httpx.Response(302, headers={"location": "/login"}),
+        }
+    )
+    site = await _again(tenant_id, site["id"])
+    paths = {p["url"].removeprefix(HOST) for p in site["pages"]}
+    assert "/contact" in paths and not {"/fees", "/login"} & paths
+
+
+async def test_a_page_is_compared_with_its_site_off_the_event_loop(
+    web: Web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page of many parts takes minutes to compare, and every other job waits for the loop."""
+    web.site(CLINIC)
+    tenant_id = await _tenant()
+    site = await _read(tenant_id)
+    fees = next(p for p in site["pages"] if p["name"] == "Fees")
+    compared = kb_read.blocks_of_its_own
+    on: list[bool] = []
+
+    def noted(*args: Any) -> list[str]:
+        on.append(threading.current_thread() is threading.main_thread())
+        return compared(*args)
+
+    monkeypatch.setattr(kb_read, "blocks_of_its_own", noted)
+    async with tenant_session(tenant_id) as session:
+        outcome = await kb_read.read_saved_copy(
+            session, tenant_id=tenant_id, source_id=fees["source_id"], force=True
+        )
+    assert (outcome, on) == ("read", [False])

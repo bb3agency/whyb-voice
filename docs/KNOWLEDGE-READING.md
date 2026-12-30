@@ -82,7 +82,9 @@ The full text is still what calls search: a summary in its place loses the exact
 what people read, and what the company training and the scripts are written from first. A source
 written for investors or staff, or marked confidential, is said so on its row, with one question:
 should agents use it on calls? `PUT /v1/kb/uploads/{id}/use-on-calls {use}` answers it;
-`UploadOut.calls_use` is `asked`, `yes`, `no` or null (nothing to ask).
+`UploadOut.calls_use` is `asked`, `yes`, `no` or null (nothing to ask). The answer is about the item:
+a version on its way to the agents or waiting for approval is held to it, and so is a page found
+later on a website whose every page is kept off.
 
 ## 3. The owner's own words (D-1350)
 

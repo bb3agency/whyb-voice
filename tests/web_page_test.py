@@ -194,6 +194,9 @@ def test_a_page_a_script_draws_is_told_from_a_short_one() -> None:
         b'<script type="application/ld+json">' + b'[{"@type":' * 50_000 + b"</script>",
         b"9" * 500_000,
         b"<footer>" + b"9 " * 300_000,
+        b"<a href=/x>w " * 50_000,
+        b"<main>" + b"a word " * 60_000 + b"</main><footer>" + b"a" * 200_000 + b"</footer>",
+        b"<main>" + b"a word " * 60_000 + b"</main><footer>" + b"9." * 100_000 + b"</footer>",
     ],
 )
 def test_a_page_built_to_be_slow_is_read_in_seconds(page: bytes) -> None:

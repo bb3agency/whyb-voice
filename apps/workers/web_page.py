@@ -532,12 +532,23 @@ def _walk(top: _Node) -> Iterator[tuple[bool, _Node | str]]:
             stack.extend((False, child) for child in reversed(at.children))
 
 
-def _read(top: _Node, *, whole: bool, edges: dict[int, list[_Paragraph]] | None = None) -> _Words:
-    """The words of `top`. `whole`: with its furniture; what is never shown is left out always."""
+def _read(
+    top: _Node,
+    *,
+    whole: bool,
+    edges: dict[int, list[_Paragraph]] | None = None,
+    most: int | None = None,
+) -> _Words:
+    """The words of `top`. `whole`: with its furniture; what is never shown is left out always.
+    `most`: stop after this many elements and pieces of text."""
     words = _Words()
     walk = _walk(top)
     over: bool | None = None
+    seen = 0
     while True:
+        seen += 1
+        if most is not None and seen > most:
+            return words
         try:
             closes, at = walk.send(over)  # type: ignore[attr-defined]
         except StopIteration:
@@ -562,7 +573,9 @@ def _read(top: _Node, *, whole: bool, edges: dict[int, list[_Paragraph]] | None 
 _PHONE: Final = re.compile(r"(?<![\w/])(?<!\d[.\-])(?:\+|\()?\d[\d\s().\-]{6,40}\d(?!\w)")
 #: One mobile number of several written with nothing but a space between them.
 _MOBILE: Final = re.compile(r"(?:\+?91[\s\-]?)?[6-9]\d{4}[\s\-]?\d{5}(?!\d)")
-_EMAIL: Final = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+")
+#: Looked for only where a word begins, and 64 characters are the most before the `@` (RFC 5321
+#: 4.5.3.1.1): from every character of one endless word, a page would take hours to look through.
+_EMAIL: Final = re.compile(r"(?<![\w.+\-])[\w.+\-]{1,64}@[\w\-]+(?:\.[\w\-]+)+")
 #: An Indian postal code: six digits, often written three and three.
 _PIN: Final = re.compile(r"(?<!\d)[1-9]\d{2}\s?\d{3}(?!\d)")
 _CLOCK: Final = r"\d{1,2}(?:[:.]\d{2})?\s*(?:[ap]\.?\s?m\.?)"
@@ -576,6 +589,8 @@ _YEARS: Final = re.compile(r"(?:19|20)\d\d(?:\D+(?:19|20)\d\d)+")
 #: "Phone:" with the number taken out from after it.
 _BARE_LABEL: Final = re.compile(r"(?:^|(?<=[\s,|]))[^\s:,|]{1,12}\s?:\s*(?=$|[,|]|\S{1,12}\s?:)")
 _MOST_OF: Final = {"phones": 10, "emails": 6, "addresses": 10, "hours": 14}
+#: The different numbers, and addresses, taken out of one line: each is another pass over it.
+_MOST_A_LINE: Final = 40
 #: An address longer than this is a paragraph that names a place.
 _ADDRESS_CHARS: Final = 300
 
@@ -627,8 +642,8 @@ class _Contact:
         """Take what `words` says of reaching the business; the lines that are left."""
         left: list[str] = []
         for line in words.split("\n"):
-            numbers = _phones_in(line)
-            emails = _EMAIL.findall(line)
+            numbers = list(dict.fromkeys(_phones_in(line)))[:_MOST_A_LINE]
+            emails = list(dict.fromkeys(_EMAIL.findall(line)))[:_MOST_A_LINE]
             for number in numbers:
                 self.phone(number)
                 line = line.replace(number, " ")
@@ -984,8 +999,17 @@ def read_page(body: bytes) -> Page:
 _AROUND: Final = frozenset({"main", "article", "section", "svg"})
 
 
+#: What names a link or a heading is in its first elements. One left open holds the rest of the
+#: page, and a thousand of them would be a thousand readings of it.
+_NAME_ELEMENTS: Final = 200
+_NAME_CHARS: Final = 300
+
+
 def _own_words(node: _Node) -> str:
-    return " ".join(" ".join(_read(node, whole=True).said()).split())[:300]
+    if not node.chars:
+        return ""
+    words = _read(node, whole=True, most=_NAME_ELEMENTS)
+    return " ".join(" ".join(words.said()).split())[:_NAME_CHARS]
 
 
 def _link_words(node: _Node) -> str:

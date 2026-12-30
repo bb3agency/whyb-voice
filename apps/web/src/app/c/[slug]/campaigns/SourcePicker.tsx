@@ -17,14 +17,22 @@ import { ActionButton } from "@/components/arc/feedback";
 import { Panel } from "@/components/console/panel";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import type { NewCampaignSource } from "@/lib/api/campaignWorkspace";
-import { useKbNotes, useKbUploads } from "@/lib/api/kb";
+import { useKbNotes, useKbUploads, type KbUpload } from "@/lib/api/kb";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { AddSourceForm } from "./AddSource";
 import { matchesWords } from "./matchWords";
 
-type SourceChoice = { id: string; name: string; kind: string };
+/** One press of the list. A website is one choice of all its pages, as it is one row in Knowledge. */
+type SourceChoice = {
+  key: string;
+  ids: string[];
+  name: string;
+  kind: string;
+  /** The owner keeps it off calls, so nothing is written from it. */
+  offCalls: boolean;
+};
 
 /** Search shows from this many choices on. */
 const SEARCH_FROM = 7;
@@ -36,7 +44,38 @@ const SEARCH_FROM = 7;
 export function useChosenNames(saved: string[]): string[] | null {
   const { choices, ready } = useSourceChoices();
   if (!ready) return null;
-  return choices.filter((choice) => saved.includes(choice.id)).map((choice) => choice.name);
+  return choices.filter((choice) => isChosen(choice, saved)).map((choice) => choice.name);
+}
+
+const isChosen = (choice: SourceChoice, chosen: string[]) => choice.ids.some((id) => chosen.includes(id));
+
+/** A website's name in the list: its address without what every address has. */
+function hostOf(upload: KbUpload): string {
+  try {
+    return new URL(upload.source_url ?? "").hostname.replace(/^www\./, "");
+  } catch {
+    return upload.name;
+  }
+}
+
+function uploadChoices(uploads: readonly KbUpload[]): SourceChoice[] {
+  const sites = new Map<string, SourceChoice>();
+  return uploads.flatMap((upload) => {
+    const offCalls = upload.calls_use === "no";
+    if (!upload.site_id) {
+      const kind = upload.source_kind === "url" ? "Link" : "File";
+      return [{ key: upload.source_id, ids: [upload.source_id], name: upload.name, kind, offCalls }];
+    }
+    const held = sites.get(upload.site_id);
+    if (held) {
+      held.ids.push(upload.source_id);
+      held.offCalls &&= offCalls;
+      return [];
+    }
+    const site = { key: upload.site_id, ids: [upload.source_id], name: hostOf(upload), kind: "Website", offCalls };
+    sites.set(upload.site_id, site);
+    return [site];
+  });
 }
 
 /** The account's knowledge as a pick list: typed notes and uploads, each by its source id. */
@@ -47,15 +86,9 @@ function useSourceChoices() {
   const choices = useMemo<SourceChoice[]>(() => {
     const fromNotes = (notes.data?.notes ?? [])
       .filter((note) => note.state !== "removed")
-      .map((note) => ({ id: note.id, name: note.name, kind: "Note" }));
+      .map((note) => ({ key: note.id, ids: [note.id], name: note.name, kind: "Note", offCalls: false }));
     // A replaced file's old copy is archived; Knowledge hides it, and so does this.
-    const fromUploads = (uploads.data ?? [])
-      .filter((upload) => upload.review_state !== "archived")
-      .map((upload) => ({
-      id: upload.source_id,
-      name: upload.name,
-      kind: upload.source_kind === "url" ? "Link" : "File",
-    }));
+    const fromUploads = uploadChoices((uploads.data ?? []).filter((upload) => upload.review_state !== "archived"));
     return [...fromUploads, ...fromNotes];
   }, [notes.data, uploads.data]);
   return {
@@ -110,12 +143,12 @@ export function SourcePicker<TData, TError, TContext>({
   useUnsavedGuard(dirty);
   const shown = sources.choices.filter((choice) => matchesWords(query, [choice.name, choice.kind]));
   // Picked ids no longer in the list have no box to untick, so they are cleared as a group.
-  const known = new Set(sources.choices.map((choice) => choice.id));
+  const known = new Set(sources.choices.flatMap((choice) => choice.ids));
   const gone = sources.ready ? chosen.filter((id) => !known.has(id)) : [];
-  const toggle = (id: string) =>
+  const toggle = (choice: SourceChoice) =>
     setPicked((current) => {
       const base = current ?? saved;
-      return base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+      return isChosen(choice, base) ? base.filter((id) => !choice.ids.includes(id)) : [...base, ...choice.ids];
     });
 
   if (sources.isLoading) return <Skeleton rows={2} label="Loading what your agents know" />;
@@ -152,19 +185,22 @@ export function SourcePicker<TData, TError, TContext>({
             <legend className="sr-only">{legend}</legend>
             {shown.map((choice) => (
               <label
-                key={choice.id}
+                key={choice.key}
                 title={choice.kind}
                 className={`${PILL} cursor-pointer border-(--button-line) bg-surface text-ink hover:bg-ink/[0.03] has-checked:border-transparent has-checked:bg-brand-soft has-checked:font-semibold has-checked:text-brand-strong has-disabled:cursor-not-allowed has-disabled:opacity-60`}
               >
                 <input
                   type="checkbox"
                   className="peer sr-only"
-                  checked={chosen.includes(choice.id)}
-                  disabled={!canWrite || save.isPending}
-                  onChange={() => toggle(choice.id)}
+                  checked={isChosen(choice, chosen)}
+                  disabled={!canWrite || save.isPending || (choice.offCalls && !isChosen(choice, chosen))}
+                  onChange={() => toggle(choice)}
                 />
                 <Check aria-hidden className="hidden h-3.5 w-3.5 shrink-0 peer-checked:block" strokeWidth={2.5} />
-                <span className="min-w-0 [overflow-wrap:anywhere]">{choice.name}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {choice.name}
+                  {choice.offCalls ? <span className="font-normal text-ink-muted"> · off calls</span> : null}
+                </span>
                 <span className="sr-only">, {choice.kind}</span>
               </label>
             ))}

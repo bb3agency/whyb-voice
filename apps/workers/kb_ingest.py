@@ -590,13 +590,14 @@ NOTHING_READ_DETAIL: Final[dict[str, str]] = {
     "and upload it, or send its pages as photos.",
 }
 
-#: An item its owner keeps off calls, sent again: the version before it, off the calls too, is
-#: replaced as a publish would replace it.
+#: An item its owner keeps off calls (`n`), sent again: the version before it, off the calls too,
+#: is replaced as a publish would replace it.
 _REPLACES_KEPT_OFF_SQL = """
 UPDATE kb_sources o SET status = 'archived', updated_at = now()
 FROM kb_sources n
 WHERE n.id = :sid AND o.tenant_id = n.tenant_id AND o.name = n.name AND o.version < n.version
   AND o.status = 'approved' AND NOT o.is_active
+  AND EXISTS (SELECT 1 FROM kb_uploads u WHERE u.source_id = n.id AND u.calls_use = 'no')
 """
 
 _EARLIER_WORDS_LIVE_SQL = """
@@ -874,9 +875,12 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
         # No script suggestion is queued from it (D-923 retired): an agent has no script of
         # its own, and a line or campaign reads the file when it is picked as a source.
         await _mark(session, upload_id, UPLOAD_PROCESSED)
+        if version is None:
+            await session.execute(text(_REPLACES_KEPT_OFF_SQL), {"sid": source_id})
     if version is None:
         # A later approved version of this name got there first (a re-read of a changed
-        # page racing the client's own edit); this one is archived, not published over it.
+        # page racing the client's own edit) and this one is archived, not published over it; or
+        # its owner said meanwhile to keep it off calls.
         log.info("kb_ingest_superseded", extra={"source_id": str(source_id)})
         return "superseded"
     log.info("kb_ingest_published", extra={"source_id": str(source_id), "version": version})

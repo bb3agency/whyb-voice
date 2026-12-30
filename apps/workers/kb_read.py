@@ -295,13 +295,19 @@ async def page_of_its_own(session: AsyncSession, *, source_id: UUID, body: bytes
     """What a page says; one of a website's, without what the site says on every page. That was
     kept once when the site was read (`kb_site`), so here it is what another page of the site
     holds and this one, read before, does not."""
-    # In a thread, since a page of many blocks is slow to read and this is the event loop.
+    # Read, and compared below, in a thread: a page of many blocks is slow at both, and this is the
+    # event loop.
     page = await asyncio.to_thread(read_page, body)
     rows = (await session.execute(text(_SITE_WORDS_SQL), {"sid": source_id})).all()
     held = [str(row.words) for row in rows if row.its_own]
     if not held:
         return page
-    elsewhere = KeptElsewhere.among(held, (str(row.words) for row in rows if not row.its_own))
+    others = [str(row.words) for row in rows if not row.its_own]
+    return await asyncio.to_thread(_without_the_sites_words, page, held, others)
+
+
+def _without_the_sites_words(page: Page, held: list[str], others: list[str]) -> Page:
+    elsewhere = KeptElsewhere.among(held, others)
     return replace(page, blocks=tuple(blocks_of_its_own(page.blocks, elsewhere)))
 
 
@@ -765,9 +771,16 @@ async def read_kb_upload(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         # own transaction: a publish takes the knowledge lock and makes vendor calls, and a
         # slow vendor must not roll back a paid reading.
         async with tenant_session(tenant_id) as session:
-            held = text("SELECT 1 FROM kb_uploads WHERE source_id = :sid FOR UPDATE")
-            if (await session.execute(held, {"sid": source_id})).first() is None:
+            held = text(
+                "SELECT s.is_active FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id "
+                "WHERE u.source_id = :sid FOR UPDATE OF u"
+            )
+            still = (await session.execute(held, {"sid": source_id})).scalar_one_or_none()
+            if still is None:
                 return "gone"
+            if not still:
+                # Its owner took it off calls since.
+                return outcome
             await kb_service.publish_source(session, tenant_id=tenant_id, source_id=source_id)
         return "read:sent"
     return outcome

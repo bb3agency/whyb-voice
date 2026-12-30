@@ -87,6 +87,7 @@ which is why the provider branch logs `type(failure).__name__` and nothing else.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Any, Final, Literal, NamedTuple
 from uuid import UUID
@@ -122,6 +123,7 @@ from apps.workers import chat
 from apps.workers.background_leg import BackgroundLeg, background_leg
 from apps.workers.extraction import azure_credentials
 from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk
+from apps.workers.redaction import redact
 from apps.workers.set_aside import (
     CRASHED_SET_ASIDE,
     REFUSED_INPUT_SET_ASIDE,
@@ -235,6 +237,10 @@ _MARK_SQL: Final = (
 )
 
 
+#: What `redact` puts in place of a telephone number or an email address, as the English has it.
+_MASKED: Final = re.compile(r"\[(?:redacted|phone[^\]]{0,12})\]", re.IGNORECASE)
+
+
 async def _gloss_one(
     session: AsyncSession,
     *,
@@ -250,6 +256,9 @@ async def _gloss_one(
     a script an agent speaks other than Latin reaches the provider — the asymmetry
     `kb/gloss.needs_gloss` argues, and the reason this feature is nearly free for an
     English-speaking account.
+
+    Telephone numbers and email addresses are masked on the way to the provider, as the data
+    processing agreement says of what a client adds (`apps/web/src/lib/legal/dpa.ts`).
     """
     if not needs_gloss(content):
         await session.execute(
@@ -263,7 +272,7 @@ async def _gloss_one(
         outcome, tier = await chosen.complete(
             [
                 {"role": "system", "content": _SYSTEM_PROMPT},
-                {"role": "user", "content": content},
+                {"role": "user", "content": redact(content).text},
             ],
             timeout_s=GLOSS_TIMEOUT_S,
             task="kb_gloss",
@@ -275,7 +284,9 @@ async def _gloss_one(
         # kept, and this line is what tells an operator the cap is mis-sized.
         log.warning("kb_gloss_truncated", extra={"chunk_id": str(chunk_id)})
 
-    rendered = (outcome.content or "").strip()
+    # The numbers masked above come back from the passage itself (`gloss_key`), so a question that
+    # carries one still finds it.
+    rendered = _MASKED.sub(" ", outcome.content or "").strip()
     gloss = gloss_key(content, rendered, max_chars=MAX_GLOSS_CHARS) if rendered else ""
     if gloss:
         await session.execute(
