@@ -1,13 +1,14 @@
 {
   "id": "add-files-and-links",
-  "title": "Add a file, a photo or a web page",
+  "title": "Add a file, a photo or a website",
   "kind": "how",
   "questions": [
     "How do I upload my price list?",
     "Can my agent read my website?",
     "How do I add a PDF?",
     "Can I send a photo of my menu?",
-    "Why was my file not read?"
+    "Why was my file not read?",
+    "Can it read my whole website, not only one page?"
   ],
   "also": [
     "upload brochure, menu card, catalogue, PDF",
@@ -19,14 +20,14 @@
   "steps": [
     "Open [[Knowledge]] and press [[Teach your agents]].",
     "For a file, choose [[Photo or file]] and add it under [[Your file or photo]].",
-    "For a web page, choose [[Website link]], type the [[Web address]] and press [[Save link]].",
+    "For a website, choose [[Website link]], then [[Whole website]], type the [[Web address]] and press [[Read website]]. For one page, choose [[This page]] and press [[Save link]].",
     "Look at it under [[Files]] or [[Web pages]]. [[In use]] means your agents have it.",
     "If it says [[Check what we read]], press [[Read it and confirm]], then [[Yes, this is right]]."
   ],
   "notes": [
-    "You can send PDF, Word, Excel, CSV, text or a photo, up to 20 MB each.",
-    "A link reads that one page, not the whole website.",
-    "If it could not be read, open it and press [[Read it again]], or send a clearer copy.",
+    "You can send PDF, Word, Excel, CSV, text or a photo, up to 20 MB each. If it could not be read, press [[Read it again]], or send a clearer copy.",
+    "[[Whole website]] starts from the home address and reads its main pages. [[Read more pages]] reads further.",
+    "If a file looks private, we ask before your agents go on using it. You can keep it off calls.",
     "The owner can let staff add too, under [[Who can add]]."
   ],
   "screen": "/c/{slug}/knowledge",
@@ -45,6 +46,7 @@
     "apps/web/src/app/c/[slug]/knowledge/AddDocument.tsx",
     "apps/web/src/app/c/[slug]/knowledge/uploadCopy.ts",
     "apps/web/src/app/c/[slug]/knowledge/UploadList.tsx",
+    "apps/web/src/app/c/[slug]/knowledge/SiteList.tsx",
     "apps/web/src/app/c/[slug]/knowledge/ReaderDrawer.tsx",
     "apps/web/src/app/c/[slug]/knowledge/WhatItKnows.tsx",
     "apps/web/src/app/c/[slug]/knowledge/permissions.tsx",

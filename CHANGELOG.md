@@ -8,6 +8,13 @@ and rises by itself with every release (`apps/web/next.config.ts`). Dates are IS
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
+- **Agents learn from a whole website, and what they know is said in short.** Give the home address and its
+  main pages are read and kept as one website. Every file, page and website opens on a few plain points,
+  with the full words one tap further; calls still use the full words. One that looks private asks before
+  calls go on using it. A website, files or a note can also be added while signing up (D-1348, D-1349, D-1351).
+- **The first agent is written from what the owner said, not from the kind of business.** Who the calls are to
+  and what they are for is read from the owner's own words, and the questions ask only what would change the
+  script (D-1350).
 - **The app can be read in Telugu.** An owner chooses it on Settings, under App language: the Dashboard,
   Calls, Leads, Needs attention and Billing, with the menu and the buttons round every page. The other
   pages are still in English. Nobody's screens change unasked, and callers hear no difference (D-1293).
