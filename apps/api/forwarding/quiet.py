@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
+from apps.api.crm.call_times import CALL_AT, CALLED_SINCE_SQL
 from apps.api.crm.performance import IST_ZONE
 
 log = get_logger(__name__)
@@ -42,7 +43,11 @@ _INBOUND: Final = "c.direction = 'inbound' AND c.forwarding_test_id IS NULL"
 async def last_inbound_at(session: AsyncSession) -> datetime | None:
     return (
         await session.execute(
-            text(f"SELECT max(COALESCE(c.started_at, c.created_at)) FROM calls c WHERE {_INBOUND}")
+            # Newest first and stop: `max()` reads every call in the account has had.
+            text(
+                f"SELECT {CALL_AT} FROM calls c WHERE {_INBOUND} "
+                f"ORDER BY {CALL_AT} DESC, c.id DESC LIMIT 1"
+            )
         )
     ).scalar()
 
@@ -53,7 +58,7 @@ async def normally_gets_calls(session: AsyncSession, *, before: datetime) -> boo
             text(
                 "SELECT count(*), count(DISTINCT (COALESCE(c.started_at, c.created_at) "
                 f"AT TIME ZONE '{IST_ZONE}')::date) FROM calls c "
-                f"WHERE {_INBOUND} AND COALESCE(c.started_at, c.created_at) >= :since "
+                f"WHERE {_INBOUND} AND {CALLED_SINCE_SQL} "
                 "AND COALESCE(c.started_at, c.created_at) < :before"
             ),
             {"since": before - NORMAL_LOOKBACK, "before": before},

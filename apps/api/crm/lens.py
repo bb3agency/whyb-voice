@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
+from apps.api.crm.call_times import CALL_AT, CALLED_SINCE_SQL, called_since_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, WAITING_FOR_US_SQL, stage_name
 from apps.api.crm.note_language import in_callers_words
 from apps.api.crm.schemas import CallLensIn, CapturedFieldFilterIn, LeadLensIn
@@ -111,18 +112,6 @@ class CallFilters:
     callback_open: bool | None = None
     #: True: only the one-off calls a person placed (`calls.placed_by_person`).
     placed_by_person: bool = False
-
-
-#: When a call happened, for filtering and ordering the log: when it connected, else when it
-#: was placed or arrived. On `started_at` alone a call still ringing, and one nobody
-#: answered, fell outside every date range and sorted below the whole history.
-CALL_AT: Final = "COALESCE(c.started_at, c.created_at)"
-#: `CALL_AT >= :since`, said over the two columns themselves. PostgreSQL does not take the
-#: COALESCE as an index condition under row security, so a read of the last days written with it
-#: reads every call the account has; this one is served by `ix_calls_tenant_started`.
-CALLED_SINCE_SQL: Final = (
-    "(c.started_at >= :since OR (c.started_at IS NULL AND c.created_at >= :since))"
-)
 
 
 def call_where(filters: CallFilters) -> tuple[str, dict[str, Any]]:
@@ -285,7 +274,7 @@ def lead_row_clauses(filters: LeadRowFilters, params: dict[str, Any]) -> list[st
         params["lens_created_to"] = day_after(filters.created_to)
     last_call: list[str] = []
     if filters.last_call_from is not None:
-        last_call.append(f"{CALL_AT} >= :lens_call_from")
+        last_call.append(called_since_sql(":lens_call_from"))
         params["lens_call_from"] = day_start(filters.last_call_from)
     if filters.last_call_to is not None:
         last_call.append(f"{CALL_AT} < :lens_call_to")
@@ -491,6 +480,7 @@ def _days(what: str, start: date | None, end: date | None) -> str:
 
 
 __all__ = [
+    "CALLED_SINCE_SQL",
     "CALL_AT",
     "LEAD_ROW_FILTER_FIELDS",
     "CallFilters",

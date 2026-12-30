@@ -35,7 +35,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 
-from apps.api.crm.lens import CALL_AT, CALL_STATUS_GROUPS, CALLED_SINCE_SQL, day_start
+from apps.api.crm.call_times import CALL_AT, CALLED_SINCE_SQL
+from apps.api.crm.lens import CALL_STATUS_GROUPS, day_start
 from apps.api.crm.outcomes import said_no_sql, unserved_sql
 
 #: The `calls.status` values of a call that never connected: the call log's "missed".

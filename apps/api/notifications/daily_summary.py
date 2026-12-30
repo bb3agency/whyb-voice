@@ -41,13 +41,14 @@ from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.email_layout import NO_NAME, hidden_number
 from apps.api.core.errors import ProblemError
 from apps.api.crm.attention import goal_outcome_labels
+from apps.api.crm.call_times import CALL_AT, called_since_sql
 from apps.api.crm.lead_definition import (
     BECAME_LEADS_SQL,
     GOAL_BAND,
     goal_reached_words,
     stage_name,
 )
-from apps.api.crm.lens import CALL_AT, CALL_STATUS_GROUPS
+from apps.api.crm.lens import CALL_STATUS_GROUPS
 from apps.api.crm.performance import CONNECTED_SQL
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
@@ -199,7 +200,7 @@ def _one_line(value: str | None) -> str | None:
 _CALLS_SQL: Final = text(
     f"SELECT count(*) FILTER (WHERE {CONNECTED_SQL}), "
     "count(*) FILTER (WHERE c.direction = 'inbound' AND c.status = ANY(:missed)) "
-    f"FROM calls c WHERE {CALL_AT} >= :start AND {CALL_AT} < :end "
+    f"FROM calls c WHERE {called_since_sql(':start')} AND {CALL_AT} < :end "
     "AND NOT (trial_call OR paid_test_call) AND forwarding_test_id IS NULL"
 )
 #: The evening's calls, by when each was settled rather than when it began: a caller on the line
@@ -213,7 +214,7 @@ _SETTLED_CALLS_SQL: Final = text(
     "SELECT c.status, c.direction, c.duration_s, "
     "COALESCE((SELECT min(u.created_at) FROM usage_events u "
     f"WHERE u.call_id = c.id), GREATEST(c.ended_at, {CALL_AT}) + :unsettled) AS settled "
-    f"FROM calls c WHERE {CALL_AT} >= :began AND {CALL_AT} < :end "
+    f"FROM calls c WHERE {called_since_sql(':began')} AND {CALL_AT} < :end "
     "AND NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL) calls "
     "WHERE settled >= :start AND settled < :end"
 )

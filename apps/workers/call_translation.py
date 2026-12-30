@@ -69,6 +69,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.crm.call_times import called_since_sql
 from apps.api.crm.note_language import read_language, shown_note
 from apps.api.crm.step_progress import holder_script, stored_progress
 from apps.api.db.result import rowcount_of
@@ -161,7 +162,7 @@ _NOTES_CANDIDATES_SQL: Final = (
     "     OR (o.notes_language NOT LIKE 'en%' AND c.next_step <> '' AND "
     "         c.notes_local->'next_step'->>'of' IS DISTINCT FROM md5(c.next_step))) "
     "AND c.erased_subject_ref IS NULL "
-    "AND COALESCE(c.started_at, c.created_at) >= now() - :window "
+    f"AND {called_since_sql('now() - :window')} "
     "AND (CAST(:before_at AS timestamptz) IS NULL "
     "     OR (COALESCE(c.started_at, c.created_at), c.id) "
     "        < (CAST(:before_at AS timestamptz), CAST(:before_id AS uuid))) "
