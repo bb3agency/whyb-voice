@@ -127,4 +127,29 @@ describe("the toast stack's pause", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(undo).toHaveBeenCalledTimes(1);
   });
+
+  it("SHOWS A PHONE ONE MESSAGE AT A TIME, the newest, and gives an unread error its turn again", async () => {
+    const wide = window.innerWidth;
+    window.innerWidth = 360;
+    try {
+      render(
+        <ToastProvider>
+          <Grab />
+        </ToastProvider>,
+      );
+      await act(async () => {
+        api?.toast({ kind: "error", title: "Could not save" });
+        api?.toast({ kind: "success", title: "Moved" });
+      });
+      expect(screen.getAllByRole("group").map((card) => card.getAttribute("aria-label"))).toEqual(["Done: Moved"]);
+      for (let step = 0; step < 70; step += 1) {
+        await act(async () => {
+          vi.advanceTimersByTime(100);
+        });
+      }
+      expect(screen.getAllByRole("group").map((card) => card.getAttribute("aria-label"))).toEqual(["Error: Could not save"]);
+    } finally {
+      window.innerWidth = wide;
+    }
+  });
 });
