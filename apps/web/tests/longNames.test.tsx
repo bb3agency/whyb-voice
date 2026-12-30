@@ -5,6 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import InboundPage from "@/app/c/[slug]/inbound/page";
+import { DialerPicker } from "@/app/c/[slug]/leads/DialerPicker";
 import { WholeFigures } from "@/components/console/rowValue";
 import type { InboundLine } from "@/lib/api/inboundLines";
 
@@ -47,6 +48,17 @@ describe("a name too long for a phone", () => {
   it("wraps in a folded row's title, which stands beside a badge", () => {
     const fold = readFileSync(join(__dirname, "..", "src/app/c/[slug]/campaigns/FoldSection.tsx"), "utf8");
     expect(fold).toContain('<span className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{title}</span>');
+  });
+});
+
+describe("the agent who calls from People", () => {
+  it("is cut short beside its label, however long the name is", () => {
+    render(
+      <DialerPicker unavailable={null} canCall dialers={[{ id: "a", name: LONG }, { id: "b", name: "Asha" }]} selectedAgentId="a" onSelect={() => {}} />,
+    );
+    // A select is as wide as its longest option unless it is told otherwise.
+    const classes = screen.getByRole("combobox", { name: "Agent that places calls from this table" }).className.split(" ");
+    expect(classes).toEqual(expect.arrayContaining(["max-w-full", "sm:max-w-72", "sm:truncate"]));
   });
 });
 
