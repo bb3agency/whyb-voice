@@ -93624,6 +93624,11 @@
             "title": "Paid Inr",
             "type": "string"
           },
+          "payment_disputed": {
+            "default": false,
+            "title": "Payment Disputed",
+            "type": "boolean"
+          },
           "prepaid": {
             "title": "Prepaid",
             "type": "boolean"

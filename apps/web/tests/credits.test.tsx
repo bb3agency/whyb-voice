@@ -66,6 +66,7 @@ const LOTS_ROUTE = WALLET_LOTS_PATH;
 
 function wallet(over: Partial<Wallet> = {}): Wallet {
   return {
+    payment_disputed: false,
     tenant_id: "o1",
     prepaid: true,
     balance_inr: "3400.00",
@@ -441,6 +442,17 @@ describe("an empty wallet: what stopped, and what emphatically did not", () => {
     await expectNoA11yViolations(container, "c/[slug]/credits — empty wallet");
   });
 
+  it("does not promise calls out on new credit while a payment is disputed", async () => {
+    const { container } = await renderBillingHub(
+      routes({
+        [WALLET]: wallet({ balance_inr: "-120.00", outbound_stopped: true, is_low: true, payment_disputed: true }),
+      }),
+    );
+    fireEvent.click(within(await screen.findByRole("alert")).getByText("Why?"));
+    expect(container.textContent).toContain("Outgoing calls stay paused until the bank decides the disputed payment.");
+    expect(container.textContent).not.toContain("campaigns and call-backs all start again straight away");
+  });
+
   it("during a free trial, warns of nothing and says an empty balance stops no calls", async () => {
     /* D-536: while a trial runs the wallet is not debited and an empty one stops neither
        direction, so the run-out banner and the running-low banner would both be false. */
@@ -462,6 +474,12 @@ describe("an empty wallet: what stopped, and what emphatically did not", () => {
     expect(container.textContent).not.toContain("ran out");
     expect(container.textContent).not.toContain("Outgoing calls stop when this reaches zero");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not say how long credit lasts while a trial takes nothing from it, as Home does not", async () => {
+    const { container } = await renderBillingHub(routes({ [WALLET]: wallet({ minutes_left: null, trial: activeTrialBlock() }) }));
+    await screen.findByText(/Free trial · calls free until/);
+    expect(container.textContent).not.toContain("Lasts about");
   });
 
   it("does not tell a brand-new account that its credit ran out", async () => {

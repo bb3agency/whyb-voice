@@ -74,6 +74,7 @@ const ME: Me = {
  */
 function wallet(over: Partial<Wallet> = {}): Wallet {
   return {
+    payment_disputed: false,
     tenant_id: "o1",
     prepaid: true,
     balance_inr: "1200.00",

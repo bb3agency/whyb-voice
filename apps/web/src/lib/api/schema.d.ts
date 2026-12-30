@@ -52966,6 +52966,11 @@ export interface components {
             outbound_stopped: boolean;
             /** Paid Inr */
             paid_inr: string;
+            /**
+             * Payment Disputed
+             * @default false
+             */
+            payment_disputed: boolean;
             /** Prepaid */
             prepaid: boolean;
             runway: components["schemas"]["RunwayOut"];

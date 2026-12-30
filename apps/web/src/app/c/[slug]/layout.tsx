@@ -29,7 +29,7 @@ import { ClientShellFallback } from "./ClientShellFallback";
 import { ClientSidebar } from "./ClientSidebar";
 import { ClientTopHeader, CreditStrip } from "./ClientTopHeader";
 import { PhoneBar } from "./PhoneBar";
-import { SuspendedNotice } from "./SuspendedNotice";
+import { DisputeNotice, SuspendedNotice } from "./SuspendedNotice";
 import { TrialBanner } from "./TrialBanner";
 import { ViewAsBanner } from "./ViewAsBanner";
 import { WrongAccountRedirect } from "./WrongAccountRedirect";
@@ -166,6 +166,7 @@ function Notices({ slug }: { slug: string }) {
       </FrameGuard>
       <FrameGuard part="suspension notice">
         <SuspendedNotice />
+        <DisputeNotice />
       </FrameGuard>
       {/* Phones only: the bar has no room for the credit chip there. */}
       <FrameGuard part="credit notice">

@@ -74,7 +74,8 @@ export function WalletHero({
         : null;
   // Nothing is left to last, so "about 0 days" would only repeat the balance.
   const spent = owed !== null || !hasNonZeroDigit(wallet.balance_inr);
-  const runway = spent ? null : runwayFigure(wallet.runway);
+  // A trial takes nothing from the credit, so how long it lasts is not a question yet, as on Home.
+  const runway = spent || trial !== null ? null : runwayFigure(wallet.runway);
   const lapse = firstLapse(lots);
   const lapseDay = lapse ? formatISTDate(lapse.expires_at) : null;
 
@@ -186,7 +187,7 @@ export function WalletNotice({
         why={
           /* `funded === null`: the history has not arrived, so the sentence must be
              true of both a spent wallet and one that never had credit. */
-          dayOne || funded === null ? HERO_COPY.dayOneWhy : HERO_COPY.stoppedWhy
+          wallet.payment_disputed ? HERO_COPY.disputedWhy : dayOne || funded === null ? HERO_COPY.dayOneWhy : HERO_COPY.stoppedWhy
         }
       >
         {dayOne ? HERO_COPY.dayOneLine : HERO_COPY.stoppedLine}
@@ -211,6 +212,9 @@ export const HERO_COPY = {
   get stoppedTitle() { return say("Credit ran out. All calls stopped."); },
   get stoppedLine() { return say("No outgoing calls. Agents don't answer incoming ones."); },
   get stoppedWhy() { return say("Callers hear a short apology that gives no reason and says nothing about your account. Add credit and answering, campaigns and call-backs all start again straight away."); },
+  /** Credit starts the answering again and not the calls out, as the low-credit email says. */
+  disputedWhy:
+    "Callers hear a short apology that gives no reason and says nothing about your account. Add credit and your agents answer again straight away. Outgoing calls stay paused until the bank decides the disputed payment.",
   get dayOneTitle() { return say("Add credit to start calling"); },
   get dayOneLine() { return say("Until then, agents won't call or answer."); },
   get dayOneWhy() { return say("Callers hear a short apology that gives no reason and says nothing about your account. Add credit and answering, campaigns and call-backs start straight away."); },
