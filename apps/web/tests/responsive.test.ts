@@ -818,3 +818,17 @@ describe("a column is never cut when the table has room", () => {
     expect(ui).toMatch(/edgeCue && "scroll-shadow-x"/);
   });
 });
+
+describe("a finger's buttons are taller and wider than a mouse's", () => {
+  const TOUCH = 44;
+  const REM = 16;
+
+  it("gives the campaign rows a column that holds two of them", () => {
+    const list = read(join(SRC, "app", "c", "[slug]", "campaigns", "CampaignsListScreen.tsx"));
+    const mouse = [...list.matchAll(/ md:grid-cols-\[minmax\(0,1fr\)_15\.25rem_[\d.]+rem\]/g)];
+    const finger = [...list.matchAll(/touch:md:grid-cols-\[minmax\(0,1fr\)_15\.25rem_([\d.]+)rem\]/g)];
+    expect(finger.length).toBeGreaterThan(0);
+    expect(finger, "each row with a fixed button column needs its touch width").toHaveLength(mouse.length);
+    for (const [, width] of finger) expect(Number(width) * REM).toBeGreaterThanOrEqual(TOUCH * 2 + 8);
+  });
+});
