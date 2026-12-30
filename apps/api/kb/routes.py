@@ -25,13 +25,14 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.upload_route import UploadRoute
-from apps.api.kb import service, store, uploads, versions
+from apps.api.kb import service, sites, store, uploads, versions
 from apps.api.kb.curation import (
     goes_live_without_review,
     read_switch,
     requires_kb_curation,
     write_switch,
 )
+from apps.api.kb.digest import Topic, WrittenFor, use_on_calls
 from apps.api.kb.models import READ_COPY_KINDS
 from apps.api.kb.reading import queue_read
 from apps.api.kb.withdrawn import scripts_holding, words_of
@@ -47,6 +48,10 @@ Session = Annotated[AsyncSession, Depends(db, scope="function")]
 _AGENT_ID_DEPRECATED = (
     "Deprecated and ignored: knowledge is shared by every agent of the account (D-689)."
 )
+
+
+#: How saying a source in short went (`kb.models.DIGEST_STATES`).
+DigestState = Literal["writing", "ready", "failed", "no_allowance"]
 
 
 class SourceOut(Strict):
@@ -154,6 +159,21 @@ async def still_in_scripts(
     ]
 
 
+class DigestPointOut(Strict):
+    topic: Topic
+    text: str
+
+
+class DigestOut(Strict):
+    """What a file, a page or a website says, in short (`kb/digest.Digest`)."""
+
+    about: str
+    written_for: WrittenFor
+    #: The source calls itself confidential, or is plainly internal.
+    private: bool
+    points: list[DigestPointOut]
+
+
 class UploadOut(Strict):
     """One uploaded document or link, as a client's screen shows it.
 
@@ -212,6 +232,15 @@ class UploadOut(Strict):
     #: section of a guide); `GET /sources/{source_id}/preview` lists them. For a link this is
     #: our copy of the page: the agents read the page itself.
     facts_count: int = 0
+    #: The website this page was found on (`SiteOut.id`), for the screen to show it under.
+    site_id: UUID | None = None
+    #: What it says in short, and how writing that went: `writing` ·
+    #: `ready` · `failed` · `no_allowance`, or None before it is asked for.
+    digest: DigestOut | None = None
+    digest_state: DigestState | None = None
+    #: The owner's answer to "should agents use it on calls?": `asked` · `yes` · `no`, or None
+    #: where there is nothing to ask.
+    calls_use: Literal["asked", "yes", "no"] | None = None
 
 
 class TextSectionOut(Strict):
@@ -393,6 +422,182 @@ async def add_link(
     return UploadOut.model_validate(result)
 
 
+# --- websites (D-1348) ---------------------------------------------------------------
+
+
+class SiteIn(Strict):
+    #: Any page of the site, with or without `https://`. BOUNDED for `LinkIn.url`'s reason.
+    url: str = Field(min_length=4, max_length=2048)
+
+
+class SiteReadIn(Strict):
+    #: Read further pages, up to the most one site may have, besides those read before.
+    more: bool = False
+
+
+class SitePageOut(Strict):
+    upload_id: UUID
+    source_id: UUID
+    name: str
+    url: str
+    read_state: str | None = None
+    digest_state: DigestState | None = None
+
+
+class UseOnCallsIn(Strict):
+    use: bool
+
+
+class SiteOut(Strict):
+    """One website of the client: one row on the screen, its pages behind a tap."""
+
+    id: UUID
+    home_url: str
+    host: str
+    state: Literal["reading", "ready", "failed"]
+    #: Why it failed, or what was left out, written for the client.
+    detail: str | None = None
+    pages_read: int
+    #: The pages worth reading, read or not.
+    pages_found: int
+    can_read_more: bool
+    pages: list[SitePageOut]
+    digest: DigestOut | None = None
+    digest_state: DigestState | None = None
+    read_at: datetime | None = None
+    created_at: datetime
+
+
+async def _site_audit(
+    session: AsyncSession,
+    principal: Principal,
+    request: Request,
+    *,
+    action: str,
+    site_id: UUID,
+    summary: dict[str, object],
+) -> None:
+    """Counts and ids; the address is the client's business data (hard rule 6)."""
+    await write_audit(
+        session,
+        action=action,
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="kb_site",
+        object_id=str(site_id),
+        ip=client_request_ip(request),
+        summary=summary,
+    )
+
+
+@router.post(
+    "/sites",
+    response_model=SiteOut,
+    status_code=201,
+    openapi_extra=permission_meta("kb:write"),
+    summary="Add a whole website as knowledge",
+    description=(
+        "Finds the pages that matter (what the business is, sells, charges and where it is) and "
+        "adds each as a link. Poll the site for `state`. A website already added is read again."
+    ),
+)
+async def add_site(
+    payload: SiteIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires_kb_curation()),
+) -> SiteOut:
+    assert principal.tenant_id is not None
+    site = await sites.add_site(
+        session,
+        tenant_id=principal.tenant_id,
+        url=payload.url,
+        submitted_by=principal.user_id,
+        auto_approve=goes_live_without_review(
+            realm=principal.realm, impersonating=principal.impersonating
+        ),
+    )
+    await _site_audit(
+        session, principal, request, action="kb.site_added", site_id=site["id"], summary={}
+    )
+    return SiteOut.model_validate(site)
+
+
+@router.get(
+    "/sites",
+    response_model=list[SiteOut],
+    openapi_extra=permission_meta("agents:read"),
+    summary="Every website added as knowledge, with its pages",
+)
+async def list_sites(
+    session: Session, _: Principal = Depends(requires("agents:read"))
+) -> list[SiteOut]:
+    return [SiteOut.model_validate(site) for site in await sites.list_sites(session)]
+
+
+@router.post(
+    "/sites/{site_id}/read",
+    response_model=SiteOut,
+    openapi_extra=permission_meta("kb:write"),
+    summary="Read a website again, or further",
+    description=(
+        "Adds the pages it has now and removes those that are gone. With `more`, reads further "
+        "pages too. A website being read is left to finish."
+    ),
+)
+async def read_site(
+    site_id: UUID,
+    payload: SiteReadIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires_kb_curation()),
+) -> SiteOut:
+    assert principal.tenant_id is not None
+    site = await sites.read_site(
+        session,
+        tenant_id=principal.tenant_id,
+        site_id=site_id,
+        more=payload.more,
+        submitted_by=principal.user_id,
+        auto_approve=goes_live_without_review(
+            realm=principal.realm, impersonating=principal.impersonating
+        ),
+    )
+    await _site_audit(
+        session,
+        principal,
+        request,
+        action="kb.site_read",
+        site_id=site_id,
+        summary={"more": payload.more},
+    )
+    return SiteOut.model_validate(site)
+
+
+@router.delete(
+    "/sites/{site_id}",
+    status_code=204,
+    openapi_extra=permission_meta("kb:write"),
+    summary="Remove a website and every page under it from every agent, and delete them",
+)
+async def delete_site(
+    site_id: UUID,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires_kb_curation()),
+) -> None:
+    assert principal.tenant_id is not None
+    removed = await sites.remove_site(session, tenant_id=principal.tenant_id, site_id=site_id)
+    await _site_audit(
+        session,
+        principal,
+        request,
+        action="kb.site_removed",
+        site_id=site_id,
+        summary={"pages": removed},
+    )
+
+
 @router.get(
     "/uploads",
     response_model=list[UploadOut],
@@ -422,6 +627,40 @@ async def list_uploads(
 async def read_upload(
     upload_id: UUID, session: Session, _: Principal = Depends(requires("agents:read"))
 ) -> UploadOut:
+    return UploadOut.model_validate(await uploads.get_upload(session, upload_id))
+
+
+@router.put(
+    "/uploads/{upload_id}/use-on-calls",
+    response_model=UploadOut,
+    openapi_extra=permission_meta("kb:write"),
+    summary="Whether agents may use a file on calls",
+    description=(
+        "Answers the question asked of a source written for investors or staff, or marked "
+        "private. `false` takes it off every agent and keeps it; `true` puts it back."
+    ),
+)
+async def use_upload_on_calls(
+    upload_id: UUID,
+    payload: UseOnCallsIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires_kb_curation()),
+) -> UploadOut:
+    assert principal.tenant_id is not None
+    await use_on_calls(
+        session, tenant_id=principal.tenant_id, upload_id=upload_id, use=payload.use
+    )
+    await write_audit(
+        session,
+        action="kb.used_on_calls" if payload.use else "kb.kept_off_calls",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="kb_upload",
+        object_id=str(upload_id),
+        ip=client_request_ip(request),
+        summary={},
+    )
     return UploadOut.model_validate(await uploads.get_upload(session, upload_id))
 
 

@@ -125,9 +125,8 @@ async def test_without_a_job_the_agent_is_blank_as_before() -> None:
 
 async def test_during_the_first_run_pips_agent_is_the_first_runs_own() -> None:
     """Made from the first-agent chat, the agent is the one the screen's card and What first
-    use, with its notice job queued; a second create makes an ordinary agent."""
+    use, both notices off (D-1360); a second create makes an ordinary agent."""
     from apps.api.first_run import service as first_run
-    from apps.api.first_run.work import NOTICE_JOB
 
     tenant_id, _slug, token = await _make_tenant()
     async with tenant_session(tenant_id) as session:
@@ -137,18 +136,13 @@ async def test_during_the_first_run_pips_agent_is_the_first_runs_own() -> None:
     agent_id = UUID(receipt.object_id)
     async with tenant_session(tenant_id) as session:
         state = await first_run.read_state(session, tenant_id=tenant_id)
-    async with untenanted_session() as session:
-        queued = (
+        notices = (
             await session.execute(
-                text(
-                    "SELECT count(*) FROM outbox_messages "
-                    "WHERE job = :j AND payload->>'agent_id' = :a"
-                ),
-                {"j": NOTICE_JOB, "a": str(agent_id)},
+                text("SELECT notice_ai_enabled, notice_recording_enabled FROM organizations")
             )
-        ).scalar()
+        ).one()
     assert state.agent_id == agent_id and state.due
-    assert queued == 1
+    assert tuple(notices) == (False, False)
     second = await _run(tenant_id, token, "agent_create", _create("Ravi", "outbound", None))
     async with tenant_session(tenant_id) as session:
         again = await first_run.read_state(session, tenant_id=tenant_id)

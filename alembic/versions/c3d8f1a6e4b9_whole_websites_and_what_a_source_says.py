@@ -41,6 +41,7 @@ def upgrade() -> None:
         sa.Column("pages_wanted", sa.Integer(), nullable=False),
         sa.Column("pages_found", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("auto_approve", sa.Boolean(), nullable=False, server_default=sa.text("false")),
+        sa.Column("left_out", postgresql.ARRAY(sa.Text()), nullable=False, server_default="{}"),
         sa.Column("created_by", sa.UUID(), nullable=True),
         sa.Column("read_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("digest", postgresql.JSONB(), nullable=True),

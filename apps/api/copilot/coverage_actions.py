@@ -741,7 +741,9 @@ async def _execute_site_act(
     session: AsyncSession, actor: ToolActor, found: ItemText, act: RefreshAct
 ) -> str:
     """What was done to the website, in the person's words."""
+    from apps.api.copilot.actions import actor_realm
     from apps.api.kb import uploads
+    from apps.api.kb.curation import goes_live_without_review
     from apps.api.kb.sites import read_site
 
     site_id = _item_id(found)
@@ -755,7 +757,16 @@ async def _execute_site_act(
                 principal=_principal_of(actor),
             )
         return "Approved. Agents use it from the next call."
-    await read_site(session, tenant_id=actor.tenant_id, site_id=site_id, more=act == "read_more")
+    await read_site(
+        session,
+        tenant_id=actor.tenant_id,
+        site_id=site_id,
+        more=act == "read_more",
+        submitted_by=actor.user_id,
+        auto_approve=goes_live_without_review(
+            realm=actor_realm(actor), impersonating=actor.impersonating
+        ),
+    )
     return "We are reading it. Pages appear on the Knowledge screen over a few minutes."
 
 

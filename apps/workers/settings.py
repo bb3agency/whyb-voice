@@ -385,6 +385,7 @@ from apps.workers.kb_ingest import (
     sweep_kb_uploads,
 )
 from apps.workers.kb_read import read_kb_upload
+from apps.workers.kb_site import read_kb_site
 from apps.workers.kb_teach import run_kb_teaching
 from apps.workers.kept_phones import KEEP_MINUTES as KEEP_PHONES_MINUTES
 from apps.workers.kept_phones import KEEP_SECOND as KEEP_PHONES_SECOND
@@ -1021,6 +1022,9 @@ FUNCTIONS: list[Any] = [
         # D-893 L8. Read one saved PDF or link again ("Read it again", the backfill script),
         # enqueued through the OUTBOX (`kb/reading.py`).
         read_kb_upload,
+        # D-1348. Reads a client's website, enqueued through the OUTBOX (`kb/sites.py`) and by
+        # itself where one job was not enough.
+        read_kb_site,
         # D-1313. Reads one raw list of people added to a campaign, enqueued through the OUTBOX
         # with the list's row (`campaigns/lists.queue_reading`).
         read_contact_list,

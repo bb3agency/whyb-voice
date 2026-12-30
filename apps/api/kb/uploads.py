@@ -68,6 +68,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.integrations.egress_guard import EgressRefusedError, assert_public_http_url
 from apps.api.kb.curation import goes_live_without_review
+from apps.api.kb.digest import shown_digest
 from apps.api.kb.models import UPLOAD_RECEIVED, text_is_read
 from apps.api.kb.service import (
     approve_source,
@@ -76,7 +77,7 @@ from apps.api.kb.service import (
     lock_tenant_knowledge,
     refuse_reserved_name,
     upload_reaches_agents,
-    withdraw_source,
+    withdraw_sources,
 )
 from apps.api.reliability.service import enqueue_outbox
 
@@ -600,6 +601,15 @@ async def or_no_file(key: str) -> AsyncIterator[None]:
         raise
 
 
+#: The owner's answer to "should agents use it on calls?" (`digest.use_on_calls`) on the version
+#: before `:sid` of the same name.
+ANSWER_BEFORE_SQL: Final = (
+    "SELECT u.calls_use FROM kb_uploads u JOIN kb_sources o ON o.id = u.source_id "
+    "JOIN kb_sources n ON n.tenant_id = o.tenant_id AND n.name = o.name "
+    "WHERE n.id = :sid AND o.id <> n.id ORDER BY o.version DESC LIMIT 1"
+)
+
+
 async def _record_upload(
     session: AsyncSession,
     *,
@@ -636,8 +646,10 @@ async def _record_upload(
         text(
             "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, "
             "original_key, original_filename, original_bytes, original_sha256, "
-            "content_type, ingest_status, created_at, updated_at) VALUES (:id, :tid, :sid, "
-            ":kind, :key, :fname, :bytes, :sha, :ctype, :status, now(), now())"
+            "content_type, ingest_status, calls_use, created_at, updated_at) VALUES (:id, :tid, "
+            ":sid, :kind, :key, :fname, :bytes, :sha, :ctype, :status, "
+            # The owner's answer is about the item, so a file sent in place of it keeps it.
+            f"({ANSWER_BEFORE_SQL}), now(), now())"
         ),
         {
             "id": upload_id,
@@ -696,8 +708,14 @@ async def create_link(
     url: str,
     submitted_by: UUID | None,
     auto_approve: bool,
+    site_id: UUID | None = None,
+    title: str | None = None,
 ) -> dict[str, Any]:
-    """Register a web page as knowledge. The ENGINE scrapes it; we only vet and watch it.
+    """Register a web page as knowledge.
+
+    `site_id`: it was found on a website that is being read (`workers/kb_site`), which has its
+    words already and publishes all of the site's pages together, so no job is queued to do
+    either. `title`: what it is called where the client gave no name.
 
     **THE SSRF GATE RUNS HERE AND AGAIN AT EVERY FETCH.** A URL a client types is a URL our
     network will resolve and open, because the re-scrape sweep reads the page to notice a
@@ -726,7 +744,7 @@ async def create_link(
         ) from refused
 
     source_name = await name_for_new_item(
-        session, tenant_id=tenant_id, given=name, fallback=_name_from_url(url)
+        session, tenant_id=tenant_id, given=name, fallback=title or _name_from_url(url)
     )
     source_id, version, status = await insert_source_version(
         session,
@@ -741,8 +759,8 @@ async def create_link(
     await session.execute(
         text(
             "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, "
-            "source_url, ingest_status, created_at, updated_at) VALUES (:id, :tid, "
-            ":sid, 'url', :url, :status, now(), now())"
+            "source_url, ingest_status, site_id, created_at, updated_at) VALUES (:id, :tid, "
+            ":sid, 'url', :url, :status, :site, now(), now())"
         ),
         {
             "id": upload_id,
@@ -750,11 +768,13 @@ async def create_link(
             "sid": source_id,
             "url": url[:2048],
             "status": UPLOAD_RECEIVED,
+            "site": site_id,
         },
     )
-    await enqueue_ingest(
-        session, tenant_id=tenant_id, source_id=source_id, may_self_approve=bool(auto_approve)
-    )
+    if site_id is None:
+        await enqueue_ingest(
+            session, tenant_id=tenant_id, source_id=source_id, may_self_approve=bool(auto_approve)
+        )
     log.info(
         "kb_link_received",
         extra={
@@ -781,6 +801,7 @@ async def create_link(
         "read_detail": None,
         "page_count": None,
         "reaches_agents": False,
+        "site_id": site_id,
     }
 
 
@@ -806,7 +827,8 @@ SELECT u.id, u.source_id, s.name, u.source_kind, u.ingest_status,
        u.ingest_detail, s.status, s.is_active, s.version, u.original_filename,
        u.original_bytes, u.source_url, u.change_detected_at, u.created_at, u.updated_at,
        u.text_provenance, u.read_state, u.read_detail, u.page_count, u.call_instructions,
-       (SELECT count(*) FROM kb_documents d WHERE d.source_id = u.source_id) AS facts
+       (SELECT count(*) FROM kb_documents d WHERE d.source_id = u.source_id) AS facts,
+       u.site_id, u.digest, u.digest_state, u.calls_use
 FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
 """
 
@@ -814,9 +836,10 @@ FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
 async def list_uploads(
     session: AsyncSession, *, limit: int = MAX_UPLOADS_PAGE
 ) -> list[dict[str, Any]]:
-    """Every upload and link this tenant has, newest first, replaced versions after the
-    rest: a page that reads differently every day leaves one a day, and newest first alone
-    would let them push the files in use past `limit`. RLS does the scoping.
+    """Every upload and link this tenant has, newest first, a website's pages after the rest and
+    replaced versions last: a page that reads differently every day leaves one a day, a site is
+    up to fifty pages, and newest first alone would let them push the files in use past `limit`.
+    RLS does the scoping.
 
     The JOIN to `kb_sources` is not decoration: the review state, the live flag and the
     NAME live there and are deliberately not duplicated here, so a screen that shows an
@@ -824,7 +847,10 @@ async def list_uploads(
     """
     rows = (
         await session.execute(
-            text(f"{_LIST_SQL} ORDER BY s.status = 'archived', u.created_at DESC LIMIT :limit"),
+            text(
+                f"{_LIST_SQL} ORDER BY s.status = 'archived', u.site_id IS NOT NULL, "
+                "u.created_at DESC LIMIT :limit"
+            ),
             {"limit": limit},
         )
     ).all()
@@ -866,6 +892,10 @@ def _row_out(row: Any) -> dict[str, Any]:
         "text_provenance": row[15],
         "call_instructions": list(row[19] or []),
         "facts_count": int(row[20]),
+        "site_id": row[21],
+        "digest": shown_digest(row[22]),
+        "digest_state": row[23],
+        "calls_use": row[24],
     }
 
 
@@ -1001,10 +1031,29 @@ async def drop_stored_files(session: AsyncSession, *, tenant_id: UUID, upload_id
 
 
 async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UUID) -> None:
-    """Take an upload off the agents and delete it, with its versions no agent uses: the screen
-    says our copy is deleted. Removing a version that was itself replaced takes only that one.
+    """Remove one, as a person asks for it. A page of a website is remembered as left out, so
+    reading the website again does not bring back what its owner took away."""
+    await session.execute(
+        text(
+            "UPDATE kb_sites k SET left_out = array_append(k.left_out, u.source_url), "
+            "updated_at = now() FROM kb_uploads u WHERE u.id = :id AND k.id = u.site_id "
+            "AND u.source_url IS NOT NULL AND u.source_url <> ALL (k.left_out)"
+        ),
+        {"id": upload_id},
+    )
+    if not await remove_uploads(session, tenant_id=tenant_id, upload_ids=[upload_id]):
+        raise ProblemError.not_found("Knowledge upload")
 
-    `withdraw_source` runs first, under the same lock a publish takes, so the agents' T0
+
+async def remove_uploads(
+    session: AsyncSession, *, tenant_id: UUID, upload_ids: Sequence[UUID]
+) -> int:
+    """Take uploads off the agents and delete them, each with its versions no agent uses: the
+    screen says our copy is deleted. Removing a version that was itself replaced takes only that
+    one. Several at once (a website's pages) are taken off in one refresh of the agents. Answers
+    how many of `upload_ids` were there.
+
+    `withdraw_sources` runs first, under the same lock a publish takes, so the agents' T0
     block and search stop answering from it before our rows go.
 
     ═══ WHAT DELETING OUR ROWS TAKES WITH IT ═══
@@ -1023,43 +1072,51 @@ async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UU
     transaction, the deletion happens exactly when the rows are gone, and a storage fault is
     retried by the job rather than undoing the withdrawal.
     """
-    row = (
+    rows = (
         await session.execute(
             # FOR UPDATE: a link re-read (`kb_ingest._recheck_link`) takes this row lock
             # before filing a changed page, so it cannot file one for a link being removed.
-            text("SELECT source_id, tenant_id FROM kb_uploads WHERE id = :uid FOR UPDATE"),
-            {"uid": upload_id},
+            text(
+                "SELECT id, source_id FROM kb_uploads WHERE id = ANY(:ids) ORDER BY id FOR UPDATE"
+            ),
+            {"ids": list(upload_ids)},
         )
-    ).first()
-    if row is None:
-        raise ProblemError.not_found("Knowledge upload")
-    source_id = UUID(str(row[0]))
+    ).all()
+    if not rows:
+        return 0
+    removed = {UUID(str(row.source_id)): UUID(str(row.id)) for row in rows}
 
     # Under the lock a publish takes, so a later version is either live by now, and this one is
     # its history, or cannot go live until this has committed.
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
-    superseded = (
+    current = (
         await session.execute(
-            text("SELECT status = 'archived' FROM kb_sources WHERE id = :sid"), {"sid": source_id}
+            text("SELECT id FROM kb_sources WHERE id = ANY(:sids) AND status <> 'archived'"),
+            {"sids": list(removed)},
         )
-    ).scalar()
-    await withdraw_source(session, tenant_id=tenant_id, source_id=source_id)
-    filed: Sequence[Any] = []
-    off: Sequence[Any] = []
-    if not superseded:
+    ).scalars()
+    off_the_agents = dict(removed)
+    withdrawn = dict(removed)
+    for source_id in [UUID(str(found)) for found in current]:
         params = {"sid": source_id, "tid": tenant_id}
         # A changed page we read for this link is the same link, waiting for its publish.
-        filed = (await session.execute(text(_FILED_FOR_LINK_SQL), params)).all()
-        off = (await session.execute(text(_OFF_THE_AGENTS_SQL), params)).all()
-    for later_source, _later_upload in filed:
-        await withdraw_source(session, tenant_id=tenant_id, source_id=UUID(str(later_source)))
-    for gone, its_upload in [(source_id, upload_id), *filed, *off]:
+        for later, its_upload in (await session.execute(text(_FILED_FOR_LINK_SQL), params)).all():
+            withdrawn[UUID(str(later))] = UUID(str(its_upload))
+        for old, its_upload in (await session.execute(text(_OFF_THE_AGENTS_SQL), params)).all():
+            off_the_agents[UUID(str(old))] = UUID(str(its_upload))
+    await withdraw_sources(session, tenant_id=tenant_id, source_ids=list(withdrawn))
+    for gone, its_upload in {**off_the_agents, **withdrawn}.items():
         await session.execute(text("DELETE FROM kb_sources WHERE id = :sid"), {"sid": gone})
-        await drop_stored_files(session, tenant_id=tenant_id, upload_id=UUID(str(its_upload)))
-    log.info("kb_upload_removed", extra={"upload_id": str(upload_id), "source_id": str(source_id)})
+        await drop_stored_files(session, tenant_id=tenant_id, upload_id=its_upload)
+    for source_id, upload_id in removed.items():
+        log.info(
+            "kb_upload_removed", extra={"upload_id": str(upload_id), "source_id": str(source_id)}
+        )
+    return len(removed)
 
 
 __all__ = [
+    "ANSWER_BEFORE_SQL",
     "DELETE_KB_UPLOAD_OBJECTS_JOB",
     "INGEST_KB_SOURCE_JOB",
     "MAX_UPLOADS_PAGE",
@@ -1079,6 +1136,7 @@ __all__ = [
     "list_uploads",
     "original_download",
     "remove_upload",
+    "remove_uploads",
     "safe_name",
     "stored_content_type",
 ]

@@ -69,6 +69,8 @@ from apps.api.first_run.schemas import (
     UnderstoodOut,
     WorkIn,
 )
+from apps.api.kb.routes import SiteOut
+from apps.api.kb.sites import list_sites
 from apps.api.kb.uploads import or_no_file
 from apps.api.teach.routes import read_bounded_upload
 from apps.api.teach.teaching import MAX_VOICE_BYTES, VOICE_CONTENT_TYPES
@@ -147,6 +149,7 @@ async def _out(session: AsyncSession, tenant_id: UUID) -> FirstRunOut:
             answers=[_answer_out(kept) for kept in state.answers],
             disclosure=state.questions_disclosure,
         ),
+        websites=[SiteOut.model_validate(site) for site in await list_sites(session)],
         understood=(
             UnderstoodOut(people=state.reading.people, task=state.reading.task)
             if state.reading.people or state.reading.task

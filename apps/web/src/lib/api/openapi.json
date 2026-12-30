@@ -33017,6 +33017,75 @@
         "title": "DifferenceOut",
         "type": "object"
       },
+      "DigestOut": {
+        "additionalProperties": false,
+        "description": "What a file, a page or a website says, in short (`kb/digest.Digest`).",
+        "properties": {
+          "about": {
+            "title": "About",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/DigestPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "private": {
+            "title": "Private",
+            "type": "boolean"
+          },
+          "written_for": {
+            "enum": [
+              "callers",
+              "investors",
+              "staff",
+              "unclear"
+            ],
+            "title": "Written For",
+            "type": "string"
+          }
+        },
+        "required": [
+          "about",
+          "written_for",
+          "private",
+          "points"
+        ],
+        "title": "DigestOut",
+        "type": "object"
+      },
+      "DigestPointOut": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "topic": {
+            "enum": [
+              "offer",
+              "price",
+              "who_for",
+              "place",
+              "hours",
+              "contact",
+              "how",
+              "rules",
+              "other"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "text"
+        ],
+        "title": "DigestPointOut",
+        "type": "object"
+      },
       "DigiLockerCheckOut": {
         "additionalProperties": false,
         "properties": {
@@ -38150,6 +38219,23 @@
             "minimum": 0.0,
             "title": "Recordings Left",
             "type": "integer"
+          },
+          "understood": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnderstoodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "websites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteOut"
+            },
+            "title": "Websites",
+            "type": "array"
           }
         },
         "required": [
@@ -78238,6 +78324,208 @@
         "title": "SignupTermsOut",
         "type": "object"
       },
+      "SiteIn": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "maxLength": 2048,
+            "minLength": 4,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "SiteIn",
+        "type": "object"
+      },
+      "SiteOut": {
+        "additionalProperties": false,
+        "description": "One website of the client: one row on the screen, its pages behind a tap.",
+        "properties": {
+          "can_read_more": {
+            "title": "Can Read More",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "digest_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "writing",
+                  "ready",
+                  "failed",
+                  "no_allowance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest State"
+          },
+          "home_url": {
+            "title": "Home Url",
+            "type": "string"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/SitePageOut"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "pages_found": {
+            "title": "Pages Found",
+            "type": "integer"
+          },
+          "pages_read": {
+            "title": "Pages Read",
+            "type": "integer"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "state": {
+            "enum": [
+              "reading",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "home_url",
+          "host",
+          "state",
+          "pages_read",
+          "pages_found",
+          "can_read_more",
+          "pages",
+          "created_at"
+        ],
+        "title": "SiteOut",
+        "type": "object"
+      },
+      "SitePageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "digest_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "writing",
+                  "ready",
+                  "failed",
+                  "no_allowance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest State"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "read_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read State"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "title": "Upload Id",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "source_id",
+          "name",
+          "url"
+        ],
+        "title": "SitePageOut",
+        "type": "object"
+      },
+      "SiteReadIn": {
+        "additionalProperties": false,
+        "properties": {
+          "more": {
+            "default": false,
+            "title": "More",
+            "type": "boolean"
+          }
+        },
+        "title": "SiteReadIn",
+        "type": "object"
+      },
       "SlowCall": {
         "description": "One of the window's slowest calls, by its p90 answer time (its first sound's when the\nanswer was not measured).",
         "properties": {
@@ -89369,6 +89657,26 @@
         "title": "UnconfirmedOut",
         "type": "object"
       },
+      "UnderstoodOut": {
+        "additionalProperties": false,
+        "description": "What the owner's description was read as asking for, said back so they can put it right.",
+        "properties": {
+          "people": {
+            "title": "People",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "people",
+          "task"
+        ],
+        "title": "UnderstoodOut",
+        "type": "object"
+      },
       "UndoDismissIn": {
         "additionalProperties": false,
         "properties": {
@@ -89823,6 +90131,22 @@
             "title": "Call Instructions",
             "type": "array"
           },
+          "calls_use": {
+            "anyOf": [
+              {
+                "enum": [
+                  "asked",
+                  "yes",
+                  "no"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls Use"
+          },
           "change_detected_at": {
             "anyOf": [
               {
@@ -89846,6 +90170,33 @@
               }
             ],
             "title": "Created At"
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "digest_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "writing",
+                  "ready",
+                  "failed",
+                  "no_allowance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest State"
           },
           "facts_count": {
             "default": 0,
@@ -89932,6 +90283,18 @@
           "review_state": {
             "title": "Review State",
             "type": "string"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id"
           },
           "source_id": {
             "format": "uuid",
@@ -90350,6 +90713,20 @@
           "ends_at"
         ],
         "title": "UsageTrialOut",
+        "type": "object"
+      },
+      "UseOnCallsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "use": {
+            "title": "Use",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "use"
+        ],
+        "title": "UseOnCallsIn",
         "type": "object"
       },
       "VariableSuggestion": {
@@ -136700,6 +137077,159 @@
         "x-whyb-permission": "kb:write"
       }
     },
+    "/v1/kb/sites": {
+      "get": {
+        "operationId": "list_sites_v1_kb_sites_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SiteOut"
+                  },
+                  "title": "Response List Sites V1 Kb Sites Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Every website added as knowledge, with its pages",
+        "tags": [
+          "knowledge-base"
+        ],
+        "x-whyb-permission": "agents:read"
+      },
+      "post": {
+        "description": "Finds the pages that matter (what the business is, sells, charges and where it is) and adds each as a link. Poll the site for `state`. A website already added is read again.",
+        "operationId": "add_site_v1_kb_sites_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Add a whole website as knowledge",
+        "tags": [
+          "knowledge-base"
+        ],
+        "x-whyb-permission": "kb:write"
+      }
+    },
+    "/v1/kb/sites/{site_id}": {
+      "delete": {
+        "operationId": "delete_site_v1_kb_sites__site_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Remove a website and every page under it from every agent, and delete them",
+        "tags": [
+          "knowledge-base"
+        ],
+        "x-whyb-permission": "kb:write"
+      }
+    },
+    "/v1/kb/sites/{site_id}/read": {
+      "post": {
+        "description": "Adds the pages it has now and removes those that are gone. With `more`, reads further pages too. A website being read is left to finish.",
+        "operationId": "read_site_v1_kb_sites__site_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteReadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Read a website again, or further",
+        "tags": [
+          "knowledge-base"
+        ],
+        "x-whyb-permission": "kb:write"
+      }
+    },
     "/v1/kb/sources": {
       "get": {
         "operationId": "list_sources_v1_kb_sources_get",
@@ -137476,6 +138006,57 @@
           "knowledge-base"
         ],
         "x-whyb-permission": "agents:read"
+      }
+    },
+    "/v1/kb/uploads/{upload_id}/use-on-calls": {
+      "put": {
+        "description": "Answers the question asked of a source written for investors or staff, or marked private. `false` takes it off every agent and keeps it; `true` puts it back.",
+        "operationId": "use_upload_on_calls_v1_kb_uploads__upload_id__use_on_calls_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseOnCallsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Whether agents may use a file on calls",
+        "tags": [
+          "knowledge-base"
+        ],
+        "x-whyb-permission": "kb:write"
       }
     },
     "/v1/knowledge-gaps": {

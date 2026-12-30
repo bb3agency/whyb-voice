@@ -277,7 +277,9 @@ async def test_more_pages_are_read_only_where_there_are_more(
     card, _done = await _answer(tenant_id, token, f"site:{site_id}", "read_more")
     assert card.summary == f"Read more pages of “{HOST}” (1 page), up to 50 in all."
     assert card.cost == CARD_COST
-    assert asked == [("read", {"tenant_id": tenant_id, "site_id": site_id, "more": True})]
+    (done, given), *rest = asked
+    assert (done, given["site_id"], given["more"], rest) == ("read", site_id, True, [])
+    assert given["auto_approve"] is True and given["submitted_by"], "its owner's own pages"
     _card_again, _done = await _answer(tenant_id, token, f"site:{site_id}", "read_again")
     assert asked[-1][1]["more"] is False
 

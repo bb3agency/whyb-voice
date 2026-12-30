@@ -36,6 +36,7 @@ ERASED_TEST: Final = "Erased test"
 #: emptied by their name, which one statement below writes together with the rest.
 _HOLDS_WORDS_SQL: Final = """
 SELECT EXISTS (SELECT 1 FROM kb_sources)
+  OR EXISTS (SELECT 1 FROM kb_sites)
   OR EXISTS (SELECT 1 FROM business_profiles)
   OR EXISTS (SELECT 1 FROM prompt_versions WHERE body <> :mark)
   OR EXISTS (SELECT 1 FROM agents WHERE name <> :agent OR knowledge_pack_sha256 IS NOT NULL)
@@ -114,6 +115,8 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
     # Documents, search chunks with their vectors, upload rows and each campaign's and line's
     # link to a source go with their source.
     sources = await session.execute(text("DELETE FROM kb_sources"))
+    # The websites those pages were found on, and what each says in short.
+    await session.execute(text("DELETE FROM kb_sites"))
     await session.execute(text("DELETE FROM kb_index_documents"))
     # What callers asked that the agents could not answer, with the owner's answer to it. The
     # callers' words were emptied with their calls; the topic and the answer are left.

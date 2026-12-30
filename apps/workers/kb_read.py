@@ -27,8 +27,8 @@ bound, and their words follow the page's own in the same section.
 ═══ HOW A LINK IS READ ═══
 
 That one page only (founder, 24 Oct 2026), through `kb_ingest.fetch_page` — the same SSRF
-gate, byte ceiling and deadline the change sweep uses — and its visible text kept: scripts,
-styles and markup dropped, block elements turned into paragraph breaks.
+gate, byte ceiling and deadline the change sweep uses — and what it says kept, without its menus,
+forms and pop-ups (`web_page.read_page`).
 
 ═══ WHAT IS NEVER DONE ═══
 
@@ -39,10 +39,10 @@ publish; a PDF with no words gives the agents nothing until "Read it again" find
 
 from __future__ import annotations
 
+import asyncio
 import io
 import time
-from dataclasses import dataclass, field
-from html.parser import HTMLParser
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID
 
@@ -51,7 +51,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.document_ingest import (
     MAX_IMAGE_BYTES,
     MAX_OCR_IMAGES,
-    MAX_ROWS_PER_TABLE,
     OCR_IMAGE_MIME_TYPES,
     DocumentRefusedError,
     ExtractedText,
@@ -72,6 +71,8 @@ from apps.workers.document_pictures import (
     reading_paused,
 )
 from apps.workers.read_apart import ReadStoppedError, read_apart
+from apps.workers.web_page import Page, page_text, read_page
+from apps.workers.web_site import KeptElsewhere, blocks_of_its_own
 
 if TYPE_CHECKING:
     from apps.workers.document_ocr import PaidOcrUnusableError
@@ -244,149 +245,6 @@ def largest_image(images: list[tuple[bytes, str | None]]) -> tuple[bytes, str] |
     return best
 
 
-#: Elements whose text is never shown on a page.
-_HIDDEN_TAGS: Final = frozenset({"script", "style", "noscript", "template", "svg", "title"})
-#: Elements that start a new block, so their text is a paragraph of its own.
-_BLOCK_TAGS: Final = frozenset(
-    {
-        "p", "div", "section", "article", "li", "ul", "ol", "table", "tr", "br", "hr",
-        "h1", "h2", "h3", "h4", "h5", "h6", "header", "footer", "main", "nav", "aside",
-        "blockquote", "pre", "dd", "dt", "figcaption", "address", "caption", "option", "button",
-        "td", "th",
-    }
-)  # fmt: skip
-
-
-#: A cell past this many characters is a part of the page's layout, not a value in a list.
-_CELL_CHARS: Final = 200
-#: The columns kept of one row: no price list has more, and cells that say they cover many rows
-#: and columns would otherwise make a small page a very large table.
-_ROW_CELLS: Final = 60
-
-
-@dataclass(slots=True)
-class _HtmlTable:
-    """A table being read. `began` is where its text starts among the page's blocks."""
-
-    began: int
-    rows: list[list[str]] = field(default_factory=list)
-    #: A column whose cell above reaches down into the next rows: rows left, and its words.
-    held: dict[int, tuple[int, str]] = field(default_factory=dict)
-    #: (columns, rows) the open cell covers, None between cells.
-    open: tuple[int, int] | None = None
-    words: list[str] = field(default_factory=list)
-    #: What stands in the table and in no cell: its caption.
-    outside: list[str] = field(default_factory=list)
-    holds_table: bool = False
-
-    def new_row(self) -> None:
-        self.close_cell()
-        self.rows.append([])
-        self._held_cells()
-
-    def new_cell(self, columns: int, rows: int) -> None:
-        self.close_cell()
-        if not self.rows:
-            self.new_row()
-        self.open, self.words = (columns, rows), []
-
-    def close_cell(self) -> None:
-        if self.open is None:
-            return
-        (columns, rows), self.open = self.open, None
-        row, words = self.rows[-1], " ".join("".join(self.words).split())
-        for extra in range(min(columns, _ROW_CELLS - len(row))):
-            shown = "" if extra else words
-            if rows > 1:
-                self.held[len(row)] = (rows - 1, shown)
-            row.append(shown)
-        self._held_cells()
-
-    def _held_cells(self) -> None:
-        row = self.rows[-1]
-        while (held := self.held.get(len(row))) is not None:
-            left, words = held
-            if left > 1:
-                self.held[len(row)] = (left - 1, words)
-            else:
-                del self.held[len(row)]
-            row.append(words)
-
-    def is_list(self) -> bool:
-        """Rows of short values under each other, rather than a page laid out in a table."""
-        return (
-            not self.holds_table
-            and len(self.rows) <= MAX_ROWS_PER_TABLE
-            and any(sum(map(bool, row)) > 1 for row in self.rows)
-            and all(len(cell) <= _CELL_CHARS for row in self.rows for cell in row)
-        )
-
-
-def _span(attrs: list[tuple[str, str | None]], name: str) -> int:
-    stated = dict(attrs).get(name) or ""
-    return max(1, min(int(stated), _ROW_CELLS)) if stated.isdecimal() else 1
-
-
-class _VisibleText(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        #: Paragraphs of the page; a table is one, its lines already made.
-        self.blocks: list[list[str] | str] = [[]]
-        self._hidden = 0
-        self._tables: list[_HtmlTable] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in _HIDDEN_TAGS:
-            self._hidden += 1
-        elif tag in _BLOCK_TAGS:
-            self._new_block()
-        if tag == "table":
-            if self._tables:
-                self._tables[-1].holds_table = True
-            self._tables.append(_HtmlTable(began=len(self.blocks) - 1))
-        elif self._tables and tag == "tr":
-            self._tables[-1].new_row()
-        elif self._tables and tag in ("td", "th"):
-            self._tables[-1].new_cell(_span(attrs, "colspan"), _span(attrs, "rowspan"))
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in _HIDDEN_TAGS:
-            self._hidden = max(0, self._hidden - 1)
-        elif tag in _BLOCK_TAGS:
-            self._new_block()
-        if tag == "table" and self._tables:
-            self._table_read(self._tables.pop())
-
-    def handle_data(self, data: str) -> None:
-        if self._hidden:
-            return
-        block = self.blocks[-1]
-        if isinstance(block, list):
-            block.append(data)
-        if self._tables:
-            table = self._tables[-1]
-            (table.outside if table.open is None else table.words).append(data)
-
-    def _new_block(self) -> None:
-        self.blocks.append([])
-        if self._tables and self._tables[-1].open is not None:
-            self._tables[-1].words.append(" ")
-
-    def _table_read(self, table: _HtmlTable) -> None:
-        """A list keeps each value under its column's name, a row to a line, as the same list in
-        a spreadsheet does; what stood in no cell (a caption) stays before it."""
-        from apps.workers.document_text import render_table
-
-        table.close_cell()
-        if not table.is_list():
-            return
-        self.blocks[table.began :] = [table.outside, render_table(table.rows)[0], []]
-
-
-def _said(block: list[str] | str) -> str:
-    return block if isinstance(block, str) else " ".join("".join(block).split())
-
-
 #: Said when a link opens a PDF, a picture or another file: read as a page, its bytes would be
 #: what the agents know.
 LINK_TO_A_FILE_DETAIL: Final = (
@@ -397,26 +255,54 @@ LINK_TO_A_FILE_DETAIL: Final = (
 _FILE_STARTS: Final = (b"%PDF-", b"PK\x03\x04", b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")
 
 
-def _opens_a_file(body: bytes) -> bool:
+def opens_a_file(body: bytes) -> bool:
     return body.startswith(_FILE_STARTS) or b"\x00" in body[:1024]
 
 
-def _page_characters(body: bytes) -> str:
-    """UTF-8, else Windows-1252, the fallback the HTML standard suggests: an older page's dash or
-    apostrophe is one byte that UTF-8 does not know. A page with other UTF-8 letters in it is a
-    UTF-8 page with a damaged byte, whose Telugu would be lost under the fallback."""
-    text = body.decode("utf-8", errors="replace")
-    if "\ufffd" not in text or any(ch > "\x7f" and ch != "\ufffd" for ch in text):
-        return text
-    return body.decode("cp1252", errors="replace")
+#: A page whose words a script writes once a person opens it: we get the script and not the words.
+SCRIPT_PAGE_DETAIL: Final = (
+    "This page writes its words with a script when a person opens it, so we found almost nothing "
+    "to read. Paste the details your agents need, or upload a file."
+)
+FEW_WORDS_DETAIL: Final = (
+    "We found only a few words on this page. If it shows more in a browser, paste the details "
+    "your agents need, or upload a file."
+)
+
+#: The words kept of each version or page: of the page itself (its newest version that has any)
+#: and of the other pages of its website.
+_SITE_WORDS_SQL: Final = """
+SELECT own.id = s.id AS its_own, string_agg(d.content, E'\n\n' ORDER BY d.idx) AS words
+FROM kb_uploads me
+JOIN kb_sources mine ON mine.id = me.source_id
+JOIN LATERAL (
+    SELECT o.id FROM kb_sources o
+    WHERE o.tenant_id = mine.tenant_id AND o.name = mine.name
+      AND EXISTS (SELECT 1 FROM kb_documents x WHERE x.source_id = o.id)
+    ORDER BY o.version DESC LIMIT 1
+) own ON true
+JOIN kb_sources s ON s.id = own.id OR (
+    s.name <> mine.name AND s.status <> 'archived'
+    AND s.id IN (SELECT u.source_id FROM kb_uploads u WHERE u.site_id = me.site_id)
+)
+JOIN kb_documents d ON d.source_id = s.id
+WHERE me.source_id = :sid AND me.site_id IS NOT NULL
+GROUP BY 1, s.id
+"""
 
 
-def page_text(body: bytes) -> str:
-    """The visible text of an HTML page, one paragraph per block element and per table."""
-    parser = _VisibleText()
-    parser.feed(_page_characters(body))
-    parser.close()
-    return "\n\n".join(line for block in parser.blocks if (line := _said(block)))
+async def page_of_its_own(session: AsyncSession, *, source_id: UUID, body: bytes) -> Page:
+    """What a page says; one of a website's, without what the site says on every page. That was
+    kept once when the site was read (`kb_site`), so here it is what another page of the site
+    holds and this one, read before, does not."""
+    # In a thread, since a page of many blocks is slow to read and this is the event loop.
+    page = await asyncio.to_thread(read_page, body)
+    rows = (await session.execute(text(_SITE_WORDS_SQL), {"sid": source_id})).all()
+    held = [str(row.words) for row in rows if row.its_own]
+    if not held:
+        return page
+    elsewhere = KeptElsewhere.among(held, (str(row.words) for row in rows if not row.its_own))
+    return replace(page, blocks=tuple(blocks_of_its_own(page.blocks, elsewhere)))
 
 
 _ROW_SQL = """
@@ -667,6 +553,30 @@ async def _read_before(session: AsyncSession, source_id: UUID) -> bool:
     return bool(found.scalar())
 
 
+async def keep_words(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    upload_id: UUID,
+    source_id: UUID,
+    sections: list[tuple[int | None, str]],
+    detail: str | None = None,
+    pages: int | None = None,
+) -> int:
+    """Store the words read out of a PDF or a page and say on its row that it is read. The one
+    door for both ways a page is read: by itself, and with the rest of its website. The number of
+    chunks stored; 0 leaves the row to the caller."""
+    try:
+        stored = await kb_service.store_read_copy(
+            session, tenant_id=tenant_id, source_id=source_id, sections=sections
+        )
+    except ProblemError:
+        return 0
+    if stored:
+        await _mark(session, upload_id, READ_READY, detail=detail, pages=pages)
+    return stored
+
+
 async def read_saved_copy(
     session: AsyncSession, *, tenant_id: UUID, source_id: UUID, force: bool = False
 ) -> str:
@@ -726,8 +636,8 @@ async def read_saved_copy(
             # The reader starts no batch past its deadline, and one batch is one request.
             deadline_s=deadline - _clock() - OCR_TIMEOUT_S,
         )
-        for page in scanned.paid:
-            await meter_ocr(session, tenant_id=tenant_id, **page)
+        for spent in scanned.paid:
+            await meter_ocr(session, tenant_id=tenant_id, **spent)
         if await still_there(session, upload_id) is None:
             return "gone"
         unanswered = (
@@ -769,7 +679,7 @@ async def read_saved_copy(
                 source_id=source_id,
                 detail="We could not open that page. Check the address works in a browser.",
             )
-        if _opens_a_file(body):
+        if opens_a_file(body):
             return await _not_read(
                 session, upload_id=upload_id, source_id=source_id, detail=LINK_TO_A_FILE_DETAIL
             )
@@ -780,7 +690,13 @@ async def read_saved_copy(
                 text("UPDATE kb_uploads SET content_digest = :d WHERE id = :id"),
                 {"d": page_digest(body), "id": upload_id},
             )
-        sections = [(None, page_text(body))]
+        page = await page_of_its_own(session, source_id=source_id, body=body)
+        if page.nothing_but_script:
+            return await _not_read(
+                session, upload_id=upload_id, source_id=source_id, detail=SCRIPT_PAGE_DETAIL
+            )
+        detail = FEW_WORDS_DETAIL if page.drawn_by_script else None
+        sections = [(None, page.text)]
         empty = "There are no words we could read on that page."
 
     if not any(kb_service.without_invisible_characters(body).strip() for _page, body in sections):
@@ -790,16 +706,18 @@ async def read_saved_copy(
     is_active = await still_there(session, upload_id)
     if is_active is None:
         return "gone"
-    try:
-        stored = await kb_service.store_read_copy(
-            session, tenant_id=tenant_id, source_id=source_id, sections=sections
-        )
-    except ProblemError:
-        stored = 0
+    stored = await keep_words(
+        session,
+        tenant_id=tenant_id,
+        upload_id=upload_id,
+        source_id=source_id,
+        sections=sections,
+        detail=detail,
+        pages=pages,
+    )
     if not stored:
         await _mark(session, upload_id, READ_FAILED, detail=empty, pages=pages)
         return "failed"
-    await _mark(session, upload_id, READ_READY, detail=detail, pages=pages)
     if is_active:
         # Live already (a re-read, or a version published before its words were read):
         # project now, as the publish would have, so it is searchable at once.
@@ -858,10 +776,14 @@ async def read_kb_upload(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 __all__ = [
     "MAX_OCR_PAGES",
     "MAX_PDF_PAGES",
+    "SCRIPT_PAGE_DETAIL",
     "SETTLE_STALE_READS_SQL",
     "PdfReading",
     "ScanReading",
     "UnreadablePdfError",
+    "keep_words",
+    "opens_a_file",
+    "page_of_its_own",
     "page_text",
     "read_kb_upload",
     "read_pdf",

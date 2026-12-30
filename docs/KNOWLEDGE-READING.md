@@ -19,13 +19,18 @@ links from home.
 
 **Choosing.** By address and link text: home, about, services and products, prices, contact and
 branches, questions, delivery and refund rules. Left out: signing in, carts, search, tags, archives,
-privacy and terms, files. At most three pages of one repeated address pattern (a doctor list). The
-words that rank a page are data (`packages/shared/.../page_words.json`), never code.
+privacy and terms, files. At most three pages of one repeated address pattern (a doctor list); a
+pattern is repeated from seven addresses, so a business's own few service pages are all read. One
+page of each sort is taken before a second of any. The words that rank a page are data
+(`packages/shared/.../page_words.json`), never code.
 
-**Fetching.** Only through `kb_ingest`'s fetch: `assert_public_http_url` on every page and every
+**Fetching.** Only through `kb_ingest.open_page`: `assert_public_http_url` on every page and every
 redirect, never a library's own downloader. Bounds: 2 at a time, a second between starts, 2 MB a
-page, 25 MB and 4 minutes a site, 10 sitemaps, HTML only. A refusal (403, 429, a bot check) is said
-to the owner and never worked around.
+page, 10 sitemaps, HTML only, and for each job 25 MB and 3 minutes; pages chosen and not reached are
+read by a further job, three at most. A refusal (403, 429, a bot check) is said to the owner and
+never worked around. Each page is asked for once: the job stores the words it read and puts all the
+pages on the agents together, so a site refreshes them once and not once a page. The daily link sweep
+re-reads a site's page every week, "Read again" at once.
 
 **Cleaning** (every link, not only a site's). Menus, sign-in boxes, forms, pop-ups, cookie notices
 and hidden parts go; telephone, email, address and hours are taken from the header, the footer and

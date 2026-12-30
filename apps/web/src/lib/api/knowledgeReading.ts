@@ -3,9 +3,6 @@
 /**
  * Whole websites, and what each source says in short (`docs/KNOWLEDGE-READING.md`, D-1348,
  * D-1349, D-1351).
- *
- * The shapes are written by hand from that contract until the generated `schema.d.ts` carries
- * them; swap them there and nothing else here changes.
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
@@ -17,75 +14,19 @@ import { firstRunKey, type FirstRun } from "./firstRun";
 import { goneIsDone } from "./gone";
 import { invalidateKnowledge, type KbUpload } from "./kb";
 import { untilRefused } from "./queryRetry";
+import type { components } from "./schema";
 
-export type DigestTopic =
-  | "offer"
-  | "price"
-  | "who_for"
-  | "place"
-  | "hours"
-  | "contact"
-  | "how"
-  | "rules"
-  | "other";
+type Schemas = components["schemas"];
 
 /** What a source says, in short. Calls still search its full words. */
-export interface Digest {
-  /** One or two plain sentences. */
-  about: string;
-  written_for: "callers" | "investors" | "staff" | "unclear";
-  /** It calls itself confidential, or is plainly internal. */
-  private: boolean;
-  points: { topic: DigestTopic; text: string }[];
-}
-
+export type Digest = Schemas["DigestOut"];
+export type DigestTopic = Digest["points"][number]["topic"];
+export type SiteOut = Schemas["SiteOut"];
+export type SitePageOut = Schemas["SitePageOut"];
 /** `no_allowance`: the month's AI help is used up, so the full words stand alone. */
-export type DigestState = "writing" | "ready" | "failed" | "no_allowance";
-
+export type DigestState = NonNullable<SiteOut["digest_state"]>;
 /** The owner's answer to "Should agents use it on calls?"; null where it was never asked. */
-export type CallsUse = "asked" | "yes" | "no";
-
-/** What `UploadOut` gains. */
-export interface UploadReading {
-  site_id: string | null;
-  digest: Digest | null;
-  digest_state: DigestState | null;
-  calls_use: CallsUse | null;
-}
-
-export interface SitePageOut {
-  upload_id: string;
-  source_id: string;
-  name: string;
-  url: string;
-  read_state: string | null;
-  digest_state: DigestState | null;
-}
-
-export interface SiteOut {
-  id: string;
-  home_url: string;
-  host: string;
-  state: "reading" | "ready" | "failed";
-  /** A sentence for the client: why it failed, or what was left out. */
-  detail: string | null;
-  pages_read: number;
-  /** Worth reading, kept or not. */
-  pages_found: number;
-  can_read_more: boolean;
-  pages: SitePageOut[];
-  digest: Digest | null;
-  digest_state: DigestState | null;
-  read_at: string | null;
-  created_at: string;
-}
-
-/** What `FirstRunOut` gains. */
-export interface FirstRunReading {
-  /** Who these calls are to and what they are for; null until the description is read. */
-  understood: { people: string; task: string } | null;
-  websites: SiteOut[];
-}
+export type CallsUse = NonNullable<Schemas["UploadOut"]["calls_use"]>;
 
 /** Often enough for "3 pages read" to be seen moving. */
 const SITE_POLL_MS = 3_000;

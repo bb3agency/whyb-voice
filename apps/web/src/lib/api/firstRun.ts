@@ -16,14 +16,12 @@ import { agentKeys } from "./agents";
 import { apiRequest, apiUpload, type Session, type UploadProgress } from "./client";
 import { untilRefused } from "./queryRetry";
 import type { KbUpload } from "./kb";
-import type { FirstRunReading } from "./knowledgeReading";
 import type { components } from "./schema";
 import { businessProfileKeys, knowsKey } from "./sharedKeys";
 
 type Schemas = components["schemas"];
 
-/** `Partial`: a server that does not read websites yet leaves them out. */
-export type FirstRun = Schemas["FirstRunOut"] & Partial<FirstRunReading>;
+export type FirstRun = Schemas["FirstRunOut"];
 export type FirstRunQuestion = Schemas["QuestionOut"];
 export type FirstRunBuildStep = Schemas["BuildStepOut"];
 export type FirstRunRecording = Schemas["RecordingOut"];

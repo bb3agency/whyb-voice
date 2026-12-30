@@ -18,6 +18,7 @@ from apps.api.first_run.models import (
     MAX_RECORDINGS,
 )
 from apps.api.first_run.questions import MAX_OPTIONS, ProfileTopic, QuestionKind
+from apps.api.kb.routes import SiteOut
 from apps.api.tenancy.business_profile import ServiceItem
 
 _HHMM = r"^(?:[01]\d|2[0-3]):[0-5]\d$"
@@ -179,6 +180,8 @@ class FirstRunOut(Strict):
     questions: QuestionsOut
     #: Null until the description was read, and when it said neither.
     understood: UnderstoodOut | None = None
+    #: The websites given, each with the pages read so far (D-1351).
+    websites: list[SiteOut] = Field(default_factory=list)
     build: BuildOut
     recordings_left: int = Field(ge=0, le=MAX_RECORDINGS)
     finished_at: datetime | None

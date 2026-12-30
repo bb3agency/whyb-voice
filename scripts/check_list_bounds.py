@@ -903,9 +903,10 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "(`kb.store._paged`), each chunk at most `kb.service.MAX_CHUNK_CHARS`."
         )
     ),
-    # One upload's `UploadOut`: its only list is `call_instructions`, cut at write to
+    # One upload's `UploadOut`: its lists are `call_instructions`, cut at write to
     # `kb.structured_text.MAX_INSTRUCTIONS` rows and `MAX_INSTRUCTION_CHARS` in all
-    # (`kb.service.instruction_rows`), and every verb below answers with that one row.
+    # (`kb.service.instruction_rows`), and its digest's points, at most `kb.digest.POINTS_MAX`,
+    # and every verb below answers with that one row.
     "GET /v1/kb/uploads/{upload_id}": BoundedByConstruction(
         by="one upload; `call_instructions` capped at write by `kb.service.instruction_rows`."
     ),
@@ -921,8 +922,23 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/kb/uploads/{upload_id}/confirm": BoundedByConstruction(
         by="the same one upload as `GET /v1/kb/uploads/{upload_id}`."
     ),
+    "PUT /v1/kb/uploads/{upload_id}/use-on-calls": BoundedByConstruction(
+        by="the same one upload as `GET /v1/kb/uploads/{upload_id}`."
+    ),
     "POST /v1/kb/uploads/{upload_id}/read": BoundedByConstruction(
         by="the same one upload as `GET /v1/kb/uploads/{upload_id}`."
+    ),
+    "GET /v1/kb/sites": BoundedByConstruction(
+        by=(
+            "`kb.sites.MAX_SITES` websites (refused on write, and the LIMIT), each with at most "
+            "`kb.sites.MAX_SITE_PAGES` pages, the ceiling of the `site_pages_most` setting."
+        )
+    ),
+    "POST /v1/kb/sites": BoundedByConstruction(
+        by="the one website just added, the shape of a row of `GET /v1/kb/sites`."
+    ),
+    "POST /v1/kb/sites/{site_id}/read": BoundedByConstruction(
+        by="the one website read again, the shape of a row of `GET /v1/kb/sites`."
     ),
     "GET /v1/teach/questions": BoundedByConstruction(
         by="`teach.questions.MAX_QUESTIONS` gap topics in the LIMIT plus at most three "

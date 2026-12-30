@@ -26,7 +26,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column
 from whyb_shared.document_ingest import CONVERTIBLE_KINDS
@@ -382,6 +382,8 @@ class KbSite(PKMixin, TimestampMixin, Base):
     pages_found: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     #: Whether its pages go live unreviewed, as the link its adder would have pasted.
     auto_approve: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    #: Addresses of the pages its owner removed: reading it again does not bring them back.
+    left_out: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
     created_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: What the site says as a whole (`kb/digest.Digest`), from its pages' own.

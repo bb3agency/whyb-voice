@@ -13,9 +13,9 @@ import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON } from
 import { startLanguageOf, useAgentLanguages } from "@/lib/api/agentLanguages";
 import { agentKeys, useAgents, type Agent } from "@/lib/api/agents";
 import type { CallSummary } from "@/lib/api/client";
-import { useDismissFirstRun, useFirstRun, type FirstRunDocument } from "@/lib/api/firstRun";
+import { useDismissFirstRun, useFirstRun, type FirstRun, type FirstRunDocument } from "@/lib/api/firstRun";
 import { useCalls, useWriteAccess } from "@/lib/api/hooks";
-import type { FirstRunReading, SiteOut } from "@/lib/api/knowledgeReading";
+import type { SiteOut } from "@/lib/api/knowledgeReading";
 import { useClientRealm } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { pipLocked, usePipConsent } from "@/lib/copilot/conversation";
@@ -443,7 +443,7 @@ function PipPanel({
   pieces: readonly Piece[];
   documents: readonly FirstRunDocument[];
   websites: readonly SiteOut[];
-  understood: FirstRunReading["understood"];
+  understood: FirstRun["understood"];
   defaultName: string;
   work: FirstWork | null;
   onClose: () => void;
@@ -501,7 +501,7 @@ function PipPanel({
 function surfaceFacts(
   agent: Agent | null,
   pieces: readonly Piece[],
-  given: { documents: readonly FirstRunDocument[]; websites: readonly SiteOut[] } & Pick<FirstRunReading, "understood">,
+  given: { documents: readonly FirstRunDocument[]; websites: readonly SiteOut[] } & Pick<FirstRun, "understood">,
   defaultName: string,
   work: FirstWork | null,
 ) {

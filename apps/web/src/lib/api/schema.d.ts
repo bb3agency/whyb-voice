@@ -14512,6 +14512,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/kb/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every website added as knowledge, with its pages */
+        get: operations["list_sites_v1_kb_sites_get"];
+        put?: never;
+        /**
+         * Add a whole website as knowledge
+         * @description Finds the pages that matter (what the business is, sells, charges and where it is) and adds each as a link. Poll the site for `state`. A website already added is read again.
+         */
+        post: operations["add_site_v1_kb_sites_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/kb/sites/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a website and every page under it from every agent, and delete them */
+        delete: operations["delete_site_v1_kb_sites__site_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/kb/sites/{site_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a website again, or further
+         * @description Adds the pages it has now and removes those that are gone. With `more`, reads further pages too. A website being read is left to finish.
+         */
+        post: operations["read_site_v1_kb_sites__site_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/kb/sources": {
         parameters: {
             query?: never;
@@ -14780,6 +14838,26 @@ export interface paths {
          */
         get: operations["read_upload_text_v1_kb_uploads__upload_id__text_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/kb/uploads/{upload_id}/use-on-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Whether agents may use a file on calls
+         * @description Answers the question asked of a source written for investors or staff, or marked private. `false` takes it off every agent and keeps it; `true` puts it back.
+         */
+        put: operations["use_upload_on_calls_v1_kb_uploads__upload_id__use_on_calls_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -31314,6 +31392,33 @@ export interface components {
             /** Others */
             others: string;
         };
+        /**
+         * DigestOut
+         * @description What a file, a page or a website says, in short (`kb/digest.Digest`).
+         */
+        DigestOut: {
+            /** About */
+            about: string;
+            /** Points */
+            points: components["schemas"]["DigestPointOut"][];
+            /** Private */
+            private: boolean;
+            /**
+             * Written For
+             * @enum {string}
+             */
+            written_for: "callers" | "investors" | "staff" | "unclear";
+        };
+        /** DigestPointOut */
+        DigestPointOut: {
+            /** Text */
+            text: string;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "offer" | "price" | "who_for" | "place" | "hours" | "contact" | "how" | "rules" | "other";
+        };
         /** DigiLockerCheckOut */
         DigiLockerCheckOut: {
             /** Ok */
@@ -33224,6 +33329,9 @@ export interface components {
             questions: components["schemas"]["QuestionsOut"];
             /** Recordings Left */
             recordings_left: number;
+            understood?: components["schemas"]["UnderstoodOut"] | null;
+            /** Websites */
+            websites?: components["schemas"]["SiteOut"][];
         };
         /**
          * FirstWordTimes
@@ -47209,6 +47317,80 @@ export interface components {
             /** Pledge Version */
             pledge_version: number;
         };
+        /** SiteIn */
+        SiteIn: {
+            /** Url */
+            url: string;
+        };
+        /**
+         * SiteOut
+         * @description One website of the client: one row on the screen, its pages behind a tap.
+         */
+        SiteOut: {
+            /** Can Read More */
+            can_read_more: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Detail */
+            detail?: string | null;
+            digest?: components["schemas"]["DigestOut"] | null;
+            /** Digest State */
+            digest_state?: ("writing" | "ready" | "failed" | "no_allowance") | null;
+            /** Home Url */
+            home_url: string;
+            /** Host */
+            host: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Pages */
+            pages: components["schemas"]["SitePageOut"][];
+            /** Pages Found */
+            pages_found: number;
+            /** Pages Read */
+            pages_read: number;
+            /** Read At */
+            read_at?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "reading" | "ready" | "failed";
+        };
+        /** SitePageOut */
+        SitePageOut: {
+            /** Digest State */
+            digest_state?: ("writing" | "ready" | "failed" | "no_allowance") | null;
+            /** Name */
+            name: string;
+            /** Read State */
+            read_state?: string | null;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /** Url */
+            url: string;
+        };
+        /** SiteReadIn */
+        SiteReadIn: {
+            /**
+             * More
+             * @default false
+             */
+            more: boolean;
+        };
         /**
          * SlowCall
          * @description One of the window's slowest calls, by its p90 answer time (its first sound's when the
@@ -51359,6 +51541,16 @@ export interface components {
             /** Suggested Label */
             suggested_label: string | null;
         };
+        /**
+         * UnderstoodOut
+         * @description What the owner's description was read as asking for, said back so they can put it right.
+         */
+        UnderstoodOut: {
+            /** People */
+            people: string;
+            /** Task */
+            task: string;
+        };
         /** UndoDismissIn */
         UndoDismissIn: {
             /**
@@ -51514,10 +51706,15 @@ export interface components {
             byte_size?: number | null;
             /** Call Instructions */
             call_instructions?: components["schemas"]["CallInstructionOut"][];
+            /** Calls Use */
+            calls_use?: ("asked" | "yes" | "no") | null;
             /** Change Detected At */
             change_detected_at?: string | null;
             /** Created At */
             created_at?: string | null;
+            digest?: components["schemas"]["DigestOut"] | null;
+            /** Digest State */
+            digest_state?: ("writing" | "ready" | "failed" | "no_allowance") | null;
             /**
              * Facts Count
              * @default 0
@@ -51551,6 +51748,8 @@ export interface components {
             read_state?: string | null;
             /** Review State */
             review_state: string;
+            /** Site Id */
+            site_id?: string | null;
             /**
              * Source Id
              * Format: uuid
@@ -51707,6 +51906,11 @@ export interface components {
             days_remaining: number | null;
             /** Ends At */
             ends_at: string | null;
+        };
+        /** UseOnCallsIn */
+        UseOnCallsIn: {
+            /** Use */
+            use: boolean;
         };
         /** VariableSuggestion */
         VariableSuggestion: {
@@ -81198,6 +81402,132 @@ export interface operations {
             };
         };
     };
+    list_sites_v1_kb_sites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOut"][];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_site_v1_kb_sites_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    delete_site_v1_kb_sites__site_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_site_v1_kb_sites__site_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_sources_v1_kb_sources_get: {
         parameters: {
             query?: {
@@ -81761,6 +82091,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadTextOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    use_upload_on_calls_v1_kb_uploads__upload_id__use_on_calls_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseOnCallsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

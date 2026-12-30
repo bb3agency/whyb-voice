@@ -12,7 +12,6 @@ import { livePoll } from "@/lib/live/liveStatus";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { apiRequest, apiUpload, type Session, type UploadProgress } from "./client";
-import type { UploadReading } from "./knowledgeReading";
 import { queryKeys } from "./hooks";
 import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
@@ -91,8 +90,7 @@ export function useSetStaffCuration(session: Session) {
 // had to retype it. `apps/api/kb/routes.py` is the contract; everything below is one hook
 // per route plus the ONE piece of judgement that is ours — when to stop polling.
 
-/** `Partial`: a server that does not write digests yet leaves them out. */
-export type KbUpload = Schemas["UploadOut"] & Partial<UploadReading>;
+export type KbUpload = Schemas["UploadOut"];
 export type KbUploadDownload = Schemas["DownloadOut"];
 
 /**

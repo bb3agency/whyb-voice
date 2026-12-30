@@ -1058,7 +1058,7 @@ engine_kb_routes(engine, engine_kb_ref, tenant_id, agent_id, source_id, digest,
   -- The row is deleted on detach, because a claim on an object we no longer believe
   -- exists is exactly what the orphan sweep must not see.
 kb_sites(id, tenant_id, home_url, host, state ENUM[reading,ready,failed], detail,
-  pages_wanted, pages_found, auto_approve, created_by, read_at, digest JSONB NULL,
+  pages_wanted, pages_found, auto_approve, left_out TEXT[], created_by, read_at, digest JSONB NULL,
   digest_state NULL, UNIQUE(tenant_id, host))
   -- One website a client gave (D-1348). Its pages are kb_uploads rows of kind `url`; the one
   -- digest of a site is here. FORCEd tenant_isolation in migration c3d8f1a6e4b9.

@@ -280,6 +280,11 @@ KNOWN_SAFE_FIELDS: dict[str, str] = {
         "`kb_uploads.call_instructions`), never a caller's words; tenant-scoped by RLS "
         "(tests/kb_structured_text_test.py)"
     ),
+    "DigestPointOut.text": (
+        "one point of what a document, page or website of the BUSINESS says, in short "
+        "(`kb/digest.Digest`), written from its knowledge after redaction and checked against "
+        "it, never a caller's words; tenant-scoped by RLS (tests/kb_site_test.py)"
+    ),
     "TeachItemIO.text": (
         "one fact or rule sorted out of the owner's OWN words in the teach box "
         "(`kb_teachings.items`), never a caller's; tenant-scoped by RLS"

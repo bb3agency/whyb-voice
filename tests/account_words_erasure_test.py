@@ -45,6 +45,9 @@ _PLANT = (
     "(:draft, :t, :a, 'text', :w || ' 2', 'pending_approval', 1, NULL, NULL, false, now(), now())",
     "INSERT INTO kb_documents (id, tenant_id, source_id, idx, title, content, created_at, "
     "updated_at) SELECT gen_random_uuid(), :t, id, 0, :w, :w, now(), now() FROM kb_sources",
+    "INSERT INTO kb_sites (id, tenant_id, home_url, host, state, detail, pages_wanted, digest, "
+    "digest_state) VALUES (gen_random_uuid(), :t, 'https://kitchen.example/', 'kitchen.example', "
+    "'ready', :w, 15, jsonb_build_object('about', CAST(:w AS text)), 'ready')",
     "INSERT INTO business_profiles (id, tenant_id, booking_rules, services) "
     "VALUES (gen_random_uuid(), :t, :w, jsonb_build_array(CAST(:w AS text))) "
     "ON CONFLICT (tenant_id) DO UPDATE SET booking_rules = :w",

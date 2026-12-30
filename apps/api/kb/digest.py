@@ -96,6 +96,12 @@ def stored_digest(raw: object) -> Digest | None:
     )
 
 
+def shown_digest(raw: object) -> dict[str, Any] | None:
+    """A stored digest as a screen is given it, without what we keep for ourselves (`of`)."""
+    digest = stored_digest(raw)
+    return digest.stored() if digest else None
+
+
 #: The owner's answer to "Should agents use it on calls?", on `kb_uploads.calls_use`.
 CallsUse = Literal["asked", "yes", "no"]
 
@@ -241,6 +247,7 @@ __all__ = [
     "WrittenFor",
     "digests_of",
     "queue_digests",
+    "shown_digest",
     "store_digest",
     "stored_digest",
     "use_on_calls",
