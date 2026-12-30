@@ -96,7 +96,7 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
    chosen for it rung at once, in one `<Dial>` with several `<Number>`; the first to pick up has the
    caller, with nothing said first and no key. Only the businesses in **Accounts whose agents
    connect urgent callers** (`urgent_hand_over_for`, Platform configuration) have it. Run OPERATIONS
-   gate E-16 with our own phones before adding a client; if any part fails, empty the setting, and the
+   gate E-17 with our own phones before adding a client; if any part fails, empty the setting, and the
    next call has the ordinary hand-over alone.
    - Every phone that rings is one of the account's calls at once, so ten people and the caller are
      eleven for up to **How long phones ring for an urgent caller**. We count them, and campaigns keep

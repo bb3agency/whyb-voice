@@ -13,7 +13,7 @@ WHO TOOK THE CALLER, from the surest word down: the phone the Dial's own result 
 (`DialBLegUUID`, sent to its `action`); the one phone said to be `connected`; the one phone that
 answered, once no other can still. What tells `answer` from `connected` is in none of Plivo's pages
 and whether a phone that lost the race is ever said to be `connected` is UNKNOWN (OPERATIONS §2,
-gate E-16), which is why two of them decide nothing until one has ended or the result has come.
+gate E-17), which is why two of them decide nothing until one has ended or the result has come.
 """
 
 from __future__ import annotations
@@ -75,6 +75,8 @@ class HandOverTry(BaseModel):
     endings: dict[int, str] = Field(default_factory=dict)
     #: The phone the result named.
     named: str = ""
+    #: The call was closed with nobody knowing whether the caller was taken.
+    never_said: bool = False
     #: The caller is back with the agent, so nobody has them whatever a phone said.
     came_back: bool = False
     #: What the team has been told already: how many were told it rings, that somebody took it,
@@ -115,11 +117,10 @@ class HandOverTry(BaseModel):
             )
         return self.model_copy(update={"legs": legs, "endings": endings, "named": named})
 
-    def caller_gone(self) -> HandOverTry:
-        """The caller is off the line, and nobody is known to have picked up."""
-        if self.status is not None:
-            return self
-        return self.model_copy(update={"endings": {**self.endings, self.turn: "cancel"}})
+    def closed_unheard(self) -> HandOverTry:
+        """The call is being closed and no phone said that it was answered. How it went stays
+        unsaid: a word that comes after all still puts it right (`voice_calls._apply_person`)."""
+        return self if self.status is not None else self.model_copy(update={"never_said": True})
 
     def gave_them_back(self) -> HandOverTry:
         return self.model_copy(update={"came_back": True})
@@ -223,8 +224,11 @@ class HandOverTry(BaseModel):
         return [max(leg.seconds, 1) for leg in answered if leg is not kept]
 
     def missed(self, *, short_talk_s: int) -> bool:
-        """Nobody took the caller, or an urgent one was gone so soon that a voicemail may have."""
-        if self.status in PERSON_UNREACHED:
+        """Nobody took the caller, or for an urgent one nobody can say so, or the talk was so short
+        that it may have been with a voicemail."""
+        if self.status in PERSON_UNREACHED or (
+            self.urgent and self.never_said and self.status is None
+        ):
             return True
         talked = self.talked_s
         return self.urgent and talked is not None and talked < short_talk_s

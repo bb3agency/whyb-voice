@@ -710,8 +710,9 @@ class Settings(BaseSettings):
     #: How long a caller and the person they were put through to may talk. The carrier ends
     #: the call there; the agent's own limit has ended the agent's part long before.
     hand_over_max_minutes: int = Field(default=120, ge=5, le=240)
-    #: How many times one caller may be put through. After one that nobody picks up the caller
-    #: comes back to the agent, and each try is half a minute of ringing to them.
+    #: How many times one caller may be put through, and as many again as urgent. After one that
+    #: nobody picks up the caller comes back to the agent, and each try is half a minute of ringing
+    #: to them for each person rung in turn.
     hand_over_tries: int = Field(default=1, ge=1, le=3)
     #: How many times one caller whose line to our loop broke is connected to it again. Each time
     #: they hear about two seconds of silence and the agent's sorry; a stream that cannot stay up
@@ -719,7 +720,8 @@ class Settings(BaseSettings):
     #: connects nobody again.
     own_loop_reconnects: int = Field(default=2, ge=0, le=3)
     #: How long a phone our own loop dials rings before the call counts as unanswered, and how
-    #: long the person a caller is put through to is rung before the caller comes back.
+    #: long each person a caller is put through to is rung before the next, or before the caller
+    #: comes back.
     own_loop_ring_seconds: int = Field(default=30, ge=15, le=60)
     hand_over_ring_seconds: int = Field(default=30, ge=10, le=60)
     #: How long the people chosen for an urgent caller are rung, all at once. Shorter than an

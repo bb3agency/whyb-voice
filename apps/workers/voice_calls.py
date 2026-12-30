@@ -211,7 +211,7 @@ async def _last_word_of_the_ringing(session: AsyncSession, row: CallRow) -> Call
     if facts.trying is None or row.handed_over_at is None:
         return row
     if row.hand_over_status is None:
-        await _follow(session, row, facts, facts.trying.caller_gone())
+        await _follow(session, row, facts, facts.trying.closed_unheard())
     await ringing_lines.let_go(session, row.carrier_call_id)
     held = await records.load_call(session, row.id)
     return row if held is None else held

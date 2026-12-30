@@ -12,7 +12,7 @@ Call was built on 11 Dec 2026, never switched on, and removed. On our own call l
 people who take calls are rung one after another, and for an urgent caller all at once, in one
 `<Dial>` with several `<Number>` (`voice-runtime/carrier_routes.plivo_hand_over_document`); why they
 are calling reaches the people rung in writing (`agents/handoff_messages`). What is still to be
-proved on a real call is OPERATIONS gate E-16. Everything below is the reasoning of 4 Sep 2026 for the
+proved on a real call is OPERATIONS gate E-17. Everything below is the reasoning of 4 Sep 2026 for the
 rented engine and is kept for that: on Bolna one person is rung, chosen when the agent is published.
 
 **Answer in one paragraph (4 Sep 2026, for the rented engine).** The industry standard he is describing is a WARM (attended)

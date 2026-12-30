@@ -118,12 +118,16 @@ def test_every_phone_over_unanswered_is_a_miss_without_the_result() -> None:
     assert one.heard(leg(SITA, "hangup", 0)).status == "no-answer"
 
 
-def test_a_caller_who_hangs_up_while_phones_ring_was_missed() -> None:
+def test_an_urgent_call_closed_with_no_word_of_the_phones_is_missed_until_one_comes() -> None:
     ringing = _try(RAVI, SITA)
     assert ringing.status is None and not ringing.missed(short_talk_s=20)
-    assert ringing.caller_gone().missed(short_talk_s=20)
+    closed = ringing.closed_unheard()
+    assert closed.missed(short_talk_s=20) and closed.status is None
+    late = heard(closed, [leg(RAVI, "connected"), leg(RAVI, "hangup", 90)])
+    assert (late.status, late.talked_s, late.missed(short_talk_s=20)) == ("completed", 90, False)
+    assert not _try(RAVI, urgent=False).closed_unheard().missed(short_talk_s=20)
     taken = heard(ringing, [leg(RAVI, "connected")])
-    assert taken.caller_gone() == taken
+    assert taken.closed_unheard() == taken
 
 
 @pytest.mark.parametrize(("seconds", "missed"), [(19, True), (20, False)])

@@ -512,8 +512,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Tries to put a caller through in one call.",
         _OWN_LOOP,
         details="When nobody picks up, the caller comes back to the agent, which may try again up "
-        "to this many times. Each try rings for as long as the person being put through to is "
-        "rung, and the caller waits. On Exotel it is always one.",
+        "to this many times. Each try rings everybody who takes calls, one after another, while "
+        "the caller waits. Tries for an urgent caller are counted apart, up to the same number. On "
+        "Exotel it is always one.",
     ),
     "own_loop_reconnects": _m(
         "voice-engine",
@@ -639,10 +640,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "hand-over",
         "How long your team's phone rings",
-        "Ring time before the caller returns to the agent.",
+        "Ring time before the next person is rung.",
         _OWN_LOOP,
-        details="When a caller is put through and nobody picks up by then, they come back to the "
-        "agent.",
+        details="After the last of them the caller comes back to the agent.",
     ),
     "urgent_ring_seconds": _m(
         "voice-engine",

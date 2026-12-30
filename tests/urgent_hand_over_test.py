@@ -523,7 +523,8 @@ async def test_phones_nobody_says_anything_about_are_given_up_soon_after_the_cal
         ago=ago - timedelta(minutes=5),
     )
     await voice_calls.sweep_voice_calls({})
-    assert (await records.read_call(handle)).settled_at is not None
+    row = await records.read_call(handle)
+    assert row.settled_at is not None and row.hand_over_status is None
     assert [name for name, _ in told] == ["ringing", "missed"]
 
 
