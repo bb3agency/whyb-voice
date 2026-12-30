@@ -39,7 +39,7 @@ This router is NOT mounted here — the integrator mounts it in `main._mount_rou
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -48,6 +48,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import handoff as handoff_service
+from apps.api.agents import urgent_calls
 from apps.api.agents.business_hours import DAYS
 from apps.api.agents.models import is_published
 from apps.api.agents.transfer_providers import transfer_blocked_reason
@@ -105,6 +106,10 @@ class HandoffMemberIn(Strict):
     #: answers "unknown" for it, and an unknown hour is not one we ring a mobile in.
     hours: dict[str, HandoffDayWindow | None] | None = None
     note: str | None = Field(default=None, max_length=500)
+    #: Rung for a caller who asks for a person, and for an urgent one. Omitted, each stays as it
+    #: is stored for this person.
+    takes_calls: bool | None = None
+    takes_urgent: bool | None = None
 
     @field_validator("hours")
     @classmethod
@@ -119,6 +124,28 @@ class HandoffMemberIn(Strict):
         return hours
 
 
+class HandoffUrgentSign(Strict):
+    """One thing that is urgent for this business, in a few words."""
+
+    text: str = Field(max_length=handoff_service.MAX_URGENT_SIGN_CHARS)
+    #: Who wrote it. A sign the owner changes becomes the owner's, whatever a save says.
+    by: Literal["ai", "owner"] = "owner"
+
+
+class HandoffUrgentIn(Strict):
+    """What the owner chose for urgent callers (D-1380)."""
+
+    enabled: bool
+    #: `always`: day and night. `open`: in opening hours.
+    hours: Literal["always", "open"] = "always"
+    #: The whole list. Null keeps the one stored, or the one still being written.
+    signs: list[HandoffUrgentSign] | None = Field(
+        default=None, max_length=handoff_service.MAX_URGENT_SIGNS
+    )
+    #: The number a caller in danger is told first. Null is the platform's own.
+    help_number: str | None = Field(default=None, pattern=r"^[0-9]{3,12}$")
+
+
 class HandoffIn(Strict):
     """The whole configuration, replaced in one write."""
 
@@ -129,6 +156,10 @@ class HandoffIn(Strict):
     members: list[HandoffMemberIn] = Field(
         default_factory=list, max_length=handoff_service.MAX_HANDOFF_MEMBERS
     )
+    #: Omitted, urgent calls stay as they are stored.
+    urgent: HandoffUrgentIn | None = None
+    #: Send the people rung the caller's details on WhatsApp. Omitted, it stays as it is stored.
+    whatsapp: bool | None = None
     #: The `digest` of the list the edit began from. Sent, a save over a list changed since is
     #: refused (409), because the body is the whole list.
     expected_digest: str | None = Field(default=None, max_length=64)
@@ -144,6 +175,8 @@ class HandoffMemberOut(Strict):
     active: bool
     hours: dict[str, HandoffDayWindow | None] | None
     note: str | None
+    takes_calls: bool
+    takes_urgent: bool
     #: Is this the person a caller would reach RIGHT NOW? Exactly one member can be, and
     #: for a roster where nobody is, none of them is.
     on_duty: bool
@@ -163,8 +196,12 @@ class HandoffAttemptOut(Strict):
 
     id: UUID
     started_at: datetime
-    #: The roster member's label at the time, or null if they have since been removed.
+    #: An urgent caller, so everybody in `rang` was rung at once.
+    urgent: bool
+    #: Who took the call: their label, or null if nobody did or they have since been removed.
     member: str | None
+    #: Everybody whose phone rang and who is still on the list.
+    rang: list[str]
     #: `started` (still in progress), `connected`, `unreached`, `unknown`, `abandoned`.
     outcome: str
     #: One sentence a client can read, because `unreached` is our word and not theirs.
@@ -185,15 +222,34 @@ class HandoffAttemptOut(Strict):
 _OUTCOME_SENTENCES: dict[str, str] = {
     "started": "The call was being put through when we last heard.",
     "connected": "Your caller was put through and someone took the call.",
-    "unreached": (
-        "Nobody was able to take the call, so we offered your caller a call-back instead."
-    ),
-    "unknown": ("We could not tell whether anyone took the call — the phone system did not say."),
+    "unreached": "The agent offered your caller a call-back instead.",
+    "unknown": "We could not tell whether anyone took the call. The phone system did not say.",
     "abandoned": (
         "The agent started putting your caller through and the phone system never reported "
         "placing the call."
     ),
 }
+
+#: An urgent caller nobody picked up for is the team's to ring, not a call-back's to wait for.
+_URGENT_UNREACHED = "Please ring this caller."
+
+
+class HandoffUrgentOut(Strict):
+    """Urgent callers, as the owner set them (D-1380)."""
+
+    enabled: bool
+    hours: Literal["always", "open"]
+    #: What counts as urgent for this business. Empty while `writing`.
+    signs: list[HandoffUrgentSign]
+    #: The AI is writing the first list from what the business does.
+    writing: bool
+    #: The owner's own number, or null for `default_help_number`.
+    help_number: str | None
+    default_help_number: str
+    #: Is this open for the account yet? False hides it from the screen.
+    available: bool
+    #: The AI found something urgent for this business and nobody is chosen to be rung.
+    suggested: bool
 
 
 class HandoffOut(Strict):
@@ -207,6 +263,9 @@ class HandoffOut(Strict):
     #: Composed by us and not editable: see `agents/handoff.spoken_line_for`.
     spoken_line: str
     members: list[HandoffMemberOut]
+    urgent: HandoffUrgentOut
+    #: Send the people rung the caller's details on WhatsApp.
+    whatsapp: bool
     #: Null when nobody is on duty; then `unavailable_reason` and `remediation` say why.
     on_duty_member_id: UUID | None
     unavailable_reason: str | None
@@ -228,9 +287,9 @@ class HandoffOut(Strict):
 #: The hours are the BUSINESS's, from its one profile (D-695); `agents.business_hours` is
 #: no longer read.
 _AGENT_SQL = (
-    "SELECT a.id, a.handoff_enabled, a.handoff_trigger, "
+    "SELECT a.tenant_id, "
     "(SELECT bp.hours FROM business_profiles bp WHERE bp.tenant_id = a.tenant_id), "
-    "a.language_primary, a.status FROM agents a "
+    f"a.language_primary, a.status, {handoff_service.HANDOFF_COLUMNS} FROM agents a "
     "WHERE a.id = :aid AND a.deleted_at IS NULL"
 )
 
@@ -249,7 +308,8 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
     said somebody was available while the publish thought otherwise would be worse than a
     screen that said nothing.
     """
-    row = await _agent(session, agent_id)
+    tenant_id, opening_hours, language, status, *held = await _agent(session, agent_id)
+    choices = handoff_service.stored_choices(held)
     now = datetime.now(UTC)
     members = await handoff_service.roster(session, agent_id=agent_id)
     # THE PLATFORM IS ASKED THE SAME WAY THE PUBLISH ASKS IT (`agents/handoff.spec_for`).
@@ -261,18 +321,19 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
         handoff_service.OnDuty(member=None, reason=blocked)
         if blocked is not None
         else handoff_service.resolve_on_duty(
-            members,
-            enabled=bool(row[1]),
-            agent_hours=hours_in_force(row[3], await closed_on(session), at=now),
+            [m for m in members if m.takes_calls],
+            enabled=choices.enabled,
+            agent_hours=hours_in_force(opening_hours, await closed_on(session), at=now),
             at=now,
         )
     )
     return HandoffOut(
         agent_id=agent_id,
-        enabled=bool(row[1]),
-        trigger=row[2],
-        effective_trigger=(row[2] or "").strip() or handoff_service.HANDOFF_TRIGGER_DEFAULT,
-        spoken_line=handoff_service.spoken_line_for(str(row[4])),
+        enabled=choices.enabled,
+        trigger=choices.trigger,
+        effective_trigger=(choices.trigger or "").strip()
+        or handoff_service.HANDOFF_TRIGGER_DEFAULT,
+        spoken_line=handoff_service.spoken_line_for(str(language)),
         members=[
             HandoffMemberOut(
                 id=m.id,
@@ -283,16 +344,41 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
                 active=m.active,
                 hours=_hours_out(m.hours),
                 note=m.note,
+                takes_calls=m.takes_calls,
+                takes_urgent=m.takes_urgent,
                 on_duty=duty.member is not None and duty.member.id == m.id,
             )
             for m in members
         ],
+        urgent=_urgent_out(tenant_id, choices.urgent, members),
+        whatsapp=choices.whatsapp,
         recent=await _recent(session, agent_id),
         on_duty_member_id=duty.member.id if duty.member is not None else None,
         unavailable_reason=duty.reason,
         remediation=duty.remediation,
-        published=is_published(row[5]),
-        digest=digest_of(handoff_service.config_of(bool(row[1]), row[2], members)),
+        published=is_published(status),
+        digest=digest_of(handoff_service.config_of(choices, members)),
+    )
+
+
+def _urgent_out(
+    tenant_id: UUID,
+    urgent: handoff_service.UrgentChoice,
+    members: list[handoff_service.RosterMember],
+) -> HandoffUrgentOut:
+    available = urgent_calls.urgent_open_to(tenant_id)
+    return HandoffUrgentOut(
+        enabled=urgent.enabled,
+        hours="open" if urgent.hours == "open" else "always",
+        signs=[
+            HandoffUrgentSign(text=words, by="ai" if by == "ai" else "owner")
+            for words, by in urgent.signs or ()
+        ],
+        writing=available and urgent.signs is None,
+        help_number=urgent.help_number,
+        default_help_number=urgent_calls.help_number_of(None),
+        available=available,
+        suggested=available and handoff_service.urgent_suggested(urgent, members),
     )
 
 
@@ -304,7 +390,9 @@ RECENT_ATTEMPTS = 10
 
 _RECENT_SQL = (
     "SELECT h.id, h.started_at, m.label, h.outcome, h.leg_duration_s, "
-    "  h.leg_recording_present, h.callback_id "
+    "  h.leg_recording_present, h.callback_id, h.urgent, "
+    "  ARRAY(SELECT r.label FROM agent_handoff_members r "
+    "        WHERE r.id = ANY(h.rang_member_ids) ORDER BY r.position) "
     "FROM handoff_attempts h "
     "LEFT JOIN agent_handoff_members m ON m.id = h.member_id "
     "WHERE h.agent_id = :aid ORDER BY h.started_at DESC LIMIT :lim"
@@ -321,7 +409,11 @@ async def _recent(session: AsyncSession, agent_id: UUID) -> list[HandoffAttemptO
             started_at=row[1],
             member=row[2],
             outcome=row[3],
-            explanation=_OUTCOME_SENTENCES.get(
+            urgent=row[7],
+            rang=list(row[8]),
+            explanation=_URGENT_UNREACHED
+            if row[7] and row[3] == "unreached"
+            else _OUTCOME_SENTENCES.get(
                 row[3],
                 # Every member of the CHECK is in the table above, so this is unreachable
                 # through the front door and is here for the reason `_load_agent` narrows
@@ -373,7 +465,14 @@ def _hours_out(raw: dict[str, Any] | None) -> dict[str, HandoffDayWindow | None]
 )
 async def get_handoff(agent_id: UUID, session: Session, principal: Reader) -> HandoffOut:
     await assert_visible(session, "agent", agent_id)
-    return await _render(session, agent_id)
+    answer = await _render(session, agent_id)
+    if answer.urgent.writing:
+        # Asked for by the first look, so the owner finds the list written rather than empty.
+        assert principal.tenant_id is not None  # client realm; `requires()` resolves it
+        await urgent_calls.queue_judgement(
+            session, tenant_id=principal.tenant_id, agent_id=agent_id
+        )
+    return answer
 
 
 @router.put(
@@ -411,11 +510,25 @@ async def put_handoff(
                     else None
                 ),
                 note=member.note,
+                takes_calls=member.takes_calls,
+                takes_urgent=member.takes_urgent,
             )
             for member in payload.members
         ],
+        urgent=None
+        if payload.urgent is None
+        else handoff_service.UrgentChoice(
+            enabled=payload.urgent.enabled,
+            hours=payload.urgent.hours,
+            signs=None
+            if payload.urgent.signs is None
+            else tuple((sign.text, sign.by) for sign in payload.urgent.signs),
+            help_number=payload.urgent.help_number,
+        ),
+        whatsapp=payload.whatsapp,
         expected_digest=payload.expected_digest,
     )
+    saved = await _render(session, agent_id)
     # AUDITED, AND THE COUNT IS THE WHOLE RECORD. Who a client's callers get handed to is
     # a decision somebody should be able to answer for months later; the numbers themselves
     # are NOT written here (hard rule 6) — they are in the table this row points at, behind
@@ -427,9 +540,14 @@ async def put_handoff(
         object_type="agent",
         object_id=str(agent_id),
         ip=ip,
-        summary={"enabled": payload.enabled, "members": len(payload.members)},
+        summary={
+            "enabled": saved.enabled,
+            "members": len(saved.members),
+            "urgent": saved.urgent.enabled,
+            "urgent_members": sum(m.takes_urgent for m in saved.members),
+        },
     )
-    return await _render(session, agent_id)
+    return saved
 
 
 __all__ = ["router"]

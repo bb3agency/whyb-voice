@@ -501,6 +501,7 @@ async def _handover_part(session: AsyncSession, agent_id: UUID) -> list[str]:
         )
     ).one()
     roster = await handoff_service.roster(session, agent_id=agent_id)
+    urgent = [m for m in roster if m.takes_urgent]
     contacts = (
         await session.execute(text("SELECT id, label FROM business_contacts ORDER BY label"))
     ).all()
@@ -512,8 +513,17 @@ async def _handover_part(session: AsyncSession, agent_id: UUID) -> list[str]:
             "; ".join(
                 f"{m.label} ({'on' if m.active else 'off for now'}) [contact_id {m.contact_id}]"
                 for m in roster
+                if m.takes_calls
             )
             or "nobody"
+        ),
+        *(
+            [
+                "Rung all at once for urgent calls: "
+                + "; ".join(f"{m.label} ({'on' if m.active else 'off for now'})" for m in urgent)
+            ]
+            if urgent
+            else []
         ),
         "Business contacts who can be added: "
         + ("; ".join(f"{r[1]} [contact_id {r[0]}]" for r in contacts) or "none yet"),

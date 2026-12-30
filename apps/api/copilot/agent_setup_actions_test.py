@@ -22,6 +22,7 @@ from tests.refused_holder_retried_test import _agent_with_line
 from whyb_shared.call_script import CALL_BACK, CallScript, ConversationStage, StageBranch
 
 from apps.api.agents import script_builder
+from apps.api.agents.handoff import HandoffMemberWrite, replace_handoff, roster
 from apps.api.copilot import write_tools
 from apps.api.copilot.agent_reads import (
     AGENT_SETTINGS_READ,
@@ -368,6 +369,36 @@ async def test_handover_names_people_never_numbers_and_saves_the_list() -> None:
             "agent_handover_set",
             {**args, "members": [{"contact_id": str(foreign), "active": True}]},
         )
+
+
+async def test_a_new_hand_over_list_takes_nobody_off_urgent_calls() -> None:
+    tenant_id, _slug, token = await _make_tenant()
+    agent_id = await _agent(tenant_id)
+    ravi = await business_contact(tenant_id, phone="+919000000714", label="Ravi")
+    priya = await business_contact(tenant_id, phone="+919000000715", label="Priya")
+    async with tenant_session(tenant_id) as session:
+        await replace_handoff(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            enabled=False,
+            trigger=None,
+            members=[HandoffMemberWrite(contact_id=ravi, note="Nights", takes_urgent=True)],
+        )
+    args = {
+        "agent_id": str(agent_id),
+        "enabled": True,
+        "trigger": None,
+        "members": [{"contact_id": str(priya), "active": True}],
+    }
+    proposal = await _propose(tenant_id, token, "agent_handover_set", args)
+    assert (await _confirm(tenant_id, _user_of(token), proposal.token)).applied is True
+    async with tenant_session(tenant_id) as session:
+        listed = await roster(session, agent_id=agent_id)
+    assert [(m.label, m.takes_calls, m.takes_urgent, m.note) for m in listed] == [
+        ("Priya", True, False, None),
+        ("Ravi", False, True, "Nights"),
+    ]
 
 
 # --- every action: another tenant's agent, and the read --------------------------------------
