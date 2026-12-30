@@ -423,6 +423,7 @@ from apps.workers.live_apply import (
     resume_live_apply,
 )
 from apps.workers.loop_wake import wake_call_loop
+from apps.workers.mail_again import mail_again_when_away
 from apps.workers.maintenance import (
     TICK_SECONDS as MAINTENANCE_TICK_SECONDS,
 )
@@ -634,9 +635,10 @@ log = get_logger(__name__)
 # `consume_outbox_once` sits inside it and is a no-op for a job the outbox did not
 # publish; for one it did, a re-publish of a message whose run already succeeded is
 # skipped. `alert_unreported_failure` alarms on a run that raises past arq's retry rules
-# without having called `alert()` (crons get it in `_cron`).
+# without having called `alert()` (crons get it in `_cron`). `mail_again_when_away` is innermost,
+# so an email it keeps for later leaves a run that ended well.
 FUNCTIONS: list[Any] = [
-    traced_job(alert_unreported_failure(consume_outbox_once(fn)))
+    traced_job(alert_unreported_failure(consume_outbox_once(mail_again_when_away(fn))))
     for fn in (
         ingest_engine_event,
         # The forwarding test's settlement and its legs' hang-up, deferred from the place
@@ -1066,9 +1068,10 @@ FUNCTIONS: list[Any] = [
 #:
 #: * `deliver_auth_email` keeps nothing. Its args are a live one-time credential (a reset
 #:   token, an invitation or operator-setup link, an OTP) whose outbox copy is scrubbed at
-#:   publish; an hour of result would be the whole life of a reset link. What is given up is
-#:   a re-send of the same message to the same mailbox when a dispatch tick enqueues and dies
-#:   before committing, the cheaper failure.
+#:   publish; an hour of result would be the whole life of a reset link. An invitation that met a
+#:   mail service that was away is the one that waits in Redis for it (`workers/mail_again`). What
+#:   is given up is a re-send of the same message to the same mailbox when a dispatch tick
+#:   enqueues and dies before committing, the cheaper failure.
 #: * The outbox jobs that carry a lead's details, a caller's numbers or a contact address
 #:   keep `OUTBOX_RESULT_WINDOW_S`. Their only duplicate is that same dying tick: the row's
 #:   claim lapses after `OUTBOX_CLAIM_LEASE` and the next tick re-enqueues it under the same

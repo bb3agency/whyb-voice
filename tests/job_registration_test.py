@@ -226,6 +226,9 @@ def test_the_dynamic_sites_are_the_named_ones_and_each_is_still_there() -> None:
         "apps/api/agents/agent_pass.py::slot.job",
         # Registered crons, queued by the name arq gave them.
         "apps/workers/late_crons.py::name",
+        # A client's email, queued again under its own job's name while the mail service is away;
+        # `mail_again_test` holds every such name to be registered.
+        "apps/workers/mail_again.py::name",
     }
     offenders = check_job_wiring.stale_exemptions(
         [site for site in sites if site.key != "apps/workers/dispatcher.py::message.job"]

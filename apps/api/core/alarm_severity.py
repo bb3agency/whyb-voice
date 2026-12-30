@@ -742,6 +742,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # this alert travels on, so a systemic failure here is also the alerting path warning
     # about itself.
     "auth_email_exhausted": "page",
+    # The emails to clients wait and go by themselves; the codes that do not are the page above.
+    "mail_service_away": "attention",
     # The lead is in the CRM and on the client's screen; what failed is one notification.
     # Loud in the console, not in the inbox.
     "hot_lead_notification_exhausted": "attention",

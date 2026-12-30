@@ -64,13 +64,14 @@ from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.calling_window import IST, clock_words
 
 from apps.api.campaigns import results as campaign_results
+from apps.api.compliance.deletion import was_emptied
 from apps.api.core.alerting import alert
 from apps.api.core.email_layout import NO_NAME, hidden_number
 from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import shown_or
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
-from apps.api.core.transport import EmailPurpose, get_transport
+from apps.api.core.transport import EmailPurpose, get_transport, mail_round
 from apps.api.crm.attention import GOAL_REACHED_NEVER_RING_DETAIL
 from apps.api.crm.lead_definition import stage_name
 from apps.api.crm.note_language import shown_note
@@ -159,6 +160,11 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             return "account_closed"
         if await _already_delivered(session, lead_id=lead_id, call_id=call_id):
             return "duplicate"
+        if mail_round(ctx.get("job_id")) and await was_emptied(
+            session, kind="lead", record_id=str(lead_id)
+        ):
+            # Hours may have passed (`workers/mail_again`), and nobody is left to ring back.
+            return "person_erased"
 
         # The call's own-language summary when its English is still being written (D-931):
         # a hot lead is not held for a translation, and the owner reads their language.
