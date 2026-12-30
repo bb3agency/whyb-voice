@@ -19,6 +19,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import handoff_messages as worker
 from apps.workers import whatsapp
+from apps.workers.team_alerts import HIDDEN_CALLER_PHONE
 from apps.workers.whatsapp import SendResult, SendStatus
 from arq import Retry
 from sqlalchemy import text
@@ -40,7 +41,7 @@ class Line:
 
     async def run(self, statement: str, **values: Any) -> Any:
         async with tenant_session(self.tenant_id) as session:
-            result = await session.execute(text(statement), values)
+            result: Any = await session.execute(text(statement), values)
             return result.all() if result.returns_rows else None
 
     async def tell(self, kind: str) -> None:
@@ -339,6 +340,15 @@ async def test_a_person_who_stopped_our_whatsapp_is_not_messaged(meta: Meta) -> 
     assert meta.sent == []
 
 
+async def test_a_person_never_saved_with_the_consent_line_is_not_messaged(meta: Meta) -> None:
+    line = await _line(urgent=False, rang=("Ravi",))
+    await line.run("UPDATE agent_handoff_members SET takes_urgent = false")
+    await line.tell("ringing")
+    job = (await line.queued(handoff_messages.WHATSAPP_JOB))[0]
+    assert await worker.send_hand_over_whatsapp({}, job) == "not_agreed"
+    assert meta.sent == []
+
+
 async def test_a_caller_who_showed_the_business_its_own_number_has_none_to_ring(
     meta: Meta,
 ) -> None:
@@ -346,7 +356,7 @@ async def test_a_caller_who_showed_the_business_its_own_number_has_none_to_ring(
     await line.run("UPDATE calls SET caller_id_hidden = true WHERE id = :id", id=line.call_id)
     await line.tell("ringing")
     await worker.send_hand_over_whatsapp({}, (await line.queued(handoff_messages.WHATSAPP_JOB))[0])
-    assert meta.sent[0].variables[2] == worker.HIDDEN_CALLER_PHONE
+    assert meta.sent[0].variables[2] == HIDDEN_CALLER_PHONE
 
 
 async def test_an_urgent_miss_reaches_the_owner_with_whatsapp_off(

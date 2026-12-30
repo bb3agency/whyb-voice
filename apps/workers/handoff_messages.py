@@ -17,9 +17,10 @@ sentence, redacted before it is stored and again here. Hard rule 6: ids only in 
 
 WHO AGREED. Meta asks a business to be able to show that a person agreed to its messages, by any
 means (developers.facebook.com/documentation/business-messaging/whatsapp/getting-opt-in, read 30 Dec
-2026). For these people it is the owner's word, given when the owner put them on this agent's list
-with its WhatsApp switch on. A person's own later word stands above it: a number whose alerts were
-switched off is not messaged.
+2026). For these people it is the owner's word, given on the save of this agent's list, whose screen
+says so beside its WhatsApp switch. A list last saved before that screen existed gives no such word,
+and nothing marks it but `takes_urgent`, which is off until a save turns it on: only somebody chosen
+for urgent calls counts as agreed. A person's own word stands above the owner's, either way.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, cast
+from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
@@ -207,7 +208,8 @@ async def _person(session: AsyncSession, member_id: UUID) -> _Person | None:
     row = (
         await session.execute(
             text(
-                "SELECT m.label, m.phone_e164, m.created_at, w.status, w.captured_at "
+                "SELECT m.label, m.phone_e164, CASE WHEN m.takes_urgent THEN m.updated_at END, "
+                "w.status, w.captured_at "
                 "FROM agent_handoff_members m LEFT JOIN LATERAL ("
                 "  SELECT status, captured_at FROM whatsapp_alert_optin_ledger k "
                 "  WHERE k.tenant_id = m.tenant_id AND k.phone_e164 = m.phone_e164 "
@@ -227,10 +229,10 @@ async def _person(session: AsyncSession, member_id: UUID) -> _Person | None:
 
 
 def _kind(payload: dict[str, Any]) -> Kind:
-    kind = str(payload["kind"])
-    if kind not in KINDS:
-        raise ValueError("unknown hand-over message")
-    return cast(Kind, kind)
+    for kind in KINDS:
+        if kind == payload["kind"]:
+            return kind
+    raise ValueError("unknown hand-over message")
 
 
 async def send_hand_over_whatsapp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
