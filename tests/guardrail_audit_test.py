@@ -1232,6 +1232,9 @@ class TestRedactionExposure:
             # The hand-off brief in the subject export: the model's summary, stored
             # redacted like the call summary.
             "SubjectExportHandoffOut.summary",
+            # The owner's own words of what is urgent, and our fixed sentence (D-1380).
+            "HandoffUrgentSign.text",
+            "HandoffWhatsappNotice.text",
             # D-694: the assistant's activity log and its background job progress, both
             # our own sentences redacted on write.
             "CopilotActionOut.summary",

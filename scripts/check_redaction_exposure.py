@@ -265,6 +265,13 @@ KNOWN_SAFE_FIELDS: dict[str, str] = {
         "customers (D-1162), never a caller's words; tenant-scoped by RLS "
         "(tests/whatsapp_message_editor_test.py)"
     ),
+    "HandoffUrgentSign.text": (
+        "what the business counts as urgent, written from its own profile and edited by its "
+        "owner (D-1380); nothing a caller said"
+    ),
+    "HandoffWhatsappNotice.text": (
+        "our own fixed sentence (`compliance/hand_over_optin.NOTICE_TEXT`), the same for everybody"
+    ),
     "FactOut.text": (
         "a fact the BUSINESS wrote about itself (the teach box or the Knowledge screen, "
         "`kb_facts`), never transcript text; tenant-scoped by RLS (tests/teach_loop_test.py)"

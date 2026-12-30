@@ -303,7 +303,7 @@ class HandoffOut(Strict):
 _AGENT_SQL = (
     "SELECT a.tenant_id, "
     "(SELECT bp.hours FROM business_profiles bp WHERE bp.tenant_id = a.tenant_id), "
-    f"a.language_primary, a.status, {handoff_service.HANDOFF_COLUMNS} FROM agents a "
+    "a.language_primary, a.status FROM agents a "
     "WHERE a.id = :aid AND a.deleted_at IS NULL"
 )
 
@@ -322,8 +322,8 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
     said somebody was available while the publish thought otherwise would be worse than a
     screen that said nothing.
     """
-    tenant_id, opening_hours, language, status, *held = await _agent(session, agent_id)
-    choices = handoff_service.stored_choices(held)
+    tenant_id, opening_hours, language, status = await _agent(session, agent_id)
+    choices = await handoff_service.stored_choices(session, agent_id=agent_id)
     now = datetime.now(UTC)
     members = await handoff_service.roster(session, agent_id=agent_id)
     # THE PLATFORM IS ASKED THE SAME WAY THE PUBLISH ASKS IT (`agents/handoff.spec_for`).

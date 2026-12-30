@@ -569,8 +569,8 @@ def _signs_to_store(
     return tuple(kept.values())
 
 
-#: One agent's stored choices, in the order `stored_choices` reads them.
-HANDOFF_COLUMNS: Final = (
+#: One agent's stored choices, in the order `_choices` reads them.
+_CHOICES: Final = (
     "handoff_enabled, handoff_trigger, urgent_enabled, urgent_hours, urgent_signs, "
     "urgent_help_number, handoff_whatsapp"
 )
@@ -587,8 +587,7 @@ class HandoffChoices:
     whatsapp: bool
 
 
-def stored_choices(row: Sequence[Any]) -> HandoffChoices:
-    """A row read with `HANDOFF_COLUMNS`."""
+def _choices(row: Sequence[Any]) -> HandoffChoices:
     return HandoffChoices(
         enabled=bool(row[0]),
         trigger=row[1],
@@ -600,6 +599,19 @@ def stored_choices(row: Sequence[Any]) -> HandoffChoices:
         ),
         whatsapp=bool(row[6]),
     )
+
+
+async def stored_choices(session: AsyncSession, *, agent_id: UUID) -> HandoffChoices:
+    """What the owner chose for this agent. One RLS hides, or deleted, is not found."""
+    row = (
+        await session.execute(
+            text(f"SELECT {_CHOICES} FROM agents WHERE id = :aid AND deleted_at IS NULL"),
+            {"aid": agent_id},
+        )
+    ).first()
+    if row is None:
+        raise ProblemError.not_found("Agent")
+    return _choices(row)
 
 
 def config_of(
@@ -676,7 +688,7 @@ async def replace_handoff(
     held = (
         await session.execute(
             text(
-                f"SELECT {HANDOFF_COLUMNS} FROM agents "
+                f"SELECT {_CHOICES} FROM agents "
                 "WHERE id = :aid AND deleted_at IS NULL FOR NO KEY UPDATE"
             ),
             {"aid": agent_id},
@@ -684,7 +696,7 @@ async def replace_handoff(
     ).first()
     if held is None:
         raise ProblemError.not_found("Agent")
-    before = stored_choices(held)
+    before = _choices(held)
     listed = await roster(session, agent_id=agent_id)
     on_list = {m.contact_id: m for m in listed}
     members = [_with_calls_kept(m, on_list.get(m.contact_id)) for m in members]
@@ -817,7 +829,6 @@ async def replace_handoff(
 
 __all__ = [
     "HANDOFF_CAME_BACK_SAY",
-    "HANDOFF_COLUMNS",
     "HANDOFF_DEGRADED_SAY",
     "HANDOFF_NUMBER_NOT_INDIA",
     "HANDOFF_NUMBER_PROMOTIONAL",
