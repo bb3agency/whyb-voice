@@ -6,6 +6,7 @@ import { useState } from "react";
 import { StatsBand, type StatItem } from "@/components/arc/stats-band";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
+import { WholeFigures } from "@/components/console/rowValue";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount, shareText } from "@/components/ui";
 import {
@@ -146,7 +147,7 @@ export function SpeedToLead({
       tone="results"
       icon={Timer}
       info={SPEED_COPY.info}
-      value={data ? speedWords(data.total, PERIODS.find((each) => each.value === period)?.label ?? "") : speed.error ? NOT_LOADED() : undefined}
+      value={data ? <WholeFigures>{speedWords(data.total, PERIODS.find((each) => each.value === period)?.label ?? "")}</WholeFigures> : speed.error ? NOT_LOADED() : undefined}
     >
       <SegmentedControl
         label={SPEED_COPY.period}

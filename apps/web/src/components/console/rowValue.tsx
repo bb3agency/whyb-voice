@@ -45,6 +45,25 @@ export function RowValue({
   );
 }
 
+/** A figure with its sign, its unit and the comma after it. */
+const FIGURE = /([+\-\u2212]?₹?\d[\d,.:]*(?:%|am\b|pm\b)?,?)/;
+
+/**
+ * Words cut short on one line, whose figures are shown whole or not at all: "Missed 107" cut inside
+ * the figure reads "Missed 1…". The ellipsis drops an inline block as one piece.
+ */
+export function WholeFigures({ children }: { children: string }) {
+  return children.split(FIGURE).map((piece, at) =>
+    at % 2 === 1 ? (
+      <span key={at} className="inline-block">
+        {piece}
+      </span>
+    ) : (
+      piece
+    ),
+  );
+}
+
 /** What stands in an open row: a panel without its box, since the row is one, so that a table or a
  *  headed part inside draws no second frame. */
 export function RowBody({ children, className = "" }: { children: ReactNode; className?: string }) {

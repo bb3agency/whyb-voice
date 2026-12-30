@@ -10,6 +10,7 @@ import { todayIST } from "@/components/arc/ist-dates";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { TEXT_ACTION } from "@/components/console/section";
+import { WholeFigures } from "@/components/console/rowValue";
 import {
   Disclosure,
   FIELD_HINT,
@@ -302,7 +303,7 @@ export function CallingPlan({
           : undefined;
 
   return (
-    <FoldSection {...ROW} title={rowTitle(own.people)} value={`${whenWords(draft)}, ${afterHoursLabel.toLowerCase()}`} aside={waits}>
+    <FoldSection {...ROW} title={rowTitle(own.people)} value={<WholeFigures>{`${whenWords(draft)}, ${afterHoursLabel.toLowerCase()}`}</WholeFigures>} aside={waits}>
       <form
         className="space-y-5"
         noValidate
