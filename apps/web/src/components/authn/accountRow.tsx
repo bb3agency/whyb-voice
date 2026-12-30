@@ -55,7 +55,7 @@ export function AccountRow({
   const sentences = useContext(AccountSentences);
   if (sentences)
     return (
-      <SentenceRow ref={rowRef} id={id} icon={icon} place={place} end={sentenceEnd}>
+      <SentenceRow ref={rowRef} id={id} icon={icon} place={place} plain={sentenceEnd !== undefined} end={sentenceEnd}>
         <div ref={focusRef} tabIndex={focusRef ? -1 : undefined} className="outline-none">
           {sentence}
         </div>
