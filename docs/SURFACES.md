@@ -334,6 +334,8 @@ Client realm (`/c/<slug>/…`)
   Add area (a fact, a file, a link) and each item's status in words an owner reads, never
   more than is true today. Word, Excel, CSV, text and photos are read and used by every
   agent; a PDF or a link is read into a copy the owner and Pip can open and search, and its row
+  opens on what it says in short, its full words behind a tap (D-1349); a website is one row with
+  its pages inside (D-1348). The row
   says whether the agents use it (`reaches_agents`, `kb.service.upload_reaches_agents`): a PDF
   reaches them once its words are read (D-868). A file is never refused for its symbols or its script: the words are kept as they were read and
   nothing is drawn from them,

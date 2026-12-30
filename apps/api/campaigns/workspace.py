@@ -31,6 +31,7 @@ from whyb_shared.engine import PLATFORM_CALL_VARIABLES
 from whyb_shared.opening_notices import OpeningNotices
 
 from apps.api.agents import call_outcomes, caller_help, script_proposals, starters
+from apps.api.agents.business_fit import business_fit
 from apps.api.agents.field_suggestions import queue_job
 from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
 from apps.api.campaigns import script_history, step_outcomes
@@ -603,6 +604,8 @@ async def opened_as_placed(
                 {"cid": campaign_id},
             )
         ).one()
+        if not (await business_fit(session)).calls_the_public:
+            vertical = None
         opening = starters.starter_opening(
             vertical, "call_leads", business=str(business), language=language
         )

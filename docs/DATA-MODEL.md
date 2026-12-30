@@ -1057,13 +1057,23 @@ engine_kb_routes(engine, engine_kb_ref, tenant_id, agent_id, source_id, digest,
   -- the vendor's copy at the moment we promise a client it is gone.
   -- The row is deleted on detach, because a claim on an object we no longer believe
   -- exists is exactly what the orphan sweep must not see.
+kb_sites(id, tenant_id, home_url, host, state ENUM[reading,ready,failed], detail,
+  pages_wanted, pages_found, auto_approve, created_by, read_at, digest JSONB NULL,
+  digest_state NULL, UNIQUE(tenant_id, host))
+  -- One website a client gave (D-1348). Its pages are kb_uploads rows of kind `url`; the one
+  -- digest of a site is here. FORCEd tenant_isolation in migration c3d8f1a6e4b9.
 kb_uploads(id, tenant_id, agent_id, source_id, source_kind ENUM[pdf,url,docx,txt,csv,
   xlsx,image], original_key, original_filename, original_bytes, original_sha256,
   content_type, source_url, document_key, document_sha256, text_provenance ENUM[parsed,
   ocr], extractor, ingest_status ENUM[received,converting,conversion_unavailable,
   conversion_failed,processing,processed,error], ingest_detail, content_digest,
   last_checked_at, change_detected_at, read_state ENUM[reading,ready,failed] NULL,
-  read_detail, page_count, UNIQUE(source_id))
+  read_detail, page_count, site_id NULL FK kb_sites, digest JSONB NULL, digest_state NULL,
+  calls_use ENUM[asked,yes,no] NULL, UNIQUE(source_id))
+  -- site_id/digest/digest_state/calls_use (D-1348, D-1349, migration c3d8f1a6e4b9): the website
+  -- a page belongs to; what the file says in short, with the md5 of the words it was written
+  -- from; and the owner's answer about using a private file on calls. "no" leaves the source
+  -- `approved` with is_active false.
   -- read_state/read_detail/page_count (D-893 L8, migration f2b7d4e9a1c6): how reading a
   -- PDF's or a link's words into kb_documents went, apart from ingest_status, because the
   -- PDF is published as its file whether or not its words could be read. NULL for every
@@ -1075,7 +1085,7 @@ kb_uploads(id, tenant_id, agent_id, source_id, source_kind ENUM[pdf,url,docx,txt
   -- submitter and the live flag stay on kb_sources and are NOT duplicated.
   -- WHAT EACH KIND BECOMES: a `pdf` is handed to the engine as the client's own bytes
   -- (document_key = original_key), so what is published is the file itself; a `url`
-  -- is scraped BY the engine (no document_key, nothing of ours to upload); every other
+  -- is read by us into kb_documents (no document_key, nothing of ours to upload); every other
   -- kind has its TEXT extracted by the conversion lane
   -- (`whyb_shared.document_ingest`), chunked into kb_documents, and published through
   -- the one renderer — so a client's own bytes pass the same automated text gate as typed
@@ -2246,6 +2256,9 @@ first_runs(id, tenant_id UNIQUE, jobs TEXT[] DEFAULT '{}' (one to three starter 
   -- and script writers can read their words. An id array, not a join table: every read
   -- joins `kb_uploads` under RLS, so an upload removed on the knowledge screen stops
   -- counting. FORCEd tenant_isolation.
+  -- `reading` JSONB (c3d8f1a6e4b9, D-1350): what the brief says the business is, sells, to whom,
+  -- who is on its calls and what they are for (`first_run/reading`); '{}' until read, and again
+  -- whenever the brief changes.
 first_run_recordings(id, tenant_id, first_run_id FK first_runs, status DEFAULT queued,
   language, object_key NULL, content_type NULL, words NULL, error_code NULL, ...)
   -- One spoken piece of the brief (up to three of 30 s): the audio's object key until a

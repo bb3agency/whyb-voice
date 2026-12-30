@@ -59,13 +59,16 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
    link there while the account has no agent. Steps beside a card that fills in (D-1001), on one
    stage without the console's menu (D-1193): **Your business** (one brief, pre-filled from the trade, typed or spoken
    in up to three 30-second pieces whose audio is deleted once heard; or Pip's chat
-   instead), and beside it up to three files (`first_run/models.MAX_DOCUMENTS`, D-918).
+   instead), and beside it, all optional, up to three files (`first_run/models.MAX_DOCUMENTS`,
+   D-918), a website and a note (D-1351).
    Each file is an ordinary knowledge upload (`POST /v1/kb/uploads`, same formats, limits,
    review and OCR metering, and known to every agent, D-689); `POST`/`DELETE
    /v1/first-run/documents` only record which uploads are the run's documents
    (`first_runs.document_ids`), and the screen shows each as reading, read or failed, and
    whether a PDF reaches calls (once its words are read, D-868). The job picked beside the
-   brief is saved with it (D-1185), so the questions fit it. Then two to four
+   brief is saved with it (D-1185), so the questions fit it. The brief is first read line by
+   line for who these calls are to and what they are for (`first_run/reading`, D-1350); then
+   up to four, or no,
    follow-up questions WRITTEN by our AI for this business, first of all what callers of its
    kind ask that its profile does not answer (`verticals.json` `facts`) (D-863;
    `first_run/questions.written_questions` drops any item that is not plain English, carries
@@ -76,7 +79,7 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
    The question writer reads the documents' words through
    `workers/first_run.documents_block`: redacted (D-127 G-1/G-2), cut to 20,000 characters
    shared across the files, fenced and labelled as data. A document still being read is
-   waited for up to 60 s and then left out; a failure reading them never fails the
+   waited for up to 60 s and then left out, and a website gives the pages read by then; a failure reading them never fails the
    questions. **Name and voice** (`PUT /v1/first-run/agent`) makes the agent from the
    admin's default agent (`agents/default_agent`) with no script of its own: its voice (the
    default's where this account can use it, else a Studio voice of its gender, or Clear with
@@ -664,6 +667,11 @@ finishes the job on the first attempt, so `max_tries` counts nothing for it.
 Client (owner, or staff the owner lets curate) pastes text → chunk → approved on
 submission, with no human step (D-658) → `publish_kb_source` worker job (outbox, same
 transaction as the submission) → version bump → our own store (`kb_chunks`) → T0 recompilation → live.
+A whole website is one row (`kb_sites`) whose pages are ordinary links, found and chosen by
+`read_kb_site` (D-1348, `KNOWLEDGE-READING.md`). Once words are live, `write_kb_digests` says
+each source in short from the client's AI allowance (D-1349); one written for investors or
+staff asks its owner whether calls may use it, and "no" takes it off calls while it stays
+approved and kept.
 A document or link takes the same path through `ingest_kb_source`, read first; text a
 model read off a photograph is no longer held for the owner's confirmation. A submission
 nobody in the account made — a view-as operator's, an intake seed, a NEW version the

@@ -16,6 +16,8 @@ file.
      as the backup (D-1097, D-1125; TRD §5.0 is how the two differ).
    - **HOW-A-CALL-WORKS.md** — the same in plain words: going live, a call, a campaign, and what
      happens when one fails. The page to answer the founder from.
+   - **KNOWLEDGE-READING.md** — how a website, a file and the owner's own words are read, and
+     what is written from them (D-1348 to D-1351)
    - **ENGINE-PARITY.md** (read with it) — which product features work on each engine, and
      what is deliberately absent on which (D-1098).
 3. **DATA-MODEL.md** — full Postgres schema with RLS pattern, extraction-schema JSON

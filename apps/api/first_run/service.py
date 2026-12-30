@@ -123,9 +123,9 @@ class RunState:
 
 
 def brief_hash(brief: str, document_ids: Sequence[UUID] = (), job: str | None = None) -> str:
-    """What the follow-up questions were written from: the brief, the documents beside it and
-    the job picked with it, so changing any of them asks again. A run with neither keeps the
-    hash it had before D-918."""
+    """What the follow-up questions were written from: the brief, the documents and websites
+    beside it (`document_ids`) and the job picked with it, so changing any of them asks again. A
+    run with none keeps the hash it had before D-918."""
     words = " ".join(brief.split()).casefold()
     if document_ids:
         words += "\n" + ",".join(str(i) for i in document_ids)
@@ -350,6 +350,8 @@ async def save_brief(
     row = await _ensure(session, tenant_id=tenant_id)
     cleaned = brief.strip()
     documents = [d.upload_id for d in await read_documents(session, list(row.document_ids or []))]
+    # A website's words are read with them, so giving one asks again.
+    documents += (await session.execute(text("SELECT id FROM kb_sites ORDER BY id"))).scalars()
     if row.line_id is not None or row.campaign_id is not None:
         job = None
     asked_for = job or next(iter(row.jobs or []), None)

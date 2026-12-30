@@ -2334,6 +2334,9 @@ is:
   `workers/kb_embeddings.py` with `retrieval/embedding.EMBEDDING_MODEL`
   (`gemini-embedding-2` on our Google key, §6, D-952). A 50-page knowledge
   base is roughly 25,000 tokens (ESTIMATE).
+- **What a source says in short** (D-1349), once per version of its words, and once per website
+  rather than per page: a chat model, not an embedding, metered as `knowledge_digest` on the
+  client's AI allowance (`workers/kb_digest.py`).
 - **Dashboard, CRM and in-call search**, one query embedding per search that reaches the
   dense arm; an in-call `search_knowledge` question is one (`worker/in_call_knowledge.py`).
 - **Caller memory buys no embedding.** The agent is told the last calls' summaries from our

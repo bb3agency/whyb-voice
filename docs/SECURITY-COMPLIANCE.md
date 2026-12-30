@@ -668,7 +668,7 @@ manual step on every copy rather than performing half of one. The erasure regist
 exactly this (`deletion.KB_OUTCOME = "searched_not_erased"`).
 
 **An erased account's knowledge goes with it (D-1231).** `execute_tenant_erasure` deletes every
-source with its documents, chunks, vectors and upload rows, the business profile, the
+source with its documents, chunks, vectors, upload rows and websites, the business profile, the
 unanswered-question list, the collected fields and the sealed packs under `knowledge-packs/`, and
 empties the words of its scripts, campaigns, follow-ups and agent settings
 (`workers/account_words.py`, which says why each row is deleted or only emptied). An account erased
@@ -1347,7 +1347,8 @@ Transport & webhooks
 Outbound requests, uploads and request headers
 - **Server-side request forgery, DNS rebinding included.** Every fetch of a URL a tenant
   controls — outbound webhook delivery (`integrations/service.deliver`), in-call action
-  calls (`actions/execution.py`), knowledge-base link ingest (`workers/kb_ingest.py`) and
+  calls (`actions/execution.py`), knowledge-base link ingest and whole websites with their
+  `robots.txt` and sitemaps (`workers/kb_ingest.py`, `workers/kb_sites.py`) and
   recording downloads (`workers/storage.py`) — goes through
   `integrations/egress_guard.egress_client`. Its httpcore network backend resolves the host
   itself, judges every answer with the same rules as `assert_public_http_url` (no private,

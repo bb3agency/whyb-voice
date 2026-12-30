@@ -229,6 +229,10 @@ default 2, 1..6) is the words a caller must say to stop the agent; `call_tempera
 time the filler line. `own_loop_turn_detection` (`timer`, `ear` default, or `timer_v2`) is how
 an agent on our own loop knows the caller has finished.
 
+`site_pages_first` (15, 1 to 100) is how many pages of a website are read when it is given, and
+`site_pages_most` (50, 1 to 200) how many "Read more pages" may reach (D-1348); both live, and the
+first is never read as more than the most.
+
 D-770 (14 Oct 2026) added `reply_time_target_ms`; D-896 (27 Oct 2026) replaces it with `reply_time_typical_target_ms` and `reply_time_slow_target_ms` (live, defaults 1600 and 2200, bounds 100-10000; the migration retires a stored row of the old key): how long a caller should usually wait for a reply, and the longest a slow reply should take; the admin Voice response time screen counts a call over target when its p90 reply time exceeds the slow one. D-896 also adds `hot_facts_enabled` (applies to live agents, default on) and `hot_facts_max_chars` (applies to live agents, default 6000, bounds 0-12000): each agent carries its client's published knowledge in its instructions, all of it when it fits the ceiling and otherwise what its callers ask about most (D-1142).
 Free-trial test calls (D-697, 9 Oct 2026) add three console-managed settings, all applying
 live, under Calling limits, Free-trial test calls: `trial_caller_number` (optional, +91 form)
