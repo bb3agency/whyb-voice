@@ -13,8 +13,10 @@ import type { AttentionItem, AttentionKind } from "@/lib/api/attention";
 import { useReadSaveNumberCharge } from "@/lib/api/callerMessages";
 import { useActAccess } from "@/lib/api/hooks";
 import { useStageLabel } from "@/lib/api/leadStages";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
+import type { OwnWords } from "@/lib/ownWords";
 import { plainWords } from "@/lib/plainWords";
 import { say, sayGiven } from "@/lib/words/say";
 
@@ -36,7 +38,8 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   lead_hot: { get label() { return say("Goal reached"); }, tone: "ok", get action() { return say("Open their page"); }, rank: 3 },
   // L3-03: a call that ended asking the business to act, not yet marked handled.
   call_needs_you: { get label() { return say("Needs you"); }, tone: "warn", get action() { return say("Open the call"); }, rank: 3 },
-  // D-1332: they want another time, or did not pick up the reminder.
+  // D-1332: they want another time, or did not pick up the reminder. Named by the business's own
+  // word for a booking (`kindLabel`), so it is told apart from a call.
   booking_needs_you: { get label() { return say("Needs you"); }, tone: "warn", get action() { return say("See it"); }, rank: 2 },
   // D-1149: a campaign call we cut short. The row has its own buttons (`CutShortRow`).
   call_cut_short: { get label() { return say("Cut short by us"); }, tone: "warn", get action() { return say("Call again"); }, rank: 3 },
@@ -88,9 +91,14 @@ export function byUrgency(items: AttentionItem[]): AttentionItem[] {
   );
 }
 
-/** A kind's label, the goal stage by the business's own name. */
-export function kindLabel(kind: AttentionKind, stageLabel: (stage: string) => string): string {
-  return kind === "lead_hot" ? stageLabel("hot") : KIND_COPY[kind].label;
+/** A kind's label, the goal stage and bookings by the business's own names. */
+export function kindLabel(
+  kind: AttentionKind,
+  stageLabel: (stage: string) => string,
+  own: Pick<OwnWords, "Bookings">,
+): string {
+  if (kind === "lead_hot") return stageLabel("hot");
+  return kind === "booking_needs_you" ? own.Bookings : KIND_COPY[kind].label;
 }
 
 /** A campaign call we cut short, decided here: call them again, or no need. */
@@ -178,6 +186,7 @@ function ChargeRow({ item, to }: { item: AttentionItem; to: string | null }) {
  */
 export const Row = memo(function Row({ item, to }: { item: AttentionItem; to: string | null }) {
   const stageLabel = useStageLabel();
+  const own = useOwnWords();
   const copy = lookup(KIND_COPY, item.kind);
   if (item.kind === "call_cut_short") return <CutShortRow item={item} to={to} />;
   if (item.kind === "save_number_charged") return <ChargeRow item={item} to={to} />;
@@ -187,7 +196,7 @@ export const Row = memo(function Row({ item, to }: { item: AttentionItem; to: st
       to={to ?? undefined}
       lead={
         <StatusPill wrap tone={copy?.tone ?? "neutral"}>
-          {copy ? kindLabel(item.kind, stageLabel) : plainWords(item.kind)}
+          {copy ? kindLabel(item.kind, stageLabel, own) : plainWords(item.kind)}
         </StatusPill>
       }
       title={sayGiven(item.title)}

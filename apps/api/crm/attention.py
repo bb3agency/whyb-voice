@@ -1841,11 +1841,16 @@ STANDING_KINDS: Final[frozenset[AttentionKind]] = frozenset(
         "forwarded_line_quiet",
         "papers_refused",
         "rights_request_due",
+        "booking_needs_you",
         "caller_memory_paused",
         "save_number_stopped",
         "save_number_charged",
     }
 )
+
+#: Rows of each kind that a whole page always holds, its first: the screen offers every kind with
+#: its count, and choosing one that newer rows had pushed off showed an empty list.
+KEPT_OF_A_KIND: Final = 3
 
 
 async def attention_queue(
@@ -1899,8 +1904,8 @@ async def attention_queue(
     **Each source is fetched to the MERGED limit**, not to a smaller per-source one: the
     newest `limit` rows of a merge can all come from a single source, so a source capped
     lower would make "the N most recent" false while the sentence on the screen kept
-    claiming it. `STANDING_KINDS` come first when there are more rows than places: they were
-    counted and then left off, so choosing one on the screen showed an empty list.
+    claiming it. When there are more rows than places, a whole page holds `KEPT_OF_A_KIND` of each
+    kind first, then `STANDING_KINDS`, then the newest of the rest.
     """
     sources = [
         await blocked_leads(session, limit=limit),
@@ -1929,7 +1934,10 @@ async def attention_queue(
         key=lambda item: item.occurred_at,
         reverse=True,
     )
-    page = sorted(newest, key=lambda item: item.kind not in STANDING_KINDS)[:limit]
+    # A shorter list, the bell's, is the newest news and offers no choice of kind.
+    kept = KEPT_OF_A_KIND if limit >= DEFAULT_LIMIT else 0
+    first = {id(item) for source in sources for item in source.items[:kept]}
+    page = sorted(newest, key=lambda i: (id(i) not in first, i.kind not in STANDING_KINDS))[:limit]
     items = sorted(page, key=lambda item: item.occurred_at, reverse=True)
     # Kinds with nothing in them stay OUT of the map rather than answering 0 — the
     # documented contract (`AttentionOut.counts`) that the screen reads as "absent means

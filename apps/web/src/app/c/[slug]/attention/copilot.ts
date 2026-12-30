@@ -7,8 +7,6 @@ import type { Me } from "@/lib/api/client";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
-import { KIND_COPY } from "./rows";
-
 /**
  * The triage queue, declared to the assistant (`lib/copilot/registry.ts`).
  *
@@ -23,7 +21,7 @@ import { KIND_COPY } from "./rows";
 export function useAttentionCopilot(
   queue: UseQueryResult<AttentionQueue>,
   me: UseQueryResult<Me>,
-  filter: { value: string; all: string; kinds: AttentionKind[]; set: (next: string) => void },
+  filter: { value: string; all: string; kinds: AttentionKind[]; labelOf: (kind: AttentionKind) => string; set: (next: string) => void },
 ) {
   const queueCounts: Record<string, number> = queue.data?.counts ?? {};
   const refused = me.data !== undefined && !me.data.permissions.includes("leads:read");
@@ -42,7 +40,7 @@ export function useAttentionCopilot(
             value: filter.value,
             options: [
               { value: filter.all, label: "All" },
-              ...filter.kinds.map((kind) => ({ value: kind, label: KIND_COPY[kind].label })),
+              ...filter.kinds.map((kind) => ({ value: kind, label: filter.labelOf(kind) })),
             ],
             help: "The list is ordered most urgent first.",
           },

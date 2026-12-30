@@ -1093,7 +1093,7 @@ async def test_a_retry_after_they_answered_elsewhere_is_answered() -> None:
             text("UPDATE follow_up_runs SET wake_at = NULL, attempt = 1 WHERE id = :r"),
             {"r": run_id},
         )
-    await _call(tenant_id, agent_id, lead_id=lead_id, phone=phone, status="completed")
+    await _call(tenant_id, agent_id, lead_id=lead_id, phone=phone, outcome="answered")
     await _tick(tenant_id)
     run = await _run(tenant_id, follow_up_id)
     assert run["step_id"] == "s2", "they answered: the step is answered"
