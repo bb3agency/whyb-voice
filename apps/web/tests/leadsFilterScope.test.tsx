@@ -526,7 +526,7 @@ describe("the home screen's link to those who reached the goal", () => {
     try {
       const { calls } = await renderClientPage(<LeadsPage />, routes());
       await waitFor(() => expect(lastSearchLens(calls)).toMatchObject({ status: "hot", waiting: true }));
-      const chip = await screen.findByRole("button", { name: "Remove the filter: Waiting for you" });
+      const chip = await screen.findByRole("button", { name: "Remove the filter: Needs you" });
       await act(async () => {
         fireEvent.click(chip);
       });

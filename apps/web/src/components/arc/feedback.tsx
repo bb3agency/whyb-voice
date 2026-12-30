@@ -181,7 +181,7 @@ function raiseFailure(
     id,
     kind: "error",
     ...failureToast(error, title),
-    action: retryable ? { label: "Try again", onClick: retry } : undefined,
+    action: retryable ? { label: say("Try again"), onClick: retry } : undefined,
   });
 }
 
@@ -209,7 +209,7 @@ function raiseSuccess<TData, TVars>(
     title,
     description,
     action: options.undo
-      ? { label: options.undoLabel ?? "Undo", onClick: () => options.undo?.(data, vars) }
+      ? { label: options.undoLabel ?? say("Undo"), onClick: () => options.undo?.(data, vars) }
       : undefined,
   });
 }

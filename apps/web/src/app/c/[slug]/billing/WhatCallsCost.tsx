@@ -145,10 +145,10 @@ export function WhatCallsCost({
               that panel is on this screen too. Without the card (staff, or still
               loading) the term is not stated rather than guessed. */}
           {card?.number_inr_per_month
-            ? say("Calls, the monthly rent for your phone numbers ({rent} each) and any extra dashboard AI you accept use it — nothing else does.", {
+            ? say("Calls, the monthly rent for your phone numbers ({rent} each) and any extra dashboard AI you accept use it. Nothing else does.", {
                 rent: formatINR(card.number_inr_per_month),
               })
-            : say("Calls, the monthly rent for your phone numbers and any extra dashboard AI you accept use it — nothing else does.")}{" "}
+            : say("Calls, the monthly rent for your phone numbers and any extra dashboard AI you accept use it. Nothing else does.")}{" "}
           {months ? (
             <>
               Each purchase lasts {months} months from the day it is added, and any of it still unused then lapses and is not refunded. Your oldest credit is used first, and your list of purchases shows when each one lapses. Credit bought before 27 October 2026 does not expire.{" "}

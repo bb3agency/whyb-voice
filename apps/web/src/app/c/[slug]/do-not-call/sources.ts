@@ -46,6 +46,6 @@ export const SOURCE_OPTIONS: { value: DncSource; label: string; note: string }[]
   {
     value: "regulator",
     label: "From a regulator's list",
-    note: "Permanent — remove it through support if it is wrong.",
+    note: "Permanent. Remove it through support if it is wrong.",
   },
 ];

@@ -63,7 +63,7 @@ describe("messaging consent verdict", () => {
       }),
     );
 
-    await screen.findByText("Not messageable — their opt-in has expired.");
+    await screen.findByText("Not messageable: their opt-in has expired.");
     expect(container.textContent).not.toContain(
       "You may send this person WhatsApp messages.",
     );
@@ -78,11 +78,11 @@ describe("messaging consent verdict", () => {
     const withdrawn = await lookUp(
       consent({ messageable: false, status: "withdrawn" }),
     );
-    await screen.findByText("Not messageable — they asked us to stop.");
+    await screen.findByText("Not messageable: they asked us to stop.");
     withdrawn.unmount();
 
     await lookUp(consent({ messageable: false, status: "declined" }));
-    await screen.findByText("Not messageable — they were asked and said no.");
+    await screen.findByText("Not messageable: they were asked and said no.");
   });
 
   it("treats a status this build predates as not messageable", async () => {

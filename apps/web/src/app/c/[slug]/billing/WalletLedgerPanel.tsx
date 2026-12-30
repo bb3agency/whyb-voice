@@ -135,7 +135,7 @@ export function WalletLedgerPanel({
             <ScrollRegion label={say("Credit history")}>
               <table className={`relative w-full border-collapse text-body sm:min-w-[32rem] ${CARD.table}`}>
                 <caption className="sr-only">
-                  {say("Your credit history, newest first — {n}", { n: formatCountOf(entries.length, "entry", "entries") })}
+                  {say("Your credit history, newest first: {n}", { n: formatCountOf(entries.length, "entry", "entries") })}
                 </caption>
                 <thead className={CARD.head}>
                   <tr className={CARD.headRow}>

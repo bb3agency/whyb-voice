@@ -496,7 +496,7 @@ describe("data rights — the erasure register", () => {
     // The third state the list can state on its own: complete, with no proof recorded.
     // A client must never report that one to a data principal as finished, which is the
     // whole reason `has_certificate` rides the index instead of the certificate.
-    expect(screen.getByText("Complete — no certificate recorded")).toBeTruthy();
+    expect(screen.getByText("Complete, no certificate recorded")).toBeTruthy();
     expect(screen.getByText("Waiting")).toBeTruthy();
 
     // The register is the one read that returns many subjects at once, so this is where

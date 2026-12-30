@@ -47,7 +47,7 @@ export function useConsentCopilot(form: ConsentForm, write: { allowed: boolean; 
         type: "select",
         value: form.answer,
         options: [
-          { value: "yes", label: "Yes — they agreed" },
+          { value: "yes", label: "Yes, they agreed" },
           { value: "no", label: "No — they did not, or they withdrew" },
         ],
       },

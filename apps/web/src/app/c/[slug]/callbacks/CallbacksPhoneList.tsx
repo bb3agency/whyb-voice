@@ -68,7 +68,7 @@ export function CallbacksPhoneList({
               <ResultChip family={family} className="min-w-0">
                 <span className="truncate">{words}</span>
               </ResultChip>
-              {row.note ? <span className="min-w-0 shrink-[99] truncate text-meta text-ink-muted max-[22rem]:hidden">{row.note}</span> : null}
+              {row.note ? <span className="min-w-0 shrink-[99999] truncate text-meta text-ink-muted max-[22rem]:hidden">{row.note}</span> : null}
             </>
           );
           const at = { when: { at: row.requested_at }, side: hourOf(row.requested_at) };

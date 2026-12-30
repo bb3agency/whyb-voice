@@ -7,15 +7,15 @@ import { type ConsentStatus } from "@/lib/api/messagingConsent";
 
 export const STATUS_COPY: Record<ConsentStatus, { label: string; hint: string }> = {
   granted: {
-    label: "Yes — they agreed to be messaged",
+    label: "Yes, they agreed to be messaged",
     hint: "Needs proof, and it stops being current after a year.",
   },
   declined: {
-    label: "No — they were asked and said no",
+    label: "No, they were asked and said no",
     hint: "Saved so nobody asks again.",
   },
   withdrawn: {
-    label: "Stop — they asked us not to message them",
+    label: "Stop: they asked us not to message them",
     hint: "Starts now. The earlier record is kept.",
   },
 };

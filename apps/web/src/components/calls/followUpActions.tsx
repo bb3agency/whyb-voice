@@ -319,7 +319,7 @@ export function useFollowUpActions(
     toasts.toast({
       kind: "error",
       ...failureToast(error, fallback),
-      action: retryCanCure(error) && !outcomeUnknown(error) ? { label: "Try again", onClick: retry } : undefined,
+      action: retryCanCure(error) && !outcomeUnknown(error) ? { label: say("Try again"), onClick: retry } : undefined,
     });
   };
   const previousLead = useRef(new Map<string, string>());

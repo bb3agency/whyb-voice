@@ -26,7 +26,7 @@ function handle(method, url, asked, sent) {
   const op = routes.find((x) => x.re.test(url.pathname) && x.ops[method.toLowerCase()]);
   if (!op) return { status: 404, body: problem(404, "Not found") };
   if (scenario === "broken" && !ALWAYS.test(url.pathname)) return { status: 500, body: problem(500, "We could not load this") };
-  if (scenario === "signedout" && /^\/v1\/(me|admin\/me|auth\/(client|admin)\/(session|accounts))$/.test(url.pathname)) return { status: 401, body: problem(401, "You are not signed in").replace('"internal"', '"auth"') };
+  if (scenario === "signedout" && /^\/v1\/(me|admin\/me|auth\/(client|admin)\/(session|accounts))$/.test(url.pathname)) return { status: 401, body: problem(401, "You are not signed in").replace('"internal"', '"auth"').replace("problems/sample", "problems/unauthorized") };
   // Only the operator's visit to a client is granted: without it no view-as screen opens.
   if (method === "POST" && /impersonation-grants(\/renew)?$/.test(url.pathname)) return { status: 201, body: JSON.stringify({ grant: "sample-grant", renew: "sample-renew", expires_at: "2026-12-14T07:00:00Z", slug: "sri-clinic" }) };
   // Opening "New campaign" makes a draft at once; the sample draft is always the same one.

@@ -105,7 +105,7 @@ describe("live rows, as data", () => {
     expect(liveWords({ state: "live", status: "queued", startedAt: null })).toBe("Dialling…");
     expect(liveWords({ state: "live", status: "ringing", startedAt: null })).toBe("Ringing…");
     expect(liveWords({ state: "live", status: "in_progress", startedAt: null })).toBe("On the line");
-    expect(liveWords({ state: "unreported", status: "queued", startedAt: null })).toBe("Ended — details coming");
+    expect(liveWords({ state: "unreported", status: "queued", startedAt: null })).toBe("Ended, details coming");
   });
 
   it("an inbound call already on the line still opens its page", () => {
@@ -182,7 +182,7 @@ describe("the call log's live rows", () => {
       page,
       routes([dialling({ id: "old", created_at: ago(5 * 3600), live_state: "unreported" }), call()]),
     );
-    expect((await screen.findAllByText("Ended — details coming")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Ended, details coming")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Live")).toBeNull();
     expect(calls.some((c) => c.path.startsWith("/v1/calls/live"))).toBe(false);
   });

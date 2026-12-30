@@ -36,7 +36,7 @@ export const BREACH_STEPS: BreachStep[] = [
   {
     title: "Write down what happened",
     line: "When you found out, what data, how many people.",
-    when: "Now — the clock starts when you find out",
+    when: "Now. The clock starts when you find out",
     action: "record",
     why: "Every notice below asks for these facts. Write them while they are fresh.",
   },

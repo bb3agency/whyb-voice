@@ -159,9 +159,9 @@ function staleNotice(view: SavedView): string | null {
 /** "came in the last 7 days, last call missed, not marked done" — the call half of a view. */
 export function describeLeadView(filters: SavedViewFilters): string | null {
   const parts: string[] = [];
-  if (filters.campaign_id) parts.push(say("one campaign"));
-  if (filters.leads_only) parts.push(say("showed interest"));
-  if (filters.waiting) parts.push(say("waiting for you"));
+  if (filters.campaign_id) parts.push(say("One campaign").toLowerCase());
+  if (filters.leads_only) parts.push(say("Interested").toLowerCase());
+  if (filters.waiting) parts.push(say("needs you"));
   const created = describeViewDays(filters.created);
   if (created) parts.push(say("who came in {when}", { when: created }));
   const lastCall = describeViewDays(filters.last_call);

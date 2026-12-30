@@ -51,7 +51,7 @@ export function HowItWorks() {
               who believes this screen produces registrar-grade consent will use it to
               answer a regulator, and that is the sentence they will be answering with. */}
           <Rule title="This is your evidence, not the official consent record.">
-            It is what you would produce if a number is challenged — who agreed, when,
+            It is what you would produce if a number is challenged: who agreed, when,
             and on what. It is not the consent recorded on{" "}
             <Term id="dlt" />, which
             Indian telecom rules define separately, and it does not stand in for one.

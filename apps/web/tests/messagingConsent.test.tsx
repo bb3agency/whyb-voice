@@ -120,7 +120,7 @@ describe("the lookup answers, or says it could not", () => {
     // both halves.
     const { container } = await lookUp(consent({ status: "none" }));
 
-    await screen.findByText("Not messageable — nobody has asked them yet.");
+    await screen.findByText("Not messageable: nobody has asked them yet.");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(container.textContent).toContain(
       "Campaign follow-ups will skip this number",
@@ -136,7 +136,7 @@ describe("the lookup answers, or says it could not", () => {
     );
 
     await screen.findByText(
-      "Not messageable — this record is one we cannot read.",
+      "Not messageable: this record is one we cannot read.",
     );
     expect(container.textContent).not.toContain("nobody has asked them yet");
     // The raw value is shown, because it is the only thing support can act on.
@@ -161,7 +161,7 @@ describe("the lookup answers, or says it could not", () => {
       IMPERSONATING_ME,
     );
 
-    await screen.findByText("Not messageable — nobody has asked them yet.");
+    await screen.findByText("Not messageable: nobody has asked them yet.");
     expect(container.textContent).not.toContain("read-only");
     expect(container.textContent).not.toContain("stays with the client");
     fireEvent.click(screen.getByRole("button", { name: "Record an answer" }));
@@ -329,8 +329,8 @@ describe("recording an answer", () => {
     await form();
     fireEvent.click(screen.getByRole("radio", { name: /They do not want messages/ }));
 
-    expect(await screen.findByRole("radio", { name: /^Stop — they asked us not to message them/ })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /^No — they were asked and said no/ })).toBeTruthy();
+    expect(await screen.findByRole("radio", { name: /^Stop: they asked us not to message them/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^No, they were asked and said no/ })).toBeTruthy();
     expect(document.body.textContent).not.toContain("they agreed on the call");
     expect(document.body.textContent).not.toContain("The moment they agreed");
   });
@@ -499,7 +499,7 @@ describe("messaging consent — the position printed on the screen", () => {
       }),
     );
 
-    await screen.findByText(/Not messageable — their opt-in has expired/);
+    await screen.findByText(/Not messageable: their opt-in has expired/);
     expect(container.textContent).toContain("Ask again before messaging them");
   });
 
@@ -508,7 +508,7 @@ describe("messaging consent — the position printed on the screen", () => {
       consent({ status: "withdrawn", captured_at: "2026-07-01T10:00:00Z" }),
     );
 
-    await screen.findByText(/Not messageable — they asked us to stop/);
+    await screen.findByText(/Not messageable: they asked us to stop/);
     expect(container.textContent).not.toContain("You may send this person");
   });
 

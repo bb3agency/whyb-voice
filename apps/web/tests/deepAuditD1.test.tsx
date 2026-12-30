@@ -314,7 +314,7 @@ describe("D1-09 a view-as operator is not offered the owner's acts on do-not-cal
         },
       ],
     });
-    expect(await screen.findByText("opt-out — an owner can restore it")).toBeTruthy();
+    expect(await screen.findByText("opt-out, an owner can restore it")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Restore / })).toBeNull();
   });
 

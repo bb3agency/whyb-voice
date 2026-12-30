@@ -146,7 +146,7 @@ export function CallNoticesScreen() {
           >
             <RowInfo about="saying the call is recorded">
               <p>
-                Calls are still recorded — the recording switch only stops the announcement. Telling callers is still your
+                Calls are still recorded: the recording switch only stops the announcement. Telling callers is still your
                 duty under the <Term id="dpdp" term="DPDP Act" />; with this off, your own privacy notice has to cover it.
               </p>
               <p>One setting for all your agents, lines and campaigns. Changes take effect on the next call.</p>

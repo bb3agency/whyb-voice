@@ -39,7 +39,7 @@ export function SetupChecklist() {
         why.get(step.id) ??
         (state === "skipped"
           ? blocking.has(step.id)
-            ? "Skipped — your agents need this to take calls"
+            ? "Skipped. Your agents need this to take calls"
             : "Skipped"
           : blocking.has(step.id)
             ? "Your agents need this to take calls"
