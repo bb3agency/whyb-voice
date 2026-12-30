@@ -502,8 +502,12 @@ async def _already(session: AsyncSession, new: New) -> Row | None:
         "phone_e164 = :phone AND starts_at = :at AND state <> 'cancelled'",
         {"phone": new.phone_e164, "at": new.starts_at},
     )
-    if held is None or held.event_id is not None or new.event_id is None or new.calendar is None:
+    if held is None or new.event_id is None or new.calendar is None:
         return held
+    if held.event_id is not None:
+        # Two children written into the calendar for one time under their mother's number: both
+        # stand there already, so both are here.
+        return None if of_another(held, new.name) else held
     # Written down in both places before either was told: the event there is this booking's.
     await session.execute(
         text(
