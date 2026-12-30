@@ -39,10 +39,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
 from apps.api.core.settings import get_settings
+from apps.api.engine.carriers import never_rang_causes
 from apps.api.healer import health, ledger, proposals
 from apps.api.healer import voice as voices
 from apps.api.healer.health import (
     HEARD_SQL,
+    NEVER_RANG_SQL,
     SHORT_CALL_S,
     SILENT_CALL_SQL,
     call_check_params,
@@ -185,7 +187,8 @@ def objective_windows() -> tuple[int, int, int, int]:
 
 async def objective_counts(session: AsyncSession) -> ObjectiveCounts:
     """This tenant's real finished calls in each objective window, by rung. A call that played a
-    message has no agent to be heard: counted, a campaign of them would hide the calls that fail."""
+    message, or that no phone rang for, has no agent to be heard: counted, a campaign of them would
+    hide the calls that fail."""
     windows = objective_windows()
     longest = max(windows)
     rows = (
@@ -195,9 +198,9 @@ async def objective_counts(session: AsyncSession) -> ObjectiveCounts:
                 "extract(epoch FROM now() - c.created_at) / 60, " + HEARD_SQL + " FROM calls c "
                 "JOIN agents a ON a.id = c.agent_id WHERE c.created_at > now() - "
                 "make_interval(mins => :m) AND NOT c.trial_call AND c.played_s IS NULL "
-                "AND c.status IN ('completed', 'failed')"
+                "AND c.status IN ('completed', 'failed') AND NOT " + NEVER_RANG_SQL
             ),
-            {**call_check_params(), "m": longest},
+            {**call_check_params(), "m": longest, "never_rang": never_rang_causes()},
         )
     ).all()
     found = ObjectiveCounts()

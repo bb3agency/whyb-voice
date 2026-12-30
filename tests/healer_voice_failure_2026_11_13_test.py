@@ -947,7 +947,7 @@ async def test_ringing_back_about_a_missed_call_or_a_message_is_no_sign_of_a_bad
         assert (await healer_watch.repeat_callers(session))[agent_id].calls == 1
 
 
-async def test_played_messages_do_not_hide_calls_nobody_was_heard_on() -> None:
+async def test_calls_no_agent_was_on_do_not_hide_calls_nobody_was_heard_on() -> None:
     """FAILS IF: a campaign that plays a message to many people keeps the page about callers
     who hear nothing from being sent."""
     tenant_id, agent_id = await _agent("hidden", CLEAR)
@@ -958,7 +958,15 @@ async def test_played_messages_do_not_hide_calls_nobody_was_heard_on() -> None:
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE calls SET played_s = 24, direction = 'outbound' WHERE id = ANY(:i)"),
-            {"i": played},
+            {"i": played[:45]},
+        )
+        # And a list with wrong numbers in it.
+        await session.execute(
+            text(
+                "UPDATE calls SET status = 'failed', direction = 'outbound', "
+                """ending = '{"how": "Invalid Destination Address"}' WHERE id = ANY(:i)"""
+            ),
+            {"i": played[45:]},
         )
         counts = await healer_watch.objective_counts(session)
     assert counts.calls[("fleet", 60)] == 10

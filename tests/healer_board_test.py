@@ -171,9 +171,18 @@ async def test_a_mistake_on_no_line_has_no_place_and_an_agent_removed_is_closed(
 async def test_a_broken_line_counts_the_failed_and_cut_short_calls() -> None:
     tenant_id, agent_id = await _agent("board-broken")
     call_id = await _seen(tenant_id, agent_id)
+    wrong_number = await _seen(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE calls SET status = 'failed' WHERE id = :c"), {"c": call_id}
+        )
+        # No phone ever rang for this one, so the agent was never on it.
+        await session.execute(
+            text(
+                "UPDATE calls SET status = 'failed', direction = 'outbound', "
+                """ending = '{"how": "Invalid Destination Address"}' WHERE id = :c"""
+            ),
+            {"c": wrong_number},
         )
     async with untenanted_session() as session:
         incident_id, _ = await incidents.open_incident(

@@ -22,8 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.core.platform_config import is_secret_key
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
+from apps.api.engine.carriers import never_rang_causes
 from apps.api.healer import incidents, wording
-from apps.api.healer.health import SHORT_CALL_S
+from apps.api.healer.health import NEVER_RANG_SQL, SHORT_CALL_S
 from apps.api.healer.incidents import Incident
 from apps.api.healer.playbooks import (
     AGENT_LINE_BROKEN,
@@ -307,23 +308,26 @@ async def _mistakes(
 async def _line_calls(
     session: AsyncSession, rows: Sequence[_About], facts: dict[UUID, Facts]
 ) -> None:
-    """The failed and cut-short calls behind a broken line: from the day before it was found."""
+    """The failed and cut-short calls behind a broken line, as the score that found it counts them:
+    from the day before it was found."""
     for row in rows:
         count, last = (
             await session.execute(
                 text(
-                    "SELECT count(*), max(created_at) FROM calls WHERE agent_id = :a "
-                    "AND NOT trial_call AND played_s IS NULL "
-                    "AND created_at >= CAST(:since AS timestamptz) "
+                    "SELECT count(*), max(c.created_at) FROM calls c WHERE c.agent_id = :a "
+                    "AND NOT c.trial_call AND c.played_s IS NULL "
+                    "AND c.created_at >= CAST(:since AS timestamptz) "
                     "- interval '1 day' AND (CAST(:until AS timestamptz) IS NULL "
-                    "OR created_at <= :until) AND (status = 'failed' OR (status = 'completed' "
-                    "AND coalesce(duration_s, 0) < :short))"
+                    "OR c.created_at <= :until) AND (c.status = 'failed' OR "
+                    "(c.status = 'completed' AND coalesce(c.duration_s, 0) < :short)) "
+                    "AND NOT " + NEVER_RANG_SQL
                 ),
                 {
                     "a": row.agent_id,
                     "since": row.opened_at,
                     "until": row.resolved_at,
                     "short": SHORT_CALL_S,
+                    "never_rang": never_rang_causes(),
                 },
             )
         ).one()
