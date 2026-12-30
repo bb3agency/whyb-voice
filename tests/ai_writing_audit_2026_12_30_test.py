@@ -653,3 +653,25 @@ def test_a_hindi_sentence_ending_in_the_present_is_no_copied_tag() -> None:
     assert not ending("मैं यह इसलिए पूछ रही हूँ।", "मैं डेमो के बारे में बता रही हूँ।")
     tag = ending("यह ऐप फ़ोन पर चलता है, समझ गए?", "बिल यहीं बनता है, समझ गए?")
     assert tag and "“समझ गए”" in tag[0], "and the writer is told which words"
+
+
+async def test_a_clinics_words_do_not_reach_a_company_that_sells_to_clinics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: being filed under "Clinic or health" alone lets every writer use a clinic's words
+    for the people a company rings."""
+    tenant, _, _ = await _described(monkeypatch)
+    described, vertical = await business_context(tenant)
+    assert vertical == "clinic"
+    async with tenant_session(tenant) as session:
+        wording = await lead_fields_draft.wording_for(session, tenant, vertical, described)
+    assert not wording.health
+    assert wording.problems("x", "Clinic name") == [], "its owner's own word stays"
+    assert wording.problems("x", "Symptom")
+    care = {"evidence": "Business type: Clinic", "reason": "A clinic", "applies": True}
+    raw = {"capabilities": {"health_business": care}}
+    pool = "Business type: Clinic or health"
+    judged, _ = copy_worker.ground_capabilities(raw, pool, rings="clinic owners")
+    assert judged["capabilities"]["health_business"]["applies"] is None
+    judged, _ = copy_worker.ground_capabilities(raw, pool)
+    assert judged["capabilities"]["health_business"]["applies"] is True

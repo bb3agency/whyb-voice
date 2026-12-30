@@ -442,8 +442,9 @@ async def wording_for(
         for line in without_reading(description).splitlines()
         if not line.startswith(("Business type:", "Phone agent "))
     )
+    trade = (await business_fit(session, tenant_id)).own_trade(vertical)
     return Wording(
-        health=await health_business_for(session, tenant_id, vertical=vertical),
+        health=await health_business_for(session, tenant_id, vertical=trade),
         allowed="\n".join(kept),
     )
 

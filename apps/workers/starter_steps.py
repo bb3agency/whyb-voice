@@ -198,7 +198,7 @@ async def write_starter_steps(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         async with tenant_session(tenant_id) as session:
             tenant_leg = await account_assist_leg(session)
             fit = await business_fit(session, tenant_id)
-            health = await health_business_for(session, tenant_id, vertical=vertical)
+            health = await health_business_for(session, tenant_id, vertical=fit.own_trade(vertical))
         try:
             answer = await ask_json(
                 f"{description}\n\nThe plan, job by job:\n{_jobs_brief(vertical, fit)}",

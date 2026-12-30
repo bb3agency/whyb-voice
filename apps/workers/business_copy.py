@@ -508,7 +508,7 @@ def instruction_for(inputs: Inputs) -> str:
 def parse_answer(raw: dict[str, Any], *, inputs: Inputs) -> GeneratedCopy:
     """The model's answer as `GeneratedCopy`, or `UnusableAnswerError` naming what to fix,
     which `ask_json` sends back once. Paths and rules only, never the answer's text."""
-    grounded, _unsupported = ground_capabilities(raw, inputs.evidence)
+    grounded, _unsupported = ground_capabilities(raw, inputs.evidence, rings=inputs.rings)
     copy, problems = answer_problems(grounded, inputs=inputs)
     if copy is None or problems:
         raise _unusable(problems)
@@ -556,7 +556,9 @@ def _grounded(quote: object, evidence: str) -> bool:
     )
 
 
-def ground_capabilities(raw: dict[str, Any], evidence: str) -> tuple[dict[str, Any], list[str]]:
+def ground_capabilities(
+    raw: dict[str, Any], evidence: str, *, rings: str | None = None
+) -> tuple[dict[str, Any], list[str]]:
     """The answer with each capability verdict the owner's words do not show turned back into
     unknown, and the `path: rule` of each one turned back.
 
@@ -566,7 +568,8 @@ def ground_capabilities(raw: dict[str, Any], evidence: str) -> tuple[dict[str, A
     passage of the owner's details, checked by code (`sourced_in`) rather than on the model's
     say-so (platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/
     reduce-hallucinations, "Verify with citations", read 29 Nov 2026). The quote is not
-    stored; the reason is. An unknown carries no reason, so every unknown reads the same."""
+    stored; the reason is. An unknown carries no reason, so every unknown reads the same.
+    `rings`: a business that rings others is filed under theirs, so its type grounds nothing."""
     caps = raw.get("capabilities")
     arrived = raw.get("arrived_is_won")
     # The type a person chose says what every business of that type does, which is health
@@ -592,7 +595,9 @@ def ground_capabilities(raw: dict[str, Any], evidence: str) -> tuple[dict[str, A
     if isinstance(caps, dict):
         out["capabilities"] = {
             key: stands(
-                f"capabilities.{key}", judged, evidence if key in _TYPE_GROUNDS else without_type
+                f"capabilities.{key}",
+                judged,
+                evidence if key in _TYPE_GROUNDS and rings is None else without_type,
             )
             for key, judged in caps.items()
         }
@@ -834,7 +839,7 @@ def _parser(inputs: Inputs, attempts: Attempts) -> Any:
 
     def parse(answer: dict[str, Any]) -> GeneratedCopy:
         attempts.answers += 1
-        raw, attempts.unsupported = ground_capabilities(answer, inputs.evidence)
+        raw, attempts.unsupported = ground_capabilities(answer, inputs.evidence, rings=inputs.rings)
         copy, problems = answer_problems(raw, inputs=inputs)
         if copy is not None and not problems:
             attempts.problems = []
@@ -935,7 +940,7 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
     extra = redact("\n".join(" ".join(str(line).split()) for line in lines)).text
     description = f"{base}\n{extra}".strip()[:MAX_INPUT_CHARS]
     # A trade's ready-made steps are for its own public (`starters.trade_for`).
-    starter_vertical = vertical_of(vertical if fit.calls_the_public else None)
+    starter_vertical = vertical_of(fit.own_trade(vertical))
     starter_steps: dict[str, tuple[tuple[str, str], ...]] = {
         job: tuple(
             (step.title, step.instruction) for step in CATALOGUE[(starter_vertical, job)].steps
