@@ -78843,6 +78843,10 @@
             "title": "Is Active",
             "type": "boolean"
           },
+          "kept_off_calls": {
+            "title": "Kept Off Calls",
+            "type": "boolean"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -78881,6 +78885,7 @@
           "is_active",
           "published_at",
           "chunks",
+          "kept_off_calls",
           "earlier_versions"
         ],
         "title": "SourceOut",

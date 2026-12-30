@@ -29,6 +29,7 @@ const source = (over: Partial<KbSource> = {}): KbSource => ({
   published_at: "2026-12-20T05:00:00Z",
   chunks: 1,
   earlier_versions: 2,
+  kept_off_calls: false,
   ...over,
 });
 const version = (over: Partial<KbVersion> = {}): KbVersion => ({

@@ -63,6 +63,8 @@ class SourceOut(Strict):
     is_active: bool
     published_at: datetime | None
     chunks: int
+    #: Approved, and off the agents because the client answered no to using it on calls (D-1349).
+    kept_off_calls: bool
     #: For a live item, how many earlier versions of it WHYB Voice can put back.
     earlier_versions: int
 

@@ -47489,6 +47489,8 @@ export interface components {
             id: string;
             /** Is Active */
             is_active: boolean;
+            /** Kept Off Calls */
+            kept_off_calls: boolean;
             /** Kind */
             kind: string;
             /** Name */

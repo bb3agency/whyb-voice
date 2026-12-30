@@ -82,6 +82,7 @@ function source(over: Partial<KbSource> = {}): KbSource {
     version: 3,
     chunks: 12,
     earlier_versions: 0,
+    kept_off_calls: false,
     is_active: false,
     published_at: null,
     ...over,
@@ -279,6 +280,12 @@ describe("approved knowledge going live, in the three states a read can be in", 
         source({ is_active: true, published_at: "2026-08-14T10:00:00Z" }),
       ],
     });
+
+    await screen.findByText("Nothing awaiting approval.");
+    expect(container.textContent).not.toContain(PANEL);
+  });
+  it("does not call a file the client keeps off calls on its way live", async () => {
+    const { container } = await renderHealthy({ [APPROVED_PATH]: [source({ kept_off_calls: true })] });
 
     await screen.findByText("Nothing awaiting approval.");
     expect(container.textContent).not.toContain(PANEL);

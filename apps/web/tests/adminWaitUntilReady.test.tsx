@@ -256,6 +256,7 @@ function source(id: string, name: string): KbSource {
     version: 1,
     chunks: 4,
     earlier_versions: 0,
+    kept_off_calls: false,
     is_active: false,
     published_at: null,
   };

@@ -1759,7 +1759,9 @@ async def list_sources(
         await session.execute(
             text(
                 "SELECT id, name, kind, status, version, is_active, published_at, "
-                "(SELECT count(*) FROM kb_documents d WHERE d.source_id = kb_sources.id) "
+                "(SELECT count(*) FROM kb_documents d WHERE d.source_id = kb_sources.id), "
+                "status = 'approved' AND NOT is_active AND EXISTS (SELECT 1 FROM kb_uploads u "
+                "WHERE u.source_id = kb_sources.id AND u.calls_use = 'no') "
                 f"FROM kb_sources {clause} ORDER BY updated_at DESC LIMIT :limit"
             ),
             {"status": status, "limit": limit} if status else {"limit": limit},
@@ -1775,6 +1777,7 @@ async def list_sources(
             "is_active": r[5],
             "published_at": r[6],
             "chunks": int(r[7] or 0),
+            "kept_off_calls": bool(r[8]),
         }
         for r in rows
     ]

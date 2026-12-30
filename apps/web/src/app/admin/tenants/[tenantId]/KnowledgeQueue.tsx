@@ -50,10 +50,10 @@ import { ROW } from "./tenantSections";
 /**
  * Approved and NOT live, read once so the screen and the assistant cannot disagree about
  * its size. Publishing leaves `status` at 'approved' and flips `is_active`, so the live
- * ones stay in the same list and are filtered out here.
+ * ones stay in the same list and are filtered out here, with those the client keeps off calls.
  */
 export function unpublishedSources(sources: readonly KbSource[]): KbSource[] {
-  return sources.filter((source) => !source.is_active);
+  return sources.filter((source) => !source.is_active && !source.kept_off_calls);
 }
 
 /** `kb_sources.kind` as an operator reads it; an unknown kind is shown as itself. */

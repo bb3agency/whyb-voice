@@ -762,6 +762,9 @@ async def test_the_routes_answer_as_agreed_and_each_write_is_audited(web: Web) -
             told = answered.json()
             assert (told["calls_use"], told["is_live"]) == ("yes" if use else "no", live)
             assert told["review_state"] == "approved"
+            sources = (await http.get("/v1/kb/sources", headers=_h(owner, slug))).json()
+            kept = [s["name"] for s in sources if s["kept_off_calls"]]
+            assert kept == ([] if use else [files[0]["name"]])
         first_run = (await http.get("/v1/first-run", headers=_h(owner, slug))).json()
         assert [s["host"] for s in first_run["websites"]] == [site["host"]]
         gone = await http.delete(f"/v1/kb/sites/{site['id']}", headers=_h(owner, slug))

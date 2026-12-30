@@ -163,6 +163,7 @@ function source(over: Partial<KbSource> = {}): KbSource {
     version: 3,
     chunks: 12,
     earlier_versions: 0,
+    kept_off_calls: false,
     is_active: false,
     published_at: null,
     ...over,
