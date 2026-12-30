@@ -66,6 +66,7 @@ from apps.api.first_run.schemas import (
     QuestionOut,
     QuestionsOut,
     RecordingOut,
+    UnderstoodOut,
     WorkIn,
 )
 from apps.api.kb.uploads import or_no_file
@@ -145,6 +146,11 @@ async def _out(session: AsyncSession, tenant_id: UUID) -> FirstRunOut:
             items=items,
             answers=[_answer_out(kept) for kept in state.answers],
             disclosure=state.questions_disclosure,
+        ),
+        understood=(
+            UnderstoodOut(people=state.reading.people, task=state.reading.task)
+            if state.reading.people or state.reading.task
+            else None
         ),
         build=BuildOut(
             status=state.build_status,

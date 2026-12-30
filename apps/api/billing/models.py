@@ -158,6 +158,7 @@ KB_INGESTION_FEATURES = (
     "kb_embed",
     "kb_pack_embed",
     "supermemory_ingest",
+    "knowledge_digest",
 )
 
 #: AI features that are FREE to the account (D-694): metered on this ledger at our cost —
@@ -221,6 +222,9 @@ ASSIST_FEATURE_CALLER_HELP_ABSORBED = "caller_help_suggestion_absorbed"
 #: script from the owner's brief. Part of setting the account up, bounded per account
 #: (`first_run/models.MAX_QUESTION_RUNS`, `MAX_BUILD_RUNS`), so absorbed like the lead fields.
 ASSIST_FEATURE_FIRST_RUN = "first_run_setup"
+#: What a client's files, pages and website say, in short (D-1349, `workers/kb_digest`): the
+#: client's own knowledge, so it counts against its monthly AI allowance (founder, 30 Dec 2026).
+ASSIST_FEATURE_KNOWLEDGE_DIGEST = "knowledge_digest"
 #: Pip's daily memory distillation (`workers/copilot_memory`): background spend no client
 #: action triggers, so ours (D-982, founder, 10 Nov 2026), absorbed like the first run.
 ASSIST_FEATURE_COPILOT_MEMORY = "copilot_memory_distillation"

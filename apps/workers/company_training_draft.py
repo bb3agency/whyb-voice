@@ -90,7 +90,12 @@ TRAINING_ASK: Final = (
     "company trains every new employee before giving them work. Each agent also gets its "
     "own script for each piece of work; this training is what they all share, so it is about "
     "the business and how its agents behave on every call. When a source is written for one "
-    "piece of work, take from it only what is true on every call. Use ONLY what the owner's "
+    "piece of work, take from it only what is true on every call. The owner often says what the "
+    "company is and what they want done now in one breath: take what the company is, what it "
+    "sells and who buys it, and leave out what these calls are for. Where the owner and a file or "
+    "website differ, the owner is right. A file written for investors or staff tells you what "
+    "the company does, never what to tell a caller about its money or plans. Use ONLY what the "
+    "owner's "
     "words and the sources below say: never add a price, place, offer, time, product, "
     "process, promise or reassurance they do not state. Keep names, figures and the owner's "
     "own phrases exactly as they wrote them. No markdown, no emoji. "
@@ -131,22 +136,28 @@ KNOWLEDGE_SOURCES_READ: Final = 20
 #: and halved every other source's share of the budget.
 _KNOWLEDGE_SQL: Final = text(
     "SELECT id, name, upload_id FROM ("
-    "SELECT DISTINCT ON (s.kind, s.name) s.id, s.name, u.id AS upload_id, s.updated_at "
+    "SELECT DISTINCT ON (s.kind, s.name) s.id, s.name, u.id AS upload_id, s.updated_at, "
+    "u.site_id "
     "FROM kb_sources s LEFT JOIN kb_uploads u ON u.source_id = s.id "
     "WHERE (s.is_active OR (CAST(:only AS uuid[]) IS NOT NULL AND s.status = 'approved')) "
     "AND s.name <> :facts "
+    # One its owner keeps off calls is approved still, and must not reach a script by its pick.
+    "AND u.calls_use IS DISTINCT FROM 'no' "
     "AND (CAST(:only AS uuid[]) IS NULL OR s.id = ANY(CAST(:only AS uuid[]))) "
     "ORDER BY s.kind, s.name, s.is_active DESC, s.version DESC, s.id DESC"
-    ") newest ORDER BY updated_at DESC, id DESC LIMIT :n"
+    # Each website's pages after the first few wait behind every other source: a 25-page site
+    # would else push the owner's own price list out of what is read.
+    ") newest ORDER BY site_id IS NOT NULL AND row_number() OVER ("
+    "PARTITION BY site_id ORDER BY updated_at DESC, id DESC) > 5, updated_at DESC, id DESC "
+    "LIMIT :n"
 )
 _NOTE_WORDS_SQL: Final = text("SELECT content FROM kb_documents WHERE source_id = :s ORDER BY idx")
 
 
-async def knowledge_words(
+async def _sources(
     session: AsyncSession, only: Sequence[UUID] | None = None
-) -> list[tuple[str, str]]:
-    """(name, words) of each source the agents use, or of the ones `only` names (the sources
-    an inbound line was written from), unredacted: `documents_block` redacts."""
+) -> list[tuple[UUID, str, str]]:
+    """(id, name, words) of each source the agents use, or of the ones `only` names."""
     rows = (
         await session.execute(
             _KNOWLEDGE_SQL,
@@ -157,7 +168,7 @@ async def knowledge_words(
             },
         )
     ).all()
-    found: list[tuple[str, str]] = []
+    found: list[tuple[UUID, str, str]] = []
     for source_id, name, upload_id in rows:
         if upload_id is not None:
             words = await document_words(session, upload_id)
@@ -165,8 +176,46 @@ async def knowledge_words(
             chunks = (await session.execute(_NOTE_WORDS_SQL, {"s": source_id})).scalars()
             words = "\n\n".join(str(c) for c in chunks)
         if words.strip():
-            found.append((str(name), words))
+            found.append((UUID(str(source_id)), str(name), words))
     return found
+
+
+#: Beside its digest, how much of a source's own words the training is written from: its opening,
+#: where a page or a brochure says what it is in its own voice.
+TRAINING_WORDS_CHARS: Final = 3_000
+
+
+async def knowledge_words(
+    session: AsyncSession, only: Sequence[UUID] | None = None, *, words_each: int | None = None
+) -> list[tuple[str, str]]:
+    """(name, words) of each source the agents use, or of the ones `only` names (the sources
+    an inbound line was written from), unredacted: `documents_block` redacts.
+
+    Each is led by what it says in short (`kb/digest`), so a writer meets what a long file is for
+    before its slides and tables; `words_each` cuts what follows. A source written for investors or
+    staff, or marked private, gives its digest alone, which leaves its money out: a script once had
+    a clinic's caller within reach of a funding round. A website's digest is given once, with the
+    first of its pages."""
+    from apps.api.kb.digest import digests_of
+
+    sources = await _sources(session, only)
+    digests = await digests_of(session, [source_id for source_id, _name, _words in sources])
+    out: list[tuple[str, str]] = []
+    told: set[str] = set()
+    for source_id, name, words in sources:
+        said = digests.get(source_id)
+        if said is None:
+            out.append((name, words))
+            continue
+        short = "\n".join(said.digest.lines())
+        first, told = short not in told, told | {short}
+        rest = words if said.words_too else ""
+        if words_each is not None:
+            rest = clip_words(rest, words_each)
+        body = "\n\n".join(p for p in (f"In short: {short}" if first else "", rest) if p)
+        if body:
+            out.append((name, body))
+    return out
 
 
 # --- the owner's edits -------------------------------------------------------------------
@@ -279,9 +328,10 @@ def request_text(
     edits: OwnerEdits | None = None,
 ) -> str:
     """What the training is written from, in the order the ask names it."""
-    parts = [f"WHAT IS KNOWN ABOUT THE BUSINESS:\n{business}"]
-    if overview.strip():
-        parts.append(f"THE OWNER'S OVERVIEW, IN THEIR WORDS:\n{redact(overview.strip()).text}")
+    # What stands last weighs most with a model, so the owner's words come after every source
+    # (arxiv.org/abs/2601.03746, read 30 Dec 2026; a website once spoke over them).
+    parts = [documents] if documents else []
+    parts.append(f"WHAT IS KNOWN ABOUT THE BUSINESS:\n{business}")
     if current:
         parts.append(f"CURRENT TRAINING:\n{redact(current).text}")
     if edits is not None and edits.said:
@@ -289,8 +339,8 @@ def request_text(
     if edits is not None and edits.removed:
         gone = "\n".join(f"- {redact(s).text}" for s in edits.removed)
         parts.append(f"THE OWNER TOOK THESE OUT:\n{gone}")
-    if documents:
-        parts.append(documents)
+    if overview.strip():
+        parts.append(f"THE OWNER'S OVERVIEW, IN THEIR WORDS:\n{redact(overview.strip()).text}")
     return "\n\n".join(parts)
 
 
@@ -825,7 +875,7 @@ async def _inputs(tenant_id: UUID, claim: _Claim) -> tuple[str, str, Any, bool] 
     # the default.
     business, _vertical = await business_context(tenant_id, include_agents=False)
     async with tenant_session(tenant_id) as session:
-        words = await knowledge_words(session)
+        words = await knowledge_words(session, words_each=TRAINING_WORDS_CHARS)
         tenant_leg = await account_assist_leg(session)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
     documents = documents_block(words, budget=KNOWLEDGE_DOCUMENT_CHARS)

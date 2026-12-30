@@ -1253,10 +1253,12 @@ async def _rewrite_training(session: AsyncSession, *, tenant_id: UUID, name: str
     The taught facts reach every agent as known facts already and are not written from."""
     # Deferred: `teach.facts` imports this module.
     from apps.api.agents.company_training import schedule_write
+    from apps.api.kb.digest import queue_digests
     from apps.api.teach.facts import FACTS_SOURCE_NAME
     from apps.api.tenancy.business_copy import queue_on_change
 
     if name != FACTS_SOURCE_NAME:
+        await queue_digests(session, tenant_id=tenant_id)
         await schedule_write(session, tenant_id, reason="knowledge_changed")
         # The business copy reads the knowledge on file by title.
         await queue_on_change(session, tenant_id=tenant_id)
@@ -1348,8 +1350,13 @@ async def publish_unless_superseded(
     return await publish_source(session, tenant_id=tenant_id, source_id=source_id)
 
 
-async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> None:
+async def withdraw_source(
+    session: AsyncSession, *, tenant_id: UUID, source_id: UUID, keep: bool = False
+) -> None:
     """Take one source off every agent: stop it being live and searchable.
+
+    `keep`: it stays the client's approved version, only off the calls (`digest.use_on_calls`).
+    Archived is what a replaced version is, which no list shows first and retention deletes.
 
     It does NOT delete our row — the caller decides that, because "stop answering from this"
     and "erase this" are different requests and only one of them is reversible.
@@ -1370,10 +1377,11 @@ async def withdraw_source(session: AsyncSession, *, tenant_id: UUID, source_id: 
 
     await session.execute(
         text(
-            "UPDATE kb_sources SET is_active = false, status = 'archived', updated_at = now() "
+            "UPDATE kb_sources SET is_active = false, updated_at = now(), "
+            "status = CASE WHEN CAST(:keep AS boolean) THEN status ELSE 'archived' END "
             "WHERE id = :sid"
         ),
-        {"sid": source_id},
+        {"sid": source_id, "keep": keep},
     )
     await session.execute(
         text("UPDATE kb_chunks SET is_active = false, updated_at = now() WHERE source_id = :sid"),

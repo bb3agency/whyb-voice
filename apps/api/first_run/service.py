@@ -53,6 +53,7 @@ from apps.api.first_run.questions import (
     stored_questions,
     with_one_thing,
 )
+from apps.api.first_run.reading import NOTHING_READ, Reading, stored_reading
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.business_profile import (
     DAYS,
@@ -82,7 +83,7 @@ MAIN_BRANCH_LABEL: Final = "Main branch"
 MAX_ADDRESS_CHARS: Final = 400
 
 _COLUMNS: Final = (
-    "id, jobs, language_primary, languages_extra, brief, document_ids, agent_id, line_id, "
+    "id, jobs, language_primary, languages_extra, brief, reading, document_ids, agent_id, line_id, "
     "campaign_id, questions_status, "
     "questions, answers, questions_disclosure, question_runs, build_status, build_steps, "
     "build_disclosure, build_runs, build_requested_at, finished_at, dismissed_at, updated_at"
@@ -117,6 +118,8 @@ class RunState:
     campaign_id: UUID | None = None
     #: What the owner answered, as `_stored` keeps it.
     answers: tuple[dict[str, Any], ...] = ()
+    #: What the description was read as saying (D-1350).
+    reading: Reading = NOTHING_READ
 
 
 def brief_hash(brief: str, document_ids: Sequence[UUID] = (), job: str | None = None) -> str:
@@ -213,6 +216,7 @@ def _state(
         line_id=work_ids[0],
         campaign_id=work_ids[1],
         answers=tuple(a for a in row.answers or [] if isinstance(a, dict)),
+        reading=stored_reading(row.reading),
     )
 
 
@@ -353,6 +357,8 @@ async def save_brief(
     await session.execute(
         text(
             "UPDATE first_runs SET brief = :brief, updated_at = now(), "
+            # What the old words said is not what the new ones say.
+            "reading = CASE WHEN brief IS DISTINCT FROM :brief THEN '{}'::jsonb ELSE reading END, "
             "jobs = CASE WHEN CAST(:job AS text) IS NULL THEN jobs "
             "ELSE ARRAY[CAST(:job AS text)] END WHERE id = :id"
         ),
@@ -440,6 +446,7 @@ async def store_questions(
     disclosure: str | None,
     writing: bool = True,
     ask_one_thing: bool = True,
+    reading: Reading = NOTHING_READ,
 ) -> bool:
     """Write the questions for the brief they were written for. False when the owner has since
     changed the brief, so the job that wrote them for the old one writes nothing. Answers
@@ -454,7 +461,7 @@ async def store_questions(
             text(
                 "UPDATE first_runs SET questions_status = 'ready', "
                 "questions = CAST(:questions AS jsonb), answers = '[]'::jsonb, "
-                "questions_disclosure = :disclosure, "
+                "questions_disclosure = :disclosure, reading = CAST(:reading AS jsonb), "
                 "questions_brief_hash = :hash, updated_at = now() "
                 f"WHERE id = :id {guard} RETURNING id"
             ),
@@ -463,6 +470,7 @@ async def store_questions(
                 "hash": brief_hash,
                 "questions": json.dumps([q.stored() for q in asked]),
                 "disclosure": disclosure,
+                "reading": json.dumps(reading.stored() if reading.said else {}),
             },
         )
     ).first()

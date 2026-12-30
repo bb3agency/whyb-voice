@@ -30,7 +30,7 @@ from apps.api.billing.ai_quota import (
     read_ai_quota,
     record_ai_assist_usage,
 )
-from apps.api.billing.models import KB_INGESTION_FEATURES
+from apps.api.billing.models import ASSIST_FEATURE_KNOWLEDGE_DIGEST, KB_INGESTION_FEATURES
 from apps.api.billing.rates import (
     LlmPriceAttestation,
     install_llm_price_attestations,
@@ -84,6 +84,7 @@ def test_the_lens_names_exactly_the_features_that_are_bought_by_an_upload() -> N
         ASSIST_FEATURE_KB_EMBED,
         RETIRED_PACK_EMBED_FEATURE,
         ASSIST_FEATURE_SUPERMEMORY_INGEST,
+        ASSIST_FEATURE_KNOWLEDGE_DIGEST,
     }
     # The three QUESTION-time features stay OUT. The line is who caused the spend: these are
     # bought because somebody asked something, which is ordinary AI use.

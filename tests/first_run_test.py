@@ -247,7 +247,7 @@ async def test_the_model_writes_the_questions_and_the_gate_drops_bad_ones(
 
     async def wrote(description: str, *_args: Any, parse: Any, **_kwargs: Any) -> SimpleNamespace:
         sent.append(description)
-        return _answer(parse({"questions": WRITTEN}))
+        return _answer(parse({"questions": [{"why": "callers ask it", **q} for q in WRITTEN]}))
 
     monkeypatch.setattr(worker, "ask_json", wrote)
     monkeypatch.setattr(worker, "_meter", _no_meter)
@@ -285,7 +285,7 @@ async def test_the_questions_are_charged_in_the_transaction_that_stores_them(
     sessions: dict[str, object] = {}
 
     async def wrote(description: str, *_args: Any, parse: Any, **_kwargs: Any) -> SimpleNamespace:
-        return _answer(parse({"questions": WRITTEN}))
+        return _answer(parse({"questions": [{"why": "callers ask it", **q} for q in WRITTEN]}))
 
     real_store = worker.store_questions
 
@@ -422,7 +422,8 @@ async def test_the_question_writer_is_told_the_job_picked_with_the_brief(
                 "slot": "returns",
             },
         ]
-        return _answer(kwargs["parse"]({"questions": rows}))
+        asked = [{"why": "callers ask it", **q} for q in rows]
+        return _answer(kwargs["parse"]({"questions": asked}))
 
     monkeypatch.setattr(worker, "ask_json", ask)
     monkeypatch.setattr(worker, "_meter", _no_meter)
@@ -457,7 +458,8 @@ async def test_the_question_writer_is_told_the_job_picked_with_the_brief(
             "/v1/first-run/brief", headers=headers, json={"brief": LONG_BRIEF, "job": "call_leads"}
         )
     assert other.json()["questions"]["status"] == "writing"
-    assert "when it may call them" in " ".join(worker.questions_instruction(["call_leads"]).split())
+    for jobs in (["call_leads"], ["answer_calls"], []):
+        assert "Never ask when it may call" in " ".join(worker.questions_instruction(jobs).split())
 
 
 async def test_an_answer_to_what_callers_ask_leaves_the_owners_checklist() -> None:

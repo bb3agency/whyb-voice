@@ -31,6 +31,7 @@ from apps.api.tenancy.business_profile import ServiceItem
 from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 from apps.workers import company_training_draft as worker
 from apps.workers import training_sections
+from apps.workers.script_assist import UnusableAnswerError
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
@@ -151,7 +152,11 @@ class Ladder:
             if self.during_write is not None:
                 await self.during_write()
                 self.during_write = None
-        value = kwargs["parse"](raw)
+        try:
+            value = kwargs["parse"](raw)
+        except UnusableAnswerError:
+            # The model gives the same answer again, so the ladder keeps what passes of it.
+            value = kwargs["salvage"](raw)
         assert value is not None, raw
         return SimpleNamespace(
             value=value,

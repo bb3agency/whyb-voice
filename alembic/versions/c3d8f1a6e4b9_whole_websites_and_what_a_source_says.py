@@ -9,6 +9,7 @@ D-1348, D-1349, D-1350 (founder, 30 Dec 2026), docs/KNOWLEDGE-READING.md.
 * `kb_sites`: a website the client gave by its home address; FORCEd `tenant_isolation` (hard
   rule 1). Each page read is an ordinary link (`kb_uploads`), tied to it by `site_id`.
 * `kb_uploads.digest`, `digest_state`: what a file or page says, in short and checked against it.
+* `kb_uploads.calls_use`: the owner's answer on a source written for somebody else than callers.
 * `first_runs.reading`: the owner's description taken apart once.
 """
 
@@ -102,6 +103,12 @@ def upgrade() -> None:
         "kb_uploads",
         f"digest_state IS NULL OR digest_state IN {_DIGEST_STATES}",
     )
+    op.add_column("kb_uploads", sa.Column("calls_use", sa.Text(), nullable=True))
+    op.create_check_constraint(
+        op.f("ck_kb_uploads_calls_use"),
+        "kb_uploads",
+        "calls_use IS NULL OR calls_use IN ('asked', 'yes', 'no')",
+    )
     op.create_check_constraint(
         op.f("ck_kb_uploads_digest_is_object"),
         "kb_uploads",
@@ -124,6 +131,8 @@ def downgrade() -> None:
     op.drop_column("first_runs", "reading")
     op.drop_constraint(op.f("ck_kb_uploads_digest_is_object"), "kb_uploads", type_="check")
     op.drop_constraint(op.f("ck_kb_uploads_digest_state"), "kb_uploads", type_="check")
+    op.drop_constraint(op.f("ck_kb_uploads_calls_use"), "kb_uploads", type_="check")
+    op.drop_column("kb_uploads", "calls_use")
     op.drop_column("kb_uploads", "digest_state")
     op.drop_column("kb_uploads", "digest")
     op.drop_index("ix_kb_uploads_site", table_name="kb_uploads")

@@ -256,6 +256,20 @@ _PAIRS: Final[tuple[tuple[WordKey, WordKey], ...]] = (
 )
 
 
+#: Set in `suggested_words` once they were chosen knowing who is on the calls.
+_BY_READING: Final = "by_reading"
+
+
+async def _read_since(session: AsyncSession, tenant_id: UUID, stored: Mapping[str, Any]) -> bool:
+    """Whether the owner's description was read as calls to other businesses after `stored` was
+    chosen."""
+    from apps.api.agents.business_fit import business_fit
+
+    if stored.get(_BY_READING):
+        return False
+    return not (await business_fit(session, tenant_id)).calls_the_public
+
+
 async def keep_suggested(
     session: AsyncSession,
     *,
@@ -282,6 +296,11 @@ async def keep_suggested(
     if row is None:
         return False
     stored: dict[str, Any] = dict(row[0])
+    read_since = await _read_since(session, tenant_id, stored)
+    if read_since:
+        # Chosen from the trade before anybody had read who is on its calls: a company selling to
+        # clinics had "Patients" in its menu. Judged once more, and then kept for good.
+        stored = {key: value for key, value in stored.items() if key == "arrived_is_won"}
     before = await words_for(session, tenant_id)
     support_only = await all_support(session, tenant_id)
     drafted = clean_words(copy.own_words.model_dump() if copy.own_words is not None else {})
@@ -303,6 +322,8 @@ async def keep_suggested(
         verdict = copy.arrived_is_won.applies
         if verdict is not None:
             added["arrived_is_won"] = verdict
+    if read_since and added:
+        added[_BY_READING] = True
     if not added:
         return False
     await session.execute(

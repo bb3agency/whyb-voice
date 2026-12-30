@@ -114,7 +114,10 @@ async def stored_plans(
 BUSINESS_KNOWN_SQL: Final = (
     "SELECT (coalesce(length(btrim(fr.brief)), 0) >= :min_brief "
     "OR coalesce(jsonb_array_length(bp.services), 0) > 0), "
-    "md5(coalesce(fr.brief, '') || '|' || coalesce(bp.services::text, '[]')) "
+    "md5(coalesce(fr.brief, '') || '|' || coalesce(bp.services::text, '[]') "
+    # What the words were read as saying lands after them (D-1350); a run never read keeps the
+    # digest it had.
+    "|| coalesce(nullif(fr.reading::text, '{}'), '')) "
     "FROM organizations o LEFT JOIN business_profiles bp ON bp.tenant_id = o.id "
     "LEFT JOIN first_runs fr ON fr.tenant_id = o.id WHERE o.id = :tid"
 )

@@ -67,6 +67,7 @@ from apps.api.agents.field_suggestions import (
     JobKind,
     Source,
     Suggestion,
+    accept_many,
     applicable,
     current_fields,
     job_of_payload,
@@ -91,6 +92,7 @@ from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.crm.columns import FIXED_KEYS
 from apps.api.db.session import tenant_session
+from apps.api.first_run.reading import stored_reading
 from apps.api.teach.pinned import list_pinned
 from apps.workers.lead_fields_draft import _key_for, business_context
 from apps.workers.redaction import redact
@@ -1083,7 +1085,32 @@ async def _run(tenant_id: UUID, kind: JobKind, job_id: UUID, *, previous: str | 
         )
         return "failed"
     await _store(tenant_id, kind, job_id, inputs, answer, feature=feature)
+    await _take_first_set(tenant_id, kind, job_id)
     return f"stored_{len(answer.value)}"
+
+
+async def _take_first_set(tenant_id: UUID, kind: JobKind, job_id: UUID) -> None:
+    """Put the suggested set on the first run's own work where its type's standard list was taken
+    off because these calls are not to the public (`first_run/work._notes_for_these_calls`). The
+    owner was given a list with every other account; one that starts empty waits for a press nobody
+    knows about. A list anybody has touched since is left to them."""
+    holder = "campaign_id" if kind == "campaign" else "line_id"
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text(
+                    f"SELECT r.reading, j.field_suggestions FROM first_runs r "
+                    f"JOIN {_table(kind)} j ON j.id = r.{holder} "
+                    "WHERE j.id = :jid AND j.extraction_fields = '[]'::jsonb "
+                    "AND j.retired_fields = '[]'::jsonb"
+                ),
+                {"jid": job_id},
+            )
+        ).first()
+        if row is None or stored_reading(row.reading).calls_the_public:
+            return
+        new = [s.id for s in stored(row.field_suggestions) if s.kind == "new_field"]
+        await accept_many(session, kind, job_id, suggestion_ids=new)
 
 
 async def suggest_lead_details(ctx: dict[str, Any], payload: dict[str, Any]) -> str:

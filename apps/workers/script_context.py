@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript, CollectField
 
 from apps.api.agents import script_proposals
@@ -331,6 +332,26 @@ async def holder_context(
     )
 
 
+async def _said_at_sign_up(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID
+) -> list[tuple[str, str]]:
+    """The owner's description as a source of the work it drafted: the main task holds only what
+    these calls are for (`first_run/work.work_words`), and the rest of what they said is still
+    theirs for the writer to use."""
+    row = (
+        await session.execute(
+            text("SELECT brief, reading, campaign_id, line_id FROM first_runs LIMIT 1")
+        )
+    ).first()
+    if row is None:
+        return []
+    drafted = row.campaign_id if kind == "campaign" else row.line_id
+    if drafted is None or UUID(str(drafted)) != holder_id:
+        return []
+    said = str(row.brief or "").strip()
+    return [("What the owner said when they signed up", said)] if said and row.reading else []
+
+
 async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) -> ScriptContext:
     from apps.api.agents.script_builder import campaign_details
     from apps.workers.company_training_draft import knowledge_words
@@ -338,7 +359,10 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
     async with tenant_session(tenant_id) as session:
         space = await workspace.read_workspace(session, campaign_id)
         # No sources picked means everything the agents know, as on the call itself (D-689).
-        words = await knowledge_words(session, only=space.sources or None)
+        words = [
+            *await _said_at_sign_up(session, "campaign", campaign_id),
+            *await knowledge_words(session, only=space.sources or None),
+        ]
         row = (
             await session.execute(
                 text(
@@ -423,7 +447,10 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
 
     async with tenant_session(tenant_id) as session:
         line = await lines.read_line(session, line_id)
-        words = await knowledge_words(session, only=line.sources or None)
+        words = [
+            *await _said_at_sign_up(session, "line", line_id),
+            *await knowledge_words(session, only=line.sources or None),
+        ]
         details = await line_details(session, line_id)
         row = (
             await session.execute(

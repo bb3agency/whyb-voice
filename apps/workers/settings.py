@@ -375,6 +375,8 @@ from apps.workers.kb_aggregation import (
     DIGEST_WEEKDAYS,
     send_agent_knowledge_digests,
 )
+from apps.workers.kb_digest import SWEEP_MINUTE as DIGEST_SWEEP_MINUTE
+from apps.workers.kb_digest import sweep_kb_digests, write_kb_digests
 from apps.workers.kb_embeddings import EMBED_MINUTES, embed_knowledge_chunks
 from apps.workers.kb_gloss import GLOSS_MINUTES, write_knowledge_glosses
 from apps.workers.kb_index import index_knowledge
@@ -798,6 +800,9 @@ FUNCTIONS: list[Any] = [
         # D-902. A call's per-turn timings, queued by the post-call pipeline. Unregistered,
         # every call would show its split as not timed while the engine held it.
         fetch_call_timeline,
+        # What a client's files, pages and website say, in short (D-1349), queued as knowledge
+        # goes live.
+        write_kb_digests,
         # An agent's in-call actions that did not answer, asked again before anybody is told
         # (D-1347), deferred by itself and first by the drift sweep.
         ask_agent_actions_again,
@@ -2526,6 +2531,13 @@ CRON_JOBS = [
     # sweep so a chunk glossed on this hour's tick is re-sent once with its English rather
     # than once without and once with. `max_tries` EXPLICIT: `cron()` defaults it to 1 and
     # `WorkerSettings.max_tries` does not reach a function registered here.
+    # What sources say in short, where no change of knowledge asks for it (D-1349).
+    _cron(
+        traced_job(sweep_kb_digests),
+        walk=bounded("one read of the uploads left behind, one queued job each for 50 clients"),
+        minute={DIGEST_SWEEP_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
     _cron(
         traced_job(sync_knowledge_index),
         walk=fleet_wide(

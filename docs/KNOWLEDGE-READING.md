@@ -76,7 +76,8 @@ Digest {
 The full text is still what calls search: a summary in its place loses the exact price. The digest is
 what people read, and what the company training and the scripts are written from first. A source
 written for investors or staff, or marked confidential, is said so on its row, with one question:
-should agents use it on calls?
+should agents use it on calls? `PUT /v1/kb/uploads/{id}/use-on-calls {use}` answers it;
+`UploadOut.calls_use` is `asked`, `yes`, `no` or null (nothing to ask).
 
 ## 3. The owner's own words (D-1350)
 

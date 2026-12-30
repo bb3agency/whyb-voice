@@ -269,9 +269,7 @@ def copied_in(evidence: str, sources: str) -> bool:
     a quote it did copy as invented. A quote under ten characters must match exactly, because
     one letter there can be the whole meaning (a negation), and a translation or a
     transliteration shares no letters with the line and never passes."""
-    return quoted_in(evidence, sources) or (
-        _stretch(_plain(evidence), _plain(sources)) is not None
-    )
+    return quoted_in(evidence, sources) or (_stretch(_plain(evidence), _plain(sources)) is not None)
 
 
 #: The words that turn a sentence into its opposite, in the languages owners write.
