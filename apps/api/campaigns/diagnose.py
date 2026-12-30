@@ -24,6 +24,7 @@ from apps.api.agents import script_heal
 from apps.api.agents.call_mistakes import LESSONS, MistakeStatus, mistake_statuses
 from apps.api.agents.mistake_fixes import Holder, HolderKind
 from apps.api.campaigns.learning import ANSWERED_SQL
+from apps.api.crm.call_times import CALLED_SINCE_SQL
 from apps.api.crm.cut_short import cut_short_sql
 from apps.api.crm.outcomes import HUNG_UP_EARLY_S
 
@@ -57,10 +58,7 @@ def _real_calls(kind: HolderKind) -> str:
 
 
 def _holder_calls(kind: HolderKind) -> str:
-    return (
-        f"{_id_column(kind)} = :hid AND {_real_calls(kind)} "
-        "AND COALESCE(c.started_at, c.created_at) >= :since"
-    )
+    return f"{_id_column(kind)} = :hid AND {_real_calls(kind)} AND {CALLED_SINCE_SQL}"
 
 
 def _since(now: datetime | None) -> datetime:
@@ -253,7 +251,7 @@ async def early_hang_ups(
                 "count(*) FILTER (WHERE c.outcome_tag = 'hung_up_early' "
                 "AND c.duration_s <= :early) AS early "
                 f"FROM calls c WHERE {column} IS NOT NULL AND {_real_calls(holder.kind)} "
-                f"AND {ANSWERED_SQL} AND COALESCE(c.started_at, c.created_at) >= :since "
+                f"AND {ANSWERED_SQL} AND {CALLED_SINCE_SQL} "
                 "GROUP BY 1"
             ),
             {"hid": holder.id, "since": _since(now), "early": EARLY_HANG_UP_S},

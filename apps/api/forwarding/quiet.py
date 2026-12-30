@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
+from apps.api.crm.call_times import CALLED_SINCE_SQL
 from apps.api.crm.performance import IST_ZONE
 
 log = get_logger(__name__)
@@ -53,7 +54,7 @@ async def normally_gets_calls(session: AsyncSession, *, before: datetime) -> boo
             text(
                 "SELECT count(*), count(DISTINCT (COALESCE(c.started_at, c.created_at) "
                 f"AT TIME ZONE '{IST_ZONE}')::date) FROM calls c "
-                f"WHERE {_INBOUND} AND COALESCE(c.started_at, c.created_at) >= :since "
+                f"WHERE {_INBOUND} AND {CALLED_SINCE_SQL} "
                 "AND COALESCE(c.started_at, c.created_at) < :before"
             ),
             {"since": before - NORMAL_LOOKBACK, "before": before},

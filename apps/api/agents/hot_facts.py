@@ -65,6 +65,7 @@ from whyb_shared.engine import AgentConfig
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.crm.call_times import CALLED_SINCE_SQL
 from apps.api.db.base import uuid7
 from apps.api.kb.headings import Part, read
 
@@ -332,7 +333,7 @@ async def gather_demand(
                 "SELECT t.text_redacted, t.text_en, c.id, c.agent_id, "
                 "COALESCE(c.started_at, c.created_at) "
                 "FROM transcript_turns t JOIN calls c ON c.id = t.call_id "
-                "WHERE t.speaker = 'caller' AND COALESCE(c.started_at, c.created_at) >= :since "
+                f"WHERE t.speaker = 'caller' AND {CALLED_SINCE_SQL} "
                 "ORDER BY COALESCE(c.started_at, c.created_at) DESC, t.idx LIMIT :cap"
             ),
             {"since": now - timedelta(days=WINDOW_DAYS), "cap": MAX_CALLER_TURNS},

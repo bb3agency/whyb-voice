@@ -97,6 +97,10 @@ WITH frame AS (
     FROM calls
     WHERE status = 'completed' AND forwarding_test_id IS NULL AND played_s IS NULL
       AND {_IST_WEEK_SQL} = :week_start
+      -- The same week as a range, which an index serves: the line above alone read every call the
+      -- account ever had, for each week drawn.
+      AND started_at >= CAST(:week_start AS date)::timestamp AT TIME ZONE '{IST_ZONE}'
+      AND started_at < (CAST(:week_start AS date) + 7)::timestamp AT TIME ZONE '{IST_ZONE}'
 ), ranked AS (
     SELECT id, k,
            row_number() OVER (ORDER BY k, id) AS rank,

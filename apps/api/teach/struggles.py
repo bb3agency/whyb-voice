@@ -22,6 +22,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.crm.call_times import called_since_sql
 from apps.api.crm.lead_definition import REAL_CALL_SQL
 from apps.api.crm.note_language import quote, quotes_shown, shown_note
 from apps.api.crm.outcomes import HANDOFF_CONNECTED
@@ -135,7 +136,7 @@ async def list_struggles(
                 "               WHERE ce.call_id = c.id AND ce.out_of_scope) "
                 "       OR EXISTS (SELECT 1 FROM handoff_attempts h "
                 "                  WHERE h.source_call_id = c.id AND h.outcome <> :connected)) "
-                "  AND COALESCE(c.started_at, c.created_at) > now() - make_interval(days => :days) "
+                f"  AND {called_since_sql('now() - make_interval(days => :days)')} "
                 "  AND c.erased_subject_ref IS NULL "
                 "  AND NOT EXISTS (SELECT 1 FROM knowledge_gap_occurrences o "
                 "                  WHERE o.call_id = c.id) "

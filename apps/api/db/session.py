@@ -151,9 +151,15 @@ _SESSION_TIMEZONE_OPTION = f"-c timezone={APP_SESSION_TIMEZONE}"
 #: transaction, at `WorkerSettings.job_timeout` (300s), and the longest request budget is
 #: the copilot's `TOTAL_BUDGET_S` (90s). App engine only: migrations keep their own bounds.
 IDLE_IN_TRANSACTION_TIMEOUT_MS = 600_000
+#: `jit=off`: Postgres compiles a statement whose ESTIMATED cost passes `jit_above_cost`, and
+#: under row security the estimates of the wide reads pass it long before the reads are slow. The
+#: "needs you" read of the bell, on an account of 200,000 calls, spent far longer compiling 507
+#: functions than reading, so it hit `statement_timeout` and the bell answered 503. Compiling
+#: pays for itself on reads of minutes, which nothing here may run.
 _APP_SESSION_OPTIONS = (
     f"{_SESSION_TIMEZONE_OPTION} "
-    f"-c idle_in_transaction_session_timeout={IDLE_IN_TRANSACTION_TIMEOUT_MS}"
+    f"-c idle_in_transaction_session_timeout={IDLE_IN_TRANSACTION_TIMEOUT_MS} "
+    "-c jit=off"
 )
 
 #: The most pooled connections ONE task may hold at the same time (D-182).

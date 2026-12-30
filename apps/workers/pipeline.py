@@ -192,6 +192,7 @@ from apps.api.core.observability import set_span_attributes, span, tracing_enabl
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.crm.call_times import called_since_sql
 from apps.api.crm.caller_lookup import NAME_ON_FILE_SQL
 from apps.api.crm.corrections import CORRECTED_KEYS_SQL, CORRECTED_VALUES_SQL
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
@@ -7578,7 +7579,7 @@ _EXPIRED_SET_ASIDE_SWEEP = "outstanding_expired"
 _EXPIRED_CALLS_SQL = (
     "SELECT c.id FROM calls c "
     "WHERE COALESCE(c.started_at, c.created_at) <= now() - :horizon "
-    "AND COALESCE(c.started_at, c.created_at) > now() - :horizon - :window "
+    f"AND {called_since_sql('now() - :horizon - :window')} "
     "AND c.status <> ALL(:terminal) "
     "AND c.engine_call_id NOT LIKE :unconfirmed AND c.engine_call_id ~ :handles "
     "AND NOT (CAST(c.id AS text) = ANY(CAST(:set_aside AS text[]))) "
@@ -7614,7 +7615,7 @@ _OUTSTANDING_CALLS_SQL = (
     "SELECT c.engine_call_id, COALESCE(c.started_at, c.created_at) AS began, c.status "
     "FROM calls c "
     "WHERE COALESCE(c.started_at, c.created_at) < now() - :after "
-    "AND COALESCE(c.started_at, c.created_at) > now() - :horizon "
+    f"AND {called_since_sql('now() - :horizon')} "
     # A voicemail is talk time and billed like an answered call; it owes no reading.
     "AND (c.status <> ALL(:terminal) OR (c.status IN ('completed', 'voicemail') "
     "  AND COALESCE(c.ended_at, c.created_at) < now() - :after "

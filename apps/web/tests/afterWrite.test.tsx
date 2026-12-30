@@ -9,6 +9,8 @@ import { ProblemNotice } from "@/components/ui";
 import { ApiProblem, AuthProblem, TimeoutProblem, TransportProblem, apiRequest, type Session } from "@/lib/api/client";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { UNASKED, leavesDoubt, outcomeUnknown } from "@/lib/api/afterWrite";
+import { useGetReadyForTestCall } from "@/lib/api/callService";
+import { useOwnNumberCheck } from "@/lib/api/trialCalls";
 
 import { browserOffline } from "./harness";
 import { requestPath } from "./requestPath";
@@ -96,6 +98,25 @@ describe("a write whose answer never came", () => {
     await screen.findByText("Status open");
     fireEvent.click(screen.getByText("Mark"));
     await screen.findByText("Refused");
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => requestPath(url) === "/v1/state")).toHaveLength(1);
+  });
+
+  it("reads nothing again when a page with a number typed cannot get a test call ready", async () => {
+    network([async () => json({ status: "open" })], async () => json({ title: "Down", retryable: false }, 409));
+    function TestCallBox() {
+      const check = useOwnNumberCheck(SESSION);
+      const ready = useGetReadyForTestCall(SESSION);
+      return (
+        <button onClick={() => { check.mutate("+910000000000"); ready.mutate(); }}>
+          {check.isError && ready.isError ? "Both refused" : "Typed"}
+        </button>
+      );
+    }
+    render(<Providers><Screen /><TestCallBox /></Providers>);
+    await screen.findByText("Status open");
+    fireEvent.click(screen.getByText("Typed"));
+    await screen.findByText("Both refused");
     await act(() => new Promise((done) => setTimeout(done, 30)));
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => requestPath(url) === "/v1/state")).toHaveLength(1);
   });

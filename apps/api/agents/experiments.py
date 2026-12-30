@@ -111,6 +111,7 @@ from apps.api.billing.display import display_decimal
 from apps.api.compliance.disclosure import bundled_disclosure_line
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.crm.call_times import called_since_sql
 from apps.api.db.session import tenant_session
 from apps.api.db.transition import transition_status
 
@@ -341,7 +342,7 @@ _DIRECTIONS_SQL = (
 # alternative, dropping those rows, would UNDERCOUNT exactly the calls that went wrong.
 _UNATTRIBUTED_INBOUND_SQL = (
     "SELECT count(*) FROM calls c WHERE c.agent_id = :aid AND c.direction = 'inbound' "
-    "AND c.status = 'completed' AND COALESCE(c.started_at, c.created_at) >= :started "
+    f"AND c.status = 'completed' AND {called_since_sql(':started')} "
     "AND (CAST(:concluded AS timestamptz) IS NULL "
     "     OR COALESCE(c.started_at, c.created_at) <= CAST(:concluded AS timestamptz)) "
     "AND NOT EXISTS (SELECT 1 FROM call_variant_assignments a WHERE a.call_id = c.id)"

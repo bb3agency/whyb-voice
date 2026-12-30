@@ -9,6 +9,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 
+import { UNASKED } from "./afterWrite";
 import { adminSession } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
@@ -30,5 +31,6 @@ export function useGetReadyForTestCall(session: Session) {
       apiRequest<components["schemas"]["GetReadyOut"]>(session, "/v1/trial/get-ready", {
         method: "POST",
       }),
+    meta: UNASKED,
   });
 }

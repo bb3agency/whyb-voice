@@ -38,9 +38,9 @@ from apps.api.campaigns import diagnose
 from apps.api.campaigns.learning import ANSWERED_SQL, PICKED_UP_SQL, chance_better
 from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
 from apps.api.core.settings import get_settings
+from apps.api.crm.call_times import CALLED_SINCE_SQL
 from apps.api.crm.cut_short import cut_short_sql
 from apps.api.crm.lead_definition import WAITING_FOR_US_SQL
-from apps.api.crm.lens import CALLED_SINCE_SQL
 
 WINDOW_DAYS: Final = diagnose.WINDOW_DAYS
 #: Campaigns and lines compared, most answered calls first.
@@ -630,10 +630,13 @@ async def contact_health(session: AsyncSession, *, now: datetime | None = None) 
     row = (
         await session.execute(
             text(
+                # The list is joined rather than asked once for each contact, which was two
+                # index reads for everybody on every list. Someone on it twice counts once.
                 "SELECT count(DISTINCT cc.phone_e164) FILTER (WHERE cc.status = 'dnc_blocked' "
-                "OR EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = cc.phone_e164)) "
+                "OR d.phone_e164 IS NOT NULL) "
                 "AS dnc, count(DISTINCT cc.phone_e164) FILTER (WHERE cc.status = 'failed') "
                 "AS failed FROM campaign_contacts cc JOIN campaigns k ON k.id = cc.campaign_id "
+                "LEFT JOIN dnc_list d ON d.phone_e164 = cc.phone_e164 "
                 # An erased person's row is kept, numberless and blocked: nobody on any list.
                 "WHERE k.archived_at IS NULL AND left(cc.phone_e164, length(:anon)) <> :anon"
             ),

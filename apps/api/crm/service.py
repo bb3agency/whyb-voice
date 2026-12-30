@@ -71,6 +71,7 @@ from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import export_words
 from apps.api.crm.attention import ALREADY_IN_RULE, block_remedy
 from apps.api.crm.call_ending import read_ending
+from apps.api.crm.call_times import CALL_AT
 from apps.api.crm.captured import (
     captured_fields,
     holder_fields,
@@ -93,7 +94,6 @@ from apps.api.crm.lead_definition import (
     stage_name,
 )
 from apps.api.crm.lens import (
-    CALL_AT,
     CallFilters,
     FieldFilters,
     LeadRowFilters,
