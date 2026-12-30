@@ -3,7 +3,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 import { useCloseRequest } from "@/lib/closeRequest";
-import { placeOf, restNear, type Place } from "@/lib/mainFocus";
+import { openerOf, placeOf, restNear, type Place } from "@/lib/mainFocus";
 import { tabbablesWithin } from "@/lib/tabbables";
 
 /**
@@ -102,22 +102,6 @@ export function pressedInAnotherLayer(event: KeyboardEvent, own: HTMLElement | n
  * focus that is still inside the trap.
  */
 export type InitialFocus = "first-tabbable" | "container";
-
-/**
- * What to give focus back to. A dialog opened from a menu item (a row's ⋯ → "Remove") was
- * opened from an element the menu removes as it closes, so focus came back to `<body>`;
- * the menu's own button, which names it through `aria-controls`, is where the person was.
- */
-function openerOf(active: Element | null): HTMLElement | null {
-  const menu = active?.closest('[role="menu"]');
-  if (menu?.id) {
-    const button = Array.from(document.querySelectorAll<HTMLElement>("[aria-controls]")).find(
-      (element) => element.getAttribute("aria-controls") === menu.id,
-    );
-    if (button) return button;
-  }
-  return active as HTMLElement | null;
-}
 
 export function useFocusTrap(
   panel: RefObject<HTMLElement | null>,

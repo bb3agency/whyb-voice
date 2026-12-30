@@ -331,6 +331,39 @@ it.each([
   expect(document.activeElement).toBe(screen.getByRole("button", { name: to }));
 });
 
+it("stays by a menu's button when the choice made in the menu takes the button away", async () => {
+  const page = (more: boolean) => (
+    <main id={MAIN_CONTENT_ID} tabIndex={-1}>
+      <MainFocus />
+      <div data-testid="bar">
+        <button type="button">All</button>
+        {more ? (
+          <button type="button" aria-controls="states">
+            More
+          </button>
+        ) : null}
+        <button type="button">Search</button>
+      </div>
+      <span>
+        {more ? (
+          <div role="menu" id="states">
+            <div role="menuitem" tabIndex={-1}>
+              Archived
+            </div>
+          </div>
+        ) : null}
+      </span>
+    </main>
+  );
+  const { rerender } = render(page(true));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
+  act(() => screen.getByRole("menuitem").focus());
+  rerender(page(false));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("bar")));
+  fireEvent.keyDown(document.activeElement as Element, { key: "Tab" });
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Search" }));
+});
+
 it("goes on after the form when its save button leaves with the save", async () => {
   const page = (changed: boolean) => (
     <main id={MAIN_CONTENT_ID} tabIndex={-1}>

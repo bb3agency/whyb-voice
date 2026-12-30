@@ -8,6 +8,22 @@ import { tabbablesWithin } from "@/lib/tabbables";
 
 const nothingHasFocus = () => document.activeElement === null || document.activeElement === document.body;
 
+/**
+ * What to give focus back to. A dialog opened from a menu item (a row's ⋯ → "Remove") was
+ * opened from an element the menu removes as it closes, so focus came back to `<body>`;
+ * the menu's own button, which names it through `aria-controls`, is where the person was.
+ */
+export function openerOf(active: Element | null): HTMLElement | null {
+  const menu = active?.closest('[role="menu"]');
+  if (menu?.id) {
+    const button = Array.from(document.querySelectorAll<HTMLElement>("[aria-controls]")).find(
+      (element) => element.getAttribute("aria-controls") === menu.id,
+    );
+    if (button) return button;
+  }
+  return active as HTMLElement | null;
+}
+
 /** A control and everything that holds it, innermost first, each with what stood just before it. */
 export type Place = { at: HTMLElement; before: Element | null; path: string }[];
 
@@ -206,7 +222,8 @@ export function MainFocus(): null {
         event.target.style.scrollMarginBlock ||= "1rem";
         event.target.scrollIntoView?.({ block: "nearest" });
       }
-      around = placeOf(event.target as Element | null);
+      // From a menu, its button: the menu is gone once an item is picked, and the button may go with it.
+      around = placeOf(openerOf(event.target as Element | null));
       if (greyed && event.target !== greyed.restingOn) greyed = null;
     };
     const check = () => {
