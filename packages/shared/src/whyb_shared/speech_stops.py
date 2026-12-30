@@ -1491,7 +1491,7 @@ class ReplyGate:
                 return _Judged("untrue", text, "false_history")
             text = true
         if self._speaks and in_another_language(text, self._speaks):
-            # Behind something said in the call's own it is left out, and not said for want of better.
+            # Behind something said in the call's own it is left out.
             return _Judged("skip" if self.substance else "ask", text, "wrong_language")
         stopped = (
             (rules.guesses and self._keeps_them(text))

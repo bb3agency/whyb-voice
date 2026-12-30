@@ -20,11 +20,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
 from typing import Any, Final, Literal
+from urllib.parse import quote
 
 import aiohttp
 import google.genai as genai
-from urllib.parse import quote
-
 import httpx
 import numpy as np
 from google.genai.errors import ClientError

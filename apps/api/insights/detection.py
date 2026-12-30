@@ -304,8 +304,7 @@ def _takes_it_up(said: str, reply: str) -> bool:
     whichever letters. Whether it is true is for the facts to say, and is another mistake."""
     asked = _word_keys(said)
     return any(
-        sum(any(sounds_alike(key, a) for a in asked) for key in _word_keys(part))
-        >= _TAKES_UP_WORDS
+        sum(any(sounds_alike(key, a) for a in asked) for key in _word_keys(part)) >= _TAKES_UP_WORDS
         for part in sentences(reply)
         if not is_question(part)
     )

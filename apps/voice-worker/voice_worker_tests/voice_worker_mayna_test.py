@@ -542,7 +542,7 @@ def test_the_languages_asked_for_are_the_agents_and_english_where_there_is_room(
     assert asked(["ur-IN"]) is None and asked([]) is None
 
 
-# -- a scrap in another language, and speech with no words ------------------------------------------
+# -- a scrap in another language, and speech with no words ------------------------------------
 
 HINDI_AGENT = {"language": "hi-IN", "other_languages": ["te-IN", "en-IN"]}
 HINDI_FIRST = "जी, बताइए।"
