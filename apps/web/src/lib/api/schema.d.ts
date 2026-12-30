@@ -12384,7 +12384,7 @@ export interface paths {
         put?: never;
         /**
          * Answer the follow-up questions
-         * @description Each answer names its question by `id` and uses the field its kind asks for (`choices` for `choices` and `single_choice`, which takes exactly one; `text` for `text` and `address`; `services`; `hours`), and is refused with `first_run_answer_mismatch` otherwise. Every answer is kept with its question and given to the script writer; one whose question has `maps_to` is also merged into that business-profile section (`PATCH /v1/business-profile`'s own save), so every agent of the business learns it. A skipped question is left out.
+         * @description Each answer names its question by `id` and uses the field its kind asks for (`choices` for `choices` and `single_choice`, which takes exactly one; `text` for `text` and `address`; `services`; `hours`), and is refused with `first_run_answer_mismatch` otherwise. Every answer is kept with its question and given to the script writer; one whose question has `maps_to` is also merged into that business-profile section (`PATCH /v1/business-profile`'s own save), so every agent of the business learns it. A skipped question is left out; one answered before and now skipped or cleared is named in `taken_back`, and its answer goes from every place it had reached. `prompt` is the question as it was shown: an answer to one the account is no longer asked is refused.
          */
         post: operations["post_answers_v1_first_run_answers_post"];
         delete?: never;
@@ -22637,6 +22637,8 @@ export interface components {
             hours?: components["schemas"]["HoursIn"] | null;
             /** Id */
             id: string;
+            /** Prompt */
+            prompt?: string | null;
             /** Services */
             services?: components["schemas"]["ServiceItem"][];
             /** Text */
@@ -22698,6 +22700,8 @@ export interface components {
         AnswersIn: {
             /** Answers */
             answers?: components["schemas"]["AnswerIn"][];
+            /** Taken Back */
+            taken_back?: string[];
         };
         /** ApiActivityListOut */
         ApiActivityListOut: {

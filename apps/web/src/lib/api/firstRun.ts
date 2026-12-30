@@ -76,6 +76,7 @@ function useFirstRunWrite<Body>(
   path: string,
   method: "PUT" | "POST",
   after?: () => void,
+  refused?: () => void,
 ) {
   const client = useQueryClient();
   return useMutation({
@@ -85,6 +86,7 @@ function useFirstRunWrite<Body>(
       client.setQueryData(firstRunKey(session.orgSlug), next);
       after?.();
     },
+    onError: () => refused?.(),
   });
 }
 
@@ -118,9 +120,14 @@ export function useSaveBrief(session: Session) {
 
 export function useSaveAnswers(session: Session) {
   const client = useQueryClient();
-  return useFirstRunWrite<FirstRunAnswers>(session, "/answers", "POST", () => {
-    void client.invalidateQueries({ queryKey: businessProfileKeys.mine(session.orgSlug) });
-  });
+  return useFirstRunWrite<FirstRunAnswers>(
+    session,
+    "/answers",
+    "POST",
+    () => void client.invalidateQueries({ queryKey: businessProfileKeys.mine(session.orgSlug) }),
+    // Refused when the questions were replaced from another tab: the ones asked now come in.
+    () => void client.invalidateQueries({ queryKey: firstRunKey(session.orgSlug) }),
+  );
 }
 
 export function useFinishFirstRun(session: Session) {
