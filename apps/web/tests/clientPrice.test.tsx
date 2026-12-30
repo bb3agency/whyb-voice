@@ -10,10 +10,12 @@ import { clientPricePath, comparePrices, priceTyped, type ClientPrice } from "@/
 import { expectNoA11yViolations } from "./a11y";
 import { OpenRow, renderAdminRoute } from "./adminRoute";
 import { SPECIAL_PRICE, STANDARD_PRICE } from "./fixtures/clientPrice";
+import { AGREED, OFFERED } from "./fixtures/commitment";
 import { noReply, problem, type Routes } from "./harness";
 
 const TENANT = "0192f0aa-5555-7000-8000-0000000000a1";
 const PATH = clientPricePath(TENANT);
+const COMMITMENT = `/v1/admin/tenants/${TENANT}/commitment`;
 const NAME = "Sri Clinic";
 
 function show(routes: Partial<Routes> = {}, heldInr: string | null = "2500.00", permissions = ["admin:tenants", "billing:read"]) {
@@ -67,6 +69,21 @@ describe("a client's price per minute", () => {
     expect(screen.getByText("₹4.25")).toBeTruthy();
     expect(screen.getByText("Standard ₹4.50")).toBeTruthy();
     expect(container.textContent).toContain("by Ops. “first client”");
+  });
+
+  // `billing/commitments.assert_price_is_free` and `assert_no_offer_waits`.
+  it("offers no change the server would refuse while a commitment decides the price", async () => {
+    await show({ [PATH]: SPECIAL_PRICE, [COMMITMENT]: AGREED });
+    expect(await screen.findByText(/^This price comes from their commitment\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Change/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to standard" })).toBeNull();
+  });
+
+  it("offers no new price while an offer waits, only the way back to the standard one", async () => {
+    await show({ [PATH]: SPECIAL_PRICE, [COMMITMENT]: OFFERED });
+    expect(await screen.findByText(/^An offer is waiting/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Change/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Back to standard" })).toBeTruthy();
   });
 
   it("sends the two typed prices as exact strings, bound to this client and both figures", async () => {
