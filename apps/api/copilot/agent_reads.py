@@ -60,7 +60,6 @@ from apps.api.agents import handoff as handoff_service
 from apps.api.agents import lead_fields as lead_fields_service
 from apps.api.agents.business_fit import business_fit
 from apps.api.agents.capability_manifest import books_visits
-from apps.api.agents.handoff import HANDOFF_COLUMNS
 from apps.api.agents.jobs import MAX_JOBS_LISTED, OPEN_CAMPAIGN_STATUSES, agent_jobs
 from apps.api.agents.llm_tiers import LLM_TIER_LABELS, tier_of_model
 from apps.api.agents.script_edits import PART_LABELS
@@ -524,19 +523,14 @@ def _urgent_lines(
 
 
 async def _handover_part(session: AsyncSession, context: ToolContext, agent_id: UUID) -> list[str]:
-    held = (
-        await session.execute(
-            text(f"SELECT {HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
-            {"aid": agent_id},
-        )
-    ).one()
+    held = await handoff_service.stored_choices(session, agent_id=agent_id)
     roster = await handoff_service.roster(session, agent_id=agent_id)
     contacts = (
         await session.execute(text("SELECT id, label FROM business_contacts ORDER BY label"))
     ).all()
     lines = [
-        f"Hand-over: {_on(held[0])}. When: "
-        + (str(held[1]) if held[1] else handoff_service.HANDOFF_TRIGGER_DEFAULT),
+        f"Hand-over: {_on(held.enabled)}. When: "
+        + (held.trigger or handoff_service.HANDOFF_TRIGGER_DEFAULT),
         "On the list, in order: "
         + (
             "; ".join(
@@ -546,7 +540,7 @@ async def _handover_part(session: AsyncSession, context: ToolContext, agent_id: 
             )
             or "nobody"
         ),
-        *_urgent_lines(handoff_service.stored_choices(held).urgent, roster, context.tenant_id),
+        *_urgent_lines(held.urgent, roster, context.tenant_id),
         "Business contacts who can be added: "
         + ("; ".join(f"{r[1]} [contact_id {r[0]}]" for r in contacts) or "none yet"),
         *await _team_alert_lines(session, agent_id),

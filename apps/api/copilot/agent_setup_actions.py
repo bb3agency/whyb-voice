@@ -46,7 +46,6 @@ from apps.api.agents import (
 )
 from apps.api.agents import handoff as handoff_service
 from apps.api.agents.call_handling import SETTING_FIELDS
-from apps.api.agents.handoff import HANDOFF_COLUMNS
 from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.llm_tiers import (
     LLM_TIER_LABELS,
@@ -961,12 +960,7 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
     everybody = await handoff_service.roster(session, agent_id=parsed.agent_id)
     roster = [m for m in everybody if m.takes_calls]
     contacts = await _contacts(session)
-    held = (
-        await session.execute(
-            text(f"SELECT {HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
-            {"aid": parsed.agent_id},
-        )
-    ).one()
+    held = await handoff_service.stored_choices(session, agent_id=parsed.agent_id)
     members: list[dict[str, Any]] = (
         [{"contact_id": str(m.contact_id), "active": m.active} for m in roster if m.contact_id]
         if parsed.members is None
@@ -984,7 +978,7 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
         raise WriteRefusedError(
             "handing over is switched on but nobody is on the list; name at least one contact"
         )
-    trigger = held[1] if parsed.trigger is None else strip_invisible(parsed.trigger.strip())
+    trigger = held.trigger if parsed.trigger is None else strip_invisible(parsed.trigger.strip())
 
     def people(listed: list[dict[str, Any]]) -> str:
         names = [
@@ -996,7 +990,7 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
     was = [{"contact_id": str(m.contact_id), "active": m.active} for m in roster if m.contact_id]
     rung = [m.contact_id for m in everybody if m.takes_urgent and m.contact_id]
     number = urgent_calls.help_number_of(None)
-    urgent_was = handoff_service.stored_choices(held).urgent
+    urgent_was = held.urgent
     said_was = _urgent_words(urgent_was, [contacts[one] for one in rung], default_number=number)
     said_now = ""
     if parsed.urgent is not None:
@@ -1027,11 +1021,11 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
             f"“{name}” "
             + ("may put a caller through to a person" if parsed.enabled else "will not hand over")
             + f", trying in this order: {people(members)}."
-            + (f" It hands over when: “{trigger}”." if trigger and trigger != held[1] else "")
+            + (f" It hands over when: “{trigger}”." if trigger and trigger != held.trigger else "")
             + (f" {said_now}" if said_now else "")
             + " It applies from the next call."
         ),
-        current=("on: " if held[0] else "off: ")
+        current=("on: " if held.enabled else "off: ")
         + people(was)
         + (f". {said_was}" if said_now else ""),
         proposed=("on: " if parsed.enabled else "off: ")
@@ -1098,13 +1092,8 @@ async def _execute_handover(
     urgent = None
     if args.get("urgent") is not None:
         asked = _Urgent.model_validate(args["urgent"])
-        held_row = (
-            await session.execute(
-                text(f"SELECT {HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
-                {"aid": agent_id},
-            )
-        ).one()
-        urgent = _urgent_after(asked, handoff_service.stored_choices(held_row).urgent)
+        stored = await handoff_service.stored_choices(session, agent_id=agent_id)
+        urgent = _urgent_after(asked, stored.urgent)
         if asked.people is not None:
             members = _urgent_people(members, asked.people, kept)
     await handoff_service.replace_handoff(
