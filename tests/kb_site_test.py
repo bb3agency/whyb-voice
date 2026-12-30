@@ -4,6 +4,7 @@ the job, and a site that answers from memory. Nothing here opens a socket."""
 from __future__ import annotations
 
 import asyncio
+import threading
 import uuid
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -905,3 +906,26 @@ async def test_a_page_that_leads_to_one_left_out_is_left_out_too(web: Web) -> No
     site = await _again(tenant_id, site["id"])
     paths = {p["url"].removeprefix(HOST) for p in site["pages"]}
     assert "/contact" in paths and not {"/fees", "/login"} & paths
+
+
+async def test_a_page_is_compared_with_its_site_off_the_event_loop(
+    web: Web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page of many parts takes minutes to compare, and every other job waits for the loop."""
+    web.site(CLINIC)
+    tenant_id = await _tenant()
+    site = await _read(tenant_id)
+    fees = next(p for p in site["pages"] if p["name"] == "Fees")
+    compared = kb_read.blocks_of_its_own
+    on: list[bool] = []
+
+    def noted(*args: Any) -> list[str]:
+        on.append(threading.current_thread() is threading.main_thread())
+        return compared(*args)
+
+    monkeypatch.setattr(kb_read, "blocks_of_its_own", noted)
+    async with tenant_session(tenant_id) as session:
+        outcome = await kb_read.read_saved_copy(
+            session, tenant_id=tenant_id, source_id=fees["source_id"], force=True
+        )
+    assert (outcome, on) == ("read", [False])
