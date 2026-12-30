@@ -266,7 +266,7 @@ describe("the operator's screen", () => {
     });
     const waiting = renderAdminPage(<MaintenancePage />, board(false));
     const label = await waiting.findByText("Email to clients");
-    expect(label.nextElementSibling?.textContent).toMatch(/^Goes 6 Sept?,\s2:00\sam$/);
+    expect(label.nextElementSibling?.textContent).toMatch(/^Goes 6 Sept? 2099,\s2:00\sam$/);
     expect(waiting.container.textContent).toContain("Not open yet.");
     waiting.unmount();
     const sent = renderAdminPage(<MaintenancePage />, board(true));

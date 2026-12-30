@@ -15,7 +15,7 @@ import {
   type WeekSpeed,
 } from "@/lib/api/proof";
 
-import { istDayLabel } from "../analyticsFigures";
+import { formatDayShort } from "@/lib/istTime";
 import { RowValue } from "@/components/console/rowValue";
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
@@ -24,7 +24,7 @@ const WEEKS = 4;
 const NONE = "—";
 
 const COLUMNS: DataColumn<WeekSpeed>[] = [
-  { id: "week", header: "Week of", cell: (row) => istDayLabel(row.week_start) },
+  { id: "week", header: "Week of", cell: (row) => formatDayShort(row.week_start) },
   {
     id: "calls",
     header: "Calls",
