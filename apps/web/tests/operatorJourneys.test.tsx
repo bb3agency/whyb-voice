@@ -53,6 +53,8 @@ describe("a new client's next steps", () => {
     renderAdminPage(<NewClientPage />, { [ADMIN_ME_PATH]: ME, [`/v1/admin/tenants/${TENANT}`]: CLIENT });
     expect(await screen.findByText("Sri Traders is ready.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "What happens next" })).toBeTruthy();
+    // A client pays from credit at the standard price (D-707): no agreement has to be recorded first.
+    expect(document.body.textContent).toContain("Set our limits, if you agreed any");
     expect(screen.queryByLabelText(/^Business name/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add another client" }));
     expect(await screen.findByLabelText(/^Business name/)).toBeTruthy();
