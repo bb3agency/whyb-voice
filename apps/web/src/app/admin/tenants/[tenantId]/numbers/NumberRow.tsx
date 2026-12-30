@@ -138,7 +138,7 @@ export function NumberRow({
           <StatusPill tone="warn">Held by {number.held_by}</StatusPill>
         )}
         {!number.released && (
-          <div className="flex flex-wrap items-center gap-2 max-sm:flex-1">
+          <div className="flex flex-wrap items-center gap-2 max-sm:grow max-sm:basis-36">
             {agentsFailed ? (
               <p className="text-meta text-ink-muted">
                 Their agents did not load. Reload the page to try again.
