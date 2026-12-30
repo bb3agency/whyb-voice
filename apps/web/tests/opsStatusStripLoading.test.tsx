@@ -7,6 +7,7 @@ function strip(status: "loading" | "unreadable") {
   render(
     <OpsStatusStrip
       platform={undefined}
+      stopped="reading"
       deadLetters={{ status }}
       engineDrift={{ status }}
       health={{ status }}

@@ -1,6 +1,9 @@
+import Link from "next/link";
+
 import { loadShedModeCopy } from "@/app/admin/ops/opsLanguage";
 import { formatCount } from "@/components/ui";
 import type { DeadLetterQueue, EngineDrift, PlatformState } from "@/lib/api/admin";
+import type { CallsStopped } from "@/lib/api/balances";
 
 import type { EngineHealthState } from "./EngineHealthPanel";
 import type { DeadLetterState, EngineDriftState } from "./opsSurfaceState";
@@ -27,12 +30,15 @@ const GROUND: Record<Tone, string> = {
  */
 export function OpsStatusStrip({
   platform,
+  stopped,
   deadLetters,
   engineDrift,
   health,
   onJump,
 }: {
   platform: PlatformState | undefined;
+  /** Calls stop without the switch too: a service every call needs has run out. */
+  stopped: CallsStopped;
   deadLetters: DeadLetterState;
   engineDrift: EngineDriftState;
   health: EngineHealthState;
@@ -41,11 +47,11 @@ export function OpsStatusStrip({
   // Both summaries travel on the platform row, so one still loading means all are.
   const waiting = !platform && deadLetters.status === "loading";
   const unknown = { value: waiting ? null : "Unknown", tone: "unknown" as const };
-  const outbound = platform
-    ? platform.outbound_halted
+  const outbound = !platform
+    ? unknown
+    : platform.outbound_halted
       ? { value: "Halted", tone: "danger" as const }
-      : { value: "Running", tone: "ok" as const }
-    : unknown;
+      : CALLS[stopped];
   const stuck = deadLetters.status === "read" ? stuckFact(deadLetters.queue) : unknown;
   const drift = engineDrift.status === "read" ? driftFact(engineDrift.drift) : unknown;
   const slowed = platform && platform.load_shed_mode !== "normal";
@@ -53,7 +59,13 @@ export function OpsStatusStrip({
   return (
     <dl className={`grid grid-cols-2 max-[18rem]:grid-cols-1 gap-3 ${slowed ? "*:last:col-span-2 lg:grid-cols-3 xl:grid-cols-5 xl:*:last:col-span-1" : "lg:grid-cols-4"}`}>
       {/* While calls run there is nothing under it to open: the switch is at the top of the page. */}
-      <Fact id="outbound" label="Outgoing calls" onJump={outbound.value === "Running" ? null : onJump} {...outbound} />
+      <Fact
+        id="outbound"
+        label="Outgoing calls"
+        onJump={platform && !platform.outbound_halted ? null : onJump}
+        href={platform && !platform.outbound_halted && (stopped === "stopped" || stopped === "unread") ? "/admin/balances" : undefined}
+        {...outbound}
+      />
       <Fact id="engine-health" label="Voice platform" onJump={onJump} {...healthFact(health)} />
       <Fact id="drift" label="Agents that differ" onJump={onJump} {...drift} />
       <Fact id="stuck" label="Stuck messages" onJump={onJump} {...stuck} />
@@ -63,6 +75,14 @@ export function OpsStatusStrip({
     </dl>
   );
 }
+
+/** Outgoing calls while nobody has halted them. */
+const CALLS: Record<CallsStopped, { value: string | null; tone: Tone }> = {
+  stopped: { value: "Stopped", tone: "danger" },
+  no: { value: "Running", tone: "ok" },
+  unread: { value: "Not checked", tone: "unknown" },
+  reading: { value: null, tone: "unknown" },
+};
 
 function healthFact(health: EngineHealthState): { value: string | null; tone: Tone } {
   if (health.status !== "read") return { value: health.status === "loading" ? null : "Unknown", tone: "unknown" };
@@ -104,16 +124,23 @@ export function driftFact(drift: EngineDrift): FactValue {
   return { value: drift.live_agents > 0 ? "None" : "None to check", tone: "ok" };
 }
 
+/** Its ::after makes the whole tile the target. */
+const WHOLE_TILE =
+  "after:absolute after:inset-0 after:rounded-xl after:transition-colors after:duration-(--duration-fast) hover:after:bg-ink/[0.04] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand";
+
 function Fact({
   id,
   label,
   value,
   tone,
   onJump,
+  href,
 }: {
   id: string;
   /** Null where nothing on the page says more. */
   onJump: ((id: string) => void) | null;
+  /** Another page, where that is the one that says more. */
+  href?: string;
   label: string;
   /** `null` until the first read answers. */
   value: string | null;
@@ -128,13 +155,12 @@ function Fact({
             <span aria-hidden className={WAITING_BAR} />
             <span className="sr-only">Loading</span>
           </>
+        ) : href ? (
+          <Link href={href} className={WHOLE_TILE}>
+            {value}
+          </Link>
         ) : onJump ? (
-          // Its ::after makes the whole tile the target.
-          <a
-            href={`#${id}`}
-            onClick={() => onJump(id)}
-            className="after:absolute after:inset-0 after:rounded-xl after:transition-colors after:duration-(--duration-fast) hover:after:bg-ink/[0.04] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand"
-          >
+          <a href={`#${id}`} onClick={() => onJump(id)} className={WHOLE_TILE}>
             {value}
           </a>
         ) : (

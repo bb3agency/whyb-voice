@@ -93,6 +93,14 @@ describe("the calls and the alerts", () => {
     expect(screen.queryByText("Calls running")).toBeNull();
   });
 
+  it("does not say calls run while nobody could ask whether a service has stopped them", async () => {
+    await bar({ [BALANCES_PATH]: problem(500) });
+    const unread = await part(/^Whether a service has stopped calls: could not check/);
+    expect(unread.textContent).toBe("Calls not checked");
+    expect(unread.getAttribute("href")).toBe("/admin/balances");
+    expect(screen.queryByText("Calls running")).toBeNull();
+  });
+
   it("says what could not be checked, never an all clear", async () => {
     await bar({ "/v1/ops/platform": problem(500), [ALERTS]: problem(500) });
     expect((await part(/^Outgoing calls: could not check/)).textContent).toBe("Calls not checked");

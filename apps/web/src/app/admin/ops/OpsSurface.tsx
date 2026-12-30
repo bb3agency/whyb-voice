@@ -8,6 +8,7 @@ import { FoldGroup, openFold } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ReadFailure } from "@/components/admin/readFailure";
 import { PageStack, Panel } from "@/components/console/panel";
 import { usePlatformState } from "@/lib/api/admin";
+import { callsStopped, useBalances } from "@/lib/api/balances";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
@@ -183,6 +184,7 @@ export function OpsSurface() {
   // letter queue. `useAdminMe` shares one query key, so this is a second verdict on one
   // request, not a second request.
   const mayRecover = useAdminAccess("ops:manage", "run the platform recovery tools");
+  const stopped = callsStopped(useBalances(mayManage.allowed));
   // TWO VERDICTS, NOT FOUR. `platform:config` and `platform:secrets` were read here as
   // well until their panels moved to `/admin/ops/config`; this screen now asks about one
   // permission, which is what its own nav entry has always declared.
@@ -227,7 +229,12 @@ export function OpsSurface() {
           {
             key: "outbound_halted",
             label: "Big red switch — outbound dialling halted platform-wide",
-            value: platform.outbound_halted ? "yes, halted" : "no, running",
+            value: platform.outbound_halted ? "yes, halted" : stopped === "no" ? "no, running" : "no",
+          },
+          {
+            key: "calls_stopped",
+            label: "Have calls stopped because a service they need ran out",
+            value: { stopped: "yes, see Balances", no: "no", unread: "could not be read", reading: "still loading" }[stopped],
           },
           {
             key: "halt_reason_recorded",
@@ -294,7 +301,7 @@ export function OpsSurface() {
       {state.data && (
         <div id={platform && "outbound"} hidden={!platform} className="empty:hidden">
           <PanelBoundary title="Outgoing calls">
-            <OutboundHaltPanel state={state.data} known={platform !== undefined} access={access} />
+            <OutboundHaltPanel state={state.data} known={platform !== undefined} stopped={stopped} access={access} />
           </PanelBoundary>
         </div>
       )}
@@ -305,6 +312,7 @@ export function OpsSurface() {
         <PanelBoundary title="The summary">
           <OpsStatusStrip
             platform={platform}
+            stopped={stopped}
             deadLetters={deadLetters}
             engineDrift={engineDrift}
             health={health}

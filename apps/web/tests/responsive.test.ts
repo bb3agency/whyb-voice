@@ -83,6 +83,12 @@ describe("form controls do not trigger the iOS zoom", () => {
    */
   const css = readFileSync(join(SRC, "app", "globals.css"), "utf8");
 
+  it("globals.css lets the letters of a placeholder stand whole", () => {
+    const rule = /^input::placeholder \{([^}]*)\}/m.exec(css)?.[1] ?? "";
+    expect(rule).toContain("overflow-y: visible");
+    expect(rule, "words too long for the box must still end inside it").toContain("overflow-x: clip");
+  });
+
   it("globals.css raises text-entry controls to 16px on a coarse pointer", () => {
     const block = /@media \(pointer: coarse\) \{[\s\S]*?\n\}/.exec(css)?.[0] ?? "";
     expect(block, "no `@media (pointer: coarse)` block in globals.css").not.toEqual("");

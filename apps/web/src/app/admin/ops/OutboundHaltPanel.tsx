@@ -12,6 +12,7 @@ import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox } from "@/components/ui";
 import { TypedConfirmation } from "@/components/typedConfirmation";
 import { useFormValidation } from "@/components/formValidation";
 import { useSetPlatformState, type PlatformState } from "@/lib/api/admin";
+import type { CallsStopped } from "@/lib/api/balances";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { FormFoot } from "./FormFoot";
@@ -47,11 +48,14 @@ import { useInlineForm } from "./useInlineForm";
 export function OutboundHaltPanel({
   state,
   known,
+  stopped,
   access,
 }: {
   state: PlatformState;
   /** False while a later read has failed: `state` is then from before, and is not said. */
   known: boolean;
+  /** Whether calls have stopped without the switch. */
+  stopped: CallsStopped;
   access: OpsAccess;
 }) {
   const form = useInlineForm();
@@ -90,8 +94,14 @@ export function OutboundHaltPanel({
       <div className="space-y-4">
         {known && (
           <NoticeBox
-            tone={halted ? "stop" : "ok"}
-            title={halted ? "Outgoing calls are halted for every client" : "Outgoing calls are running"}
+            tone={halted ? "stop" : stopped === "no" ? "ok" : "warn"}
+            title={
+              halted
+                ? "Outgoing calls are halted for every client"
+                : stopped === "no"
+                  ? "Outgoing calls are running"
+                  : "Outgoing calls are not halted"
+            }
           >
             {halted ? (
               <>
@@ -103,7 +113,13 @@ export function OutboundHaltPanel({
                 </p>
               </>
             ) : (
-              <p className="mt-1">Campaigns dial normally, each after its own compliance checks.</p>
+              <p className="mt-1">
+                {stopped === "no"
+                  ? "Campaigns dial normally, each after its own compliance checks."
+                  : stopped === "stopped"
+                    ? "They have stopped because a service ran out, and start again by themselves once it is paid."
+                    : "Whether a service has stopped them is not known."}
+              </p>
             )}
           </NoticeBox>
         )}

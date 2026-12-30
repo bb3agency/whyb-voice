@@ -1,12 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { focusManager } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { balances } from "./balancesData";
 import { capacityFixture } from "./fixtures/callCapacity";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import OpsConfigPage from "@/app/admin/ops/config/page";
 import OpsPage from "@/app/admin/ops/page";
+import { BALANCES_PATH } from "@/lib/api/balances";
 import { ENGINE_MINUTE_PRICES_PATH } from "@/lib/api/engineMinutePricing";
 import {
   OPS_CONFIG_SECTIONS,
@@ -630,6 +632,28 @@ describe("the ops screen leaves its title to the shell", () => {
     const { container } = renderAdminPage(<OpsPage />, routes(platform()));
     await screen.findByText("Running");
     expect(container.querySelector("h1")).toBeNull();
+  });
+});
+
+describe("calls that a service has stopped, with the switch untouched", () => {
+  it("are not said to run, and lead to the balances", async () => {
+    renderAdminPage(
+      <OpsPage />,
+      routes(platform(), SUPERADMIN, {
+        [BALANCES_PATH]: balances([], { calls_stopped: { since: "2026-12-20T10:41:00Z", services: ["gemini"] } }),
+      }),
+    );
+    expect((await screen.findByRole("link", { name: "Stopped" })).getAttribute("href")).toBe("/admin/balances");
+    expect(screen.queryByText("Running")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Halt all outgoing calls" }));
+    expect(await screen.findByText("Outgoing calls are not halted")).toBeTruthy();
+    expect(screen.queryByText(/Campaigns dial normally/)).toBeNull();
+  });
+
+  it("are not said to run when the balances did not load", async () => {
+    renderAdminPage(<OpsPage />, routes(platform(), SUPERADMIN, { [BALANCES_PATH]: problem(500) }));
+    expect((await screen.findByRole("link", { name: "Not checked" })).getAttribute("href")).toBe("/admin/balances");
+    expect(screen.queryByText("Running")).toBeNull();
   });
 });
 
