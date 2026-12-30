@@ -70,7 +70,9 @@ _GAP_CALLERS_SQL: Final = (
 _NEEDS_YOU_SQL: Final = (
     "SELECT count(*) FROM calls WHERE tenant_id = :tid AND outcome_tag = 'needs_you' "
     "AND NOT (trial_call OR paid_test_call) AND forwarding_test_id IS NULL "
-    "AND COALESCE(ended_at, created_at) > :since"
+    "AND COALESCE(ended_at, created_at) > :since "
+    # Only narrows what is read, by an index; the line above decides.
+    "AND created_at > :since - interval '48 hours'"
 )
 
 

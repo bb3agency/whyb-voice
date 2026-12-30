@@ -424,6 +424,8 @@ SELECT
      WHERE c.status = 'completed'
        AND c.ended_at >= :window_start
        AND c.ended_at < :unmetered_cutoff
+       -- Only narrows what is read, by an index; the two lines above decide.
+       AND c.created_at >= :window_start - interval '48 hours'
        AND NOT EXISTS (
          SELECT 1 FROM usage_events u WHERE u.call_id = c.id
        )) AS unmetered_calls

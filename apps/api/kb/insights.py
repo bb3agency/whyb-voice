@@ -152,6 +152,8 @@ _OUTCOMES_SQL = (
     "FROM calls c LEFT JOIN call_extractions e ON e.call_id = c.id "
     "WHERE c.agent_id = :aid AND c.status = 'completed' AND c.played_s IS NULL "
     "AND c.ended_at >= :since AND c.ended_at < :until "
+    # Only narrows what is read, by an index; the line above decides.
+    "AND c.created_at >= :since - interval '48 hours' "
     f"AND c.erased_subject_ref IS NULL AND {REAL_CALL_SQL} "
     "ORDER BY c.ended_at"
 )
