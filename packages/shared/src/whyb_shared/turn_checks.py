@@ -909,12 +909,13 @@ def speaks_english(caller_said: str, language: str) -> bool:
 
 def answers_in_english(line: str, language: str) -> str | None:
     """The name of `language` when `line` is in English instead: none of the language's own
-    letters and at least `MIN_COUNTED_WORDS` English-letter words. None for a line that keeps
-    some of its letters (code-mixed speech) and for a language without letters of its own."""
+    letters, nor another Indian language's, and at least `MIN_COUNTED_WORDS` English-letter words.
+    None for a line that keeps some of its letters (code-mixed speech) and for a language without
+    letters of its own."""
     script = _SCRIPT_OF.get(language.split("-")[0].lower())
     if (
         script is not None
-        and not script[1].search(line)
+        and not has_indic_letters(line)
         and len(_LATIN_WORD.findall(line)) >= MIN_COUNTED_WORDS
     ):
         return script[0]
@@ -922,7 +923,12 @@ def answers_in_english(line: str, language: str) -> str | None:
 
 
 def _language_problems(
-    reply: str, caller_said: str, language: str, *, caller_chose_english: bool = False
+    reply: str,
+    caller_said: str,
+    language: str,
+    *,
+    caller_chose_english: bool = False,
+    call_speaks: str = "",
 ) -> list[TurnProblem]:
     """A reply in another language than the caller's, and a reply that talks about the caller.
 
@@ -951,6 +957,20 @@ def _language_problems(
                 f"ask, or speak two full sentences running in it, the call stays {script[0]}.",
             )
         )
+    settled = _SCRIPT_OF.get(call_speaks.split("-")[0].lower())
+    if (
+        not found
+        and settled is not None
+        and has_indic_letters(reply)
+        and not settled[1].search(reply)
+    ):
+        found.append(
+            TurnProblem(
+                "wrong_language",
+                f"The call is in {settled[0]} and it answered in another language. A few words "
+                "in another, which may be misheard, never move the call.",
+            )
+        )
     if _THIRD_PERSON.search(reply):
         found.append(
             TurnProblem(
@@ -967,13 +987,16 @@ def turn_problems(
     caller_said: str = "",
     language: str = "",
     caller_chose_english: bool = False,
+    call_speaks: str = "",
     names: Sequence[str] | None = None,
 ) -> list[TurnProblem]:
     """Every problem in one agent reply, the platform's first. `caller_said` is the caller's
     line this reply answers; it decides whether a longer reply was asked for. `language`
     selects the spoken-style word list; without it the formal-word check is skipped.
     `caller_chose_english`: the caller has moved the call to English (`english_run` reached
-    `ENGLISH_SWITCH_LINES`), so a reply in English is not leaving the agent's language. `names` (the
+    `ENGLISH_SWITCH_LINES`), so a reply in English is not leaving the agent's language.
+    `call_speaks`: the language the call is in by now (`call_language.call_language`), against
+    which a reply in another Indian language is judged; empty skips that. `names` (the
     business's and the agent's) are left as written when English letters are looked for;
     None skips that check, for a caller that does not know them."""
     if not reply.strip():
@@ -990,7 +1013,11 @@ def turn_problems(
             )
         )
     found += _language_problems(
-        reply, caller_said, language, caller_chose_english=caller_chose_english
+        reply,
+        caller_said,
+        language,
+        caller_chose_english=caller_chose_english,
+        call_speaks=call_speaks,
     )
     found += _script_and_number_problems(reply, language, names)
     formal = _formal_problem(reply, language)

@@ -1,0 +1,186 @@
+"""The founder's Hindi test call of 30 Dec 2026: a misheard scrap of Telugu turned the call Telugu,
+and "do you want to know more?" came after every answer. Its lines run through what the loop runs,
+and through what marks the call afterwards."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pytest
+from apps.api.agents.call_mistakes import mistakes_in
+from apps.api.insights.detection import left_open
+from apps.workers.moments import stated_on
+from whyb_shared import turn_checks
+from whyb_shared.asked_questions import asks_if_more
+from whyb_shared.call_language import asks_for_language, call_language
+from whyb_shared.call_moments import will_call_us
+from whyb_shared.speech_stops import SAY_AGAIN_MARK, SpeechRules, SpeechWatch, Spoken
+
+HI, TE = "hi-IN", "te-IN"
+OTHERS = ("en-IN", TE)
+OPENING = "नमस्ते जी, हम Ziffy से बोल रहे हैं। अभी दो मिनट बात हो सकती है?"
+MORE = "क्या आप इसके बारे में और जानकारी चाहते हैं?"
+SCRAP = "1000000000 కదా?"
+CAN_YOU_TELUGU = "మీరు తెలుగులో మాట్లాడగలరా?"
+WE_DO = "हम क्लिनिक को ऑनलाइन कंसल्टेशन की टेक्नोलॉजी देते हैं।"
+
+
+def watch() -> SpeechWatch:
+    return SpeechWatch(SpeechRules(), language=HI, others=OTHERS, can_listen=True, placed=True)
+
+
+def talk(*lines: str) -> list[Spoken]:
+    """The agent's opening first, then the caller and the agent in turn."""
+    return [Spoken("caller" if n % 2 else "agent", text) for n, text in enumerate(lines)]
+
+
+@pytest.mark.parametrize(
+    ("said", "speaks"),
+    [
+        ([SCRAP], HI),
+        (["हाँ जी बोलो।", "అవును."], HI),
+        ([CAN_YOU_TELUGU], TE),
+        (["Telugu lo matladandi"], TE),
+        (["तेलुगु में बोलिए"], TE),
+        (["తెలుగు వద్దు, హిందీలో చెప్పండి"], HI),
+        # One full sentence does not move it, and two running do, in one turn or in two.
+        (["నాకు ఇప్పుడు టైమ్ లేదు."], HI),
+        (["నాకు ఇప్పుడు టైమ్ లేదు. రేపు కాల్ చెయ్యండి మీరు."], TE),
+        (["నాకు ఇప్పుడు టైమ్ లేదు.", "రేపు కాల్ చెయ్యండి మీరు."], TE),
+        (["నాకు ఇప్పుడు టైమ్ లేదు.", "हाँ जी बोलिए आप।", "రేపు కాల్ చెయ్యండి మీరు."], HI),
+        # They came back to Hindi in two sentences of one breath.
+        ([CAN_YOU_TELUGU, "नहीं आप लोग क्या करते हैं? मतलब क्या बोला आपने?"], HI),
+        (["okay tell me now please"], HI),
+    ],
+)
+def test_the_language_a_call_is_in(said: list[str], speaks: str) -> None:
+    assert call_language(said, HI, OTHERS) == speaks
+
+
+def test_a_language_is_only_asked_for_by_name() -> None:
+    assert asks_for_language("एक हंड्रेड रुपए", (HI, TE)) is None
+    assert asks_for_language("I want hundred", (HI, TE)) is None
+    assert asks_for_language("मुझे तेलुगु नहीं आती", (HI, TE)) is None
+
+
+def test_a_scrap_in_another_language_is_answered_in_the_calls_own() -> None:
+    lines = talk(OPENING, "हाँ जी बोलो।", WE_DO, SCRAP)
+    note = watch().note(lines, HI)
+    assert note is not None and "answer in Hindi" in note.text
+    assert SAY_AGAIN_MARK in note.text and note.may_say_again
+    gate = watch().reply(lines)
+    assert gate.offer("మీరు చెప్పిన నంబర్ సరిగ్గా వినపడలేదు.") == []
+    assert gate.needs_another and gate.held_kind == "wrong_language"
+    assert watch().reply(lines).offer("जी, एक बार फिर बोलेंगे?") == ["जी, एक बार फिर बोलेंगे?"]
+
+
+def test_a_caller_who_asks_for_telugu_gets_it() -> None:
+    lines = talk(OPENING, "हाँ जी बोलो।", WE_DO, CAN_YOU_TELUGU)
+    reply = "తప్పకుండా అండి, నేను తెలుగులో మాట్లాడగలను."
+    note = watch().note(lines, HI)
+    assert note is None or "Hindi" not in note.text
+    assert watch().reply(lines).offer(reply) == [reply]
+
+
+def test_whether_it_is_an_ai_is_answered_in_the_language_it_is_asked_in() -> None:
+    lines = talk(OPENING, "हाँ जी बोलो।", WE_DO, "మీరు AI నా?")
+    note = watch().note(lines, HI)
+    assert note is None or "answer in Hindi" not in note.text
+    truth = "అవును, నేను AI అసిస్టెంట్‌ని."
+    assert watch().reply(lines).offer(truth) == [truth]
+
+
+def test_an_agent_of_one_language_is_left_as_it_was() -> None:
+    one = SpeechWatch(SpeechRules(), language=HI, can_listen=True)
+    note = one.note(talk(OPENING, "हाँ जी बोलो।", WE_DO, SCRAP), HI)
+    assert note is None or "answer in" not in note.text
+
+
+def test_words_the_recogniser_was_unsure_of_may_be_asked_for_again() -> None:
+    lines = talk(OPENING, "हाँ जी बोलो।", WE_DO, "रेसिपी टाइप क्या बोला आपने?")
+    sure, unsure = watch().note(lines, HI), watch().note(lines, HI, unsure=True)
+    assert sure is None or SAY_AGAIN_MARK not in sure.text
+    assert unsure is not None and SAY_AGAIN_MARK in unsure.text and unsure.may_say_again
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        MORE,
+        "क्या आप इसके बारे में और डिटेल्स जानना चाहेंगे?",
+        "మీకు దీని గురించి ఇంకా ఏమి details కావాలి?",
+        "Would you like to know more about it?",
+    ],
+)
+def test_wanting_to_know_more_is_asked_once(question: str) -> None:
+    assert asks_if_more(question)
+    lines = talk(OPENING, "हाँ जी बोलो।", f"{WE_DO} {MORE}", "हाँ।")
+    note = watch().note(lines, HI)
+    assert note is not None and "do not ask it again" in note.text
+    gate = watch().reply(lines)
+    told = "डॉक्टर वीडियो कॉल पर मरीज से बात कर सकते हैं।"
+    assert gate.offer(told) == [told]
+    assert gate.offer(question) == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "क्या आप हमारे डिजिटल प्लेटफॉर्म के बारे में जानना चाहेंगे?",
+        "आपके क्लिनिक में कितने डॉक्टर हैं?",
+        "और आपका क्लिनिक कहाँ है?",
+        "మీకు ఇంకా ఏమైనా సహాయం కావాలా?",
+        "Would you like a demo tomorrow?",
+    ],
+)
+def test_a_question_that_names_something_is_not_that_one(question: str) -> None:
+    assert not asks_if_more(question)
+
+
+def test_a_telugu_reply_with_english_names_is_not_english() -> None:
+    reply = "తప్పకుండా అండి. మీకు Ziffy Tech గురించి ఇంకా ఏమి details కావాలి?"
+    problems = turn_checks.turn_problems(reply, caller_said=CAN_YOU_TELUGU, language=HI)
+    assert "wrong_language" not in [p.kind for p in problems]
+
+
+@dataclass(frozen=True)
+class Turn:
+    idx: int
+    speaker: str
+    text: str
+    start_ms: int = 0
+    likely_cut_off: bool = False
+
+
+def _turns(*lines: str) -> list[Turn]:
+    return [
+        Turn(n, "caller" if n % 2 else "agent", text, start_ms=n * 5000)
+        for n, text in enumerate(lines)
+    ]
+
+
+def test_the_call_page_names_the_reply_that_left_the_language() -> None:
+    asked = _turns(OPENING, CAN_YOU_TELUGU, "తప్పకుండా అండి, Ziffy Tech గురించి details చెప్తాను.")
+    assert "wrong_language" not in mistakes_in(asked, language=HI)  # type: ignore[arg-type]
+    left = _turns(OPENING, "हाँ जी बोलो।", WE_DO, SCRAP, "మీరు చెప్పిన నంబర్ మళ్ళీ చెప్తారా?")
+    assert mistakes_in(left, language=HI).get("wrong_language") == 4  # type: ignore[arg-type]
+
+
+def test_i_can_call_next_time_is_no_request_for_a_call() -> None:
+    assert will_call_us("मैं अगले बार call कर सकता हूँ।")
+    assert will_call_us("मैं कल फ़ोन कर लूंगा।")
+    assert not will_call_us("आप मुझे कल call कर सकते हैं।")
+    assert not will_call_us("क्या आप call कर सकते हैं?")
+
+
+def test_a_question_whose_subject_the_reply_takes_up_was_answered() -> None:
+    question = "क्या आपको कोई offline centers है और सिर्फ online में चलते हैं ये सब?"
+    answered = _turns(OPENING, question, "हमारे ऑनलाइन और ई-क्लिनिक दोनों तरह के सेंटर हैं।")
+    assert not left_open(answered, 1)  # type: ignore[arg-type]
+    not_said = _turns(OPENING, question, "आपका क्लिनिक किस शहर में है?")
+    assert left_open(not_said, 1)  # type: ignore[arg-type]
+
+
+def test_asking_whether_we_speak_a_language_tells_nobody_theirs() -> None:
+    assert not stated_on("Telugu", CAN_YOU_TELUGU)
+    assert stated_on("Telugu", "తెలుగులో చెప్పండి.")

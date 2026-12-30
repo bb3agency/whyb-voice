@@ -40,6 +40,7 @@ from whyb_shared.asked_questions import (
     MOST_ASKED,
     Speaker,
     answers_one_of,
+    asked_if_more,
     may_ask,
     offers_passed_over,
     presses,
@@ -54,6 +55,13 @@ from whyb_shared.call_clock import (
     says_now,
     speaks_of_time,
     time_now,
+)
+from whyb_shared.call_language import (
+    FULL_SENTENCE_WORDS,
+    asks_for_language,
+    call_language,
+    in_another_language,
+    name_of,
 )
 from whyb_shared.call_moments import (
     LINE_CHECKS,
@@ -176,7 +184,7 @@ HANDLING: Final[Mapping[str, Handling]] = {
     "too_long": Handling("wording", ("noted",), "a third sentence may be the answer"),
     "brackets": Handling("wording", ("dropped",), "the marks go and the words stay"),
     "formal_words": Handling("wording", ("dropped",), "swapped for the everyday word"),
-    "wrong_language": Handling("wording", ("noted",), "code cannot translate"),
+    "wrong_language": Handling("wording", ("dropped", "retried", "noted"), "it is asked for again"),
     "third_person": Handling("wording", ("noted",), "code cannot rewrite the sentence"),
     "spelled_out": Handling("wording", ("noted",), "the address has to be said"),
     "caller_line": Handling("guesses", ("dropped", "noted"), "its answer to its own question"),
@@ -192,7 +200,7 @@ HANDLING: Final[Mapping[str, Handling]] = {
     "false_history": Handling("guesses", ("dropped", "retried"), "THIS CALL is what is known"),
     "claimed_complete": Handling(None, (), "only a reading of the whole call shows it"),
     "owner_rule_broken": Handling(None, (), "the rule is in the instructions; code has no copy"),
-    "asked_too_often": Handling("repeats", ("dropped", "retried"), "a question let be"),
+    "asked_too_often": Handling("repeats", ("dropped", "retried", "noted"), "a question let be"),
 }
 
 
@@ -354,6 +362,7 @@ _AGAIN: Final[Mapping[str, str]] = {
     "your instructions say, and go on. Say goodbye only if they want to stop.",
     "moved_on_unconfirmed": "goes on before the step they are on is done. Ask what they see now.",
     "opened_again": "asks again if now suits them. They are here: go on with your first step.",
+    "wrong_language": "is not in the language of this call, which they have not asked to change.",
     "false_history": "tells them something of themselves that neither they nor THIS CALL said. "
     "Give only the reason you have, or say that you do not know.",
 }
@@ -364,7 +373,7 @@ _AFTER: Final[Mapping[str, str]] = {
     "several_actions": "Your last reply gave several things to do: give one now, then stop.",
     "asked_done_too_soon": "Do not ask if a step is done in the turn that gives it.",
     "asks_when_done": "Do not ask them to say when a step is done: give the step and stop.",
-    "wrong_language": "Answer in the language they speak.",
+    "wrong_language": "Keep to the language this call is in.",
     "third_person": 'Speak to them as "you", never about "the caller".',
     "spelled_out": "Say an address or a name as its words read; spell it only if asked.",
     "caller_line": "Say only your own part; wait for their answer.",
@@ -376,6 +385,16 @@ _AFTER: Final[Mapping[str, str]] = {
     "unbacked_claim": "Say only what your facts say; for anything else the team will confirm.",
 }
 
+
+#: A line that came in another language than the call's, when they have asked for no other.
+_HOLD_LANGUAGE: Final = "They have not asked to change the language: answer in"
+#: Words the recogniser was unsure of, or too few in another language to be meant.
+_MISHEARD: Final = "Their words may be misheard."
+#: They want to know more and have been asked if they do.
+_TELL_THEM: Final = (
+    "You have asked if they want to know more: do not ask it again. Tell them something new, or "
+    "ask one thing about their own need."
+)
 
 #: What a note may say, so that a reply which begins to read one out can be told.
 NOTE_LINES: Final = (
@@ -397,6 +416,9 @@ NOTE_LINES: Final = (
     _ONLY_ANSWER,
     _WHY_WE_RANG,
     _ONLY_ANSWER_AGAIN,
+    _HOLD_LANGUAGE,
+    _MISHEARD,
+    _TELL_THEM,
 )
 
 
@@ -723,6 +745,7 @@ class SpeechWatch:
         rules: SpeechRules,
         *,
         language: str,
+        others: Sequence[str] = (),
         given: str = "",
         can_search: bool = False,
         can_listen: bool = False,
@@ -730,7 +753,8 @@ class SpeechWatch:
         facts: str | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        """`can_listen`: whoever asks the model can say nothing when it writes `LISTEN_MARK`.
+        """`others`: what the agent speaks besides `language`.
+        `can_listen`: whoever asks the model can say nothing when it writes `LISTEN_MARK`.
         `placed`: we rang them, so their first "hello" is them picking up. `facts`: what THIS CALL
         tells of the person (`engine.this_call_facts`); None where that is not known, and nothing
         said of them is then held against it."""
@@ -738,6 +762,7 @@ class SpeechWatch:
         self.now = now
         self.rules = rules
         self.language = language
+        self.others = tuple(others)
         self._given = given
         self._can_search = can_search
         self._speaks = language
@@ -785,16 +810,34 @@ class SpeechWatch:
         rules = self.rules
         return rules.repeats or rules.steps or rules.wording or rules.guesses
 
+    # -- the language of the call --------------------------------------------------
+
+    def call_speaks(self, talk: _Talk) -> str:
+        """The language the call is in; empty once they have moved it to English, where nothing is
+        held to letters."""
+        lines = [text for speaker, text in talk.turns if speaker == "caller"]
+        if self._chose_english(lines):
+            return ""
+        return call_language(lines, self.language, self.others)
+
+    def _in_another(self, talk: _Talk) -> str:
+        """The language to answer in, when their last words came in another; else empty."""
+        speaks = self.call_speaks(talk) if self.others and self.rules.wording else ""
+        return speaks if speaks and in_another_language(talk.said, speaks) else ""
+
     # -- before the model is asked --------------------------------------------------
 
     def open_step(self, talk: _Talk) -> OpenStep | None:
         step = self._before[0] if talk.previous_cut else self._step
         return self.rules.steps_waiting[step] if step is not None else None
 
-    def note(self, spoken: Sequence[Spoken], language: str = "") -> Note | None:
+    def note(
+        self, spoken: Sequence[Spoken], language: str = "", *, unsure: bool = False
+    ) -> Note | None:
         """What the model is told about the turn it is asked for; None when there is nothing to
         say. Asked as often as the model is: no count moves here. `language`: the
-        one the agent speaks now, its own when not given."""
+        one the agent speaks now, its own when not given. `unsure`: the recogniser was not sure of
+        their words."""
         self._speaks = language or self.language
         talk = self._talk(spoken)
         if not talk.said or talk.so_far or not self.anything_on:
@@ -810,6 +853,15 @@ class SpeechWatch:
             if self.time_of_that(talk, self._speaks):
                 return Note(f'{_NOTE_LEAD} {_A_TIME} "{told}"', ())
             return Note(f'{_NOTE_LEAD} They ask what time it is now. Say it so: "{told}"', ())
+        # Whoever asks if this is an AI, or recorded, is answered in the language they ask it in.
+        if not talk.about_us and (held := self._in_another(talk)):
+            text = f"{_NOTE_LEAD} {_HOLD_LANGUAGE} {name_of(held)}."
+            scrap = unsure or len(checks._words(talk.said)) < FULL_SENTENCE_WORDS
+            if not scrap:
+                return Note(text, ("wrong_language",))
+            how = self._how_to_ask_again(talk)
+            text = f"{text} {_MISHEARD} {_UNCLEAR[how]}"
+            return Note(text, ("wrong_language",), may_say_again=how == "line")
         if self.rules.guesses and is_joking(talk.said) and not talk.about_us:
             return Note(f"{_NOTE_LEAD} {_JOKING}", ())
         if self.only_answers(talk):
@@ -839,6 +891,9 @@ class SpeechWatch:
         if may_listen:
             how = self._how_to_ask_again(talk)
             text = f"{text} {_MAY_LISTEN[0]} {_UNCLEAR[how]} {_MAY_LISTEN[1]}"
+        elif unsure and self.rules.guesses and talk.previous:
+            how = self._how_to_ask_again(talk)
+            text = f"{text} {_MISHEARD} {_UNCLEAR[how]}"
         note = Note(text, tuple(kinds), may_listen, how == "line")
         return note if text != _NOTE_LEAD else None
 
@@ -1086,6 +1141,8 @@ class SpeechWatch:
 
     @staticmethod
     def _repeat_lines(talk: _Talk) -> list[tuple[str, str]]:
+        if asked_if_more(talk.lines[-1:]) and not lets_go(talk.said):
+            return [("asked_too_often", _TELL_THEM)]
         # Also when they have asked who is calling first and then say "okay" to the answer.
         okay = len(talk.lines) == _FIRST_LINES and checks.bare_line(talk.said)
         if (okay or not talk.previous) and asks_if_now_suits(talk.opening):
@@ -1146,6 +1203,7 @@ class SpeechWatch:
                 caller_said=said,
                 language=self.language,
                 caller_chose_english=self._chose_english(lines),
+                call_speaks=self.call_speaks(talk) if self.others else "",
             )
         ]
         caller = " ".join(lines)
@@ -1237,6 +1295,10 @@ class ReplyGate:
         self._passed_over = watch.passed_over(talk)
         #: Nothing is stopped in an answer about being an AI or being recorded (hard rule 5).
         self._truthful = says_ai(said) or says_recorded(said)
+        #: A reply is held to the call's language, but for one they have just asked about.
+        named = asks_for_language(said, (watch.language, *watch.others)) if watch.others else None
+        settled = watch.others and watch.rules.wording and named is None
+        self._speaks = watch.call_speaks(talk) if settled else ""
 
     # -- what the guard asks --------------------------------------------------
 
@@ -1428,6 +1490,9 @@ class ReplyGate:
             if true is None:
                 return _Judged("untrue", text, "false_history")
             text = true
+        if self._speaks and in_another_language(text, self._speaks):
+            # Behind something said in the call's own it is left out, and not said for want of better.
+            return _Judged("skip" if self.substance else "ask", text, "wrong_language")
         stopped = (
             (rules.guesses and self._keeps_them(text))
             or (self._only_answer and self._behind_the_answer(text))
@@ -1647,7 +1712,9 @@ class ReplyGate:
             if greeted is not None:
                 return greeted
         if (
-            asks_if_now_suits(text)
+            # "Doctors can talk to patients on video" has the words of it, and is told.
+            checks.is_question(text)
+            and asks_if_now_suits(text)
             and any(map(asks_if_now_suits, talk.lines))
             and not (talk.was_on_hold or self._again)
         ):

@@ -69,6 +69,13 @@ _LOUD: Final = 1000
 _BETWEEN_WORDS_MS: Final = 300
 #: So many words begun at pick-up and still coming are an explanation and not a hello. ESTIMATE.
 _EXPLAINS_WORDS: Final = 6
+#: Speech this long, once the recogniser has said that it began, with no word made of it is
+#: somebody who was not understood; a cough or a chair is over sooner. ESTIMATE, to be set against
+#: the first calls.
+_NOT_A_COUGH_MS: Final = 400
+#: Words the recogniser is less sure of than this may be misheard: the model is told so, and may ask
+#: for them again. ESTIMATE, to be set from what the calls log (`heard`).
+_UNSURE: Final = 0.5
 #: How many words more or fewer the recogniser may make of the same speech. ESTIMATE.
 _SPLIT_OTHERWISE: Final = 3
 #: Milliseconds a turn's words may take to be written into the conversation once it is over.
@@ -149,6 +156,8 @@ class Ear(FrameProcessor):
         #: They began to speak while the agent was speaking.
         self._over_agent = False
         self._began_at = 0
+        #: How long the line had been loud by then.
+        self._loud_before_ms = 0.0
         #: The words so far of what is being said, since when they have not changed, and whether
         #: they went on to take the turn.
         self._partial = ""
@@ -207,6 +216,7 @@ class Ear(FrameProcessor):
             self._partial, self._let_by, self._answered = "", False, ""
             self._asked, self._loudest = "", 0
             self._began_at = self._ledger.now_ms()
+            self._loud_before_ms = self._ledger.caller_loud_ms
             self._ledger.caller_started()
             self._conductor.caller_started()
             self._start_told = not self._conductor.opening_unheard
@@ -419,10 +429,13 @@ class Ear(FrameProcessor):
     async def _nothing_made_of_it(self) -> None:
         """Words were shown and then taken back. Where they stopped the agent the caller hears it
         break off, so they are answered as they stood: Pipecat waits three seconds for others and
-        then has the model ask what was said. On a quiet line a cough asks for no answer."""
+        then has the model ask what was said. On a quiet line a cough asks for no answer, and
+        somebody who spoke for longer is asked to say it again."""
         if self._let_by and self._stopped_agent and self._partial:
             self._ledger.words_in()
             await self._heard(self._partial)
+        elif self._ledger.caller_loud_ms - self._loud_before_ms >= _NOT_A_COUGH_MS:
+            await self._conductor.could_not_hear()
 
     def _own_voice(self) -> None:
         """Not the caller's, so in no record of what they said."""
@@ -618,7 +631,9 @@ class Turns(FrameProcessor):
         self._note = None
         with never_costs_a_reply("note"):
             spoken = self._ledger.conversation(asked.messages)
-            self._note = self._watch.note(spoken, self._ledger.language)
+            sure = self._ledger.heard_sure
+            unsure = sure is not None and sure < _UNSURE
+            self._note = self._watch.note(spoken, self._ledger.language, unsure=unsure)
         if self._note is None:
             return asked
         return LLMContext([*asked.messages, told(self._note.text)], asked.tools, asked.tool_choice)

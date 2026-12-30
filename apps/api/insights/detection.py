@@ -73,7 +73,14 @@ from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import LivePattern as _LivePattern
 from whyb_shared.call_words import say as _say
 from whyb_shared.call_words import words as _words
-from whyb_shared.turn_checks import content_words, names_an_hour
+from whyb_shared.turn_checks import (
+    _word_keys,
+    content_words,
+    is_question,
+    names_an_hour,
+    sentences,
+    sounds_alike,
+)
 
 from apps.api.agents.turn_checks import asks_question, asks_to_repeat, says_goodbye
 from apps.api.tenancy.business_copy import Capabilities
@@ -254,6 +261,8 @@ def caller_asked(caller_text: str) -> bool:
 _CLAUSE_END = re.compile("[.,;:!?\u0964]+")
 #: Words of the agent's opening its answer to "who is this?" says again: one may be chance.
 _SAYS_WHO_WORDS: Final = 2
+#: Names of the question's that one statement of the reply holds when it answers it.
+_TAKES_UP_WORDS: Final = 2
 
 
 def about_the_line(said: str) -> bool:
@@ -287,7 +296,19 @@ def left_open(turns: Sequence[Line], at: int) -> bool:
         # The agent's first line says who is calling, in any language.
         opening = next((t.text for t in turns if t.speaker == "agent"), "")
         return len(content_words(opening) & content_words(reply)) < _SAYS_WHO_WORDS
-    return True
+    return not _takes_it_up(said, reply)
+
+
+def _takes_it_up(said: str, reply: str) -> bool:
+    """A statement of the reply is about what was asked, by the names both have in them, in
+    whichever letters. Whether it is true is for the facts to say, and is another mistake."""
+    asked = _word_keys(said)
+    return any(
+        sum(any(sounds_alike(key, a) for a in asked) for key in _word_keys(part))
+        >= _TAKES_UP_WORDS
+        for part in sentences(reply)
+        if not is_question(part)
+    )
 
 
 def is_gap(caller_text: str, agent_text: str, *, raised: bool = False) -> Signal | None:

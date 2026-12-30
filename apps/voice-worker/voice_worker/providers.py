@@ -23,6 +23,8 @@ from typing import Any, Final, Literal
 
 import aiohttp
 import google.genai as genai
+from urllib.parse import quote
+
 import httpx
 import numpy as np
 from google.genai.errors import ClientError
@@ -480,6 +482,7 @@ def build_ears(
         headers=koyal_speech.authorization(auth_id, keys.plivo_token.get_secret_value()),
         silence_ms=hearing.silence_ms,
         spoken=spoken,
+        once=cfg.mayna_hearing_http_url.replace("{auth_id}", quote(auth_id, safe="")),
     )
     return first, build_hearing(cfg, hearing, sarvam, ledger, spoken, kind=StandInHearing)
 

@@ -17,7 +17,7 @@ from voice_worker import mayna as mayna_stage
 from voice_worker.ledger import CallLedger
 from voice_worker.mayna import Mayna
 from voice_worker.providers import build_ears
-from whyb_shared import mayna_hearing
+from whyb_shared import mayna_hearing, voice_lines
 from whyb_shared.voice_session import VoiceSession
 
 from voice_worker_tests.conftest import Stand, report_of, said_by, worker_settings
@@ -540,3 +540,91 @@ def test_the_languages_asked_for_are_the_agents_and_english_where_there_is_room(
     assert four == {"language": "multi", "mayna_languages": "te,hi,ta,kn"}
     assert asked(["te-IN", "hi-IN", "ta-IN", "kn-IN", "ml-IN"]) is None
     assert asked(["ur-IN"]) is None and asked([]) is None
+
+
+# -- a scrap in another language, and speech with no words ------------------------------------------
+
+HINDI_AGENT = {"language": "hi-IN", "other_languages": ["te-IN", "en-IN"]}
+HINDI_FIRST = "जी, बताइए।"
+SCRAP, REALLY = "వంద కదా", "हाँ बोलिए"
+
+
+async def after_a_scrap(
+    stand: Stand, scrap: str = SCRAP, **world: Any
+) -> tuple[CallWorld, dict[str, Any]]:
+    def prepare(call: CallWorld) -> None:
+        call.mayna_spoken, call.mayna_sure = ["te"], 0.4
+        for name, value in world.items():
+            setattr(call, name, value)
+
+    call, phone = await heard_by_mayna(
+        stand, HINDI_FIRST, words=(scrap,), prepare=prepare, speaking=HINDI_AGENT
+    )
+    await ask(phone)
+    return call, await over(call, phone)
+
+
+async def test_a_scrap_in_another_language_is_heard_again_in_the_calls_own(stand: Stand) -> None:
+    call, report = await after_a_scrap(stand, mayna_once=(REALLY, 0.8))
+    assert_heard_once(report, REALLY)
+    (sent,) = call.mayna_sent_once
+    assert 0.5 <= sent.pop("seconds") <= 1.5
+    assert sent == {
+        "model": "mayna-v1",
+        "encoding": "linear16",
+        "sample_rate": "8000",
+        "language": "multi",
+        "mayna_languages": "hi,en",
+    }
+    (connected,) = call.mayna_connected_s
+    assert report["spend"]["mayna_seconds"] > math.ceil(connected), "what it costs is counted"
+
+
+@pytest.mark.parametrize(
+    "world",
+    [
+        {"mayna_once": ("वन कदा", 0.2)},
+        {"mayna_once": ("", 0.0)},
+        {"mayna_once": (REALLY, 0.8), "mayna_once_status": 503},
+        {"mayna_once": (REALLY, 0.8), "mayna_once_wait_s": 3.0},
+    ],
+    ids=["less sure", "nothing", "refused", "late"],
+)
+async def test_the_first_hearing_stands_when_the_second_is_no_better(
+    stand: Stand, world: dict[str, Any]
+) -> None:
+    call, report = await after_a_scrap(stand, **world)
+    assert_heard_once(report, SCRAP)
+    assert len(call.mayna_sent_once) == 1
+
+
+@pytest.mark.parametrize("said", ["తెలుగులో చెప్పండి", "నాకు ఇప్పుడు టైమ్ లేదు"], ids=["asked", "sentence"])
+async def test_a_caller_who_does_change_language_is_not_heard_twice(
+    stand: Stand, said: str
+) -> None:
+    call, report = await after_a_scrap(stand, said, mayna_once=(REALLY, 0.99))
+    assert_heard_once(report, said)
+    assert call.mayna_sent_once == []
+
+
+async def test_somebody_who_spoke_and_was_not_heard_is_asked_once_to_say_it_again(
+    stand: Stand,
+) -> None:
+    call, phone = await heard_by_mayna(stand, FIRST, words=("", "", HOURS))
+    phone.say(1.2)
+    await phone.until_agent_stops()
+    phone.say(1.2)
+    await asyncio.sleep(2.0)
+    await ask(phone)
+    report = await over(call, phone)
+    asked = voice_lines.said("say_again", "te-IN").text
+    assert said_by(report, "agent")[1:] == [asked, FIRST]
+    assert_heard_once(report, HOURS)
+
+
+async def test_a_cough_is_asked_nothing(stand: Stand) -> None:
+    call, phone = await heard_by_mayna(stand, FIRST, words=("", HOURS))
+    phone.say(0.25)
+    await asyncio.sleep(1.5)
+    await ask(phone)
+    assert said_by(await over(call, phone), "agent")[1:] == [FIRST]

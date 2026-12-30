@@ -22,6 +22,8 @@ LANGUAGES_MAX: Final = 4
 
 #: A live stream; `{auth_id}` is the account.
 STREAM_URL: Final = "wss://api.plivo.com/v1/Account/{auth_id}/STT/Realtime/"
+#: One piece of sound, answered at once.
+ONCE_URL: Final = "https://api.plivo.com/v1/Account/{auth_id}/STT/"
 #: The quiets it can end a phrase on, in milliseconds. It takes any other for the nearest of these.
 QUIETS_MS: Final = (96, 128, 160, 192)
 #: The sound one message holds.
@@ -82,6 +84,16 @@ def stream_arguments(
     }
 
 
+def once_arguments(languages: Mapping[str, str], *, sample_rate: int) -> dict[str, str]:
+    """One piece of raw 16-bit sound (`api/batch`, read 30 Dec 2026)."""
+    return {
+        "model": MODEL,
+        "encoding": "linear16",
+        "sample_rate": str(sample_rate),
+        **languages,
+    }
+
+
 def stream_url(address: str, auth_id: str, arguments: Mapping[str, str]) -> str:
     return f"{address.replace('{auth_id}', quote(auth_id, safe=''))}?{urlencode(arguments)}"
 
@@ -93,6 +105,7 @@ __all__ = [
     "LANGUAGES",
     "LANGUAGES_MAX",
     "MODEL",
+    "ONCE_URL",
     "PIECE_MS_LEAST",
     "PIECE_MS_MAX",
     "PROVIDER",
@@ -101,6 +114,7 @@ __all__ = [
     "asked_languages",
     "base_language",
     "named_languages",
+    "once_arguments",
     "quiet_ms",
     "stream_arguments",
     "stream_url",

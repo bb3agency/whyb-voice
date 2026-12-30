@@ -32,6 +32,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, Final
 
+import httpx
 from loguru import logger
 from pipecat.frames.frames import (
     CancelFrame,
@@ -55,9 +56,10 @@ from pipecat.utils.time import time_now_iso8601
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidStatus
 from whyb_shared import mayna_hearing
+from whyb_shared.call_language import FULL_SENTENCE_WORDS, asks_for_language, base_of
 
 from voice_worker.ledger import CallLedger
-from voice_worker.settings import BYTES_PER_SECOND
+from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE
 from voice_worker.tls import shared_tls
 from voice_worker.voice_links import PLIVO_WHY, Why
 
@@ -88,6 +90,11 @@ _LOOK_EVERY_S: Final = 0.5
 _FINAL_WAIT_S: Final = 1.0
 #: A phrase cut at 25 seconds: the next one begins at once, unless the caller stopped just then.
 _CUT_WAIT_S: Final = 1.5
+#: A scrap heard again has this long, and is no longer than this. ESTIMATE: Plivo states no time.
+_AGAIN_S: Final = 1.2
+_AGAIN_MOST: Final = 6 * BYTES_PER_SECOND
+#: Kept before a phrase begins, whose first sound its own mark may miss.
+_BEFORE_PHRASE_S: Final = 0.2
 #: Words sent this shortly before their turn's end would lose it to the interruption they make
 #: (`keypad`).
 INTERRUPTS_FOR_S: Final = 0.15
@@ -147,6 +154,13 @@ def _refused(exc: InvalidStatus) -> _Lost:
     return _Lost(PLIVO_WHY.get(code, "error"), code in _PASSING)
 
 
+def _sureness(found: Mapping[str, Any]) -> list[float]:
+    """How sure it was of each word of `found`, or of the whole where it does not say by word."""
+    words = [w["confidence"] for w in found.get("words") or () if "confidence" in w]
+    whole = found.get("confidence")
+    return [float(each) for each in words or ([whole] if whole is not None else [])]
+
+
 def _others_fail() -> bool:
     """Notes one more failing stream, and says whether several failed just before it."""
     now = time.monotonic()
@@ -164,8 +178,11 @@ class Mayna(FrameProcessor):
         headers: Mapping[str, str],
         silence_ms: int,
         spoken: Sequence[str],
+        once: str = "",
     ) -> None:
+        """`once`: where one piece of sound is heard by itself; empty never asks."""
         super().__init__(name="mayna")
+        self._once, self._spoken = once, tuple(spoken)
         self._ledger = ledger
         self._url, self._headers = url, dict(headers)
         self._tls = shared_tls() if url.startswith("wss://") else None
@@ -197,6 +214,9 @@ class Mayna(FrameProcessor):
         self._partly = ""
         self._speaking = False
         self._languages: Counter[str] = Counter()
+        #: How sure it was of each word, and the sound of the phrases they came from.
+        self._sure: list[float] = []
+        self._sound = bytearray()
         self._words_at = 0.0
         self._ending: asyncio.Task[None] | None = None
         self._telling = asyncio.Lock()
@@ -421,12 +441,18 @@ class Mayna(FrameProcessor):
             return
         if end_s <= self._answered_to_s:
             return
+        if text and self._once:
+            since_s = float(message["start"]) - _BEFORE_PHRASE_S - self._kept_from_s
+            upto_s = end_s - self._kept_from_s
+            first, last = (max(0, round(s * SAMPLE_RATE)) * 2 for s in (since_s, upto_s))
+            self._sound += self._kept[first:last]
         self._heard_to(end_s)
         self._partly = ""
         if text:
             self._languages.update(
                 str(word.get("language") or "") for word in found.get("words") or ()
             )
+            self._sure += _sureness(found)
             self._said.append(text)
             await self._goes_on()
             await self._so_far()
@@ -489,17 +515,93 @@ class Mayna(FrameProcessor):
             )
             self._heard_to(self._answered_to_s)
         text, language = " ".join(self._said), self._language()
+        sure, sound = self._sure, bytes(self._sound)
+        self._sure, self._sound = [], bytearray()
+        self._ledger.heard_sure = sum(sure) / len(sure) if sure else None
         lasting = time.monotonic() - self._words_at < INTERRUPTS_FOR_S
         self._turn = self._speaking = False
         self._said, self._partly, self._words_at = [], "", 0.0
         self._languages.clear()
         stopped = ProposedUserStoppedSpeakingFrame()
-        heard = TranscriptionFrame(text, "", time_now_iso8601(), language, finalized=True)
         if lasting:
-            stopped.interruptible = heard.interruptible = False
+            stopped.interruptible = False
         async with self._telling:
             await self.push_frame(stopped)
-            await self.push_frame(heard if text else HeardNothing())
+            if not text:
+                await self.push_frame(HeardNothing())
+                return
+            again = await self._hear_scrap(text, language, sound)
+            if again is not None:
+                text, language = again
+            if self._ledger.heard_sure is not None:
+                # What `speech_stops` may take for doubtful is to be set from these.
+                logger.bind(
+                    sure=round(self._ledger.heard_sure, 2),
+                    words=len(text.split()),
+                    language=str(language or ""),
+                ).info("heard")
+            heard = TranscriptionFrame(text, "", time_now_iso8601(), language, finalized=True)
+            if lasting:
+                heard.interruptible = False
+            await self.push_frame(heard)
+
+    # -- a scrap in another language --------------------------------------------------
+
+    async def _hear_scrap(
+        self, text: str, language: Language | None, sound: bytes
+    ) -> tuple[str, Language | None] | None:
+        """A word or two in another of the agent's languages than the call is in, heard again with
+        that one alone named. Mayna is told them all and has none to prefer, and on the call of
+        30 Dec 2026 made a Telugu scrap of Hindi words. Whichever hearing it was surer of stands, so
+        a caller who did change language is not heard as saying something else."""
+        speaks = self._ledger.language
+        if not speaks or base_of(speaks) == "en":
+            # English words are heard in any of them, so an English opening says nothing.
+            speaks = self._spoken[0]
+        found = base_of(str(language or ""))
+        if (
+            not self._once
+            or not sound
+            or len(sound) > _AGAIN_MOST
+            or len(text.split()) >= FULL_SENTENCE_WORDS
+            or found in ("", "en", base_of(speaks))
+            or base_of(speaks) == "en"
+            or asks_for_language(text, self._spoken) is not None
+        ):
+            return None
+        asked = mayna_hearing.asked_languages([speaks])
+        if asked is None:
+            return None
+        told = logger.bind(found=found, language=speaks, sure=self._ledger.heard_sure)
+        try:
+            async with (
+                asyncio.timeout(_AGAIN_S),
+                httpx.AsyncClient(timeout=_AGAIN_S, verify=shared_tls()) as http,
+            ):
+                answered = await http.post(
+                    self._once,
+                    params=mayna_hearing.once_arguments(asked, sample_rate=SAMPLE_RATE),
+                    headers={**self._headers, "Content-Type": "application/octet-stream"},
+                    content=sound,
+                )
+            answered.raise_for_status()
+            self._billed_s += math.ceil(len(sound) / BYTES_PER_SECOND)
+            self._count()
+            channel = answered.json()["channels"][0]
+            again = str(channel.get("transcript") or "").strip()
+            sureness = _sureness(channel)
+        except (httpx.HTTPError, TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
+            told.bind(error=type(exc).__name__).warning("scrap_not_heard_again")
+            return None
+        sure = sum(sureness) / len(sureness) if sureness else 0.0
+        better = bool(again) and sure > (self._ledger.heard_sure or 0.0)
+        told.bind(again=round(sure, 2), taken=better).info("scrap_heard_again")
+        if not better:
+            return None
+        self._ledger.heard_sure = sure
+        with suppress(ValueError):
+            return again, Language(speaks)
+        return again, language
 
     # -- giving the call over --------------------------------------------------
 

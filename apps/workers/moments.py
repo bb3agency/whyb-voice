@@ -55,7 +55,7 @@ from whyb_shared.extraction import (
 )
 from whyb_shared.languages import LANGUAGES
 from whyb_shared.spoken_guard import reads_as_romanised
-from whyb_shared.turn_checks import names_an_hour
+from whyb_shared.turn_checks import asks_yes_or_no, names_an_hour
 
 from apps.api.crm.review_words import field_said
 from apps.api.insights.detection import Line, left_open
@@ -272,9 +272,11 @@ def needs_its_line(value: Any) -> bool:
 
 def stated_on(value: Any, text: str) -> bool:
     """Whether a line says `value`: a language by any of its names, in any script, else
-    `said_on`."""
+    `said_on`. "Can you speak Telugu?" asks for a language and does not say which is theirs."""
     langs = languages_named(value)
     if langs:
+        if asks_yes_or_no(text):
+            return False
         said = one_spelling(text).casefold()
         return any(_names_in(n, said) for lang in langs for n in _LANGUAGE_NAMES[lang])
     return said_on(value, text)

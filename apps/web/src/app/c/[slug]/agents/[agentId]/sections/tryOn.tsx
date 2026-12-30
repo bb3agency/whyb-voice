@@ -85,7 +85,7 @@ export function TryCard({
         : "It has its own test call."
       : jobs.data && list.length === 0
         ? "No Inbound line or campaign uses it yet."
-        : null;
+        : "No script here. Pick a campaign or Inbound line to hear its script.";
   return (
     <>
       <div id={TRY_PANEL_ANCHOR} ref={card} className="col-span-2 scroll-mt-24 @3xl:col-start-2">

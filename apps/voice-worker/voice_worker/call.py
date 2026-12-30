@@ -181,6 +181,7 @@ class Call:
         self._watch = SpeechWatch(
             session.speech,
             language=session.speaking.language,
+            others=session.speaking.other_languages,
             given=session.system_prompt,
             can_search=self._could_look_up,
             can_listen=True,

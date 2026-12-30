@@ -35,7 +35,7 @@ def _answer(turns: list[str]) -> dict[str, object]:
 
 def test_an_english_line_in_a_telugu_call_is_refused() -> None:
     """FAILS IF: "Yes, please feel free to reach out to us…" is kept as a Telugu close."""
-    with pytest.raises(UnusableAnswerError, match="own script"):
+    with pytest.raises(UnusableAnswerError, match="own letters"):
         parsed_step(
             _answer(["Yes, please feel free to reach out to us at any time if you need help."]),
             languages=["te-IN"],
