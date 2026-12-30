@@ -302,3 +302,27 @@ def test_a_voice_that_breaks_up_is_no_upset_caller() -> None:
     assert contradicted("frustrated", 1, lines)  # type: ignore[arg-type]
     angry = _turns(OPENING, "कितनी बार फ़ोन करोगे, परेशान मत करो!")
     assert not contradicted("frustrated", 1, angry)  # type: ignore[arg-type]
+
+
+HINDI_CLASS = "నాకు హిందీ క్లాస్ కావాలి"
+IN_TELUGU = "క్లాసులు సాయంత్రం ఆరు గంటలకు ఉంటాయి."
+
+
+@pytest.mark.parametrize(
+    "then", [(), (IN_TELUGU, "ఫీజు ఎంత?"), (IN_TELUGU, "ఫీజు ఎంత అవుతుంది మొత్తం?")]
+)
+def test_a_caller_who_wants_a_hindi_class_is_still_answered_in_telugu(
+    then: tuple[str, ...],
+) -> None:
+    lines = talk("నమస్కారం, శ్రీ కోచింగ్.", HINDI_CLASS, *then)
+    telugu = SpeechWatch(SpeechRules(), language=TE, others=(HI, "en-IN"), can_listen=True)
+    note = telugu.note(lines, TE)
+    assert note is None or "answer in" not in note.text
+    assert telugu.reply(lines).offer(IN_TELUGU) == [IN_TELUGU]
+
+
+@pytest.mark.parametrize("no", ["नहीं।", "अभी नहीं", "no thanks"])
+def test_somebody_who_does_not_want_to_know_more_is_not_told_more(no: str) -> None:
+    note = watch().note(talk(OPENING, "हाँ जी बोलो।", f"{WE_DO} {MORE}", no), HI)
+    assert note is not None and "do not ask it again" in note.text
+    assert "Tell them something new" not in note.text

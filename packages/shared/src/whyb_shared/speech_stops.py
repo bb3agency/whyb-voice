@@ -59,7 +59,7 @@ from whyb_shared.call_clock import (
 from whyb_shared.call_language import (
     FULL_SENTENCE_WORDS,
     asks_for_language,
-    call_language,
+    call_languages,
     in_another_language,
     name_of,
 )
@@ -393,11 +393,9 @@ _AFTER: Final[Mapping[str, str]] = {
 _HOLD_LANGUAGE: Final = "They have not asked to change the language: answer in"
 #: Words the recogniser was unsure of, or too few in another language to be meant.
 _MISHEARD: Final = "Their words may be misheard."
-#: They want to know more and have been asked if they do.
-_TELL_THEM: Final = (
-    "You have asked if they want to know more: do not ask it again. Tell them something new, or "
-    "ask one thing about their own need."
-)
+#: They have been asked if they want to know more; the second goes with it unless they said no.
+_ASKED_IF_MORE: Final = "You have asked if they want to know more: do not ask it again."
+_TELL_THEM: Final = "Tell them something new, or ask one thing about their own need."
 
 #: They ask how we have their number, which nothing here may tell.
 _NUMBER_SOURCE: Final = (
@@ -427,6 +425,7 @@ NOTE_LINES: Final = (
     _ONLY_ANSWER_AGAIN,
     _HOLD_LANGUAGE,
     _MISHEARD,
+    _ASKED_IF_MORE,
     _TELL_THEM,
     _NUMBER_SOURCE,
 )
@@ -827,11 +826,12 @@ class SpeechWatch:
 
     def call_speaks(self, talk: _Talk) -> str:
         """The language the call is in; empty once they have moved it to English, where nothing is
-        held to letters."""
+        held to letters, and while they have named another and not yet spoken it."""
         lines = [text for speaker, text in talk.turns if speaker == "caller"]
         if self._chose_english(lines):
             return ""
-        return call_language(lines, self.language, self.others)
+        in_these = call_languages(lines, self.language, self.others)
+        return in_these[0] if len(in_these) == 1 else ""
 
     def _in_another(self, talk: _Talk) -> str:
         """The language to answer in, when their last words came in another; else empty."""
@@ -1157,7 +1157,8 @@ class SpeechWatch:
     @staticmethod
     def _repeat_lines(talk: _Talk) -> list[tuple[str, str]]:
         if asked_if_more(talk.lines[-1:]) and not lets_go(talk.said):
-            return [("asked_too_often", _TELL_THEM)]
+            tell = "" if checks.says_no(talk.said) else f" {_TELL_THEM}"
+            return [("asked_too_often", f"{_ASKED_IF_MORE}{tell}")]
         # Also when they have asked who is calling first and then say "okay" to the answer.
         okay = len(talk.lines) == _FIRST_LINES and checks.bare_line(talk.said)
         if (okay or not talk.previous) and asks_if_now_suits(talk.opening):
