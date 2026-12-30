@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from apps.api.agents.business_fit import UNKNOWN
+from apps.api.agents.business_fit import UNKNOWN, business_fit
 from apps.api.db.session import tenant_session
 from apps.api.first_run import work
 from apps.api.first_run.questions import Given, QuestionWords
@@ -209,3 +209,50 @@ async def test_knowledge_added_later_writes_the_first_script_again_while_it_is_p
         theirs = script.model_copy(update={"goal": "The owner's own goal."})
         await workspace.save_script(session, campaign, theirs, author="owner", reason=None)
         assert not await rewrite_first_work(session, tenant_id=tenant_id), "the owner's now"
+
+
+async def test_a_later_campaign_starts_from_what_the_first_one_notes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.agents.lead_fields import starting_business_fields
+
+    tenant_id, _, _ = await _described(monkeypatch)
+    async with tenant_session(tenant_id) as session:
+        assert (await business_fit(session, tenant_id)).calls_the_public is False
+        assert await starting_business_fields(session, tenant_id=tenant_id, vertical="clinic") == []
+    untold = await _tenant("clinic")
+    async with tenant_session(untold) as session:
+        assert (await business_fit(session, untold)).calls_the_public
+        assert await starting_business_fields(session, tenant_id=untold, vertical="clinic")
+
+
+async def test_the_words_chosen_from_the_trade_are_judged_once_more(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.tenancy.business_copy import GeneratedCopy
+    from apps.api.tenancy.own_words import keep_suggested, words_for
+    from tests.business_copy_test import copy_dict
+
+    def copy(one: str, many: str) -> GeneratedCopy:
+        raw = copy_dict()
+        raw["own_words"] = {**raw["own_words"], "person": one, "people": many}
+        return GeneratedCopy.model_validate(raw)
+
+    async def keep(tenant_id: Any, new: GeneratedCopy, old: GeneratedCopy | None) -> str:
+        async with tenant_session(tenant_id) as session:
+            await keep_suggested(session, tenant_id=tenant_id, copy=new, earlier=old)
+        async with tenant_session(tenant_id) as session:
+            return (await words_for(session, tenant_id)).people
+
+    tenant_id, _, _ = await _described(monkeypatch)
+    trade, read = copy("patient", "patients"), copy("clinic", "clinics")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE organizations SET suggested_words = "
+                '\'{"person": "patient", "people": "patients"}\'::jsonb WHERE id = :t'
+            ),
+            {"t": tenant_id},
+        )
+    assert await keep(tenant_id, read, trade) == "clinics"
+    assert await keep(tenant_id, trade, read) == "clinics", "judged once, then kept"

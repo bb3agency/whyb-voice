@@ -307,7 +307,7 @@ async def keep_suggested(
     if drafted.get("person") == SALES_NOUN and support_only and copy.caller_noun:
         # Every agent helps customers, so nobody this account speaks to is a lead.
         drafted |= {"person": copy.caller_noun, "people": plural(copy.caller_noun)}
-    read = _from_earlier_copy(earlier, support_only=support_only)
+    read = None if read_since else _from_earlier_copy(earlier, support_only=support_only)
     if read and read["person"] not in (SALES_NOUN, drafted.get("person")):
         drafted |= read
     added: dict[str, Any] = {}

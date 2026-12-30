@@ -155,3 +155,25 @@ async def test_nothing_is_paid_for_twice_and_no_allowance_is_said(
     async with tenant_session(tenant_id) as session:
         row = (await session.execute(text("SELECT digest, calls_use FROM kb_uploads"))).one()
     assert row.digest["about"] == "A price list." and row.calls_use == "asked"
+
+    # Its owner's answer: "no" keeps the file and takes it off calls and out of every script;
+    # "yes" puts it back whole.
+    from apps.api.kb.digest import use_on_calls
+    from apps.workers.company_training_draft import knowledge_words
+
+    async def known() -> str:
+        async with tenant_session(tenant_id) as session:
+            return "\n".join(words for _, words in await knowledge_words(session))
+
+    async def answer(use: bool) -> Any:
+        async with tenant_session(tenant_id) as session:
+            upload_id = (await session.execute(text("SELECT id FROM kb_uploads"))).scalar_one()
+            await use_on_calls(session, tenant_id=tenant_id, upload_id=upload_id, use=use)
+            return (await session.execute(text("SELECT status, is_active FROM kb_sources"))).one()
+
+    asked_still = await known()
+    assert "A price list." in asked_still and SOURCE.strip()[:40] not in asked_still
+    assert tuple(await answer(False)) == ("approved", False)
+    assert await known() == ""
+    assert tuple(await answer(True)) == ("approved", True)
+    assert SOURCE.strip()[:40] in await known()
