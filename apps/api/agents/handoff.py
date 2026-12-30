@@ -9,22 +9,22 @@ fall back to a call-back, and never transfer outside business hours.
 `whyb_shared.engine.HandoffSpec` and `docs/evidence/handoff-warm-transfer.md`; the summary a
 reader of THIS file needs:
 
-* **The whisper needs the caller's telephony leg, so only our own loop can give it.** Playing
-  words to the called party before bridging is a carrier feature, and on our own loop we hold the
-  carrier account (`engine/carriers.PlivoCarrier`). On Plivo a business an operator names in
-  `warm_hand_over_tenant_ids` gets it (`engine/plivo_mpc`): the person hears who is calling and
-  the agent's reason (`whisper_words`) and presses a key to take the call. It stays off by
-  default until a real call proves it. On Bolna, which places the leg on the account connected to
-  IT, it is still not achievable: there the person gets a plain transfer.
-* **In-call failover down the list is not achievable on Bolna.** That engine latches after the
-  first handover and answers every later attempt with "Call transfer already in progress"
+* **Nobody is spoken to before the caller is joined, on any engine.** Whoever picks up has the
+  caller at once, with no words first and no key to press (founder, D-1380: "just picking up the
+  call is enough"). What the call is about reaches them on WhatsApp while their phone rings
+  (`handoff_messages`).
+* **Failover down the list during the call is our own loop's alone, on Plivo.** There
+  `ordinary_takers` is rung one after another without the caller going back to the agent between
+  them, and `urgent_takers` all at once. On Exotel, and on Bolna, one person is rung. Bolna
+  latches after the first handover and answers every later attempt with "Call transfer already
+  in progress"
   (VERIFIED-OSS: `bolna-ai/bolna@cd2e192`, `bolna/agent_manager/task_manager.py:3116-3126`,
   read 4 Sep 2026), so publishing one tool per member would produce an agent that silently
   tries exactly one of them. On our own loop a caller nobody picked up for comes back to the
   agent, which may put them through again (`hand_over_tries`).
 
-**SO THE HUNT LIST IS RESOLVED BEFORE THE CALL RATHER THAN DURING IT**, and that is the
-one honest reading of "tried in turn" this platform supports: `on_duty` walks the roster in
+**SO ON BOLNA THE HUNT LIST IS RESOLVED BEFORE THE CALL RATHER THAN DURING IT**, and that is the
+one honest reading of "tried in turn" that engine supports: `on_duty` walks the roster in
 order and returns the FIRST member who is active and within their hours, that number is
 published as the agent's single handoff destination, and a handover that reaches nobody
 becomes a call-back in the queue that already exists (`callbacks/service.py`). The order is
@@ -111,24 +111,37 @@ HANDOFF_CAME_BACK_SAY: Final = (
     "introduce yourself again and do not repeat what was said before. Then carry on with the call."
 )
 
-#: The longest the agent's reason may be in the whisper, after redaction: the person listens to
-#: it while their phone is in their hand, and the phone company reads it out at its own pace.
-MAX_WHISPER_REASON_CHARS: Final = 300
+
+def urgent_came_back_say(help_number: str) -> str:
+    """What the agent is told when nobody took an urgent caller and they are back with it. The team
+    has been told to ring them (`handoff_messages.tell_missed`), so no call back by the agent is
+    offered: a robot ringing back is no help to them."""
+    return (
+        "You connected this caller as urgent, the business's phones were rung, and nobody took "
+        "the call. They are back on the line with you now and have heard nothing but ringing. In "
+        "your own words, short and calm, in the language of the call: say that nobody picked up; "
+        f"tell them to ring {help_number} now if anybody may be in danger; and say that the team "
+        "is being told right now to ring them back. Do not offer or book a call "
+        "back from you. Do not say how serious it is and give no advice about it. Do not greet "
+        "them again, do not introduce yourself again and do not repeat what was said before. Then "
+        "stay with them and carry on with the call."
+    )
 
 
-def whisper_words(*, name: str, reason: str, accept_key: str) -> str:
-    """What the person hears before taking a warm hand-over: the founder's English lines
-    (`spoken_lines.json`, entries `whisper` and `whisper.caller`) around the caller's name, when
-    our records know it, and the agent's reason. English because the phone company's voice that
-    speaks it has no Indian language. The reason is redacted: it is what the caller said."""
-    about = ""
-    if name.strip():
-        about = spoken_lines.lines("whisper.caller")[_FALLBACK_LANGUAGE].format(name=name.strip())
-    why = (redacted_brief(reason) or "")[:MAX_WHISPER_REASON_CHARS].strip()
-    if why:
-        about += why if why.endswith((".", "?", "!")) else f"{why}."
-        about += " "
-    return spoken_lines.lines("whisper")[_FALLBACK_LANGUAGE].format(about=about, key=accept_key)
+def urgent_unavailable_say(help_number: str, *, team_told: bool) -> str:
+    """What the agent is told when no phone could be rung for an urgent caller."""
+    told = (
+        "Say that the team is being told right now to ring them back. Do not offer or book a call "
+        "back from you."
+        if team_told
+        else "Ask what they would like the team to know, and say that you will pass it on."
+    )
+    return (
+        "You could NOT connect this caller to a person just now, and you must not say you are "
+        "connecting them or ask them to hold. In your own words, short and calm: say so; tell them "
+        f"to ring {help_number} now if anybody may be in danger. {told} Do not say how serious it "
+        "is and give no advice about it."
+    )
 
 
 #: What a client is told when a handover number is outside India, beside the field.
@@ -266,6 +279,9 @@ class RosterMember:
     note: str | None
     #: The business contact this rung is (D-695). Defaulted for rows built in tests.
     contact_id: UUID | None = None
+    #: Rung in their turn for a caller who asks for a person, and with the others for an urgent one.
+    takes_calls: bool = True
+    takes_urgent: bool = False
 
 
 @dataclass(frozen=True)
@@ -290,7 +306,8 @@ class OnDuty:
 
 
 _ROSTER_SQL = (
-    "SELECT id, position, label, phone_e164, hours, active, note, contact_id "
+    "SELECT id, position, label, phone_e164, hours, active, note, contact_id, "
+    "takes_calls, takes_urgent "
     "FROM agent_handoff_members WHERE agent_id = :aid ORDER BY position"
 )
 
@@ -313,6 +330,8 @@ async def roster(session: AsyncSession, *, agent_id: UUID) -> list[RosterMember]
             active=row[5],
             note=row[6],
             contact_id=row[7],
+            takes_calls=row[8],
+            takes_urgent=row[9],
         )
         for row in rows
     ]
@@ -342,6 +361,8 @@ def resolve_on_duty(
     """
     if not enabled:
         return OnDuty(member=None, reason="disabled")
+    # Somebody listed for urgent callers alone is not rung for anybody else.
+    members = [m for m in members if m.takes_calls]
     if not members:
         return OnDuty(member=None, reason="no_members")
     active = [m for m in members if m.active]
@@ -369,7 +390,8 @@ async def on_duty(
     agent_hours: dict[str, Any] | None,
     at: datetime | None = None,
 ) -> OnDuty:
-    """`resolve_on_duty` over this agent's stored roster. THE one entry point for a publish.
+    """`resolve_on_duty` over this agent's stored roster. THE one entry point for a publish: the one
+    person an engine whose destination is fixed at publish is given.
 
     `at` defaults to now in UTC — aware, because `is_after_hours` refuses a naive instant
     rather than guessing between two timezones 5h30m apart.
@@ -381,6 +403,70 @@ async def on_duty(
     # A holiday the callers are told about is a day nobody is at the desk.
     hours = hours_in_force(agent_hours, await closed_on(session), at=moment) if enabled else None
     return resolve_on_duty(members, enabled=enabled, agent_hours=hours, at=moment)
+
+
+def _each_phone_once(members: Sequence[RosterMember]) -> list[RosterMember]:
+    """Two people listed on one phone are one phone: rung twice it would find itself busy."""
+    first: dict[str, RosterMember] = {}
+    for member in members:
+        first.setdefault(member.phone_e164, member)
+    return list(first.values())
+
+
+async def ordinary_takers(
+    session: AsyncSession,
+    *,
+    agent_id: UUID,
+    enabled: bool,
+    agent_hours: dict[str, Any] | None,
+    at: datetime | None = None,
+) -> list[RosterMember]:
+    """Everybody who can be rung now for a caller who asks for a person, in the owner's order: the
+    first of them is `on_duty`'s."""
+    from apps.api.tenancy.closed_days import closed_on, hours_in_force
+
+    if not enabled:
+        return []
+    moment = at or datetime.now(UTC)
+    hours = hours_in_force(agent_hours, await closed_on(session), at=moment)
+    return _each_phone_once(
+        [
+            m
+            for m in await roster(session, agent_id=agent_id)
+            if m.active and m.takes_calls and is_after_hours(m.hours or hours, moment) is False
+        ]
+    )
+
+
+_URGENT_SQL = (
+    "SELECT a.urgent_enabled, a.urgent_hours, bp.hours FROM agents a "
+    "LEFT JOIN business_profiles bp ON bp.tenant_id = a.tenant_id WHERE a.id = :aid"
+)
+
+
+async def urgent_takers(
+    session: AsyncSession, *, agent_id: UUID, tenant_id: UUID, at: datetime | None = None
+) -> list[RosterMember]:
+    """Everybody to ring at once now for an urgent caller (D-1380). Day and night when the owner
+    said so, whatever the opening hours, a person's own hours or a holiday say; else while the
+    business is open, and as for `on_duty` hours nobody recorded are not open."""
+    # Imported here: `urgent_calls` reads this module.
+    from apps.api.agents.urgent_calls import urgent_open_to
+    from apps.api.tenancy.closed_days import closed_on, hours_in_force
+
+    if not urgent_open_to(tenant_id):
+        return []
+    row = (await session.execute(text(_URGENT_SQL), {"aid": agent_id})).first()
+    if row is None or not row[0]:
+        return []
+    if row[1] != "always":
+        moment = at or datetime.now(UTC)
+        hours = hours_in_force(row[2], await closed_on(session), at=moment)
+        if is_after_hours(hours, moment) is not False:
+            return []
+    return _each_phone_once(
+        [m for m in await roster(session, agent_id=agent_id) if m.active and m.takes_urgent]
+    )
 
 
 def shift_changed(
@@ -663,7 +749,6 @@ __all__ = [
     "HANDOFF_TRIGGER_DEFAULT",
     "MAX_BRIEF_CHARS",
     "MAX_HANDOFF_MEMBERS",
-    "MAX_WHISPER_REASON_CHARS",
     "HandoffMemberWrite",
     "OnDuty",
     "RosterMember",
@@ -671,6 +756,7 @@ __all__ = [
     "handoff_spec",
     "india_handoff_number",
     "on_duty",
+    "ordinary_takers",
     "redacted_brief",
     "replace_handoff",
     "resolve_on_duty",
@@ -678,5 +764,7 @@ __all__ = [
     "shift_changed",
     "spec_for",
     "spoken_line_for",
-    "whisper_words",
+    "urgent_came_back_say",
+    "urgent_takers",
+    "urgent_unavailable_say",
 ]

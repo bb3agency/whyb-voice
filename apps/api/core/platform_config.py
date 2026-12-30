@@ -349,11 +349,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_rent_currency": AppliesRule(LIVE),
     "plivo_price_drift_pct": AppliesRule(LIVE),
     "hand_over_ring_seconds": AppliesRule(LIVE),
-    # Read per hand-over (`worker/voice_service`) and per document (`carrier_routes`).
-    "warm_hand_over_tenant_ids": AppliesRule(LIVE),
-    "warm_hand_over_accept_key": AppliesRule(LIVE),
-    "warm_hand_over_accept_seconds": AppliesRule(LIVE),
-    "warm_hand_over_hold_music_url": AppliesRule(LIVE),
+    # Read per document (`carrier_routes`) and when a talk ends (`agents/handoff_attempts`).
+    "urgent_ring_seconds": AppliesRule(LIVE),
+    "urgent_short_talk_seconds": AppliesRule(LIVE),
     # Sent with each call when it opens (`engine/voice_sessions`).
     "own_loop_opening_wait_ms": AppliesRule(LIVE),
     "own_loop_goodbye_wait_ms": AppliesRule(LIVE),

@@ -227,7 +227,7 @@ class SessionKeys(BaseModel):
     plivo_token: SecretStr | None = None
 
 
-#: What the loop itself lets an agent do on the line. The last is the name Bolna's adapter gives
+#: What the loop itself lets an agent do on the line. `HAND_OVER` is the name Bolna's adapter gives
 #: the same tool, so a script that mentions it means one thing on either engine.
 END_CALL: Final = "end_call"
 VOICEMAIL: Final = "voicemail_reached"
@@ -267,7 +267,7 @@ END_CALL_TOO_SOON: Final = (
     "where you were. Only if they asked to stop, said a plain no, or have all they need: say one "
     f"short goodbye and call {END_CALL} again."
 )
-LINE_TOOLS: Final = frozenset({END_CALL, VOICEMAIL, HAND_OVER})
+LINE_TOOLS: Final = frozenset({END_CALL, VOICEMAIL, HAND_OVER, URGENT_HAND_OVER})
 #: The tool that reads public web pages (D-1164). What it finds was written by anybody, so nothing
 #: that acts runs on it until the person has spoken again, and the call's record keeps that it was
 #: used and not what it found.
@@ -302,10 +302,12 @@ class HandOver(BaseModel):
 
     trigger: str
     say_before: str
+    #: What the model is told when our API could not be asked at all. Empty leaves the loop its own.
+    nobody: str = ""
 
 
-#: The hand-over tool's one parameter: what the caller wants, for the person who takes the call.
-#: English because the voice that says it to them on a warm hand-over speaks no Indian language.
+#: The hand-over tools' one parameter: what the caller wants, for the people who are rung. English,
+#: which everybody on a client's team is taken to read whatever language the call was in.
 HAND_OVER_REASON: Final = "reason"
 HAND_OVER_REASON_ASK: Final = (
     "One short sentence in English for the person who takes the call: what the caller wants. "
@@ -490,6 +492,10 @@ class VoiceSession(BaseModel):
     turn_taking: TurnTaking = Field(default_factory=TurnTaking)
     tools: list[SessionTool] = Field(default_factory=list, max_length=20)
     hand_over: HandOver | None = None
+    #: The same for an urgent caller (`URGENT_HAND_OVER`): there whenever somebody can be rung for
+    #: one, also at night when `hand_over` is not. A loop older than it passes over the field, as it
+    #: does every one it does not know (`api_client.open`), and its agent has the other tool alone.
+    urgent_hand_over: HandOver | None = None
     manners: CallManners
     #: What the loop says on its own account: by each language the agent speaks, then by
     #: `voice_lines.LineKey`.

@@ -158,7 +158,7 @@ async def test_a_plivo_hang_up_reaches_a_queued_dial_and_never_the_whole_account
 async def test_plivo_moves_the_caller_to_a_document_only_we_can_write() -> None:
     sent: list[httpx.Request] = []
     plivo = PlivoCarrier(_client(_always(202), sent))
-    await plivo.hand_over("c-1", ref=REF, to=STAFF, caller_id=OURS, number=1)
+    await plivo.hand_over("c-1", ref=REF, to=[STAFF], caller_id=OURS, number=1)
     asked = json.loads(sent[0].content)
     assert asked["legs"] == "aleg" and STAFF[3:] not in asked["aleg_url"]
 
@@ -638,7 +638,7 @@ async def test_exotel_is_told_who_to_ring_only_while_a_caller_is_being_put_throu
     call = uuid.uuid4().hex
     asked = _at("exotel/hand-over", CallSid=call)
     assert (await hooks.get(asked)).json() == {"destination": {"numbers": []}}
-    await ExotelCarrier().hand_over(call, ref=REF, to=STAFF, caller_id=OURS, number=1)
+    await ExotelCarrier().hand_over(call, ref=REF, to=[STAFF], caller_id=OURS, number=1)
     assert STAFF[3:] not in str(await get_redis().get(waiting_transfer_key(call)))
     said = (await hooks.get(asked)).json()
     assert said["destination"] == {"numbers": [STAFF]} and said["outgoing_phone_number"] == OURS

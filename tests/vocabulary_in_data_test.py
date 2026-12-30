@@ -404,7 +404,6 @@ _MOVED_LATER: Final[dict[str, tuple[str, str]]] = {
         "english_digits listening stop more_to_come",
     ),
     "copilot_owner_words": ("apps/api/copilot/owner_words.py", "PROVIDERS"),
-    "carrier_routes": ("apps/voice-runtime/carrier_routes.py", "_LEG_OVER"),
 }
 MOVED.update({f"{m}.{n}": path for m, (path, names) in _MOVED_LATER.items() for n in names.split()})
 #: Entries of `script_lint`'s that our call loop reads too, so the module that reads them is shared.
@@ -635,6 +634,8 @@ SETTINGS = (
     ("business_copy_change_settle_seconds", 120, 3600, 29),
     ("own_loop_ring_seconds", 30, 45, 14),
     ("hand_over_ring_seconds", 30, 45, 9),
+    ("urgent_ring_seconds", 25, 40, 9),
+    ("urgent_short_talk_seconds", 20, 0, 121),
     ("own_loop_opening_wait_ms", 2000, 6000, 499),
     ("own_loop_unanswered_ask_seconds", 7, 10, 2),
     ("own_loop_unanswered_asks", 2, 3, 6),

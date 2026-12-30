@@ -337,7 +337,7 @@ async def test_the_caller_is_moved_before_the_stream_is_stopped() -> None:
     would run on to our `<Redirect>` and the call would end."""
     sent: list[httpx.Request] = []
     plivo = PlivoCarrier(_client(lambda request: httpx.Response(202, json={}), sent))
-    await plivo.hand_over("c-1", ref=REF, to=STAFF, caller_id=OURS, number=1)
+    await plivo.hand_over("c-1", ref=REF, to=[STAFF], caller_id=OURS, number=1)
     asked = [(r.method, r.url.path.split("/Account/")[1].split("/", 1)[1]) for r in sent]
     assert asked == [("POST", "Call/c-1/"), ("DELETE", "Call/c-1/Stream/")]
     assert json.loads(sent[0].content)["legs"] == "aleg"
@@ -353,7 +353,7 @@ async def test_a_stream_already_gone_or_not_stopped_leaves_the_caller_moved() ->
             return httpx.Response(202, json={})
 
         plivo = PlivoCarrier(_client(answer, sent))
-        await plivo.hand_over("c-1", ref=REF, to=STAFF, caller_id=OURS, number=1)
+        await plivo.hand_over("c-1", ref=REF, to=[STAFF], caller_id=OURS, number=1)
         assert [r.method for r in sent][:1] == ["POST"] and sent[-1].method == "DELETE"
 
 
@@ -361,5 +361,5 @@ async def test_a_transfer_plivo_refused_stops_no_stream() -> None:
     sent: list[httpx.Request] = []
     plivo = PlivoCarrier(_client(lambda request: httpx.Response(400, json={"error": "x"}), sent))
     with pytest.raises(ProblemError):
-        await plivo.hand_over("c-1", ref=REF, to=STAFF, caller_id=OURS, number=1)
+        await plivo.hand_over("c-1", ref=REF, to=[STAFF], caller_id=OURS, number=1)
     assert [r.method for r in sent] == ["POST"]

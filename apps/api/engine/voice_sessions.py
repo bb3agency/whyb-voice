@@ -48,6 +48,7 @@ from whyb_shared.voice_session import (
     LOOK_UP_PUBLIC,
     NAMES_MAX,
     SWAPS_MAX,
+    URGENT_HAND_OVER_ASK,
     CallManners,
     CameBack,
     HandOver,
@@ -455,6 +456,10 @@ class SessionCall:
     secret: str | None = None
     #: Who takes the caller now, when somebody can.
     hand_over: HandoffSpec | None = None
+    #: What an urgent caller hears before every phone rings, when one can be rung now, and what the
+    #: model is told when our API could not be asked.
+    urgent_line: str | None = None
+    urgent_nobody: str = ""
     recording_url: str | None = None
     #: Which time on the line this is, and where the call stood when the caller came back.
     part: int = 0
@@ -543,6 +548,11 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         tools=session_tools(agent, secret=call.secret, call_ref=call.ref),
         hand_over=HandOver(trigger=call.hand_over.trigger, say_before=call.hand_over.spoken_line)
         if call.hand_over is not None and (agent.override is None or agent.forward is not None)
+        else None,
+        urgent_hand_over=HandOver(
+            trigger=URGENT_HAND_OVER_ASK, say_before=call.urgent_line, nobody=call.urgent_nobody
+        )
+        if call.urgent_line is not None and agent.override is None
         else None,
         manners=_manners(
             agent,

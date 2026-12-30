@@ -1,8 +1,8 @@
 """What the agent can do on a call besides talk.
 
-The business's tools are requests to our own API, described and signed by the session. Three
-more belong to the line itself: hang up after a goodbye, hang up on a recorded message, and put
-the caller through to the person on duty.
+The business's tools are requests to our own API, described and signed by the session. Four
+more belong to the line itself: hang up after a goodbye, hang up on a recorded message, put the
+caller through to a person, and connect an urgent one to everybody chosen for it.
 """
 
 from __future__ import annotations
@@ -33,7 +33,9 @@ from whyb_shared.voice_session import (
     LOOK_UP_PUBLIC,
     LOOK_UP_PUBLIC_FIRST,
     MAX_HAND_OVER_REASON,
+    URGENT_HAND_OVER,
     VOICEMAIL,
+    HandOver,
     SessionTool,
     VoiceSession,
 )
@@ -103,11 +105,16 @@ def offered(session: VoiceSession) -> ToolsSchema:
                 required=[],
             )
         )
-    if session.hand_over is not None:
+    for name, over in (
+        (HAND_OVER, session.hand_over),
+        (URGENT_HAND_OVER, session.urgent_hand_over),
+    ):
+        if over is None:
+            continue
         tools.append(
             FunctionSchema(
-                name=HAND_OVER,
-                description=session.hand_over.trigger,
+                name=name,
+                description=over.trigger,
                 properties={
                     HAND_OVER_REASON: {"type": "string", "description": HAND_OVER_REASON_ASK}
                 },
@@ -127,13 +134,18 @@ class CallTools:
 
     @property
     def names(self) -> list[str]:
-        return [*self._by_name, END_CALL, VOICEMAIL, HAND_OVER]
+        return [*self._by_name, END_CALL, VOICEMAIL, HAND_OVER, URGENT_HAND_OVER]
 
     def schema(self) -> ToolsSchema:
         return offered(self._session)
 
     def register(self, model: Thinking) -> None:
-        ours = {END_CALL: self._end_call, VOICEMAIL: self._voicemail, HAND_OVER: self._hand_over}
+        ours = {
+            END_CALL: self._end_call,
+            VOICEMAIL: self._voicemail,
+            HAND_OVER: self._hand_over,
+            URGENT_HAND_OVER: self._hand_over,
+        }
         for tool in self.schema().standard_tools:
             handler = ours.get(tool.name, self._business_tool)
             limit = None if tool.name in ours else _TOOL_LIMIT_S
@@ -224,34 +236,46 @@ class CallTools:
         await self._conductor.finish("voicemail")
 
     async def _hand_over(self, params: FunctionCallParams) -> None:
+        urgent = params.function_name == URGENT_HAND_OVER
+        over = self._session.urgent_hand_over if urgent else self._session.hand_over
         await self._conductor.reply_written()
-        if await self._fresh_from_a_page(params):
+        # The most a page could do here is ring a few phones, and somebody in danger must not be
+        # asked to say it again.
+        if not urgent and await self._fresh_from_a_page(params):
             return
         # Settled at once and carried on apart from the model: a caller who says "okay, thank
         # you" while being put through would otherwise cancel it.
         await params.result_callback({"status": "putting_through"}, properties=_QUIETLY)
-        if self._session.hand_over is None or not self._conductor.takes_turns():
+        if over is None or not self._conductor.takes_turns():
             return
+        # What the agent has just told an urgent caller says it already, and costs no second line.
+        said = urgent and self._conductor.spoke_this_turn
         self._conductor.handing_over(True)
         reason = str(params.arguments.get(HAND_OVER_REASON) or "")[:MAX_HAND_OVER_REASON]
-        task = asyncio.create_task(self._put_through(self._session.hand_over.say_before, reason))
+        task = asyncio.create_task(
+            self._put_through(over, "" if said else over.say_before, reason, urgent=urgent)
+        )
         self._late.add(task)
         task.add_done_callback(self._late.discard)
 
-    async def _put_through(self, say_before: str, reason: str) -> None:
+    async def _put_through(
+        self, over: HandOver, say_before: str, reason: str, *, urgent: bool
+    ) -> None:
         if say_before.strip():
             await self._conductor.say(say_before, interruptible=False)
             await asyncio.sleep(0.3)
         await self._conductor.quiet(_SAY_BEFORE_S)
         with self._conductor.asking_to_put_through():
-            answer = await self._api.hand_over(self._session.engine_call_id, reason=reason)
+            answer = await self._api.hand_over(
+                self._session.engine_call_id, reason=reason, urgent=urgent
+            )
             if answer.connecting:
                 self._conductor.put_through()
                 if answer.close:
                     await self._conductor.finish("handed_over")
                 return
         self._conductor.handing_over(False)
-        self._conductor.note(answer.say or _NOBODY)
+        self._conductor.note(answer.say or over.nobody or _NOBODY)
         await self._conductor.ask_model()
 
     def stop(self) -> None:

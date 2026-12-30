@@ -33,6 +33,7 @@ from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.events import CallStatus
 from whyb_shared.voice_session import CarrierName
 
+from apps.api.agents import handoff_attempts
 from apps.api.campaigns import played_message
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
@@ -41,7 +42,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import dialled_number_session, tenant_session, untenanted_session
-from apps.api.engine import acting_on, plivo_calls
+from apps.api.engine import acting_on, plivo_calls, ringing_lines
 from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import (
     Carrier,
@@ -58,6 +59,7 @@ from apps.api.engine.carriers import (
     was_told_nothing,
 )
 from apps.api.engine.dial_lines import start_dial_backoff
+from apps.api.engine.hand_over_try import HandOverTry, RungPerson
 from apps.api.engine.health import count_engine_failure
 from apps.api.engine.line_events import ask_for_refill, lines_refused
 from apps.api.engine.outage import note_call_taken, note_call_untaken
@@ -166,8 +168,6 @@ async def _apply_callback(payload: Mapping[str, Any]) -> str:
 #: What Exotel says of a person's leg when the caller is gone with it: they talked, and nothing
 #: follows in our flow, or the caller hung up on the ringing. After the rest they come back.
 _EXOTEL_OVER: Final = frozenset({"completed", "canceled"})
-#: `DialAction` words that mean the person answered.
-_PERSON_PICKED_UP: Final = frozenset({"answer", "connected"})
 
 
 def _all_in(row: CallRow) -> bool:
@@ -188,6 +188,7 @@ async def _close_whole(
 ) -> None:
     """Settle a transferred call at the caller's whole leg, the person's part included: what the
     client is billed for. What our loop's part and each leg cost is `pipeline._transferred_line`."""
+    row = await _last_word_of_the_ringing(session, row)
     length = row.carrier_s or seconds
     if length is None and row.answered_at is not None:
         over = row.carrier_over_at or datetime.now(UTC)
@@ -201,6 +202,34 @@ async def _close_whole(
         ended_at=row.carrier_over_at,
         recorded=recorded,
     )
+
+
+async def _last_word_of_the_ringing(session: AsyncSession, row: CallRow) -> CallRow:
+    """The call is over and closing without it being known that anybody took the caller. For an
+    urgent one that is as good as nobody: the people chosen for them are told."""
+    facts = row.facts()
+    if facts.trying is None or row.handed_over_at is None:
+        return row
+    if row.hand_over_status is None:
+        await _follow(session, row, facts, facts.trying.caller_gone())
+    await ringing_lines.let_go(session, row.carrier_call_id)
+    held = await records.load_call(session, row.id)
+    return row if held is None else held
+
+
+async def _follow(
+    session: AsyncSession, row: CallRow, facts: CallFacts, trying: HandOverTry
+) -> bool:
+    """Keep what is known of the phones being rung, on the call and in the client's own record, and
+    tell the people it is news to. True when it settled that somebody took the caller."""
+    trying = await handoff_attempts.follow(session, trying)
+    before = facts.trying
+    if trying != before:
+        await records.save_facts(session, facts.model_copy(update={"trying": trying}), row.id)
+    await _note_person(session, row.id, trying.status, trying.talked_s)
+    if trying.taker is not None or trying.status in records.PERSON_UNREACHED:
+        await ringing_lines.let_go(session, row.carrier_call_id)
+    return trying.taker is not None and (before is None or before.taker is None)
 
 
 async def close_if_whole(session: AsyncSession, call_id: UUID) -> bool:
@@ -226,29 +255,25 @@ async def _note_person(
 
 
 async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
-    """What became of the person a caller was put through to (`Dial` results,
+    """What became of a person a caller was put through to (`Dial` results,
     `own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`)."""
     if not ref:
         return "unknown"
     tenant_id, call_id = records.parse_call_ref(ref)
-    status = str(fields.get("DialStatus") or fields.get("DialCallStatus") or "").lower() or None
-    if status is None and str(fields.get("DialAction") or "").lower() in _PERSON_PICKED_UP:
-        status = "completed"
-    # Exotel's count has the ringing in it: our cost of a person's leg is at most that much over.
-    stated = str(fields.get("DialBLegDuration") or fields.get("DialCallDuration") or "")
-    talked = int(stated) if stated.isdigit() and status not in records.PERSON_UNREACHED else None
-    # Billed for only when somebody answered. The word that they did is a request of its own, which
-    # can be lost or come after this one, and the owner would read that nobody took the caller.
-    billed = str(fields.get("DialBLegBillDuration") or stated)
-    if status is None and billed.isdigit() and int(billed):
-        status = "completed"
     async with tenant_session(tenant_id) as session:
         row = await records.load_call(session, call_id, lock=True)
         if row is None or str(fields.get("transfer") or "1") != str(row.facts().transfers + 1):
             # Word of a transfer the caller has since come back from.
             return "person:earlier"
-        await _note_person(session, call_id, status, talked)
         facts = row.facts()
+        if facts.trying is not None:
+            trying = facts.trying.heard(fields)
+            status, talked = trying.status, trying.talked_s
+            joined = await _follow(session, row, facts, trying)
+        else:
+            status, talked = _one_phone(fields)
+            joined = False
+            await _note_person(session, call_id, status, talked)
         rung = row.handed_over_at is not None or facts.phoned_at is not None
         if facts.phoned_at is not None:
             heard = 0 if status in records.PERSON_UNREACHED else talked
@@ -271,10 +296,17 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
         elif row.handed_over_at is not None and row.hand_over_status is None and status is not None:
             # Filed as a transfer nobody knew the end of; the pipeline reads it again.
             await queue_ingest(session, row)
-    if status in records.PERSON_UNREACHED or talked is not None:
-        # The person's own line is free, whatever becomes of the caller's.
+    if status in records.PERSON_UNREACHED or talked is not None or joined:
+        # A person's own line is free, whatever becomes of the caller's.
         await ask_for_refill()
     return f"person:{status or 'heard'}"
+
+
+def _one_phone(fields: Mapping[str, Any]) -> tuple[str | None, int | None]:
+    """(the word for it, how long they talked) of the business's own phone, rung in our loop's place
+    on Exotel, and of a caller put through before `CallFacts.trying` was kept."""
+    known = HandOverTry(people=[RungPerson(to="")]).heard({**fields, "turn": 0})
+    return known.status, known.talked_s
 
 
 async def _apply_lost(ref: str, fields: Mapping[str, Any]) -> str:
@@ -485,7 +517,7 @@ async def _apply(session: AsyncSession, row: CallRow | None, event: CarrierEvent
             await queue_ingest(session, row)
         return "already_settled"
     if row.handed_over_at is not None and (event.person_status or event.person_s):
-        await _note_person(session, call_id, event.person_status or None, event.person_s)
+        await _note_person_of_the_call(session, row, event)
     if row.opened_at is None:
         if await _phone_awaited(session, row, event):
             return "awaiting_phone"
@@ -497,6 +529,18 @@ async def _apply(session: AsyncSession, row: CallRow | None, event: CarrierEvent
         return "closed_after_hand_over"
     # The loop's report, or word of the person, is on its way, or the sweep takes over.
     return "awaiting_report" if row.reported_at is None else "awaiting_person"
+
+
+async def _note_person_of_the_call(
+    session: AsyncSession, row: CallRow, event: CarrierEvent
+) -> None:
+    """Exotel's word that a call is over says what became of the person as well."""
+    facts = row.facts()
+    if facts.trying is None:
+        await _note_person(session, row.id, event.person_status or None, event.person_s)
+        return
+    told = {"DialCallStatus": event.person_status, "DialCallDuration": event.person_s}
+    await _follow(session, row, facts, facts.trying.heard(told))
 
 
 async def _progress(session: AsyncSession, row: CallRow, event: CarrierEvent) -> None:
@@ -731,11 +775,21 @@ async def _unopened_caller(event: CarrierEvent) -> str:
 # --- what nobody told us --------------------------------------------------------------------
 
 
+def _nobody_known_to_answer(row: CallRow) -> bool:
+    trying = row.facts().trying
+    return trying is not None and trying.status is None
+
+
 def _due(row: CallRow, now: datetime) -> bool:
     if row.carrier_over_at is not None and (
-        row.opened_at is None or (row.reported_at is not None and row.handed_over_at is None)
+        row.opened_at is None
+        or (
+            row.reported_at is not None
+            and (row.handed_over_at is None or _nobody_known_to_answer(row))
+        )
     ):
-        # Only word of the business's own phone is missing.
+        # Only word of the business's own phone is missing, or of phones that were ringing when the
+        # caller hung up: the team of an urgent one is not kept waiting for it.
         return now - row.carrier_over_at >= OVER_WAIT
     if row.opened_at is None:
         ringing = timedelta(seconds=get_settings().own_loop_ring_seconds)

@@ -18,7 +18,7 @@ from typing import Any, Final
 
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.processors.aggregators.llm_context import LLMContext
-from whyb_shared.voice_session import HandOver, VoiceSession
+from whyb_shared.voice_session import URGENT_HAND_OVER_ASK, HandOver, VoiceSession
 
 from voice_worker.ledger import CallLedger
 from voice_worker.providers import Thinking, build_thinking, told
@@ -43,7 +43,7 @@ class Shape:
 
 
 def _every_tool(session: VoiceSession) -> VoiceSession:
-    """The session with the loop's own three tools too, which a call has only some of."""
+    """The session with the loop's own four tools too, which a call has only some of."""
     return session.model_copy(
         update={
             "direction": "outbound",
@@ -51,6 +51,7 @@ def _every_tool(session: VoiceSession) -> VoiceSession:
                 update={"end_when_finished": True, "leave_on_voicemail": True}
             ),
             "hand_over": HandOver(trigger="When they ask for a person.", say_before="One moment."),
+            "urgent_hand_over": HandOver(trigger=URGENT_HAND_OVER_ASK, say_before="One moment."),
         }
     )
 

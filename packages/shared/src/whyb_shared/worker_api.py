@@ -225,10 +225,8 @@ class HandoffToolIn(BaseModel):
 #: will until a carrier leg is written.
 #:
 #: **`connected` IS THE ONLY WORD THAT LICENSES "I AM PUTTING YOU THROUGH", AND IT MEANS A
-#: PERSON ACCEPTED** — not that a number was dialled, not that it is ringing. The
-#: destination pattern is whisper-then-accept: the person we ring hears who is calling and
-#: about what, and has to accept before the bridge. A caller told they are getting a person
-#: and then handed silence is the worst outcome this feature has.
+#: PERSON ACCEPTED** — not that a number was dialled, not that it is ringing. A caller told
+#: they are getting a person and then handed silence is the worst outcome this feature has.
 #:
 #: `not_transferred` is the WIDE one: it did not happen and the answer cannot say which of
 #: the three it was. It is what an engine with no handover at all has always returned, so

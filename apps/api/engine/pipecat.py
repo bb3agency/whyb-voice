@@ -419,11 +419,13 @@ def _hand_over_facts(row: CallRow, facts: CallFacts) -> dict[str, Any]:
     """The transfer as it ended. One the caller came back from reached nobody, and what was
     agreed with the agent afterwards stands in place of the call-back we would book."""
     tried = next((i for i, part in enumerate(facts.parts) if not part.dropped), None)
+    lost_race = [*facts.lost_race_s, *(facts.trying.lost_race_s if facts.trying else ())]
     if row.handed_over_at is not None or tried is None:
         return {
             "handedOverAt": _iso(row.handed_over_at),
             "handOverStatus": row.hand_over_status,
             "handOverSeconds": row.hand_over_s,
+            "lostRaceSeconds": lost_race,
         }
     back_at = facts.parts[tried].began_ms + round(facts.parts[tried].seconds * 1000)
     last = max(i for i, part in enumerate(facts.parts) if not part.dropped)
@@ -436,6 +438,7 @@ def _hand_over_facts(row: CallRow, facts: CallFacts) -> dict[str, Any]:
         "handedOverAt": _iso((row.answered_at or row.created_at) + timedelta(milliseconds=back_at)),
         "handOverStatus": "no-answer",
         "handOverSeconds": 0,
+        "lostRaceSeconds": lost_race,
         "talkedAfter": spoke,
     }
 
@@ -765,6 +768,7 @@ def _hand_over_leg(call: Mapping[str, Any]) -> HandoffLeg | None:
         duration_s=call.get("handOverSeconds"),
         engine_left_after_s=call.get("agentSeconds"),
         talked_after=bool(call.get("talkedAfter")),
+        lost_race_s=tuple(call.get("lostRaceSeconds") or ()),
     )
 
 

@@ -97,6 +97,11 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         "THINNEST_TEST_CHAT_CALL_MODE",
         "THINNEST_TIMER_TURN_SILENCE_MS",
         "THINNEST_TURN_DETECTION",
+        # The hand-over the person took with a key, never switched on (D-1380).
+        "WARM_HAND_OVER_ACCEPT_KEY",
+        "WARM_HAND_OVER_ACCEPT_SECONDS",
+        "WARM_HAND_OVER_HOLD_MUSIC_URL",
+        "WARM_HAND_OVER_TENANT_IDS",
     }
 )
 
@@ -738,23 +743,6 @@ class Settings(BaseSettings):
     #: (`apps/voice-runtime/carrier_routes.py`). Under the 15 s Plivo gives our answer
     #: (plivo.com/docs/voice/xml/overview, read 22 Dec 2026) and nginx's own 15.
     own_loop_answer_hold_seconds: int = Field(default=13, ge=0, le=14)
-    #: The businesses whose callers are put through warm on Plivo (`engine/plivo_mpc`): the
-    #: person hears who is calling and why, and takes the call with a key, before the caller is
-    #: joined. Comma-separated account ids; empty means every hand-over is the plain transfer.
-    #: A string for `retrieval_shadow_tenant_ids`' reason; a malformed id is dropped.
-    warm_hand_over_tenant_ids: str | None = Field(default=None, max_length=2000)
-    #: The key the person presses to take a warm hand-over.
-    warm_hand_over_accept_key: Literal[
-        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "#"
-    ] = "1"
-    #: How long past the ringing a warm hand-over waits for the person to hear who is calling
-    #: and press the key, before the caller goes back to the agent.
-    warm_hand_over_accept_seconds: int = Field(default=30, ge=10, le=90)
-    #: An mp3 or wav address the caller hears while the person is rung on a warm hand-over.
-    #: Empty: silence. It must be reachable by the phone company.
-    warm_hand_over_hold_music_url: str | None = Field(
-        default=None, max_length=500, pattern=r"^https://\S+$"
-    )
     #: An opening held for the other person's hello starts after this much silence, where the
     #: client set no wait of their own. Two seconds: at four, two of the first four people to
     #: answer a real call heard nothing for that long and hung up as the opening began.
