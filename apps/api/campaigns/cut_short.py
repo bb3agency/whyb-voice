@@ -90,11 +90,17 @@ _SETTLES_THEIR_TRY: Final = (
     "ELSE (k.direction = 'inbound' OR k.campaign_id = cc.campaign_id "
     f"  OR k.callback_of_call_id = was.id) AND {_SPOKE} END"
 )
+#: Every call that ends asks this, so it reaches the person through `(campaign_id, phone_e164)`:
+#: the campaigns, and the party worked out once. A number compared with the party of the joined row
+#: is no index condition under row security, and read every contact on file.
 _WAITING_SPOKEN_SQL: Final = text(
     "UPDATE campaign_contacts cc SET status = 'connected', next_attempt_at = NULL, "
-    "waiting_rule = NULL, waiting_reason = NULL, updated_at = now() FROM calls k, calls was "
+    "waiting_rule = NULL, waiting_reason = NULL, updated_at = now() "
+    "FROM calls k, calls was, campaigns held "
     # `failed` too: out of tries, they would be called again among those never reached.
     "WHERE k.id = :call AND cc.tenant_id = k.tenant_id AND cc.status IN ('pending', 'failed') "
+    "AND held.id = cc.campaign_id "
+    f"AND cc.phone_e164 = (SELECT {_PARTY} FROM calls k WHERE k.id = :call) "
     f"AND {_SETTLES_THEIR_TRY}"
 )
 _SINCE_THEIR_TRY: Final = (
