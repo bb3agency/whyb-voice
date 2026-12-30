@@ -406,7 +406,7 @@ export function MissingLinkCode({ remedy }: { remedy: ReactNode }) {
         title="Open the link in your email again"
         lead="It still works if you have not used it."
       />
-      <p className="text-balance text-body text-ink-muted">{remedy}</p>
+      <p className="text-balance text-body text-ink-muted group-data-door/door:text-center">{remedy}</p>
     </>
   );
 }

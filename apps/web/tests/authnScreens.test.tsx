@@ -571,6 +571,9 @@ describe("the set-password forms carry the hasher's real bounds", () => {
     // which says the LINK is short rather than that the reset is invalid.
     await screen.findByText("Open the link in your email again");
     expect(view.container.textContent).not.toContain("invalid");
+    // Every sentence stands on the one middle line of the page, as its title does.
+    const remedy = view.container.querySelector("h1")!.parentElement!.nextElementSibling!;
+    expect(remedy.className).toContain("group-data-door/door:text-center");
   });
 
   it("lets a person who remembers their password leave for the sign-in page", async () => {
