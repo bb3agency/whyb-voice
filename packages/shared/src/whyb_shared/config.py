@@ -717,6 +717,19 @@ class Settings(BaseSettings):
     #: long the person a caller is put through to is rung before the caller comes back.
     own_loop_ring_seconds: int = Field(default=30, ge=15, le=60)
     hand_over_ring_seconds: int = Field(default=30, ge=10, le=60)
+    #: How long the people chosen for an urgent caller are rung, all at once. Shorter than an
+    #: ordinary hand-over, so that a phone's own voicemail is less likely to answer first; how long
+    #: Indian phones ring before theirs does is not known, so this is an ESTIMATE.
+    urgent_ring_seconds: int = Field(default=25, ge=10, le=60)
+    #: An urgent caller whose talk with whoever picked up ended within this many seconds may have
+    #: reached a voicemail: the team is told to ring them. An ESTIMATE.
+    urgent_short_talk_seconds: int = Field(default=20, ge=0, le=120)
+    #: The number a caller in danger is told first, where the owner set none of their own. 112 is
+    #: India's one emergency number (mha.gov.in, Guidelines for ERSS 2.0, 3 Nov 2026).
+    emergency_number: str = Field(default="112", pattern=r"^[0-9]{3,12}$")
+    #: The businesses whose agents may put urgent callers through: comma-separated account ids, or
+    #: `all`. Empty is nobody, until real test calls have proved it.
+    urgent_hand_over_for: str | None = Field(default=None, max_length=2000)
     #: With no copy of our loop ready on Pipecat Cloud, how long a dial waits for one to start
     #: before it is put off and tried again (`apps/api/engine/loop_wake.py`). 0 dials at once, and
     #: whoever picks up hears silence until a copy has started.

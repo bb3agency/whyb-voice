@@ -4520,6 +4520,17 @@ class HandoffSpec(BaseModel):
     brief_url: str | None = None
 
 
+class UrgentCalls(BaseModel):
+    """What an agent is told about urgent callers (D-1380): what counts as urgent for this
+    business, written by the AI from what the business does and edited by its owner, and the number
+    a person in danger is told first. Never a list in code."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    signs: tuple[str, ...] = ()
+    help_number: str
+
+
 class ByokVoiceTuning(BaseModel):
     """How a voice of the engine account's OWN voice provider sounds on one agent: speed,
     volume, emotion, the provider's model and a pronunciation dictionary. Each None leaves the
@@ -4685,6 +4696,9 @@ class AgentConfig(BaseModel):
     #: adapter emits no transfer tool, and the model has nothing to fire. Server-side, and
     #: structural rather than textual.
     handoff: HandoffSpec | None = None
+    #: What is urgent for this business and the number told first, or None for an agent whose
+    #: urgent calls are not switched on.
+    urgent: UrgentCalls | None = None
     #: May the agent offer a call back on this account right now? False while the account is
     #: a restricted free trial (D-697): a trial call back is never placed, so the agent must
     #: not promise one (founder decision 1, 10 Oct 2026). Read at publish, so an account that
@@ -7320,6 +7334,7 @@ __all__ = [
     "ScreenVerb",
     "SpeechControl",
     "SpeechLeg",
+    "UrgentCalls",
     "VoiceEngine",
     "WebhookAuthMethod",
     "WebhookVerdict",

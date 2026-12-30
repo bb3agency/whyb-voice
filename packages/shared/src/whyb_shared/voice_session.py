@@ -232,6 +232,8 @@ class SessionKeys(BaseModel):
 END_CALL: Final = "end_call"
 VOICEMAIL: Final = "voicemail_reached"
 HAND_OVER: Final = "transfer_call_to_team"
+#: Its urgent twin (D-1380): rings everybody chosen for urgent callers at once, day and night.
+URGENT_HAND_OVER: Final = "connect_urgent_caller"
 #: What the model is told of the first, on a call and in the practice chat.
 END_CALL_ASK: Final = (
     "Hang up. Call it in the same reply as your goodbye, once the person has what they need, says "
@@ -311,6 +313,7 @@ class HandOverAsk(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     reason: str = Field(default="", max_length=MAX_HAND_OVER_REASON)
+    urgent: bool = False
 
 
 class CallManners(BaseModel):
@@ -758,6 +761,7 @@ __all__ = [
     "SESSIONS_PATH",
     "SWAPS_MAX",
     "TOOL_ANSWER_MAX",
+    "URGENT_HAND_OVER",
     "VOICEMAIL",
     "CallManners",
     "CallReport",

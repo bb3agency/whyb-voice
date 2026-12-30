@@ -819,6 +819,19 @@ class Agent(PKMixin, TimestampMixin, Base):
     # nothing written here reaches the system prompt, so nothing written here can touch
     # the truthful-answer directive (hard rule 5).
     handoff_trigger: Mapped[str | None] = mapped_column(Text)
+    # URGENT CALLERS (D-1380): put through day and night ('always') or in opening hours ('open'),
+    # to everybody whose `AgentHandoffMember.takes_urgent` is set, at once.
+    urgent_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    urgent_hours: Mapped[str] = mapped_column(Text, nullable=False, server_default="always")
+    # What counts as urgent for this business, `[{"text": str, "by": "ai" | "owner"}]`. NULL until
+    # the AI has judged the business (`agents/urgent_calls`); an empty list is the owner's.
+    urgent_signs: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # The AI's whole answer, kept so a rewrite can tell its own lines from the owner's edits.
+    urgent_judgement: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # The number a caller in danger is told first; NULL is the platform's own setting.
+    urgent_help_number: Mapped[str | None] = mapped_column(Text)
+    # Tell the people rung, on WhatsApp, who is calling and why.
+    handoff_whatsapp: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     status: Mapped[str] = mapped_column(String, nullable=False, server_default="draft")
     engine: Mapped[str] = mapped_column(String, nullable=False, server_default="fake")
     engine_agent_ref: Mapped[str | None] = mapped_column(Text)
@@ -1659,6 +1672,10 @@ class AgentHandoffMember(PKMixin, TimestampMixin, Base):
     hours: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     note: Mapped[str | None] = mapped_column(Text)
+    #: Rung, in their turn, for a caller who asks for a person; and rung with the others for an
+    #: urgent one (D-1380).
+    takes_calls: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    takes_urgent: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
 
 
 #: Every ending a handover can have. Spelled ONCE here rather than beside the CHECK and
@@ -1718,6 +1735,11 @@ class HandoffAttempt(PKMixin, TimestampMixin, Base):
     #: calls they took.
     member_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("agent_handoff_members.id", ondelete="SET NULL")
+    )
+    #: Put through as urgent, and everybody whose phone rang. `member_id` is who took it.
+    urgent: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    rang_member_ids: Mapped[list[UUID]] = mapped_column(
+        ARRAY(PgUUID(as_uuid=True)), nullable=False, server_default=text("'{}'::uuid[]")
     )
     #: The number that actually rang, copied rather than only referenced — see the FK note
     #: above and the migration.
