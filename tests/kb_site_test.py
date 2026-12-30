@@ -22,6 +22,7 @@ from sqlalchemy import text
 from tests.kb_read_copy_test import _slug
 from tests.kb_staff_curation_test import _client, _h, _member
 from tests.kb_workflow_test import _tenant_with_published_agent
+from tests.two_at_once import held_until_it_waits
 
 pytestmark = pytest.mark.rls
 
@@ -996,3 +997,48 @@ async def test_a_page_is_compared_with_its_site_off_the_event_loop(
             session, tenant_id=tenant_id, source_id=fees["source_id"], force=True
         )
     assert (outcome, on) == ("read", [False])
+
+
+@pytest.mark.parametrize("change", ["read again", "removed"])
+async def test_a_changed_page_is_filed_while_its_site_is_read_or_removed(
+    web: Web, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """FAILS IF: the site is held against a page that names it, and waits for the page being
+    checked: the owner reads "We could not finish reading this website", or Remove is refused."""
+    web.site(CLINIC)
+    tenant_id = await _tenant()
+    site = await _read(tenant_id)
+    fees = next(p for p in site["pages"] if p["name"] == "Fees")
+    web.site({"/fees": CLINIC["/fees"].replace("900", "950")})
+    if change == "read again":
+        async with tenant_session(tenant_id) as session:
+            await sites.read_site(session, tenant_id=tenant_id, site_id=site["id"], more=False)
+
+    async def meanwhile() -> object:
+        if change == "read again":
+            return await _job(tenant_id, site["id"])
+        async with tenant_session(tenant_id) as session:
+            return await sites.remove_site(session, tenant_id=tenant_id, site_id=site["id"])
+
+    file_it, other = kb_service.insert_source_version, list[asyncio.Task[object]]()
+
+    async def filed(session: Any, **kwargs: Any) -> Any:
+        if not other:
+            other.append(await held_until_it_waits(session, meanwhile))
+        return await file_it(session, **kwargs)
+
+    monkeypatch.setattr(kb_service, "insert_source_version", filed)
+    assert await kb_ingest._recheck_link(
+        upload_id=fees["upload_id"],
+        tenant_id=tenant_id,
+        url=fees["url"],
+        known_digest="as it was",
+        name="Fees",
+    )
+    done = await other[0]
+    async with tenant_session(tenant_id) as session:
+        left = await session.scalar(text("SELECT count(*) FROM kb_uploads"))
+    if change == "read again":
+        assert done == "read" and (await _site(tenant_id, site["id"]))["state"] == "ready"
+    else:
+        assert left == 0, "the page filed meanwhile went too"

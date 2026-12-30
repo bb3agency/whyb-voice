@@ -284,9 +284,10 @@ async def remove_site(session: AsyncSession, *, tenant_id: UUID, site_id: UUID) 
 
     The pages first: `site_id` is ON DELETE SET NULL, so a row deleted before them would leave
     them live as loose links. Under the site's row lock, which a reading takes before it adds a
-    page (`workers/kb_site`), so none is added behind this."""
+    page (`workers/kb_site`), so none is added behind this. NO KEY for that lock's reason; a changed
+    page filed meanwhile is found on the next look below."""
     found = await session.execute(
-        text("SELECT id FROM kb_sites WHERE id = :id FOR UPDATE"), {"id": site_id}
+        text("SELECT id FROM kb_sites WHERE id = :id FOR NO KEY UPDATE"), {"id": site_id}
     )
     if found.first() is None:
         raise ProblemError.not_found("Website")

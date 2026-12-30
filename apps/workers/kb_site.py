@@ -648,9 +648,10 @@ async def _links(session: AsyncSession, site_id: UUID) -> list[_Held]:
 
 async def _site_stands(session: AsyncSession, site_id: UUID) -> bool:
     """Whether the site is still there and being read, held to the commit: removing it waits for
-    this page and then takes it too."""
+    this page and then takes it too. NO KEY, so that a changed page of it can be filed meanwhile
+    (`kb_ingest._recheck_link`): that holds a page this goes on to, and names the site."""
     found = await session.execute(
-        text("SELECT 1 FROM kb_sites WHERE id = :id AND state = 'reading' FOR UPDATE"),
+        text("SELECT 1 FROM kb_sites WHERE id = :id AND state = 'reading' FOR NO KEY UPDATE"),
         {"id": site_id},
     )
     return found.first() is not None
