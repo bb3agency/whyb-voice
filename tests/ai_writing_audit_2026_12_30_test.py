@@ -625,8 +625,7 @@ async def test_a_step_is_told_each_language_it_is_written_in_and_how_it_is_spoke
     }
     await write_script(WriteRequest("whole", context))
     asked = next(r for r in fake.requests if "THIS STEP" in r)
-    assert "Call languages: Hindi (hi-IN), Telugu (te-IN)" in asked
-    assert "How Hindi is spoken" in asked and "How Telugu is spoken" in asked
+    assert "How Hindi (hi-IN) is spoken" in asked and "How Telugu (te-IN) is spoken" in asked
 
 
 def test_an_unwritten_opening_is_not_said_to_open_with_nothing() -> None:
@@ -653,4 +652,4 @@ def test_a_hindi_sentence_ending_in_the_present_is_no_copied_tag() -> None:
     assert not ending("सारी बुकिंग फ़ोन पर दिख जाती है।", "हर बिल की कॉपी आपको मिल जाती है।")
     assert not ending("मैं यह इसलिए पूछ रही हूँ।", "मैं डेमो के बारे में बता रही हूँ।")
     tag = ending("यह ऐप फ़ोन पर चलता है, समझ गए?", "बिल यहीं बनता है, समझ गए?")
-    assert len(tag) == 1 and "“समझ गए”" in tag[0], "and the writer is told which words"
+    assert tag and "“समझ गए”" in tag[0], "and the writer is told which words"

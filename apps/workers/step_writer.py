@@ -464,13 +464,13 @@ def step_request(ask: StepAsk) -> str:
         *([does] if (does := brief.fit.does_text()) else []),
         *([f"Agent name: {brief.agent_name}"] if brief.agent_name else []),
         ("The agent places this call." if brief.places_calls() else "The agent answers this call."),
-        f"Call languages: {', '.join(f'{language_name(t)} ({t})' for t in ask.languages)}",
+        f"Call languages: {', '.join(ask.languages)}",
     ]
     # Every language the examples are written in, or the words refused in one it was never told of
     # come back after every repair.
     for tag in dict.fromkeys((brief.language, *ask.languages)):
         if register := register_note(tag):
-            lines.append(f"How {language_name(tag)} is spoken on these calls: {register}")
+            lines.append(f"How {language_name(tag)} ({tag}) is spoken on these calls: {register}")
     if ask.tone:
         lines.append(f"Tone: {ask.tone}")
     task = " ".join(ask.main_task.split())[:TASK_BUDGET]
