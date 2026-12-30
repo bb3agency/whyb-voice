@@ -82,11 +82,16 @@ OPENING_CEILING_CHARS: Final = OPENING_LINE_MAX_CHARS + WOVEN_AI_CHARS + WOVEN_R
 
 
 def opening_most(text: str, *, placed: bool = False) -> int:
-    """The longest an opening line holding `text` may be: the room for a notice it says
-    added, and, for a placed call's opening, the room for its name and reason."""
+    """The longest an opening line holding `text` may be before it is refused: the room for a
+    notice it says added, and, for a placed call's opening, the ceiling every opening has.
+
+    A placed call's writer is asked for `PLACED_OPENING_MAX_CHARS` and refused only past the
+    ceiling. A greeting, the person's name, the agent's, the business's, the reason and the
+    question come to about 160 characters in Hindi, so held to 160 no line was ever kept and
+    the call opened with the stock one, which gives no reason (a real account, 30 Dec 2026)."""
     if not placed:
         return opening_max_chars(OPENING_LINE_MAX_CHARS, text)
-    return min(opening_max_chars(PLACED_OPENING_MAX_CHARS, text), OPENING_CEILING_CHARS)
+    return OPENING_CEILING_CHARS
 
 
 #: A placed call's opening: who, why, then permission. Stating the reason is what the person

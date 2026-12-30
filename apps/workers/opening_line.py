@@ -144,7 +144,8 @@ def length_problem(where: str, text: str, *, placed: bool = False) -> str | None
     most = opening_most(text, placed=placed)
     if size <= most:
         return None
-    return f"{where}: {size} characters; keep it to at most {most} characters"
+    asked = PLACED_OPENING_MAX_CHARS if placed else most
+    return f"{where}: {size} characters; keep it to at most {asked} characters"
 
 
 def opening_problems(
@@ -350,6 +351,7 @@ def opening_request(
     return f"{brief.user_message()}\n\nRules for opening_line:\n{rules}\n\n{task}"
 
 
+_QUOTED: Final = re.compile(r"“[^”]*”")
 _SENTENCE_BREAK: Final = re.compile(r"(?<=[.?!\N{DEVANAGARI DANDA}])\s+")
 
 
@@ -427,8 +429,16 @@ async def write_opening(
             written, brief, names, lint, said, placed=placed, placed_rules=placed_rules
         )
         if found:
-            # Counts only: the line is the business's words (hard rule 6).
-            log.info("opening_line_sent_back", extra={"problems": len(found)})
+            # The rules it broke without what they quote: the line is the business's words
+            # (hard rule 6), and a count alone never said which rule kept refusing one.
+            log.info(
+                "opening_line_sent_back",
+                extra={
+                    "problems": len(found),
+                    "characters": len(written),
+                    "rules": [_QUOTED.sub("“”", p.partition(";")[0])[:80] for p in found],
+                },
+            )
             raise UnusableAnswerError("; ".join(found))
         return WrittenOpening(line=written, said=said)
 
