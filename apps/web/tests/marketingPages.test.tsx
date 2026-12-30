@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import IndustriesPage from "@/app/industries/page";
+import IndustriesPage, { metadata as industriesMetadata } from "@/app/industries/page";
 import PricingPage from "@/app/pricing/page";
 import ResourcesPage from "@/app/resources/page";
 import RoiPage from "@/app/roi/page";
@@ -775,6 +775,13 @@ describe("the security page", () => {
  * would still pass a text-length check and would read exactly like a favourite.
  */
 describe("the industries page", () => {
+  it("is found in all of India, not in two of its states", () => {
+    for (const words of [industriesMetadata.title, industriesMetadata.description]) {
+      expect(String(words)).toContain("India");
+      expect(String(words)).not.toMatch(/Andhra|Telangana/);
+    }
+  });
+
   it("gives all four verticals the same treatment", () => {
     stubApi({});
     const { container } = render(<IndustriesPage />);
