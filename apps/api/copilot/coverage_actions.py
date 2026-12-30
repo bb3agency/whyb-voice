@@ -718,7 +718,7 @@ async def _waiting_pages(session: AsyncSession, site_id: UUID) -> list[UUID]:
 async def _answer_about_calls(
     session: AsyncSession, actor: ToolActor, found: ItemText, *, use: bool
 ) -> None:
-    """`kb/digest.use_on_calls`, for a website on each of its pages."""
+    """`kb/digest.use_on_calls`, for a website on all of its pages at once."""
     from apps.api.kb import store
     from apps.api.kb.digest import use_on_calls
 
@@ -726,15 +726,8 @@ async def _answer_about_calls(
     ids = [item_id]
     if found.kind == "site":
         pages = (await store.pages_by_site(session, only=item_id)).get(item_id, [])
-        ids = sorted(page.upload_id for page in pages)
-        # Every page's row before the first one takes the knowledge lock: a page answered by
-        # itself meanwhile holds its row and waits for that lock.
-        await session.execute(
-            text("SELECT 1 FROM kb_uploads WHERE id = ANY(:ids) ORDER BY id FOR UPDATE"),
-            {"ids": ids},
-        )
-    for upload_id in ids:
-        await use_on_calls(session, tenant_id=actor.tenant_id, upload_id=upload_id, use=use)
+        ids = [page.upload_id for page in pages]
+    await use_on_calls(session, tenant_id=actor.tenant_id, upload_ids=ids, use=use)
 
 
 async def _execute_site_act(

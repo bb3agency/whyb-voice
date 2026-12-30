@@ -168,7 +168,7 @@ async def test_nothing_is_paid_for_twice_and_no_allowance_is_said(
     async def answer(use: bool) -> Any:
         async with tenant_session(tenant_id) as session:
             upload_id = (await session.execute(text("SELECT id FROM kb_uploads"))).scalar_one()
-            await use_on_calls(session, tenant_id=tenant_id, upload_id=upload_id, use=use)
+            await use_on_calls(session, tenant_id=tenant_id, upload_ids=[upload_id], use=use)
             return (await session.execute(text("SELECT status, is_active FROM kb_sources"))).one()
 
     asked_still = await known()

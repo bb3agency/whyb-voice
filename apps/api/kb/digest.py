@@ -16,7 +16,7 @@ its shape, its questions to the owner and its queue.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Literal, get_args
@@ -183,33 +183,64 @@ async def digests_of(session: AsyncSession, source_ids: list[UUID]) -> dict[UUID
     return found
 
 
-async def use_on_calls(
-    session: AsyncSession, *, tenant_id: UUID, upload_id: UUID, use: bool
-) -> None:
-    """The owner's answer. "No" takes it off every agent and keeps it on the page; "yes" puts it
-    back, or leaves it where it is: the two steps a typed note is taken down and put back by."""
-    from apps.api.kb.service import publish_source, withdraw_source
+#: The uploads the owner's answer is about: every version, not replaced yet, of each item one of
+#: `:ids` is a version of. Held first and in one order, then the knowledge lock, as a removal does.
+_ANSWERED_SQL: Final = """
+SELECT u.id, u.source_id, s.name, s.version,
+       u.calls_use = 'no' AND s.approved_at IS NOT NULL AND (
+           u.ingest_status = 'processed'
+           OR EXISTS (SELECT 1 FROM kb_documents d WHERE d.source_id = s.id)) AS can_go_back
+FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
+WHERE s.tenant_id = :tid AND s.status NOT IN ('archived', 'rejected')
+  AND s.name IN (SELECT n.name FROM kb_uploads w JOIN kb_sources n ON n.id = w.source_id
+                 WHERE w.id = ANY(:ids))
+ORDER BY u.id FOR UPDATE OF u
+"""
 
-    row = (
-        await session.execute(
-            text(
-                "SELECT u.source_id, u.calls_use, s.is_active, s.approved_at FROM kb_uploads u "
-                "JOIN kb_sources s ON s.id = u.source_id WHERE u.id = :id FOR UPDATE OF u"
-            ),
-            {"id": upload_id},
-        )
-    ).first()
-    if row is None:
+
+async def use_on_calls(
+    session: AsyncSession, *, tenant_id: UUID, upload_ids: Sequence[UUID], use: bool
+) -> None:
+    """The owner's answer, for one file or for all the pages of a website at once. "No" takes it
+    off every agent and keeps it on the page; "yes" puts it back, or leaves it where it is: the
+    two steps a typed note is taken down and put back by.
+
+    It is about the item, so a new version still on its way to the agents, or waiting for
+    approval, is held to it too: the publish asks for it (`publish_unless_superseded`)."""
+    from apps.api.kb.service import lock_tenant_knowledge, publish_sources, withdraw_sources
+
+    rows = (
+        await session.execute(text(_ANSWERED_SQL), {"tid": tenant_id, "ids": list(upload_ids)})
+    ).all()
+    if not rows:
         raise ProblemError.not_found("Knowledge upload")
     await session.execute(
-        text("UPDATE kb_uploads SET calls_use = :use, updated_at = now() WHERE id = :id"),
-        {"id": upload_id, "use": "yes" if use else "no"},
+        text("UPDATE kb_uploads SET calls_use = :use, updated_at = now() WHERE id = ANY(:ids)"),
+        {"ids": [row.id for row in rows], "use": "yes" if use else "no"},
     )
-    source_id = UUID(str(row.source_id))
-    if not use and row.is_active:
-        await withdraw_source(session, tenant_id=tenant_id, source_id=source_id, keep=True)
-    elif use and not row.is_active and row.calls_use == "no" and row.approved_at is not None:
-        await publish_source(session, tenant_id=tenant_id, source_id=source_id)
+    # What is live is read under the lock a publish takes, or one not committed yet is missed.
+    await lock_tenant_knowledge(session, tenant_id=tenant_id)
+    live = set(
+        (
+            await session.execute(
+                text("SELECT id FROM kb_sources WHERE id = ANY(:sids) AND is_active"),
+                {"sids": [row.source_id for row in rows]},
+            )
+        ).scalars()
+    )
+    if not use:
+        if live:
+            await withdraw_sources(
+                session, tenant_id=tenant_id, source_ids=sorted(live, key=str), keep=True
+            )
+        return
+    in_use = {row.name for row in rows if row.source_id in live}
+    back: dict[str, UUID] = {}
+    for row in sorted(rows, key=lambda r: int(r.version)):
+        if row.can_go_back and row.name not in in_use:
+            back[str(row.name)] = UUID(str(row.source_id))
+    if back:
+        await publish_sources(session, tenant_id=tenant_id, source_ids=list(back.values()))
 
 
 async def store_digest(

@@ -765,9 +765,16 @@ async def read_kb_upload(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         # own transaction: a publish takes the knowledge lock and makes vendor calls, and a
         # slow vendor must not roll back a paid reading.
         async with tenant_session(tenant_id) as session:
-            held = text("SELECT 1 FROM kb_uploads WHERE source_id = :sid FOR UPDATE")
-            if (await session.execute(held, {"sid": source_id})).first() is None:
+            held = text(
+                "SELECT s.is_active FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id "
+                "WHERE u.source_id = :sid FOR UPDATE OF u"
+            )
+            still = (await session.execute(held, {"sid": source_id})).scalar_one_or_none()
+            if still is None:
                 return "gone"
+            if not still:
+                # Its owner took it off calls since.
+                return outcome
             await kb_service.publish_source(session, tenant_id=tenant_id, source_id=source_id)
         return "read:sent"
     return outcome

@@ -605,6 +605,15 @@ WHERE u.site_id = :id AND s.status <> 'archived' GROUP BY s.id
 """
 
 
+#: Whether the owner keeps the website off calls: every page of it that was approved. A page found
+#: now is held to that answer, for nobody was asked about it by itself.
+_KEPT_OFF_SQL: Final = """
+SELECT COALESCE(bool_and(u.calls_use IS NOT DISTINCT FROM 'no'), false)
+FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
+WHERE u.site_id = :site AND u.id <> :new AND s.status = 'approved'
+"""
+
+
 async def _links(session: AsyncSession, site_id: UUID) -> list[_Held]:
     rows = await session.execute(text(_LINKS_SQL))
     return [
@@ -712,11 +721,36 @@ async def _add(
             ),
             {"digest": found.digest, "id": upload_id},
         )
+        if await session.scalar(text(_KEPT_OFF_SQL), {"site": site_id, "new": upload_id}):
+            await session.execute(
+                text(
+                    "UPDATE kb_uploads SET calls_use = 'no', ingest_status = :done WHERE id = :id"
+                ),
+                {"done": UPLOAD_PROCESSED, "id": upload_id},
+            )
+            return None
         return source_id if row.auto_approve else None
 
 
 class _SiteGoneError(Exception):
     """The site was removed while it was read."""
+
+
+async def _still_to_go_live(
+    session: AsyncSession, reading: _Reading, live: list[UUID]
+) -> list[UUID]:
+    """Those of `live` that are still there and that their owner did not keep off calls while the
+    rest were added. Every page this ends with is held here, in one order and before the knowledge
+    lock, as a removal and an answer about calls hold it."""
+    rows = await session.execute(
+        text(
+            "SELECT source_id, calls_use FROM kb_uploads "
+            "WHERE source_id = ANY(:live) OR id = ANY(:pages) ORDER BY id FOR UPDATE"
+        ),
+        {"live": live, "pages": [*reading.gone, *reading.changed]},
+    )
+    ready = {UUID(str(row.source_id)) for row in rows if row.calls_use != "no"}
+    return [source_id for source_id in live if source_id in ready]
 
 
 async def _finish(
@@ -727,6 +761,7 @@ async def _finish(
     async with tenant_session(tenant_id) as session:
         if not await _site_stands(session, site_id):
             return "gone"
+        live = await _still_to_go_live(session, reading, live)
         if reading.gone:
             await remove_uploads(session, tenant_id=tenant_id, upload_ids=reading.gone)
         if live:
