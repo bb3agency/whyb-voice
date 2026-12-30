@@ -9,6 +9,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 import { formatINRExact } from "@/lib/numberDisplay";
 import { untilRefused } from "@/lib/api/queryRetry";
+import { say } from "@/lib/words/say";
 
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
@@ -32,5 +33,6 @@ export function useLiveRate(session: Session, enabled: boolean): UseQueryResult<
 /** "about ₹10.50 a minute", or null when the server could not price it. */
 export function liveRatePhrase(rate: LiveRate | undefined): string | null {
   if (!rate || rate.inr_per_min === null || rate.calls === 0) return null;
-  return `about ${formatINRExact(rate.inr_per_min)} a minute`;
+  // Two sentences the list already holds, put together: "about …" and "… a minute".
+  return say("about {clock}", { clock: say("{join} a minute", { join: formatINRExact(rate.inr_per_min) }) });
 }
