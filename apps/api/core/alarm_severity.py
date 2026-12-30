@@ -758,6 +758,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Tell my team (D-904): a caller the agent promised a person to, whose team was never
     # told, and a team address that never got its code.
     "team_alert_exhausted": "attention",
+    # A caller put through to the business's people (D-1380). Each of the ways they are told fails
+    # apart from the others, and an urgent caller nobody answered is on the bell whatever else is.
+    "hand_over_whatsapp_unsent": "attention",
+    "urgent_missed_unsent": "attention",
+    "urgent_missed_no_address": "attention",
     "team_contact_code_exhausted": "attention",
     # An owner is waiting for the code that proves their new billing address (D-1232).
     "billing_address_code_exhausted": "attention",

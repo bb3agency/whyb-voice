@@ -130,14 +130,9 @@ async def owner_told_of(
     """Whether what `revision` of `slug` says may be done for this account now: its owner has
     accepted it, or the email that announces it has gone. Privacy Policy section 13 promises that
     a material change is told before it takes effect."""
-    spec = catalogue.document(slug)
-    if spec is None:
-        return False
-    change = next((rev for rev in spec.revisions if rev.revision == revision), None)
-    if change is None or change.notified_on is None:
-        return False
+    spec, change = catalogue.told_revision(slug, revision)
     day = today or datetime.now(IST).date()
-    if day > catalogue.announced_on(change.notified_on):
+    if day > catalogue.announced_on(change):
         return True
     versions = await session.scalars(
         text(

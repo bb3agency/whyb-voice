@@ -189,7 +189,8 @@ export function SentenceRow({
   /** For a link that lands on the row. */
   id?: string;
   icon: LucideIcon;
-  place: Place;
+  /** `danger` is no place: the red of what cannot wait. */
+  place: Place | "danger";
   /** The sentence holds no value to press, so its lines stand as close as any other text's. */
   plain?: boolean;
   end?: ReactNode;
@@ -203,8 +204,8 @@ export function SentenceRow({
         before={
           <span
             aria-hidden
-            data-place={place}
-            className="flex size-9 shrink-0 items-center justify-center rounded-[0.6875rem] bg-(--place-tint) text-(--place)"
+            data-place={place === "danger" ? undefined : place}
+            className={`flex size-9 shrink-0 items-center justify-center rounded-[0.6875rem] ${place === "danger" ? "bg-danger-soft text-danger" : "bg-(--place-tint) text-(--place)"}`}
           >
             <Icon className="size-4.5" />
           </span>

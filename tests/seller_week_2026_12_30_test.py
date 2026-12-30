@@ -26,7 +26,11 @@ from apps.api.db.session import tenant_session
 from apps.api.worker import in_call_tools
 from apps.workers import pipeline
 from apps.workers.after_call_callbacks import book_requested_callback
-from apps.workers.callbacks import TALKED_AT_ITS_TIME_REASON, dispatch_due_callbacks
+from apps.workers.callbacks import (
+    JUST_SPOKEN_REASON,
+    TALKED_AT_ITS_TIME_REASON,
+    dispatch_due_callbacks,
+)
 from sqlalchemy import text
 from tests.audit_2026_12_24_after_call_test import CALLER, _promise, _sql
 from tests.audit_2026_12_24_after_call_test import _call as _rang_in
@@ -283,6 +287,36 @@ async def test_somebody_who_rang_in_at_the_promised_time_is_not_rung_again(
     assert outcome["dialled"] == rung
     if not rung:
         assert tuple(row) == ("cancelled", TALKED_AT_ITS_TIME_REASON)
+
+
+async def test_nor_while_that_talk_is_still_being_written_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Whether they talked is not known yet: the call back waits, and is neither made nor lost."""
+    monkeypatch.setattr(
+        "apps.api.compliance.service.ist_now", lambda: datetime(2026, 8, 11, 11, 0, tzinfo=UTC)
+    )
+    tenant_id, agent_id = await _dialable_tenant()
+    callback_id = await _promise(tenant_id, agent_id, None)
+    await _sql(
+        tenant_id,
+        "UPDATE scheduled_callbacks SET booked_at = now() - interval '1 day' WHERE id = :c",
+        c=callback_id,
+    )
+    talk = await _rang_in(tenant_id, agent_id)
+    await _sql(
+        tenant_id,
+        "UPDATE calls SET outcome_tag = NULL, duration_s = 80, ended_at = now(), "
+        "created_at = now() WHERE id = :c",
+        c=talk,
+    )
+    assert (await dispatch_due_callbacks(tenant_id, 5))["dialled"] == 0
+    waits = await _sql(
+        tenant_id,
+        "SELECT status, last_refusal_reason FROM scheduled_callbacks WHERE id = :c",
+        c=callback_id,
+    )
+    assert tuple(waits.one()) == ("scheduled", JUST_SPOKEN_REASON)
 
 
 # --- somebody who asked never to be called ------------------------------------------------------

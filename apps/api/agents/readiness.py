@@ -308,14 +308,16 @@ async def advice_for(session: AsyncSession, agent: AgentOut) -> tuple[ReadinessA
 
 async def _urgent_advice(session: AsyncSession, agent_id: UUID) -> tuple[ReadinessAdviceOut, ...]:
     """Callers may have something urgent and nobody is chosen to be rung (D-1380)."""
-    held = (
+    tenant_id = (
         await session.execute(
-            text(f"SELECT tenant_id, {handoff.HANDOFF_COLUMNS} FROM agents WHERE id = :aid"),
-            {"aid": agent_id},
+            text("SELECT tenant_id FROM agents WHERE id = :aid"), {"aid": agent_id}
         )
-    ).one()
-    if not urgent_open_to(held[0]) or not handoff.urgent_suggested(
-        handoff.stored_choices(held[1:]).urgent, await handoff.roster(session, agent_id=agent_id)
+    ).scalar_one()
+    if not urgent_open_to(tenant_id):
+        return ()
+    choices = await handoff.stored_choices(session, agent_id=agent_id)
+    if not handoff.urgent_suggested(
+        choices.urgent, await handoff.roster(session, agent_id=agent_id)
     ):
         return ()
     return (

@@ -2026,6 +2026,17 @@ def reached_revision(spec: LegalDocumentSpec, accepted_version: str, revision: s
     return known.index(accepted) >= known.index(revision)
 
 
+def told_revision(slug: str, revision: str) -> tuple[LegalDocumentSpec, date]:
+    """The document and the release day of a change its owners are emailed about. One that is not
+    there, or that nobody is told of, is a mistake in the code that asks: it raises."""
+    return next(
+        (spec, rev.notified_on)
+        for spec in DOCUMENTS
+        for rev in spec.revisions
+        if spec.slug == slug and rev.revision == revision and rev.notified_on is not None
+    )
+
+
 def assistant_instructions() -> list[tuple[LegalDocumentSpec, Revision]]:
     """Each document that tells us to let the in-app assistant read the account, with the first
     revision that does."""
@@ -2063,5 +2074,6 @@ __all__ = [
     "is_provisional",
     "reacceptance_required",
     "reached_revision",
+    "told_revision",
     "version_of",
 ]

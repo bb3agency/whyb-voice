@@ -53,6 +53,7 @@ from apps.api.agents.business_hours import DAYS
 from apps.api.agents.models import is_published
 from apps.api.agents.transfer_providers import transfer_blocked_reason
 from apps.api.agents.where_it_works import engine_of_agent
+from apps.api.compliance import hand_over_optin
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -160,6 +161,9 @@ class HandoffIn(Strict):
     urgent: HandoffUrgentIn | None = None
     #: Send the people rung the caller's details on WhatsApp. Omitted, it stays as it is stored.
     whatsapp: bool | None = None
+    #: The version of `HandoffOut.whatsapp_notice` that stood beside the switch: this save then says
+    #: that everybody on the list agreed. Omitted, nobody new is messaged.
+    whatsapp_notice: str | None = Field(default=None, max_length=64)
     #: The `digest` of the list the edit began from. Sent, a save over a list changed since is
     #: refused (409), because the body is the whole list.
     expected_digest: str | None = Field(default=None, max_length=64)
@@ -177,6 +181,8 @@ class HandoffMemberOut(Strict):
     note: str | None
     takes_calls: bool
     takes_urgent: bool
+    #: The business has said they agreed to our WhatsApp messages; until then they get none.
+    whatsapp_agreed: bool
     #: Is this the person a caller would reach RIGHT NOW? Exactly one member can be, and
     #: for a roster where nobody is, none of them is.
     on_duty: bool
@@ -252,6 +258,13 @@ class HandoffUrgentOut(Strict):
     suggested: bool
 
 
+class HandoffWhatsappNotice(Strict):
+    """What a save with the WhatsApp switch on says of the people listed. Shown word for word."""
+
+    version: str
+    text: str
+
+
 class HandoffOut(Strict):
     agent_id: UUID
     enabled: bool
@@ -266,6 +279,7 @@ class HandoffOut(Strict):
     urgent: HandoffUrgentOut
     #: Send the people rung the caller's details on WhatsApp.
     whatsapp: bool
+    whatsapp_notice: HandoffWhatsappNotice
     #: Null when nobody is on duty; then `unavailable_reason` and `remediation` say why.
     on_duty_member_id: UUID | None
     unavailable_reason: str | None
@@ -289,7 +303,7 @@ class HandoffOut(Strict):
 _AGENT_SQL = (
     "SELECT a.tenant_id, "
     "(SELECT bp.hours FROM business_profiles bp WHERE bp.tenant_id = a.tenant_id), "
-    f"a.language_primary, a.status, {handoff_service.HANDOFF_COLUMNS} FROM agents a "
+    "a.language_primary, a.status FROM agents a "
     "WHERE a.id = :aid AND a.deleted_at IS NULL"
 )
 
@@ -308,8 +322,8 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
     said somebody was available while the publish thought otherwise would be worse than a
     screen that said nothing.
     """
-    tenant_id, opening_hours, language, status, *held = await _agent(session, agent_id)
-    choices = handoff_service.stored_choices(held)
+    tenant_id, opening_hours, language, status = await _agent(session, agent_id)
+    choices = await handoff_service.stored_choices(session, agent_id=agent_id)
     now = datetime.now(UTC)
     members = await handoff_service.roster(session, agent_id=agent_id)
     # THE PLATFORM IS ASKED THE SAME WAY THE PUBLISH ASKS IT (`agents/handoff.spec_for`).
@@ -326,6 +340,9 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
             agent_hours=hours_in_force(opening_hours, await closed_on(session), at=now),
             at=now,
         )
+    )
+    agreed = await hand_over_optin.agreed_at(
+        session, tenant_id=tenant_id, phones=[m.phone_e164 for m in members]
     )
     return HandoffOut(
         agent_id=agent_id,
@@ -346,12 +363,16 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
                 note=m.note,
                 takes_calls=m.takes_calls,
                 takes_urgent=m.takes_urgent,
+                whatsapp_agreed=m.phone_e164 in agreed,
                 on_duty=duty.member is not None and duty.member.id == m.id,
             )
             for m in members
         ],
         urgent=_urgent_out(tenant_id, choices.urgent, members),
         whatsapp=choices.whatsapp,
+        whatsapp_notice=HandoffWhatsappNotice(
+            version=hand_over_optin.NOTICE_VERSION, text=hand_over_optin.NOTICE_TEXT
+        ),
         recent=await _recent(session, agent_id),
         on_duty_member_id=duty.member.id if duty.member is not None else None,
         unavailable_reason=duty.reason,
@@ -528,6 +549,14 @@ async def put_handoff(
         whatsapp=payload.whatsapp,
         expected_digest=payload.expected_digest,
     )
+    if payload.whatsapp:
+        await hand_over_optin.record_agreed(
+            session,
+            actor=principal,
+            phones=[m.phone_e164 for m in await handoff_service.roster(session, agent_id=agent_id)],
+            notice_version=payload.whatsapp_notice,
+            ip=ip,
+        )
     saved = await _render(session, agent_id)
     # AUDITED, AND THE COUNT IS THE WHOLE RECORD. Who a client's callers get handed to is
     # a decision somebody should be able to answer for months later; the numbers themselves

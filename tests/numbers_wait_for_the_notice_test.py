@@ -56,3 +56,10 @@ async def test_the_whole_number_waits_for_the_owners_yes_or_the_email() -> None:
 def test_what_stands_for_a_number_until_then_gives_its_ending_alone() -> None:
     assert number_ending("+919800000021") == "number ending 21"
     assert number_ending("anonymous") == "number hidden"
+
+
+def test_a_change_nobody_is_told_of_is_no_answer() -> None:
+    """FAILS IF: a wrong name or number reads as "not yet", and an account waits for ever."""
+    for slug, revision in (("privacy", "1"), ("privacy", "999"), ("no-such-page", "43")):
+        with pytest.raises(StopIteration):
+            catalogue.told_revision(slug, revision)

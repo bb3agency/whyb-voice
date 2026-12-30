@@ -23,6 +23,8 @@ import {
   agentJobs,
   agentReadiness,
   noVoiceNotes,
+  URGENT_CLOSED,
+  WHATSAPP_NOTICE,
 } from "./fixtures/sharedReads";
 import { ENGINE_CATALOGUE_PATH } from "@/lib/api/engineCatalogue";
 import { businessProfileFixture } from "./businessProfileFixture";
@@ -520,6 +522,8 @@ function agentRoutes(over: Record<string, unknown> = {}) {
       effective_trigger: "Hand the call to a person when the caller asks for one.",
       spoken_line: "Okay, I am putting you through to someone from our team now.",
       members: [],
+      urgent: URGENT_CLOSED,
+      whatsapp: true, whatsapp_notice: WHATSAPP_NOTICE,
       recent: [],
       on_duty_member_id: null,
       unavailable_reason: "disabled",

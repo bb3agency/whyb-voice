@@ -61,14 +61,34 @@ talk, so it is not offered on the calls of a campaign that plays a message.
 4. The hang-up callback settles it (`workers/voice_calls._close_unopened`): completed, with the
    phone company's seconds. A call that ended by itself long before the message could have been heard,
    or for which the phone company got no answer from us, is ours: failed, not charged, alarmed.
-5. The pipeline files the call row as for any call, then `workers/played_calls` alone runs: our cost,
-   the client's charge, the person on the campaign's list.
+5. The pipeline files the call row as for any call, then `workers/pipeline._played_call_stages` alone
+   runs: our cost, the client's charge, the person on the campaign's list.
+
+## A voicemail picks up
+
+A voicemail that picks up counts as an answered call and is charged like one, as long as **Stop a
+message played to a voicemail** (`played_message_detect_voicemail`) is off. It is off until real calls
+prove it on Indian numbers (OPERATIONS §2, E-16). With it on:
+
+- Plivo listens while the message already plays (`machine_detection=true`, for
+  `played_message_detect_ms`), so nobody waits in silence. If it hears a machine it tells
+  `/plivo/machine`, signed and with our secret like every callback.
+- `workers/voice_calls._apply_machine` ends the call. It is filed as `voicemail`: the client pays
+  nothing, we pay the line, and the person is tried again like anybody who was not reached. It is not
+  among `answered` in the results.
+- The word is acted on only while it can stop the message. One that comes after the call is settled, or
+  more than `played_message_detect_until_seconds` into the message, changes nothing: the call stays
+  answered and charged. So a charge is made once, from how the call was settled, and none is ever
+  given back.
+- Plivo can take a person for a machine. They are then cut off and rung again, which is why it stays
+  off until its mistakes have been counted.
 
 ## Money
 
 A call is charged per started step (`played_message_step_seconds`) at `played_message_step_inr`,
 both fixed on the call when it is dialled, and never for more steps than the message itself needs.
-It is one debit under the call's id, a line of its own on the statement. An account that pays by
+It is one debit under the call's id, a line of its own on the statement. A call that ends as a
+voicemail (above) has no debit. An account that pays by
 invoice cannot start one (`message_needs_credit`): its bill is minutes, and this has none. Free on
 a trial.
 
