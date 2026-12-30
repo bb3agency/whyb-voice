@@ -115,6 +115,15 @@ describe("the trial in the shell on a test-calls-only trial", () => {
     expect(screen.getByRole("link", { name: "Add credit" }).getAttribute("href")).toBe(CREDITS);
   });
 
+  it("draws no bar of minutes for a paying client's trial, which only its days end", () => {
+    const wallet = prepaidWallet({
+      trial: activeTrialBlock({ test_calls_only: false, free_minutes: 20, minutes_left: null }),
+    });
+    render(<TrialChipView view={trialView(wallet)!} creditsHref={CREDITS} open now={new Date(ENDS.getTime() - 70 * 3_600_000)} />);
+    expect(screen.getByRole("dialog", { name: "Your free trial" }).textContent).toContain("Free until then.");
+    expect(screen.queryByRole("meter", { name: "Free minutes" })).toBeNull();
+  });
+
   it("says the trial has ended once it has, and still offers the way on", () => {
     window.localStorage.clear();
     const wallet = prepaidWallet({

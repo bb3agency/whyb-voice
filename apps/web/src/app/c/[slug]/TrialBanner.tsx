@@ -289,8 +289,11 @@ export function TrialChipView({
   const long = labels.full;
   const asksForCredit = running.testCallsOnly || running.prepaid;
   const free = running.trial.free_minutes;
-  const freeMinutes = free === null || free === undefined || free <= 0 ? null : free;
-  const minutesLeft = Math.max(0, Math.min(freeMinutes ?? 0, running.trial.minutes_left ?? freeMinutes ?? 0));
+  const left = running.trial.minutes_left;
+  // No count of what is left: the trial runs by its days alone (a paying client's), whatever minutes
+  // it was opened with, so a bar of them would stand full for ever.
+  const freeMinutes = free == null || free <= 0 || left == null ? null : free;
+  const minutesLeft = Math.max(0, Math.min(freeMinutes ?? 0, left ?? 0));
 
   return (
     <Popover
