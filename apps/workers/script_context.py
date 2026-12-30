@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -52,6 +52,9 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 HolderKind = Literal["campaign", "line"]
+
+#: The name the owner's description has among the sources of the work it drafted.
+SIGN_UP_WORDS: Final = "What the owner said when they signed up"
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,6 +139,11 @@ class ScriptContext:
     def document_words(self) -> tuple[tuple[str, str], ...]:
         """Each source's name and words as a writer may read them: redacted, in the budget."""
         return tuple(cleaned_documents(self.words, budget=KNOWLEDGE_DOCUMENT_CHARS))
+
+    @property
+    def said_at_sign_up(self) -> str:
+        """The owner's description, where this is the work it drafted."""
+        return next((said for name, said in self.words if name == SIGN_UP_WORDS), "")
 
     @property
     def documents(self) -> str:
@@ -353,7 +361,7 @@ async def _said_at_sign_up(
     if drafted is None or UUID(str(drafted)) != holder_id:
         return []
     said = str(row.brief or "").strip()
-    return [("What the owner said when they signed up", said)] if said and row.reading else []
+    return [(SIGN_UP_WORDS, said)] if said and row.reading else []
 
 
 async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) -> ScriptContext:

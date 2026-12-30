@@ -849,7 +849,8 @@ def outline_room(context: ScriptContext) -> str:
 def adopting(context: ScriptContext) -> bool:
     """Whether this call takes the adoption / check-in shape (`owner_plan_shapes`): a call
     the agent places whose job is getting people to start or keep using something."""
-    return context.placed and adoption_call(f"{context.main_task} {context.request}")
+    asked = f"{context.main_task} {context.request}"
+    return context.placed and adoption_call(asked, f"{context.situation} {context.said_at_sign_up}")
 
 
 def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:

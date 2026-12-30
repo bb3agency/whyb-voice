@@ -21,6 +21,8 @@ from apps.api.agents.business_fit_rails import (
     without_unfitting_rails,
 )
 from apps.api.agents.call_rules import URGENT_STEP_NAME
+from apps.api.agents.owner_plan_shapes import ADOPTION_KEYS, adoption_call
+from apps.api.agents.owner_words import named_items
 from apps.api.agents.script_plan import plan_from_playbook, skeleton
 from apps.api.agents.starters import build_starter
 from apps.api.campaigns import workspace
@@ -39,7 +41,7 @@ from apps.workers.campaign_script import write_request
 from apps.workers.campaign_script_ask import sourced_in
 from apps.workers.core_labels import labels_from_model
 from apps.workers.lead_fields_draft import READ_AS, Wording, business_context, draft_fields
-from apps.workers.script_writer import write_script
+from apps.workers.script_writer import WriteRequest, adopting, write_script
 from apps.workers.training_sections import refused_as, within, written
 from sqlalchemy import text
 from tests.business_copy_test import copy_dict
@@ -491,3 +493,45 @@ async def test_a_company_that_sells_to_clinics_has_no_patients_on_its_calls(
     clinics = _copy(person="clinic", people="clinics")
     assert copy_worker.people_problems(clinics, inputs.rings) == []
     assert copy_worker.people_problems(patients, None) == []
+
+
+# --- what the owner asks of a script ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "Keep the steps plain, short, and written as what the agent should do.",
+        "Keep it: plain, short and written as what the agent should do",
+    ],
+)
+def test_how_to_write_is_not_something_the_call_must_cover(asked: str) -> None:
+    assert named_items(asked) == []
+    parts = "Make sure it covers the price, a short demo, and simple interest"
+    assert named_items(parts) == ["the price", "a short demo", "simple interest"]
+
+
+GOAL = "Get them to start using it for their clinic."
+
+
+@pytest.mark.parametrize(
+    ("said", "has_it"),
+    [
+        ("Market it into potential customers and get them using it.", False),
+        ("We want new customers.", False),
+        ("Call clinics that signed up last month.", True),
+        ("We want new customers. Call the ones who signed up and get them going.", True),
+        ("", True),
+    ],
+)
+def test_people_new_to_it_are_not_asked_how_it_is_going(said: str, has_it: bool) -> None:
+    assert adoption_call(GOAL, said) is has_it
+    words = ((script_context.SIGN_UP_WORDS, said), ("Website", "Book a demo. Prospects welcome."))
+    assert adopting(_context(main_task=GOAL, words=words)) is has_it
+
+
+async def test_a_goal_of_first_use_for_new_people_is_written_as_a_sale(fake: FakeModel) -> None:
+    words = ((script_context.SIGN_UP_WORDS, "Market it into potential customers."),)
+    context = _context(main_task=GOAL, words=words)
+    script = (await write_script(WriteRequest("whole", context))).script
+    assert not {s.id for s in script.stages} & ADOPTION_KEYS

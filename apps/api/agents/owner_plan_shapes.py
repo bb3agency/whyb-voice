@@ -78,6 +78,10 @@ from apps.api.agents.script_plan import (
 #: what a call is for is written in English (the owner's brief or Pip's main task).
 _ADOPTION: Final = LivePattern(lambda: say("owner_plan_shapes._ADOPTION"), re.IGNORECASE)
 
+#: Whom the call is to: people new to it, or people who have it, whatever else is said.
+_NEW_PEOPLE: Final = LivePattern(lambda: say("owner_plan_shapes._NEW_PEOPLE"), re.IGNORECASE)
+_HAVE_IT: Final = LivePattern(lambda: say("owner_plan_shapes._HAVE_IT"), re.IGNORECASE)
+
 CHECK_KEY: Final = "where-they-are"
 GOING_KEY: Final = "how-it-is-going"
 WHY_KEY: Final = "why-not-yet"
@@ -354,10 +358,14 @@ _PITCH_STEP: Final = LivePattern(lambda: say("owner_plan_shapes._PITCH_STEP"), r
 _SET_UP: Final = LivePattern(lambda: say("owner_plan_shapes._SET_UP"), re.IGNORECASE)
 
 
-def adoption_call(text: str) -> bool:
-    """Whether what the call is for (`text`) is getting people to start or keep using
-    something (`_ADOPTION`)."""
-    return bool(_ADOPTION.search(text))
+def adoption_call(text: str, said: str = "") -> bool:
+    """Whether what the call is for (`text`) is getting people to start or keep using something
+    they have (`_ADOPTION`). `said`: what else the owner said of these people. To somebody new to
+    it, "get them to start using it" is a sale, and asking how it is going makes no sense."""
+    if not _ADOPTION.search(text):
+        return False
+    people = f"{text} {said}"
+    return bool(_HAVE_IT.search(people)) or not _NEW_PEOPLE.search(people)
 
 
 def _required(way: WayOut) -> bool:
