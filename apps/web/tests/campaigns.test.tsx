@@ -396,6 +396,19 @@ describe("the number picker", () => {
   });
 });
 
+describe("the calling number once a start is planned", () => {
+  it("says how to change it, and not that the checks passed", async () => {
+    const { container } = await renderClientPage(
+      campaignPage(),
+      detail(progressFixture({ status: "scheduled", scheduled_start_at: "2027-01-01T05:00:00Z", total: 3, to_call: 3 })),
+    );
+    await openTab("Settings");
+    if (!screen.queryByRole("combobox", { name: /^Calling from/ })) fireEvent.click(await screen.findByRole("button", { name: /^Call settings/ }));
+    expect(await screen.findByText("Cancel the planned start to change this.")).toBeTruthy();
+    expect(container.textContent).not.toContain("the checks passed on this number");
+  });
+});
+
 describe("creating a campaign", () => {
   it("makes one draft with the first agent that can call, and nothing else", async () => {
     const rendered = await renderClientPage(
