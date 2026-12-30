@@ -848,4 +848,9 @@ describe("a tablet", () => {
     // `flex-1` starts from no width, so the figures never left the line and the heading gave way.
     expect(client("IncomingCalls.tsx")).toMatch(/<div className="flex min-w-0 flex-auto items-center gap-3 max-sm:basis-full">/);
   });
+
+  it("keeps the two words of New agent one space apart", () => {
+    // Loose in the button they are two flex items, with its gap as well as the space between them.
+    expect(client("agents", "page.tsx")).toMatch(/<span>\s*New\{" "\}<span className="max-sm:sr-only">agent<\/span>\s*<\/span>/);
+  });
 });
