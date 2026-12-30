@@ -113,7 +113,7 @@ export const page: IntegrationPageCopy = {
         {
           kind: "list",
           items: [
-            "Read or answer replies. They arrive wherever you see messages for that number today. A new number you connect through Meta only sends: we do not show you what people write back to it.",
+            "Answer replies, or show them to you. They arrive wherever you see messages for that number today. On a new number connected through Meta we look only for a STOP, and then send that person no more.",
             "Send in bulk. A message after a missed call, or a reminder, is set up separately as a Follow-up.",
             "Read your chats, contacts or groups.",
           ],
@@ -138,7 +138,7 @@ export const page: IntegrationPageCopy = {
     { label: "Interakt Help, Where to find API key in Interakt", href: "https://support.interakt.ai/portal/en/kb/articles/where-to-find-api-key-in-interakt", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-30",
   related: ["/integrations/razorpay", "/integrations/google-calendar", "/jobs/reminders"],
   closing: "Connect WhatsApp",
 };

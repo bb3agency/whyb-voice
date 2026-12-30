@@ -79,7 +79,7 @@ export const page: TradePageCopy = {
           items: [
             "One demo car: connect one Google Calendar. The agent reads each time as free or taken.",
             "Several demo cars on one line: the agent uses one calendar on each line, so let it note the model and let the showroom give the time.",
-            "Add the drive date to what the agent writes down, and a [message and a call](/jobs/reminders) can go out the day before.",
+            "Each booked drive gets a [reminder call](/jobs/reminders) before it. You choose how long before.",
           ],
         },
       ],
@@ -124,7 +124,7 @@ export const page: TradePageCopy = {
     },
   ],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-30",
   related: ["/jobs/campaigns", "/jobs/reminders", "/integrations"],
   closing: "Try it for your dealership",
 };

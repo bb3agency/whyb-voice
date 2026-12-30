@@ -837,6 +837,24 @@ describe("a signed-in person who may not belong on this form", () => {
     expect(screen.getByRole("link", { name: "Open it" }).getAttribute("href")).toMatch(/\/c$/);
   });
 
+  it("promises an owner of another business no free trial before it is known", async () => {
+    stubApi({
+      "GET /v1/auth/client/accounts": { accounts: [{ slug: "sri-sai", name: "Sri Sai Tiles", role: "owner" }], more: false },
+      "POST /v1/auth/signup/slug-availability": (call: ApiCall) => ({
+        slug: (JSON.parse(call.body ?? "{}") as { slug: string }).slug,
+        available: true,
+        reason: null,
+        message: null,
+        suggestion: null,
+        free_trial: false,
+      }),
+    });
+    await mount();
+    expect(pageText()).not.toContain("Free trial starts now");
+    fireEvent.change(screen.getByLabelText("Business name"), { target: { value: "Rytu Khata" } });
+    expect(await screen.findByText(/Your other business used the free trial/, {}, { timeout: 3000 })).toBeTruthy();
+  });
+
   it("still shows the form when the businesses cannot be read", async () => {
     stubApi({ "GET /v1/auth/client/accounts": problem(500, { title: "Server error" }) });
     await mount();

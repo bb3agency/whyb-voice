@@ -111,7 +111,7 @@ export default function WhyWhybPage() {
           title="Day and night, several calls at once"
           lede={
             <>
-              At low volume, an agent and a telecaller cost about the same to run.{" "}
+              With a full day of calls, an agent and a telecaller cost about the same to run.{" "}
               <Link href="/roi" className={INLINE_LINK}>
                 Compare with hiring
               </Link>

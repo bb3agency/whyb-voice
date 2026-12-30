@@ -54,7 +54,7 @@ export const page: IntegrationPageCopy = {
           kind: "script",
           caption: "A made-up example for an office in Rajahmundry",
           lines: [
-            { who: "Agent", says: "Good morning, this is the AI assistant from Godavari Homes. You enquired on 99acres about the two bedroom flat in Danavaipeta. Is this a good time?" },
+            { who: "Agent", says: "Good morning, I am calling from Godavari Homes. You enquired on 99acres about the two bedroom flat in Danavaipeta. Is this a good time?" },
             { who: "Buyer", says: "Yes, is it still there?" },
             { who: "Agent", says: "I will have the office confirm that today. May I ask your budget, and whether you need a loan?" },
             { who: "Buyer", says: "Up to fifty five lakhs, with a loan." },
@@ -127,7 +127,7 @@ export const page: IntegrationPageCopy = {
     { label: "LeadSquared Help, Integrate MagicBricks with LeadSquared", href: "https://help.leadsquared.com/?p=16722", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-30",
   related: ["/jobs/lead-call", "/integrations/google-calendar", "/integrations/leadsquared"],
   closing: "Connect your property portals",
 };

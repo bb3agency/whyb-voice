@@ -57,8 +57,8 @@ export const metadata: Metadata = publicPageMetadata({
 const AGAINST: readonly Detail[] = [
   {
     key: "close",
-    name: "When you get few calls",
-    words: <p>At low volume a small team can cost the same as us or less, and the result says so.</p>,
+    name: "When a telecaller is busy all day",
+    words: <p>A person who talks for most of the shift can cost the same as us or less, and the result says so.</p>,
   },
   {
     key: "sales",

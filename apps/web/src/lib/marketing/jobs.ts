@@ -12,8 +12,9 @@ import type { TeluguCopy } from "@/components/marketing/estate/blocks";
  * - lead call: the `call_new_leads` and `qualify_new_leads` starters, lead sources
  *   (`docs/WEBHOOKS.md` §2);
  * - campaigns: the launch check (`campaigns/service`), source and consent date required;
- * - reminders: `follow_ups/starters._reminders` (the day before at 10:00 and three hours
- *   later; a payment date two days before and a day later).
+ * - reminders: `appointments/calls.plan` for a booking (how long before is a console setting, so
+ *   the page gives no figure); `follow_ups/starters._reminders` for any other date (the day
+ *   before at 10:00 and three hours later; a payment date two days before and a day later).
  *
  * `telugu` is null until the founder writes it; nothing is machine-translated.
  */
@@ -181,20 +182,23 @@ export const JOBS: readonly JobCopy[] = [
     slug: "reminders",
     title: "Reminder calls before a date — WHYB Voice",
     description:
-      "A WhatsApp reminder before a date your agent wrote down, then a call. For " +
-      "appointments, renewals and payments.",
+      "Your agent calls each person before their booking and asks if they are coming. Other " +
+      "dates, such as a payment, can get a WhatsApp first, then a call.",
     heading: "Reminder calls",
-    lede: "Before a visit or a payment date, a WhatsApp can go out, then a call.",
+    lede: "Your agent calls before a visit or a payment date. A WhatsApp can go first.",
     runs: [
       {
-        title: "The agent notes a date",
-        body: "On a call, it writes down a date your kind of business asks for.",
+        title: "Bookings are called by themselves",
+        body:
+          "Your agent calls each person before their booking, asks if they are coming and writes " +
+          "down the answer. If they want another day, it can move the booking.",
       },
       {
-        title: "A message, then a call",
+        title: "Other dates: a message, then a call",
         body:
-          "A WhatsApp goes at 10am the day before, then a call three hours later. For a payment " +
-          "date, the message goes two days before and the call a day after it.",
+          "For another date the agent wrote down, a WhatsApp goes at 10am the day before, then a " +
+          "call three hours later. For a payment date, the message goes two days before and the " +
+          "call a day after it.",
       },
       {
         title: "The same checks",
@@ -205,7 +209,8 @@ export const JOBS: readonly JobCopy[] = [
       },
     ],
     yours: [
-      "Which date a reminder follows",
+      "How long before a booking the call goes, or none at all",
+      "Which other dates get a reminder",
       "The WhatsApp message",
       "Which agent calls, and what it says",
     ],

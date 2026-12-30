@@ -108,9 +108,9 @@ export const page: ContentPageCopy = {
         {
           kind: "steps",
           items: [
-            { title: "It needs the date", body: "The reminder follows a date on the customer's record, such as a visit date the agent wrote down when they booked by phone." },
-            { title: "A WhatsApp goes first", body: "The ready-made reminder sends it at 10 am the day before. You need an approved message, and the customer must have agreed to hear from you on WhatsApp." },
-            { title: "Then the call", body: "Three hours later the agent calls. You can change the times, the message and what the agent says, or leave the message out." },
+            { title: "It needs the booking", body: "Bookings come from a call, from your Google Calendar, from a list, or are typed in on your Appointments page." },
+            { title: "Then it calls", body: "It calls each person before their time and asks if they are coming. You choose how long before, how often it tries again, or no call at all." },
+            { title: "A WhatsApp can go for other dates", body: "For a date that is not a booking, a ready-made reminder sends a WhatsApp at 10 am the day before and calls three hours later. You need an approved message, and the customer must have agreed to hear from you on WhatsApp." },
           ],
         },
         {
@@ -126,7 +126,7 @@ export const page: ContentPageCopy = {
   ],
   sources: [],
   published: "2026-12-23",
-  updated: "2026-12-29",
+  updated: "2026-12-30",
   related: ["/jobs/reminders", "/guides/payment-reminder-call-script", "/business-types", "/trust"],
   closing: "Try it on your own phone",
 };
