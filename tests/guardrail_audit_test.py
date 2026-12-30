@@ -1236,8 +1236,6 @@ class TestRedactionExposure:
             # our own sentences redacted on write.
             "CopilotActionOut.summary",
             "CopilotJobProgressOut.text",
-            # D-788: our own fixed disclosure the owner reads before turning Pip on.
-            "CopilotConsentOut.text",
             # D-882: an agent's composed instructions on an admin-only, audited read; the
             # business's own words and our rules, never a caller's.
             "PromptLayerOut.text",

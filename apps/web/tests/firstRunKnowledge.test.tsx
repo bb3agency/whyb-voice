@@ -68,7 +68,7 @@ function open(first: FirstRun, over: Routes = {}) {
     "/v1/first-run": first,
     "/v1/agents": [],
     "/v1/business-profile": businessProfileFixture(),
-    "/v1/copilot/consent": { status: "accepted", can_accept: true, can_withdraw: true, text: "", text_sha256: "a", version: 1, accepted_at: null, withdrawn_at: null },
+    "/v1/copilot/consent": { status: "accepted", can_accept: true, can_withdraw: true, accepted_at: null, withdrawn_at: null },
     "/v1/agents/engine-catalogue": { available: true, voices: [], models: [] },
     "/v1/kb/knows": NO_FACTS,
     ...over,

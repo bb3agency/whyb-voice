@@ -86,12 +86,12 @@ export const DPA: LegalDocument = {
               "for, and giving the notice the law requires to, the people whose data you " +
               "put into WHYB Voice — your callers, leads and contacts; what you and your " +
               "people type into the in-app assistant, attach to it or ask it to read; " +
-              "turning the assistant on, because the account owner's tick is your " +
+              "letting the assistant read your account, because that is your " +
               "instruction to process that data with AI models (clause 2); and your own " +
               "use of the answers it gives.",
             "WHYB Voice is not responsible for: that data, how it was collected and your " +
               "lawful basis for it; your notices to and consents from your callers, leads " +
-              "and contacts; your instructions, including turning the assistant on; what " +
+              "and contacts; your instructions, including letting the assistant read your account; what " +
               "your people enter into the assistant; and the decisions you take on what " +
               "the assistant or an agent produces. You warrant those matters, and the " +
               "indemnity in clause 14.2 of the Terms of Service covers them.",
@@ -189,10 +189,12 @@ export const DPA: LegalDocument = {
               "confirmation, subject to the same permission checks and the same " +
               "compliance gates as the equivalent button, that carries it out. Anything " +
               "it does on your account is therefore your instruction and not ours.",
-            "The assistant is off for your account until your account owner turns it " +
-              "on by ticking a box in its panel, once, for the whole account; we record " +
-              "who ticked it, when, and the version of the statement they were shown, " +
-              "and ask again if that statement changes materially. That tick is your " +
+            "The in-app assistant is on from the start. By accepting these terms you " +
+              "instruct us to let it read your account to help you. This includes people's " +
+              "phone numbers, contact details and call transcripts, which are sent unmasked " +
+              "to the AI models that answer it. The account owner can turn it off in Settings " +
+              "at any time. We record who accepted these terms, who turned it off or on " +
+              "again, and when. That is your " +
               "documented instruction to send, unmasked, to the language-model providers " +
               "that answer the assistant: what your people type, the files they attach, " +
               "and what it reads in your account to answer them — your callers', leads' " +
@@ -794,8 +796,8 @@ export const DPA: LegalDocument = {
                 "Client's dashboard, which reads the Client's own records — leads, " +
                 "calls, campaigns, agents and knowledge content — to answer the " +
                 "questions the Client's own users put to it, and which proposes changes " +
-                "for one of those users to confirm. It runs only after the Client's " +
-                "account owner has turned it on (clause 2). From then on, what a user " +
+                "for one of those users to confirm. It is on from the start, and the Client's " +
+                "account owner can turn it off (clause 2). While it is on, what a user " +
                 "types, the files they attach (pictures, PDFs and the text found in them, " +
                 "and the text of text, CSV, Word, Excel and PowerPoint files) and what the " +
                 "assistant reads in the account — including phone numbers, contact details " +
@@ -889,8 +891,8 @@ export const DPA: LegalDocument = {
                   "at start-up in four directions, including that every declared permission " +
                   "is actually held by some role.",
                 "Two capabilities inside a Client account are stated separately because " +
-                  "they moved. Staff may open the in-app assistant once the account owner " +
-                  "has turned it on, which spends the account's AI allowance and is " +
+                  "they moved. Staff may open the in-app assistant while it " +
+                  "is on, which spends the account's AI allowance and is " +
                   "therefore treated as a change-making permission rather than a read; it " +
                   "reads full transcripts to answer whoever asks it, and each such read is " +
                   "audited. Staff may curate the knowledge the " +

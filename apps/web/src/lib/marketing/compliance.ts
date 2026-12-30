@@ -143,8 +143,8 @@ export const DATA_PROMISES: readonly { term: string; detail: string }[] = [
     term: "Transcripts are masked on screen",
     detail:
       "Call transcripts show with numbers and IDs masked, and seeing the raw text takes " +
-      "the right role. If your account owner turns Pip on, Pip reads your data in full " +
-      "to answer your team.",
+      "the right role. Pip reads your data in full to answer your team, until your account " +
+      "owner turns it off.",
   },
   {
     term: "Deletion produces a certificate",

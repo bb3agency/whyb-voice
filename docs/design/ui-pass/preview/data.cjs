@@ -181,7 +181,7 @@ HAND.GoLiveOut = (o, i, ctx) => onTrial(ctx)
   : { ...o, due: false, dismissed_at: null, finished_at: ago(800), owed_at: null, current: "done", verify: "done", number: "done", numbers: 3, live_agents: 2, live_lines: 2, agreements: "done", pledge: "done", switch_on: "done" };
 HAND.FirstRunOut = (o, i, ctx) => ({ ...o, due: NEW(ctx), dismissed_at: null, finished_at: NEW(ctx) ? null : ago(2000), agent_id: NEW(ctx) ? null : agentId(0), brief: NEW(ctx) ? null : "Dental and eye clinic in Guntur, open 9 to 7.", line_id: NEW(ctx) ? null : uuid("line", 0), campaign_id: null, jobs: NEW(ctx) ? [] : ["answer_calls"], language_primary: NEW(ctx) ? null : "te-IN", languages_extra: [], documents: [], recordings_left: 5, documents_left: 5, build: { status: NEW(ctx) ? "idle" : "done", builds_left: 3, disclosure: null, steps: [] }, questions: { status: "idle", disclosure: null, items: [] }, default_agent: { name: "Asha", gender: "female", voice_id: "demo-voice-1" } });
 HAND.LegalReadinessOut = () => ({ ...F.LEGAL_READY });
-HAND.CopilotConsentOut = (o) => ({ ...o, status: "accepted", accepted_at: ago(500), withdrawn_at: null, can_accept: true, can_withdraw: true, version: "3", text: "Pip reads what you type and what you ask it to open." });
+HAND.CopilotConsentOut = (o) => ({ ...o, status: "accepted", accepted_at: ago(500), withdrawn_at: null, can_accept: false, can_withdraw: true });
 HAND.ClientMaintenanceOut = () => ({ state: "none", starts_at: null, ends_at: null, reason: null });
 HAND.PinPageOut = (o) => ({ ...o, max_pins: 8, pins: o.pins.slice(0, 2).map((p, i) => ({ ...p, id: `pin-${i}`, title: ["Calls this week", "Calls by day"][i], position: i })) });
 const weekDays = Array.from({ length: 7 }, (_, i) => day(6 - i));

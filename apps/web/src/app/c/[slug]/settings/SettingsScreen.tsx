@@ -29,6 +29,7 @@ import { AppLanguageRow } from "./AppLanguage";
 import { BillingAddressRow } from "./BillingAddress";
 import { BookingsPageRow } from "./BookingsPage";
 import { NotesLanguageRow } from "./NotesLanguage";
+import { PipRow } from "./PipRow";
 
 /** What a row says of its page now. Nothing at all while that is not read, or may not be. */
 type Now = { value?: string; chip?: string; done?: boolean };
@@ -38,7 +39,7 @@ const PARTS: readonly { heading: string; fold?: ReactNode; rows: readonly string
   { heading: "Business", fold: <BookingsPageRow />, rows: ["business", "your-words", "team", "alerts"] },
   { heading: "Calls", fold: <NotesLanguageRow />, rows: ["call-notices", "models", "do-not-call", "messaging-consent"] },
   { heading: "Papers", rows: ["agreements", "verify-business", "data-rights", "caller-notice", "breach-playbook"] },
-  { heading: "Account", fold: <><AppLanguageRow /><BillingAddressRow /></>, rows: ["close-account"] },
+  { heading: "Account", fold: <><AppLanguageRow /><PipRow /><BillingAddressRow /></>, rows: ["close-account"] },
 ];
 export const SETTINGS_ROWS = PARTS.flatMap((part) => part.rows);
 

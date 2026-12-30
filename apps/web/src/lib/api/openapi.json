@@ -26678,32 +26678,9 @@
         "title": "CopilotConfirmSetOut",
         "type": "object"
       },
-      "CopilotConsentIn": {
-        "additionalProperties": false,
-        "description": "Echoes what the panel showed, so a panel opened before a new version cannot accept\nwords the owner never saw.",
-        "properties": {
-          "text_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Text Sha256",
-            "type": "string"
-          },
-          "version": {
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "version",
-          "text_sha256"
-        ],
-        "title": "CopilotConsentIn",
-        "type": "object"
-      },
       "CopilotConsentOut": {
         "additionalProperties": false,
-        "description": "Whether Pip is on for this account, and what the owner reads to turn it on (D-788).\n\n`status` is `accepted` or `not_required` (the admin console) when Pip may answer;\n`required`, `outdated` and `withdrawn` (the owner turned it off, D-839) lock it.\n`can_accept` and `can_withdraw` say whether THIS person may turn it on or off: the account\nowner, signed in as themselves. The text is served rather than kept in the browser so the\nwords shown and the hash recorded cannot come from two places.",
+        "description": "Whether Pip is on for this account (D-1363).\n\n`status` is `accepted` or `not_required` (the admin console) when Pip may answer.\n`terms_due` (the owner must accept the updated agreements first) and `withdrawn` (the owner\nturned it off, D-839) lock it. `can_accept` says whether THIS person may do what unlocks it,\naccepting the agreements or the switch, and `can_withdraw` whether they may turn it off: the\naccount owner, signed in as themselves.",
         "properties": {
           "accepted_at": {
             "anyOf": [
@@ -26728,24 +26705,11 @@
           "status": {
             "enum": [
               "accepted",
-              "required",
-              "outdated",
+              "terms_due",
               "withdrawn",
               "not_required"
             ],
             "title": "Status",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          },
-          "text_sha256": {
-            "title": "Text Sha256",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
             "type": "string"
           },
           "withdrawn_at": {
@@ -26763,9 +26727,6 @@
         },
         "required": [
           "status",
-          "version",
-          "text",
-          "text_sha256",
           "can_accept",
           "can_withdraw",
           "accepted_at",
@@ -26892,7 +26853,7 @@
       },
       "CopilotField": {
         "additionalProperties": false,
-        "description": "One form control as the browser sees it.\n\n`writable` DEFAULTS TO FALSE, which is the one default in this file that is a security\ndecision rather than a convenience. A field the browser forgot to describe is a field\nthe copilot may not touch; the opposite default would make an omission in the browser\nhalf into a write the server permits.\n\n`redacted` says the browser has substituted a placeholder for a value it considers\npersonal and will substitute the real one back locally, so the model can name the\nfield's value by its placeholder. The server no longer refuses a screen that still\ncarries one (D-788: Pip runs only on accounts whose owner turned it on, and the admin\nconsole is exempt).",
+        "description": "One form control as the browser sees it.\n\n`writable` DEFAULTS TO FALSE, which is the one default in this file that is a security\ndecision rather than a convenience. A field the browser forgot to describe is a field\nthe copilot may not touch; the opposite default would make an omission in the browser\nhalf into a write the server permits.\n\n`redacted` says the browser has substituted a placeholder for a value it considers\npersonal and will substitute the real one back locally, so the model can name the\nfield's value by its placeholder. The server no longer refuses a screen that still\ncarries one (D-788: Pip runs only on accounts it is on for, and the admin\nconsole is exempt).",
         "properties": {
           "help": {
             "anyOf": [
@@ -129043,7 +129004,7 @@
     },
     "/v1/copilot/consent": {
       "get": {
-        "description": "Whether Pip is on, off until the owner turns it on, or turned off by the owner, with the disclosure the owner reads. `can_accept` and `can_withdraw` say whether the person asking may turn it on or off. Readable while it is off, because that is when the answer matters.",
+        "description": "Whether Pip is on, waiting for the owner to accept the updated agreements, or turned off by the owner. `can_accept` and `can_withdraw` say whether the person asking may put that right or turn it off. Readable while it is off, because that is when the answer matters.",
         "operationId": "read_copilot_consent_v1_copilot_consent_get",
         "responses": {
           "200": {
@@ -129071,18 +129032,8 @@
         "x-whyb-realm": "client"
       },
       "post": {
-        "description": "Records that the account owner read the disclosure Pip shows and turned Pip on for everyone on the account, with the version and a hash of the exact text, in an append-only record and the audit log. Only the account owner can do it, and an impersonated session cannot. A version or text that is no longer current is refused rather than recorded.",
-        "operationId": "accept_copilot_consent_v1_copilot_consent_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CopilotConsentIn"
-              }
-            }
-          },
-          "required": true
-        },
+        "description": "Records that the account owner turned Pip on again for everyone on the account after turning it off, in an append-only record and the audit log. Only the account owner can do it, and an impersonated session cannot. Refused `copilot_consent_required` while the account has not accepted the agreements that let Pip read it. Nothing is recorded when it is on already.",
+        "operationId": "turn_copilot_on_v1_copilot_consent_post",
         "responses": {
           "201": {
             "content": {
@@ -129101,7 +129052,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Turn Pip on for this account (the account owner, once)",
+        "summary": "Turn Pip on again for this account (the account owner)",
         "tags": [
           "copilot"
         ],
@@ -129111,7 +129062,7 @@
     },
     "/v1/copilot/consent/withdraw": {
       "post": {
-        "description": "Records that the account owner turned Pip off for everyone on the account, as a new row in the append-only record and the audit log; the acceptance it ends stays on record. From then on every ask and upload is refused, and a background task or routine that starts is refused `copilot_consent_required`, until the owner turns it on again. Only the account owner can do it, and an impersonated session cannot. Refused `copilot_consent_not_on` when Pip is not on.",
+        "description": "Records that the account owner turned Pip off for everyone on the account, as a new row in the append-only record and the audit log. From then on every ask and upload is refused, and a background task or routine that starts is refused `copilot_consent_required`, until the owner turns it on again. Only the account owner can do it, and an impersonated session cannot. Refused `copilot_consent_not_on` when Pip is not on.",
         "operationId": "withdraw_copilot_consent_v1_copilot_consent_withdraw_post",
         "responses": {
           "201": {

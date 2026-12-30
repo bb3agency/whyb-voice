@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
@@ -190,10 +190,7 @@ describe("the owner's rules among the pinned facts", () => {
 });
 
 const PIP_OFF = {
-  status: "required",
-  version: "1",
-  text: "When Pip is on...",
-  text_sha256: "x",
+  status: "withdrawn",
   can_accept: true,
   can_withdraw: false,
   accepted_at: null,
@@ -206,6 +203,18 @@ describe("what Pip being off leaves an agent unable to find", () => {
     expect(await screen.findByText(/agents also find answers by meaning/)).toBeTruthy();
     const turnOn = screen.getByRole("link", { name: "Turn on Pip" });
     expect(turnOn.getAttribute("href")).toMatch(/\/assistant$/);
+  });
+
+  it("leads to the terms, for an account that has not accepted them", async () => {
+    const due = { ...PIP_OFF, status: "terms_due" };
+    await renderKnowledge({ "/v1/copilot/consent": due });
+    expect(await screen.findByText(/agents also find answers by meaning/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Read our terms" }).getAttribute("href")).toMatch(/\/agreements$/);
+    expect(screen.queryByRole("link", { name: "Turn on Pip" })).toBeNull();
+    cleanup();
+    await renderKnowledge({ "/v1/copilot/consent": { ...due, can_accept: false } });
+    expect(await screen.findByText(/starts once the account owner accepts our terms/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Read our terms" })).toBeNull();
   });
 
   it("names who can, for someone who cannot", async () => {

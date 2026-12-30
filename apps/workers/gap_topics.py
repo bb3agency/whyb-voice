@@ -287,7 +287,7 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
         return "no_gaps"
     async with tenant_session(tenant_id) as session:
         # Nobody asked for this run: it follows a call. So the callers' questions reach a
-        # model only once the owner has turned Pip on; until then the keyword topics stay.
+        # model only while Pip is on; until then the keyword topics stay.
         if not await account_content_may_reach_models(session, tenant_id=tenant_id):
             return "no_consent"
         try:

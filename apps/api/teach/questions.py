@@ -431,8 +431,8 @@ async def queue_likely(
     session: AsyncSession, kind: HolderKind, holder_id: UUID, script: CallScript | None
 ) -> bool:
     """In the transaction that saved a script: ask for the answers its callers will need and
-    nothing holds. Nobody pressed a button for it, so an account whose owner has not turned Pip
-    on is left with the questions no model is needed for."""
+    nothing holds. Nobody pressed a button for it, so an account Pip is not on
+    for is left with the questions no model is needed for."""
     if script is None or script.raw_override or not script.stages:
         return False
     table = "campaigns" if kind == "campaign" else "inbound_lines"
@@ -453,7 +453,7 @@ async def queue_likely(
     return True
 
 
-#: The campaigns and lines, newest change first, read for likely questions when an owner turns Pip
+#: The campaigns and lines, newest change first, read for likely questions when Pip comes
 #: on. Each is one request on the client's AI allowance.
 LIKELY_WHEN_PIP_IS_ON: Final = 10
 

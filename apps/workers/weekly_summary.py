@@ -4,7 +4,7 @@ One model call per account per IST week (two when the first answer needs its rep
 background leg (`background_leg`: our Gemini
 first, Azure only where configured, never the Sarvam standby, whose terms permit training on
 its inputs). The input is `WeekFigures`, counts and the account's own campaign and step names,
-never a transcript (hard rule 6), and it waits for the owner to have turned Pip on, as every
+never a transcript (hard rule 6), and it waits until Pip is on, as every
 background read of account content does (`account_content_may_reach_models`).
 
 IDEMPOTENCY. Each account is written inside one transaction holding a transaction-scoped

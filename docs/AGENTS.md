@@ -66,7 +66,7 @@ Multi-tenant AI voice-agent SaaS (India, Telugu-first). Outside the
 call, two language legs are ours: **dashboard AI** on **our Gemini first** (D-899), then
 **Azure OpenAI in East US 2** where configured (`AZURE_LOCATION`, `eastus2`; default
 `AZURE_OPENAI_DEFAULT_MODEL`, `gpt-4o-mini`), then the Sarvam standby, under
-D-127's redaction rules (Pip excepted once the account owner turns it on, D-788: its primary
+D-127's redaction rules (Pip excepted while it is on for the account, D-788, D-1363: its primary
 model then receives what is typed, attached and read unmasked; the standby stays masked); and
 the **first post-call extraction on Sarvam, permanently**,
 because it reads the raw transcript (`GEMINI_EXTRACTION_DEFAULT is False`). What a client

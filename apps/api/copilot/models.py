@@ -517,11 +517,12 @@ class AdminCopilotAction(_ActionColumns, PKMixin, TimestampMixin, Base):
 
 
 class CopilotConsent(PKMixin, Base):
-    """An account owner turning Pip on for the whole account (D-788, migration
-    `b4d7e2a9c815`).
+    """An account owner switching Pip on or off for the whole account (D-788, D-1363, migration
+    `b4d7e2a9c815`). An account whose owner never touched the switch has no row: its agreements
+    decide (`copilot/consent.read_consent`).
 
-    APPEND-ONLY (`APPEND_ONLY_TABLES`): accepting a new disclosure version is a new row, and
-    the one it supersedes survives, because "was Pip on, under which words, when this was
+    APPEND-ONLY (`APPEND_ONLY_TABLES`): each switch is a new row, and the one it supersedes
+    survives, because "was Pip on, under which words, when this was
     sent" is asked after the fact. `copilot/consent.read_consent` judges the latest row.
 
     `kind` (D-839): the owner turning Pip off is a `withdrawn` row, not an edit. On it,

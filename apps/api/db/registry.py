@@ -569,7 +569,7 @@ TENANT_TABLES = [
     # The API activity log (same migration, W2.8): route templates, statuses and problem
     # codes, never a path, query or body. NOT append-only: kept 30 days, then deleted.
     "api_requests",
-    # An account owner turning Pip on (migration b4d7e2a9c815, D-788): who accepted which
+    # An account owner switching Pip on or off (migration b4d7e2a9c815, D-788): who accepted which
     # disclosure version, when, over which text. Append-only — see APPEND_ONLY_TABLES.
     "copilot_consents",
     # The assistant's activity log and its background jobs (migration e6c2a9d41f07,
@@ -1565,7 +1565,7 @@ APPEND_ONLY_TABLES = [
     # The no-cold-calls pledge (D-692): who accepted which version, when, over which text.
     # A consent record for `legal_acceptances`' reason — an edited acceptance proves nothing.
     "outbound_pledge_acceptances",
-    # The owner turning Pip on (D-788), for the pledge's reason one line up.
+    # The owner switching Pip (D-788), for the pledge's reason one line up.
     "copilot_consents",
     # The engine-facing config snapshot and the worker's report of what it loaded (D-592,
     # migration d4e1c7a09b35). Append-only for `platform_model_prices`' reason, pointed at

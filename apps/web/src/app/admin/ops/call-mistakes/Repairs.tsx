@@ -58,7 +58,7 @@ export function repairsLine(data: Repairs): string {
     `${formatCount(proving)} being worked on`,
     `${formatCount(waiting)} waiting for a person`,
   ];
-  if (pip_off > 0) parts.push(`${formatCount(pip_off)} waiting for the owner to turn Pip on`);
+  if (pip_off > 0) parts.push(`${formatCount(pip_off)} waiting until Pip is on for the account`);
   return `${parts.join(" · ")}.`;
 }
 

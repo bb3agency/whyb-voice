@@ -483,8 +483,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:54e437a2404cb60e58c30d2cb6f421454a8008d60782313ec2baf17a596b7c1e",
       },
+      // D-1363: the in-app assistant is on from the start and the account owner can turn it off;
+      // sections 3.2, 4.2, 6, 8 and 10 no longer say that it waits for the owner's tick. MATERIAL:
+      // what a client is told of when their account is read.
+      {
+        revision: "42",
+        material: true,
+        contentHash: "sha256:ba3a69c08d2b251bffc7668ec582b9302ea5a13ce9b36b81b265d7ac13457dfd",
+      },
     ],
-    effectiveDate: "2026-12-29",
+    effectiveDate: "2026-12-30",
   },
   terms: {
     title: "Terms of Service",
@@ -722,6 +730,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "30",
         material: false,
         contentHash: "sha256:9c54b56c97f2f5a4ac624e0b9a20652544b33123f4f2524fcf4c875d8c0ccf06",
+      },
+      // D-1363: clause 5 says the in-app assistant is on from the start, by the client's instruction
+      // in these terms, and that the account owner can turn it off; clauses 4 and 14.2 follow.
+      // MATERIAL: accepting is now the instruction the owner's tick was.
+      {
+        revision: "31",
+        material: true,
+        contentHash: "sha256:b71c249976fd92a18856d021f9b53353e437c3746a5012a3317a596ef9683733",
       },
     ],
     effectiveDate: "2026-12-30",
@@ -1040,6 +1056,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "27",
         material: true,
         contentHash: "sha256:6a1ebe000caa233bcf4e9c3dee8605610388389e983c9b981a824a7708187016",
+      },
+      // D-1363: clause 2 makes accepting the instruction to let the in-app assistant read the
+      // account, on from the start until the account owner turns it off; clause 1 and Annexes A and
+      // B follow. MATERIAL: the documented instruction changes.
+      {
+        revision: "28",
+        material: true,
+        contentHash: "sha256:58dad35c3a2f329a4f2e1aa88e277e6841ae6644d03811e639fee3fcae1b3a8a",
       },
     ],
     effectiveDate: "2026-12-30",
@@ -1379,6 +1403,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "35",
         material: true,
         contentHash: "sha256:99bd8a434e5d9d809a8c75bc37f3ffc44199a408891347a5deef2d435b3ec2dd",
+      },
+      // D-1363: the language-models row and section 3.5 say that the in-app assistant is on from the
+      // start and the account owner can turn it off. MATERIAL: an existing company receives it
+      // without the owner's tick.
+      {
+        revision: "36",
+        material: true,
+        contentHash: "sha256:f02d5d8f5420e153444dd5f4088d30603ff849ad783d2c70f937e6364377bace",
       },
     ],
     effectiveDate: "2026-12-30",

@@ -20,8 +20,8 @@ A moment is used only if the judge finds the mistake in the reply the caller rea
 model's reading of the call found it and no check can (`repair_map.Proof` "reading"), a model is
 asked the same yes or no about every reply, the recorded one among them.
 
-PRIVACY. Only redacted turns are read (`transcript_turns.text_redacted`), only for an account whose
-owner has Pip on (the caller checks), and no word of them is logged or stored: a proof is counts.
+PRIVACY. Only redacted turns are read (`transcript_turns.text_redacted`), only for an account Pip
+is on for (the caller checks), and no word of them is logged or stored: a proof is counts.
 
 MONEY. Every answer is our own cost, on the platform's ledger under the client it was for
 (`platform_ai_usage`, feature `repair_replay`), never on the client's allowance, and so is a

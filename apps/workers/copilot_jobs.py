@@ -139,7 +139,7 @@ async def run_copilot_job(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             question,
             tenant_leg=model_tiers.tier_leg(model_tiers.route_tier(job.goal, background=True)),
             allow_azure=get_settings().copilot_azure_fallback,
-            # Unmasked: the gate above refused an account that has not turned Pip on. No
+            # Unmasked: the gate above refused an account Pip is not on for. No
             # caller address: nobody is connected to a background task.
             tool_context=ToolContext(
                 tenant_id=tenant_id,

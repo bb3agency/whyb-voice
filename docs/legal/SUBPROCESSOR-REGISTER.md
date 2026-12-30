@@ -281,13 +281,13 @@ category rows say the same facts without the names. Evidence classes follow hard
 - The in-app assistant (including the fallback for a client whose own model cannot serve
   the assistant, and the daily memory distillation job). The in-call model is our Gemini, so
   Microsoft receives no call turns.
-- Receives (D-788, 15 Oct 2026): nothing from a client account until its owner ticks the
-  assistant's consent box; after that, UNMASKED: what a user types, files they attach (D-781),
+- Receives (D-788; D-1363, 30 Dec 2026): nothing from a client account until it has accepted the
+  agreements that let the assistant read it, nor while its owner has it turned off; otherwise UNMASKED: what a user types, files they attach (D-781),
   and look-up results (leads and contacts with phone numbers and contact details, calls with
   full raw transcripts and unredacted summaries, campaign and agent names, counts, knowledge).
   Each raw-transcript read writes an audit entry. The admin console's assistant is never
-  masked and needs no tick. Public page: privacy 24, terms 18, DPA 16, sub-processors 23, all
-  MATERIAL (`docs/evidence/pip-consent-2026-10.md`).
+  masked and has no such switch. Public page: privacy 42, terms 31, DPA 28, sub-processors 36, all
+  MATERIAL (before them, the owner's tick: `docs/evidence/pip-consent-2026-10.md`).
 - Location: United States, East US 2, by configuration. Vertex asia-south1 until 19 Aug
   2026; Azure South India 19-22 Aug 2026; East US 2 since 22 Aug 2026 (D-449). The endpoint
   names no region; gates 20/20c are human attestations.
@@ -303,7 +303,7 @@ category rows say the same facts without the names. Evidence classes follow hard
 
 - The in-app assistant only while a recorded confirmation holds that our Google account is
   on a no-training plan with nothing opted back in. Receives the same as Microsoft's
-  dashboard leg, unmasked after the owner's tick (D-788); never a recording.
+  dashboard leg, unmasked while the assistant is on (D-1363); never a recording.
   Location: global; the developer API names no region. Its terms say paid-service prompts
   "may be stored transiently or cached in any country in which Google or its agents maintain
   facilities".

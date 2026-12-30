@@ -238,7 +238,7 @@ export function TopUp({
         {bankOnly && (
           /* The bank details come from us by email: the support mailbox for accounts and
              billing (`SUPPORT_EMAIL`), the channel every other "contact us" button on the
-             client screens opens. Not Pip, which is off until the owner turns it on. */
+             client screens opens. Not Pip, which the owner may have turned off. */
           <NoticeBox tone="info" role="note" title={TOPUP_COPY.bankTitle}>
             <p>{TOPUP_COPY.bankOff}</p>
             <p>{selected ? TOPUP_COPY.bankDetails : TOPUP_COPY.bankPick}</p>

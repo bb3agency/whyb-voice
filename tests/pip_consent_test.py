@@ -1,11 +1,13 @@
-"""D-788: Pip is off for a client account until its owner turns it on, and then it sends
-what it is given unmasked to its primary model — never to the standby, never to a log.
+"""D-1363: Pip is on for a client account once its agreements say so, until its owner turns it
+off, and it sends what it is given unmasked to its primary model — never to the standby, never to
+a log.
 
 Every test mints its own tenant.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import uuid
@@ -21,13 +23,14 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import credential_session, tenant_session, untenanted_session
+from apps.api.legal import catalogue
 from apps.api.main import app
 from apps.workers import chat, copilot_jobs
 from apps.workers.extraction import SARVAM_PROVIDER, AssistCapability
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
-from tests.conftest import make_tenant_with_pip, turn_pip_on_for_tests
+from tests.conftest import _owner_of, make_tenant_with_pip, turn_pip_on_for_tests
 from tests.impersonation_grant_test import _headers as _view_as_headers
 from tests.impersonation_grant_test import _make_admin, _make_org, _mint_over_http
 from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
@@ -116,14 +119,52 @@ def _text_of(messages: list[Any]) -> str:
     return json.dumps(messages, ensure_ascii=False)
 
 
-def _accept_body() -> dict[str, str]:
-    return {"version": consent.DISCLOSURE_VERSION, "text_sha256": consent.DISCLOSURE_TEXT_SHA256}
+def _instructing_slugs() -> list[str]:
+    return [spec.slug for spec, _ in catalogue.assistant_instructions()]
+
+
+async def _accept_over_http(http: AsyncClient, headers: dict[str, str], slugs: list[str]) -> None:
+    """The owner accepting documents on the Agreements page."""
+    page = (await http.get("/v1/legal/readiness", headers=headers)).json()
+    versions = {doc["slug"]: doc["version"] for doc in page["documents"]}
+    for slug in slugs:
+        done = await http.post(
+            "/v1/legal/acceptances",
+            headers=headers,
+            json={
+                "slug": slug,
+                "version": versions[slug],
+                "statement_version": page["acceptance_statement_version"],
+            },
+        )
+        assert done.status_code == 201, done.text
+
+
+async def _accepted_before(tenant_id: UUID, user_id: UUID) -> None:
+    """An account that accepted every agreement at the revision before the one that turns Pip
+    on, which no door records any more."""
+    async with tenant_session(tenant_id) as session:
+        for spec, revision in catalogue.assistant_instructions():
+            older = spec.revisions[spec.revisions.index(revision) - 1].revision
+            await session.execute(
+                text(
+                    "INSERT INTO legal_acceptances (id, tenant_id, document_slug, "
+                    "document_version, statement_version, accepted_by_user_id, accepted_at) "
+                    "VALUES (:i, :t, :s, :v, '1', :u, now() - interval '30 days')"
+                ),
+                {"i": uuid.uuid4(), "t": tenant_id, "s": spec.slug, "v": older, "u": user_id},
+            )
+
+
+async def _state(tenant_id: UUID) -> consent.ConsentState:
+    async with tenant_session(tenant_id) as session:
+        return await consent.read_consent(session, tenant_id=tenant_id)
 
 
 # --- the gate -------------------------------------------------------------------------
 
 
-async def test_pip_is_locked_until_the_owner_turns_it_on(
+async def test_pip_is_locked_until_the_agreements_let_it_read_the_account(
     azure_leg: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _tenant_id, slug, token = await _make_tenant()
@@ -134,7 +175,7 @@ async def test_pip_is_locked_until_the_owner_turns_it_on(
 
     assert [name for name, _ in events] == ["error"]
     assert events[0][1]["type"].endswith("/copilot_consent_required")
-    assert "account owner" in events[0][1]["detail"]
+    assert "accept our terms" in events[0][1]["detail"]
     assert sent == [], "a locked account must not reach a model"
 
 
@@ -154,7 +195,7 @@ async def _live_run(subject: UUID) -> None:
         )
 
 
-async def test_an_upload_is_refused_before_consent() -> None:
+async def test_an_upload_is_refused_while_pip_is_not_on() -> None:
     _tenant_id, slug, token = await _make_tenant()
     await _live_run(UUID(token.rsplit(":", 1)[1]))
     async with _client() as http:
@@ -171,30 +212,131 @@ async def test_an_upload_is_refused_before_consent() -> None:
     assert refused.json()["type"].endswith("/copilot_consent_required")
 
 
-async def test_the_owner_sees_the_step_and_can_turn_pip_on() -> None:
-    tenant_id, slug, token = await _make_tenant()
-    async with _client() as http:
-        before = (await http.get(CONVERSATION, headers=_headers(token, slug))).json()["consent"]
-        accepted = await http.post(CONSENT, headers=_headers(token, slug), json=_accept_body())
-        after = (await http.get(CONVERSATION, headers=_headers(token, slug))).json()["consent"]
+def test_the_agreements_that_turn_pip_on_are_accepted_ones() -> None:
+    """FAILS IF: no document carries the instruction (Pip on for nobody, or for everybody), or one
+    that no client accepts does (Pip on for nobody)."""
+    instructing = catalogue.assistant_instructions()
+    assert {spec.slug for spec, _ in instructing} == {"terms", "privacy", "dpa"}
+    for spec, revision in instructing:
+        assert spec.blocking, spec.slug
+        assert revision.material and revision.notified_on, spec.slug
 
-    assert before["status"] == "required" and before["can_accept"] is True
-    assert before["text"] == consent.DISCLOSURE_TEXT
-    assert accepted.status_code == 201, accepted.text
-    assert accepted.json()["status"] == "accepted"
-    assert after["status"] == "accepted" and after["can_accept"] is False
+
+async def test_an_account_on_older_terms_is_told_and_accepting_the_new_ones_turns_pip_on(
+    azure_leg: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: an account that accepted before the instruction has Pip on, is not told what is
+    missing, has it on after only some of the agreements, or stays off after the last."""
+    tenant_id, slug, token = await _make_tenant()
+    await _accepted_before(tenant_id, UUID(token.rsplit(":", 1)[1]))
+    _model(monkeypatch)
+    headers = _headers(token, slug)
+    *first, last = _instructing_slugs()
+    async with _client() as http:
+        before = (await http.get(CONVERSATION, headers=headers)).json()["consent"]
+        switched = await http.post(CONSENT, headers=headers)
+        await _accept_over_http(http, headers, first)
+        partly = (await http.get(CONSENT, headers=headers)).json()
+        await _accept_over_http(http, headers, [last])
+        after = (await http.get(CONSENT, headers=headers)).json()
+        events = await _events(http, ASK, headers, BODY)
+
+    assert before["status"] == "terms_due"
+    assert before["can_accept"] is True and before["can_withdraw"] is False
+    assert before["accepted_at"] is None
+    assert switched.status_code == 403, switched.text
+    assert switched.json()["type"].endswith("/copilot_consent_required")
+    assert "accept our terms" in switched.json()["detail"]
+    assert partly["status"] == "terms_due"
+    assert after["status"] == "accepted" and after["accepted_at"] is not None
+    assert after["can_accept"] is False and after["can_withdraw"] is True
+    assert [name for name, _ in events][-1] == "done", events
     async with tenant_session(tenant_id) as session:
-        row = (
+        rows = (await session.execute(text("SELECT count(*) FROM copilot_consents"))).scalar_one()
+    assert rows == 0, "nothing is recorded as the owner's own switch"
+
+
+async def test_the_day_pip_came_on_does_not_move_when_later_terms_are_accepted() -> None:
+    tenant_id, slug, token = await _make_tenant()
+    headers = _headers(token, slug)
+    async with _client() as http:
+        await _accept_over_http(http, headers, _instructing_slugs())
+        first = (await _state(tenant_id)).accepted_at
+        await _accept_over_http(http, headers, _instructing_slugs())
+    assert first is not None and (await _state(tenant_id)).accepted_at == first
+
+
+async def test_an_account_whose_owner_ticked_the_disclosure_stays_on() -> None:
+    """FAILS IF: the owners who turned Pip on themselves lose it until they accept new terms."""
+    tenant_id, _slug, token = await _make_tenant()
+    owner = UUID(token.rsplit(":", 1)[1])
+    await _accepted_before(tenant_id, owner)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO copilot_consents (id, tenant_id, kind, disclosure_version, "
+                "text_sha256, accepted_by_user_id) VALUES (:i, :t, 'accepted', '1', :h, :u)"
+            ),
+            {
+                "i": uuid.uuid4(),
+                "t": tenant_id,
+                "h": hashlib.sha256(consent.DISCLOSURE_TEXTS["1"].encode()).hexdigest(),
+                "u": owner,
+            },
+        )
+        state = await consent.read_consent(session, tenant_id=tenant_id)
+        assert await consent.account_content_may_reach_models(session, tenant_id=tenant_id)
+    assert state.status == "accepted"
+
+
+async def test_a_row_this_build_does_not_know_leaves_the_question_to_the_agreements() -> None:
+    tenant_id, slug, token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO copilot_consents (id, tenant_id, kind, disclosure_version, "
+                "text_sha256, accepted_by_user_id) VALUES (:i, :t, 'accepted', '999', :h, :u)"
+            ),
+            {
+                "i": uuid.uuid4(),
+                "t": tenant_id,
+                "h": "0" * 64,
+                "u": UUID(token.rsplit(":", 1)[1]),
+            },
+        )
+    assert (await _state(tenant_id)).status == "terms_due"
+    async with _client() as http:
+        await _accept_over_http(http, _headers(token, slug), _instructing_slugs())
+    assert (await _state(tenant_id)).status == "accepted"
+
+
+async def test_turned_off_stays_off_after_the_agreements_are_accepted_again() -> None:
+    """FAILS IF: accepting later terms undoes what the owner decided in Settings."""
+    tenant_id, slug, token = await _make_tenant()
+    headers = _headers(token, slug)
+    async with _client() as http:
+        await _accept_over_http(http, headers, _instructing_slugs())
+        assert (await http.post(WITHDRAW, headers=headers)).status_code == 201
+        await _accept_over_http(http, headers, _instructing_slugs())
+        still = (await http.get(CONSENT, headers=headers)).json()
+        on = await http.post(CONSENT, headers=headers)
+        twice = await http.post(CONSENT, headers=headers)
+    assert still["status"] == "withdrawn" and still["can_accept"] is True
+    assert on.status_code == 201 and on.json()["status"] == "accepted"
+    assert twice.status_code == 201 and twice.json()["status"] == "accepted"
+    async with tenant_session(tenant_id) as session:
+        rows = (
             await session.execute(
                 text(
-                    "SELECT disclosure_version, text_sha256, accepted_by_user_id "
-                    "FROM copilot_consents"
+                    "SELECT kind, disclosure_version, text_sha256, accepted_by_user_id "
+                    "FROM copilot_consents ORDER BY accepted_at, created_at"
                 )
             )
-        ).one()
-    assert row[0] == consent.DISCLOSURE_VERSION
-    assert row[1] == consent.DISCLOSURE_TEXT_SHA256
-    assert str(row[2]) == token.rsplit(":", 1)[1]
+        ).all()
+    assert [row[0] for row in rows] == ["withdrawn", "accepted"], "a second press records nothing"
+    assert rows[1][1] == consent.DISCLOSURE_VERSION
+    assert rows[1][2] == consent.DISCLOSURE_TEXT_SHA256
+    assert str(rows[1][3]) == token.rsplit(":", 1)[1]
     async with untenanted_session() as session:
         audited = (
             await session.execute(
@@ -208,42 +350,41 @@ async def test_the_owner_sees_the_step_and_can_turn_pip_on() -> None:
     assert audited == 1
 
 
-async def test_a_non_owner_sees_the_lock_and_cannot_turn_pip_on() -> None:
-    _tenant_id, slug, token = await _make_tenant(role="staff")
+async def test_a_staff_member_cannot_switch_pip_and_is_offered_nothing() -> None:
+    tenant_id, slug, token = await _make_tenant(role="staff")
+    headers = _headers(token, slug)
     async with _client() as http:
-        seen = (await http.get(CONVERSATION, headers=_headers(token, slug))).json()["consent"]
-        refused = await http.post(CONSENT, headers=_headers(token, slug), json=_accept_body())
+        due = (await http.get(CONVERSATION, headers=headers)).json()["consent"]
+    await turn_pip_on_for_tests(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await consent.withdraw_consent(
+            session, tenant_id=tenant_id, user_id=await _owner_of(tenant_id), ip=None
+        )
+    async with _client() as http:
+        off = (await http.get(CONSENT, headers=headers)).json()
+        refused = await http.post(CONSENT, headers=headers)
 
-    assert seen["status"] == "required" and seen["can_accept"] is False
+    assert due["status"] == "terms_due" and due["can_accept"] is False
+    assert off["status"] == "withdrawn" and off["can_accept"] is False
     assert refused.status_code == 403, refused.text
+    assert (await _state(tenant_id)).status == "withdrawn"
 
 
 async def test_a_view_as_session_cannot_turn_pip_on() -> None:
     _admin_id, admin_token = await _make_admin()
     org = await _make_org()
+    await turn_pip_on_for_tests(org["id"])
+    async with tenant_session(org["id"]) as session:
+        await consent.withdraw_consent(
+            session, tenant_id=org["id"], user_id=await _owner_of(org["id"]), ip=None
+        )
     async with _client() as http:
         grant = await _mint_over_http(http, admin_token, str(org["slug"]))
         refused = await http.post(
-            CONSENT,
-            headers=_view_as_headers(admin_token, str(org["slug"]), grant),
-            json=_accept_body(),
+            CONSENT, headers=_view_as_headers(admin_token, str(org["slug"]), grant)
         )
     assert refused.status_code == 403, refused.text
-    async with tenant_session(org["id"]) as session:
-        rows = (await session.execute(text("SELECT count(*) FROM copilot_consents"))).scalar_one()
-    assert rows == 0
-
-
-async def test_a_stale_disclosure_is_refused_rather_than_recorded() -> None:
-    _tenant_id, slug, token = await _make_tenant()
-    async with _client() as http:
-        refused = await http.post(
-            CONSENT,
-            headers=_headers(token, slug),
-            json={"version": consent.DISCLOSURE_VERSION, "text_sha256": "0" * 64},
-        )
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["type"].endswith("/copilot_consent_outdated")
+    assert (await _state(org["id"])).status == "withdrawn"
 
 
 async def test_a_consent_is_invisible_to_another_tenant() -> None:
@@ -256,24 +397,17 @@ async def test_a_consent_is_invisible_to_another_tenant() -> None:
         seen = (await session.execute(text("SELECT count(*) FROM copilot_consents"))).scalar_one()
         state = await consent.read_consent(session, tenant_id=tenant_a)
     assert seen == 0
-    assert state.status == "required"
+    assert state.status == "terms_due"
 
 
-def test_a_material_revision_asks_the_owner_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The legal catalogue's rule, reused: a material step re-asks, a cosmetic one does not."""
-    from apps.api.legal.catalogue import LegalDocumentSpec, Revision, reacceptance_required
-
-    def spec(*material: bool) -> LegalDocumentSpec:
-        revisions = tuple(
-            Revision(revision=str(index + 1), material=flag, note="t")
-            for index, flag in enumerate(material)
-        )
-        return LegalDocumentSpec(
-            slug="pip-disclosure", title="t", blocking=False, revisions=revisions
-        )
-
-    assert reacceptance_required(spec(True, False), "1") is False
-    assert reacceptance_required(spec(True, True), "1") is True
+def test_the_words_an_owner_ticked_are_kept_as_they_were() -> None:
+    """A row names a version and the hash of its words: both must stay producible."""
+    assert set(consent.DISCLOSURE_TEXTS) == {r.revision for r in consent.DISCLOSURE.revisions}
+    assert (
+        hashlib.sha256(consent.DISCLOSURE_TEXTS["1"].encode()).hexdigest()
+        == "fe8423ccb1220b3d14ce31439f37d8a63ee5962a555a51b6dbb585d218c26acf"
+    )
+    assert catalogue.reacceptance_required(consent.DISCLOSURE, "1") is False
 
 
 # --- unmasked after consent -----------------------------------------------------------
@@ -517,8 +651,9 @@ async def test_the_owner_turns_pip_off_and_every_ask_and_task_is_refused_until_o
     queued task running, or turning it on again does not undo it."""
     tenant_id, slug, token = await _make_tenant()
     sent = _model(monkeypatch)
+    await turn_pip_on_for_tests(tenant_id)
     async with _client() as http:
-        on = (await http.post(CONSENT, headers=_headers(token, slug), json=_accept_body())).json()
+        on = (await http.get(CONSENT, headers=_headers(token, slug))).json()
         off = await http.post(WITHDRAW, headers=_headers(token, slug))
         read = (await http.get(CONSENT, headers=_headers(token, slug))).json()
         events = await _events(http, ASK, _headers(token, slug), BODY)
@@ -546,7 +681,7 @@ async def test_the_owner_turns_pip_off_and_every_ask_and_task_is_refused_until_o
     assert outcome == "copilot_consent_required"
 
     async with _client() as http:
-        again = await http.post(CONSENT, headers=_headers(token, slug), json=_accept_body())
+        again = await http.post(CONSENT, headers=_headers(token, slug))
     assert again.json()["status"] == "accepted"
     async with tenant_session(tenant_id) as session:
         kinds = (
@@ -663,11 +798,21 @@ async def test_turning_off_a_pip_that_is_not_on_is_refused() -> None:
     assert refused.json()["type"].endswith("/copilot_consent_not_on")
 
 
-def test_the_refusal_names_who_can_unlock_it() -> None:
-    problem = consent.consent_required()
+@pytest.mark.parametrize(
+    ("status", "says", "way"),
+    [
+        ("terms_due", "accept our terms", "open Agreements"),
+        ("withdrawn", "turned Pip off", "turn it on there"),
+    ],
+)
+def test_the_refusal_says_why_and_who_can_unlock_it(
+    status: consent.ConsentStatus, says: str, way: str
+) -> None:
+    problem = consent.consent_required(status)
     assert isinstance(problem, ProblemError)
     assert problem.code == "copilot_consent_required"
-    assert "account owner" in (problem.detail or "")
+    assert "account owner" in (problem.detail or "") and says in (problem.detail or "")
+    assert way in (problem.remediation or "") and "ask them to" in (problem.remediation or "")
 
 
 def test_the_standby_leg_masks_list_form_content_and_drops_parts_it_cannot_read() -> None:

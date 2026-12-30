@@ -83,7 +83,6 @@ from apps.api.copilot.schemas import (
     CopilotConfirmOut,
     CopilotConfirmSetIn,
     CopilotConfirmSetOut,
-    CopilotConsentIn,
     CopilotConsentOut,
     CopilotConversationClearedOut,
     CopilotConversationOut,
@@ -390,8 +389,8 @@ async def ask_copilot(
     uploads: tuple[attachments.Upload, ...] = ()
     try:
         # 1. THE SUBJECT'S SIZE, before the money. What it may CONTAIN is the consent
-        #    check's question, inside the gate below (D-788): an account whose owner turned
-        #    Pip on sends what its people type as they typed it.
+        #    check's question, inside the gate below (D-1363): an account Pip is on for
+        #    sends what its people type as they typed it.
         prompt_module.assert_screen_fits(prompt_module.render_screen(payload))
 
         # 2. THE GATE. It RAISES — `ai_quota_exceeded` is what opens the wallet dialog
@@ -399,7 +398,7 @@ async def ask_copilot(
         #    client before a token is spent. Its own session, opened and closed here:
         #    everything below this line costs money and holds no connection.
         async with tenant_session(tenant_id) as gate_session:
-            # 1a. PIP IS ON FOR THIS ACCOUNT (D-788), or nothing below runs. First, so a
+            # 1a. PIP IS ON FOR THIS ACCOUNT (D-1363), or nothing below runs. First, so a
             #     locked account is told who can unlock it before anything is spent.
             await require_consent(gate_session, tenant_id=tenant_id)
             # 1b. THE FILES THIS QUESTION NAMES (D-781): this person's, ready, within the
@@ -831,7 +830,7 @@ async def ask_copilot(
                 tenant_id=tenant_id,
                 role=principal.role,
                 granted=principal.granted,
-                # The gate above refused an account that has not turned Pip on.
+                # The gate above refused an account Pip is not on for.
                 unmasked=Unmasked(actor=principal, ip=client_request_ip(request)),
                 user_id=principal.client_user_id,
             ),
@@ -1262,7 +1261,7 @@ async def load_copilot_conversation(
 
 def _may_turn_pip_on(principal: Principal) -> bool:
     """The account owner, signed in as themselves: `POST /v1/copilot/consent`'s own rule,
-    asked here so the panel shows the checkbox only to somebody the route will accept."""
+    asked here so the panel shows the button only to somebody the route will accept."""
     return (
         principal.role is not None
         and role_has(principal.role, "org:manage")
@@ -1275,17 +1274,16 @@ def _may_turn_pip_on(principal: Principal) -> bool:
     response_model=CopilotConsentOut,
     status_code=201,
     openapi_extra=permission_meta("org:manage"),
-    summary=f"Turn {ASSISTANT_NAME} on for this account (the account owner, once)",
+    summary=f"Turn {ASSISTANT_NAME} on again for this account (the account owner)",
     description=(
-        f"Records that the account owner read the disclosure {ASSISTANT_NAME} shows and "
-        f"turned {ASSISTANT_NAME} on for everyone on the account, with the version and a "
-        "hash of the exact text, in an append-only record and the audit log. Only the "
-        "account owner can do it, and an impersonated session cannot. A version or text "
-        "that is no longer current is refused rather than recorded."
+        f"Records that the account owner turned {ASSISTANT_NAME} on again for everyone on the "
+        "account after turning it off, in an append-only record and the audit log. Only the "
+        "account owner can do it, and an impersonated session cannot. Refused "
+        "`copilot_consent_required` while the account has not accepted the agreements that let "
+        f"{ASSISTANT_NAME} read it. Nothing is recorded when it is on already."
     ),
 )
-async def accept_copilot_consent(
-    payload: CopilotConsentIn,
+async def turn_copilot_on(
     session: Annotated[AsyncSession, Depends(db, scope="function")],
     request: Request,
     principal: Principal = Depends(requires("org:manage", realm="client")),
@@ -1293,28 +1291,24 @@ async def accept_copilot_consent(
     assert principal.tenant_id is not None
     person = principal.client_user_id
     # Unreachable through `requires(..., realm="client")`, which refuses a view-as session
-    # outright and resolves a member; the type is `UUID | None`, and an acceptance
-    # attributed to nobody is the one row this record must never hold.
+    # outright and resolves a member; the type is `UUID | None`, and a switch attributed to
+    # nobody is the one row this record must never hold.
     assert person is not None
     ip = client_request_ip(request)
-    consent_id = await consent_module.record_consent(
-        session,
-        tenant_id=principal.tenant_id,
-        user_id=person,
-        version=payload.version,
-        text_sha256=payload.text_sha256,
-        ip=ip,
+    row_id = await consent_module.turn_on_again(
+        session, tenant_id=principal.tenant_id, user_id=person, ip=ip
     )
-    await write_audit(
-        session,
-        action="copilot.consent_accepted",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="copilot_consent",
-        object_id=str(consent_id),
-        ip=ip,
-        summary={"version": payload.version, "text_sha256": payload.text_sha256},
-    )
+    if row_id is not None:
+        await write_audit(
+            session,
+            action="copilot.consent_accepted",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="copilot_consent",
+            object_id=str(row_id),
+            ip=ip,
+            summary={"version": consent_module.DISCLOSURE_VERSION},
+        )
     return consent_module.consent_out(
         await consent_module.read_consent(session, tenant_id=principal.tenant_id),
         can_accept=_may_turn_pip_on(principal),
@@ -1327,10 +1321,10 @@ async def accept_copilot_consent(
     openapi_extra=permission_meta("copilot:use"),
     summary=f"Whether {ASSISTANT_NAME} is on for this account, and who may switch it",
     description=(
-        f"Whether {ASSISTANT_NAME} is on, off until the owner turns it on, or turned off by "
-        "the owner, with the disclosure the owner reads. `can_accept` and `can_withdraw` say "
-        "whether the person asking may turn it on or off. Readable while it is off, because "
-        "that is when the answer matters."
+        f"Whether {ASSISTANT_NAME} is on, waiting for the owner to accept the updated "
+        "agreements, or turned off by the owner. `can_accept` and `can_withdraw` say whether the "
+        "person asking may put that right or turn it off. Readable while it is off, because that "
+        "is when the answer matters."
     ),
 )
 async def read_copilot_consent(
@@ -1352,8 +1346,8 @@ async def read_copilot_consent(
     summary=f"Turn {ASSISTANT_NAME} off for this account (the account owner)",
     description=(
         f"Records that the account owner turned {ASSISTANT_NAME} off for everyone on the "
-        "account, as a new row in the append-only record and the audit log; the acceptance "
-        f"it ends stays on record. From then on every ask and upload is refused, and a "
+        "account, as a new row in the append-only record and the audit log. "
+        "From then on every ask and upload is refused, and a "
         "background task or routine that starts is refused `copilot_consent_required`, until "
         "the owner turns it on again. Only the account owner can do it, and an impersonated "
         f"session cannot. Refused `copilot_consent_not_on` when {ASSISTANT_NAME} is not on."
@@ -1366,7 +1360,7 @@ async def withdraw_copilot_consent(
 ) -> CopilotConsentOut:
     assert principal.tenant_id is not None
     person = principal.client_user_id
-    # `accept_copilot_consent`'s reason: the client realm refuses view-as and resolves a
+    # `turn_copilot_on`'s reason: the client realm refuses view-as and resolves a
     # member, and a withdrawal attributed to nobody is a row this record must never hold.
     assert person is not None
     ip = client_request_ip(request)
