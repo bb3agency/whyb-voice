@@ -902,6 +902,7 @@ describe("one campaign's page", () => {
           launched_at: "2026-10-14T04:30:00Z",
           total: 3,
           contacts: { pending: 2, connected: 1 },
+          to_call: 2,
         }),
         { [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: { ready: true, blockers: [] } },
       ),

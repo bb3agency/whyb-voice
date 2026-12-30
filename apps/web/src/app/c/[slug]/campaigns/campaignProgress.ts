@@ -159,7 +159,10 @@ export function runSentence(progress: CampaignProgress, run: CampaignRun): strin
         ? `Stopped. ${formatCount(run.notCalled)} ${run.notCalled === 1 ? "person was" : "people were"} never called.`
         : "Stopped.";
     case "paused":
-      return "Paused. Nobody is being called.";
+      // Stopping lets the calls that are on finish.
+      return run.onCallNow > 0
+        ? `Paused. ${formatCount(run.onCallNow)} ${run.onCallNow === 1 ? "call is" : "calls are"} still on.`
+        : "Paused. Nobody is being called.";
     default:
       if (progress.not_calling.length > 0) return "Not calling anyone right now.";
       if (progress.holiday_today) return "Holiday today. Calls go on after it.";
