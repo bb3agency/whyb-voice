@@ -311,8 +311,8 @@ async def queue_on_repeat(
     another pass. A call with no job notes only the core, so it has nothing to suggest for."""
     if not unlisted:
         return False
-    # The one trigger nobody presses: a call. The pass sends callers' answers to a model,
-    # so it waits until Pip is on; "Check again" is the way without it.
+    # What this trigger is about, callers' answers, reaches a model only while
+    # Pip is on (`workers/field_suggestions.gather`), so without it there is nothing new to read.
     if not await account_content_may_reach_models(session, tenant_id=tenant_id):
         return False
     job = await job_of_call(session, call_id)

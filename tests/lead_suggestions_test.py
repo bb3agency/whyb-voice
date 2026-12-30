@@ -972,6 +972,27 @@ async def test_without_pip_the_second_caller_brings_no_suggestion(
     assert await _jobs(field_suggestions.JOB, line_id) == []
 
 
+async def test_a_pass_before_pip_is_on_reads_nothing_callers_said(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: saving the business's details, or "Check again", sends callers' answers to a
+    language-model provider on an account where Pip is off."""
+    monkeypatch.setattr(extraction_module, "get_extractor", lambda: _Runner(SIX))
+    agent_ref = f"fakeagent_six_{uuid.uuid4().hex[:8]}"
+    tenant_id, agent_id = await _seed_tenant(agent_ref)
+    line_id = await _line_for(tenant_id, agent_id, [BHK, AREA])
+    execution_id, call_id = await _call_for(tenant_id, agent_ref, line_id)
+    await _run_pipeline(tenant_id, call_id, execution_id)
+    async with tenant_session(tenant_id) as session:
+        assert await field_suggestions.queue_account(session, tenant_id=tenant_id) >= 1
+
+    before = await passer.gather(tenant_id, "line", line_id, dismissed=[])
+    assert "6 BHK" not in before.description and before.unlisted == {}
+    await turn_pip_on_for_tests(tenant_id)
+    after = await passer.gather(tenant_id, "line", line_id, dismissed=[])
+    assert "6 BHK" in after.description
+
+
 async def test_a_call_keeps_the_callers_words_and_the_second_one_brings_a_suggestion(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
