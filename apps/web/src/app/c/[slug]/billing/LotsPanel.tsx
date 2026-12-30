@@ -112,5 +112,5 @@ function notOfferedSentence(card: CreditPacks | undefined, labels: TierLabels | 
   const tier = voiceNotOffered(card);
   const notice = voiceNotOfferedNotice(card);
   if (!tier || !notice) return null;
-  return labels ? `${labels[tier]} — ${notice}` : notice;
+  return labels ? `${labels[tier]}. ${notice}` : notice;
 }

@@ -337,7 +337,7 @@ function RowAction({
       <button
         type="button"
         onClick={onRestore}
-        aria-label={`Restore ${formatPhone(entry.phone_e164)} — check why it was added first`}
+        aria-label={`Restore ${formatPhone(entry.phone_e164)}. Check why it was added first`}
         className={`${TEXT_ACTION} mx-0 -mr-2`}
       >
         {COPY.restore}

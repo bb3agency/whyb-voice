@@ -83,7 +83,7 @@ export function endedReads(reads: readonly CallLive[] | undefined): CallLive[] {
 
 /** The outcome cell's words while the call runs. */
 export function liveWords(live: LiveView): string {
-  if (live.state === "unreported") return say("Ended — details coming");
+  if (live.state === "unreported") return say("Ended, details coming");
   if (live.status === "in_progress") return say("On the line");
   if (live.status === "ringing") return say("Ringing…");
   return say("Dialling…");

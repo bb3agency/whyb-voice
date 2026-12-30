@@ -22,7 +22,7 @@ export const DATA_RIGHTS_COPY = {
   registerTip: "Numbers are never listed here. Each request has a one-way code instead.",
   registerEmpty: "No erasure requests have been filed yet.",
   statusDone: "Erasure complete",
-  statusNoProof: "Complete — no certificate recorded",
+  statusNoProof: "Complete, no certificate recorded",
   statusWaiting: "Waiting",
   showCertificate: "Show the certificate",
   showDetails: "Show details",

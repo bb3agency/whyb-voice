@@ -21,7 +21,7 @@ import { PERFORMANCE_COPY as COPY } from "./copy";
 
 /** What each row's figures mean, behind its ⓘ. */
 export const funnelNote = (leadsLabel: string) =>
-  "Answered means someone picked up, even if they hung up early — not voicemail or a missed call. " +
+  "Answered means someone picked up, even if they hung up early. Voicemail and missed calls do not count. " +
   "Showed interest counts people reached in these dates who have now shown it, once each. " +
   `${leadsLabel} above counts people who first showed interest in these dates, so the two can differ.`;
 export const OUTCOMES_NOTE =

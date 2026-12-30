@@ -142,7 +142,7 @@ describe("what the list says may be undone", () => {
 
     await screen.findByText(SHOWN);
     expect(removeButtons()).toHaveLength(0);
-    expect(container.textContent).toContain("opt-out — cannot be undone");
+    expect(container.textContent).toContain("opt-out, cannot be undone");
     // The reason takes the button's place — a row with neither is a dead end.
     expect(container.textContent).toContain("Opted out on a call");
   });
@@ -166,7 +166,7 @@ describe("what the list says may be undone", () => {
     expect(container.textContent).toContain("blocked by WHYB Voice for every account");
     expect(container.textContent).not.toContain("national list");
     expect(container.textContent).toContain("only WHYB Voice can remove it");
-    expect(container.textContent).not.toContain("opt-out — cannot be undone");
+    expect(container.textContent).not.toContain("opt-out, cannot be undone");
     expect(removeButtons()).toHaveLength(0);
   });
 
