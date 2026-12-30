@@ -518,6 +518,18 @@ describe("one inbound line", () => {
     expect(verify.getAttribute("href")).toBe("/c/acme/verify-business");
   });
 
+  it("puts the keyboard in the number's box, and back on the button after Cancel", async () => {
+    await renderLine(linePage(), lineRoutes(line()));
+    const add = await screen.findByRole("button", { name: "Add a number" });
+    add.focus();
+    fireEvent.click(add);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Number to add")));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    cancel.focus();
+    fireEvent.click(cancel);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add a number" })));
+  });
+
   it("adds a number and says which line it moves from", async () => {
     const rendered = await renderLine(
       <ToastProvider>{linePage()}</ToastProvider>,
