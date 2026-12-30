@@ -20,6 +20,7 @@ import {
   formatCount,
   formatINR,
   formatISTDate,
+  hasNonZeroDigit,
 } from "@/components/ui";
 import {
   useCreditPacks,
@@ -218,6 +219,7 @@ export function TopUp({
 
   const chosen = choice || (card?.packs[0]?.pack_id ?? "");
   const selected = card ? selection(card.packs, chosen, amount, band) : null;
+  const owed = balance?.startsWith("-") && hasNonZeroDigit(balance) ? balance.slice(1) : null;
   const after = selected && balance !== null ? addMoney(balance, selected.amount) : null;
   const asking = payment.intentStatus === "pending";
   /** The amount a bank transfer would be for, so the email we get already says it. */
@@ -270,6 +272,7 @@ export function TopUp({
             <AmountPicker
               card={card}
               labels={labels}
+              owed={owed}
               chosen={chosen}
               amount={amount}
               onChoose={payment.setChoice}
@@ -468,6 +471,7 @@ function Tray({ children }: { children: ReactNode }) {
 function AmountPicker({
   card,
   labels,
+  owed,
   chosen,
   amount,
   onChoose,
@@ -478,6 +482,8 @@ function AmountPicker({
 }: {
   card: CreditPacks;
   labels: TierLabels | undefined;
+  /** What the account owes, when its credit is below zero. */
+  owed: string | null;
   chosen: string;
   amount: string;
   onChoose: (choice: string) => void;
@@ -516,7 +522,7 @@ function AmountPicker({
           max={band.max}
           disabled={disabled}
         />
-        <Buys card={card} labels={labels} pack={pack} amount={shown} />
+        <Buys card={card} labels={labels} owed={owed} pack={pack} amount={shown} />
       </Tray>
 
       <fieldset className="min-w-0" disabled={disabled}>
@@ -600,15 +606,21 @@ function AmountPicker({
   );
 }
 
-/** What the amount buys: a column for each voice, or the credits alone when the card names none. */
+/**
+ * What the amount buys: a column for each voice, or the credits alone when the card names none.
+ * What is owed is paid out of it first and only the rest opens as credit (`service.apply_credit_to_lots`),
+ * so the minutes are the rest's: the figure Billing shows once the payment has landed.
+ */
 function Buys({
   card,
   labels,
+  owed,
   pack,
   amount,
 }: {
   card: CreditPacks;
   labels: TierLabels | undefined;
+  owed: string | null;
   pack: CreditPack | null;
   amount: string;
 }) {
@@ -621,11 +633,13 @@ function Buys({
   }
   const priced = pack ?? packReached(card.packs, amount);
   if (!priced) return null;
+  const rest = owed === null ? null : addMoney(amount || "0", `-${owed}`);
   return (
+    <>
     <dl className="mt-3 grid grid-cols-2 border-t border-line pt-3">
       {VOICE_TIERS.map((tier, index) => {
         const rate = packRate(priced, tier);
-        const minutes = pack ? packMinutes(pack, tier) : wholeMinutes(amount || "0", rate);
+        const minutes = rest !== null ? wholeMinutes(rest, rate) : pack ? packMinutes(pack, tier) : wholeMinutes(amount || "0", rate);
         return (
           <div key={tier} className={index > 0 ? "border-l border-line pl-4" : "pr-3"}>
             <dt className="text-meta text-ink-muted">{labels[tier]}</dt>
@@ -635,6 +649,12 @@ function Buys({
         );
       })}
     </dl>
+    {owed !== null ? (
+      <p className="mt-2 text-meta text-ink-muted">
+        {say("You owe {owed}", { owed: formatPayableINR(owed) })}. {say("Your next top-up clears this first.")}
+      </p>
+    ) : null}
+    </>
   );
 }
 

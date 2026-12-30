@@ -609,6 +609,25 @@ describe("the top-up panel", () => {
     expect(sent?.body).toBe(JSON.stringify({ pack_id: "max" }));
   });
 
+  it("counts only the minutes left after what is owed, as the balance will show them", async () => {
+    await renderBillingHub(
+      routes({
+        [WALLET]: { ...wallet(), balance_inr: "-800.00", is_low: true, outbound_stopped: true },
+        "/v1/billing/wallet/lots": walletLots({ lots: [], overdraft_inr: "800.00" }),
+      }),
+      "Credits",
+    );
+    await screen.findByRole("radio", { name: /^₹2,000/ });
+    // ₹1,200 of the ₹2,000 opens as credit.
+    expect(buys()).toBe("Clear, 266 min, ₹4.50 a min; Studio, 200 min, ₹6.00 a min");
+    const drawer = screen.getByRole("dialog");
+    expect(drawer.textContent).toContain("Balance after₹1,200");
+    expect(drawer.textContent).toContain("You owe ₹800. Your next top-up clears this first.");
+    // Less than the debt opens none.
+    fireEvent.change(await amountBox(), { target: { value: "500" } });
+    expect(buys()).toBe("Clear, 0 min, ₹4.50 a min; Studio, 0 min, ₹6.00 a min");
+  });
+
   it("says once what a minute will cost when a scheduled rate card starts", async () => {
     const dearer = PACK_CARD.packs.map((pack) => ({ ...pack, clear_inr_per_min: "5.0000", studio_inr_per_min: "6.5000" }));
     const { container } = await renderBillingHub(
