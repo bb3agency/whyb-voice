@@ -5,6 +5,7 @@ import IndustriesPage from "@/app/industries/page";
 import PricingPage from "@/app/pricing/page";
 import ResourcesPage from "@/app/resources/page";
 import RoiPage from "@/app/roi/page";
+import { computeRoi } from "@/lib/roi";
 import SecurityPage from "@/app/security/page";
 import SolutionsPage from "@/app/solutions/page";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
@@ -112,6 +113,32 @@ function assertedText(container: HTMLElement): string {
   if (!refusals) return full;
   return full.replace(refusals.textContent ?? "", "");
 }
+
+describe("what the pages say about cost against hiring", () => {
+  it("claims a tie only where the calculator finds one: a person's full day of calls", async () => {
+    // At the calculator's own starting figures, ₹6 a minute, 26 days, one person for 100 calls.
+    const cost = (callsPerDay: number) =>
+      computeRoi({
+        callsPerDay,
+        avgMinutes: 2,
+        workingDays: 26,
+        callsPerAgentPerDay: 100,
+        talkHoursPerDay: 5,
+        basePerAgentInr: 21_240,
+        loadedPerAgentInr: 32_000,
+        whybPaisePerMin: 600,
+      });
+    expect(cost(100).whybPaise / cost(100).humanTotalPaise).toBeGreaterThan(0.9);
+    expect(cost(20).whybPaise / cost(20).humanTotalPaise).toBeLessThan(0.25);
+    stubApi(RATE_CARD_ROUTES);
+    for (const element of [await WhyWhybPage(), await RoiPage()]) {
+      const { container, unmount } = render(element);
+      expect(container.textContent).not.toMatch(/low volume|few calls/i);
+      expect(container.textContent).toMatch(/full day of calls|busy all day/);
+      unmount();
+    }
+  });
+});
 
 describe("every marketing page", () => {
   it.each(PAGES)(
