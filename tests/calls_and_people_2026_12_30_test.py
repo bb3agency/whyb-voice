@@ -11,7 +11,10 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.agents.business_fit import business_fit
+from apps.api.appointments import service as bookings
+from apps.api.crm.attention import hot_leads
 from apps.api.crm.caller_lookup import WHEN_TO_SAY_IT, caller_variables
+from apps.api.crm.lead_definition import WAITING_FOR_US_SQL
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.healer import health, incidents
 from apps.api.tenancy.own_words import save_own_words
@@ -441,3 +444,56 @@ async def test_a_word_for_a_list_is_never_said_to_a_caller() -> None:
         )
         fit = await business_fit(session, tenant_id)
     assert (fit.caller_noun, fit.noun_is_owners) == (copied.caller_noun, False)
+
+
+# --- 6. a cancelled booking hides nobody -----------------------------------------------------
+
+
+async def test_somebody_whose_booking_is_cancelled_waits_again() -> None:
+    tenant_id, agent_id, _ = await _org("cancelled")
+    lead_id, phone = uuid.uuid4(), f"+9198{uuid.uuid4().int % 10**8:08d}"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, status, "
+                "status_set_at, created_at, updated_at) VALUES (:l, :t, :a, :p, 'Ravi', "
+                "'inbound_call', 'hot', now() - interval '1 hour', now(), now())"
+            ),
+            {"l": lead_id, "t": tenant_id, "a": agent_id, "p": phone},
+        )
+
+    async def waiting() -> tuple[int, int]:
+        async with tenant_session(tenant_id) as session:
+            counted = await session.scalar(text(f"SELECT count(*) FROM {WAITING_FOR_US_SQL} AS w"))
+            return int(counted or 0), (await hot_leads(session)).total
+
+    async def booked(days: int) -> UUID:
+        starts = datetime.now(UTC) + timedelta(days=days)
+        async with tenant_session(tenant_id) as session:
+            row, new = await bookings.create(
+                session,
+                bookings.New(
+                    name="Ravi",
+                    phone_e164=phone,
+                    starts_at=starts,
+                    ends_at=starts + timedelta(minutes=30),
+                    source="typed",
+                ),
+                tenant_id=tenant_id,
+                by=bookings.SYSTEM,
+            )
+        assert new and row.lead_id == lead_id
+        return row.id
+
+    async def cancelled(booking: UUID) -> None:
+        async with tenant_session(tenant_id) as session:
+            row = await bookings.get(session, booking, lock=True)
+            await bookings.cancel(session, row, tenant_id=tenant_id, by=bookings.SYSTEM)
+
+    assert await waiting() == (1, 1)
+    first, second = await booked(2), await booked(3)
+    assert await waiting() == (0, 0), "the desk answered them"
+    await cancelled(first)
+    assert await waiting() == (0, 0), "another booking of theirs still stands"
+    await cancelled(second)
+    assert await waiting() == (1, 1)
