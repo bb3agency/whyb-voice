@@ -157,7 +157,7 @@ function NumberRow({
       <span className="flex min-w-0 items-center text-heading tabular-nums text-ink sm:gap-1">
         <span className="sr-only">{say("People ring")}</span>
         <span className="whitespace-nowrap">{formatPhone(e164)}</span>
-        <CopyButton value={e164} label={say("Copy the number")} />
+        <CopyButton value={e164} label={say("Copy the number")} about={formatPhone(e164)} />
       </span>
       <Link
         href={href}
@@ -173,6 +173,7 @@ function NumberRow({
         ) : (
           say("Choose who answers")
         )}
+        <span className="sr-only">{`: ${formatPhone(e164)}`}</span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint" />
       </Link>
     </li>
