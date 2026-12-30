@@ -460,6 +460,18 @@ function formatPhone(e164: string): string {
   return m ? `+91 ${m[1]} ${m[2]}` : e164;
 }
 
+/** On a phone the row has no room for the country code, and a number cut short is another number. */
+function ShortPhone({ e164 }: { e164: string }) {
+  const [code, ...rest] = formatPhone(e164).split(" ");
+  if (rest.length === 0) return code;
+  return (
+    <>
+      <span className="max-sm:hidden">{code} </span>
+      {rest.join(" ")}
+    </>
+  );
+}
+
 function waitWords(minutes: number): string {
   if (minutes <= 0) return "as soon as the call ends";
   if (minutes % 60 === 0) {
@@ -739,7 +751,7 @@ export function AgentSection({
       title="Agent"
       tone="agent"
       hint="Who makes these calls."
-      value={shown ? <AgentName id={shown.id} name={shown.name} /> : agents.error ? NOT_LOADED() : undefined}
+      value={shown ? <AgentName id={shown.id} name={shown.name} className="[&>span:last-child]:truncate" /> : agents.error ? NOT_LOADED() : undefined}
       done={shown !== undefined}
     >
       <div className="space-y-4">
@@ -801,7 +813,7 @@ export function TestCallSection({ plays = false, ...props }: Common & { /** It p
           ? "It plays the message, so you hear exactly what people will hear."
           : "It rings with this campaign's own script and settings, so you hear exactly what people will hear. The agent's own script is not changed."
       }
-      value={first ? formatPhone(first) : saved.error ? NOT_LOADED() : "Hear it on your phone"}
+      value={first ? <ShortPhone e164={first} /> : saved.error ? NOT_LOADED() : "Hear it on your phone"}
       reveal={press}
       actionWhileShut
       action={

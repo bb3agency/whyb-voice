@@ -148,10 +148,10 @@ function LineRow({
         </span>
       </div>
       <span className="min-w-0 truncate text-body text-ink-muted max-[1400px]:hidden" title={line.agent_name}>
-        <AgentName id={line.agent_id} name={line.agent_name} />
+        <AgentName id={line.agent_id} name={line.agent_name} className="[&>span:last-child]:truncate" />
       </span>
       <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 min-[1400px]:contents">
-        <span className="text-body text-ink-muted min-[1400px]:hidden">
+        <span className="min-w-0 text-body text-ink-muted min-[1400px]:hidden">
           <AgentName id={line.agent_id} name={line.agent_name} />
         </span>
         <span className="min-w-0 text-body tabular-nums text-ink-muted">
