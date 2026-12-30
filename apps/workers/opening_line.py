@@ -400,6 +400,17 @@ def names_as_given(line: str, names: Sequence[str]) -> str:
     return line
 
 
+def _still_named(said: SaidNotices, line: str, names: Sequence[str]) -> SaidNotices:
+    """The words that say each notice, with the names in them put back as `names_as_given` did in
+    `line`. Left as written, they were no longer in the line, and one that said its notice was
+    refused for saying none."""
+
+    def follow(words: str) -> str:
+        return words if not words or words in line else names_as_given(words, names)
+
+    return SaidNotices(ai=follow(said.ai), recording=follow(said.recording))
+
+
 @dataclass(frozen=True, slots=True)
 class WrittenOpening:
     """A written opening line and the words in it that say each notice (D-971)."""
@@ -455,6 +466,7 @@ async def write_opening(
             else SaidNotices()
         )
         written = names_as_given(everyday_opening(written, brief.language, said), names)
+        said = _still_named(said, written, names)
         found = _writer_problems(
             written, brief, names, lint, said, placed=placed, placed_rules=placed_rules
         )

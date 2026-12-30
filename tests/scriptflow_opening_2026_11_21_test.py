@@ -28,7 +28,7 @@ from apps.workers import opening_line, script_assist
 from apps.workers.opening_line import WrittenOpening
 from apps.workers.script_assist import ScriptBrief
 from whyb_shared.call_script import CallScript
-from whyb_shared.opening_notices import NONE_SAID
+from whyb_shared.opening_notices import NONE_SAID, WovenNotices
 
 AGENT = "Varsha"
 BUSINESS = "Rytu Khata"
@@ -223,3 +223,25 @@ def test_a_name_written_in_hindi_letters_is_put_back_as_the_brief_gives_it() -> 
     later = "नमस्ते जी। हम होटल को सब्ज़ी देते हैं। इस वर्ष क्या आप लेंगे?"
     assert opening_line.names_as_given(later, ("Varsha",)) == later
     assert opening_line.names_as_given("Hello?", ()) == "Hello?"
+
+
+async def test_a_name_put_back_inside_the_ai_notice_leaves_the_notice_said(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    notice = "मैं वर्षा, शर्मा क्लिनिक की एआई असिस्टेंट बोल रही हूँ"
+    raw = {"opening_line": f"नमस्ते, {notice}। क्या अभी बात कर सकते हैं?", "ai_notice_words": notice}
+
+    async def ladder(*_args: object, parse: Any, **_kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(value=parse(raw))
+
+    monkeypatch.setattr(opening_line, "ask_json", ladder)
+    brief = ScriptBrief(
+        business_name="Sharma Clinic",
+        agent_name="Varsha",
+        direction="outbound",
+        language="hi-IN",
+        woven=WovenNotices(ai=True, recording=False),
+    )
+    kept = (await opening_line.write_opening(brief)).value
+    assert "मैं Varsha, Sharma Clinic की एआई असिस्टेंट" in kept.line
+    assert kept.said.says_ai_in(kept.line)
