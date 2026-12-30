@@ -3,6 +3,7 @@ the job, and a site that answers from memory. Nothing here opens a socket."""
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -823,3 +824,84 @@ async def test_a_site_that_names_endless_sitemaps_is_read_without_them(
     assert (site["state"], site["pages_read"]) == ("ready", 6)
     assert len([url for url in web.asked if ".xml" in url]) <= kb_site.SITEMAPS
     assert f"{HOST}/sitemap.xml" in web.asked and len(sorts) < 100
+
+
+async def test_a_site_that_asked_us_to_stop_is_asked_no_more_whatever_was_on_its_way(
+    web: Web, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two pages are asked for at once: one is refused, and then the other answers."""
+    web.site(CLINIC | {"/about-us": httpx.Response(429)})
+    both, refused = asyncio.Event(), asyncio.Event()
+    answer = web.answer
+
+    async def in_that_order(request: httpx.Request) -> httpx.Response:
+        found = await answer(request)
+        if found.status_code == 429:
+            await both.wait()
+            refused.set()
+        elif request.url.path in CLINIC.keys() - {"/"}:
+            both.set()
+            await refused.wait()
+            await asyncio.sleep(0.05)
+        return found
+
+    monkeypatch.setattr(web, "answer", in_that_order)
+    site = await _read(await _tenant())
+    assert len(web.paths()[web.paths().index("/about-us") + 1 :]) == 1
+    assert "did not let us read" in site["detail"]
+
+
+async def test_the_address_given_is_held_to_the_sites_own_rules(web: Web) -> None:
+    web.site(
+        CLINIC
+        | {
+            "/robots.txt": "User-agent: *\nDisallow: /offers",
+            "/offers/may": _html("May", "<p>Whitening costs 1,500 rupees in May.</p>"),
+        }
+    )
+    site = await _read(await _tenant(), f"{HOST}/offers/may")
+    assert "/offers/may" not in web.paths()
+    assert (site["state"], site["detail"]) == ("ready", "It did not let us read 1 page.")
+
+
+async def test_a_page_given_of_a_site_already_held_is_read_with_it(web: Web) -> None:
+    """Even one that its owner removed before: they have asked for it now."""
+    web.site(CLINIC | {"/offers/may": _html("May", "<p>Whitening costs 1,500 rupees in May.</p>")})
+    tenant_id = await _tenant()
+    site = await _read(tenant_id)
+    for _time in range(2):
+        await _add(tenant_id, f"{HOST}/offers/may")
+        async with tenant_session(tenant_id) as session:
+            payload = await session.scalar(
+                text(
+                    "SELECT payload FROM outbox_messages WHERE job = 'read_kb_site' "
+                    "AND payload ->> 'tenant_id' = :t ORDER BY id DESC LIMIT 1"
+                ),
+                {"t": str(tenant_id)},
+            )
+        assert await kb_site.read_kb_site({}, payload) == "read"
+        site = await _site(tenant_id, site["id"])
+        may = [p for p in site["pages"] if p["url"] == f"{HOST}/offers/may"]
+        assert len(may) == 1
+        async with tenant_session(tenant_id) as session:
+            await uploads.remove_upload(session, tenant_id=tenant_id, upload_id=may[0]["upload_id"])
+
+
+async def test_a_page_that_leads_to_one_left_out_is_left_out_too(web: Web) -> None:
+    web.site(CLINIC)
+    tenant_id = await _tenant()
+    site = await _read(tenant_id)
+    fees = next(p for p in site["pages"] if p["url"] == f"{HOST}/fees")
+    async with tenant_session(tenant_id) as session:
+        await uploads.remove_upload(session, tenant_id=tenant_id, upload_id=fees["upload_id"])
+    more = '<a href="/our-prices">Prices</a><a href="/portal">Your papers</a></main>'
+    web.site(
+        {
+            "/": CLINIC["/"].replace("</main>", more),
+            "/our-prices": httpx.Response(301, headers={"location": "/fees"}),
+            "/portal": httpx.Response(302, headers={"location": "/login"}),
+        }
+    )
+    site = await _again(tenant_id, site["id"])
+    paths = {p["url"].removeprefix(HOST) for p in site["pages"]}
+    assert "/contact" in paths and not {"/fees", "/login"} & paths

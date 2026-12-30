@@ -61,6 +61,7 @@ from apps.workers.web_site import (
     address_key,
     blocks_of_its_own,
     front_page_of,
+    kind_of,
     loose_key,
     names_of,
     on_most_pages,
@@ -174,10 +175,11 @@ class _Visit:
     _turn: asyncio.Lock = field(default_factory=asyncio.Lock)
     _next: float = 0.0
 
+    def refused(self) -> bool:
+        return self.refused_in_a_row >= REFUSALS_MAX
+
     def over(self) -> bool:
-        return (
-            _clock() >= self.until or self.bytes_left <= 0 or self.refused_in_a_row >= REFUSALS_MAX
-        )
+        return _clock() >= self.until or self.bytes_left <= 0 or self.refused()
 
     async def open(
         self,
@@ -393,6 +395,8 @@ class _Reader:
         self.reading = reading
         self.wanted = wanted
         self.known: list[_Target] = []
+        #: The pages the owner took away.
+        self.left_out: set[str] = set()
         self._keys: set[str] = set()
 
     def new_pages(self) -> int:
@@ -431,6 +435,11 @@ class _Reader:
     def _may_follow(self, url: str) -> bool:
         return self.plan.site.holds(url) and self.plan.robots.allows(url)
 
+    def _leads_nowhere(self, key: str, url: str) -> bool:
+        """Whether an address that sent us on led to a page that would not have been opened by its
+        own: one the owner took away, or a sign-in."""
+        return key in self.left_out or kind_of(url) is None
+
     async def settle(self, target: _Target, answer: Answer | None, page: Page | None) -> None:
         reading, held = self.reading, target.held
         if answer is None:
@@ -441,8 +450,12 @@ class _Reader:
             self.visit.refused_in_a_row += 1
             reading.refused += held is None
             return
-        self.visit.refused_in_a_row = 0
+        if not self.visit.refused():
+            # Told to stop, we stop: a page asked for before that may still answer.
+            self.visit.refused_in_a_row = 0
         key = address_key(answer.url)
+        if held is None and key != address_key(target.url) and self._leads_nowhere(key, answer.url):
+            return
         moved_to_front = key == address_key(reading.home_url) != address_key(target.url)
         if answer.status in (404, 410) or (page is not None and _is_not_found(page)):
             if held is not None:
@@ -516,6 +529,7 @@ async def _look(
     reading = _Reading(site, home)
     of_site = [page for page in held if page.of_site]
     reader = _Reader(visit, plan, reading, wanted=0)
+    reader.left_out = {address_key(removed) for removed in left_out}
     by_key = {address_key(h.url): h for h in held if site.holds(h.url)}
     front_held = by_key.get(address_key(home))
     await reader.settle(_Target(home, 0, front_held), answer, page)
@@ -532,7 +546,10 @@ async def _look(
     ):
         # The page whose address the owner gave is one they want.
         plan.knows(rank_first)
-        reader.known.append(_Target(rank_first, 1))
+        if robots.allows(rank_first):
+            reader.known.append(_Target(rank_first, 1))
+        else:
+            reading.refused += 1
     await _sitemap_pages(visit, plan, home)
     # A page linked by itself before counts as a new one: it is chosen as one, and `_add` takes
     # over the row it has.
@@ -549,7 +566,7 @@ async def _look(
         reading.unanswered += plan.left()
     else:
         reading.unanswered += waiting
-    if visit.refused_in_a_row >= REFUSALS_MAX:
+    if visit.refused():
         # It stopped answering us, so there is nothing to come back for.
         reading.refused += len(reading.left)
         reading.left = []
@@ -873,11 +890,13 @@ async def _read_site(tenant_id: UUID, site_id: UUID, payload: dict[str, Any]) ->
         reading = await _go_on(home, payload)
     else:
         front = front_page_of(home)
+        # The page whose address was given, now or when the site was first added.
+        given = str(payload.get("page") or home)
         reading = await _look(
             home,
             held=held,
             wanted=min(int(row.pages_wanted), get_settings().site_pages_most),
-            rank_first=None if address_key(front) == address_key(home) else home,
+            rank_first=None if address_key(front) == address_key(given) else given,
             left_out=list(row.left_out),
         )
     own = await asyncio.to_thread(
