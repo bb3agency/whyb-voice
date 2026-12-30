@@ -15,6 +15,10 @@ from apps.api.analytics.data_figures import answer
 from apps.api.billing import ai_quota, history
 from apps.api.billing import service as billing
 from apps.api.billing.attribution import period_attribution
+from apps.api.billing.credit_routes import (
+    credit_adjustment_confirmation,
+    record_payment_confirmation,
+)
 from apps.api.billing.invoice import build_invoice
 from apps.api.billing.number_rental import charge_number_rental, today_ist
 from apps.api.billing.played_calls import meter_played_call
@@ -195,3 +199,44 @@ async def test_the_credit_history_calls_each_charge_what_it_is(
         "Phone number rental",
         "Message call",
     }
+
+
+async def test_a_payment_typed_wrong_and_taken_off_again_is_neither_added_nor_spent() -> None:
+    """₹500 typed as ₹5,000: the ₹4,500 taken off read as credit the client had spent."""
+    tenant_id, agent_id = await _tenant()
+    path = f"/v1/admin/tenants/{tenant_id}/credits"
+    operator = {"Authorization": f"Bearer {await _make_admin()}"}
+    async with _client() as http:
+        typed = await http.post(
+            path,
+            headers={**operator, "X-Confirm-Action": record_payment_confirmation(tenant_id)},
+            json={"amount_inr": "5000.00", "payment_ref": "UTR-ZERO-TOO-MANY"},
+        )
+        assert typed.status_code == 200, typed.text
+        entry = UUID(typed.json()["entry_id"])
+        righted = await http.post(
+            f"{path}/adjustments",
+            headers={**operator, "X-Confirm-Action": credit_adjustment_confirmation(entry)},
+            json={
+                "amount_inr": "4500.00",
+                "corrects_entry_id": str(entry),
+                "reason": "one zero too many",
+            },
+        )
+        assert righted.status_code == 200, righted.text
+    await _charged_call(tenant_id, agent_id, minutes="10", voice="clear")
+
+    owner = {"Authorization": f"Bearer {await _make_member(tenant_id)}"}
+    async with _client() as http:
+        used = (await http.get("/v1/billing/credit-usage", headers=owner)).json()["all_time"]
+        listed = (await http.get("/v1/billing/statements", headers=owner)).json()["statements"][0]
+        wallet = (await http.get("/v1/billing/wallet", headers=owner)).json()
+    async with tenant_session(tenant_id) as session:
+        series = await history.spend_series(
+            session, tenant_id=tenant_id, start=today_ist(), end=today_ist(), agents=False
+        )
+    assert (used["added_inr"], used["spent_inr"]) == ("500.00", "45.00")
+    assert (listed["credit_added_inr"], listed["wallet_spent_inr"]) == ("500.00", "45.00")
+    assert listed["total_inr"] == wallet["drawdown"]["spent_inr"] == "45.00"
+    assert series.spent_inr == Decimal("45.00")
+    assert wallet["balance_inr"] == "455.00"
