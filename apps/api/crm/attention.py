@@ -1674,14 +1674,17 @@ async def rights_requests_due(
 
 _BOOKINGS_WAITING_SQL: Final = (
     "SELECT id, name, state, starts_at, wanted_at, updated_at, count(*) OVER () AS matching "
-    "FROM appointments WHERE state = ANY(:needs) AND starts_at > now() "
+    "FROM appointments WHERE state = ANY(:needs) AND (starts_at > now() "
+    # Asked for on the late call, once their own time had passed: waited for until the new one.
+    "OR (state = 'wants_time' AND coalesce(wanted_at, starts_at + interval '1 day') > now())) "
     "ORDER BY starts_at, id LIMIT :limit"
 )
 
 
 async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> AttentionSource:
-    """Bookings still ahead that only the owner can settle: somebody asked for another time, or
-    did not pick up (a LIVE state, D-1332). Named as `hot_leads` is, never by the number."""
+    """Bookings only the owner can settle while there is time to: somebody asked for another time
+    that has not passed, or did not pick up before their own (a LIVE state, D-1332). Named as
+    `hot_leads` is, never by the number."""
     from apps.api.appointments.rules import NEEDS_OWNER
 
     rows = (
