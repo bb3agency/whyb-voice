@@ -1205,6 +1205,13 @@ body {
 }
 
 
+/* A browser gives the grey words in an empty box a line shorter than our font's letters and hides what
+   stands outside it, so g, p and y lost their tails. Long words are still cut at the box's end. */
+input::placeholder {
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
 /*
  * NO TEXT-ENTRY CONTROL UNDER 16px ON A TOUCH DEVICE — the iOS zoom rule.
  *
