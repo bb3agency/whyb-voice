@@ -642,7 +642,7 @@ async def add_list(
         except ProblemError:
             left += 1
             continue
-        _, new = await service.create(
+        row, new = await service.create(
             session,
             service.New(
                 name=one.name,
@@ -657,7 +657,13 @@ async def add_list(
             now=now,
             resolved=resolved,
         )
-        added, there = added + new, there + (not new)
+        if new:
+            added += 1
+        elif service.of_another(row, one.name):
+            # Somebody else has that time under this number, so this person is on no list.
+            left += 1
+        else:
+            there += 1
     await _audit(session, request, principal, "list_added", summary={"added": added})
     return s.BookingListAddedOut(added=added, already_there=there, left_out=left)
 
@@ -919,6 +925,9 @@ async def call_now(
             "They are being called already.",
             remediation="Wait until that call has ended.",
         )
+    stopped = await service.calls_stopped(session, _tenant(principal))
+    if stopped is not None:
+        raise ProblemError.conflict("appointment_calls_stopped", stopped)
     if await service.on_do_not_call(session, [row.phone_e164]):
         raise ProblemError.conflict(
             "appointment_cannot_be_called",

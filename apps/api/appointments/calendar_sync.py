@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -50,6 +51,8 @@ _TIMEOUT_S: Final = 20.0
 _MAX_PAGES: Final = 4
 #: A channel is made anew this long before it ends, so there is never a gap between two.
 _RENEW_BEFORE: Final = timedelta(days=1)
+#: The id of one day of a repeating event: the event's own, then when that day was to start.
+_ONE_OF_MANY: Final = re.compile(r"(.+)_\d{8}(?:T\d{6}Z)?")
 
 
 class CalendarUnavailableError(Exception):
@@ -560,8 +563,10 @@ async def _apply(
     if event.starts_at is None or event.ends_at is None:
         return 0
     also: dict[str, Any] = {}
+    renamed = False
     if event.name and event.name != row.name and event.name != row.phone_e164:
         also["name"] = event.name
+        renamed = True
     if row.source == "calendar" and event.phone_e164 and event.phone_e164 != row.phone_e164:
         also["phone_e164"] = event.phone_e164
     if (event.starts_at, event.ends_at) != (row.starts_at, row.ends_at) or (
@@ -577,6 +582,9 @@ async def _apply(
             etag=event.etag,
             also=also,
         )
+        if renamed:
+            # A line of its own: whose word the name is decides if a call may say it.
+            await service.note(session, row.id, "edited", service.CALENDAR, tenant_id=tenant_id)
         return 1
     if also:
         await service.edit(
@@ -629,15 +637,28 @@ async def _missing(
             ),
             client=client,
         )
+        gone = response.status_code == 410
+        if response.status_code == 404 and (repeats := _ONE_OF_MANY.fullmatch(event_id)):
+            # Where the repeating event itself is in this calendar, this day was taken out of it.
+            whole = await _ask(
+                gcal.build_get_event(
+                    calendar_id=calendar.calendar_id, event_id=repeats[1], access_token=token
+                ),
+                client=client,
+            )
+            if whole.status_code not in (200, 404, 410):
+                _problem_of(whole)
+                continue
+            gone = whole.status_code != 404
         row = await service.get(session, UUID(str(row_id)), lock=True)
         if row.event_etag != event_etag:
             continue
-        if response.status_code == 404:
+        if response.status_code == 404 and not gone:
             # Never in this calendar, since a deleted event answers as cancelled
             # (`actions/calendar`): another account was signed in to. It is written there.
             await _write_again(session, row, tenant_id=tenant_id)
             continue
-        if response.status_code == 410:
+        if gone:
             etag = row.event_etag or "gone"
             await service.cancel(session, row, tenant_id=tenant_id, by=service.CALENDAR, etag=etag)
             changed += 1

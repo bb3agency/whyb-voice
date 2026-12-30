@@ -554,14 +554,16 @@ class CredentialUsage:
     team_numbers: int = 0
     #: Live Follow-ups that send one of its messages.
     follow_ups: int = 0
+    #: The business's bookings are kept in it (`appointments/calendar_sync`).
+    bookings: bool = False
 
 
 async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
     """What uses each connected account, for "Used by" and for the question before one is
     removed. A payment link uses two: the payment account and the WhatsApp it goes out on. The
     messages to callers that go out on an account now are counted too, as are the team's own
-    WhatsApp alerts and the Follow-ups that send from it: no agent has a part in them, and they
-    stop with it."""
+    WhatsApp alerts, the Follow-ups that send from it and the bookings kept in a calendar: no agent
+    has a part in them, and they stop with it."""
     # Here, because `whatsapp.caller_messages` reaches back into the actions package.
     from apps.api.whatsapp.caller_messages import going_through
 
@@ -616,7 +618,17 @@ async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
             )
         )
     }
-    used = (agents, sheets, messages, team, follow_ups)
+    bookings = {
+        r[0]: True
+        for r in await session.execute(
+            text(
+                "SELECT credential_id FROM appointment_settings WHERE credential_id IS NOT NULL "
+                "UNION SELECT credential_id FROM appointments WHERE credential_id IS NOT NULL "
+                "AND starts_at > now() AND state <> 'cancelled'"
+            )
+        )
+    }
+    used = (agents, sheets, messages, team, follow_ups, bookings)
     return [
         CredentialUsage(
             credential_id=c,
@@ -626,6 +638,7 @@ async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
             caller_messages=tuple(messages.get(c, ())),
             team_numbers=team.get(c, 0),
             follow_ups=follow_ups.get(c, 0),
+            bookings=c in bookings,
         )
         for c in dict.fromkeys(credential for by in used for credential in by)
     ]

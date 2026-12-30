@@ -178,7 +178,10 @@ async def _tenant_calendars(tenant_id: UUID, now: datetime) -> int:
                     "UPDATE appointments SET credential_id = :cred, calendar_id = :cal, "
                     "event_id = CASE WHEN calendar_id = :cal THEN event_id END, "
                     "event_etag = NULL, event_synced_version = NULL WHERE credential_id IS NULL "
-                    "AND starts_at > now() AND state <> 'cancelled'"
+                    "AND starts_at > now() AND (state <> 'cancelled' "
+                    # Called off meanwhile: its event still holds the slot there.
+                    "OR (event_id IS NOT NULL AND calendar_id = :cal "
+                    "AND event_synced_version IS DISTINCT FROM version))"
                 ),
                 {"cred": chosen.credential_id, "cal": chosen.calendar_id},
             )

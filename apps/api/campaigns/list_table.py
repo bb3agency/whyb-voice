@@ -204,7 +204,8 @@ def _column_of_numbers(rows: Sequence[Sequence[str]], width: int) -> int | None:
 #: What stands between two values on a line of text: a tab, a bar, or the gap a PDF leaves.
 _GAP: Final = re.compile(r"\t|\s*\|\s*|\s{2,}")
 #: A row's own number in front of a name: "12.", "12)", "#12".
-_ITS_PLACE: Final = re.compile(r"^\s*#?\d{1,4}\s*[.)\]:-]*\s+(?=\D)|^\s*\d{1,4}[.)]\s*")
+#: Never the hour of "9.10 am".
+_ITS_PLACE: Final = re.compile(r"^\s*#?\d{1,4}\s*[.)\]:-]*\s+(?=\D)|^\s*\d{1,4}[.)](?!\d)\s*")
 #: A word that only says a number follows, and the marks round it.
 _LABEL: Final = re.compile(
     r"\b(?:ph(?:one)?|mob(?:ile)?|cell|tel|contact|whats\s?app|wa|no|num(?:ber)?)\b\.?\s*(?:no\.?)?\s*[:=-]*\s*$",
@@ -213,13 +214,29 @@ _LABEL: Final = re.compile(
 _EDGES: Final = " \t,;:|/-–—.()[]*•"  # noqa: RUF001 -- the dashes a list is typed with
 
 
+#: A whole mobile with only a space between it and the figures of a day or a time, either side:
+#: "98480 01212 31 Dec", "4.30 98480 01212". Read together they are no number.
+_MOBILE: Final = r"(?:(?:\+?91[\s-]?)|0)?[6-9]\d{4}[\s-]?\d{5}"
+_THEN_WHEN: Final = re.compile(
+    rf"(?<![\d+])({_MOBILE})(\s+)(?=\d{{1,2}}\s*(?:[:/.-]\s*\d|[ap]\.?\s?m\b|(?:st|nd|rd|th)\b"
+    r"|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)))",
+    re.IGNORECASE,
+)
+_AFTER_WHEN: Final = re.compile(rf"(\d[:/.-]\d{{1,4}})(\s+)(?={_MOBILE}(?!\d))")
+
+
+def _when_apart(line: str) -> str:
+    """The line with a comma between a number and the day or time beside it, and the gap kept."""
+    return _AFTER_WHEN.sub(r"\1,\2", _THEN_WHEN.sub(r"\1,\2", line))
+
+
 def from_lines(lines: Iterable[str]) -> PeopleTable:
     """Plain text: a page of a PDF, a pasted message, a reader's transcription.
 
     Lines that keep the columns of the header over them are a table. Otherwise each line is
     taken apart on its own round its number, because in text a blank cell leaves nothing behind
     and the values after it would land under the wrong heading."""
-    kept = [_without_its_place(line.rstrip("\r\n")) for line in lines]
+    kept = [_without_its_place(_when_apart(line.rstrip("\r\n"))) for line in lines]
     kept = [line for line in kept if line.strip()]
     cells = [[_one_line(part) for part in _GAP.split(line)] for line in kept]
     at = _header_at(cells)
@@ -281,8 +298,12 @@ def _round_the_number(line: str, parts: Sequence[str], start: int, end: int) -> 
     """The name and whatever else stands round a line's number."""
     if len(parts) > 2:
         words = [part.strip(_EDGES) for part in parts if part and not numbers_in(part)]
-        words = [word for word in words if re.search(r"[^\W\d_]", word)]
-        return (words[0] if words else ""), ", ".join(words[1:])
+        # A day or a time has no letters and is still worth keeping; a serial number is not.
+        words = [word for word in words if re.search(r"[^\W\d_]|\d[:/.-]\d", word)]
+        name = next((word for word in words if re.search(r"[^\W\d_]", word)), "")
+        if name:
+            words.remove(name)
+        return name, ", ".join(words)
     before = _LABEL.sub("", _ITS_PLACE.sub("", line[:start])).strip(_EDGES)
     after = line[end:].strip(_EDGES)
     if re.search(r"[^\W\d_]", before):

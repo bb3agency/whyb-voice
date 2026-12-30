@@ -312,11 +312,36 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
             if again is None
             else rules.Planned("reminder", max(again.at, now), again.attempt)
         )
+    if (
+        tried is None
+        and isinstance(planned, rules.Planned)
+        and planned.kind == "reminder"
+        and await _just_told(session, row, resolved.figures)
+    ):
+        after = plan(reminded=True)
+        planned = after if isinstance(after, rules.Planned) else "too_late"
     if isinstance(planned, rules.Planned) and not resolved.shown:
         planned = "off"
     if isinstance(planned, rules.Planned) and resolved.agent_id is None:
         planned = "no_agent"
     await _set_plan(session, row.id, planned)
+
+
+async def _just_told(session: AsyncSession, row: Row, figures: rules.Figures) -> bool:
+    """Whether they took this time themselves on a call, at a moment when its reminder would have
+    gone out at once: that talk was the reminder, and another call a minute later is not."""
+    taken = (
+        await session.execute(
+            text(
+                "SELECT at, call_id FROM appointment_steps WHERE appointment_id = :id "
+                "AND kind IN ('booked', 'moved', 'new_number') ORDER BY at DESC, id DESC LIMIT 1"
+            ),
+            {"id": row.id},
+        )
+    ).first()
+    if taken is None or taken.call_id is None:
+        return False
+    return rules.reminder_at(row.starts_at, figures, now=taken.at) in (taken.at, None)
 
 
 async def _set_plan(
@@ -362,13 +387,16 @@ async def replan_all(session: AsyncSession, *, tenant_id: UUID, now: datetime) -
 _STOPPED_AT_ONCE: Final = 500
 
 
-async def _calls_allowed(session: AsyncSession, tenant_id: UUID) -> bool:
-    """Whether the account's own calls go out now: open, verified and paid for."""
+async def calls_stopped(session: AsyncSession, tenant_id: UUID) -> str | None:
+    """Why the account's own calls do not go out now, in the client's words, or None: open,
+    verified and paid for."""
     from apps.api.compliance.service import account_dial_blockers, account_stopped_blocker
 
-    if await account_stopped_blocker(session, tenant_id=tenant_id) is not None:
-        return False
-    return not await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
+    stopped = await account_stopped_blocker(session, tenant_id=tenant_id)
+    if stopped is not None:
+        return stopped[1]
+    found = await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
+    return found[0][1] if found else None
 
 
 async def replan_stopped(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> int:
@@ -393,7 +421,7 @@ async def replan_stopped(session: AsyncSession, *, tenant_id: UUID, now: datetim
     calls_on = figures.reminder_on or figures.late_on
     if not (resolved.shown and calls_on) or resolved.agent_id is None:
         return 0
-    if "account" in waiting and not await _calls_allowed(session, tenant_id):
+    if "account" in waiting and await calls_stopped(session, tenant_id) is not None:
         waiting.discard("account")
     rows = (
         await session.execute(
@@ -886,6 +914,8 @@ async def mark_arrived(
     back: State = (
         "wants_time"
         if row.wanted_at is not None or row.wanted_words is not None
+        else "cancelled"
+        if row.cancelled_at is not None
         else "coming"
         if row.answered_at is not None
         else "booked"
@@ -1061,6 +1091,7 @@ __all__ = [
     "Row",
     "ahead_for_phone",
     "call_at",
+    "calls_stopped",
     "cancel",
     "counts_of",
     "create",

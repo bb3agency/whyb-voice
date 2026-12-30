@@ -24,6 +24,7 @@ function together(usage: readonly CredentialUsage[], ids: readonly string[]) {
     messages,
     team: count("team_numbers"),
     followUps: count("follow_ups"),
+    bookings: mine.some((u) => u.bookings),
   };
 }
 
@@ -31,18 +32,22 @@ function together(usage: readonly CredentialUsage[], ids: readonly string[]) {
 export function UsedBy({
   usage,
   ids,
+  bookings: bookingsWord = "bookings",
 }: {
   usage: readonly CredentialUsage[] | undefined;
   /** The row's accounts: WhatsApp shows several as one. */
   ids: readonly string[];
+  /** The business's own word for its bookings. */
+  bookings?: string;
 }) {
   if (!usage || ids.length === 0) return null;
-  const { agents, sheets, messages, team, followUps } = together(usage, ids);
+  const { agents, sheets, messages, team, followUps, bookings } = together(usage, ids);
   const users = [
     ...(agents.length > 2 ? [`${agents[0]} and ${agents.length - 1} more`] : agents.length ? [namesOf(agents)] : []),
     ...(sheets ? [sheetsOf(sheets)] : []),
     ...(messages.length ? [`your ${messages.join(" and ")} ${messages.length === 1 ? "message" : "messages"}`] : []),
     ...(team ? ["your team's alerts"] : []),
+    ...(bookings ? [`your ${bookingsWord}`] : []),
     ...(followUps ? [followUps === 1 ? "a Follow-up" : `${followUps} Follow-ups`] : []),
   ];
   return (
@@ -57,13 +62,15 @@ export function UsedBy({
 export function WhatStops({
   usage,
   id,
+  bookings: bookingsWord = "bookings",
 }: {
   usage: readonly CredentialUsage[] | undefined;
   id: string | null;
+  bookings?: string;
 }) {
   if (!usage || !id) return <p>What uses it stops on your agents now.</p>;
-  const { agents, sheets, messages, team, followUps } = together(usage, [id]);
-  if (!agents.length && !sheets && !messages.length && !team && !followUps) return <p>No agent uses it.</p>;
+  const { agents, sheets, messages, team, followUps, bookings } = together(usage, [id]);
+  if (!agents.length && !sheets && !messages.length && !team && !followUps && !bookings) return <p>No agent uses it.</p>;
   const all = agents.length > 1 ? `${agents.slice(0, -1).join(", ")} and ${agents[agents.length - 1]}` : agents[0];
   return (
     <>
@@ -71,6 +78,7 @@ export function WhatStops({
       {sheets ? <p>{`Call results stop going to ${sheets === 1 ? "a sheet" : `${sheets} sheets`}.`}</p> : null}
       {messages.length ? <p>{`${messages.join(" and ")} ${messages.length === 1 ? "stops" : "stop"} going to your callers.`}</p> : null}
       {team ? <p>{`Alerts about calls stop on ${team === 1 ? "one of your team's phones" : `${team} of your team's phones`}.`}</p> : null}
+      {bookings ? <p>{`Your ${bookingsWord} are no longer kept in this calendar. Reminder calls go on.`}</p> : null}
       {followUps ? (
         <p>{`${followUps === 1 ? "A Follow-up" : `${followUps} Follow-ups`} can no longer send WhatsApp messages.`}</p>
       ) : null}

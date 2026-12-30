@@ -221,6 +221,27 @@ describe("one person", () => {
     expect(sent(calls, "POST", `${ROOT}/ap-2/take-wanted-time`)).toHaveLength(1);
   });
 
+  it("moved to the time they asked for, the page goes to that day though nothing is asked any more", async () => {
+    const moved = { ...lakshmi, starts_at: lakshmi.wanted_at!, state: "booked" as const, needs_you: false, wanted_at: null, wanted_words: null };
+    let now: typeof lakshmi | typeof moved = lakshmi;
+    await show(dayOf([lakshmi]), {
+      // Slower than a paint, as a server is: the box that asked is gone before this comes.
+      [`GET ${ROOT}/ap-2`]: async () => {
+        const read = now;
+        await new Promise((done) => setTimeout(done, 60));
+        return detail(read, steps);
+      },
+      [`POST ${ROOT}/ap-2/take-wanted-time`]: async () => (now = moved),
+      [`GET ${ROOT}?day=2026-12-30`]: dayOf([moved], { day: "2026-12-30" }),
+    });
+    await press("Lakshmi Devi");
+    const drawer = await screen.findByRole("dialog", { name: "Lakshmi Devi" });
+    await within(drawer).findByText("Dr Rao. Booked by Asha on a call");
+    await press("Move it to then", drawer);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Move it to then" })).toBeNull());
+    expect(await screen.findByRole("heading", { name: "1 site visit tomorrow" })).toBeTruthy();
+  });
+
   it("is given another time, sent with what the change was made over", async () => {
     const { calls } = await show(dayOf([lakshmi]), {
       [`GET ${ROOT}/ap-2`]: detail(lakshmi, steps),
@@ -395,6 +416,23 @@ describe("adding", () => {
     expect(sent(calls, "POST", `${ROOT}/list`)[0].rows).toHaveLength(2);
     // Everybody on it comes on one day, so that is the day shown.
     expect(await screen.findByText("No site visits tomorrow")).toBeTruthy();
+  });
+
+  it("says how many of a list were left out as it was added", async () => {
+    vi.stubGlobal("XMLHttpRequest", ReadsList);
+    await show(dayOf([ravi]), {
+      [`POST ${ROOT}/list`]: soon({ added: 1, already_there: 0, left_out: 1 }),
+      [`GET ${ROOT}?day=2026-12-30`]: dayOf([], { day: "2026-12-30" }),
+    });
+    await press("Add a list");
+    await press("Paste it instead");
+    type("Paste the list, one person on each line", "Ravi, 98000 00310, 10:30");
+    await press("Read this list");
+    const drawer = await screen.findByRole("dialog", { name: "Add site visits" });
+    await within(drawer).findByText("3 people found");
+    await press("Add 2 site visits", drawer);
+    expect(await screen.findByText("1 site visit added")).toBeTruthy();
+    expect(screen.getAllByText("1 is left out.").length).toBeGreaterThan(0);
   });
 });
 

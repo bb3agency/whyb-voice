@@ -30359,6 +30359,8 @@ export interface components {
             actions: string[];
             /** Agents */
             agents: components["schemas"]["AgentRef"][];
+            /** Bookings */
+            bookings: boolean;
             /** Caller Messages */
             caller_messages: ("missed_call" | "save_number")[];
             /**

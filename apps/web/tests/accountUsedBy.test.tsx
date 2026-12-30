@@ -23,6 +23,7 @@ const use = (over: Partial<CredentialUsage> = {}): CredentialUsage => ({
   caller_messages: [],
   team_numbers: 0,
   follow_ups: 0,
+  bookings: false,
   ...over,
 });
 
@@ -52,6 +53,17 @@ describe("who uses an account", () => {
     expect(screen.getByText("Used by your “Missed your call” message")).toBeTruthy();
     rerender(<WhatStops usage={undefined} id="cred-meta" />);
     expect(screen.getByText("What uses it stops on your agents now.")).toBeTruthy();
+  });
+});
+
+describe("the calendar bookings are kept in", () => {
+  it("is used by them, with no agent booking in it, and says what stops when it goes", async () => {
+    const usage = [use({ credential_id: "g1", agents: [], actions: [], bookings: true })];
+    const { rerender } = await renderClientPage(<UsedBy usage={usage} ids={["g1"]} bookings="appointments" />, {});
+    expect(screen.getByText("Used by your appointments")).toBeTruthy();
+    rerender(<WhatStops usage={usage} id="g1" bookings="appointments" />);
+    expect(screen.getByText("Your appointments are no longer kept in this calendar. Reminder calls go on.")).toBeTruthy();
+    expect(screen.queryByText("No agent uses it.")).toBeNull();
   });
 });
 

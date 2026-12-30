@@ -30131,6 +30131,10 @@
             "title": "Agents",
             "type": "array"
           },
+          "bookings": {
+            "title": "Bookings",
+            "type": "boolean"
+          },
           "caller_messages": {
             "items": {
               "enum": [
@@ -30167,7 +30171,8 @@
           "sheets",
           "caller_messages",
           "team_numbers",
-          "follow_ups"
+          "follow_ups",
+          "bookings"
         ],
         "title": "CredentialUsageOut",
         "type": "object"

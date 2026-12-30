@@ -10,7 +10,7 @@ import type { CredentialUsage } from "@/lib/api/actions";
 afterEach(cleanup);
 
 const usage = (over: Partial<CredentialUsage>): CredentialUsage[] => [
-  { credential_id: "w1", agents: [], actions: [], sheets: 0, caller_messages: [], team_numbers: 0, follow_ups: 0, ...over },
+  { credential_id: "w1", agents: [], actions: [], sheets: 0, caller_messages: [], team_numbers: 0, follow_ups: 0, bookings: false, ...over },
 ];
 
 describe("what a connected account is used for", () => {
