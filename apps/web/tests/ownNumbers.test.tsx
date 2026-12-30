@@ -953,6 +953,18 @@ describe("a number whose agents did not load (§52)", () => {
   });
 });
 
+describe("buying while the agents did not load", () => {
+  it("says so beside the choice, and still lets the number be bought", async () => {
+    await renderClientPage(<PhoneNumberPage />, routes(status(), { "/v1/agents": problem(500, { title: "Server error" }) }));
+    await search();
+    fireEvent.click(screen.getByRole("button", { name: "Buy +91 80123 45671" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText("Your agents did not load.")).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect((dialog.getByRole("button", { name: "Buy this number" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
 describe("white label", () => {
   it("names no vendor anywhere on the journey, the search or the confirmation", async () => {
     const { container } = await renderClientPage(
