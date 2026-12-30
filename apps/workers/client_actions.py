@@ -9,7 +9,9 @@ THE CALLER'S NUMBER is not in the payload: it is read back from our `calls` row 
 engine's call id (`execution.caller_of_call`), which the in-call door made sure exists.
 
 RETRIES. A transient failure (the vendor rate-limited us, timed out, or answered 5xx) is
-retried with `arq.Retry` — a plain raise is terminal under arq — and a last failure alarms.
+retried with `arq.Retry` — a plain raise is terminal under arq — within a minute or so, and
+after that every `AGAIN_EVERY` for a day (`_next_run`): the client's CRM may be away for an
+hour, and nobody would go back for the callers of that hour. A day of failures alarms.
 Both writes are safe to repeat: a sheet row is keyed by the call, a CRM record by the phone.
 A refusal is not retried: it is the client's to fix. Their Needs-attention queue shows a lost or
 refused account; a sheet that is gone or a renamed tab is in the action's own run log.
@@ -19,28 +21,32 @@ HARD RULE 6: ids, kinds and outcome codes only.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
-from apps.api.actions import whatsapp
+from apps.api.actions import in_call, whatsapp
 from apps.api.actions.execution import (
     MESSAGES_THE_CALLER,
     CallFacts,
     ExecutionResult,
     caller_of_call,
     execute_action,
+    failed_in_passing,
     may_have_acted,
 )
 from apps.api.actions.jobs import tool_for, tools_for
 from apps.api.actions.schema import ParamSpec, lead_field_key
 from apps.api.actions.service import LoadedTool, actions_enabled
 from apps.api.campaigns.job_ref import Job, job_of_call
+from apps.api.compliance.deletion import was_emptied
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
@@ -50,38 +56,17 @@ from apps.api.db.session import tenant_session
 
 log = get_logger(__name__)
 
+#: Its own spelling, which `scripts/check_job_wiring.py` reads.
+CLIENT_ACTION_JOB: Final = "run_client_action"
+assert CLIENT_ACTION_JOB == in_call.CLIENT_ACTION_JOB
+
 #: Seconds before each retry, indexed by the attempt that just failed.
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (10.0, 60.0)
-#: Outcomes worth another attempt: the vendor was slow, busy or broken, not refusing us.
-#: The httpx names are the transport failures `execute_action` reports by type: a timeout,
-#: a connection that could not be made or was dropped mid-exchange, or a full pool.
-_TRANSIENT_PREFIXES: Final = (
-    "http_5",
-    # Refused for its rate, so nothing was sent or saved and a repeat is safe.
-    "http_429",
-    # Another save of the same call's sheet row was still running.
-    "sheet_busy",
-    # Another save of the same caller was still running.
-    "crm_busy",
-    "timeout",
-    "unreachable",
-    "ReadTimeout",
-    "WriteTimeout",
-    "PoolTimeout",
-    "ConnectTimeout",
-    "ConnectError",
-    "ReadError",
-    "WriteError",
-    "RemoteProtocolError",
-)
-_TRANSIENT_CODES: Final = frozenset({"crm_error", "sheet_error", "auth_unavailable"})
-
-
-def _transient(status: str, payload: dict[str, Any]) -> bool:
-    if status.startswith(_TRANSIENT_PREFIXES):
-        return True
-    code = payload.get("status_code")
-    return status in _TRANSIENT_CODES and (code == 429 or (isinstance(code, int) and code >= 500))
+#: How often a write is tried once those are spent.
+AGAIN_EVERY: Final = timedelta(minutes=15)
+#: How long after the first failure a write or a message may still go: one night's wait fits, two
+#: do not.
+TOO_OLD: Final = timedelta(hours=24)
 
 
 def _job_of(named: Any) -> Job | None:
@@ -90,6 +75,39 @@ def _job_of(named: Any) -> Job | None:
     if not isinstance(named, dict):
         return None
     return Job("campaign" if named["kind"] == "campaign" else "line", UUID(str(named["id"])))
+
+
+def _too_old(payload: dict[str, Any], now: datetime) -> bool:
+    since = payload.get("since")
+    return since is not None and now - datetime.fromisoformat(str(since)) > TOO_OLD
+
+
+def _next_run(payload: dict[str, Any]) -> tuple[dict[str, Any], datetime] | None:
+    """What to queue once more, and for when; None when it has been tried for a day."""
+    now = datetime.now(UTC)
+    if _too_old(payload, now):
+        return None
+    return {**payload, "since": payload.get("since") or now.isoformat()}, now + AGAIN_EVERY
+
+
+async def _kept(queued: Awaitable[str | None]) -> bool:
+    """False when the queue does not take it: then the failure is somebody's to look at."""
+    try:
+        await queued
+    except (RedisError, OSError) as exc:
+        log.warning("client_action_not_kept", extra={"error": type(exc).__name__})
+        return False
+    return True
+
+
+async def _erased_since(session: AsyncSession, payload: dict[str, Any], call_id: Any) -> bool:
+    """A job that waited still holds what the caller said, where an erasure cannot delete it, and
+    its certificate says that nothing waiting is sent (`outbound_webhooks` has the same rule)."""
+    return (
+        payload.get("since") is not None
+        and call_id is not None
+        and await was_emptied(session, kind="call", record_id=str(call_id))
+    )
 
 
 async def run_client_action(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -105,6 +123,11 @@ async def run_client_action(ctx: dict[str, Any], payload: dict[str, Any]) -> str
         if tool is None:
             log.info("client_action_background_tool_gone", extra=ids)
             return "tool_gone"
+        call_id = await session.scalar(
+            text("SELECT id FROM calls WHERE engine_call_id = :ref"), {"ref": call_ref}
+        )
+        if await _erased_since(session, payload, call_id):
+            return "person_erased"
         facts = await caller_of_call(session, engine_call_id=call_ref) or CallFacts(
             call_ref=call_ref, caller_e164=None
         )
@@ -113,14 +136,19 @@ async def run_client_action(ctx: dict[str, Any], payload: dict[str, Any]) -> str
         )
     if result.ok:
         return result.status
-    if _transient(result.status, result.payload):
+    if failed_in_passing(result.status, result.payload):
         if attempt < WORKER_MAX_TRIES:
             raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
+        if again := _next_run(payload):
+            waiting, at = again
+            job_id = job_id_for(CLIENT_ACTION_JOB, call_ref, str(tool_id), at.isoformat())
+            if await _kept(enqueue(CLIENT_ACTION_JOB, waiting, job_id=job_id, _defer_until=at)):
+                return "later"
         alert(
             "WORKER_TERMINAL",
             "client_action_not_completed",
             detail=(
-                f"a client's in-call {tool.kind} write failed {attempt} time(s) "
+                f"a client's in-call {tool.kind} write failed for a day "
                 f"(last outcome {result.status}); the caller was told it was noted. Check the "
                 "client's connection on their Connections screen."
             ),
@@ -201,6 +229,8 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
         ).first()
         if row is None or not await actions_enabled(session, agent_id=UUID(str(row[0]))):
             return "none"
+        if await _erased_since(session, payload, call_id):
+            return "person_erased"
         if row[8]:
             # Our own check that a forwarded number reaches the agent: nobody called.
             return "forwarding_test"
@@ -240,7 +270,7 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
         due = _goes_later(payload, result)
         if due is not None:
             later = due if later is None else min(later, due)
-        elif not lost and not result.ok and _transient(result.status, result.payload):
+        elif not lost and not result.ok and failed_in_passing(result.status, result.payload):
             retry_kinds.append(f"{tool.kind}:{result.status}")
         elif not await _mark_after_call_done(call_id, tool.id):
             unmarked = True
@@ -273,6 +303,15 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
         # send a thank-you message or a record a second time.
         if attempt < WORKER_MAX_TRIES and not unmarked:
             raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
+        if later is not None and not unmarked:
+            return ",".join(ran)  # the run queued above tries these too
+        if not unmarked and (again := _next_run(payload)):
+            waiting, at = again
+            job_id = job_id_for(AFTER_CALL_ACTIONS_JOB, str(call_id), at.isoformat())
+            if await _kept(
+                enqueue(AFTER_CALL_ACTIONS_JOB, waiting, job_id=job_id, _defer_until=at)
+            ):
+                return ",".join(ran)
         alert(
             "WORKER_TERMINAL",
             "client_action_not_completed",
@@ -286,18 +325,13 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
     return ",".join(ran) or "none"
 
 
-#: How long after its call a message may still go: one night's wait fits, two do not.
-MESSAGE_TOO_OLD: Final = timedelta(hours=24)
-
-
 def _goes_later(payload: dict[str, Any], result: ExecutionResult) -> datetime | None:
     """When a message that was refused before anything was sent may go, while it is still worth
     sending; None for every other outcome."""
     if result.status != "blocked":
         return None
     now = datetime.now(UTC)
-    since = payload.get("since")
-    if since is not None and now - datetime.fromisoformat(str(since)) > MESSAGE_TOO_OLD:
+    if _too_old(payload, now):
         return None
     return whatsapp.goes_later_at(result.payload.get("error"), now)
 
