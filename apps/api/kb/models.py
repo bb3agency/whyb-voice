@@ -15,6 +15,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -427,7 +428,8 @@ class KbUpload(PKMixin, TimestampMixin, Base):
             name="ck_kb_uploads_digest_is_object",
         ),
         CheckConstraint(
-            "calls_use IS NULL OR calls_use IN ('asked', 'yes', 'no')", name="ck_kb_uploads_calls_use"
+            "calls_use IS NULL OR calls_use IN ('asked', 'yes', 'no')",
+            name="ck_kb_uploads_calls_use",
         ),
         Index("ix_kb_uploads_site", "site_id", postgresql_where=sql_text("site_id IS NOT NULL")),
     )

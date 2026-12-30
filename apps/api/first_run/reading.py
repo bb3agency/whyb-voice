@@ -60,7 +60,7 @@ _PART_SCHEMA: Final[dict[str, object]] = {
 SCHEMA: Final[dict[str, object]] = {
     "type": "object",
     "properties": {
-        **{key: _PART_SCHEMA for key in PARTS},
+        **dict.fromkeys(PARTS, _PART_SCHEMA),
         "people_kind": {"type": "string", "enum": list(PEOPLE_KINDS)},
     },
     "required": [*PARTS, "people_kind"],
@@ -157,21 +157,24 @@ def read_out(raw: object, lines: Sequence[str]) -> Reading:
         )
         if said and rests:
             kept[key] = said
-    kind = raw.get("people_kind")
     # Who they are is a judgement about the people a line names; with none named it is a guess
     # from the trade, which is the mistake this reading exists to stop.
-    known = kind if kind in PEOPLE_KINDS and ("people" in kept or "task" in kept) else "unknown"
-    return Reading(**kept, people_kind=known)
+    named_people = "people" in kept or "task" in kept
+    kind = _kind(raw.get("people_kind")) if named_people else "unknown"
+    return Reading(**kept, people_kind=kind)
+
+
+def _kind(value: object) -> PeopleKind:
+    return next((kind for kind in PEOPLE_KINDS if kind == value), "unknown")
 
 
 def stored_reading(raw: object) -> Reading:
     """A stored reading, or `NOTHING_READ` for a run read before D-1350."""
     if not isinstance(raw, Mapping):
         return NOTHING_READ
-    kind = raw.get("people_kind")
     return Reading(
         **{key: str(raw.get(key) or "") for key in PARTS},
-        people_kind=kind if kind in PEOPLE_KINDS else "unknown",
+        people_kind=_kind(raw.get("people_kind")),
     )
 
 

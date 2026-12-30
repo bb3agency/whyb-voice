@@ -16,14 +16,16 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript, CollectField
 
 from apps.api.agents import script_proposals
 from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.business_fit import BusinessFit
 from apps.api.agents.capability_manifest import lint_context_for
 from apps.api.agents.languages import LANGUAGE_LABELS
 from apps.api.agents.owner_plan import OwnerPlan, opening_folded, owner_plan
@@ -37,6 +39,7 @@ from apps.api.campaigns.script_history import pip_owns
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
+from apps.api.first_run.reading import NOTHING_READ, Reading, stored_reading
 from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import TONES, situation_block
 from apps.workers.first_run import cleaned_documents, fenced_documents
@@ -331,6 +334,43 @@ async def holder_context(
     )
 
 
+#: What a caller may ask or be in that only the public of a trade brings to a call.
+_PUBLIC_RAILS: Final = frozenset({"health_advice", "urgent_danger"})
+
+
+@dataclass(frozen=True, slots=True)
+class _FirstRun:
+    """What the owner said when they signed up, for the writer of any script of theirs."""
+
+    words: tuple[tuple[str, str], ...]
+    reading: Reading
+
+    def fit_for_calls(self, fit: BusinessFit) -> BusinessFit:
+        """`fit` for calls we place to other businesses: nobody rung about their clinic is asked
+        whether they are hurt. An inbound line keeps every rail, since anybody may ring it."""
+        if self.reading.calls_the_public or not fit.sensitive:
+            return fit
+        return replace(fit, sensitive=fit.sensitive - _PUBLIC_RAILS)
+
+
+async def _first_run_of(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> _FirstRun:
+    """The first run's reading, and its description as a source of the work it drafted: the main
+    task holds only what these calls are for (`first_run/work.work_words`), and the rest of what
+    the owner said is still theirs for the writer to use."""
+    row = (
+        await session.execute(
+            text("SELECT brief, reading, campaign_id, line_id FROM first_runs LIMIT 1")
+        )
+    ).first()
+    if row is None:
+        return _FirstRun((), NOTHING_READ)
+    reading = stored_reading(row.reading)
+    drafted = row.campaign_id if kind == "campaign" else row.line_id
+    own = drafted is not None and UUID(str(drafted)) == holder_id and reading.goal() and row.brief
+    words = (("What the owner said when they signed up", str(row.brief)),) if own else ()
+    return _FirstRun(words, reading)
+
+
 async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) -> ScriptContext:
     from apps.api.agents.script_builder import campaign_details
     from apps.workers.company_training_draft import knowledge_words
@@ -338,7 +378,8 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
     async with tenant_session(tenant_id) as session:
         space = await workspace.read_workspace(session, campaign_id)
         # No sources picked means everything the agents know, as on the call itself (D-689).
-        words = await knowledge_words(session, only=space.sources or None)
+        run = await _first_run_of(session, "campaign", campaign_id)
+        words = [*run.words, *await knowledge_words(session, only=space.sources or None)]
         row = (
             await session.execute(
                 text(
@@ -368,6 +409,7 @@ async def _campaign_context(tenant_id: UUID, campaign_id: UUID, *, asked: bool) 
         brief = replace(
             brief.on_calls(placed=True),
             collect=collect_labels(details.asked),
+            fit=run.fit_for_calls(brief.fit),
         )
         lint = await lint_context_for(
             session,
@@ -423,7 +465,8 @@ async def _line_context(tenant_id: UUID, line_id: UUID, *, asked: bool) -> Scrip
 
     async with tenant_session(tenant_id) as session:
         line = await lines.read_line(session, line_id)
-        words = await knowledge_words(session, only=line.sources or None)
+        run = await _first_run_of(session, "line", line_id)
+        words = [*run.words, *await knowledge_words(session, only=line.sources or None)]
         details = await line_details(session, line_id)
         row = (
             await session.execute(

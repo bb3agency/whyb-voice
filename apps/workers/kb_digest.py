@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Final
 from uuid import UUID
 
@@ -59,9 +60,9 @@ ASK_TIMEOUT_S: Final = 40.0
 ASK_MAX_TOKENS: Final = 2_600
 
 INSTRUCTION: Final = (
-    "You are given one source a business added to what its phone agents know: a file, a web page or "
-    "the pages of its website. Say what it says, in short, for the owner to check at a glance and "
-    "for the agents' training. Use only the source, never your own knowledge. "
+    "You are given one source a business added to what its phone agents know: a file, a web page "
+    "or the pages of its website. Say what it says, in short, for the owner to check at a glance "
+    "and for the agents' training. Use only the source, never your own knowledge. "
     "about: what it is and what it is about, one or two plain sentences. "
     "written_for: callers, when customers or the public may read it (a price list, a menu, a "
     "website); investors, when it asks for funding or shows returns, forecasts or profit; staff, "
@@ -73,7 +74,8 @@ INSTRUCTION: Final = (
     "rests on, copied character for character, from one place. Keep every figure, name, unit and "
     "condition exactly as the source has it; a price says what it is the price of. From a source "
     "written for investors or staff, take only what a customer may be told, never its funding, "
-    "profit, forecast or market size. Leave out menus, headings, slogans, page numbers and sources. "
+    "profit, forecast or market size. Leave out menus, headings, slogans, page numbers and "
+    "references. "
     "Never two points that say the same. topic: "
     + "; ".join(f"{key}: {meaning}" for key, meaning in TOPICS.items())
     + ". Write in plain English whatever language the source is in, keeping names as they are. "
@@ -136,7 +138,7 @@ def digest_from(raw: Mapping[str, Any], source: str, *, last: bool) -> Digest | 
         elif not _figures(said) <= _figures(quote):
             wrong.append(f'"{said}" has a figure its quote does not: quote the words that hold it')
         elif all(said.casefold() != p.text.casefold() for p in points):
-            points.append(Point(topic, said))  # type: ignore[arg-type]
+            points.append(Point(topic, said))
     if wrong and not last:
         raise UnusableAnswerError("; ".join(wrong[:_REFUSED_SAID]))
     if not about:
@@ -244,8 +246,8 @@ async def _write_one(tenant_id: UUID, source: _Source) -> str:
                 answer: JsonAnswer[Digest] = await ask_json(
                     fenced_documents([(name, part)]),
                     INSTRUCTION,
-                    parse=lambda raw, part=part: digest_from(raw, part, last=False),
-                    salvage=lambda raw, part=part: digest_from(raw, part, last=True),
+                    parse=partial(digest_from, source=part, last=False),
+                    salvage=partial(digest_from, source=part, last=True),
                     azure_format=FORMAT,
                     tenant_leg=leg,
                     max_tokens=ASK_MAX_TOKENS,
@@ -296,6 +298,7 @@ async def _write_one(tenant_id: UUID, source: _Source) -> str:
 async def write_kb_digests(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     del ctx
     from apps.api.agents.company_training import schedule_write
+    from apps.api.first_run.later_knowledge import rewrite_first_work
     from apps.api.kb.digest import queue_digests
 
     tenant_id = UUID(str(payload["tenant_id"]))
@@ -306,13 +309,47 @@ async def write_kb_digests(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             if "ready" in outcomes:
                 # The training is written from digests before words, so it is owed one now.
                 await schedule_write(session, tenant_id, reason="knowledge_changed")
+                await rewrite_first_work(session, tenant_id=tenant_id)
             if more:
                 await queue_digests(session, tenant_id=tenant_id)
     log.info("kb_digests_written", extra={"tenant_id": str(tenant_id), "sources": len(outcomes)})
     return ", ".join(outcomes) or "nothing_owed"
 
 
+#: The minute past the hour the catch-up looks, off the minutes the knowledge sweeps use.
+SWEEP_MINUTE: Final = 24
+#: The clients one look queues; the rest are owed still at the next.
+CLIENTS_A_LOOK: Final = 50
+
+
+async def sweep_kb_digests(ctx: dict[str, Any]) -> str:
+    """Queue what no change of knowledge asks for: sources added before D-1349, those a month's
+    allowance ran out on, and one whose writing was cut off."""
+    del ctx
+    from apps.api.kb.digest import queue_digests
+    from apps.workers.kb_gloss import tenants_holding_knowledge
+
+    queued = 0
+    for tenant_id in await tenants_holding_knowledge():
+        if queued >= CLIENTS_A_LOOK:
+            break
+        async with tenant_session(tenant_id) as session:
+            if (await session.execute(text(OWED_SQL), {"n": 1})).first() is not None:
+                await queue_digests(session, tenant_id=tenant_id)
+                queued += 1
+    return f"queued={queued}"
+
+
 #: The outbox name, `digest.DIGEST_JOB` on the enqueue side.
 JOB_NAME: Final = DIGEST_JOB
 
-__all__ = ["INSTRUCTION", "JOB_NAME", "digest_from", "in_parts", "merged", "write_kb_digests"]
+__all__ = [
+    "INSTRUCTION",
+    "JOB_NAME",
+    "SWEEP_MINUTE",
+    "digest_from",
+    "in_parts",
+    "merged",
+    "sweep_kb_digests",
+    "write_kb_digests",
+]

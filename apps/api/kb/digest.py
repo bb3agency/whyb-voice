@@ -166,7 +166,7 @@ async def use_on_calls(
     session: AsyncSession, *, tenant_id: UUID, upload_id: UUID, use: bool
 ) -> None:
     """The owner's answer. "No" takes it off every agent and keeps it on the page; "yes" puts it
-    back, or leaves it where it is. The same two steps a typed note is taken down and put back by."""
+    back, or leaves it where it is: the two steps a typed note is taken down and put back by."""
     from apps.api.kb.service import publish_source, withdraw_source
 
     row = (
@@ -205,9 +205,7 @@ async def store_digest(
     )
     if upload_id is not None and digest.ask_first:
         await session.execute(
-            text(
-                "UPDATE kb_uploads SET calls_use = 'asked' WHERE id = :id AND calls_use IS NULL"
-            ),
+            text("UPDATE kb_uploads SET calls_use = 'asked' WHERE id = :id AND calls_use IS NULL"),
             {"id": upload_id},
         )
 

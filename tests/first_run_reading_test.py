@@ -1,0 +1,210 @@
+"""The owner's description is read once, and everything written from it follows (D-1350)."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from apps.api.agents.business_fit import UNKNOWN
+from apps.api.db.session import tenant_session
+from apps.api.first_run import work
+from apps.api.first_run.questions import Given, QuestionWords
+from apps.api.first_run.reading import NOTHING_READ, Reading, numbered, read_out, stored_reading
+from apps.api.tenancy.business_profile import Profile
+from apps.workers import first_run as worker
+from apps.workers import script_context
+from sqlalchemy import text
+from tests.first_run_test import _answer, _client, _no_meter, _owner, _run, _tenant
+
+#: Dictated: what it is, whom it serves and the job, in one breath.
+BRIEF = (
+    "Asha Tech is a health tech company which does all the tech for clinics. I mean consulting "
+    "and all through video. But the task now is to market Asha Tech to clinic owners and get "
+    "them to take a demo."
+)
+
+
+def _part(words: str, *lines: int) -> dict[str, Any]:
+    return {"from": list(lines), "text": words}
+
+
+READ = {
+    "business": _part("A health technology company.", 1),
+    "offer": _part("Video consulting software for clinics.", 1, 2),
+    "buyers": _part("Clinics.", 1),
+    "people": _part("clinic owners", 3),
+    "task": _part("Call clinic owners about video consulting for their clinic.", 3),
+    "outcome": _part("they agree to a demo", 3),
+    "people_kind": "other_businesses",
+}
+
+
+def _question(prompt: str, why: str = "they will ask", slot: str | None = None) -> dict[str, Any]:
+    return {
+        "why": why,
+        "prompt": prompt,
+        "hint": "",
+        "kind": "text",
+        "options": [],
+        "maps_to": "facts" if slot else None,
+        "slot": slot,
+    }
+
+
+async def _described(
+    monkeypatch: pytest.MonkeyPatch, *, vertical: str = "clinic", questions: Any = ()
+) -> tuple[Any, dict[str, str], str]:
+    """An owner who picked "Clinic or health", described themselves, and had it read."""
+    tenant_id = await _tenant(vertical)
+    headers = await _owner(tenant_id)
+    asked: list[str] = []
+
+    async def ask(request: str, _instruction: str, **kwargs: Any) -> SimpleNamespace:
+        asked.append(request)
+        return _answer(kwargs["parse"]({"reading": READ, "questions": list(questions)}))
+
+    monkeypatch.setattr(worker, "ask_json", ask)
+    monkeypatch.setattr(worker, "_meter", _no_meter)
+    async with _client() as http:
+        await http.put(
+            "/v1/first-run/brief", headers=headers, json={"brief": BRIEF, "job": "call_leads"}
+        )
+    run = await _run(tenant_id)
+    await worker.write_first_run_questions(
+        {},
+        {
+            "tenant_id": str(tenant_id),
+            "run_id": str(run.id),
+            "brief_hash": run.questions_brief_hash,
+        },
+    )
+    return tenant_id, headers, asked[0]
+
+
+def test_a_part_stands_only_on_a_line_there_is() -> None:
+    lines = numbered(BRIEF)
+    assert len(lines) == 3
+    read = read_out({**READ, "offer": _part("Made up.", 9), "buyers": _part("Nobody said.")}, lines)
+    assert (read.offer, read.buyers) == ("", "")
+    assert read.people == "clinic owners" and not read.calls_the_public
+    assert stored_reading(read.stored()) == read
+
+
+def test_who_is_called_is_unknown_until_a_line_names_them() -> None:
+    """FAILS IF: a trade alone decides who is on the phone."""
+    guessed = {"business": READ["business"], "people_kind": "other_businesses"}
+    assert read_out(guessed, numbered(BRIEF)).calls_the_public
+    assert read_out(None, []) == NOTHING_READ
+
+
+def test_the_goal_is_what_the_calls_are_for_and_not_the_whole_description() -> None:
+    row = SimpleNamespace(brief=BRIEF, reading=read_out(READ, numbered(BRIEF)).stored(), answers=[])
+    goal = work.main_task_of(row, "call_leads")
+    assert goal.startswith("Call clinic owners about video consulting")
+    assert "they agree to a demo" in goal and "I mean" not in goal
+    unread = SimpleNamespace(brief=BRIEF, reading={}, answers=[])
+    assert work.main_task_of(unread, "call_leads") == BRIEF
+
+
+async def test_questions_are_about_these_calls_and_not_the_trades_public(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: a company selling to clinics is asked what patients ask a clinic."""
+    questions = [
+        _question("Which doctors do you have?", slot="doctors"),
+        _question("When may the agent call people?"),
+        _question("What does it cost?", why=""),
+        _question("What does a clinic pay each month?"),
+    ]
+    tenant_id, headers, request = await _described(monkeypatch, questions=questions)
+    assert request.rstrip().endswith("get them to take a demo.") and "[3] But the task" in request
+    stored = (await _run(tenant_id)).questions
+    assert [q["prompt"] for q in stored if q["id"] != "value"] == [
+        "What does a clinic pay each month?"
+    ]
+    async with _client() as http:
+        shown = (await http.get("/v1/first-run", headers=headers)).json()
+    assert shown["understood"]["people"] == "clinic owners"
+    assert shown["understood"]["task"].startswith("Call clinic owners")
+
+
+def test_nothing_worth_asking_is_an_answer() -> None:
+    parse = worker._questions_parser(
+        Profile(tenant_id=__import__("uuid").uuid4()), QuestionWords(), Given(), numbered(BRIEF)
+    )
+    found = parse({"reading": READ, "questions": []})
+    assert found is not None and found.questions == [] and found.reading.said
+    assert parse({"reading": None, "questions": []}) is None
+
+
+async def test_the_first_campaign_notes_nothing_a_clinics_patient_would_be_asked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, headers, _ = await _described(monkeypatch)
+    async with _client() as http:
+        made = await http.put(
+            "/v1/first-run/agent",
+            headers=headers,
+            json={"name": "Asha", "language_primary": "en-IN", "languages_extra": []},
+        )
+        assert made.status_code == 200, made.text
+        started = await http.post("/v1/first-run/work", headers=headers, json={"job": "call_leads"})
+    assert started.status_code == 200, started.text
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text("SELECT id, extraction_fields, main_task AS task FROM campaigns")
+            )
+        ).one()
+    assert row.extraction_fields == [] and row.task.startswith("Call clinic owners")
+    context = await script_context.holder_context(tenant_id, "campaign", row.id)
+    assert context.words[0][1] == BRIEF, "the rest of what the owner said still reaches the writer"
+
+
+def test_calls_to_other_businesses_carry_no_step_for_the_ill() -> None:
+    from dataclasses import replace
+
+    fit = replace(UNKNOWN, sensitive=frozenset({"urgent_danger", "health_advice", "legal_advice"}))
+    selling = script_context._FirstRun((), Reading(people="x", people_kind="other_businesses"))
+    assert selling.fit_for_calls(fit).sensitive == frozenset({"legal_advice"})
+    both = script_context._FirstRun((), Reading(people="x", people_kind="both"))
+    assert both.fit_for_calls(fit).sensitive == fit.sensitive
+
+
+async def test_knowledge_added_later_writes_the_first_script_again_while_it_is_pips(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.campaigns import workspace
+    from apps.api.first_run.later_knowledge import REWRITES_MAX, rewrite_first_work
+
+    tenant_id, headers, _ = await _described(monkeypatch)
+    async with _client() as http:
+        await http.put(
+            "/v1/first-run/agent",
+            headers=headers,
+            json={"name": "Asha", "language_primary": "en-IN", "languages_extra": []},
+        )
+        await http.post("/v1/first-run/work", headers=headers, json={"job": "call_leads"})
+    async with tenant_session(tenant_id) as session:
+        campaign = (await session.execute(text("SELECT id FROM campaigns"))).scalar_one()
+        await session.execute(text("UPDATE campaigns SET script_proposal = NULL"))
+        # Nothing to write again before there is a script.
+        assert not await rewrite_first_work(session, tenant_id=tenant_id)
+        await work.save_ready_made(session, tenant_id=tenant_id, campaign_id=campaign)
+        assert not await rewrite_first_work(session, tenant_id=tenant_id), "not Pip's own"
+        script = (await workspace.read_workspace(session, campaign)).script
+        assert script is not None
+        pips = script.model_copy(update={"goal": "Offer a demo."})
+        await workspace.save_script(session, campaign, pips, author="pip_draft", reason="first")
+        for _ in range(REWRITES_MAX):
+            assert await rewrite_first_work(session, tenant_id=tenant_id)
+            asked = await session.scalar(text("SELECT script_proposal->'ask' FROM campaigns"))
+            assert "rewrite" in asked
+            assert not await rewrite_first_work(session, tenant_id=tenant_id), "being written"
+            await session.execute(text("UPDATE campaigns SET script_proposal = NULL"))
+        assert not await rewrite_first_work(session, tenant_id=tenant_id), "enough"
+        await session.execute(text("UPDATE first_runs SET build_steps = '{}'::jsonb"))
+        theirs = script.model_copy(update={"goal": "The owner's own goal."})
+        await workspace.save_script(session, campaign, theirs, author="owner", reason=None)
+        assert not await rewrite_first_work(session, tenant_id=tenant_id), "the owner's now"

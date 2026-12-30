@@ -150,8 +150,8 @@ _CALLING_RULES: Final = (
     "anything, and what it must never say or promise. Never ask when it may call. "
 )
 _ANSWERING_RULES: Final = (
-    "This agent only answers calls: ask what its callers will ask it, and never when or whom "
-    "it may call. "
+    "This agent only answers calls: ask what its callers will ask it. Never ask when it may call, "
+    "or whom. "
 )
 
 
@@ -179,8 +179,7 @@ def questions_instruction(jobs: Sequence[str]) -> str:
         "name exactly, kind text and maps_to facts. They are what the public asks a business of "
         "this kind, so never one of them when these calls are to other businesses. Every other "
         "question has slot null. "
-        + (_CALLING_RULES if calls else "")
-        + (_ANSWERING_RULES if jobs and not calls else "")
+        + (_CALLING_RULES if calls else _ANSWERING_RULES)
         + "For what the agent must never say or promise: kind choices, maps_to null, each "
         'option a short rule starting with "Never" that fits what this business does. '
         "Ask about an address, a place or the areas served only when people come to the "
@@ -495,7 +494,7 @@ QUESTIONS_FORMAT: Final[dict[str, object]] = {
                         ],
                         "additionalProperties": False,
                     },
-                }
+                },
             },
             "required": ["reading", "questions"],
             "additionalProperties": False,

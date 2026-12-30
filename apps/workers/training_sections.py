@@ -188,8 +188,8 @@ def refused_as(found: Written) -> str | None:
     mostly hold it among other things. The second answer is taken as it is (`written`)."""
     said = [
         f'in {key}, the quote "{clip_words(quote, _REFUSED_CHARS)}" is not in the material word '
-        f'for word: copy the words the material really has for "{clip_words(line, _REFUSED_CHARS)}", '
-        "or leave the item out when it does not say it"
+        f'for word: for "{clip_words(line, _REFUSED_CHARS)}" copy the words the material really '
+        "has, or leave the item out when it does not say it"
         for key, line, quote in found.refused[:_REFUSED_SAID]
     ]
     said += [

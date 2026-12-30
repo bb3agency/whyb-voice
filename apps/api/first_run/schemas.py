@@ -154,6 +154,15 @@ class DefaultAgentOut(Strict):
     gender: str
 
 
+class UnderstoodOut(Strict):
+    """What the owner's description was read as asking for, said back so they can put it right."""
+
+    #: Who is on the phone, as a short plural: "clinic owners". Empty when nothing says.
+    people: str
+    #: What the calls are for, one or two sentences. Empty when nothing says.
+    task: str
+
+
 class FirstRunOut(Strict):
     #: Is this account's owner still on their first run? The sign-in junction sends them here
     #: while it is.
@@ -168,6 +177,8 @@ class FirstRunOut(Strict):
     documents_left: int = Field(ge=0, le=MAX_DOCUMENTS)
     agent_id: UUID | None
     questions: QuestionsOut
+    #: Null until the description was read, and when it said neither.
+    understood: UnderstoodOut | None = None
     build: BuildOut
     recordings_left: int = Field(ge=0, le=MAX_RECORDINGS)
     finished_at: datetime | None

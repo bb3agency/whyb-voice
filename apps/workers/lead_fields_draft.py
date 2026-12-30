@@ -64,6 +64,7 @@ from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.crm.columns import FIXED_KEYS
 from apps.api.db.session import tenant_session
+from apps.api.first_run.reading import stored_reading
 from apps.api.tenancy.business_profile import load_profile
 from apps.workers.extraction import SpentRefusalError, TenantModelLeg
 from apps.workers.redaction import redact
@@ -319,7 +320,8 @@ async def business_context(
         ).all()
         # The owner's own description from "Meet your agent" (D-855): the richest thing we
         # know about the business, in their words.
-        brief = (await session.execute(text("SELECT brief FROM first_runs LIMIT 1"))).scalar()
+        run = (await session.execute(text("SELECT brief, reading FROM first_runs LIMIT 1"))).first()
+    brief = None if run is None else run.brief
     name = str(org[0]) if org else ""
     vertical = None if org is None or org[1] is None else str(org[1])
     lines = [f"Business name: {name}"]
@@ -329,6 +331,9 @@ async def business_context(
         # Redacted whole, then cut: cut first, a phone number across the cut keeps too few
         # digits for `redact` to know it, and those reach the model unmasked.
         lines.append(f"In the owner's words: {brief_excerpt(str(brief))}")
+        # What those words were read as saying (D-1350): who is on its calls decides more than its
+        # trade does.
+        lines += stored_reading(run.reading).lines()
     for item in profile.services[:40]:
         note = f" ({item.notes})" if item.notes else ""
         lines.append(f"Sells or offers: {item.name}{note}")

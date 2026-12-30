@@ -16,6 +16,7 @@ import pytest
 from apps.api.db.session import tenant_session
 from apps.api.first_run import service as first_run
 from apps.api.first_run.models import DOCUMENT_CHARS
+from apps.api.first_run.reading import NOTHING_READ
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads
 from apps.workers import first_run as worker
@@ -240,7 +241,7 @@ async def test_the_question_writer_gets_the_document_redacted(
 
     async def wrote(description: str, *_args: Any, parse: Any, **_kwargs: Any) -> Any:
         sent.append(description)
-        return _answer(parse({"questions": []}) or [])
+        return _answer(parse({"questions": []}) or worker.Asked(NOTHING_READ, []))
 
     monkeypatch.setattr(worker, "ask_json", wrote)
     monkeypatch.setattr(worker, "_meter", _no_meter)

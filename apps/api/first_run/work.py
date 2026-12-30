@@ -36,8 +36,8 @@ from apps.api.agents.lifecycle import create_agent, first_body_from_facts, updat
 from apps.api.billing.ai_quota import read_ai_quota
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.first_run.documents import read_documents
 from apps.api.first_run.names import identity_with_name
+from apps.api.first_run.reading import stored_reading
 from apps.api.first_run.service import RunState, ensure_run, live_work_ids, read_state
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.business_copy import queue_generation
@@ -490,23 +490,56 @@ async def _pin_owner_statements(
         )
 
 
+def work_words(row: Any, job: FirstWork) -> str:
+    """What the first work is for: what the owner's description was read as asking for (D-1350),
+    else the description itself, else the job's own purpose. The description also says who the
+    business is, and as a goal it told an agent to be everything it holds; it still reaches the
+    script's writer in full (`workers/script_context`)."""
+    read = stored_reading(getattr(row, "reading", None)).goal()
+    return read or (row.brief or "").strip() or DEFAULT_TASK[job]
+
+
 def main_task_of(row: Any, job: FirstWork) -> str:
-    """The first work's main task: the owner's words, then their answers to the follow-up
-    questions that name no business-profile section, the one thing every caller should know
-    among them (D-945). An answer that names a section is in the business profile already,
+    """The first work's main task: what it is for (`work_words`), then the owner's answers to the
+    follow-up questions that name no business-profile section, the one thing every caller should
+    know among them (D-945). An answer that names a section is in the business profile already,
     which every agent reads; these have nowhere else to go, and the main task is what Pip
     writes the line's or campaign's script from, and what the owner edits on its page. The
     answers are kept whole; the words before them are cut to fit."""
     from apps.api.campaigns.workspace import MAIN_TASK_MAX
     from apps.api.first_run.service import answers_for_script
 
-    words = (row.brief or "").strip() or DEFAULT_TASK[job]
+    words = work_words(row, job)
     unmapped = [a for a in row.answers or [] if isinstance(a, dict) and not a.get("maps_to")]
     said = answers_for_script(unmapped)
     if not said:
         return words[:MAIN_TASK_MAX]
     tail = f"\n\n{ANSWERS_LEAD}\n{said}"[:MAIN_TASK_MAX]
     return f"{words[: max(0, MAIN_TASK_MAX - len(tail))].rstrip()}{tail}".strip()
+
+
+async def _notes_for_these_calls(
+    session: AsyncSession, tenant_id: UUID, row: Any, kind: HolderKind, holder_id: UUID
+) -> None:
+    """Take the business type's standard details off work whose calls are to other businesses, and
+    have the details written for these calls instead. A clinic's list (symptom, urgency, preferred
+    doctor) asks a clinic's owner about an illness they do not have; an empty list asks nothing
+    wrong while the right one is being written."""
+    from apps.api.agents.field_suggestions import queue_pass
+    from apps.api.agents.lead_fields import has_standard_set, vertical_of
+
+    if stored_reading(row.reading).calls_the_public:
+        return
+    if not has_standard_set(await vertical_of(session, tenant_id=tenant_id)):
+        return
+    table = "campaigns" if kind == "campaign" else "inbound_lines"
+    await session.execute(
+        text(
+            f"UPDATE {table} SET extraction_fields = '[]'::jsonb, updated_at = now() WHERE id = :i"
+        ),
+        {"i": holder_id},
+    )
+    await queue_pass(session, tenant_id=tenant_id, kind=kind, job_id=holder_id)
 
 
 async def start_work(
@@ -532,10 +565,9 @@ async def start_work(
     if status is None or row.agent_id is None:
         raise _no_agent()
     agent_id = UUID(str(row.agent_id))
+    # No source is picked for it: with none picked a script is written from everything the agents
+    # know (D-689), so a file still being read, and one added later (`later_knowledge`), reach it.
     task = main_task_of(row, job)
-    documents = [
-        d for d in await read_documents(session, list(row.document_ids or [])) if d.state == "read"
-    ]
     if status == "draft":
         await update_agent(
             session,
@@ -554,15 +586,7 @@ async def start_work(
         line_id = await lines.create_line(
             session, tenant_id=tenant_id, agent_id=agent_id, main_task=task, created_by=user_id
         )
-        sources = await _source_ids(session, [d.upload_id for d in documents])
-        if sources:
-            await lines.set_sources(
-                session,
-                tenant_id=tenant_id,
-                line_id=line_id,
-                kb_source_ids=sources,
-                created_by=user_id,
-            )
+        await _notes_for_these_calls(session, tenant_id, row, "line", line_id)
         await session.execute(
             text("UPDATE first_runs SET line_id = :lid WHERE id = :id"),
             {"lid": line_id, "id": row.id},
@@ -590,15 +614,7 @@ async def start_work(
             calling_hours=calling_hours_of(row),
         )
         await workspace.save_main_task(session, campaign_id, task)
-        sources = await _source_ids(session, [d.upload_id for d in documents])
-        if sources:
-            await workspace.set_sources(
-                session,
-                tenant_id=tenant_id,
-                campaign_id=campaign_id,
-                kb_source_ids=sources,
-                created_by=user_id,
-            )
+        await _notes_for_these_calls(session, tenant_id, row, "campaign", campaign_id)
         await session.execute(
             text("UPDATE first_runs SET campaign_id = :cid WHERE id = :id"),
             {"cid": campaign_id, "id": row.id},
@@ -758,18 +774,6 @@ async def _with_known_prices(
     return policies.model_copy(update={"share_prices": known})
 
 
-async def _source_ids(session: AsyncSession, upload_ids: list[UUID]) -> list[UUID]:
-    """The knowledge sources behind the run's documents, which its line or campaign is
-    written from."""
-    if not upload_ids:
-        return []
-    rows = await session.execute(
-        text("SELECT source_id FROM kb_uploads WHERE id = ANY(CAST(:ids AS uuid[]))"),
-        {"ids": [str(i) for i in upload_ids]},
-    )
-    return [UUID(str(r[0])) for r in rows.all()]
-
-
 __all__ = [
     "DEFAULT_TASK",
     "FIRST_CAMPAIGN_NAME",
@@ -781,4 +785,5 @@ __all__ = [
     "save_agent",
     "save_ready_made",
     "start_work",
+    "work_words",
 ]

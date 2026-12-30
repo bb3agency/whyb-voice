@@ -23,11 +23,11 @@ from apps.api.campaigns import workspace
 from apps.api.first_run.service import answers_for_script, ensure_run, live_work_ids
 from apps.api.first_run.work import (
     ANSWERS_LEAD,
-    DEFAULT_TASK,
     FirstWork,
     calling_hours_of,
     owner_statements,
     resave_ready_made,
+    work_words,
 )
 from apps.api.inbound import lines
 from apps.api.teach.pinned import pin_pairs, unpin_pairs
@@ -43,7 +43,7 @@ def _by_question(said: str) -> dict[str, str]:
 def _task_now(held: str, *, before: Any, now: Any, job: FirstWork) -> str | None:
     """The main task with the owner's changed words, or None where it is no longer the one the
     first run wrote (the owner edited it on the work's page) or it would not change."""
-    was = (before.brief or "").strip() or DEFAULT_TASK[job]
+    was = work_words(before, job)
     tail = held.removeprefix(was).strip()
     if not held.startswith(was) or (tail and not tail.startswith(ANSWERS_LEAD)):
         return None
@@ -53,7 +53,7 @@ def _task_now(held: str, *, before: Any, now: Any, job: FirstWork) -> str | None
     said = "\n".join(answers.values())
     limit = workspace.MAIN_TASK_MAX
     end = f"\n\n{ANSWERS_LEAD}\n{said}"[:limit] if said else ""
-    words = (now.brief or "").strip() or DEFAULT_TASK[job]
+    words = work_words(now, job)
     task = f"{words[: limit - len(end)].rstrip()}{end}".strip()
     return None if task == held else task
 
@@ -69,7 +69,11 @@ async def carry(
     # A new description clears the answers given to the old one's questions, but the owner did
     # not take those back.
     same_brief = (row.brief or "") == (before.brief or "")
-    now = SimpleNamespace(brief=row.brief, answers=row.answers if same_brief else before.answers)
+    now = SimpleNamespace(
+        brief=row.brief,
+        reading=row.reading,
+        answers=row.answers if same_brief else before.answers,
+    )
     old, new = owner_statements(before), owner_statements(now)
     await unpin_pairs(session, tenant_id=tenant_id, pairs=[p for p in old if p not in new])
     await pin_pairs(

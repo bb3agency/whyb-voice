@@ -307,15 +307,14 @@ def test_a_question_the_brief_answers_is_never_asked() -> None:
         given,
     )
     assert [q.prompt for q in asked] == ["Do people pay anything for the app?"]
-    # With nothing given, the same questions are asked (the area one only of a business that
-    # people come to or that goes to them).
+    # When it may call is never asked (D-1350): the campaign's own page sets it.
     kept = written_questions(
         [_q("When may the agent call people?", "single_choice", ["9am to 6pm", "Any time"])],
         Profile(tenant_id=uuid.uuid4()),
         app,
         Given(),
     )
-    assert len(kept) == 1
+    assert kept == []
 
 
 # --- the first run lands them ----------------------------------------------------------------
