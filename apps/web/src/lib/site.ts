@@ -134,7 +134,7 @@ export const GUIDE_PAGES: readonly DatedPage[] = [
   { slug: "is-ai-calling-legal-in-india", label: "Is AI calling legal in India?", updated: "2026-12-24" },
   { slug: "140-and-1600-number-series", label: "140, 1600 and 1601 numbers", updated: "2026-12-24" },
   { slug: "dlt-registration-for-calling", label: "DLT registration for business calls", updated: "2026-12-24" },
-  { slug: "is-call-recording-legal-in-india", label: "Is call recording legal in India?", updated: "2026-12-24" },
+  { slug: "is-call-recording-legal-in-india", label: "Is call recording legal in India?", updated: "2026-12-30" },
   { slug: "how-to-check-dnd-numbers", label: "How to check a DND number", updated: "2026-12-24" },
   { slug: "ai-calling-agent-price-in-india", label: "AI calling agent price in India", updated: "2026-12-24" },
   { slug: "ai-telecaller-vs-hiring-a-telecaller", label: "AI telecaller or hire a person?", updated: "2026-12-24" },
@@ -144,16 +144,16 @@ export const GUIDE_PAGES: readonly DatedPage[] = [
   { slug: "choosing-a-telugu-ai-voice-agent", label: "Choosing a Telugu AI voice agent", updated: "2026-12-26" },
   { slug: "forward-your-number-to-an-ai-agent", label: "Forward calls to an AI agent", updated: "2026-12-24" },
   { slug: "how-fast-to-call-a-new-lead", label: "How fast to call new leads", updated: "2026-12-26" },
-  { slug: "appointment-reminder-call-script", label: "Appointment reminder call scripts", updated: "2026-12-29" },
+  { slug: "appointment-reminder-call-script", label: "Appointment reminder call scripts", updated: "2026-12-30" },
   { slug: "payment-reminder-call-script", label: "Payment reminder call scripts", updated: "2026-12-24" },
 ];
 
 export const TRADE_PAGES: readonly DatedPage[] = [
-  { slug: "clinics", label: "Clinics", updated: "2026-12-29" },
+  { slug: "clinics", label: "Clinics", updated: "2026-12-30" },
   { slug: "real-estate", label: "Real estate", updated: "2026-12-24" },
   { slug: "insurance", label: "Insurance", updated: "2026-12-24" },
   { slug: "coaching-institutes", label: "Coaching institutes", updated: "2026-12-24" },
-  { slug: "car-dealers", label: "Car dealers and workshops", updated: "2026-12-24" },
+  { slug: "car-dealers", label: "Car dealers and workshops", updated: "2026-12-30" },
   { slug: "restaurants", label: "Restaurants", updated: "2026-12-24" },
   { slug: "hotels", label: "Hotels and stays", updated: "2026-12-24" },
   { slug: "home-services", label: "Home services", updated: "2026-12-29" },
@@ -167,8 +167,8 @@ export const PLACE_PAGES: readonly DatedPage[] = [
 ];
 
 export const INTEGRATION_PAGES: readonly DatedPage[] = [
-  { slug: "indiamart", label: "IndiaMART", updated: "2026-12-24" },
-  { slug: "property-portals", label: "99acres, MagicBricks and Housing.com", updated: "2026-12-24" },
+  { slug: "indiamart", label: "IndiaMART", updated: "2026-12-30" },
+  { slug: "property-portals", label: "99acres, MagicBricks and Housing.com", updated: "2026-12-30" },
   { slug: "meta-lead-ads", label: "Meta Lead Ads", updated: "2026-12-24" },
   { slug: "leadsquared", label: "LeadSquared", updated: "2026-12-24" },
   { slug: "website-forms", label: "Website forms", updated: "2026-12-24" },

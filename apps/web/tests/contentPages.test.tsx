@@ -10,6 +10,7 @@ import TrustPage from "@/app/(public)/trust/page";
 import { CONTENT_KINDS, contentPath, GUIDES, INTEGRATIONS, PLACES, TRADES, type ContentKind } from "@/lib/marketing/content";
 import { fillTokens, GUIDE_MONTH_MINUTES, inlineParts, keptTogether, plainText } from "@/lib/marketing/content/fill";
 import { GUIDE_GROUPS } from "@/lib/marketing/content/guides";
+import { JOBS } from "@/lib/marketing/jobs";
 import { typeset } from "@/lib/marketing/content/typeset";
 import type { ContentBlock, ContentPageCopy, TradePageCopy } from "@/lib/marketing/content/types";
 import { contentJsonLd } from "@/lib/seo/structuredData";
@@ -195,6 +196,33 @@ describe("the lists the site map and the index pages read", () => {
       const values = PAGES.map(({ page }) => page[field]);
       expect(new Set(values).size, `two pages share a ${field}`).toBe(values.length);
     }
+  });
+});
+
+describe("what the pages say an agent does", () => {
+  it("opens every example call as a person would, but on the page about the calling law (D-1322)", () => {
+    for (const { name, page } of PAGES) {
+      if (page.slug === "is-ai-calling-legal-in-india") continue;
+      const scripts = page.sections.flatMap(({ blocks }) => blocks.flatMap((block) => (block.kind === "script" ? [block] : [])));
+      for (const { lines } of scripts) {
+        const opening = lines.find((line) => line.who === "Agent");
+        const asked = lines[0] !== opening;
+        if (opening && !asked) expect(opening.says, name).not.toMatch(/\bAI\b|\brecorded\b/);
+      }
+    }
+  });
+
+  it("never says the notices are on to begin with (D-1360)", () => {
+    for (const { name, page } of PAGES) expect(plainText(texts(page).join("\n")), name).not.toMatch(/keep (both|it|them) on/i);
+  });
+
+  it("says a booking is called about by itself, and asks for no extra date (D-1332)", () => {
+    const said = (slug: string) => texts(PAGES.find(({ page }) => page.slug === slug)!.page).join("\n");
+    expect(said("clinics")).toMatch(/Patients with a booking get a .*reminder call/);
+    expect(said("clinics")).not.toMatch(/visit date/);
+    expect(said("appointment-reminder-call-script")).toMatch(/It calls each person before their time/);
+    const reminders = JOBS.find((job) => job.slug === "reminders")!;
+    expect(reminders.runs[0].title).toBe("Bookings are called by themselves");
   });
 });
 

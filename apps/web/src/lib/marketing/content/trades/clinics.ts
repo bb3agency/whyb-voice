@@ -103,7 +103,7 @@ export const page: TradePageCopy = {
             { title: "Start with evenings", body: "Keep your clinic number and forward it to the agent after closing." },
             { title: "Read each call in the morning", body: "Look for any place the agent came close to advising, and tighten the script." },
             { title: "Add the busy hour", body: "Forward the calls your desk does not pick up." },
-            { title: "Add reminders", body: "Add a detail called visit date to what the agent writes down. A [reminder](/jobs/reminders) needs a date to count from." },
+            { title: "Check the reminder calls", body: "Patients with a booking get a [reminder call](/jobs/reminders) before the visit. Set how long before on your Appointments page." },
           ],
         },
       ],
@@ -127,7 +127,7 @@ export const page: TradePageCopy = {
     },
   ],
   published: "2026-12-23",
-  updated: "2026-12-29",
+  updated: "2026-12-30",
   related: ["/jobs/receptionist", "/jobs/reminders", "/security"],
   closing: "Try it for your clinic",
 };
