@@ -141,6 +141,15 @@ async def test_a_dial_refused_after_its_line_was_reserved_is_not_a_person_called
     assert last_call is None, "the link to a call that never rang is undone"
     assert last_at is None
     async with tenant_session(tenant_id) as session:
+        ringing = await results.summary(session, campaign_id=campaign_id, include_spend=False)
+        assert ringing["tried"] == 0, "a first call still on is counted once it is over"
+        await session.execute(
+            text(
+                "UPDATE campaign_contacts SET status = 'connected' "
+                "WHERE campaign_id = :c AND status = 'dialing'"
+            ),
+            {"c": campaign_id},
+        )
         totals = await results.summary(session, campaign_id=campaign_id, include_spend=False)
     assert totals["tried"] == 1, f"'people called' counts only who rang: {totals['tried']}"
 
