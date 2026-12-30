@@ -37,6 +37,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Why } from "@/components/why";
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
+import { say, sayGiven } from "@/lib/words/say";
 import { UNCONFIRMED, answeredBy } from "./unconfirmed";
 
 /**
@@ -82,7 +83,7 @@ export function PlatformFeeCard({ session, row = false }: { session: Session; ro
 
 function FeeBox({ row, value, done, children }: { row: boolean; value: ReactNode; done?: boolean; children: ReactNode }) {
   return row ? (
-    <FoldSection id="monthly-fee" title="Monthly fee" tone="settings" icon={CalendarDays} value={<RowValue>{value}</RowValue>} done={done}>
+    <FoldSection id="monthly-fee" title={say("Monthly fee")} tone="settings" icon={CalendarDays} value={<RowValue>{value}</RowValue>} done={done}>
       <RowCards>{children}</RowCards>
     </FoldSection>
   ) : (
@@ -94,12 +95,12 @@ function FeeBox({ row, value, done, children }: { row: boolean; value: ReactNode
 
 /** "₹999 a month, December 2026 paid": the price and how the newest month stands. */
 function feeInOneLine(fee: PlatformFee): string {
-  if (fee.exemption === "trial") return "Free during your trial";
+  if (fee.exemption === "trial") return say("Free during your trial");
   if (fee.exemption === "waiver") return "Waived for you";
   const newest = fee.charges[0];
   const stands = newest ? `${feeMonth(newest.period)} ${feeStatusCopy(newest.status).label.toLowerCase()}` : null;
   if (!fee.amount_inr) return stands ?? "Nothing to pay";
-  return [`${formatPayableINR(fee.amount_inr)} a month`, stands].filter(Boolean).join(", ");
+  return [say("{minutes} a month", { minutes: formatPayableINR(fee.amount_inr) }), stands].filter(Boolean).join(", ");
 }
 
 type PayStage =
@@ -204,7 +205,7 @@ function FeeBody({ session, fee, row }: { session: Session; fee: PlatformFee; ro
     <div className="space-y-3">
       {/* Once the payment is received its own notice speaks for the pause, which is about to lift. */}
       {fee.outbound_paused && stage.at !== "received" && !landed && (
-        <NoticeBox tone="stop" title="Outgoing calls are paused">
+        <NoticeBox tone="stop" title={say("Outgoing calls are paused")}>
           <p>Fee unpaid. Incoming calls still answered.</p>
         </NoticeBox>
       )}
@@ -234,7 +235,7 @@ function FeeBody({ session, fee, row }: { session: Session; fee: PlatformFee; ro
           ) : (
             "Switched off. Nothing to pay."
           )}
-          {fee.exemption === "trial" ? <Under>Free during your trial</Under> : null}
+          {fee.exemption === "trial" ? <Under>{say("Free during your trial")}</Under> : null}
           {fee.exemption === "waiver" ? <Under>We&apos;ve waived this fee for you</Under> : null}
         </SentenceRow>
         {fee.charges.map((charge) => {
@@ -253,19 +254,19 @@ function FeeBody({ session, fee, row }: { session: Session; fee: PlatformFee; ro
                     // The page's filled button is Add credit, except while this is what stops calls.
                     variant={fee.outbound_paused ? "primary" : "secondary"}
                     status={payStatus}
-                    successLabel="Paid"
+                    successLabel={say("Paid")}
                     pendingLabel={stage.at === "verifying" ? "Checking the payment" : undefined}
                     disabled={!write.allowed}
                     onClick={() => pay(charge.id)}
                   >
-                    Pay {formatPayableINR(charge.amount_inr)}
+                    {say("Pay {amount}", { amount: formatPayableINR(charge.amount_inr) })}
                   </ActionButton>
                 ) : checking === charge.id ? (
-                  <StatusPill tone="info">Checking</StatusPill>
+                  <StatusPill tone="info">{say("Checking")}</StatusPill>
                 ) : (
                   <StatusPill tone={feeStatusCopy(charge.status).tone}>
                     {/* The notice above already says what an overdue fee stops. */}
-                    {charge.status === "overdue" ? "Overdue" : feeStatusCopy(charge.status).label}
+                    {charge.status === "overdue" ? say("Overdue") : feeStatusCopy(charge.status).label}
                   </StatusPill>
                 )
               }
@@ -287,14 +288,14 @@ function FeeBody({ session, fee, row }: { session: Session; fee: PlatformFee; ro
 
       <div ref={outcome} tabIndex={-1} className="space-y-4 outline-none empty:hidden">
       {stage.at === "bank" && (
-        <NoticeBox tone="neutral" title="Pay by bank transfer">
+        <NoticeBox tone="neutral" title={say("Pay by bank transfer")}>
           <p>
             Transfer {formatPayableINR(stage.order.amount_inr)}. Quote ref{" "}
             <span className="whitespace-nowrap">
               <MonoValue>{stage.order.receipt}</MonoValue>.
             </span>
           </p>
-          <Why label="How it works">
+          <Why label={say("How it works")}>
             <p>Online payment is not available yet. We record it as soon as it arrives.</p>
           </Why>
         </NoticeBox>
@@ -312,11 +313,11 @@ function FeeBody({ session, fee, row }: { session: Session; fee: PlatformFee; ro
         </NoticeBox>
       ) : null}
       {stage.at === "unverified" && !landed && (
-        <NoticeBox tone="warn" role="alert" title="Do not pay again">
-          <p>{answeredBy(stage.problem)?.message ?? UNCONFIRMED()}</p>
-          {answeredBy(stage.problem)?.remediation ? <p>{answeredBy(stage.problem)?.remediation}</p> : null}
+        <NoticeBox tone="warn" role="alert" title={say("Do not pay again")}>
+          <p>{sayGiven(answeredBy(stage.problem)?.message) ?? UNCONFIRMED()}</p>
+          {answeredBy(stage.problem)?.remediation ? <p>{sayGiven(answeredBy(stage.problem)?.remediation)}</p> : null}
           <p>
-            Reference{" "}
+            {say("Reference")}{" "}
             <span className="whitespace-nowrap">
               <MonoValue>{stage.receipt}</MonoValue>
             </span>

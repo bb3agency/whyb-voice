@@ -7,6 +7,7 @@ import { ProblemNotice, formatISTDayShort } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { requestFor, useClientRequests, useTakeBackRequest } from "@/lib/api/clientRequests";
 import { formatPayableINR } from "@/lib/numberDisplay";
+import { say } from "@/lib/words/say";
 
 /**
  * "Talk to us" about a lower price for a monthly amount (D-1326), and what became of the asking. Its
@@ -33,7 +34,7 @@ export function CommitmentAsk({ session, fromInr }: { session: Session; fromInr:
             successLabel="Taken back"
             onClick={() => feedback.run(asked.id)}
           >
-            Take it back
+            {say("Take it back")}
           </ActionButton>
         </div>
         {back.error ? (

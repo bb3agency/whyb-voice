@@ -46,7 +46,7 @@ import { goLiveKey } from "./goLive";
 
 import type { components } from "./schema";
 import { serverNow } from "@/lib/serverClock";
-import { say, sayCount } from "@/lib/words/say";
+import { say, sayCount, sayGiven } from "@/lib/words/say";
 
 type Schemas = components["schemas"];
 
@@ -381,7 +381,7 @@ export function walletReasonLabel(reason: string): string {
  * fixed), so without the label it would read "Calls" (D-665).
  */
 export function walletEntryLabel(entry: Pick<WalletEntry, "label" | "reason">): string {
-  return entry.label ?? walletReasonLabel(entry.reason);
+  return sayGiven(entry.label) ?? walletReasonLabel(entry.reason);
 }
 
 /**

@@ -209,7 +209,7 @@ export const LeadTable = memo(function LeadTable({
         cell: (lead) => {
           const at = lead.last_call_at ?? lead.created_at;
           return (
-            <time dateTime={at} title={`${lead.last_call_at ? "Last called" : "Added"} ${formatIST(at)}`}>
+            <time dateTime={at} title={lead.last_call_at ? say("Last called {start}", { start: formatIST(at) }) : `${say("Added")} ${formatIST(at)}`}>
               {shortWhen(at)}
             </time>
           );

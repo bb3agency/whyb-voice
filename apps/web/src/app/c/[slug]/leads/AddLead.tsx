@@ -11,6 +11,7 @@ import { ApiProblem } from "@/lib/api/client";
 import { useAddLead } from "@/lib/api/leads";
 import { useClientRealm } from "@/lib/api/session";
 import { useOwnWords } from "@/lib/api/ownWords";
+import { say } from "@/lib/words/say";
 
 /** `AddLeadIn.name`'s limit. */
 const NAME_MAX = 120;
@@ -41,8 +42,8 @@ export function AddLead({ open, onClose }: { open: boolean; onClose: () => void 
       title={`Add ${own.aPerson}`}
       description="Nobody is called."
       footer={
-        <ActionButton type="submit" form={form} status={adding.status} retryable={adding.retryable} successLabel="Added">
-          Add
+        <ActionButton type="submit" form={form} status={adding.status} retryable={adding.retryable} successLabel={say("Added")}>
+          {say("Add")}
         </ActionButton>
       }
     >
@@ -60,7 +61,7 @@ export function AddLead({ open, onClose }: { open: boolean; onClose: () => void 
           );
         }}
       >
-        <Field label="Phone number" error={phoneError}>
+        <Field label={say("Phone number")} error={phoneError}>
           {(control) => (
             <input
               {...control}

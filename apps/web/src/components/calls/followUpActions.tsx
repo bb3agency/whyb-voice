@@ -65,7 +65,7 @@ import {
   type LeadStatus,
 } from "@/lib/api/swipe";
 import { PLATFORM_WINDOW, minutesOf } from "@/app/c/[slug]/campaigns/callingWindow";
-import { say, sayWith } from "@/lib/words/say";
+import { say, sayGiven, sayWith } from "@/lib/words/say";
 
 /** One row or record the actions are about. */
 export type FollowUpTarget = {
@@ -713,7 +713,7 @@ function WhatsAppDialog({
   else if (!options.data.available)
     body = (
       <NoticeBox tone="neutral" role="status">
-        {options.data.reason ?? say("A WhatsApp message cannot be sent to this person right now.")}
+        {sayGiven(options.data.reason) ?? say("A WhatsApp message cannot be sent to this person right now.")}
       </NoticeBox>
     );
   else if (templates.length === 0)
@@ -809,7 +809,7 @@ function WhatsAppDialog({
         {body}
         {answered ? (
           <NoticeBox tone="warn" role="status">
-            {result?.reason ?? say("Could not send the message.")}
+            {sayGiven(result?.reason) ?? say("Could not send the message.")}
           </NoticeBox>
         ) : null}
         <ProblemNotice error={error} />

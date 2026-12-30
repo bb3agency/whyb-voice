@@ -15,7 +15,7 @@ import type {
   Member,
 } from "@/lib/api/leads";
 import { useStageLabel } from "@/lib/api/leadStages";
-import { say, sayCount } from "@/lib/words/say";
+import { say, sayCount, sayGiven } from "@/lib/words/say";
 
 import { STATUSES } from "./StatusSelect";
 import { useBulkConfirm } from "./useBulkConfirm";
@@ -413,7 +413,7 @@ function BulkResultSummary({
               <span className="font-emphasis">
                 {nameFor(failure.lead_id) ?? say("Someone not on this page")}:
               </span>{" "}
-              {failure.reason}
+              {sayGiven(failure.reason)}
             </li>
           ))}
         </ul>

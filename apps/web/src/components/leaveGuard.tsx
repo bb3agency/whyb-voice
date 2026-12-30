@@ -7,12 +7,15 @@ import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { knownOffline } from "@/lib/api/client";
 import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
+import { say, sayGiven } from "@/lib/words/say";
 
 /** What a press that cannot open its page says while the browser is offline. */
 export const OFFLINE_MOVE = {
   id: "offline-link",
   kind: "info",
-  title: "You are offline",
+  get title() {
+    return sayGiven("You are offline");
+  },
   description: "That page opens once you are connected.",
 } as const;
 
@@ -120,9 +123,9 @@ export function LeaveGuard() {
   return (
     <ConfirmDialog
       title="Leave without saving?"
-      confirmLabel="Discard changes"
+      confirmLabel={say("Discard changes")}
       pendingLabel="Discarding…"
-      cancelLabel="Keep editing"
+      cancelLabel={say("Keep editing")}
       error={null}
       onCancel={() => {
         setTo(null);
