@@ -62,7 +62,7 @@ export function ServiceBox({
 /** The services side by side, three to a row at most. */
 export function ServiceGrid({ children }: { children: ReactNode }) {
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(max(17rem,30%),1fr))] sm:gap-4">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(max(19rem,30%),1fr))] sm:gap-4">
       {children}
     </ul>
   );

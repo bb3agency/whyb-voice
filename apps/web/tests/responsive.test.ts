@@ -853,4 +853,9 @@ describe("a tablet", () => {
     // Loose in the button they are two flex items, with its gap as well as the space between them.
     expect(client("agents", "page.tsx")).toMatch(/<span>\s*New\{" "\}<span className="max-sm:sr-only">agent<\/span>\s*<\/span>/);
   });
+
+  it("gives a service card room for its name, its state and its button", () => {
+    const least = Number(/minmax\(max\(([\d.]+)rem,30%\),1fr\)/.exec(client("integrations", "ProviderBox.tsx"))?.[1]);
+    expect(least).toBeGreaterThanOrEqual(19);
+  });
 });
