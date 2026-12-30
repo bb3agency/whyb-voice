@@ -36,6 +36,9 @@ from whyb_shared.call_script import ScriptPolicies
 from apps.api.agents.call_rules import sensitive_rules
 from apps.api.tenancy.business_copy import GeneratedCopy, StarterWords, parse_stored
 
+#: The rails only the public of a trade brings to a call.
+PUBLIC_RAILS: Final = frozenset({"health_advice", "urgent_danger"})
+
 
 @dataclass(frozen=True, slots=True)
 class BusinessFit:
@@ -60,6 +63,17 @@ class BusinessFit:
     #: What its callers may ask that the agent must never advise on or must route
     #: (`business_copy.SensitiveKind`, W3.8); None until judged, empty when none fits.
     sensitive: frozenset[str] | None = None
+    #: Whether the public of its trade is on its calls: False only when its owner's description
+    #: was read as calls to other businesses (`first_run/reading.Reading.calls_the_public`).
+    calls_the_public: bool = True
+
+    def on_calls(self, *, placed: bool) -> BusinessFit:
+        """This business on the calls it places (`placed`) or answers. Nobody rung about the clinic
+        they run is asked whether they are hurt, so calls placed to other businesses carry none of
+        `PUBLIC_RAILS`; anybody may ring in, so calls it answers keep every rail."""
+        if not placed or self.calls_the_public or not self.sensitive:
+            return self
+        return replace(self, sensitive=self.sensitive - PUBLIC_RAILS)
 
     @property
     def books(self) -> bool | None:
@@ -221,6 +235,17 @@ def _sensitive_of(copy: GeneratedCopy) -> frozenset[str] | None:
     return None
 
 
+async def _calls_the_public(session: AsyncSession, tenant_id: UUID | None) -> bool:
+    from apps.api.first_run.reading import stored_reading
+
+    where = "" if tenant_id is None else " WHERE tenant_id = :tid"
+    read = await session.execute(
+        text(f"SELECT reading FROM first_runs{where} LIMIT 1"),
+        {} if tenant_id is None else {"tid": tenant_id},
+    )
+    return stored_reading(read.scalar()).calls_the_public
+
+
 async def business_fit(session: AsyncSession, tenant_id: UUID | None = None) -> BusinessFit:
     """The account's fit. Scoped by RLS, and by `tenant_id` too when given, so an operator's
     session scoped to the tenant reads the same row (`business_copy.capabilities_for`)."""
@@ -230,9 +255,11 @@ async def business_fit(session: AsyncSession, tenant_id: UUID | None = None) -> 
         sql += " WHERE tenant_id = :tid"
         params["tid"] = tenant_id
     row = (await session.execute(text(sql), params)).first()
+    public = await _calls_the_public(session, tenant_id)
     if row is None:
-        return UNKNOWN
-    return fit_of(parse_stored(row[0]), language=None if row[1] is None else str(row[1]))
+        return UNKNOWN if public else replace(UNKNOWN, calls_the_public=False)
+    fit = fit_of(parse_stored(row[0]), language=None if row[1] is None else str(row[1]))
+    return replace(fit, calls_the_public=public)
 
 
-__all__ = ["UNKNOWN", "BusinessFit", "business_fit", "fit_of"]
+__all__ = ["PUBLIC_RAILS", "UNKNOWN", "BusinessFit", "business_fit", "fit_of"]

@@ -321,7 +321,7 @@ async def business_context(
         # The owner's own description from "Meet your agent" (D-855): the richest thing we
         # know about the business, in their words.
         run = (await session.execute(text("SELECT brief, reading FROM first_runs LIMIT 1"))).first()
-    brief = None if run is None else run.brief
+    brief, reading = (None, None) if run is None else (run.brief, run.reading)
     name = str(org[0]) if org else ""
     vertical = None if org is None or org[1] is None else str(org[1])
     lines = [f"Business name: {name}"]
@@ -333,7 +333,7 @@ async def business_context(
         lines.append(f"In the owner's words: {brief_excerpt(str(brief))}")
         # What those words were read as saying (D-1350): who is on its calls decides more than its
         # trade does.
-        lines += stored_reading(run.reading).lines()
+        lines += stored_reading(reading).lines()
     for item in profile.services[:40]:
         note = f" ({item.notes})" if item.notes else ""
         lines.append(f"Sells or offers: {item.name}{note}")

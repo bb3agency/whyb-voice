@@ -2534,7 +2534,7 @@ CRON_JOBS = [
     # What sources say in short, where no change of knowledge asks for it (D-1349).
     _cron(
         traced_job(sweep_kb_digests),
-        walk=fleet_wide("one read per tenant holding knowledge, one queued job where owed"),
+        walk=bounded("one read of the uploads left behind, one queued job each for 50 clients"),
         minute={DIGEST_SWEEP_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),

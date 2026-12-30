@@ -37,11 +37,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.business_frame import BUSINESS_FRAME
 
 from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.lead_fields import maybe_name_core_details
 from apps.api.agents.publishing import (
     LEGACY_AGENT_AI_OFF_ACTION,
     audit_action_for,
     set_account_notices,
 )
+from apps.api.agents.starter_plans import maybe_write_starter_steps
 from apps.api.billing.ai_quota import new_assist_ref, platform_brake_tripped
 from apps.api.billing.models import ASSIST_FEATURE_FIRST_RUN
 from apps.api.compliance.audit import write_audit
@@ -87,6 +89,7 @@ from apps.api.first_run.service import HEAR_JOB, QUESTIONS_JOB, store_questions
 from apps.api.first_run.work import NOTICE_JOB
 from apps.api.tenancy.business_copy import queue_on_change
 from apps.api.tenancy.business_profile import Profile, load_profile
+from apps.api.tenancy.profile_wording import maybe_write_profile_wording
 from apps.workers.redaction import redact
 from apps.workers.script_assist import (
     JsonAnswer,
@@ -582,6 +585,9 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
             # The examples and the capability profile were written before anybody had read who
             # these calls are to.
             await queue_on_change(session, tenant_id=tenant_id)
+            await maybe_name_core_details(session, tenant_id=tenant_id)
+            await maybe_write_starter_steps(session, tenant_id=tenant_id)
+            await maybe_write_profile_wording(session, tenant_id=tenant_id)
         await _meter(session, tenant_id, spent)
     return "ready" if stored else "not_pending"
 

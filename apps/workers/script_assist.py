@@ -412,6 +412,7 @@ class ScriptBrief:
             direction="outbound" if placed else kept,
             capabilities=None if manifest is None else manifest.on_calls(placed=placed),
             placed_calls=placed,
+            fit=self.fit.on_calls(placed=placed),
         )
 
     def answers_calls(self) -> bool:

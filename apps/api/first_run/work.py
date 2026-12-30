@@ -521,24 +521,14 @@ def main_task_of(row: Any, job: FirstWork) -> str:
 async def _notes_for_these_calls(
     session: AsyncSession, tenant_id: UUID, row: Any, kind: HolderKind, holder_id: UUID
 ) -> None:
-    """Take the business type's standard details off work whose calls are to other businesses, and
-    have the details written for these calls instead. A clinic's list (symptom, urgency, preferred
-    doctor) asks a clinic's owner about an illness they do not have; an empty list asks nothing
-    wrong while the right one is being written."""
+    """Have the details written for work whose calls are to other businesses. It starts with none
+    (`lead_fields.starting_business_fields`): a clinic's list (symptom, urgency, preferred doctor)
+    asks a clinic's owner about an illness they do not have, and an empty one asks nothing wrong
+    while the right one is being written."""
     from apps.api.agents.field_suggestions import queue_pass
-    from apps.api.agents.lead_fields import has_standard_set, vertical_of
 
     if stored_reading(row.reading).calls_the_public:
         return
-    if not has_standard_set(await vertical_of(session, tenant_id=tenant_id)):
-        return
-    table = "campaigns" if kind == "campaign" else "inbound_lines"
-    await session.execute(
-        text(
-            f"UPDATE {table} SET extraction_fields = '[]'::jsonb, updated_at = now() WHERE id = :i"
-        ),
-        {"i": holder_id},
-    )
     await queue_pass(session, tenant_id=tenant_id, kind=kind, job_id=holder_id)
 
 
@@ -659,6 +649,7 @@ async def save_ready_made(
     test call, which the build it replaced never allowed: it fell back to the same starter.
     The script is the trade's own, fitted to the business, named for its agent, and saved
     through the holder's own save. True when saved."""
+    from apps.api.agents.business_fit import business_fit
     from apps.api.agents.starters import StarterJob, ready_made_script
     from apps.api.campaigns import workspace
     from apps.api.inbound import lines
@@ -688,7 +679,13 @@ async def save_ready_made(
         session,
         tenant_id=tenant_id,
         job=job,
-        vertical_template=agent.vertical_template,
+        # The trade's own script speaks to its public; one for calls to other businesses starts
+        # from the plain one.
+        vertical_template=(
+            agent.vertical_template
+            if (await business_fit(session, tenant_id)).calls_the_public
+            else None
+        ),
         business=str(agent.business),
         language=str(agent.language_primary),
     )

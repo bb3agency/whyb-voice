@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Final
 from uuid import UUID
@@ -29,7 +29,7 @@ from apps.api.billing.models import ASSIST_FEATURE_KNOWLEDGE_DIGEST
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm import assist as crm_assist
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb.digest import (
     ABOUT_CHARS,
     DIGEST_JOB,
@@ -184,18 +184,23 @@ class _Source:
     site_id: UUID | None
     name: str
     words: str
+    #: A web page added by itself.
+    public: bool
     #: md5 of the words as stored, as `digest.OWED_SQL` computes it.
     of: str
 
 
 _UPLOAD_SQL: Final = text(
-    "SELECT s.name, string_agg(d.content, E'\\n\\n' ORDER BY d.idx) AS words, "
+    "SELECT s.name, u.source_kind = 'url' AS public, "
+    "string_agg(d.content, E'\\n\\n' ORDER BY d.idx) AS words, "
     "md5(string_agg(d.content, '' ORDER BY d.idx)) AS of "
     "FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id "
-    "JOIN kb_documents d ON d.source_id = s.id WHERE u.id = :id AND s.is_active GROUP BY s.name"
+    "JOIN kb_documents d ON d.source_id = s.id WHERE u.id = :id AND s.is_active "
+    "GROUP BY s.name, u.source_kind"
 )
 _SITE_SQL: Final = text(
-    "SELECT k.host AS name, string_agg(d.content, E'\\n\\n' ORDER BY u.id, d.idx) AS words, "
+    "SELECT k.host AS name, true AS public, "
+    "string_agg(d.content, E'\\n\\n' ORDER BY u.id, d.idx) AS words, "
     "md5(string_agg(d.content, '' ORDER BY u.id, d.idx)) AS of FROM kb_sites k "
     "JOIN kb_uploads u ON u.site_id = k.id JOIN kb_sources s ON s.id = u.source_id "
     "JOIN kb_documents d ON d.source_id = s.id WHERE k.id = :id AND s.is_active GROUP BY k.host"
@@ -214,7 +219,11 @@ async def _claim(tenant_id: UUID) -> tuple[list[_Source], bool]:
                 )
             ).first()
             if row is not None and row.words:
-                found.append(_Source(upload_id, site_id, str(row.name), str(row.words), row.of))
+                found.append(
+                    _Source(
+                        upload_id, site_id, str(row.name), str(row.words), bool(row.public), row.of
+                    )
+                )
         for source in found:
             await _mark(session, source, DIGEST_WRITING)
     return found, len(owed) > SOURCES_AT_ONCE
@@ -289,7 +298,10 @@ async def _write_one(tenant_id: UUID, source: _Source) -> str:
             session,
             upload_id=source.upload_id,
             site_id=source.site_id,
-            digest=merged(found),
+            # A website is there for anybody to read, whoever its pages speak to.
+            digest=replace(merged(found), written_for="callers", private=False)
+            if source.site_id or source.public
+            else merged(found),
             of=source.of,
         )
     return "ready"
@@ -316,28 +328,34 @@ async def write_kb_digests(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     return ", ".join(outcomes) or "nothing_owed"
 
 
-#: The minute past the hour the catch-up looks, off the minutes the knowledge sweeps use.
+#: The minute past the hour the catch-up looks.
 SWEEP_MINUTE: Final = 24
 #: The clients one look queues; the rest are owed still at the next.
 CLIENTS_A_LOOK: Final = 50
+#: Uploads whose digest no change of knowledge will ask for: a month's allowance ran out on it, its
+#: writing was cut off or failed, or its job was lost. A file from before D-1349 is not among them:
+#: its client asked for nothing, and is not charged for it until their knowledge next changes.
+_LEFT_SQL: Final = text(
+    "SELECT DISTINCT tenant_id FROM kb_uploads WHERE "
+    "(digest_state IN ('no_allowance', 'writing') AND updated_at < now() - interval '1 day') "
+    "OR (digest_state = 'failed' AND updated_at < now() - interval '1 day' "
+    "AND created_at > now() - interval '3 days') "
+    "OR (digest_state IS NULL AND site_id IS NULL AND created_at > now() - interval '3 days' "
+    "AND updated_at < now() - interval '1 hour') LIMIT :n"
+)
 
 
 async def sweep_kb_digests(ctx: dict[str, Any]) -> str:
-    """Queue what no change of knowledge asks for: sources added before D-1349, those a month's
-    allowance ran out on, and one whose writing was cut off."""
+    """Queue the digests left behind (`_LEFT_SQL`). A site's are asked for by its own reading."""
     del ctx
     from apps.api.kb.digest import queue_digests
-    from apps.workers.kb_gloss import tenants_holding_knowledge
 
-    queued = 0
-    for tenant_id in await tenants_holding_knowledge():
-        if queued >= CLIENTS_A_LOOK:
-            break
-        async with tenant_session(tenant_id) as session:
-            if (await session.execute(text(OWED_SQL), {"n": 1})).first() is not None:
-                await queue_digests(session, tenant_id=tenant_id)
-                queued += 1
-    return f"queued={queued}"
+    async with untenanted_session() as session:
+        left = (await session.execute(_LEFT_SQL, {"n": CLIENTS_A_LOOK})).scalars().all()
+    for tenant_id in left:
+        async with tenant_session(UUID(str(tenant_id))) as session:
+            await queue_digests(session, tenant_id=UUID(str(tenant_id)))
+    return f"queued={len(left)}"
 
 
 #: The outbox name, `digest.DIGEST_JOB` on the enqueue side.

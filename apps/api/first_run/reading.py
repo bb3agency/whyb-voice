@@ -78,11 +78,11 @@ ASK: Final = (
     "leave text empty and from [] when no line says it. "
     + "; ".join(f"{key}: {meaning}" for key, meaning in PARTS.items())
     + ". people_kind says what the people on the phone are to this business, never judged from "
-    "its trade: public, people speaking for themselves or their family, such as patients, "
-    "students, tenants or shoppers; other_businesses, people speaking for a business they run or "
-    "work for, such as clinic owners, shopkeepers or distributors; both; or unknown when the "
-    "lines do not say. A company that makes software for clinics and wants more clinics speaks "
-    "to people who run clinics, not to patients. "
+    "its trade: public, people speaking for themselves or their family, such as shoppers, "
+    "students or tenants; other_businesses, people speaking for a business they run or "
+    "work for, such as shopkeepers, school owners or distributors; both; or unknown when the "
+    "lines do not say. A company that makes software for schools and wants more schools speaks "
+    "to people who run schools, not to students. "
 )
 
 

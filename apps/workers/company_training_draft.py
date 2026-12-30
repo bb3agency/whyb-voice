@@ -136,13 +136,20 @@ KNOWLEDGE_SOURCES_READ: Final = 20
 #: and halved every other source's share of the budget.
 _KNOWLEDGE_SQL: Final = text(
     "SELECT id, name, upload_id FROM ("
-    "SELECT DISTINCT ON (s.kind, s.name) s.id, s.name, u.id AS upload_id, s.updated_at "
+    "SELECT DISTINCT ON (s.kind, s.name) s.id, s.name, u.id AS upload_id, s.updated_at, "
+    "u.site_id "
     "FROM kb_sources s LEFT JOIN kb_uploads u ON u.source_id = s.id "
     "WHERE (s.is_active OR (CAST(:only AS uuid[]) IS NOT NULL AND s.status = 'approved')) "
     "AND s.name <> :facts "
+    # One its owner keeps off calls is approved still, and must not reach a script by its pick.
+    "AND u.calls_use IS DISTINCT FROM 'no' "
     "AND (CAST(:only AS uuid[]) IS NULL OR s.id = ANY(CAST(:only AS uuid[]))) "
     "ORDER BY s.kind, s.name, s.is_active DESC, s.version DESC, s.id DESC"
-    ") newest ORDER BY updated_at DESC, id DESC LIMIT :n"
+    # Each website's pages after the first few wait behind every other source: a 25-page site
+    # would else push the owner's own price list out of what is read.
+    ") newest ORDER BY site_id IS NOT NULL AND row_number() OVER ("
+    "PARTITION BY site_id ORDER BY updated_at DESC, id DESC) > 5, updated_at DESC, id DESC "
+    "LIMIT :n"
 )
 _NOTE_WORDS_SQL: Final = text("SELECT content FROM kb_documents WHERE source_id = :s ORDER BY idx")
 
@@ -196,13 +203,13 @@ async def knowledge_words(
     out: list[tuple[str, str]] = []
     told: set[str] = set()
     for source_id, name, words in sources:
-        digest = digests.get(source_id)
-        if digest is None:
+        said = digests.get(source_id)
+        if said is None:
             out.append((name, words))
             continue
-        short = "\n".join(digest.lines())
+        short = "\n".join(said.digest.lines())
         first, told = short not in told, told | {short}
-        rest = "" if digest.ask_first else words
+        rest = words if said.words_too else ""
         if words_each is not None:
             rest = clip_words(rest, words_each)
         body = "\n\n".join(p for p in (f"In short: {short}" if first else "", rest) if p)

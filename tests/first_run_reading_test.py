@@ -10,7 +10,7 @@ from apps.api.agents.business_fit import UNKNOWN
 from apps.api.db.session import tenant_session
 from apps.api.first_run import work
 from apps.api.first_run.questions import Given, QuestionWords
-from apps.api.first_run.reading import NOTHING_READ, Reading, numbered, read_out, stored_reading
+from apps.api.first_run.reading import NOTHING_READ, numbered, read_out, stored_reading
 from apps.api.tenancy.business_profile import Profile
 from apps.workers import first_run as worker
 from apps.workers import script_context
@@ -166,10 +166,11 @@ def test_calls_to_other_businesses_carry_no_step_for_the_ill() -> None:
     from dataclasses import replace
 
     fit = replace(UNKNOWN, sensitive=frozenset({"urgent_danger", "health_advice", "legal_advice"}))
-    selling = script_context._FirstRun((), Reading(people="x", people_kind="other_businesses"))
-    assert selling.fit_for_calls(fit).sensitive == frozenset({"legal_advice"})
-    both = script_context._FirstRun((), Reading(people="x", people_kind="both"))
-    assert both.fit_for_calls(fit).sensitive == fit.sensitive
+    selling = replace(fit, calls_the_public=False)
+    assert selling.on_calls(placed=True).sensitive == frozenset({"legal_advice"})
+    # Anybody may ring in, and a clinic's own calls are to its patients.
+    assert selling.on_calls(placed=False).sensitive == fit.sensitive
+    assert fit.on_calls(placed=True).sensitive == fit.sensitive
 
 
 async def test_knowledge_added_later_writes_the_first_script_again_while_it_is_pips(

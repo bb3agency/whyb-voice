@@ -132,10 +132,27 @@ async def starting_business_fields(
 ) -> list[ExtractionField]:
     """The business's starting set, which a new campaign or line copies: what its owner kept of
     its draft, else its type's standard set. Never a redraft."""
+    # Imported here: the fit reads the business copy, which reads this module's sets.
+    from apps.api.agents.business_fit import business_fit
+
     draft = await read_draft(session, tenant_id=tenant_id)
     if draft is not None and draft.status == "done" and draft.reviewed and draft.fields:
         return draft.fields
-    return standard_fields(vertical)
+    if (await business_fit(session, tenant_id)).calls_the_public:
+        return standard_fields(vertical)
+    # The type's list is for the public of its trade, whom these calls do not reach. What its
+    # newest work notes was written for the people who are on them.
+    newest = (
+        await session.execute(
+            text(
+                "SELECT fields FROM (SELECT extraction_fields AS fields, updated_at FROM campaigns "
+                "WHERE archived_at IS NULL UNION ALL SELECT extraction_fields, updated_at "
+                "FROM inbound_lines WHERE archived_at IS NULL) lists "
+                "WHERE fields <> '[]'::jsonb ORDER BY updated_at DESC LIMIT 1"
+            )
+        )
+    ).scalar()
+    return [ExtractionField.model_validate(f) for f in newest or []]
 
 
 async def request_draft(

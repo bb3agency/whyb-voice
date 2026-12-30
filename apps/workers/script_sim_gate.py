@@ -499,7 +499,7 @@ async def _agent(
             cfg = await agents_service.line_config(
                 session, tenant_id=tenant_id, line_id=holder_id, script=script
             )
-        fit = await business_fit(session, tenant_id)
+        fit = (await business_fit(session, tenant_id)).on_calls(placed=kind == "campaign")
     agent = config_agent(f"{kind}:{holder_id}", cfg, script=script, outbound=kind == "campaign")
     return agent, fit.sensitive
 

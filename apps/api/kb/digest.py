@@ -100,7 +100,8 @@ def stored_digest(raw: object) -> Digest | None:
 CallsUse = Literal["asked", "yes", "no"]
 
 #: Live sources whose digest was not written from the words they hold now, and those the month's
-#: allowance ran out on, a day later. A site's pages share the site's one digest.
+#: allowance ran out on, a day later; one that failed is tried again for three days. A site's pages
+#: share the site's one digest.
 OWED_SQL: Final = """
 SELECT u.id, NULL::uuid AS site_id
 FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
@@ -110,7 +111,8 @@ WHERE s.is_active AND u.site_id IS NULL AND (
             SELECT md5(string_agg(d.content, '' ORDER BY d.idx)) FROM kb_documents d
             WHERE d.source_id = u.source_id))
      OR (u.digest_state IN ('no_allowance', 'failed', 'writing')
-         AND u.updated_at < now() - interval '1 day'))
+         AND u.updated_at < now() - interval '1 day'
+         AND (u.digest_state <> 'failed' OR u.created_at > now() - interval '3 days')))
   AND EXISTS (SELECT 1 FROM kb_documents d WHERE d.source_id = u.source_id)
 UNION ALL
 SELECT NULL::uuid, k.id FROM kb_sites k
@@ -121,7 +123,8 @@ WHERE k.state = 'ready' AND (
             JOIN kb_uploads u ON u.source_id = d.source_id JOIN kb_sources s ON s.id = u.source_id
             WHERE u.site_id = k.id AND s.is_active))
      OR (k.digest_state IN ('no_allowance', 'failed', 'writing')
-         AND k.updated_at < now() - interval '1 day'))
+         AND k.updated_at < now() - interval '1 day'
+         AND (k.digest_state <> 'failed' OR k.created_at > now() - interval '3 days')))
 LIMIT :n
 """
 
@@ -143,22 +146,34 @@ async def queue_digests(session: AsyncSession, *, tenant_id: UUID) -> None:
     )
 
 
-async def digests_of(session: AsyncSession, source_ids: list[UUID]) -> dict[UUID, Digest]:
-    """The digest of each of these sources that has one; a site's page answers with the site's."""
+@dataclass(frozen=True, slots=True)
+class Said:
+    """What a writer is given of one source: its digest, and whether its own words too."""
+
+    digest: Digest
+    words_too: bool
+
+
+async def digests_of(session: AsyncSession, source_ids: list[UUID]) -> dict[UUID, Said]:
+    """The digest of each of these sources that has one; a site's page answers with the site's. The
+    words of one written for investors or staff are given only once its owner said calls may use
+    them."""
     if not source_ids:
         return {}
     rows = await session.execute(
         text(
-            "SELECT u.source_id, coalesce(k.digest, u.digest) AS digest FROM kb_uploads u "
+            "SELECT u.source_id, u.calls_use, coalesce(k.digest, u.digest) AS digest "
+            "FROM kb_uploads u "
             "LEFT JOIN kb_sites k ON k.id = u.site_id WHERE u.source_id = ANY(CAST(:ids AS uuid[]))"
         ),
         {"ids": [str(i) for i in source_ids]},
     )
-    found: dict[UUID, Digest] = {}
+    found: dict[UUID, Said] = {}
     for row in rows:
         digest = stored_digest(row.digest)
         if digest is not None:
-            found[UUID(str(row.source_id))] = digest
+            words_too = not digest.ask_first or row.calls_use == "yes"
+            found[UUID(str(row.source_id))] = Said(digest, words_too)
     return found
 
 
@@ -186,7 +201,7 @@ async def use_on_calls(
     )
     source_id = UUID(str(row.source_id))
     if not use and row.is_active:
-        await withdraw_source(session, tenant_id=tenant_id, source_id=source_id)
+        await withdraw_source(session, tenant_id=tenant_id, source_id=source_id, keep=True)
     elif use and not row.is_active and row.calls_use == "no" and row.approved_at is not None:
         await publish_source(session, tenant_id=tenant_id, source_id=source_id)
 
@@ -221,6 +236,7 @@ __all__ = [
     "CallsUse",
     "Digest",
     "Point",
+    "Said",
     "Topic",
     "WrittenFor",
     "digests_of",

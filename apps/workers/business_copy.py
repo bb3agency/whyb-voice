@@ -156,7 +156,9 @@ JOB_NAME: Final = "generate_business_copy"
 #: Version 11: what the business calls its people and its bookings, a name for each stage, and
 #: whether coming to a booking is the whole aim (D-1334). Each is kept once per account
 #: (`tenancy/own_words.keep_suggested`).
-PROMPT_VERSION: Final = 11
+#: Version 12: who is on its calls, as the owner's description was read (D-1350), decides its
+#: words and its rails before its trade does.
+PROMPT_VERSION: Final = 12
 
 #: The description handed to the model, in characters.
 MAX_INPUT_CHARS: Final = 9000
@@ -449,8 +451,8 @@ def instruction_for(inputs: Inputs) -> str:
         "never do or promise, as one sentence starting with Never. "
         "sensitive: what this business's callers may ask for or be in that its agent must "
         "never advise on or must send elsewhere at once, judged from who is on its calls and "
-        "what it does, never from its name or type alone: a company whose calls are to clinic "
-        "owners speaks to nobody who is ill; each at most once, an empty list when none fits: "
+        "what it does, never from its name or type alone: a company whose calls are to the "
+        "people who run another business speaks to none of that business's own customers; each at most once, an empty list when none fits: "
         "health_advice, "
         "callers may ask about an illness, a medicine or a treatment; money_advice, callers "
         "may ask what to invest in, borrow, insure or pay in tax; legal_advice, callers may "
@@ -463,7 +465,7 @@ def instruction_for(inputs: Inputs) -> str:
         "uses one; lead and leads only when sells is true and its calls work enquiries towards "
         "a sale its team then closes; otherwise the everyday word for whom it serves. Take it "
         "from who is on its calls where the description says who that is, never from the business "
-        "type: a company that sells to clinics has clinics on its list, not patients. booking "
+        "type: a company that sells to schools has schools on its list, not students. booking "
         "is one time, visit, class or table it books people into, and bookings is many, named "
         "for what they come for. Give both words of a pair or two empty strings; empty strings "
         "when the description does not say enough to tell, and for booking when nothing shows "

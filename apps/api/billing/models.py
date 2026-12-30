@@ -158,6 +158,7 @@ KB_INGESTION_FEATURES = (
     "kb_embed",
     "kb_pack_embed",
     "supermemory_ingest",
+    "knowledge_digest",
 )
 
 #: AI features that are FREE to the account (D-694): metered on this ledger at our cost —
