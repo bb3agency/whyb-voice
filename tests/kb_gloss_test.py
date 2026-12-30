@@ -105,8 +105,9 @@ def _unique(body: str) -> str:
     counts Telugu letters against LATIN letters and ignores everything else, so appending
     `a3f9` to a Telugu body nudges it toward `latin` while appending `4179` cannot move it
     at all. A fixture that changed the property under test would be worse than the flake.
+    EIGHT of them, because ten or twelve can be a telephone or an Aadhaar number, which is masked.
     """
-    return f"{body} {uuid.uuid4().int % 10**12:012d}"
+    return f"{body} {uuid.uuid4().int % 10**8:08d}"
 
 
 async def _tenant_with_pending_chunks(
@@ -288,6 +289,35 @@ async def test_knowledge_is_not_glossed_until_the_owner_turns_pip_on(
     await kb_gloss.write_knowledge_glosses({"job_try": 1})
     assert provider.seen == [telugu]
     assert [s[0] for s in await _states(tenant_id)] == [GLOSS_READY]
+
+
+async def test_a_telephone_number_is_masked_for_the_provider_and_still_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _agent, _stored = await _tenant_with_pending_chunks(
+        f"{TELUGU_BODY} ఫోన్ 98480 12345, care@clinic.example"
+    )
+    provider = _RecordingProvider("The clinic is open on Sunday. Phone [phone ••45], [redacted]")
+    await _run_sweep(monkeypatch, provider, only=tenant_id)
+    (sent,) = provider.seen
+    assert not {"98480", "12345", "care@clinic.example"} & set(sent.replace(",", " ").split())
+    ((state, gloss, _model),) = await _states(tenant_id)
+    assert state == "ready" and gloss is not None
+    assert "[" not in gloss and "98480 12345" in gloss
+
+
+async def test_a_closed_accounts_knowledge_is_sent_nowhere(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _agent, _stored = await _tenant_with_pending_chunks(TELUGU_BODY)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE organizations SET status = 'churned'"))
+    provider = _RecordingProvider()
+    monkeypatch.setattr(kb_gloss.chat, "complete", provider)
+    chosen = kb_gloss.background_leg(("res", "key", "deployment-abc"), call="kb_gloss")
+    assert chosen is not None
+    done = await kb_gloss.gloss_tenant(tenant_id, chosen=chosen, limit=5, set_aside_chunks=[])
+    assert (done.asked, provider.seen) == (0, [])
 
 
 async def test_a_tripped_platform_brake_buys_no_gloss(monkeypatch: pytest.MonkeyPatch) -> None:
