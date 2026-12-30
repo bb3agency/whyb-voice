@@ -1253,10 +1253,12 @@ async def _rewrite_training(session: AsyncSession, *, tenant_id: UUID, name: str
     The taught facts reach every agent as known facts already and are not written from."""
     # Deferred: `teach.facts` imports this module.
     from apps.api.agents.company_training import schedule_write
+    from apps.api.kb.digest import queue_digests
     from apps.api.teach.facts import FACTS_SOURCE_NAME
     from apps.api.tenancy.business_copy import queue_on_change
 
     if name != FACTS_SOURCE_NAME:
+        await queue_digests(session, tenant_id=tenant_id)
         await schedule_write(session, tenant_id, reason="knowledge_changed")
         # The business copy reads the knowledge on file by title.
         await queue_on_change(session, tenant_id=tenant_id)

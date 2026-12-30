@@ -426,6 +426,9 @@ class KbUpload(PKMixin, TimestampMixin, Base):
             "digest IS NULL OR jsonb_typeof(digest) = 'object'",
             name="ck_kb_uploads_digest_is_object",
         ),
+        CheckConstraint(
+            "calls_use IS NULL OR calls_use IN ('asked', 'yes', 'no')", name="ck_kb_uploads_calls_use"
+        ),
         Index("ix_kb_uploads_site", "site_id", postgresql_where=sql_text("site_id IS NOT NULL")),
     )
 
@@ -493,6 +496,9 @@ class KbUpload(PKMixin, TimestampMixin, Base):
     #: What it says in short (`kb/digest.Digest`), each point checked against its words.
     digest: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     digest_state: Mapped[str | None] = mapped_column(Text)
+    #: Whether calls may use a source written for investors or staff, or marked private
+    #: (`digest.CallsUse`); None where there is nothing to ask.
+    calls_use: Mapped[str | None] = mapped_column(Text)
 
 
 class KbRetrievalLog(PKMixin, Base):

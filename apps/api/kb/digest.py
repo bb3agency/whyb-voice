@@ -1,0 +1,233 @@
+"""What a file, a page or a website says, in short (D-1349, docs/KNOWLEDGE-READING.md §2).
+
+A 12-slide report read as 26 raw pieces and a web page as 13, menus and all (founder, 30 Dec
+2026): true, and nothing a person could check at a glance. So each source gets a digest: one or
+two sentences on what it is, whom it was written for, and the points a caller may be told.
+
+The full text is still what calls search. A summary in its place would lose the exact price: adding
+context to pieces of the original beat searching summaries (anthropic.com/engineering/
+contextual-retrieval, read 30 Dec 2026). The digest is what people read, and what the company
+training is written from before the words themselves.
+
+A digest is written by `workers/kb_digest` out of the client's own AI allowance. This module holds
+its shape, its questions to the owner and its queue.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from typing import Any, Final, Literal, get_args
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.api.core.errors import ProblemError
+from apps.api.kb.models import DIGEST_READY
+
+DIGEST_JOB: Final = "write_kb_digests"
+
+#: Whom a source was written for. `callers` holds the public too: a price list, a website.
+WrittenFor = Literal["callers", "investors", "staff", "unclear"]
+WRITTEN_FOR: Final[tuple[WrittenFor, ...]] = get_args(WrittenFor)
+
+#: What a point is about, in the order they are shown, with what the writer is told.
+Topic = Literal["offer", "price", "who_for", "place", "hours", "contact", "how", "rules", "other"]
+TOPICS: Final[dict[Topic, str]] = {
+    "offer": "what is sold or provided",
+    "price": "what something costs, with its exact figure",
+    "who_for": "who it is for",
+    "place": "where it is or which areas it serves",
+    "hours": "when it is open or works",
+    "contact": "how to reach it",
+    "how": "how something works or is booked, bought or delivered",
+    "rules": "refunds, guarantees, conditions, documents needed",
+    "other": "anything else a caller may usefully be told",
+}
+POINTS_MAX: Final = 14
+POINT_CHARS: Final = 220
+ABOUT_CHARS: Final = 320
+
+
+@dataclass(frozen=True, slots=True)
+class Point:
+    topic: Topic
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class Digest:
+    about: str
+    written_for: WrittenFor
+    private: bool
+    points: tuple[Point, ...]
+
+    @property
+    def ask_first(self) -> bool:
+        """Whether the owner is asked before calls go on using it: it calls itself private, or
+        was written for people who are not on the phone."""
+        return self.private or self.written_for in ("investors", "staff")
+
+    def stored(self) -> dict[str, Any]:
+        return {**asdict(self), "points": [asdict(p) for p in self.points]}
+
+    def lines(self) -> list[str]:
+        """The digest as a writer reads it."""
+        return [self.about, *(p.text for p in self.points)] if self.about else []
+
+
+def stored_digest(raw: object) -> Digest | None:
+    if not isinstance(raw, Mapping) or not raw.get("about"):
+        return None
+    points = tuple(
+        Point(p["topic"], str(p["text"]))
+        for p in raw.get("points") or ()
+        if isinstance(p, Mapping) and p.get("topic") in TOPICS and p.get("text")
+    )
+    whom = raw.get("written_for")
+    return Digest(
+        str(raw["about"]),
+        whom if whom in WRITTEN_FOR else "unclear",
+        bool(raw.get("private")),
+        points,
+    )
+
+
+#: The owner's answer to "Should agents use it on calls?", on `kb_uploads.calls_use`.
+CallsUse = Literal["asked", "yes", "no"]
+
+#: Live sources whose digest was not written from the words they hold now, and those the month's
+#: allowance ran out on, a day later. A site's pages share the site's one digest.
+OWED_SQL: Final = """
+SELECT u.id, NULL::uuid AS site_id
+FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
+WHERE s.is_active AND u.site_id IS NULL AND (
+        u.digest_state IS NULL
+     OR (u.digest_state = 'ready' AND u.digest->>'of' IS DISTINCT FROM (
+            SELECT md5(string_agg(d.content, '' ORDER BY d.idx)) FROM kb_documents d
+            WHERE d.source_id = u.source_id))
+     OR (u.digest_state IN ('no_allowance', 'failed', 'writing')
+         AND u.updated_at < now() - interval '1 day'))
+  AND EXISTS (SELECT 1 FROM kb_documents d WHERE d.source_id = u.source_id)
+UNION ALL
+SELECT NULL::uuid, k.id FROM kb_sites k
+WHERE k.state = 'ready' AND (
+        k.digest_state IS NULL
+     OR (k.digest_state = 'ready' AND k.digest->>'of' IS DISTINCT FROM (
+            SELECT md5(string_agg(d.content, '' ORDER BY u.id, d.idx)) FROM kb_documents d
+            JOIN kb_uploads u ON u.source_id = d.source_id JOIN kb_sources s ON s.id = u.source_id
+            WHERE u.site_id = k.id AND s.is_active))
+     OR (k.digest_state IN ('no_allowance', 'failed', 'writing')
+         AND k.updated_at < now() - interval '1 day'))
+LIMIT :n
+"""
+
+#: Changes this close together are one writing.
+_TOGETHER_S: Final = 20
+
+
+async def queue_digests(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """Have what this client's sources say written again where it is owed, in the caller's
+    transaction. One job for a burst of files."""
+    from apps.api.reliability.service import enqueue_outbox_once
+
+    window = int(datetime.now(UTC).timestamp()) // _TOGETHER_S
+    await enqueue_outbox_once(
+        session,
+        job=DIGEST_JOB,
+        payload={"tenant_id": str(tenant_id)},
+        dedupe_key=f"kb-digests:{tenant_id}:{window}",
+    )
+
+
+async def digests_of(session: AsyncSession, source_ids: list[UUID]) -> dict[UUID, Digest]:
+    """The digest of each of these sources that has one; a site's page answers with the site's."""
+    if not source_ids:
+        return {}
+    rows = await session.execute(
+        text(
+            "SELECT u.source_id, coalesce(k.digest, u.digest) AS digest FROM kb_uploads u "
+            "LEFT JOIN kb_sites k ON k.id = u.site_id WHERE u.source_id = ANY(CAST(:ids AS uuid[]))"
+        ),
+        {"ids": [str(i) for i in source_ids]},
+    )
+    found: dict[UUID, Digest] = {}
+    for row in rows:
+        digest = stored_digest(row.digest)
+        if digest is not None:
+            found[UUID(str(row.source_id))] = digest
+    return found
+
+
+async def use_on_calls(
+    session: AsyncSession, *, tenant_id: UUID, upload_id: UUID, use: bool
+) -> None:
+    """The owner's answer. "No" takes it off every agent and keeps it on the page; "yes" puts it
+    back, or leaves it where it is. The same two steps a typed note is taken down and put back by."""
+    from apps.api.kb.service import publish_source, withdraw_source
+
+    row = (
+        await session.execute(
+            text(
+                "SELECT u.source_id, u.calls_use, s.is_active, s.approved_at FROM kb_uploads u "
+                "JOIN kb_sources s ON s.id = u.source_id WHERE u.id = :id FOR UPDATE OF u"
+            ),
+            {"id": upload_id},
+        )
+    ).first()
+    if row is None:
+        raise ProblemError.not_found("Knowledge upload")
+    await session.execute(
+        text("UPDATE kb_uploads SET calls_use = :use, updated_at = now() WHERE id = :id"),
+        {"id": upload_id, "use": "yes" if use else "no"},
+    )
+    source_id = UUID(str(row.source_id))
+    if not use and row.is_active:
+        await withdraw_source(session, tenant_id=tenant_id, source_id=source_id)
+    elif use and not row.is_active and row.calls_use == "no" and row.approved_at is not None:
+        await publish_source(session, tenant_id=tenant_id, source_id=source_id)
+
+
+async def store_digest(
+    session: AsyncSession, *, upload_id: UUID | None, site_id: UUID | None, digest: Digest, of: str
+) -> None:
+    """`of`: what of the words it was written from, so an unchanged source is not paid for twice."""
+    table, row_id = ("kb_uploads", upload_id) if upload_id else ("kb_sites", site_id)
+    await session.execute(
+        text(
+            f"UPDATE {table} SET digest = CAST(:d AS jsonb), digest_state = :ready, "
+            "updated_at = now() WHERE id = :id"
+        ),
+        {"d": json.dumps({**digest.stored(), "of": of}), "ready": DIGEST_READY, "id": row_id},
+    )
+    if upload_id is not None and digest.ask_first:
+        await session.execute(
+            text(
+                "UPDATE kb_uploads SET calls_use = 'asked' WHERE id = :id AND calls_use IS NULL"
+            ),
+            {"id": upload_id},
+        )
+
+
+__all__ = [
+    "ABOUT_CHARS",
+    "DIGEST_JOB",
+    "OWED_SQL",
+    "POINTS_MAX",
+    "POINT_CHARS",
+    "TOPICS",
+    "WRITTEN_FOR",
+    "CallsUse",
+    "Digest",
+    "Point",
+    "Topic",
+    "WrittenFor",
+    "digests_of",
+    "queue_digests",
+    "store_digest",
+    "stored_digest",
+    "use_on_calls",
+]

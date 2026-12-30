@@ -108,7 +108,14 @@ TASKS: Final[Mapping[str, TaskSettings]] = MappingProxyType(
         "repair_judge": _classify("whether a replayed reply makes one named mistake"),
         "repair_rule": _draft("one rule against a mistake the ready rules did not stop", 0.6),
         # --- write in the business's voice: some variety wanted -------------------------
-        "first_run_questions": _draft("asks the owner what the brief leaves out", 0.3),
+        "first_run_questions": _judge(
+            "tells what the business is from what its calls are for, in rambling dictated words, "
+            "and asks what those calls still lack; the goal, the notes and the script follow it",
+            0.2,
+        ),
+        "knowledge_digest": _judge(
+            "says what a file or website tells a caller, and whether it was written for one", 0.1
+        ),
         "company_training_proposal": _draft("proposes training lines from the facts", 0.3),
         "campaign_whatsapp_follow_up": _draft("a follow-up message for one campaign", 0.3),
         "whatsapp_message": _judge(

@@ -440,6 +440,7 @@ async def store_questions(
     disclosure: str | None,
     writing: bool = True,
     ask_one_thing: bool = True,
+    reading: Reading = NOTHING_READ,
 ) -> bool:
     """Write the questions for the brief they were written for. False when the owner has since
     changed the brief, so the job that wrote them for the old one writes nothing. Answers
@@ -454,7 +455,7 @@ async def store_questions(
             text(
                 "UPDATE first_runs SET questions_status = 'ready', "
                 "questions = CAST(:questions AS jsonb), answers = '[]'::jsonb, "
-                "questions_disclosure = :disclosure, "
+                "questions_disclosure = :disclosure, reading = CAST(:reading AS jsonb), "
                 "questions_brief_hash = :hash, updated_at = now() "
                 f"WHERE id = :id {guard} RETURNING id"
             ),
@@ -463,6 +464,7 @@ async def store_questions(
                 "hash": brief_hash,
                 "questions": json.dumps([q.stored() for q in asked]),
                 "disclosure": disclosure,
+                "reading": json.dumps(reading.stored() if reading.said else {}),
             },
         )
     ).first()

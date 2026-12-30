@@ -27,6 +27,7 @@ import asyncio
 import re
 import time
 from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from typing import Any, Final
 from uuid import UUID
 
@@ -60,7 +61,6 @@ from apps.api.first_run.questions import (
     MAX_OPTIONS,
     MAX_WRITTEN,
     MIN_OPTIONS,
-    MIN_WRITTEN,
     OPTION_MAX,
     PROFILE_TOPICS,
     PROMPT_MAX,
@@ -74,8 +74,18 @@ from apps.api.first_run.questions import (
     question_words,
     written_questions,
 )
+from apps.api.first_run.reading import ASK as READING_ASK
+from apps.api.first_run.reading import (
+    NOTHING_READ,
+    Reading,
+    as_numbered,
+    numbered,
+    read_out,
+)
+from apps.api.first_run.reading import SCHEMA as READING_SCHEMA
 from apps.api.first_run.service import HEAR_JOB, QUESTIONS_JOB, store_questions
 from apps.api.first_run.work import NOTICE_JOB
+from apps.api.tenancy.business_copy import queue_on_change
 from apps.api.tenancy.business_profile import Profile, load_profile
 from apps.workers.redaction import redact
 from apps.workers.script_assist import (
@@ -133,13 +143,11 @@ _JOB_CONTEXT: Final[dict[str, str]] = {
 #: The jobs whose agent rings people, so when it may call is worth asking.
 _CALLING_JOBS: Final = frozenset({"call_new_leads", "call_leads"})
 
-#: Said only of an agent that calls people, or whose job is not known: told to every writer,
-#: it had an agent that answers calls ask when it may ring buyers (founder, 24 Dec 2026).
+#: Said only of an agent that calls people, or whose job is not known. When it may call is not
+#: asked: the campaign's page sets it and starts filled (founder, 30 Dec 2026, on being asked it).
 _CALLING_RULES: Final = (
-    "An agent that calls people needs to know what those people pay, if anything, when it may "
-    "call them, and what it must never say or promise. For when it may call: kind "
-    "single_choice, maps_to null, options time ranges within 9am to 9pm such as "
-    '"9am to 6pm". '
+    "An agent that calls people needs to know what makes them say yes, what they pay, if "
+    "anything, and what it must never say or promise. Never ask when it may call. "
 )
 _ANSWERING_RULES: Final = (
     "This agent only answers calls: ask what its callers will ask it, and never when or whom "
@@ -151,18 +159,26 @@ def questions_instruction(jobs: Sequence[str]) -> str:
     """The question writer's instruction for an agent doing `jobs` ([] when none is picked)."""
     calls = not jobs or bool(_CALLING_JOBS.intersection(jobs))
     return (
-        f"The owner of {BUSINESS_FRAME} has described the phone agent they want. Write "
-        f"{MIN_WRITTEN} to {MAX_WRITTEN} short follow-up questions for the owner. Each asks one "
-        "thing the agent will need on its calls that the description and the facts already "
-        "given do NOT say, most useful first. The owner is busy and may not know phone "
+        f"The owner of {BUSINESS_FRAME} has described the phone agent they want. {READING_ASK}"
+        f"Then write at most {MAX_WRITTEN} short follow-up questions for the owner in "
+        "`questions`. Each asks one "
+        "thing the agent will need on THESE calls, with the people and the task in your reading, "
+        "that the description, the documents and the facts already "
+        "given do NOT say, most useful first. An owner asked something beside the point thinks "
+        "the agent did not understand them, so ask fewer, or none, rather than one that would "
+        "not change these calls. why: what goes wrong on such a call without the answer, a few "
+        "words; a question with nothing true to put there is not asked. "
+        "The owner is busy and may not know phone "
         "agents: ask as a helpful person would across a counter, in short everyday words "
         "about their own business, using its own words for what it sells and who calls. Ask "
         "what is true of the business, never what the agent should say or do, and never use "
         "office words such as specify, preferred, requirements, details or potential. "
         "You may be given questions callers of this kind of business usually ask, each with "
-        "its slot. While any of them is open, at least the first question, and the second when "
-        "it fits, is one of them: put it in words that fit this business, with slot set to its "
-        "name exactly, kind text and maps_to facts. Every other question has slot null. "
+        "its slot. Ask one of them only when the people in your reading would ask it on these "
+        "calls: put it in words that fit this business, with slot set to its "
+        "name exactly, kind text and maps_to facts. They are what the public asks a business of "
+        "this kind, so never one of them when these calls are to other businesses. Every other "
+        "question has slot null. "
         + (_CALLING_RULES if calls else "")
         + (_ANSWERING_RULES if jobs and not calls else "")
         + "For what the agent must never say or promise: kind choices, maps_to null, each "
@@ -189,8 +205,8 @@ def questions_instruction(jobs: Sequence[str]) -> str:
         "section holds, such as what the people called pay, who qualifies or the documents to "
         "bring; facts may be used for more than one question). address, services and hours "
         "must use their section. Never use a section listed as already known. Return ONLY "
-        'JSON: {"questions": [{"prompt": "...", "hint": "...", "kind": "...", "options": '
-        '[...], "maps_to": ..., "slot": ... }]}.'
+        'JSON: {"reading": {...}, "questions": [{"why": "...", "prompt": "...", "hint": "...", '
+        '"kind": "...", "options": [...], "maps_to": ..., "slot": ... }]}.'
     )
 
 
@@ -406,21 +422,37 @@ async def _owner_documents(tenant_id: UUID, run_id: UUID) -> tuple[str, dict[str
 # --------------------------------------------------------------------------- ask
 
 
+@dataclass(frozen=True, slots=True)
+class Asked:
+    reading: Reading
+    questions: list[Question]
+
+
 def _questions_parser(
     profile: Profile,
     words: QuestionWords | None = None,
     given: Given | None = None,
-    *,
-    answers_only: bool = False,
+    lines: Sequence[str] = (),
 ) -> Any:
-    """The model's questions through the gate; None (no answer) when none survive, so the
-    next leg of the ladder gets its chance and the fixed questions come last."""
+    """The reading, and the model's questions through the gate. None (no answer) when every
+    question it wrote was refused, so the next leg of the ladder gets its chance and the fixed
+    questions come last; having nothing to ask of a description it read is an answer."""
 
-    def parse(raw: dict[str, Any]) -> list[Question] | None:
+    def parse(raw: dict[str, Any]) -> Asked | None:
         written = raw.get("questions")
         if not isinstance(written, list):
             return None
-        return written_questions(written, profile, words, given, answers_only=answers_only) or None
+        reading = read_out(raw.get("reading"), lines)
+        meant = [q for q in written if isinstance(q, dict) and str(q.get("why") or "").strip()]
+        fitting = words or QuestionWords()
+        if not reading.calls_the_public:
+            # What the public asks a business of this type, and the place and hours they would
+            # come to, are no part of a call to another business.
+            fitting = replace(fitting, open_slots=(), has_premises=False, goes_ahead=False)
+        kept = written_questions(meant, profile, fitting, given)
+        if not kept and (meant or not reading.said):
+            return None
+        return Asked(reading, kept)
 
     return parse
 
@@ -435,11 +467,13 @@ QUESTIONS_FORMAT: Final[dict[str, object]] = {
         "schema": {
             "type": "object",
             "properties": {
+                "reading": READING_SCHEMA,
                 "questions": {
                     "type": "array",
                     "items": {
                         "type": "object",
                         "properties": {
+                            "why": {"type": "string"},
                             "prompt": {"type": "string"},
                             "hint": {"type": "string"},
                             "kind": {"type": "string", "enum": list(QUESTION_KINDS)},
@@ -450,12 +484,20 @@ QUESTIONS_FORMAT: Final[dict[str, object]] = {
                             },
                             "slot": {"type": ["string", "null"]},
                         },
-                        "required": ["prompt", "hint", "kind", "options", "maps_to", "slot"],
+                        "required": [
+                            "why",
+                            "prompt",
+                            "hint",
+                            "kind",
+                            "options",
+                            "maps_to",
+                            "slot",
+                        ],
                         "additionalProperties": False,
                     },
                 }
             },
-            "required": ["questions"],
+            "required": ["reading", "questions"],
             "additionalProperties": False,
         },
     },
@@ -473,7 +515,7 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
             await session.execute(
                 text(
                     "SELECT r.brief, r.jobs, r.questions_status, r.questions_brief_hash, "
-                    "o.vertical_template FROM first_runs r "
+                    "o.vertical_template, o.name AS business FROM first_runs r "
                     "JOIN organizations o ON o.id = r.tenant_id WHERE r.id = :id"
                 ),
                 {"id": run_id},
@@ -495,25 +537,26 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
     asked = "\n".join(f"- slot {slot.key}: {slot.question}" for slot in words.open_slots)
     documents, _ = await owner_documents(tenant_id, run_id)
     given = given_in(row.brief or "")
+    lines = numbered(row.brief or "")
+    reading = NOTHING_READ
     try:
-        answer: JsonAnswer[list[Question]] = await ask_json(
-            f"The owner's description:\n{(row.brief or '').strip() or 'none given'}\n\n"
-            + (f"{documents}\n\n" if documents else "")
-            + f"What the agent does: {jobs or 'not said'}"
-            f"\nBusiness profile sections already known: {known}"
-            + (f"\nCallers of this kind of business usually ask:\n{asked}" if asked else "")
-            + (f"\nAlready given, so never asked: {given.said()}" if given.said() else ""),
+        answer: JsonAnswer[Asked] = await ask_json(
+            # The documents first and the owner last: what stands last weighs most with a model,
+            # and a website repeated often enough outweighs a source it is told to trust more
+            # (arxiv.org/abs/2601.03746, read 30 Dec 2026).
+            (f"{documents}\n\n" if documents else "")
+            + (f"Callers of this kind of business usually ask:\n{asked}\n" if asked else "")
+            + f"Business profile sections already known: {known}"
+            + (f"\nAlready given, so never asked: {given.said()}" if given.said() else "")
+            + f"\nWhat the agent does: {jobs or 'not said'}"
+            + f"\nThe business's name: {row.business}"
+            + f"\n\nThe owner's description, line by line:\n{as_numbered(lines) or 'none given'}",
             questions_instruction(picked),
-            parse=_questions_parser(
-                profile,
-                words,
-                given,
-                answers_only=bool(picked) and not _CALLING_JOBS.intersection(picked),
-            ),
+            parse=_questions_parser(profile, words, given, lines),
             azure_format=QUESTIONS_FORMAT,
             tenant_leg=tenant_leg,
             quota_exhausted=braked,
-            max_tokens=900,
+            max_tokens=1_800,
             task="first_run_questions",
             health_leg="script",
         )
@@ -521,7 +564,7 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
         log.info("first_run_questions_fixed", extra={"reason": refused.code})
         spent: JsonAnswer[Any] | ProblemError = refused
     else:
-        questions = answer.value
+        questions, reading = answer.value.questions, answer.value.reading
         disclosure = answer.capability.disclosure
         spent = answer
     # The charge and the questions are one transaction: a store that fails is retried by
@@ -534,7 +577,12 @@ async def write_first_run_questions(ctx: dict[str, Any], payload: dict[str, Any]
             questions=questions,
             disclosure=disclosure,
             ask_one_thing=not given.tells_one_thing,
+            reading=reading,
         )
+        if stored and reading.said:
+            # The examples and the capability profile were written before anybody had read who
+            # these calls are to.
+            await queue_on_change(session, tenant_id=tenant_id)
         await _meter(session, tenant_id, spent)
     return "ready" if stored else "not_pending"
 
