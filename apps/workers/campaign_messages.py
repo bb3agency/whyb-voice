@@ -70,8 +70,11 @@ async def make_campaign_message(ctx: dict[str, Any], payload: dict[str, Any]) ->
     tenant_id, message_id = UUID(str(payload["tenant_id"])), UUID(str(payload["message_id"]))
     async with tenant_session(tenant_id) as session:
         asked = await played_message.asked(session, message_id)
-        if asked is None:
-            return "not_waited_for"
+    if asked is None:
+        # Settled already, perhaps by a run that stopped before it deleted what was uploaded.
+        await _drop_recording(tenant_id, message_id)
+        return "not_waited_for"
+    async with tenant_session(tenant_id) as session:
         _, language = await played_message.notice_for(
             session, tenant_id=tenant_id, campaign_id=asked["campaign_id"]
         )
