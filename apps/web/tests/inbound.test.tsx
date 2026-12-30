@@ -237,6 +237,17 @@ describe("the inbound list", () => {
     expect(bodyOf(rendered.calls, "POST", "/v1/inbound-lines")).toEqual({ agent_id: OTHER_AGENT_ID });
   });
 
+  it("puts the keyboard in the new line's first box, and back on New line after Cancel", async () => {
+    await renderClientPage(listPage(), { "/v1/me": ME, "/v1/inbound-lines": { lines: [] }, "/v1/agents": AGENTS });
+    await screen.findByText("No Inbound lines yet.");
+    fireEvent.click(screen.getByRole("button", { name: "New line" }));
+    // The box is there only once the agents have been read.
+    const box = await screen.findByLabelText("Whose voice answers?");
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New line" }));
+  });
+
   it("starts one line when Start the line is pressed twice at once", async () => {
     const rendered = await renderClientPage(listPage(), {
       "/v1/me": ME,

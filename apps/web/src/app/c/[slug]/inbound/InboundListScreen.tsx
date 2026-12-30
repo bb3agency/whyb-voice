@@ -37,6 +37,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useCreateInboundLine, useInboundLines, type InboundLine } from "@/lib/api/inboundLines";
 import { todayOf, useInboundToday, type InboundToday } from "@/lib/api/inboundToday";
 import { useClientRealm } from "@/lib/api/session";
+import { useSwapFocus } from "@/lib/useSwapFocus";
 
 import { CampaignTop } from "../campaigns/CampaignTop";
 import { FROM_LIST } from "../campaigns/jobBack";
@@ -50,9 +51,11 @@ export function InboundListScreen({ slug }: { slug: string }) {
   const write = useWriteAccess(session, "org:manage", "set up Inbound lines");
   const refusal = write.allowed ? undefined : (write.reason ?? undefined);
   const [adding, setAdding] = useState(false);
+  const { opener, form } = useSwapFocus<HTMLDivElement>(adding);
 
   const newButton = (
     <button
+      ref={opener}
       type="button"
       className={PRIMARY_BUTTON}
       disabled={!write.allowed}
@@ -77,7 +80,9 @@ export function InboundListScreen({ slug }: { slug: string }) {
       </Panel>
       {adding && (
         <Section panel title="New line">
-          <NewLineForm slug={slug} onCancel={() => setAdding(false)} />
+          <div ref={form}>
+            <NewLineForm slug={slug} onCancel={() => setAdding(false)} />
+          </div>
         </Section>
       )}
 

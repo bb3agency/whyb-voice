@@ -135,6 +135,8 @@ describe("a campaign's sources", () => {
     });
     await screen.findByRole("group", { name: "Files and notes for this campaign" });
     fireEvent.click(screen.getByRole("button", { name: "Add a file or note" }));
+    // The button gives its place to the form, and the keyboard goes with it.
+    expect(document.activeElement?.closest('[aria-label="What to add"]')).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Service plans start at 999." } });
     fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Plan prices" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
