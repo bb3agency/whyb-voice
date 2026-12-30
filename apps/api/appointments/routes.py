@@ -925,6 +925,9 @@ async def call_now(
             "They are being called already.",
             remediation="Wait until that call has ended.",
         )
+    stopped = await service.calls_stopped(session, _tenant(principal))
+    if stopped is not None:
+        raise ProblemError.conflict("appointment_calls_stopped", stopped)
     if await service.on_do_not_call(session, [row.phone_e164]):
         raise ProblemError.conflict(
             "appointment_cannot_be_called",

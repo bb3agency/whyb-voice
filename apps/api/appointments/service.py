@@ -387,13 +387,16 @@ async def replan_all(session: AsyncSession, *, tenant_id: UUID, now: datetime) -
 _STOPPED_AT_ONCE: Final = 500
 
 
-async def _calls_allowed(session: AsyncSession, tenant_id: UUID) -> bool:
-    """Whether the account's own calls go out now: open, verified and paid for."""
+async def calls_stopped(session: AsyncSession, tenant_id: UUID) -> str | None:
+    """Why the account's own calls do not go out now, in the client's words, or None: open,
+    verified and paid for."""
     from apps.api.compliance.service import account_dial_blockers, account_stopped_blocker
 
-    if await account_stopped_blocker(session, tenant_id=tenant_id) is not None:
-        return False
-    return not await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
+    stopped = await account_stopped_blocker(session, tenant_id=tenant_id)
+    if stopped is not None:
+        return stopped[1]
+    found = await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
+    return found[0][1] if found else None
 
 
 async def replan_stopped(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> int:
@@ -418,7 +421,7 @@ async def replan_stopped(session: AsyncSession, *, tenant_id: UUID, now: datetim
     calls_on = figures.reminder_on or figures.late_on
     if not (resolved.shown and calls_on) or resolved.agent_id is None:
         return 0
-    if "account" in waiting and not await _calls_allowed(session, tenant_id):
+    if "account" in waiting and await calls_stopped(session, tenant_id) is not None:
         waiting.discard("account")
     rows = (
         await session.execute(
@@ -1086,6 +1089,7 @@ __all__ = [
     "Row",
     "ahead_for_phone",
     "call_at",
+    "calls_stopped",
     "cancel",
     "counts_of",
     "create",
