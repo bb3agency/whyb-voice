@@ -238,6 +238,8 @@ function Places({
   );
 }
 
+/** Forced colours take the fill away, which is all that tells on from off. */
+const ON_WITHOUT_COLOUR = "forced-colors:border-4";
 const ROUND = "flex size-8.5 shrink-0 items-center justify-center rounded-full border-[1.5px] touch:size-11";
 
 /** One place an alert arrives: a round button that is filled while it is on. */
@@ -260,7 +262,7 @@ function Place({
     return (
       // It keeps its column; on a phone, where each row starts its own, there is none to keep.
       <span role="cell" className="max-sm:sr-only">
-        <span aria-hidden className={`${ROUND} border-transparent`} />
+        <span aria-hidden className={`${ROUND} border-transparent forced-colors:border-[color:Canvas]`} />
         <span className="sr-only">{`${channel}: not sent here`}</span>
       </span>
     );
@@ -268,7 +270,7 @@ function Place({
   if (state === "always") {
     return (
       <span role="cell" title={`${channel}, always on`}>
-        <span aria-hidden data-place="green" className={`${ROUND} border-transparent bg-(--place-tint) text-(--place)`}>
+        <span aria-hidden data-place="green" className={`${ROUND} border-transparent bg-(--place-tint) text-(--place) ${ON_WITHOUT_COLOUR}`}>
           <Icon className="size-4" />
         </span>
         <span className="sr-only">{`${channel}: Always`}</span>
@@ -280,7 +282,7 @@ function Place({
       <label
         title={channel}
         className={`${ROUND} has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 ${
-          checked ? "border-action bg-action text-on-action" : "border-ink/20 bg-surface text-ink-muted"
+          checked ? `border-action bg-action text-on-action ${ON_WITHOUT_COLOUR}` : "border-ink/20 bg-surface text-ink-muted"
         } ${disabled ? "cursor-not-allowed opacity-60" : `press cursor-pointer ${checked ? "hover:bg-action-hover" : "hover:bg-ink/[0.04]"}`}`}
       >
         <input

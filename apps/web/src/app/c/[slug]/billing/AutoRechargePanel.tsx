@@ -55,7 +55,7 @@ import { lookup } from "@/lib/lookup";
 import { wordsFor } from "@/lib/plainWords";
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
-import { RowValue } from "@/components/console/rowValue";
+import { RowValue, WholeFigures } from "@/components/console/rowValue";
 import { say, sayCount, sayGiven, sayWith } from "@/lib/words/say";
 import { MoneySetting } from "./MoneySetting";
 import { answeredBy } from "./unconfirmed";
@@ -283,7 +283,9 @@ export function AutoRechargePanel({
           <RowValue chip={say("Being checked")}>{say("Do not approve again yet")}</RowValue>
         ) : data.enabled ? (
           <RowValue>
-            {say("{amount} when below {threshold}", { amount: formatPayableINR(data.amount_inr), threshold: formatPayableINR(data.threshold_inr) })}
+            <WholeFigures>
+              {say("{amount} when below {threshold}", { amount: formatPayableINR(data.amount_inr), threshold: formatPayableINR(data.threshold_inr) })}
+            </WholeFigures>
           </RowValue>
         ) : data.disabled_reason ? (
           <RowValue chip={say("Off")}>{sayGiven(data.disabled_reason)}</RowValue>

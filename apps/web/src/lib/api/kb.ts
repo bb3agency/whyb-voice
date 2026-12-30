@@ -140,13 +140,30 @@ export function readCopyAwaitsReview(upload: KbUpload): boolean {
 /** How often an UNSETTLED item asks again. One item, not the list — see `useKbUpload`. */
 const UPLOAD_POLL_MS = 4_000;
 
+/** `apps/api/kb/uploads.MAX_UPLOADS_PAGE`: the most the list answers with at once. */
+const UPLOADS_PAGE = 200;
+/** Ten websites of 200 pages (`apps/api/kb/sites.py`) and as many files again: past it the oldest pages go unshown. */
+const UPLOADS_PAGES_READ = 20;
+
+/** Every upload, page by page: a website's pages stand after the files, so the first page alone can leave one without any. */
+async function everyUpload(session: Session): Promise<KbUpload[]> {
+  const rows = new Map<string, KbUpload>();
+  for (let page = 0; page < UPLOADS_PAGES_READ; page += 1) {
+    const some = await apiRequest<KbUpload[]>(session, `/v1/kb/uploads${page === 0 ? "" : `?offset=${page * UPLOADS_PAGE}`}`);
+    // By id: a file added meanwhile moves the rest down, and the last of one page comes again on the next.
+    for (const row of some) if (!rows.has(row.id)) rows.set(row.id, row);
+    if (some.length < UPLOADS_PAGE) break;
+  }
+  return [...rows.values()];
+}
+
 export function useKbUploads(session: Session, enabled = true): UseQueryResult<KbUpload[]> {
   const client = useQueryClient();
   return useQuery({
     queryKey: ["kb-uploads", session.orgSlug],
     enabled,
     queryFn: async () => {
-      const rows = await apiRequest<KbUpload[]>(session, "/v1/kb/uploads");
+      const rows = await everyUpload(session);
       // The other half of `useKbUpload`'s write-back. A row that watched itself while it
       // moved keeps that copy, and shows it, after it settles; its query is then disabled,
       // so no invalidation reaches it. Without this a rename, a confirm or a re-read showed

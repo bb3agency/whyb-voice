@@ -6,7 +6,8 @@ import { siteState } from "@/app/c/[slug]/knowledge/SiteList";
 import { digestLine, shownDigest, writtenForLine } from "@/app/c/[slug]/knowledge/SourceDigest";
 import { uploadState, uploadTone } from "@/app/c/[slug]/knowledge/uploadCopy";
 import type { Me } from "@/lib/api/client";
-import type { KbUpload } from "@/lib/api/kb";
+import { useKbUploads, type KbUpload } from "@/lib/api/kb";
+import { useClientSession } from "@/lib/api/session";
 import { namesWholeSite, webAddress, type Digest, type SiteOut } from "@/lib/api/knowledgeReading";
 
 import { businessProfileFixture } from "./businessProfileFixture";
@@ -108,6 +109,26 @@ function open(routes: Routes = {}) {
 const row = (name: string) => screen.getByText(name, { selector: "li *" }).closest("li")!;
 const sent = (calls: { method: string; path: string; body: string | null }[], method: string, path: string) =>
   calls.filter((call) => call.method === method && call.path === path).map((call) => JSON.parse(call.body ?? "null") as unknown);
+
+describe("an account with more files than one answer holds", () => {
+  const files = Array.from({ length: 200 }, (_, at) => upload({ id: `f${at}`, source_id: `sf${at}`, name: `Price list ${at}.pdf` }));
+
+  /** The website from the list as the screens read it, and how many rows that list has. */
+  function Website() {
+    const uploads = useKbUploads(useClientSession()).data;
+    return uploads ? <p>{`${siteState(site(), uploads.filter((one) => one.site_id === SITE)).label}, ${uploads.length}`}</p> : null;
+  }
+
+  it("still has a website's pages, which stand after the files", async () => {
+    await renderClientPage(<Website />, {
+      "/v1/me": OWNER,
+      "/v1/kb/uploads": files,
+      // A file added meanwhile moves the last one onto the second page too.
+      "/v1/kb/uploads?offset=200": [files[199]!, ...PAGES],
+    });
+    expect(await screen.findByText("In use, 202")).toBeTruthy();
+  });
+});
 
 describe("adding a whole website", () => {
   it("takes an address with no page in it for the whole website, and the owner can say otherwise", async () => {

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import { Metric } from "@/components/console/metric";
 import { Panel } from "@/components/console/panel";
+import { WholeFigures } from "@/components/console/rowValue";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, Skeleton, StatusBadge, formatCount, formatCountOf, formatDuration, formatINR, shareText } from "@/components/ui";
 import type { CampaignResults as Results, ContactOutcome } from "@/lib/api/campaigns";
@@ -257,7 +258,7 @@ export function CampaignResults({
         title="Outcomes"
         tone="materials"
         icon={Tags}
-        value={outcomesLine(tags) || "None yet"}
+        value={<WholeFigures>{outcomesLine(tags) || "None yet"}</WholeFigures>}
       >
         <div className="space-y-8">
           {tags.length === 0 && sentiment.length === 0 ? (

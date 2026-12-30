@@ -834,7 +834,7 @@ FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
 
 
 async def list_uploads(
-    session: AsyncSession, *, limit: int = MAX_UPLOADS_PAGE
+    session: AsyncSession, *, limit: int = MAX_UPLOADS_PAGE, offset: int = 0
 ) -> list[dict[str, Any]]:
     """Every upload and link this tenant has, newest first, a website's pages after the rest and
     replaced versions last: a page that reads differently every day leaves one a day, a site is
@@ -849,9 +849,9 @@ async def list_uploads(
         await session.execute(
             text(
                 f"{_LIST_SQL} ORDER BY s.status = 'archived', u.site_id IS NOT NULL, "
-                "u.created_at DESC LIMIT :limit"
+                "u.created_at DESC, u.id LIMIT :limit OFFSET :offset"
             ),
-            {"limit": limit},
+            {"limit": limit, "offset": offset},
         )
     ).all()
     return [_row_out(row) for row in rows]

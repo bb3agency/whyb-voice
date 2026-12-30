@@ -371,7 +371,7 @@ export function FoldSection({
               >
                 <Icon className="h-4.25 w-4.25" />
               </span>
-              <span className="text-body font-semibold text-ink">{title}</span>
+              <span className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{title}</span>
             </button>
           </h2>
           <div className={`pointer-events-none min-w-0 flex-1 truncate text-body text-ink-muted sm:has-[[data-chip]]:min-w-min ${aside && phoneAside ? "max-sm:invisible" : ""}`}>{value}</div>

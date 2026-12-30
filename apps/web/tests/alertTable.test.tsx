@@ -65,6 +65,17 @@ describe("the business's own words", () => {
 });
 
 describe("the alert table", () => {
+  it("tells on from off without its colours, for high contrast", async () => {
+    await renderClientPage(<AlertsPage />, routes());
+    const [email] = (await screen.findAllByRole("checkbox", { name: /by Email/ })) as HTMLInputElement[];
+    const thick = () => email!.closest("label")!.className.includes("forced-colors:border-4");
+    const before = email!.checked;
+    expect(thick()).toBe(before);
+    fireEvent.click(email!);
+    await waitFor(() => expect(email!.checked).toBe(!before));
+    expect(thick()).toBe(!before);
+  });
+
   it("sends back the cells left off, and offers no box on an always-on row", async () => {
     const { calls } = await renderClientPage(
       <AlertsPage />,

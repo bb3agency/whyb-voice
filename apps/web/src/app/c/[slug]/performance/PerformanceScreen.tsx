@@ -52,7 +52,7 @@ import { asText } from "@/lib/copilot/types";
 import { useKeptState } from "@/lib/keptState";
 
 import { istDayLabel, metricLabel, statItems } from "../analyticsFigures";
-import { EVEN_ROWS, RowValue } from "@/components/console/rowValue";
+import { EVEN_ROWS, RowValue, WholeFigures } from "@/components/console/rowValue";
 import { FoldGroup, FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { chartError } from "../ChartRetry";
 import { CallGroupsTable, PeriodTable } from "./Breakdowns";
@@ -388,9 +388,13 @@ export function PerformanceScreen() {
             info={funnelNote(leadsLabel)}
             value={
               <RowValue chip={notFiltered} tone="neutral">
-                {perf.data
-                  ? `${formatCountOf(perf.data.funnel.calls, "call")}, ${formatCount(perf.data.funnel.connected)} answered, ${formatCount(perf.data.funnel.qualified)} interested`
-                  : unread(perf)}
+                {perf.data ? (
+                  <WholeFigures>
+                    {`${formatCountOf(perf.data.funnel.calls, "call")}, ${formatCount(perf.data.funnel.connected)} answered, ${formatCount(perf.data.funnel.qualified)} interested`}
+                  </WholeFigures>
+                ) : (
+                  unread(perf)
+                )}
               </RowValue>
             }
           >
@@ -410,7 +414,7 @@ export function PerformanceScreen() {
             info={OUTCOMES_NOTE}
             value={
               <RowValue chip={notFiltered} tone="neutral">
-                {perf.data ? outcomeWords(perf.data.outcomes) : unread(perf)}
+                {perf.data ? <WholeFigures>{outcomeWords(perf.data.outcomes)}</WholeFigures> : unread(perf)}
               </RowValue>
             }
           >
