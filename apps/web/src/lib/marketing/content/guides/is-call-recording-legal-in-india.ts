@@ -110,7 +110,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "There is a setting that has the agent announce the recording in its opening line, and a separate one for announcing that it is an AI. We suggest you keep both on. Whatever you choose, a caller who asks \"is this being recorded?\" gets a true answer. No instruction you write can change that.",
+          text: "There is a setting that has the agent announce the recording in its opening line, and a separate one for announcing that it is an AI. Both start off, and we suggest you switch both on. Whatever you choose, a caller who asks \"is this being recorded?\" gets a true answer. No instruction you write can change that.",
         },
         {
           kind: "p",
@@ -131,7 +131,7 @@ export const page: ContentPageCopy = {
     { label: "Telangana High Court, Kanaparthi Ganga Srinivas v. Indoori Sravani, 18 June 2026 (copy hosted by LiveLaw)", href: "https://www.livelaw.in/pdf_upload/2026/07/11/94-kanaparthi-1-685842.pdf", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-30",
   related: ["/guides/is-ai-calling-legal-in-india", "/security", "/trust"],
   closing: "Try it on your own phone",
   legal: true,
