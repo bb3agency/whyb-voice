@@ -244,22 +244,52 @@ _COPY_SHARE: Final = 0.9
 _COPY_STRETCH: Final = 1.2
 
 
-def _stretch(said: str, source: str) -> str | None:
-    """The one stretch of `source` that `said` copies with a few letters different, or None."""
-    if not said or not source:
-        return None
-    blocks = [
-        b
-        for b in difflib.SequenceMatcher(None, said, source, autojunk=False).get_matching_blocks()
-        if b.size
-    ]
+#: The longest matches of a quote tried as the place it was copied from, when its letters do not
+#: all lie together at the first look.
+_PLACES_TRIED: Final = 3
+
+
+def _blocks(said: str, source: str) -> list[difflib.Match]:
+    matcher = difflib.SequenceMatcher(None, said, source, autojunk=False)
+    return [b for b in matcher.get_matching_blocks() if b.size]
+
+
+def _span(said: str, blocks: Sequence[difflib.Match]) -> tuple[int, int] | None:
+    """Where in the source `blocks` lie, when they hold enough of `said` close enough together."""
     if not blocks:
         return None
-    found = sum(b.size for b in blocks)
     began, ended = blocks[0].b, blocks[-1].b + blocks[-1].size
+    found = sum(b.size for b in blocks)
     if found < _COPY_SHARE * len(said) or ended - began > _COPY_STRETCH * len(said):
         return None
-    return source[began:ended]
+    return began, ended
+
+
+def _stretch(said: str, source: str) -> str | None:
+    """The one stretch of `source` that `said` copies with a few letters different, in whole
+    words, or None.
+
+    The letters either side of a difference are matched wherever they first occur, which in a long
+    source is far from the quote, so each long match is also tried as the place it was copied
+    from, with only the words around it. Whole words, or "costs 500" copies "costs 5000"."""
+    if not said or not source:
+        return None
+    blocks = _blocks(said, source)
+    span = _span(said, blocks)
+    spare = int((_COPY_STRETCH - 1) * len(said) / 2)
+    for place in sorted(blocks, key=lambda b: -b.size)[:_PLACES_TRIED]:
+        if span is not None:
+            break
+        start = max(0, place.b - place.a - spare)
+        near = source[start : place.b - place.a + len(said) + spare]
+        if (found := _span(said, _blocks(said, near))) is not None:
+            span = start + found[0], start + found[1]
+    if span is None:
+        return None
+    began, ended = span
+    began = source.rfind(" ", 0, began + 1) + 1
+    end = source.find(" ", ended)
+    return source[began : end if end >= 0 else len(source)]
 
 
 def copied_in(evidence: str, sources: str) -> bool:
