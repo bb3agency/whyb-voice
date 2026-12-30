@@ -106,6 +106,8 @@ __all__ = [
 # Every table that carries tenant_id and gets the FORCEd tenant_isolation policy.
 # organizations is special-cased (policy matches on id).
 TENANT_TABLES = [
+    # D-1348: a website a client gave by its home address (migration c3d8f1a6e4b9).
+    "kb_sites",
     "memberships",
     "invitations",
     "agents",

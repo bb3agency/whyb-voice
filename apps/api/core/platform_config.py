@@ -606,6 +606,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "healer_enabled": AppliesRule(LIVE),
     "healer_paused_playbooks": AppliesRule(LIVE),
     "healer_founder_whatsapp": AppliesRule(LIVE),
+    # `kb/sites` reads both as a site is added or read further (D-1348).
+    "site_pages_first": AppliesRule(LIVE),
+    "site_pages_most": AppliesRule(LIVE),
     "agent_actions_warn_above": AppliesRule(LIVE),
     # `workers/action_reach` reads it through `get_settings()` each time it asks (D-1347).
     "agent_actions_away_minutes": AppliesRule(LIVE),

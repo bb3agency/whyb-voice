@@ -92,6 +92,7 @@ class FirstRun(PKMixin, TimestampMixin, Base):
         CheckConstraint(f"build_status IN {BUILD_STATES!r}", name="build_status_enum"),
         CheckConstraint("jsonb_typeof(questions) = 'array'", name="questions_is_array"),
         CheckConstraint("jsonb_typeof(build_steps) = 'object'", name="build_steps_is_object"),
+        CheckConstraint("jsonb_typeof(reading) = 'object'", name="reading_is_object"),
         CheckConstraint(
             f"brief IS NULL OR char_length(brief) <= {MAX_BRIEF_CHARS}", name="brief_length"
         ),
@@ -115,6 +116,8 @@ class FirstRun(PKMixin, TimestampMixin, Base):
     )
     #: The owner's own description of the agent's work, typed or spoken.
     brief: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: The description taken apart (`reading.Reading.stored`); `{}` before it has been read.
+    reading: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
     #: The knowledge uploads (`kb_uploads.id`) the owner added on the brief step, in the
     #: order added (D-918). Ids, not a foreign key: a document removed on the knowledge
     #: screen leaves its id here, and every read joins `kb_uploads` under RLS, so it simply

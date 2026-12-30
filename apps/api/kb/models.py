@@ -24,6 +24,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -323,6 +324,70 @@ def text_is_read(
     return status not in (UPLOAD_RECEIVED, UPLOAD_CONVERTING) or provenance is not None
 
 
+#: `kb_sites.state`.
+SITE_READING = "reading"
+SITE_READY = "ready"
+SITE_FAILED = "failed"
+SITE_STATES: tuple[str, ...] = (SITE_READING, SITE_READY, SITE_FAILED)
+
+#: `digest_state` of an upload and of a site: how writing what it says in short went. NULL before
+#: it was asked for. `no_allowance`: the client's AI help for the month is used up, so the full
+#: text is all there is until it renews.
+DIGEST_WRITING = "writing"
+DIGEST_READY = "ready"
+DIGEST_FAILED = "failed"
+DIGEST_NO_ALLOWANCE = "no_allowance"
+DIGEST_STATES: tuple[str, ...] = (
+    DIGEST_WRITING,
+    DIGEST_READY,
+    DIGEST_FAILED,
+    DIGEST_NO_ALLOWANCE,
+)
+
+
+class KbSite(PKMixin, TimestampMixin, Base):
+    """A website the client gave by its home address (D-1348).
+
+    Each page read is an ordinary link (`KbUpload` with `site_id`): it is approved, published,
+    re-read, shown and removed as one, so a page of a site and a page pasted alone cannot come to
+    differ. This row holds only what is true of the site as a whole."""
+
+    __tablename__ = "kb_sites"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "host", name="uq_kb_sites_tenant_host"),
+        CheckConstraint(f"state IN {SITE_STATES!r}", name="state_enum"),
+        CheckConstraint(
+            f"digest_state IS NULL OR digest_state IN {DIGEST_STATES!r}", name="digest_state_enum"
+        ),
+        CheckConstraint(
+            "digest IS NULL OR jsonb_typeof(digest) = 'object'", name="digest_is_object"
+        ),
+        CheckConstraint("pages_wanted > 0 AND pages_found >= 0", name="pages_not_negative"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False
+    )
+    #: The address the reading starts from, after its redirects.
+    home_url: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Its host without `www.`: one site is held once however its address is typed.
+    host: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False, server_default=SITE_READING)
+    #: A sentence for the client: why it failed, or what was left out.
+    detail: Mapped[str | None] = mapped_column(Text)
+    #: How many pages this reading may keep; "Read more pages" raises it.
+    pages_wanted: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: How many pages worth reading were found, kept or not.
+    pages_found: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    #: Whether its pages go live unreviewed, as the link its adder would have pasted.
+    auto_approve: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    created_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: What the site says as a whole (`kb/digest.Digest`), from its pages' own.
+    digest: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    digest_state: Mapped[str | None] = mapped_column(Text)
+
+
 class KbUpload(PKMixin, TimestampMixin, Base):
     """The file, photograph or link behind ONE `kb_sources` version.
 
@@ -353,6 +418,15 @@ class KbUpload(PKMixin, TimestampMixin, Base):
             "call_instructions IS NULL OR jsonb_typeof(call_instructions) = 'array'",
             name="ck_kb_uploads_call_instructions_is_array",
         ),
+        CheckConstraint(
+            f"digest_state IS NULL OR digest_state IN {DIGEST_STATES!r}",
+            name="ck_kb_uploads_digest_state",
+        ),
+        CheckConstraint(
+            "digest IS NULL OR jsonb_typeof(digest) = 'object'",
+            name="ck_kb_uploads_digest_is_object",
+        ),
+        Index("ix_kb_uploads_site", "site_id", postgresql_where=sql_text("site_id IS NOT NULL")),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -412,6 +486,13 @@ class KbUpload(PKMixin, TimestampMixin, Base):
     #: The `structured_text.PARSER_VERSION` that read this file; the sweep re-reads
     #: a live one read by an older version.
     text_parser: Mapped[int | None] = mapped_column(SmallInteger)
+    #: The website this page was found on, or None for a page or file added by itself.
+    site_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("kb_sites.id", ondelete="SET NULL"), nullable=True
+    )
+    #: What it says in short (`kb/digest.Digest`), each point checked against its words.
+    digest: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    digest_state: Mapped[str | None] = mapped_column(Text)
 
 
 class KbRetrievalLog(PKMixin, Base):

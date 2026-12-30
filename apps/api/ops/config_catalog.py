@@ -3138,6 +3138,19 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="An agent with a long list picks the wrong action more often. Nothing is "
         "switched off.",
     ),
+    "site_pages_first": _m(
+        "voice-engine",
+        "call-settings",
+        "Pages read from a website at first",
+        "How many pages we read when a client gives a website's address.",
+        details="The pages that matter most come first: about, services, prices, contact.",
+    ),
+    "site_pages_most": _m(
+        "voice-engine",
+        "call-settings",
+        "Most pages read from one website",
+        "How far Read more pages may go.",
+    ),
     "agent_actions_away_minutes": _m(
         "voice-engine",
         "call-settings",
@@ -3877,6 +3890,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "callback_afternoon_hour": ControlHint(unit="o'clock, 24-hour", help="12 to 16 (4 pm)."),
     "callback_evening_hour": ControlHint(unit="o'clock, 24-hour", help="16 (4 pm) to 20 (8 pm)."),
     "agent_actions_warn_above": ControlHint(unit="actions", help="3 to 30."),
+    "site_pages_first": ControlHint(unit="pages", help="1 to 100."),
+    "site_pages_most": ControlHint(unit="pages", help="1 to 200."),
     "agent_actions_away_minutes": ControlHint(unit="minutes", help="2 to 25."),
     "call_mistake_fix_max_attempts": ControlHint(unit="fixes"),
     "call_mistake_fix_wait_minutes": ControlHint(unit="minutes"),

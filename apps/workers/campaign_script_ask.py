@@ -244,6 +244,24 @@ _COPY_SHARE: Final = 0.9
 _COPY_STRETCH: Final = 1.2
 
 
+def _stretch(said: str, source: str) -> str | None:
+    """The one stretch of `source` that `said` copies with a few letters different, or None."""
+    if not said or not source:
+        return None
+    blocks = [
+        b
+        for b in difflib.SequenceMatcher(None, said, source, autojunk=False).get_matching_blocks()
+        if b.size
+    ]
+    if not blocks:
+        return None
+    found = sum(b.size for b in blocks)
+    began, ended = blocks[0].b, blocks[-1].b + blocks[-1].size
+    if found < _COPY_SHARE * len(said) or ended - began > _COPY_STRETCH * len(said):
+        return None
+    return source[began:ended]
+
+
 def copied_in(evidence: str, sources: str) -> bool:
     """`quoted_in`, or `evidence` is a copy of one stretch of `sources` with a few letters
     different: a model copying words in a script other than Latin (Telugu, Hindi) changes a
@@ -251,21 +269,38 @@ def copied_in(evidence: str, sources: str) -> bool:
     a quote it did copy as invented. A quote under ten characters must match exactly, because
     one letter there can be the whole meaning (a negation), and a translation or a
     transliteration shares no letters with the line and never passes."""
+    return quoted_in(evidence, sources) or (
+        _stretch(_plain(evidence), _plain(sources)) is not None
+    )
+
+
+#: The words that turn a sentence into its opposite, in the languages owners write.
+_NEGATION: Final = LivePattern(
+    lambda: (
+        f"{say('owner_plan_shapes._NEGATION')}|"
+        rf"(?<!\w)(?:{say('offline_extractor.negation')})(?!\w)"
+    ),
+    re.IGNORECASE,
+)
+
+
+def _turns(words: str) -> tuple[list[str], int]:
+    """What a letter's difference must never change: the figures, and how often it says no."""
+    return re.findall(r"\d+", words), sum(1 for _ in _NEGATION.finditer(words))
+
+
+def sourced_in(evidence: str, sources: str) -> bool:
+    """`copied_in`, where the stretch it copies has the same figures and the same "not"s. Speech
+    to text spells one name three ways in a brief and a model copying it evens them out, which is
+    still a copy; "1300" for "1800", or a "not" more or less, is another fact, however many of its
+    letters match. (Loose matching accepted every such change in a 2026 study of cited
+    extraction, and normalised matching with these guards refused them:
+    cmu.edu/tepper/accounting-lab, AARL-WP2026-06, read 30 Dec 2026.)"""
     if quoted_in(evidence, sources):
         return True
-    said, source = _plain(evidence), _plain(sources)
-    if not said or not source:
-        return False
-    blocks = [
-        b
-        for b in difflib.SequenceMatcher(None, said, source, autojunk=False).get_matching_blocks()
-        if b.size
-    ]
-    if not blocks:
-        return False
-    found = sum(b.size for b in blocks)
-    stretch = blocks[-1].b + blocks[-1].size - blocks[0].b
-    return found >= _COPY_SHARE * len(said) and stretch <= _COPY_STRETCH * len(said)
+    said = _plain(evidence)
+    copied = _stretch(said, _plain(sources))
+    return copied is not None and _turns(said) == _turns(copied)
 
 
 __all__ = [
@@ -279,6 +314,7 @@ __all__ = [
     "copied_in",
     "quoted_in",
     "situation_block",
+    "sourced_in",
     "task_steps_note",
     "task_steps_request",
     "task_steps_text",

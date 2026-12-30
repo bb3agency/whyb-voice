@@ -7,8 +7,10 @@ technology company that sells to clinics got an agent that asks a clinic's patie
 symptoms, because its type is "Clinic or health" (a client's account, 30 Dec 2026).
 
 So the description is read into named parts first (`workers/first_run`, in the same call that
-writes the follow-up questions, before them), and code keeps a part only where the owner's own
-words or files hold the passage it rests on:
+writes the follow-up questions, before them). It is given as numbered lines (`numbered`) and a
+part names the lines it rests on, which code checks are there: a number cannot be copied a
+letter wrong, as a quote of dictated words so often is. It is read from the owner's words alone,
+never their files or website, which say what the business is and not what these calls are for:
 
 * `business`, `offer`, `buyers`: what it is, what it sells, who pays for it or signs up;
 * `people` and `people_kind`: who is on the phone, which is not always who the business serves;
@@ -21,9 +23,11 @@ about their business, so nothing written for the public of that trade fits them
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any, Final, Literal, get_args
+
+from apps.api.agents.owner_words import sentences
 
 PeopleKind = Literal["public", "other_businesses", "both", "unknown"]
 PEOPLE_KINDS: Final[tuple[PeopleKind, ...]] = get_args(PeopleKind)
@@ -46,8 +50,11 @@ PART_MAX: Final = 400
 
 _PART_SCHEMA: Final[dict[str, object]] = {
     "type": "object",
-    "properties": {"quote": {"type": "string"}, "text": {"type": "string"}},
-    "required": ["quote", "text"],
+    "properties": {
+        "from": {"type": "array", "items": {"type": "integer"}},
+        "text": {"type": "string"},
+    },
+    "required": ["from", "text"],
     "additionalProperties": False,
 }
 SCHEMA: Final[dict[str, object]] = {
@@ -61,20 +68,31 @@ SCHEMA: Final[dict[str, object]] = {
 }
 
 ASK: Final = (
-    "First fill `reading`: what the owner's description says, taken apart. An owner often says "
-    "what the company is and what the agent must do now in one breath, and speech to text leaves "
-    "repeated words and misheard names in it: read past those. Each part has quote (the words of "
-    "the description or the documents it rests on, copied exactly) and text (plain English, "
-    "names spelled as the business name spells them). Leave both empty when nothing says it; "
-    "never fill a part from what such businesses usually do. "
+    "First fill `reading`: what the owner's description says, taken apart. Read it from the "
+    "owner's numbered lines only, never from their documents. An owner often says what the "
+    "company is and what they want done now in one breath: separate the two. Speech to text "
+    "leaves repeated words and misheard names: read past them, and spell the business as its "
+    "name is given. The company's customers, the people who use what it makes and the people on "
+    "these calls can be three different groups. Each part has from (the numbers of the lines it "
+    "rests on) and text (plain English, in your own words, not the owner's sentence again); "
+    "leave text empty and from [] when no line says it. "
     + "; ".join(f"{key}: {meaning}" for key, meaning in PARTS.items())
-    + ". people_kind says what the people on the phone are to this business: public, people "
-    "calling or called about themselves or their family, such as patients, students, tenants or "
-    "shoppers; other_businesses, people called or calling about the business they run or work "
-    "for, such as clinic owners, shop owners or distributors; both; or unknown when the "
-    "description does not say. The company's own trade does not decide it: a company that makes "
-    "software for clinics speaks to people who run clinics, not to patients. "
+    + ". people_kind says what the people on the phone are to this business, never judged from "
+    "its trade: public, people speaking for themselves or their family, such as patients, "
+    "students, tenants or shoppers; other_businesses, people speaking for a business they run or "
+    "work for, such as clinic owners, shopkeepers or distributors; both; or unknown when the "
+    "lines do not say. A company that makes software for clinics and wants more clinics speaks "
+    "to people who run clinics, not to patients. "
 )
+
+
+def numbered(brief: str) -> list[str]:
+    """The owner's description as the lines a reading points at."""
+    return sentences(brief)
+
+
+def as_numbered(lines: Sequence[str]) -> str:
+    return "\n".join(f"[{at}] {line}" for at, line in enumerate(lines, 1))
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +141,29 @@ class Reading:
 NOTHING_READ: Final = Reading()
 
 
+def read_out(raw: object, lines: Sequence[str]) -> Reading:
+    """The model's `reading` with only the parts that name a line there is."""
+    if not isinstance(raw, Mapping):
+        return NOTHING_READ
+    kept: dict[str, str] = {}
+    for key in PARTS:
+        part = raw.get(key)
+        if not isinstance(part, Mapping):
+            continue
+        said = " ".join(str(part.get("text") or "").split())[:PART_MAX]
+        named = part.get("from")
+        rests = isinstance(named, list) and any(
+            isinstance(at, int) and 1 <= at <= len(lines) for at in named
+        )
+        if said and rests:
+            kept[key] = said
+    kind = raw.get("people_kind")
+    # Who they are is a judgement about the people a line names; with none named it is a guess
+    # from the trade, which is the mistake this reading exists to stop.
+    known = kind if kind in PEOPLE_KINDS and ("people" in kept or "task" in kept) else "unknown"
+    return Reading(**kept, people_kind=known)
+
+
 def stored_reading(raw: object) -> Reading:
     """A stored reading, or `NOTHING_READ` for a run read before D-1350."""
     if not isinstance(raw, Mapping):
@@ -143,5 +184,8 @@ __all__ = [
     "SCHEMA",
     "PeopleKind",
     "Reading",
+    "as_numbered",
+    "numbered",
+    "read_out",
     "stored_reading",
 ]

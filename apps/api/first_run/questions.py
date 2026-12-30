@@ -70,7 +70,6 @@ KIND_NEEDS_TOPIC: Final[Mapping[str, ProfileTopic]] = {
     "hours": "hours",
 }
 
-MIN_WRITTEN: Final = 2
 #: Founder, 16 Nov 2026: at most three profile questions in the first run.
 MAX_WRITTEN: Final = 3
 PROMPT_MAX: Final = 90
@@ -411,19 +410,14 @@ _ASKS_SERVICE_AREA: Final = LivePattern(
 )
 
 
-def _asks_given(
-    question: Question, given: Given, words: QuestionWords, *, answers_only: bool = False
-) -> bool:
-    """Whether `question` asks what the description already says, asks an agent that only
-    answers calls when it may call, files the areas served as
+def _asks_given(question: Question, given: Given, words: QuestionWords) -> bool:
+    """Whether `question` asks what the description already says, asks when the agent may call
+    (D-1350), files the areas served as
     the business's address, or asks the areas served of a business nobody comes to and that
     neither books nor takes orders, which has none."""
     prompt = question.prompt
-    if (
-        (given.calling_hours or answers_only)
-        and question.maps_to != "hours"
-        and _ASKS_CALLING_HOURS.search(prompt)
-    ):
+    if question.maps_to != "hours" and _ASKS_CALLING_HOURS.search(prompt):
+        # The campaign's own page sets when it calls, inside the lawful hours, and starts filled.
         return True
     if question.maps_to == "location" and _ASKS_SERVICE_AREA.search(prompt):
         # The areas served filed as the business's address (W3.11): the answer would land
@@ -551,13 +545,11 @@ def written_questions(
     profile: Profile,
     words: QuestionWords | None = None,
     given: Given | None = None,
-    *,
-    answers_only: bool = False,
 ) -> list[Question]:
     """The model's questions that pass every rule, in its order, at most `MAX_WRITTEN`, each
     profile section asked about once (the open `facts` section excepted), none about a
     section this business does not have and none asking what the description already says
-    (`given`), nor asking an agent that only answers calls when it may call. Ids are ours
+    (`given`), nor asking when the agent may call. Ids are ours
     (`q1`..), never the model's."""
     words = words or QuestionWords()
     closed = set(closed_topics(profile, words))
@@ -572,9 +564,7 @@ def written_questions(
             closed=frozenset(closed),
             slots=frozenset(slots),
         )
-        if question is None or _asks_given(
-            question, given or Given(), words, answers_only=answers_only
-        ):
+        if question is None or _asks_given(question, given or Given(), words):
             continue
         if question.prompt.casefold() in {q.prompt.casefold() for q in out}:
             continue
@@ -624,7 +614,6 @@ __all__ = [
     "MAX_OPTIONS",
     "MAX_WRITTEN",
     "MIN_OPTIONS",
-    "MIN_WRITTEN",
     "ONE_THING",
     "OPTION_MAX",
     "PROFILE_TOPICS",

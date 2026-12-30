@@ -121,6 +121,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "kb_sources": "knowledge",
     "kb_documents": "knowledge",
     "kb_uploads": "knowledge",
+    "kb_sites": "knowledge",
     "kb_facts": "knowledge",
     "kb_teachings": "knowledge",
     "teach_questions": "knowledge_gaps",

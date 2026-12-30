@@ -2054,6 +2054,12 @@ class Settings(BaseSettings):
     healer_founder_whatsapp: str | None = Field(
         default=None, max_length=16, pattern=r"^\+[1-9][0-9]{7,14}$"
     )
+    # A whole website read as knowledge (D-1348): how many of its pages are read at first, how many
+    # "Read more pages" may reach, and how often they are read again. ElevenLabs' own receptionist
+    # reads 15 pages quickly and 80 at most (elevenlabs.io/docs/reception-ai/knowledge-base/
+    # website-scraping, read 30 Dec 2026).
+    site_pages_first: int = Field(default=15, ge=1, le=100)
+    site_pages_most: int = Field(default=50, ge=1, le=200)
     # Switched-on actions on one agent above which its page says there are many (D-1155). Vendors'
     # advice runs from fewer than 20 tools (OpenAI) to 10 to 20 (Gemini), read 19 Dec 2026.
     agent_actions_warn_above: int = Field(default=15, ge=3, le=30)

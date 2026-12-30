@@ -15,7 +15,7 @@ arxiv.org/pdf/2605.30995; SafePassage, arxiv.org/html/2510.00276v1; read 24 Nov 
 
 * the writer returns items under fixed keys, each with the source passage it rests on; there
   is no key for a call's opening, steps or reason for calling, so they have nowhere to go;
-* an item whose quote is not a passage of what the writer was given (`_is_sourced`) is sent
+* an item whose quote is not a passage of what the writer was given (`sourced_in`) is sent
   back once, named, for the words to be copied right (`refused_as`), and only then dropped,
   never kept on the model's word. Dropped at once, one letter different in a quote of the
   owner's spoken brief emptied "What it offers" and "Who its customers are" while the owner
@@ -28,13 +28,12 @@ arxiv.org/pdf/2605.30995; SafePassage, arxiv.org/html/2510.00276v1; read 24 Nov 
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
 from apps.api.agents.draft_checks import clip_words
-from apps.workers.campaign_script_ask import copied_in, quoted_in
+from apps.workers.campaign_script_ask import sourced_in
 
 #: (key, heading) in the order agents read them. The first three are what the business is;
 #: the rest are true on every call. Nothing here is about one piece of work.
@@ -132,19 +131,6 @@ def _sentence(text: str) -> str:
     return text if text[-1:] in ".?!" else f"{text}."
 
 
-def _figures(words: str) -> set[str]:
-    return set(re.findall(r"\d+", words))
-
-
-def _is_sourced(quote: str, corpus: str) -> bool:
-    """A passage of `corpus`, or one copied with a letter or two changed (`copied_in`): speech
-    to text spells a name three ways in one brief, and a model copying it evens them out. A
-    figure is the fact itself, so one that is not in the material is never a near copy."""
-    if quoted_in(quote, corpus):
-        return True
-    return _figures(quote) <= _figures(corpus) and copied_in(quote, corpus)
-
-
 def _kept(
     raw: Mapping[str, Any], key: str, corpus: str
 ) -> tuple[list[str], list[tuple[str, str, str]]]:
@@ -166,7 +152,7 @@ def _kept(
             if not text:
                 continue
             line = _sentence(text)
-        if not _is_sourced(quote, corpus):
+        if not sourced_in(quote, corpus):
             refused.append((key, line, quote))
             continue
         if line not in lines:
