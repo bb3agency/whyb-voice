@@ -205,6 +205,32 @@ async def test_a_first_try_that_was_held_does_not_send_what_was_erased_since(
     assert (outcome, seen) == ("skipped person_erased", [])
 
 
+async def test_a_calls_first_document_that_lands_after_the_erasure_does_not_stay(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The erasure passes while the first file is on its way: it finds the reference and no file."""
+    tenant_id, agent_id, _campaign = await _ready_campaign(phones=("9000000004",))
+    phone = _phone()
+    execution_id = f"exec_{uuid.uuid4().hex[:12]}"
+    call_id = await _call_in_flight(tenant_id, agent_id, execution_id=execution_id, phone=phone)
+    real = pipeline.archive_payload
+
+    async def _erased_first(**kwargs: Any) -> str | None:
+        async with tenant_session(tenant_id) as session:
+            made = await request_erasure(session, tenant_id=tenant_id, phone_e164=phone)
+        await execute_deletion_request(
+            {}, {"tenant_id": str(tenant_id), "request_id": str(made.id)}
+        )
+        return await real(**kwargs)
+
+    monkeypatch.setattr(pipeline, "archive_payload", _erased_first)
+    snapshot = _snapshot(execution_id, "agent", phone).model_copy(
+        update={"raw_document": engine_document({"to": phone}, engine="fake")}
+    )
+    outcome = await pipeline._archive_engine_document(tenant_id, call_id, execution_id, snapshot)
+    assert outcome == "erased_meanwhile" and s3.objects == {}
+
+
 async def test_a_second_try_does_not_send_what_was_erased_since(
     s3: FakeS3, monkeypatch: pytest.MonkeyPatch
 ) -> None:

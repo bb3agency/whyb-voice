@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 import pytest
 from apps.api.appointments import calendar_sync, events, hook_routes, service
 from apps.api.appointments import settings as own
+from apps.api.compliance.deletion import request_erasure
 from apps.api.compliance.export import subject_ref
 from apps.api.db.session import tenant_session
 from apps.api.main import app
 from apps.workers.appointments import _tenant_calendars
-from apps.workers.retention import _erase_appointments
+from apps.workers.retention import _erase_appointments, execute_deletion_request
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.appointments_support import (
@@ -305,6 +307,33 @@ async def test_an_event_we_had_not_read_yet_does_not_bring_an_erased_person_in(
     later = datetime.now(UTC) + timedelta(minutes=1)
     google.by_hand("since", summary="Ravi 98765 43210", created=later.isoformat(), **times(soon(5)))
     assert (await calendar_sync.pull(tenant_id, channel)).added == 2
+
+
+async def test_an_erasure_made_while_the_calendar_is_read_is_seen_by_that_read(
+    google: Calendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The read holds its bookings unseen until it ends, seconds later, so an erasure that runs
+    meanwhile finds nothing to empty. FAILS IF: they are then booked under the certificate."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    channel = await _channel(tenant_id)
+    written = (datetime.now(UTC) - timedelta(days=3)).isoformat()
+    google.by_hand("typed", summary="Ravi 98765 43210", created=written, **times(soon(4)))
+    real = calendar_sync._missing
+
+    async def meanwhile(*args: Any, **kwargs: Any) -> int:
+        async with tenant_session(tenant_id) as other:
+            made = await request_erasure(other, tenant_id=tenant_id, phone_e164=RAVI)
+        ids = {"tenant_id": str(tenant_id), "request_id": str(made.id)}
+        await execute_deletion_request({}, ids)
+        return await real(*args, **kwargs)
+
+    with monkeypatch.context() as during:
+        during.setattr(calendar_sync, "_missing", meanwhile)
+        with pytest.raises(calendar_sync.CalendarUnavailableError):
+            await calendar_sync.pull(tenant_id, channel)
+    assert (await calendar_sync.pull(tenant_id, channel)).added == 0
+    async with tenant_session(tenant_id) as session:
+        assert await service.of_day(session, soon(4).date()) == []
 
 
 async def test_an_event_still_in_their_calendar_does_not_bring_an_erased_person_back(

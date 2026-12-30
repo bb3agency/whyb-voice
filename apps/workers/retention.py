@@ -2209,14 +2209,9 @@ async def _sweep_engine_payloads(
                 extra={"reason": str(exc), "pending": len(call_ids)},
             )
             return objects, True
-        # AFTER the objects are gone, and this is what makes the loop terminate rather
-        # than being tidiness. `_erase_engine_payloads` returns early — clearing nothing —
-        # when the prefix holds no objects, and that state is REACHABLE: `archive_payload`
-        # commits the reference BEFORE the PUT, so a worker that died in between left a
-        # reference naming an object that never existed. Those rows would match this
-        # page's SELECT for ever. The statement is idempotent with the one inside the
-        # erasure helper, and it can only ever clear a reference whose object has already
-        # been deleted or was never written.
+        # AFTER the objects are gone. `_erase_engine_payloads` clears these itself, except when
+        # the store refused some of them: then the calls whose files did go are cleared here, or
+        # they would match this page's SELECT for ever.
         await session.execute(
             text(
                 "UPDATE calls SET engine_payload_ref = NULL, updated_at = now() "
@@ -2634,9 +2629,9 @@ async def _erase_engine_payloads(
         keys += await storage.keys_under(
             storage.payload_call_prefix(tenant_id=tenant_id, call_id=call_id)
         )
-    if not keys:
-        return 0
     await storage.delete_objects(keys)
+    # Cleared with no file found as well: the PUT may still be on its way, and the cleared
+    # reference is what tells `pipeline._still_wanted` to delete the file it lands.
     # RLS scopes this to the tenant; `calls` is not an append-only table (hard rule 4's
     # registry names neither it nor any object-ref column), so clearing the ref is a
     # plain UPDATE rather than a compensating entry.

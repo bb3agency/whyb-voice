@@ -81,7 +81,7 @@ from apps.api.campaigns.step_outcomes import (
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import enqueue, job_id_for
+from apps.api.core.queue import enqueue, job_id_for, job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
@@ -636,7 +636,6 @@ async def _defer(payload: dict[str, Any], holder_id: UUID, due: datetime) -> Non
 
 
 async def write_step_outcomes(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     kind, holder_id = _holder_of(payload)
     due = await _due(tenant_id, kind, holder_id)
@@ -644,7 +643,9 @@ async def write_step_outcomes(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         await _defer(payload, holder_id, due)
         return "deferred"
     async with tenant_session(tenant_id) as session:
-        claimed, previous = await agent_pass.claim(session, SLOTS[kind], row_id=holder_id)
+        claimed, previous = await agent_pass.claim(
+            session, SLOTS[kind], row_id=holder_id, retry=job_try(ctx) > 1
+        )
     if not claimed:
         return "not_queued"
     try:

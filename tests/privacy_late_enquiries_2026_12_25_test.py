@@ -3,14 +3,17 @@ undoes a no they said since, nor puts back a person who was erased since."""
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from apps.api.compliance.consent import record_call_consent
 from apps.api.compliance.deletion import request_erasure
 from apps.api.compliance.service import person_level_refusal
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.follow_ups import runner as follow_up_runner
 from apps.workers.retention import execute_deletion_request
 from sqlalchemy import text
 from tests.lead_source_portals_test import (
@@ -95,3 +98,26 @@ async def test_an_enquiry_sent_before_the_erasure_does_not_bring_the_person_back
                 {"k": f"%{query}"},
             )
         assert why == "ingest_person_erased"
+
+
+async def test_an_erasure_asked_for_while_an_enquiry_is_being_saved_covers_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The enquiry has passed its check and is not saved yet: the erasure waits for it, so its
+    job finds the person rather than an account that never held them."""
+    tenant_id, _agent, webhook_id = await _tenant_with_source("indiamart")
+    typed, phone = _mobile()
+    real = follow_up_runner.new_lead_follow_up
+    erasures: list[asyncio.Task[None]] = []
+
+    async def _erased_meanwhile(session: Any, *, source_id: uuid.UUID) -> Any:
+        erasures.append(asyncio.create_task(_erase(tenant_id, phone)))
+        await asyncio.wait(erasures, timeout=1.0)
+        return await real(session, source_id=source_id)
+
+    monkeypatch.setattr(follow_up_runner, "new_lead_follow_up", _erased_meanwhile)
+    sent = _ist_text(datetime.now(UTC) - timedelta(hours=2))
+    answer = await _push(webhook_id, _indiamart(mobile=typed, query_time=sent))
+    assert answer.json()["accepted"] == 1
+    await erasures[0]
+    assert phone not in [row[0] for row in await _leads(tenant_id)]

@@ -8,8 +8,9 @@ edits them freely afterwards.
 
 Enqueued through the outbox by `agents/lead_fields.request_draft`, in the transaction that
 queued the `lead_field_drafts` row. One request on the dashboard AI ladder
-(`script_assist.ask_json`) and no job retry: a failed draft marks the row `failed` with a
-code, and the client or an operator asks again.
+(`script_assist.ask_json`) and no job retry of one that failed: it marks the row `failed` with
+a code, and the client or an operator asks again. One cut off when its worker stopped is taken
+up again by arq's own retry.
 
 WHAT THE MODEL SEES. Only the business's own words about itself (the class
 `workers/script_assist` serves), never a caller, a lead or a transcript. It still passes
@@ -59,6 +60,7 @@ from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.billing.models import ASSIST_FEATURE_LEAD_FIELDS
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import job_try
 from apps.api.crm import assist as crm_assist
 from apps.api.crm.columns import FIXED_KEYS
 from apps.api.db.session import tenant_session
@@ -468,15 +470,15 @@ async def _fail(tenant_id: UUID, code: str) -> None:
 
 async def draft_lead_fields(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Claim the queued draft, ask the model once, store and apply what came back."""
-    del ctx
     tenant_id = UUID(str(payload["tenant_id"]))
     async with tenant_session(tenant_id) as session:
         claimed = (
             await session.execute(
                 text(
                     "UPDATE lead_field_drafts SET status = 'running', updated_at = now() "
-                    "WHERE status = 'queued' RETURNING id"
-                )
+                    "WHERE status = 'queued' OR (:retry AND status = 'running') RETURNING id"
+                ),
+                {"retry": job_try(ctx) > 1},
             )
         ).first()
     if claimed is None:

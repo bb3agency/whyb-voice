@@ -62,7 +62,10 @@ log = get_logger(__name__)
 CHECK_MINUTES: Final = frozenset({3, 14, 30, 52})
 _RETRY_S: Final = (60.0, 300.0, 900.0)
 
-_LONG_UNREAD: Final = "COALESCE(checked_at, sent_at) < now() - interval '2 days' AS long_unread"
+_LONG_UNREAD: Final = (
+    "CASE WHEN status = 'sending' THEN sent_at ELSE COALESCE(checked_at, sent_at) END "
+    "< now() - interval '2 days' AS long_unread"
+)
 #: Each client's applications due a reading: one being decided on every tick, one decided daily.
 #: One being sent is left to the press that sends it until it must be over: not arrived yet, it
 #: would be read as one the account does not hold, and offered for sending a second time.

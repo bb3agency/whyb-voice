@@ -26,14 +26,17 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from apps.api.compliance.deletion import DELETION_JOB, request_erasure
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import FakeEngine
+from apps.workers import pipeline
 from apps.workers.pipeline import ingest_engine_event, run_post_call_pipeline
 from apps.workers.retention import ANONYMIZED_PHONE, REDACTED_MARK, execute_deletion_request
+from arq import Retry
 from sqlalchemy import text
 from tests.campaigns_test import _ready_campaign
 from whyb_shared.engine import ExecutionSnapshot
@@ -226,6 +229,77 @@ async def test_records_arriving_after_the_certificate_are_erased_again(
             )
         ).scalar()
     assert int(anonymized or 0) >= 1, "the lead the late pipeline created was anonymized"
+
+
+async def test_a_pipeline_that_never_reached_its_end_is_run_again_for_the_erased(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """arq does not try a job again that ran into its time limit. FAILS IF: one stopped after it
+    wrote an erased person's words and number leaves them for good, since the erasure is filed
+    again only by its last step."""
+    reset_engine_cache()
+    subject = f"+9198765{uuid.uuid4().int % 100000:05d}"
+    tenant_id, agent_id, _campaign = await _ready_campaign(phones=("9000000003",))
+    ref = await _agent_ref(tenant_id, agent_id)
+    execution_id = f"exec_{uuid.uuid4().hex[:12]}"
+    ended = datetime.now(UTC) - timedelta(minutes=30)
+
+    async def _get(self: FakeEngine, call_id: str) -> ExecutionSnapshot:
+        return _snapshot(execution_id, ref, subject).model_copy(
+            update={"started_at": ended - timedelta(seconds=60), "ended_at": ended}
+        )
+
+    monkeypatch.setattr(FakeEngine, "get_execution", _get)
+    call_id = await _call_in_flight(tenant_id, agent_id, execution_id=execution_id, phone=subject)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET started_at = :at, created_at = :at WHERE id = :c"),
+            {"at": ended - timedelta(seconds=60), "c": call_id},
+        )
+    await _erase(tenant_id, subject)
+    real = pipeline._upsert_lead
+
+    async def stopped(*args: Any, **kwargs: Any) -> Any:
+        await real(*args, **kwargs)
+        raise TimeoutError
+
+    with monkeypatch.context() as during:
+        during.setattr(pipeline, "_upsert_lead", stopped)
+        with pytest.raises((TimeoutError, Retry)):
+            await _run_pipeline(tenant_id, call_id, execution_id)
+    assert CALLER_LINE in (await _records(tenant_id, call_id, subject))["turns"]  # type: ignore[operator]
+    assert await _open_requests(tenant_id) == []
+
+    async def ours() -> list[uuid.UUID]:
+        return [tenant_id]
+
+    monkeypatch.setattr(pipeline, "callable_tenants", ours)
+    queued: list[str] = []
+
+    async def note(job: str, payload: dict[str, Any], **_: Any) -> str:
+        queued.append(payload["execution_id"])
+        return "queued"
+
+    with monkeypatch.context() as during:
+        during.setattr(pipeline, "enqueue", note)
+        await pipeline.reconcile_outstanding_calls({})
+    assert queued == [execution_id]
+
+    await _run_pipeline(tenant_id, call_id, execution_id)
+    (refiled,) = await _open_requests(tenant_id)
+    await execute_deletion_request({}, {"tenant_id": str(tenant_id), "request_id": str(refiled)})
+    assert (await _records(tenant_id, call_id, subject))["leads"] == []
+    # Emptied, it is asked for no more.
+    queued.clear()
+    with monkeypatch.context() as during:
+        during.setattr(pipeline, "enqueue", note)
+        during.setattr(pipeline, "set_aside_ids", _nothing_set_aside)
+        await pipeline.reconcile_outstanding_calls({})
+    assert queued == []
+
+
+async def _nothing_set_aside(_sweep: str) -> list[str]:
+    return []
 
 
 async def test_a_later_call_from_the_same_person_is_not_re_erased(

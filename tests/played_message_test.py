@@ -8,6 +8,7 @@ played; or one business sees another's.
 
 from __future__ import annotations
 
+import asyncio
 import math
 import uuid
 from array import array
@@ -732,6 +733,29 @@ async def test_a_recording_is_listened_to_before_it_is_used(
         "SELECT count(*) AS n FROM usage_events WHERE meta->>'feature' = 'campaign_message'",
     )
     assert heard.n == 2
+
+
+async def test_an_upload_left_by_a_stopped_run_is_deleted_by_the_next(
+    client: httpx.AsyncClient, store: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def hears(*_a: Any) -> str:
+        return WORDS
+
+    async def stopped(*_a: Any) -> None:
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(campaign_messages, "transcribe", hears)
+    account = await _account()
+    making = (
+        await _upload(client, account, f"/v1/campaigns/{await _campaign(account)}", _speech(3))
+    ).json()["making"]
+    with monkeypatch.context() as patched:
+        patched.setattr(campaign_messages, "delete_objects", stopped)
+        with pytest.raises(asyncio.CancelledError):
+            await _work(account, making)
+    assert len(store.objects) == 2
+    assert await _work(account, making, job_try=2) == "not_waited_for"
+    assert [key.rsplit("/", 1)[1] for key in store.objects] == ["message.wav"]
 
 
 async def test_a_recording_with_no_words_is_not_used(
