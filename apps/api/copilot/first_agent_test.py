@@ -25,7 +25,7 @@ from apps.api.copilot.screen_guides import (
     screen_guide,
 )
 from apps.api.copilot.write_tools_test import _audit, _confirm, _principal, _user_of
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import tenant_session
 from apps.api.main import app
 from apps.api.tenancy.business_profile import load_profile
 

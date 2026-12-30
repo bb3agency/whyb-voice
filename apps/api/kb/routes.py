@@ -49,7 +49,7 @@ _AGENT_ID_DEPRECATED = (
     "Deprecated and ignored: knowledge is shared by every agent of the account (D-689)."
 )
 
-
+
 #: How saying a source in short went (`kb.models.DIGEST_STATES`).
 DigestState = Literal["writing", "ready", "failed", "no_allowance"]
 
@@ -650,9 +650,7 @@ async def use_upload_on_calls(
     principal: Principal = Depends(requires_kb_curation()),
 ) -> UploadOut:
     assert principal.tenant_id is not None
-    await use_on_calls(
-        session, tenant_id=principal.tenant_id, upload_id=upload_id, use=payload.use
-    )
+    await use_on_calls(session, tenant_id=principal.tenant_id, upload_id=upload_id, use=payload.use)
     await write_audit(
         session,
         action="kb.used_on_calls" if payload.use else "kb.kept_off_calls",
