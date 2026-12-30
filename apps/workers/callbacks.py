@@ -28,6 +28,7 @@ from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import played_message
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
+from apps.api.campaigns.waiting import named_reason
 from apps.api.compliance.optout import DETECTED_POST_CALL, record_call_optout
 from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE
 from apps.api.compliance.service import (
@@ -132,6 +133,14 @@ CANCELLED_BY_CALLER_REASON = "The caller asked us not to ring them back."
 #: Ended at the promised time with the gate's own sentence, which names the fix, rather than
 #: retried for two hours and shown as run out of time.
 _SETUP_REFUSALS = frozenset({NO_ASSIGNMENT_RULE, REGULATED_NUMBER_RULE})
+
+
+def _why_not_placed(code: str) -> str:
+    """What the owner reads of a dial refused before it rang: the cause where one is known (no
+    number of theirs to ring from, its papers not accepted), as a campaign's people list says it.
+    The phone system's own refusal has no cause to name."""
+    known = None if code == callbacks.DIAL_REFUSED_RULE else named_reason(code)
+    return known or DIAL_FAILED_REASON
 
 
 #: What holds a message back for a while and not for good, so the call-back waits for it.
@@ -423,7 +432,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     session,
                     callback.id,
                     rule=code,
-                    reason=_WAIT_REFUSALS.get(code, DIAL_FAILED_REASON),
+                    reason=_WAIT_REFUSALS.get(code) or _why_not_placed(code),
                 )
                 continue
 
@@ -526,7 +535,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     )
                 else:
                     await callbacks.defer(
-                        session, callback.id, rule="dial_failed", reason=DIAL_FAILED_REASON
+                        session, callback.id, rule="dial_failed", reason=_why_not_placed(code)
                     )
                 blocked += 1
                 log.warning("callback_dial_failed", extra={"code": code})

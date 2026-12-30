@@ -716,3 +716,23 @@ async def test_a_callback_whose_agent_was_switched_off_and_deleted_says_so() -> 
     async with tenant_session(tenant_id) as session:
         await agent_lifecycle.archive_agent(session, tenant_id=tenant_id, agent_id=agent_id)
     assert "deleted" in await reason()
+
+
+async def test_a_call_back_with_no_number_to_ring_from_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF the owner is told the phone system refused a call that had no number of theirs to
+    ring from, while it is tried again and once it has run out of time."""
+    tenant_id, agent_id = await _dialable_tenant()
+    monkeypatch.setattr("apps.api.agents.service._numbers_share_an_account", lambda: True)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE phone_numbers SET released_at = now()"))
+    callback_id = await _book(tenant_id, agent_id)
+    assert (await dispatch_due_callbacks(tenant_id, slots=1))["dialled"] == 0
+    row = await _row(tenant_id, callback_id)
+    words = "There was no number of yours to call from."
+    assert (row["status"], row["last_refusal_reason"]) == ("scheduled", words)
+    async with tenant_session(tenant_id) as session:
+        await callbacks.expire_stale(session, now=datetime.now(UTC) + timedelta(hours=7))
+    row = await _row(tenant_id, callback_id)
+    assert (row["status"], row["last_refusal_reason"]) == ("missed", words)
