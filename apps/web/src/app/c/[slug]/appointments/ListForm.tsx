@@ -59,7 +59,13 @@ export function ListForm({
     successToast: (done) =>
       say("{n} {bookings} added", { n: formatCount(done.added), bookings: done.added === 1 ? words.booking : words.bookings }),
     successDescription: (done) =>
-      done.already_there > 0 ? sayCount(done.already_there, "1 was already there.", "{n} were already there.", { n: formatCount(done.already_there) }) : undefined,
+      [
+        done.already_there > 0 ? sayCount(done.already_there, "1 was already there.", "{n} were already there.", { n: formatCount(done.already_there) }) : null,
+        // Its time came while the list was being read, or its number has that time for somebody else.
+        done.left_out > 0 ? sayCount(done.left_out, "1 is left out.", "{n} are left out.", { n: formatCount(done.left_out) }) : null,
+      ]
+        .filter(Boolean)
+        .join(" ") || undefined,
   });
 
   const { mutate: readAgain } = read;
