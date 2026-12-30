@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { tabbablesWithin } from "@/lib/focusTrap";
+import { tabbablesWithin } from "@/lib/tabbables";
 import { isLost } from "@/lib/useArrivalFocus";
 
 /**
