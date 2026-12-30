@@ -161,6 +161,15 @@ describe("the guide", () => {
     expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
   });
 
+  it("goes back to the number without being told to put it live once more", async () => {
+    const done = { verify: "done", pledge: "done", number: "done" } as const;
+    await renderClientPage(page, routes({ "/v1/go-live": guide({ ...done, current: "done", switch_on: "done" }) }));
+    await screen.findByRole("heading", { name: "You're live" });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByRole("heading", { name: "You have your number" });
+    expect(screen.queryByText("Last step: put it live.")).toBeNull();
+  });
+
   it.each([
     ["add_credit", "Opens once you add credit.", "Add credit", "/c/acme/billing?tab=credits&from=go-live"],
     ["ask", "Ask for one. We get it in your business's name.", "Ask for a number", "/c/acme/phone-number?from=go-live"],
