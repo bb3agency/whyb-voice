@@ -304,8 +304,8 @@ export function isRateCard(body: unknown): body is PublicRateCard {
   )
     return false;
   if (!isWords(card.clear_tier_label) || !isWords(card.studio_tier_label)) return false;
-  if (![card.platform_fee_inr_per_month, card.number_inr_per_month, card.commitment_from_inr].every(isMoneyOrNone)) return false;
-  for (const count of [card.billing_step_seconds, card.credit_expiry_months]) {
+  if (![card.platform_fee_inr_per_month, card.number_inr_per_month, card.commitment_from_inr, card.played_message_step_inr].every(isMoneyOrNone)) return false;
+  for (const count of [card.billing_step_seconds, card.credit_expiry_months, card.played_message_step_seconds]) {
     if (count !== null && count !== undefined && !isCount(count)) return false;
   }
   if (!isWorkedMonth(card.worked_month)) return false;

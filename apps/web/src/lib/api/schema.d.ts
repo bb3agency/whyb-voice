@@ -30506,6 +30506,10 @@ export interface components {
             packs: components["schemas"]["CreditPackOut"][];
             /** Platform Fee Inr Per Month */
             platform_fee_inr_per_month?: string | null;
+            /** Played Message Step Inr */
+            played_message_step_inr?: string | null;
+            /** Played Message Step Seconds */
+            played_message_step_seconds?: number | null;
             /** Studio Tier Label */
             studio_tier_label: string;
             /** Voice Not Offered */

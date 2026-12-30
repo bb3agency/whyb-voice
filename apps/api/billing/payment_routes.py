@@ -537,6 +537,11 @@ class CreditPacksOut(Strict):
     worked_month: WorkedMonthOut | None = None
     #: From this much a month we talk about a lower price for a minute (D-1326).
     commitment_from_inr: Decimal | None = None
+    #: What a campaign that plays a recorded message costs for each started step of a call, and
+    #: the step in seconds: the operator's settings, which each call is priced from when it is
+    #: dialled (`campaigns/played_message`). A page quotes the pair or neither.
+    played_message_step_inr: Decimal | None = None
+    played_message_step_seconds: int | None = None
 
 
 class WebhookAck(Strict):
@@ -842,6 +847,8 @@ async def rate_card_out(session: AsyncSession, *, own: ClientPrice | None = None
         platform_fee_inr_per_month=platform_fee,
         number_inr_per_month=number_inr,
         commitment_from_inr=get_settings().commitment_from_inr,
+        played_message_step_inr=get_settings().played_message_step_inr,
+        played_message_step_seconds=get_settings().played_message_step_seconds,
         worked_month=worked_month_out(
             tuple(in_force),
             offered=tuple(tier for tier in VOICE_TIERS if tier != held),

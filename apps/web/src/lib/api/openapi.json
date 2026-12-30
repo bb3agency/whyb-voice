@@ -30479,6 +30479,29 @@
             ],
             "title": "Platform Fee Inr Per Month"
           },
+          "played_message_step_inr": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Played Message Step Inr"
+          },
+          "played_message_step_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Played Message Step Seconds"
+          },
           "studio_tier_label": {
             "title": "Studio Tier Label",
             "type": "string"
