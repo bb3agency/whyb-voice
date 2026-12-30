@@ -418,7 +418,7 @@ function CallYou({
       }
       side={
         typing ? (
-          <TalkCard agent={agent} work={work} talk={talk} />
+          <TalkCard agent={agent} work={work} talk={talk} asked />
         ) : beside || !work.opening ? (
           <AgentSays
             agent={agent}

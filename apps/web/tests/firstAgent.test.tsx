@@ -1608,8 +1608,17 @@ describe("meet your agent", () => {
     );
     fireEvent.change(await screen.findByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43210" } });
     fireEvent.click(await screen.findByRole("checkbox", { name: /This number is my own/ }));
+    const shown: Element[] = [];
+    const scroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () {
+      shown.push(this);
+    };
     fireEvent.click(screen.getByRole("button", { name: "Type to it instead" }));
+    Element.prototype.scrollIntoView = scroll;
     const box = screen.getByLabelText("What the caller says");
+    // The button is at the foot of a long page and the conversation at its top.
+    expect(document.activeElement).toBe(box);
+    expect(shown.some((el) => el.contains(box))).toBe(true);
     fireEvent.change(box, { target: { value: "Do you have flats?" } });
     // The browser presses a form's button on Enter unless the key is taken.
     expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
