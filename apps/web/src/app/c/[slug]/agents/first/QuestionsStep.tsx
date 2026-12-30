@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { RotateCw } from "lucide-react";
 
 import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { ProblemNotice } from "@/components/ui";
 import {
   useSaveAnswers,
@@ -145,6 +146,7 @@ export function QuestionsStep({
     return (
       <GuideStep
         title={writing ? "A few details next" : "Your description covers it"}
+        eyebrow={run.understood ? <Understood of={run.understood} onChange={onBack} /> : undefined}
         hint={writing ? undefined : "Nothing else is needed. Next, name your agent."}
         onBack={onBack}
         primary={writing ? undefined : "Continue"}
@@ -187,7 +189,12 @@ export function QuestionsStep({
     <div key={question.id} className="flex min-w-0 grow flex-col [&_h2]:stage-in">
       <GuideStep
         title={question.prompt}
-        eyebrow={<QuestionProgress at={at} total={questions.length} />}
+        eyebrow={
+          <>
+            <Understood of={run.understood} onChange={onBack} />
+            {questions.length > 1 ? <QuestionProgress at={at} total={questions.length} /> : null}
+          </>
+        }
         hint={question.hint}
         onBack={at === 0 ? onBack : () => setAt(at - 1)}
         primary={last ? "Continue" : "Next"}
@@ -250,6 +257,22 @@ export function QuestionsStep({
 function Errors({ errors }: { errors: readonly (Error | null)[] }) {
   const first = errors.find((error) => error !== null) ?? null;
   return first ? <ProblemNotice error={first} /> : null;
+}
+
+/** What we took these calls to be for, so a wrong reading is caught before its questions are answered. */
+function Understood({ of, onChange }: { of: FirstRun["understood"]; onChange: () => void }) {
+  const people = of?.people.trim() ?? "";
+  const task = of?.task.trim() ?? "";
+  if (people === "" && task === "") return null;
+  return (
+    <p className="mb-3 text-meta text-pretty text-ink-muted [overflow-wrap:anywhere]">
+      We understood: {people === "" ? null : `calls with ${people.replace(/\.$/, "")}. `}
+      {task}{" "}
+      <button type="button" className={`${TEXT_ACTION_SM} -my-2 touch:-my-3.5`} onClick={onChange}>
+        Change
+      </button>
+    </p>
+  );
 }
 
 /** "Question 2 of 3". */

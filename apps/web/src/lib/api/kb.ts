@@ -12,6 +12,7 @@ import { livePoll } from "@/lib/live/liveStatus";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { apiRequest, apiUpload, type Session, type UploadProgress } from "./client";
+import type { UploadReading } from "./knowledgeReading";
 import { queryKeys } from "./hooks";
 import { goneIsDone } from "./gone";
 import { untilRefused } from "./queryRetry";
@@ -90,7 +91,8 @@ export function useSetStaffCuration(session: Session) {
 // had to retype it. `apps/api/kb/routes.py` is the contract; everything below is one hook
 // per route plus the ONE piece of judgement that is ours — when to stop polling.
 
-export type KbUpload = Schemas["UploadOut"];
+/** `Partial`: a server that does not write digests yet leaves them out. */
+export type KbUpload = Schemas["UploadOut"] & Partial<UploadReading>;
 export type KbUploadDownload = Schemas["DownloadOut"];
 
 /**
@@ -195,14 +197,15 @@ export function useKbUpload(session: Session, upload: KbUpload): UseQueryResult<
   });
 }
 
-/**
- * Everything an upload invalidates: its own list, the "what it knows" list, and the stored
- * words a reader shows (`kbUploadTextKey`).
- */
 export type CallInstruction = Schemas["CallInstructionOut"];
 
-function invalidateKnowledge(client: ReturnType<typeof useQueryClient>, session: Session): void {
+/**
+ * Everything an upload invalidates: its own list, the websites whose pages are uploads, the
+ * "what it knows" list, and the stored words a reader shows (`kbUploadTextKey`).
+ */
+export function invalidateKnowledge(client: ReturnType<typeof useQueryClient>, session: Session): void {
   void client.invalidateQueries({ queryKey: ["kb-uploads", session.orgSlug] });
+  void client.invalidateQueries({ queryKey: ["kb-sites", session.orgSlug] });
   void client.invalidateQueries({ queryKey: ["kb-upload-text", session.orgSlug] });
   void client.invalidateQueries({ queryKey: knowsKey(session.orgSlug) });
 }

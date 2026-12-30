@@ -26,7 +26,7 @@ import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { Why } from "@/components/why";
 
 import { BriefComposer } from "./BriefComposer";
-import { useBriefDocuments } from "./BriefDocuments";
+import { BriefKnowledge, NO_DRAFT, useBriefKnowledge, type KnowledgeDraft } from "./BriefKnowledge";
 import { JOB_GROUP, JobChoices } from "./JobChoice";
 import { GuideStep } from "./guide";
 import { FIRST } from "../../_ui/copy";
@@ -44,8 +44,9 @@ export const BRIEF_TITLE = "What should your agent do?";
  * neutral example only as a placeholder: an example kept as the box's value was saved on
  * Continue as if the owner had written it. The microphone takes up to three pieces of 30
  * seconds; each one's words are added to the box once heard, for the owner to correct, and
- * the audio is deleted as soon as it is heard. Files (a price list, a menu) are added beside
- * the words or instead of them, by the button or by dropping one on the card.
+ * the audio is deleted as soon as it is heard. What it should know (a website, files, a note) is one
+ * optional part under the box (`BriefKnowledge`), and a file may be dropped anywhere on the card.
+ * Continue never waits for that part: the server waits for what is still being read (D-1351).
  *
  * The brief and the job are saved on Continue, so the questions after it fit the job. The job
  * and a changed language are also held in the browser (`holdCardPick`) until the agent is made;
@@ -57,6 +58,8 @@ export function BriefStep({
   startLanguage,
   draft,
   onDraft,
+  knowledgeDraft = NO_DRAFT,
+  onKnowledgeDraft,
   onDone,
   onPip,
   pipOff,
@@ -70,6 +73,9 @@ export function BriefStep({
    *  up recordings that cannot be taken again. */
   draft: string | null;
   onDraft: (draft: string | null) => void;
+  /** The same, for an address or a note typed and not yet sent. */
+  knowledgeDraft?: KnowledgeDraft;
+  onKnowledgeDraft?: (draft: KnowledgeDraft) => void;
   onDone: () => void;
   onPip: () => void;
   /** Why Pip cannot be used here, or null when it can. */
@@ -97,9 +103,9 @@ export function BriefStep({
   useEffect(() => () => onDraft(leaving.current), [onDraft]);
   // A reload or a closed tab would lose it too.
   useUnsavedGuard(unsaved);
-  const [sending, setSending] = useState(false);
   const [hearing, setHearing] = useState(false);
-  const files = useBriefDocuments(run, setSending);
+  const knowledge = useBriefKnowledge(run, knowledgeDraft, onKnowledgeDraft);
+  const { files } = knowledge;
 
   // The account's own brief fills the box only while the owner has not touched it. It is
   // written by a job after sign-up and can land seconds into the step; once the box has
@@ -130,10 +136,11 @@ export function BriefStep({
     held.language ?? run.language_primary ?? startLanguage ?? startLanguageOf(languages) ?? "";
   const pickLanguage = (next: string) => setHeld(holdCardPick(slug, { language: next }));
 
-  const waitingFor = briefWaitingFor({ documents: run.documents, sending, hearing, noJob: job === null });
+  const waitingFor = briefWaitingFor({ hearing, noJob: job === null });
   const submit = () => {
     if (job === null) return;
     holdCardPick(slug, { job });
+    knowledge.sendTyped();
     save.mutate({ brief: text.trim(), job }, { onSuccess: onDone });
   };
 
@@ -169,12 +176,14 @@ export function BriefStep({
           text={text}
           placeholder={examples.scriptBrief}
           language={language}
-          files={files}
+          dragging={files.dragging}
           onFocus={adopt}
           onText={setBrief}
           onAppend={append}
           onHearing={setHearing}
         />
+
+        <BriefKnowledge knowledge={knowledge} />
 
         {/* The language stands at the end of the jobs' own line. It is laid over that line, not put in
             it, because it is not one of the jobs. */}

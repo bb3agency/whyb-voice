@@ -18,6 +18,7 @@ import { formatCallCap } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import type { CallSummary } from "@/lib/api/client";
 import type { FirstRun, FirstRunDocument, FirstRunJob } from "@/lib/api/firstRun";
+import type { SiteOut } from "@/lib/api/knowledgeReading";
 import { endonym, languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
 
@@ -274,7 +275,11 @@ export function piecesOf({ run, agent, calls, work = null }: FirstAgentState): P
       label: "What it knows about you",
       // The questions belong to it: it is done once they are answered or passed, not at the
       // first sentence.
-      done: has && (Boolean(run?.brief?.trim()) || (run?.documents ?? []).some((document) => document.state === "read")),
+      done:
+        has &&
+        (Boolean(run?.brief?.trim()) ||
+          (run?.documents ?? []).some((document) => document.state === "read") ||
+          (run?.websites ?? []).some((site) => site.state === "ready" && site.pages_read > 0)),
     },
     { id: "name", label: "Its name", done: has && agent.name.trim() !== "" },
     { id: "voice", label: "Its voice", done: has && Boolean(agent.engine_voice_id) },
@@ -439,32 +444,38 @@ export function documentLine(document: FirstRunDocument): string {
 }
 
 /**
- * Why the brief's Continue must wait, or null when it need not. A file being read holds it
- * because the questions and the script are written from its words; a failed file does not,
- * and neither does a reading one forever, since its row's Remove lets the owner go on without
- * it (the server keeps no clock on a read).
+ * Why the brief's Continue must wait, or null when it need not. What it should know never holds it:
+ * the questions and the script wait on the server for what is still being read (D-1351).
  */
 export function briefWaitingFor({
-  documents,
-  sending,
   hearing,
   noJob = false,
 }: {
-  documents: readonly FirstRunDocument[];
-  /** A file is uploading, or one is being taken off. */
-  sending: boolean;
   /** Spoken words are still being turned into text for the box. */
   hearing: boolean;
   /** Neither job is picked on the card. */
   noJob?: boolean;
 }): string | null {
   if (hearing) return "Waiting for your words to reach the box.";
-  if (sending) return "Waiting for your file to finish sending.";
-  const reading = documents.filter((document) => document.state === "reading").length;
-  if (reading === 1) return "Waiting for your file to be read. Or remove it.";
-  if (reading > 1) return "Waiting for your files to be read. Or remove them.";
   if (noJob) return "Pick what it does first.";
   return null;
+}
+
+/** A website beside the brief, in one line. */
+export function siteLine(site: SiteOut): string {
+  const pages = `${site.pages_read} ${site.pages_read === 1 ? "page" : "pages"} read`;
+  if (site.state === "failed") return "Could not read this website.";
+  if (site.state === "ready") return pages;
+  return site.pages_read > 0 ? `Reading it… ${pages}` : "Reading it…";
+}
+
+/** What is still being read, and that nobody need wait for it; null when nothing is. */
+export function stillReadingLine({ websites, files }: { websites: number; files: number }): string | null {
+  const what = [
+    websites > 0 ? (websites === 1 ? "website" : "websites") : null,
+    files > 0 ? (files === 1 ? "file" : "files") : null,
+  ].filter((word) => word !== null);
+  return what.length === 0 ? null : `Still reading your ${what.join(" and ")}. Used when ready.`;
 }
 
 /** Pip's first line in an empty chat on this screen. */

@@ -252,6 +252,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "attention",
     "notifications",
     "kb-preview",
+    "kb-sites",
     "kb-staff-curation",
     "kb-upload",
     "kb-upload-text",

@@ -120,7 +120,7 @@ export function PipNote({
   );
 }
 
-/** No files or notes picked: Pip writes from what the campaign is for alone; one button to pick some. */
+/** No files or notes picked: Pip writes from everything the agents know; one button to pick some. */
 export function NoSourcesHint() {
   const openSection = useOpenCampaignSection();
   const pick = () => {
@@ -132,7 +132,7 @@ export function NoSourcesHint() {
   };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p className="text-meta text-ink-muted">No files or notes picked. Pip uses only what it is for.</p>
+      <p className="text-meta text-ink-muted">None picked. Pip uses everything your agents know.</p>
       <button type="button" className={`${TEXT_ACTION} text-meta`} onClick={pick}>
         Pick files and notes
       </button>

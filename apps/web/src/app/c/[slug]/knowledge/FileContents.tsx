@@ -6,6 +6,8 @@ import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/com
 import { useKbChunks, type KbChunk, type KbUpload } from "@/lib/api/kb";
 import { useClientSession } from "@/lib/api/session";
 
+import { DigestFirst } from "./SourceDigest";
+
 /** Sections shown before "Show all", so a 60-page file does not open as one wall. */
 export const FIRST_SECTIONS = 12;
 
@@ -14,15 +16,18 @@ export const FIRST_SECTIONS = 12;
  * (`GET /v1/kb/sources/{id}/preview`), each under the heading it sat under in the file.
  * The count on the row is the server's (`UploadOut.facts_count`), so the list and the
  * number cannot disagree. A link's chunks are our copy of the page: its agents read the
- * page itself, and the panel says so.
+ * page itself, and the panel says so. What it says in short comes first, and these words behind
+ * its button (D-1349).
  */
 export function FileContents({ upload, query = "" }: { upload: KbUpload; query?: string }) {
   return (
     <div className="mt-3">
-      {upload.source_kind === "url" ? (
-        <p className="mb-2 text-meta text-ink-muted">Our copy. Your agents read the page itself.</p>
-      ) : null}
-      <Sections sourceId={upload.source_id} total={upload.facts_count} query={query} />
+      <DigestFirst of={upload}>
+        {upload.source_kind === "url" ? (
+          <p className="mb-2 text-meta text-ink-muted">Our copy. Your agents read the page itself.</p>
+        ) : null}
+        <Sections sourceId={upload.source_id} total={upload.facts_count} query={query} />
+      </DigestFirst>
     </div>
   );
 }
