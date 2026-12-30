@@ -54,6 +54,8 @@ class AnswerIn(Strict):
     `single_choice` (exactly one), `text` for `text` and `address`, `services`, `hours`."""
 
     id: str = Field(min_length=1, max_length=8)
+    #: The question as it was shown. Refused when the account is asked another one by now.
+    prompt: str | None = Field(default=None, max_length=300)
     choices: list[str] = Field(default_factory=list, max_length=MAX_OPTIONS)
     text: str | None = Field(default=None, min_length=1, max_length=2000)
     services: list[ServiceItem] = Field(default_factory=list, max_length=20)
@@ -220,6 +222,10 @@ class AnswersIn(Strict):
     """The follow-up answers the owner gave. A question skipped is simply left out."""
 
     answers: list[AnswerIn] = Field(default_factory=list, max_length=MAX_ASKED)
+    #: Questions answered earlier that the owner has now skipped or cleared: their answers go.
+    taken_back: list[Annotated[str, Field(min_length=1, max_length=8)]] = Field(
+        default_factory=list, max_length=MAX_ASKED
+    )
 
     @field_validator("answers")
     @classmethod

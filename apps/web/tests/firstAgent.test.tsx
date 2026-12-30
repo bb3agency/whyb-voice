@@ -1772,7 +1772,8 @@ describe("meet your agent", () => {
     expect(await screen.findByRole("heading", { name: "Name your agent" })).toBeTruthy();
     const sent = calls.find((call) => call.path === "/v1/first-run/answers");
     expect(JSON.parse(sent?.body ?? "{}")).toEqual({
-      answers: [{ id: "q1", hours: { opens: "09:00", closes: "18:00", closed: ["sun"] } }],
+      answers: [{ id: "q1", prompt: "When are you open?", hours: { opens: "09:00", closes: "18:00", closed: ["sun"] } }],
+      taken_back: [],
     });
   });
 

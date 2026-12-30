@@ -66,8 +66,10 @@ from apps.api.tenancy.business_profile import (
     BusinessFact,
     DayHours,
     Faq,
+    Profile,
     ServiceItem,
     fact_slots,
+    hours_map,
     load_profile,
     openings_problem,
 )
@@ -747,6 +749,24 @@ def _with_main_branch(existing: list[Branch], address: str) -> list[Branch]:
     return [*existing, Branch(label=MAIN_BRANCH_LABEL, address=address)]
 
 
+def _week(hours: OpenHours) -> list[DayHours]:
+    """The hours question's one answer as the profile's seven days."""
+    return [
+        DayHours.model_validate(
+            {"day": day, "closed": True}
+            if day in hours.closed
+            else {
+                "day": day,
+                "opens": hours.opens,
+                "closes": hours.closes,
+                "shut_from": hours.shut_from,
+                "opens_again": hours.opens_again,
+            }
+        )
+        for day in DAYS
+    ]
+
+
 async def save_answers(
     session: AsyncSession, *, tenant_id: UUID, answers: Answers, user_id: UUID | None
 ) -> set[str]:
@@ -764,21 +784,7 @@ async def save_answers(
     if answers.location:
         patch["branches"] = _with_main_branch(profile.branches, answers.location.strip())
     if answers.hours is not None:
-        closed = set(answers.hours.closed)
-        patch["hours"] = [
-            DayHours.model_validate(
-                {"day": day, "closed": True}
-                if day in closed
-                else {
-                    "day": day,
-                    "opens": answers.hours.opens,
-                    "closes": answers.hours.closes,
-                    "shut_from": answers.hours.shut_from,
-                    "opens_again": answers.hours.opens_again,
-                }
-            )
-            for day in DAYS
-        ]
+        patch["hours"] = _week(answers.hours)
     if answers.booking:
         patch["booking_rules"] = answers.booking.strip()
     if answers.facts:
@@ -804,6 +810,9 @@ class GivenAnswer:
     text: str | None = None
     services: tuple[ServiceItem, ...] = ()
     hours: OpenHours | None = None
+    #: The question as the owner saw it. New questions take the ids of the old ones, so a tab
+    #: left open would otherwise file its answer under a question nobody showed it.
+    prompt: str | None = None
 
 
 def _mismatch(index: int, reason: str) -> ProblemError:
@@ -817,7 +826,9 @@ def _mismatch(index: int, reason: str) -> ProblemError:
 
 
 def _checked(index: int, answer: GivenAnswer, question: Question) -> None:
-    """Refuse an answer in a shape its question did not ask for."""
+    """Refuse an answer to another question, or in a shape its question did not ask for."""
+    if answer.prompt is not None and answer.prompt != question.prompt:
+        raise _mismatch(index, "the questions have changed since this one was shown")
     kind = question.kind
     uses = {
         "choices": bool(answer.choices),
@@ -907,19 +918,53 @@ def _stored(answer: GivenAnswer, question: Question) -> dict[str, Any]:
     }
 
 
+def _without(profile: Profile, taken: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """The profile sections that still hold exactly what the answers `taken` back put there,
+    without it. A section said another way since is the owner's own by now and stays."""
+    patch: dict[str, Any] = {}
+    for held in taken:
+        topic, words = held.get("maps_to"), str(held.get("text") or "")
+        services = held.get("services") or [{"name": name} for name in held.get("choices") or []]
+        if topic == "facts" and held.get("slot"):
+            facts = patch.get("facts", profile.facts)
+            patch["facts"] = [f for f in facts if (f.slot, f.value) != (held["slot"], words)]
+        elif topic == "facts":
+            asked = (str(held.get("prompt")).casefold(), words)
+            faqs = patch.get("faqs", profile.faqs)
+            patch["faqs"] = [f for f in faqs if (f.question.casefold(), f.answer) != asked]
+        elif topic == "location":
+            patch["branches"] = [
+                b for b in profile.branches if (b.label, b.address) != (MAIN_BRANCH_LABEL, words)
+            ]
+        elif topic == "booking" and profile.booking_rules == words:
+            patch["booking_rules"] = None
+        elif topic in ("trade", "offer"):
+            gone = {(str(s["name"]).casefold(), s.get("price_inr")) for s in services}
+            on_file = patch.get("services", profile.services)
+            patch["services"] = [s for s in on_file if (s.name.casefold(), s.price_inr) not in gone]
+        elif topic == "hours" and isinstance(hours := held.get("hours"), dict):
+            given = OpenHours(**{**hours, "closed": tuple(hours.get("closed") or ())})
+            if hours_map(_week(given)) == profile.hours:
+                patch["hours"] = []
+    return {key: value for key, value in patch.items() if value != getattr(profile, key)}
+
+
 async def answer_questions(
     session: AsyncSession,
     *,
     tenant_id: UUID,
     answers: Sequence[GivenAnswer],
     user_id: UUID | None,
+    taken_back: Sequence[str] = (),
 ) -> set[str]:
     """Check each answer against the question it names, keep every answer with its question
     on the run, and write the ones that name a profile section into the profile
     (`save_answers`). Returns the profile sections written.
 
-    An answer to a question already answered replaces it; the others are kept. Refused whole,
-    with nothing written, when any answer names no question asked or does not fit it."""
+    An answer to a question already answered replaces it; the others are kept, but for those
+    whose question is in `taken_back`: the owner skipped or cleared them, so they leave the
+    run, the pinned facts, the first work and the profile sections they alone filled. Refused
+    whole, with nothing written, when any answer names no question asked or does not fit it."""
     row = await _ensure(session, tenant_id=tenant_id)
     asked = {q.id: q for q in stored_questions(row.questions or [], await _vertical(session))}
     pairs: list[tuple[GivenAnswer, Question]] = []
@@ -930,11 +975,10 @@ async def answer_questions(
         _checked(index, answer, question)
         pairs.append((answer, question))
     given = {answer.id for answer in answers}
-    kept = [
-        stored
-        for stored in row.answers or []
-        if isinstance(stored, dict) and stored.get("id") not in given
-    ]
+    held = [stored for stored in row.answers or [] if isinstance(stored, dict)]
+    gone = {id_ for id_ in taken_back if id_ in asked} - given
+    taken = [stored for stored in held if stored.get("id") in gone]
+    kept = [stored for stored in held if stored.get("id") not in given | gone]
     # In the order asked, after the answers whose questions are asked no more.
     place = {question_id: at for at, question_id in enumerate(asked)}
     merged = sorted(
@@ -948,6 +992,10 @@ async def answer_questions(
         ),
         {"id": row.id, "answers": json.dumps(merged)},
     )
+    if taken and (patch := _without(await load_profile(session, tenant_id=tenant_id), taken)):
+        await save_profile(
+            session, tenant_id=tenant_id, patch=ProfilePatch(**patch), user_id=user_id
+        )
     sections = await save_answers(
         session, tenant_id=tenant_id, answers=_profile_part(pairs), user_id=user_id
     )

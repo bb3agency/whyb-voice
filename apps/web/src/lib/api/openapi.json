@@ -7491,6 +7491,18 @@
             "title": "Id",
             "type": "string"
           },
+          "prompt": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
+          },
           "services": {
             "items": {
               "$ref": "#/components/schemas/ServiceItem"
@@ -7651,6 +7663,16 @@
             },
             "maxItems": 4,
             "title": "Answers",
+            "type": "array"
+          },
+          "taken_back": {
+            "items": {
+              "maxLength": 8,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Taken Back",
             "type": "array"
           }
         },
@@ -131012,7 +131034,7 @@
     },
     "/v1/first-run/answers": {
       "post": {
-        "description": "Each answer names its question by `id` and uses the field its kind asks for (`choices` for `choices` and `single_choice`, which takes exactly one; `text` for `text` and `address`; `services`; `hours`), and is refused with `first_run_answer_mismatch` otherwise. Every answer is kept with its question and given to the script writer; one whose question has `maps_to` is also merged into that business-profile section (`PATCH /v1/business-profile`'s own save), so every agent of the business learns it. A skipped question is left out.",
+        "description": "Each answer names its question by `id` and uses the field its kind asks for (`choices` for `choices` and `single_choice`, which takes exactly one; `text` for `text` and `address`; `services`; `hours`), and is refused with `first_run_answer_mismatch` otherwise. Every answer is kept with its question and given to the script writer; one whose question has `maps_to` is also merged into that business-profile section (`PATCH /v1/business-profile`'s own save), so every agent of the business learns it. A skipped question is left out; one answered before and now skipped or cleared is named in `taken_back`, and its answer goes from every place it had reached. `prompt` is the question as it was shown: an answer to one the account is no longer asked is refused.",
         "operationId": "post_answers_v1_first_run_answers_post",
         "requestBody": {
           "content": {

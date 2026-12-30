@@ -128,6 +128,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { NOT_ACTIVATED_CODE } from "@/lib/api/numberProvisioning";
 import { ApiProblem } from "@/lib/api/client";
+import { useSwapFocus } from "@/lib/useSwapFocus";
 
 // Drawn only while Pip's draft waits or the script is being edited: their own chunks.
 const ProposalReview = dynamic(
@@ -987,6 +988,7 @@ function NumbersSection({
   const [adding, setAdding] = useState(false);
   const [numberId, setNumberId] = useState("");
 
+  const { opener, form } = useSwapFocus<HTMLDivElement>(adding);
   const onThisLine = new Set(line.numbers.map((n) => n.id));
   // A live line still misses calls to a number our calls do not run on (an old one, or one being
   // set up): only the account's number list knows (`NumberOut.answerable`). Not judged while it
@@ -1094,6 +1096,7 @@ function NumbersSection({
 
         {!adding ? (
           <button
+            ref={opener}
             type="button"
             className={SECONDARY_BUTTON_SM}
             disabled={!canWrite}
@@ -1102,77 +1105,81 @@ function NumbersSection({
           >
             Add a number
           </button>
-        ) : numbers.isLoading || lines.isLoading ? (
-          <Skeleton rows={1} label="Loading your numbers" />
-        ) : !numbers.data ? (
-          <ProblemNotice what="Your numbers did not load." error={numbers.error ?? new Error("Your numbers did not load.")} onRetry={() => numbers.refetch()} />
-        ) : !lines.data ? (
-          // Without the lines we cannot say which line a number moves from.
-          <ProblemNotice what="Your lines did not load." error={lines.error ?? new Error("Your lines did not load.")} onRetry={() => lines.refetch()} />
-        ) : offered.length === 0 ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-body text-ink-muted">No other number to add.</p>
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setAdding(false)}>
-              Close
-            </button>
-          </div>
         ) : (
-          <div className="space-y-2">
-            <label className={FIELD_LABEL} htmlFor={`${line.id}-add-number`}>
-              Number to add
-            </label>
-            <select
-              id={`${line.id}-add-number`}
-              className={`${FIELD} max-w-md`}
-              value={chosen}
-              disabled={assign.isPending}
-              onChange={(event) => setNumberId(event.target.value)}
-            >
-              {offered.map((n) => (
-                <option key={n.id} value={n.id}>
-                  {formatPhone(n.e164)}
-                  {lineOf.has(n.id) ? ` (now on ${lineOf.get(n.id)})` : ""}
-                </option>
-              ))}
-            </select>
-            {movesFrom && (
-              <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">It moves from {movesFrom}.</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <ActionButton
-                variant="secondary-sm"
-                status={assign.isPending ? "pending" : "idle"}
-                pendingLabel="Adding…"
-                disabled={!canWrite || !chosen}
-                title={refusal}
-                onClick={() => {
-                  cameFrom.current = movesFrom;
-                  assign.mutate(chosen, {
-                    onSuccess: () => {
+          <div ref={form}>
+            {numbers.isLoading || lines.isLoading ? (
+              <Skeleton rows={1} label="Loading your numbers" />
+            ) : !numbers.data ? (
+              <ProblemNotice what="Your numbers did not load." error={numbers.error ?? new Error("Your numbers did not load.")} onRetry={() => numbers.refetch()} />
+            ) : !lines.data ? (
+              // Without the lines we cannot say which line a number moves from.
+              <ProblemNotice what="Your lines did not load." error={lines.error ?? new Error("Your lines did not load.")} onRetry={() => lines.refetch()} />
+            ) : offered.length === 0 ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-body text-ink-muted">No other number to add.</p>
+                <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setAdding(false)}>
+                  Close
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <label className={FIELD_LABEL} htmlFor={`${line.id}-add-number`}>
+                  Number to add
+                </label>
+                <select
+                  id={`${line.id}-add-number`}
+                  className={`${FIELD} max-w-md`}
+                  value={chosen}
+                  disabled={assign.isPending}
+                  onChange={(event) => setNumberId(event.target.value)}
+                >
+                  {offered.map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {formatPhone(n.e164)}
+                      {lineOf.has(n.id) ? ` (now on ${lineOf.get(n.id)})` : ""}
+                    </option>
+                  ))}
+                </select>
+                {movesFrom && (
+                  <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">It moves from {movesFrom}.</p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <ActionButton
+                    variant="secondary-sm"
+                    status={assign.isPending ? "pending" : "idle"}
+                    pendingLabel="Adding…"
+                    disabled={!canWrite || !chosen}
+                    title={refusal}
+                    onClick={() => {
+                      cameFrom.current = movesFrom;
+                      assign.mutate(chosen, {
+                        onSuccess: () => {
+                          setAdding(false);
+                          setNumberId("");
+                        },
+                      });
+                    }}
+                  >
+                    {movesFrom ? "Move it here" : "Add it"}
+                  </ActionButton>
+                  <ActionButton
+                    variant="secondary-sm"
+                    disabled={assign.isPending}
+                    onClick={() => {
+                      assign.reset();
                       setAdding(false);
-                      setNumberId("");
-                    },
-                  });
-                }}
-              >
-                {movesFrom ? "Move it here" : "Add it"}
-              </ActionButton>
-              <ActionButton
-                variant="secondary-sm"
-                disabled={assign.isPending}
-                onClick={() => {
-                  assign.reset();
-                  setAdding(false);
-                }}
-              >
-                Cancel
-              </ActionButton>
-            </div>
-            {feedback.error != null && <ProblemNotice error={feedback.error} />}
-            {feedback.error instanceof ApiProblem && feedback.error.code === NOT_ACTIVATED_CODE && (
-              <Link href={from(href(`/c/${session.orgSlug}/verify-business`))} className={SECONDARY_BUTTON_SM}>
-                Verify your business
-              </Link>
+                    }}
+                  >
+                    Cancel
+                  </ActionButton>
+                </div>
+                {feedback.error != null && <ProblemNotice error={feedback.error} />}
+                {feedback.error instanceof ApiProblem && feedback.error.code === NOT_ACTIVATED_CODE && (
+                  <Link href={from(href(`/c/${session.orgSlug}/verify-business`))} className={SECONDARY_BUTTON_SM}>
+                    Verify your business
+                  </Link>
+                )}
+              </div>
             )}
           </div>
         )}

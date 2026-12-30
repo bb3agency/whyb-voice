@@ -763,9 +763,9 @@ def opening_redone_line_problems(script: CallScript) -> list[str]:
     copies. `script_lint.opening_redone_problems` reads only the English instructions, and on
     the Varsha call of 21 Nov 2026 (10:14) the first step's line greeted the person by name
     and asked whether they could talk, straight after the opening had asked."""
-    openings = [line for line in (script.opening_line, script.outbound_opening_line) if line]
-    if not any(line.strip() for line in openings):
-        return []
+    openings = [
+        line for line in (script.opening_line, script.outbound_opening_line) if line.strip()
+    ]
     questions = [s for line in openings for s in sentences(line) if is_question(s)]
     said = [clause for line in openings for clause in _clauses(line)]
     found: list[str] = []
@@ -773,6 +773,14 @@ def opening_redone_line_problems(script: CallScript) -> list[str]:
     # language, and a Rytu Khata step's Telugu line greeted again after the opening
     # (23 Nov 2026) while its English example did not.
     lines = [step_line(script, i) for i in range(len(script.stages))] + scenario_lines(script)
+    if not openings:
+        # The call opens with the agent's standard line, whose words are not in the script. The
+        # first step may be the one that greets; any later step greets a second time.
+        return [
+            f"{path}: greets again in the middle of the call; start this step from its own point."
+            for path, line in lines
+            if line.strip() and not path.startswith("stages.0.") and opened_again(line)
+        ]
     for path, line in lines:
         # A busy caller's example answers "not now" with a later time, which is about when
         # to talk by design.

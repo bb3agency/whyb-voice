@@ -16,6 +16,7 @@ from apps.api.first_run.later_knowledge import rewrite_first_work
 from apps.api.first_run.models import MAX_QUESTION_RUNS
 from apps.api.inbound import lines
 from apps.api.teach import facts as fact_store
+from apps.api.tenancy.business_profile import load_profile
 from apps.workers import campaign_script, script_context
 from apps.workers import first_run as worker
 from sqlalchemy import text
@@ -428,3 +429,101 @@ async def test_an_empty_description_saved_again_keeps_the_answers() -> None:
         )
         again = await service.save_brief(session, tenant_id=tenant_id, brief="")
     assert [a["text"] for a in again.answers] == ["Open since 1998."]
+
+
+# ------------------------------------------------------------------ changing their mind
+
+
+async def _profile_faqs(tenant_id: uuid.UUID) -> list[str]:
+    async with tenant_session(tenant_id) as session:
+        return [faq.answer for faq in (await load_profile(session, tenant_id=tenant_id)).faqs]
+
+
+async def test_an_answer_taken_back_leaves_every_place_it_reached(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: an owner goes back and skips, or empties, an answer they gave, and the agent
+    goes on saying it: it stayed on the run, in the goal, among the pinned facts and in
+    Business details, with no way on the screen to take it out."""
+    writer = Writer(monkeypatch)
+    writer.questions = [
+        _question("How long is the free setup?"),
+        _question("Do you deliver?") | {"maps_to": "facts"},
+        _question("What must it never do?"),
+    ]
+    tenant_id = await _tenant("clinic")
+    headers = await _owner(tenant_id)
+    await _brief(headers)
+    assert await writer.runs(tenant_id) == "ready"
+    async with _client() as http:
+        run = (await http.get("/v1/first-run", headers=headers)).json()
+    ids = {q["prompt"]: q["id"] for q in run["questions"]["items"]}
+    setup, deliver, never = (ids[q["prompt"]] for q in writer.questions)
+    await _answers(
+        headers,
+        {"id": setup, "text": "Three weeks."},
+        {"id": deliver, "text": "Free in Kukatpally."},
+        {"id": never, "text": "Never offer a discount."},
+    )
+    await _agent(headers)
+    await _work(headers)
+    assert "Three weeks." in (await _campaign(tenant_id)).task
+    assert await _profile_faqs(tenant_id) == ["Free in Kukatpally."]
+
+    async with _client() as http:
+        out = await http.post(
+            "/v1/first-run/answers",
+            headers=headers,
+            json={"answers": [], "taken_back": [setup, deliver, never]},
+        )
+    assert out.status_code == 200, out.text
+    assert out.json()["questions"]["answers"] == []
+    assert "Three weeks." not in (await _campaign(tenant_id)).task
+    assert "discount" not in (await _campaign(tenant_id)).task
+    assert await _profile_faqs(tenant_id) == []
+    async with tenant_session(tenant_id) as session:
+        pinned = [fact.text for fact in await fact_store.list_facts(session) if fact.pinned]
+    assert not [fact for fact in pinned if "discount" in fact]
+
+
+async def test_what_the_owner_has_said_another_way_since_is_not_taken_with_the_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    writer = Writer(monkeypatch)
+    writer.questions = [_question("Do you deliver?") | {"maps_to": "facts"}]
+    tenant_id = await _tenant("retail")
+    headers = await _owner(tenant_id)
+    await _brief(headers)
+    await writer.runs(tenant_id)
+    await _answers(headers, {"id": "q1", "text": "Free in Kukatpally."})
+    async with _client() as http:
+        await http.patch(
+            "/v1/business-profile",
+            headers=headers,
+            json={"faqs": [{"question": "Do you deliver?", "answer": "Everywhere, Rs 60."}]},
+        )
+        await http.post(
+            "/v1/first-run/answers", headers=headers, json={"answers": [], "taken_back": ["q1"]}
+        )
+    assert await _profile_faqs(tenant_id) == ["Everywhere, Rs 60."]
+
+
+async def test_a_tab_left_open_cannot_answer_a_question_it_never_showed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """New questions take the old ones' ids, so an old tab's answer to "How long is the free
+    setup?" would be filed under "Do you train the staff?" and said to callers as that."""
+    writer = Writer(monkeypatch)
+    writer.questions = [_question("Do you train the staff?")]
+    tenant_id = await _tenant("clinic")
+    headers = await _owner(tenant_id)
+    await _brief(headers)
+    await writer.runs(tenant_id)
+    old = {"id": "q1", "prompt": "How long is the free setup?", "text": "Three weeks."}
+    async with _client() as http:
+        refused = await http.post("/v1/first-run/answers", headers=headers, json={"answers": [old]})
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["type"].endswith("first_run_answer_mismatch")
+        run = (await http.get("/v1/first-run", headers=headers)).json()
+    assert run["questions"]["answers"] == []
+    await _answers(headers, old | {"prompt": "Do you train the staff?", "text": "Yes, one hour."})

@@ -407,12 +407,14 @@ describe("what is left of the trial, on its card", () => {
     expect(page.meter()?.getAttribute("aria-valuenow")).toBe("0");
     expect(page.text()).toContain("Trial ended");
     expect(page.text()).not.toContain("used up");
+    expect(page.text()).not.toContain("Test calls: any time");
     fireEvent.click(screen.getByText("How test calls work"));
     expect(page.text()).not.toContain("Your trial ends");
   });
 
   it("names no figure where the minutes have no limit", async () => {
     const page = await shown({ free_minutes: null, minutes_left: null });
+    expect(page.text()).toContain("Test calls: any time");
     expect(screen.getByRole("heading", { name: "No minute limit" })).toBeTruthy();
     expect(page.meter()).toBeNull();
   });

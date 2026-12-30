@@ -119,6 +119,24 @@ describe("a campaign's sections as rows (D-1202)", () => {
     expect(container.contains(at)).toBe(true);
   });
 
+  it("let a state drop under the name on a phone, never cut inside a word", () => {
+    render(
+      <FoldGroup rows>
+        <FoldSection title="Script" tone="script" aside="15 questions">x</FoldSection>
+        <FoldSection title="Agent" tone="agent" value="Anjali">x</FoldSection>
+      </FoldGroup>,
+    );
+    const state = screen.getByText("15 questions");
+    // jsdom draws nothing, so this pins what makes it so: the name and its state share a line that
+    // wraps, apart from the arrow, and the state gives up no width of its own to stay on it.
+    expect(state.parentElement?.className).toContain("max-sm:flex-wrap");
+    expect(state.parentElement?.contains(screen.getByRole("button", { name: "Script" }))).toBe(true);
+    expect(state.parentElement?.querySelector(".lucide-chevron-down")).toBeNull();
+    expect(state.className).not.toContain("max-sm:min-w-0");
+    expect(state.className).not.toContain("overflow-wrap:anywhere");
+    expect(screen.getByText("Anjali").parentElement?.className).not.toContain("flex-wrap");
+  });
+
   it("offer no Open all over a single row", () => {
     render(<FoldGroup rows><FoldSection title="Calls" tone="people" defaultOpen>x</FoldSection></FoldGroup>);
     expect(body("Calls").hidden).toBe(false);

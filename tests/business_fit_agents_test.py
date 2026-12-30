@@ -31,6 +31,7 @@ from sqlalchemy import text
 from tests.agent_test_loop_test import BRIEF as TEST_BRIEF
 from tests.api_security_test import _make_tenant
 from tests.business_copy_test import _capability, _not_selling, copy_dict
+from whyb_shared.call_script import ScriptPolicies
 
 #: Words that assume a sale or a booking, which a free app's helpline must never be given.
 SELLING = re.compile(
@@ -226,6 +227,16 @@ def test_the_writer_is_told_what_the_business_does() -> None:
     assert "takes no bookings" not in ScriptBrief(business_name="Acme").user_message()
 
 
+def test_the_writer_is_not_told_of_bookings_nobody_judged() -> None:
+    """A new account's first script is often asked for before its business is judged. A switch left
+    on lets the agent book; it does not make a spice shop a place whose callers book times."""
+    allowed = UNKNOWN.for_agent(ScriptPolicies())
+    assert allowed.assumes_booking
+    assert allowed.brief_text() == ""
+    judged = replace(UNKNOWN, takes_bookings=True).for_agent(ScriptPolicies())
+    assert "callers book times with it" in judged.brief_text()
+
+
 def test_the_practice_caller_writer_is_told_what_the_business_does() -> None:
     told = agent_test_ai.brief_text(replace(TEST_BRIEF, fit=HELPLINE))
     assert "does not tell callers prices" in told
@@ -417,7 +428,7 @@ async def test_the_script_writer_is_given_this_agents_own_job() -> None:
     bookings off is not briefed as a seller, whatever the business does."""
     from apps.api.agents import script_builder, script_proposals
     from tests.conftest import create_org_with_receptionist
-    from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript, ScriptPolicies
+    from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
 
     created = await create_org_with_receptionist(
         name="Fit Lane H",

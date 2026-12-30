@@ -376,7 +376,10 @@ async def read_recording(recording_id: UUID, session: Session, _: Owner) -> Reco
         "`first_run_answer_mismatch` otherwise. Every answer is kept with its question and "
         "given to the script writer; one whose question has `maps_to` is also merged into "
         "that business-profile section (`PATCH /v1/business-profile`'s own save), so every "
-        "agent of the business learns it. A skipped question is left out."
+        "agent of the business learns it. A skipped question is left out; one answered before "
+        "and now skipped or cleared is named in `taken_back`, and its answer goes from every "
+        "place it had reached. `prompt` is the question as it was shown: an answer to one the "
+        "account is no longer asked is refused."
     ),
 )
 async def post_answers(
@@ -389,6 +392,7 @@ async def post_answers(
         answers=[
             service.GivenAnswer(
                 id=answer.id,
+                prompt=answer.prompt,
                 choices=tuple(answer.choices),
                 text=answer.text,
                 services=tuple(answer.services),
@@ -405,13 +409,18 @@ async def post_answers(
             for answer in payload.answers
         ],
         user_id=principal.client_user_id,
+        taken_back=payload.taken_back,
     )
     await _audit(
         session,
         principal,
         request,
         "first_run.answers",
-        {"answers": len(payload.answers), "sections": sorted(sections)},
+        {
+            "answers": len(payload.answers),
+            "taken_back": len(payload.taken_back),
+            "sections": sorted(sections),
+        },
     )
     return await _out(session, principal.tenant_id)
 

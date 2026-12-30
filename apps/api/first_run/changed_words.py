@@ -45,6 +45,10 @@ def _by_question(said: str) -> dict[str, str]:
     return {part.split("\n", 1)[0]: part for part in _NEXT_ANSWER.split(said) if part.strip()}
 
 
+def _unmapped(row: Any) -> list[dict[str, Any]]:
+    return [a for a in row.answers or [] if isinstance(a, dict) and not a.get("maps_to")]
+
+
 #: How far under the main task's limit a cut one may end: the space at the cut is dropped.
 _CUT_SLACK: Final = 20
 
@@ -65,8 +69,11 @@ def _task_now(held: str, *, before: Any, now: Any, job: FirstWork) -> str | None
     if not any(_is_it(words, was, held) for was in (work_words(before, job), before.brief or "")):
         return None
     answers = _by_question(said_then.strip())
-    unmapped = [a for a in now.answers or [] if isinstance(a, dict) and not a.get("maps_to")]
-    answers |= _by_question(answers_for_script(unmapped))
+    unmapped = _by_question(answers_for_script(_unmapped(now)))
+    # An answer the owner took back leaves the work with the run it was on.
+    for question in _by_question(answers_for_script(_unmapped(before))).keys() - unmapped.keys():
+        answers.pop(question, None)
+    answers |= unmapped
     said = "\n".join(answers.values())
     limit = workspace.MAIN_TASK_MAX
     end = f"\n\n{ANSWERS_LEAD}\n{said}"[:limit] if said else ""

@@ -1419,6 +1419,12 @@ h6 {
   /* Nilo SemiBold */
 }
 
+/* A box that offers the names used before opens them as somebody types. Chrome also draws a
+ * black arrow of its own in it, unlike every other arrow here and unreadable on the dark page. */
+input[list]::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
 /*
  * Scrollbars in the brand green, everywhere: the app shells, the sidebar and the public site.
  *

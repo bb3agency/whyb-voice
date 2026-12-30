@@ -345,6 +345,9 @@ export function FoldSection({
     [hint, info],
   );
   if (row) {
+    // On a phone what waits stands beside the name while both fit, and under it when they do not
+    // (large text, a long state), so neither is cut inside a word.
+    const waits = aside != null && phoneAside && !(open && about);
     return (
       <section ref={sectionRef} id={id} hidden={hidden} data-fold-row className="scroll-mt-24 border-line bg-surface">
         <div
@@ -353,7 +356,8 @@ export function FoldSection({
         >
           {/* A long name takes a second line where the row is short, and never the place of the arrow
               or of a state (`data-chip`), which is said whole. */}
-          <h2 className="min-w-33 shrink sm:min-w-36.5">
+          <div className={waits ? "contents max-sm:flex max-sm:min-w-0 max-sm:flex-1 max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1" : "contents"}>
+          <h2 className={`min-w-33 shrink sm:min-w-36.5 ${waits ? "max-sm:grow max-sm:basis-33" : ""}`}>
             {/* As in the card below: the button holds the name alone and its ::after is the whole row. */}
             <button
               type="button"
@@ -374,18 +378,18 @@ export function FoldSection({
               <span className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{title}</span>
             </button>
           </h2>
-          <div className={`pointer-events-none min-w-0 flex-1 truncate text-body text-ink-muted sm:has-[[data-chip]]:min-w-min ${aside && phoneAside ? "max-sm:invisible" : ""}`}>{value}</div>
+          <div className={`pointer-events-none min-w-0 flex-1 truncate text-body text-ink-muted sm:has-[[data-chip]]:min-w-min ${waits ? "max-sm:hidden" : aside && phoneAside ? "max-sm:invisible" : ""}`}>{value}</div>
           {/* An open row on a phone has its (i) as well, and under 390px the arrow no longer fitted; what
               waits is on screen under it by then. */}
           {aside ? (
             <span
               data-place="festival"
-              // On a phone the name gives way first; past that this wraps, or the arrow leaves the screen.
-              className={`pointer-events-none max-sm:min-w-0 max-sm:shrink-[0.01] sm:shrink-0 rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place) ${phoneAside && !(open && about) ? "" : "max-sm:hidden"}`}
+              className={`pointer-events-none sm:shrink-0 rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place) [overflow-wrap:break-word] ${waits ? "max-sm:ml-auto max-sm:max-w-full" : "max-sm:hidden"}`}
             >
               {aside}
             </span>
           ) : null}
+          </div>
           {action && !(open && actionWhileShut) ? (
             <span className="relative shrink-0">{action}</span>
           ) : null}

@@ -94,7 +94,10 @@ describe("questions that change while the step is open", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(calls.some((call) => call.path === "/v1/first-run/answers")).toBe(true));
     const sent = calls.find((call) => call.path === "/v1/first-run/answers");
-    expect(JSON.parse(sent?.body ?? "{}")).toEqual({ answers: [{ id: "value", text: "Open since 1998" }] });
+    expect(JSON.parse(sent?.body ?? "{}")).toEqual({
+      answers: [{ id: "value", prompt: "What is one thing to know?", text: "Open since 1998" }],
+      taken_back: [],
+    });
   });
 
   it("resumes on new questions that nobody has answered", () => {
@@ -109,6 +112,46 @@ describe("questions that change while the step is open", () => {
       });
     expect(resumeStage({ run: asked(true), agent: null, calls: undefined })).toBe("questions");
     expect(resumeStage({ run: asked(false), agent: null, calls: undefined })).toBe("agent");
+  });
+});
+
+describe("an answer taken back", () => {
+  const answered = run({
+    questions: {
+      status: "ready",
+      items: [question("q1", "Do you deliver?"), question("q2", "Which days are you closed?")],
+      answers: [
+        { id: "q1", words: "Free in the city", earlier: true },
+        { id: "q2", words: "Sundays", earlier: true },
+      ],
+      disclosure: null,
+    },
+  });
+  const sentBy = async (press: () => Promise<void>) => {
+    const { calls } = await open({ "/v1/first-run": answered, "POST /v1/first-run/answers": answered });
+    await screen.findByRole("heading", { name: "Do you deliver?" });
+    await press();
+    await waitFor(() => expect(calls.some((call) => call.path === "/v1/first-run/answers")).toBe(true));
+    return JSON.parse(calls.find((call) => call.path === "/v1/first-run/answers")?.body ?? "{}");
+  };
+
+  it("is named when its question is skipped, so the agent stops saying it", async () => {
+    const sent = await sentBy(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Skip this question" }));
+      await screen.findByRole("heading", { name: "Which days are you closed?" });
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    });
+    expect(sent.taken_back).toEqual(["q1"]);
+    expect(sent.answers.map((one: { id: string }) => one.id)).toEqual(["q2"]);
+  });
+
+  it("is named when its box is emptied, and one nobody touched stays", async () => {
+    const sent = await sentBy(async () => {
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Skip the rest" }));
+    });
+    expect(sent.taken_back).toEqual(["q1"]);
+    expect(sent.answers.map((one: { id: string }) => one.id)).toEqual(["q2"]);
   });
 });
 

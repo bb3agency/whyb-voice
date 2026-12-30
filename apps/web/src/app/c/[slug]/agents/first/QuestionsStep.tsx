@@ -114,7 +114,15 @@ export function QuestionsStep({
       questions.filter((entry) => keep.has(entry.id)),
       drafts,
     );
-    if ((sent.answers ?? []).length > 0) await answer.mutateAsync(sent);
+    // The question goes with its answer: new questions take the ids of the old ones, and a tab left
+    // open may still show the old.
+    const said = (sent.answers ?? []).map((one) => ({ ...one, prompt: questions.find((entry) => entry.id === one.id)?.prompt }));
+    // Given before and skipped or emptied now: without its name the server would keep it, and the
+    // agent would go on saying it.
+    const takenBack = (run.questions.answers ?? [])
+      .map((held) => held.id)
+      .filter((id) => questions.some((entry) => entry.id === id) && !said.some((one) => one.id === id));
+    if (said.length > 0 || takenBack.length > 0) await answer.mutateAsync({ answers: said, taken_back: takenBack });
     onDone();
   };
   const go = (keep: ReadonlySet<string>, drafts?: Readonly<Record<string, DraftAnswer>>) =>
