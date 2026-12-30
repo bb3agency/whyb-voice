@@ -81,7 +81,7 @@ export function Calendar({
   label = say("Choose a date"),
   previousMonthLabel = say("Previous month"),
   nextMonthLabel = say("Next month"),
-  todayLabel = "today",
+  todayLabel = say("today"),
   focusOnMount = false,
 }: CalendarProps) {
   const today = useMemo(() => todayIST(), []);
