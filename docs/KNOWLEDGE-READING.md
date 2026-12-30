@@ -90,7 +90,7 @@ trade (a clinic's symptoms, an emergency step) reaches calls to other businesses
 
 ## 4. Knowledge while signing up (D-1351)
 
-The first step has one optional part, "What it should know": files, a website, a typed note.
+The first step has one optional part, "Tell it more about your business": files, a website, a typed note.
 `FirstRunOut` gains `websites: SiteOut[]`. The questions, training, goal and script wait up to a
 minute for what is still being read. Knowledge added later rewrites the first script while it is
 still Pip's and its work is still a draft.

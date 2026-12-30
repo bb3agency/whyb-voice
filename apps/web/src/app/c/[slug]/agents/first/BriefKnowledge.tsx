@@ -177,11 +177,14 @@ export function BriefKnowledge({ knowledge }: { knowledge: Knowledge }) {
   });
   return (
     <section aria-labelledby={titleId}>
-      <div className="mb-3 flex items-baseline gap-2">
-        <h3 id={titleId} className={PART}>
-          What it should know
-        </h3>
-        <span className="text-meta text-ink-muted">Optional</span>
+      <div className="mb-3">
+        <div className="flex items-baseline gap-2">
+          <h3 id={titleId} className={PART}>
+            Tell it more about your business
+          </h3>
+          <span className="text-meta text-ink-muted">Optional</span>
+        </div>
+        <p className="mt-0.5 text-meta text-ink-muted">Its answers and script are written from what you add.</p>
       </div>
       <div role="group" aria-labelledby={titleId} className="grid grid-cols-3 gap-2">
         {WAYS.map(({ way: one, label, icon: Icon }) => (

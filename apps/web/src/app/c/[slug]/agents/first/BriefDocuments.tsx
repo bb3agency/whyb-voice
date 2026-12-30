@@ -31,7 +31,7 @@ import { ACCEPT_ATTRIBUTE, MAX_UPLOAD_MB, READ_KINDS_LINE } from "../../knowledg
  * any other and every agent uses it. Its words also go to the question and script writers,
  * with customers' numbers and emails removed first.
  *
- * On the first card it is one of the three ways of "What it should know" (`BriefKnowledge`): its
+ * On the first card it is one of the three ways of "Tell it more about your business" (`BriefKnowledge`): its
  * way opens the kit's `FileDrop`, and the files stand there as chips, the one being sent included.
  * A file dropped anywhere on the card is sent too (`onDrop`). `useBriefDocuments` is the one sender.
  */

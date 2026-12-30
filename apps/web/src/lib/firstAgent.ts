@@ -444,7 +444,7 @@ export function documentLine(document: FirstRunDocument): string {
 }
 
 /**
- * Why the brief's Continue must wait, or null when it need not. What it should know never holds it:
+ * Why the brief's Continue must wait, or null when it need not. Tell it more about your business never holds it:
  * the questions and the script wait on the server for what is still being read (D-1351).
  */
 export function briefWaitingFor({

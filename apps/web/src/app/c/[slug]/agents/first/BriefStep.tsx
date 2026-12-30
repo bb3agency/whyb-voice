@@ -44,7 +44,7 @@ export const BRIEF_TITLE = "What should your agent do?";
  * neutral example only as a placeholder: an example kept as the box's value was saved on
  * Continue as if the owner had written it. The microphone takes up to three pieces of 30
  * seconds; each one's words are added to the box once heard, for the owner to correct, and
- * the audio is deleted as soon as it is heard. What it should know (a website, files, a note) is one
+ * the audio is deleted as soon as it is heard. Tell it more about your business (a website, files, a note) is one
  * optional part under the box (`BriefKnowledge`), and a file may be dropped anywhere on the card.
  * Continue never waits for that part: the server waits for what is still being read (D-1351).
  *

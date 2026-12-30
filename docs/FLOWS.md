@@ -83,7 +83,7 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
    questions. **Name and voice** (`PUT /v1/first-run/agent`) makes the agent from the
    admin's default agent (`agents/default_agent`) with no script of its own: its voice (the
    default's where this account can use it, else a Studio voice of its gender, or Clear with
-   the reason), its AI notice switched on by the `switch_on_first_notice` job, and Pip's
+   the reason), both notices off until the owner switches one on (D-1360), and Pip's
    company training saved as version 1. **What first?** (`POST /v1/first-run/work`) drafts
    an inbound line or a campaign whose script Pip writes. The card shows the name, voice
    and tier with a sample button, the opening line, the jobs, what it knows and what it

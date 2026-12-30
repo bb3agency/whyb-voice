@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 
 beforeEach(() => sessionStorage.clear());
 
-/** "What it should know" on the first card, and what we understood above the questions (D-1350, D-1351). */
+/** "Tell it more about your business" on the first card, and what we understood above the questions (D-1350, D-1351). */
 
 function run(over: Partial<FirstRun> = {}): FirstRun {
   return {
@@ -81,7 +81,7 @@ const posted = (calls: { method: string; path: string; body: string | null }[], 
 describe("what it should know, on the first card", () => {
   it("is optional, offers three ways, and opens nothing by itself", async () => {
     await open(run());
-    const part = await screen.findByRole("region", { name: "What it should know" });
+    const part = await screen.findByRole("region", { name: "Tell it more about your business" });
     expect(within(part).getByText("Optional")).toBeTruthy();
     expect(within(part).getAllByRole("button").map((button) => button.textContent)).toEqual(["Website", "File or photo", "Type it"]);
     expect(within(part).queryByRole("textbox")).toBeNull();

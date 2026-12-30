@@ -5223,8 +5223,11 @@ OPENING_CONTINUES_RULE: Final = (
 #: On a call we placed a hello is somebody picking up, who is owed the reason (D-958). On one we
 #: answer it is neither a yes nor an answer to "how can I help?", and an agent told that it is went
 #: straight to its first question (20 Dec 2026).
+#: "Never ask how to help" (test call of 30 Dec 2026): asked to speak English, then Telugu,
+#: then Hindi, an agent that had rung about its service asked "how can I help you?" each time and
+#: never came back to why it called. "They are there" paid for it.
 PLACED_CALL_HELLO_RULE: Final = (
-    " On a call you place, their first hello or yes, in any language, means they are there: say "
+    " When you call them, never ask how to help; a first hello or yes, in any language: say "
     "why you call, once, unless your first words did."
 )
 #: A call that follows another goes on from it (D-1170). The founder's call back of 20 Dec 2026
