@@ -127,7 +127,7 @@ describe("the header's menu", () => {
   });
 
   it("copies a web address that opens when it is pasted, not a path", async () => {
-    const writeText = vi.fn(async (_text: string) => {});
+    const writeText = vi.fn(async () => {});
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     try {
       await open();
