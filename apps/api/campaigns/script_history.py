@@ -91,7 +91,7 @@ TASK_CHANGED_KEY: Final = "task_changed"
 TASK_CHANGED_SQL: Final = (
     "script_heal_fixed = CASE WHEN script IS NULL OR main_task IS NOT DISTINCT FROM :task "
     "THEN script_heal_fixed ELSE script_heal_fixed || "
-    f"jsonb_build_object('{TASK_CHANGED_KEY}', clock_timestamp()) END"
+    "jsonb_build_object('task_changed', clock_timestamp()) END"
 )
 
 
