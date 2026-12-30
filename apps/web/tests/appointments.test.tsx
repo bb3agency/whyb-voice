@@ -221,6 +221,27 @@ describe("one person", () => {
     expect(sent(calls, "POST", `${ROOT}/ap-2/take-wanted-time`)).toHaveLength(1);
   });
 
+  it("moved to the time they asked for, the page goes to that day though nothing is asked any more", async () => {
+    const moved = { ...lakshmi, starts_at: lakshmi.wanted_at!, state: "booked" as const, needs_you: false, wanted_at: null, wanted_words: null };
+    let now: typeof lakshmi | typeof moved = lakshmi;
+    await show(dayOf([lakshmi]), {
+      // Slower than a paint, as a server is: the box that asked is gone before this comes.
+      [`GET ${ROOT}/ap-2`]: async () => {
+        const read = now;
+        await new Promise((done) => setTimeout(done, 60));
+        return detail(read, steps);
+      },
+      [`POST ${ROOT}/ap-2/take-wanted-time`]: async () => (now = moved),
+      [`GET ${ROOT}?day=2026-12-30`]: dayOf([moved], { day: "2026-12-30" }),
+    });
+    await press("Lakshmi Devi");
+    const drawer = await screen.findByRole("dialog", { name: "Lakshmi Devi" });
+    await within(drawer).findByText("Dr Rao. Booked by Asha on a call");
+    await press("Move it to then", drawer);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Move it to then" })).toBeNull());
+    expect(await screen.findByRole("heading", { name: "1 site visit tomorrow" })).toBeTruthy();
+  });
+
   it("is given another time, sent with what the change was made over", async () => {
     const { calls } = await show(dayOf([lakshmi]), {
       [`GET ${ROOT}/ap-2`]: detail(lakshmi, steps),
