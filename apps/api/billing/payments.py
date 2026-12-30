@@ -1374,6 +1374,21 @@ async def credit_captured_payment(
         ledger_entry_id=written.entry_id,
     )
 
+    log.info(
+        "razorpay_topup_recorded",
+        extra={"tenant_id": str(payment.tenant_id), "entry_id": str(written.entry_id)},
+    )
+    # THE ONE PAYMENT-CREDITED HOOK (D-697): the first payment ends a trial and refreshes the
+    # account's agents, in this transaction.
+    await on_payment_credited(
+        session,
+        tenant_id=payment.tenant_id,
+        amount_inr=payment.amount_inr,
+        via="wallet_topup",
+        returned_inr=payment.returned_inr,
+    )
+    # After the hook, which takes the account's own row: every save of the account takes that row
+    # and then its turn on the record, and a payment holding them the other way round waited for it.
     await write_audit(
         session,
         action="credit.topup",
@@ -1395,19 +1410,6 @@ async def credit_captured_payment(
             "lot_id": str(credited.lot_id) if credited.lot_id is not None else None,
             "repaid_overdraft_inr": str(credited.repaid_overdraft_inr),
         },
-    )
-    log.info(
-        "razorpay_topup_recorded",
-        extra={"tenant_id": str(payment.tenant_id), "entry_id": str(written.entry_id)},
-    )
-    # THE ONE PAYMENT-CREDITED HOOK (D-697): the first payment ends a trial and refreshes the
-    # account's agents, in this transaction.
-    await on_payment_credited(
-        session,
-        tenant_id=payment.tenant_id,
-        amount_inr=payment.amount_inr,
-        via="wallet_topup",
-        returned_inr=payment.returned_inr,
     )
     if not payment.all_returned and not await account_is_open(session, payment.tenant_id):
         # The payment window opened before the account closed. The money buys nothing: nobody can
