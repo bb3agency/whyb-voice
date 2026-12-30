@@ -58,6 +58,24 @@ def test_the_time_and_day_beside_a_name_are_no_part_of_it() -> None:
     ]
 
 
+def test_a_name_that_begins_like_a_month_is_not_a_day() -> None:
+    text = (
+        "Name,Phone,Time\nJanaki 52,9876543210,4 pm\nMayuri 12,9876543211,5 pm\n"
+        "Mary 30,9876543212,6 pm\nUma Sept 3 2027,9876543213,7 pm\n"
+    )
+    assert _read(text) == [
+        ("Janaki 52", "31 Dec 16:00"),
+        ("Mayuri 12", "31 Dec 17:00"),
+        ("Mary 30", "31 Dec 18:00"),
+        ("Uma", "03 Sep 19:00"),
+    ]
+
+
+@pytest.mark.parametrize("day", ["3 Febuary", "Feb 3", "3rd february", "3-FEB"])
+def test_a_month_is_read_short_whole_or_misspelt(day: str) -> None:
+    assert lists.day_in(day, today=date(2026, 12, 30)) == date(2027, 2, 3)
+
+
 def test_a_day_right_after_the_number_is_not_read_into_it() -> None:
     text = (
         "Ravi 9876543210 31 Dec 4:30 pm\nSita 98765 43211 2/1 5 pm\n"

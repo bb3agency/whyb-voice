@@ -70,7 +70,8 @@ _NEAR_DAY: Final = re.compile(r"\b(?:day after tomorrow|tomorrow|today)\b", re.I
 #: As much of a name as a booking keeps (`schemas.Name`).
 _NAME_MAX: Final = 120
 _MONTHS: Final = (
-    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    "january", "february", "march", "april", "may", "june", "july", "august", "september",
+    "october", "november", "december",
 )  # fmt: skip
 
 
@@ -99,6 +100,16 @@ class Read:
     left_out: tuple[Skipped, ...]
 
 
+def _month(word: str) -> int | None:
+    """Which month a word is, short, whole or misspelt in its middle ("Sept", "Febuary"). Not by its
+    first letters alone: "Janaki 52" and "Mary 30" are people with their age."""
+    said = word.lower()
+    for number, month in enumerate(_MONTHS, start=1):
+        if said[:3] == month[:3] and (month.startswith(said) or said.endswith(month[-2:])):
+            return number
+    return None
+
+
 def day_in(text: str, *, today: date) -> date | None:
     """A day as an Indian desk writes one: 30/12, 30-12-2026, 30 Dec, 2026-12-30, tomorrow."""
     said = " ".join(text.lower().split())
@@ -107,12 +118,11 @@ def day_in(text: str, *, today: date) -> date | None:
             return today + timedelta(days=ahead)
     if (iso := _ISO_DAY.search(said)) is not None:
         return _day(int(iso[1]), int(iso[2]), int(iso[3]))
-    if (named := _NAMED_DAY.search(said)) is not None and named[2][:3] in _MONTHS:
-        month = _MONTHS.index(named[2][:3]) + 1
+    if (named := _NAMED_DAY.search(said)) is not None and (month := _month(named[2])) is not None:
         return _coming(int(named[1]), month, named[3], today)
     for first in _MONTH_FIRST.finditer(said):
-        if first[1][:3] in _MONTHS:
-            return _coming(int(first[2]), _MONTHS.index(first[1][:3]) + 1, first[3], today)
+        if (month := _month(first[1])) is not None:
+            return _coming(int(first[2]), month, first[3], today)
     if (numeric := _NUMERIC_DAY.search(said)) is not None:
         return _coming(int(numeric[1]), int(numeric[2]), numeric[3], today)
     return None
@@ -155,7 +165,7 @@ def _name_alone(said: str) -> str:
         left = pattern.sub(" ", left)
     for pattern, month in ((_NAMED_DAY, 2), (_MONTH_FIRST, 1)):
         for found in reversed(list(pattern.finditer(left))):
-            if found[month][:3].lower() in _MONTHS:
+            if _month(found[month]) is not None:
                 left = _blank(left, *found.span())
     if left != said:
         left = _NUMERIC_DAY.sub(" ", left)
