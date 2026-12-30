@@ -234,6 +234,14 @@ VOICEMAIL: Final = "voicemail_reached"
 HAND_OVER: Final = "transfer_call_to_team"
 #: Its urgent twin (D-1380): rings everybody chosen for urgent callers at once, day and night.
 URGENT_HAND_OVER: Final = "connect_urgent_caller"
+#: What the model is told of it, on a call and in the practice chat. Only what it does: when a call
+#: is urgent, and what to say first, is the prompt's own section (`engine.UrgentCalls`).
+URGENT_HAND_OVER_ASK: Final = (
+    "Connect this caller to the business's own people now, because the call is urgent as your "
+    "instructions on urgent calls say. It rings everybody chosen for urgent callers at once, at "
+    "any hour, and whoever picks up first is speaking with the caller at once. Unsure whether it "
+    "is urgent? Call it."
+)
 #: What the model is told of the first, on a call and in the practice chat.
 END_CALL_ASK: Final = (
     "Hang up. Call it in the same reply as your goodbye, once the person has what they need, says "
@@ -762,6 +770,7 @@ __all__ = [
     "SWAPS_MAX",
     "TOOL_ANSWER_MAX",
     "URGENT_HAND_OVER",
+    "URGENT_HAND_OVER_ASK",
     "VOICEMAIL",
     "CallManners",
     "CallReport",
