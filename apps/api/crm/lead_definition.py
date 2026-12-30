@@ -112,9 +112,11 @@ FIRST_GOAL_SQL: Final = (
 
 #: For a lead `l` at the goal stage: the business itself put their booking down (typed, on a list
 #: or in its own calendar) since they reached it, which is what moved them there or what answered
-#: it. Nobody waits for a follow-up then. A booking made on a call is news, and stays.
+#: it. Nobody waits for a follow-up then. A booking made on a call is news, and stays. One that is
+#: cancelled answers nobody: its person waits again (D-1359), unless another of theirs stands.
 BOOKED_BY_THE_BUSINESS_SQL: Final = (
     "EXISTS (SELECT 1 FROM appointments ap WHERE ap.lead_id = l.id AND ap.source <> 'call' "
+    "AND ap.state <> 'cancelled' "
     "AND ap.updated_at >= COALESCE(l.status_set_at, l.updated_at))"
 )
 

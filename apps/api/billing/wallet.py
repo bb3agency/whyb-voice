@@ -76,6 +76,7 @@ from apps.api.billing.engine_minutes import client_voice_tier
 from apps.api.billing.lots import OpenLot, read_open_lots
 from apps.api.billing.lots import runway as lot_runway
 from apps.api.billing.number_rental import RENTAL_CHARGE_META_KIND
+from apps.api.billing.open_voices import voice_not_open
 from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.billing.refund_hold import REFUND_HOLD_ROW_SQL
 from apps.api.billing.service import (
@@ -338,10 +339,10 @@ class WalletSummary:
     #: nothing.
     prepaid: bool
     runway: Runway
-    #: BOTH voice qualities, in catalogue order, or `None` when no minutes figure may be
-    #: quoted at all (an invoiced client, or one whose calling is on us during a trial).
-    #: Never a shorter list: a client shown only the quality they happen to use today could
-    #: not compare the two before switching an agent.
+    #: Every voice quality that is open, in catalogue order, or `None` when no minutes figure may
+    #: be quoted at all (an invoiced client, or one whose calling is on us during a trial).
+    #: Never only the quality this client uses today: they could not compare the two before
+    #: switching an agent.
     minutes_left: tuple[TierMinutes, ...] | None
     drawdown: Drawdown
     #: BOUGHT versus GIVEN, over the whole life of the wallet (D-535). The founder's own
@@ -735,7 +736,11 @@ async def tier_minutes(
     — so the key is composed from `VOICE_TIERS` rather than typed twice here; a tier added
     to that tuple then appears on this screen without a second edit, which is the property
     that keeps the picker, the wallet and the alert quoting the same set of qualities.
+
+    A voice that is not open is left out (D-1361): no agent can be put on it, so its minutes
+    cannot be spent, and the shorter of the two figures is the one the bar quotes.
     """
+    closed = await voice_not_open(session, at=datetime.now(UTC))
     minutes = await lot_runway(session, tenant_id=tenant_id, lots=lots)
     return tuple(
         TierMinutes(
@@ -746,6 +751,7 @@ async def tier_minutes(
             minutes=int(minutes[f"{tier}_minutes"]),
         )
         for tier in VOICE_TIERS
+        if closed is None or tier != closed[0]
     )
 
 

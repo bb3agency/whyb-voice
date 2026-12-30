@@ -26,6 +26,7 @@ from apps.api.healer.playbooks import (
     AGENT_VOICE_FAILED,
     CALL_MISTAKE_REACHING,
     CALL_MISTAKE_SEEN,
+    CAMPAIGN_HUNG_UP_ON,
     ENGINE_PLATFORM_OUTAGE,
     STATUS_POST,
     VOICE_DOMAIN_FAILING,
@@ -104,6 +105,12 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         meaning="The same callers rang again within minutes of a short or silent call. The "
         "healer checks the agent's line like a failing one.",
         next_step="If it is handed to you, read the agent's recent calls.",
+    ),
+    CAMPAIGN_HUNG_UP_ON: IncidentKind(
+        title="People end one campaign's calls at once",
+        meaning="Most people one campaign rang ended the call within ten seconds. If it goes on "
+        "after a repair, that campaign alone is paused; the agent goes on answering its line.",
+        next_step="If it is handed to you, read the campaign's opening and its recent calls.",
     ),
     VOICE_DOMAIN_FAILING: IncidentKind(
         title="Callers hear failures on many agents of one voice",
@@ -349,6 +356,10 @@ def progress(
             return "Not fixable automatically, handed to you"
         if outcome == "rolled_back":
             return "Script fix did not hold; the old script is back and it is handed to you"
+        if outcome == "campaign_held_for_person":
+            return (
+                "People ended its calls at once again; the campaign stays paused until you decide"
+            )
         if outcome == "held_for_person":
             return "Line broke again after it was given back; held until you switch it back on"
         if attempts == 0:
@@ -375,6 +386,10 @@ def progress(
         return "Platform quiet again; giving lines back, the rest in 5 minutes"
     if outcome.startswith("held:"):
         return _HELD.get(outcome.removeprefix("held:"), "Line held") + "; checking every 15 minutes"
+    if outcome == "campaign_held":
+        return "Its campaign is paused; the line still answers. Checking every 15 minutes"
+    if outcome == "campaign_probation":
+        return "Its campaign calls again; watching it for two hours"
     if outcome == "probation":
         return "Line given back; watching it for two hours"
     if outcome == "passing":

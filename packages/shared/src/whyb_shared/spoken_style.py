@@ -1080,7 +1080,9 @@ def reason_clause(openings: Mapping[str, str]) -> str:
     """What an introduced call to a lead says between the AI introduction and its question
     (D-945): the language's `outbound_reason`, else the statements of its `outbound` line
     with the greeting at their head dropped ("we are calling from {business}"). Before D-945
-    the introduced form kept only the question, so the first turn named no reason at all."""
+    the introduced form kept only the question, so the first turn named no reason at all. Where
+    the introduction names the business, `engine.join_first_words` leaves out a statement that
+    says only that (D-1359)."""
     own = openings.get(REASON_KEY, "").strip()
     if own:
         return own

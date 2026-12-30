@@ -409,9 +409,11 @@ async def test_a_credit_back_names_its_new_lot_and_taking_credit_away_names_none
 # --- 9 + 10: the client's own wallet ----------------------------------------------
 
 
-async def test_the_client_wallet_lots_read_carries_both_tiers_the_queue_and_the_overdraft() -> None:
-    """Shape 9. `tiers` carries BOTH voices always — a client shown only the quality they
-    use today could not compare the two before switching an agent."""
+async def test_the_client_wallet_lots_read_carries_both_tiers_the_queue_and_the_overdraft(
+    both_voices_open: None,
+) -> None:
+    """Shape 9. `tiers` carries BOTH voices while both are open — a client shown only the
+    quality they use today could not compare the two before switching an agent."""
     tenant_id = await _tenant()
     await add_lot(tenant_id, credits_inr="1000", rates=(Decimal("4.00"), Decimal("8.00")))
 

@@ -32,9 +32,8 @@ from pathlib import Path
 
 import pytest
 from apps.api.billing.credit_packs import PACK_CATALOGUE, pack_talk_time_minutes
+from apps.api.billing.open_voices import _NOT_YET_OPENED_NOTICE, _UNPRICED_VOICE_NOTICE
 from apps.api.billing.payment_routes import (
-    _NOT_YET_OPENED_NOTICE,
-    _UNPRICED_VOICE_NOTICE,
     RATE_CARD_CACHE_CONTROL,
     CreditPackOut,
     CreditPacksOut,
@@ -244,6 +243,19 @@ def test_the_guards_agree_the_route_is_public_and_bounded() -> None:
     zones = Path("infra/nginx/rate-zones.conf.template").read_text(encoding="utf-8")
     edge = re.search(r"zone=browser:\w+ rate=(\d+)r/m;", zones)
     assert edge is not None and profile_for(PATH, "GET").per_client == int(edge[1])
+
+
+async def test_a_recorded_message_is_priced_from_the_operators_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with _anonymous() as http:
+        body = (await http.get(PATH)).json()
+    assert (body["played_message_step_inr"], body["played_message_step_seconds"]) == ("0.75", 30)
+    monkeypatch.setattr(get_settings(), "played_message_step_inr", Decimal("1.10"))
+    monkeypatch.setattr(get_settings(), "played_message_step_seconds", 15)
+    async with _anonymous() as http:
+        body = (await http.get(PATH)).json()
+    assert (body["played_message_step_inr"], body["played_message_step_seconds"]) == ("1.10", 15)
 
 
 async def test_a_bearer_or_org_header_changes_nothing() -> None:

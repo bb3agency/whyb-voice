@@ -295,7 +295,9 @@ async def test_an_empty_wallet_projects_nothing_and_says_it_is_empty() -> None:
     assert runway.days is None
 
 
-async def test_the_runway_is_a_pair_priced_off_the_lots_not_a_balance_over_a_rate() -> None:
+async def test_the_runway_is_a_pair_priced_off_the_lots_not_a_balance_over_a_rate(
+    both_voices_open: None,
+) -> None:
     """D-547: `prepaid_minutes_left` divided ONE balance by ONE live list rate and is gone.
 
     A wallet is a queue of lots, each carrying the two per-minute rates its purchase was
@@ -318,7 +320,9 @@ async def test_the_runway_is_a_pair_priced_off_the_lots_not_a_balance_over_a_rat
     ], "the CLIENT's word for the tier travels with the figure; a vendor name never does"
 
 
-async def test_the_runway_never_quotes_a_minute_the_wallet_cannot_cover() -> None:
+async def test_the_runway_never_quotes_a_minute_the_wallet_cannot_cover(
+    both_voices_open: None,
+) -> None:
     """Floored, never rounded: a minute quoted that is not there is discovered mid-call."""
     tenant_id = await _tenant()
     await add_lot(tenant_id, credits_inr="9.99", rates=(Decimal("5"), Decimal("7")))

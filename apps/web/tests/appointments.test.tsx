@@ -259,6 +259,22 @@ describe("one person", () => {
     );
   });
 
+  it("may keep the time it had once its event was made to last all day", async () => {
+    // No time they asked for: the desk dragged it to a whole day in Google.
+    const untimed = { ...lakshmi, wanted_at: null, wanted_words: null };
+    const { calls } = await show(dayOf([untimed]), {
+      [`GET ${ROOT}/ap-2`]: detail(untimed, steps),
+      [`GET ${ROOT}/next-call?starts_at=${encodeURIComponent(at("17:15"))}`]: { at: at("16:20"), kind: "reminder", agent_name: "Asha", reason: null },
+      [`PATCH ${ROOT}/ap-2`]: { ...untimed, state: "booked", needs_you: false },
+    });
+    await press("Lakshmi Devi");
+    await press("Choose a time");
+    await press("Move it");
+    await waitFor(() =>
+      expect(sent(calls, "PATCH", `${ROOT}/ap-2`)).toEqual([{ expected_updated_at: lakshmi.updated_at, starts_at: at("17:15") }]),
+    );
+  });
+
   it("has a name put right after its day has passed, and stays on that day", async () => {
     const missed = booking({ late: true, starts_at: at("16:30", "2026-12-28") });
     const { calls } = await show(dayOf([missed]), {

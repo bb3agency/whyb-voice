@@ -157,8 +157,8 @@ export interface TrialStartDraft {
    * Omitted means the platform default; the route applies the same number. */
   erasureGraceDays?: number;
   /** The free test-call minutes (D-697): the trial ends when these are used, if that comes
-   * before its last day. */
-  freeMinutes: number;
+   * before its last day. Null for a paying client, whose trial ends on its date (D-1361). */
+  freeMinutes: number | null;
 }
 
 /**

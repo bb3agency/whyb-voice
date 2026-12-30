@@ -555,6 +555,16 @@ async def accept_agreements(
         await seed_business_profile(tenant_id, replace=False)
 
 
+@pytest.fixture
+def both_voices_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both rungs on sale, as in production: the engine these tests run on sells no Clear."""
+
+    async def none_closed(_session: Any, *, at: Any) -> None:
+        return None
+
+    monkeypatch.setattr("apps.api.billing.wallet.voice_not_open", none_closed)
+
+
 async def mark_paid_for_tests(tenant_id: uuid.UUID) -> None:
     """Make the account one that has made its first payment (D-697), so a trial given to it is
     the D-536 billing gift rather than a test-calls-only trial. Stamped directly rather than

@@ -87,7 +87,8 @@ class VoiceTierCompareOut(Strict):
     #: The rate this account's next minute on this tier is charged (its oldest open credit);
     #: null with no open credit.
     your_inr_per_min: Decimal | None
-    #: Whole minutes the wallet still buys on this tier; null with no open credit.
+    #: Whole minutes the wallet still buys on this tier; null with no open credit, or on a tier
+    #: that is not offered.
     minutes_left: int | None
     #: This IST month so far.
     minutes_this_month: Decimal
@@ -159,6 +160,7 @@ async def voice_tiers(session: Session, principal: BillingReader) -> VoiceTierCo
     }
     tiers: list[VoiceTierCompareOut] = []
     for tier in VOICE_TIERS:
+        offered = card.voice_not_offered != tier
         rate_field, minutes_key = columns[tier]
         rates = [Decimal(getattr(pack, rate_field)) for pack in card.packs]
         spoken = usage.by_voice.get(tier)
@@ -166,11 +168,11 @@ async def voice_tiers(session: Session, principal: BillingReader) -> VoiceTierCo
             VoiceTierCompareOut(
                 tier=tier,
                 label=voice_tier_label(tier),
-                offered=card.voice_not_offered != tier,
+                offered=offered,
                 from_inr_per_min=min(rates),
                 to_inr_per_min=max(rates),
                 your_inr_per_min=yours.get(tier),
-                minutes_left=int(runway[minutes_key]) if has_lots else None,
+                minutes_left=int(runway[minutes_key]) if has_lots and offered else None,
                 minutes_this_month=spoken.minutes if spoken else Decimal("0"),
                 charged_this_month_inr=charged.get(tier, Decimal("0.00")),
                 includes=list(TIER_INCLUDES[tier]),

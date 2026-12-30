@@ -17,7 +17,7 @@ import pytest
 from apps.api.billing import trial_routes
 from apps.api.billing.trial_routes import router as trial_router
 from apps.api.billing.trial_routes import start_trial_confirmation
-from apps.api.billing.trials import end_trial, read_trial, start_trial
+from apps.api.billing.trials import EXPIRY_REASON, end_trial, read_trial, start_trial
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.owner_text import ist_moment
 from apps.api.db.session import tenant_session, untenanted_session
@@ -28,7 +28,7 @@ from apps.workers.trial_notices import (
     notify_trial_started,
 )
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist, mark_paid_for_tests
 
@@ -129,20 +129,28 @@ async def _admin_token() -> str:
     return f"dev:admin:{admin_id}"
 
 
-async def _open_through_the_route(tenant_id: UUID, days: int = 3) -> str:
+async def _post_trial(tenant_id: UUID, *, days: int, free_minutes: int | None) -> Response:
     app = FastAPI()
     install_error_handlers(app)
     app.include_router(trial_router)
     token = await _admin_token()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
-        posted = await http.post(
+        return await http.post(
             f"/v1/admin/tenants/{tenant_id}/trial",
             headers={
                 "Authorization": f"Bearer {token}",
                 "X-Confirm-Action": start_trial_confirmation(tenant_id, days),
             },
-            json={"days": days, "reason": "Founder promised three days.", "free_minutes": 30},
+            json={
+                "days": days,
+                "reason": "Founder promised three days.",
+                "free_minutes": free_minutes,
+            },
         )
+
+
+async def _open_through_the_route(tenant_id: UUID, days: int = 3) -> str:
+    posted = await _post_trial(tenant_id, days=days, free_minutes=30)
     assert posted.status_code == 201, posted.text
     return str(posted.json()["trial_id"])
 
@@ -480,6 +488,50 @@ async def test_unused_minutes_end_nothing(mailbox: Recorder) -> None:
     await _used_test_call(tenant_id, seconds=60)
     assert await trials_worker.close_if_minutes_used(tenant_id, now=now) is False
     assert mailbox.sent == []
+
+
+async def test_a_paying_clients_gift_ends_on_its_date_and_not_with_its_test_minutes(
+    mailbox: Recorder,
+) -> None:
+    """It was told its calls are on us until the date (D-1361): test calls past the minutes the
+    gift was opened with end nothing and mail nobody, and the date still does."""
+    from apps.workers import trials as trials_worker
+
+    tenant_id = await _tenant(paid=True)
+    now = datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        trial = await start_trial(
+            session, tenant_id=tenant_id, days=7, actor_user_id=None, at=now, free_minutes=2
+        )
+    await _used_test_call(tenant_id, seconds=600)
+
+    assert await trials_worker.close_if_minutes_used(tenant_id, now=now) is False
+    assert await trials_worker._close_if_expired(tenant_id, now=now) is False
+    async with tenant_session(tenant_id) as session:
+        running = await read_trial(session, tenant_id=tenant_id)
+    assert running is not None and running.is_active(at=now)
+    assert await trials_worker._close_if_expired(tenant_id, now=trial.ends_at) is True
+    async with tenant_session(tenant_id) as session:
+        ended = await read_trial(session, tenant_id=tenant_id)
+    assert ended is not None
+    assert (ended.status, ended.ended_at, ended.ended_reason) == (
+        "expired",
+        trial.ends_at,
+        EXPIRY_REASON,
+    )
+    assert mailbox.sent == []
+
+
+async def test_only_a_client_that_has_not_paid_is_given_minutes() -> None:
+    """The route keeps no minutes for a paying client, and will not open an unpaid client's
+    trial without them."""
+    paying, unpaid = await _tenant(paid=True), await _tenant(paid=False)
+    given = await _post_trial(paying, days=3, free_minutes=30)
+    assert (given.status_code, given.json()["free_minutes"]) == (201, None)
+    assert (await _post_trial(unpaid, days=3, free_minutes=30)).json()["free_minutes"] == 30
+    refused = await _post_trial(unpaid, days=3, free_minutes=None)
+    assert refused.status_code == 422
+    assert refused.json()["type"].endswith("trial_minutes_needed")
 
 
 def test_a_paid_account_is_told_its_calls_carry_on() -> None:

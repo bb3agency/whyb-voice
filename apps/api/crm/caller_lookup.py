@@ -19,7 +19,8 @@ does not book a second one as if they were new (D-1142). It says when, never wha
 `rang`, when this business last rang this number, whether it was taken and what the call was
 about (D-1172). Our own act and our own reason, never what was said on it: that is what the owner's
 memory switch and statement are about ("a short note of what they ask about"), so this is told with
-memory off and `earlier_calls` is not.
+memory off and `earlier_calls` is not. Where that call played a campaign's message, it is what the
+message said (D-1359): the business's own words, the same for everybody on its list.
 
 `earlier_calls`, on an engine that keeps no caller memory and for an agent whose owner switched
 memory on and accepted its statement (D-1098): what our own calls with this person said.
@@ -131,7 +132,7 @@ _OUR_SIDE_SQL: Final = text(
     "  WHERE phone_e164 = :p AND status = 'scheduled' AND requested_at > now() "
     "  AND NOT source_execution_id LIKE ANY(CAST(:ours AS text[]))) AS booked, "
     "rang.* FROM (SELECT 1) one LEFT JOIN LATERAL ("
-    "  SELECT c.created_at AS at, c.status, g.purpose, "
+    "  SELECT c.created_at AS at, c.status, g.purpose, c.played_s IS NOT NULL AS played, w.body, "
     "    c.callback_of_call_id IS NOT NULL AS follows, "
     "    (SELECT s.source_execution_id FROM scheduled_callbacks s WHERE s.last_call_id = c.id "
     "     LIMIT 1) AS source, "
@@ -139,6 +140,7 @@ _OUR_SIDE_SQL: Final = text(
     "      AND m.status <> 'completed' AND m.created_at < c.created_at "
     "      AND m.created_at > c.created_at - interval '1 day') AS missed "
     "  FROM calls c LEFT JOIN campaigns g ON g.id = c.campaign_id "
+    "  LEFT JOIN campaign_messages w ON w.id = c.played_message_id "
     "  WHERE c.direction = 'outbound' AND c.to_e164 = :p AND c.not_placed_reason IS NULL "
     "    AND c.status NOT IN ('queued', 'failed') "
     "    AND c.created_at > now() - make_interval(hours => :hours) "
@@ -149,6 +151,8 @@ _OUR_SIDE_SQL: Final = text(
 _TAKEN: Final = {"completed": "they answered", "ringing": "just now", "in_progress": "just now"}
 #: Said with the fact, so an agent with nothing to tell reads no rule about it.
 WHEN_TO_SAY_IT: Final = "Say so only if they bring it up"
+#: The most of a played message that is told: every word of one at the console's own limit for them.
+PLAYED_WORDS_MAX: Final = 1_000
 
 
 def _why_we_rang(rang: Any) -> str:
@@ -159,6 +163,9 @@ def _why_we_rang(rang: Any) -> str:
     from apps.api.follow_ups.runner import CALLBACK_PREFIX
     from apps.api.ingest.lead_policy import new_lead_attempt
 
+    if rang.played:
+        # Never the campaign's main task: no agent talked, and the person knows only the message.
+        return "we played them a message" if rang.status in _TAKEN else "to play them a message"
     source = rang.source or ""
     if source.startswith(CALLBACK_PREFIX) and rang.missed:
         return "because they had rung us"
@@ -207,7 +214,8 @@ async def _our_side(session: AsyncSession, *, phone_e164: str) -> tuple[str, str
     if row.at is None:
         return booked, ""
     at = row.at.astimezone(IST)
-    end = f". {WHEN_TO_SAY_IT}"
+    words = call_variable_value(row.body or "", PLAYED_WORDS_MAX) if row.played else ""
+    end = (f'. The message: "{words}"' if words else "") + f". {WHEN_TO_SAY_IT}"
     told = ", ".join(
         filter(
             None,
@@ -219,7 +227,7 @@ async def _our_side(session: AsyncSession, *, phone_e164: str) -> tuple[str, str
             ),
         )
     )
-    return booked, call_variable_value(told, MAX_VALUE_CHARS - len(end)) + end
+    return booked, call_variable_value(told, MAX_VALUE_CHARS - len(WHEN_TO_SAY_IT) - 2) + end
 
 
 async def booked_call_back(session: AsyncSession, *, phone_e164: str) -> str:

@@ -25,6 +25,9 @@ from whyb_shared.call_script import (
     substitute_variables,
 )
 from whyb_shared.engine import (
+    CALLER_HIDDEN_VARIABLE,
+    FORWARDED_LINE_RULE,
+    WITHHELD_NUMBER_RULE,
     AgentConfig,
     HandoffSpec,
     TurnDetection,
@@ -101,12 +104,19 @@ _OfficeSound = Literal["office", "office-quiet"]
 _ENGLISH_FIGURES: Final = "en-IN"
 
 
-def call_prompt(agent: HeldAgent) -> str:
-    """The instructions a call on this agent runs on, its `{{fields}}` still to be filled."""
+def call_prompt(agent: HeldAgent, *, number_hidden: bool = False) -> str:
+    """The instructions a call on this agent runs on, its `{{fields}}` still to be filled.
+    `number_hidden`: this caller's number is not theirs or was withheld, which an agent with no
+    forwarded number is told on that call alone."""
     if agent.override is not None:
         return agent.override[1]
-    composed = compose_engine_prompt(agent.config)
-    return with_call_frame(composed, agent.config)
+    cfg = agent.config
+    if number_hidden and not cfg.forwarded_line:
+        composed = compose_engine_prompt(cfg.model_copy(update={"forwarded_line": True}))
+        composed = composed.replace(FORWARDED_LINE_RULE, WITHHELD_NUMBER_RULE)
+    else:
+        composed = compose_engine_prompt(cfg)
+    return with_call_frame(composed, cfg)
 
 
 def first_words(agent: HeldAgent) -> str:
@@ -484,7 +494,8 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
     cfg = agent.config
     settings = get_settings()
     values: dict[str, str | None] = {**call.values}
-    prompt = substitute_variables(call_prompt(agent), values)
+    hidden = bool(values.get(CALLER_HIDDEN_VARIABLE))
+    prompt = substitute_variables(call_prompt(agent, number_hidden=hidden), values)
     speaking = _speaking(
         cfg,
         own_voice=call.own_voice,

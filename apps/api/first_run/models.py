@@ -44,8 +44,10 @@ MIN_BRIEF_CHARS: Final = 20
 MAX_RECORDINGS: Final = 3
 MAX_RECORDING_WORDS: Final = 2000
 #: How often the model may be asked per first run, each way. A bound on our cost: the owner
-#: can still edit everything on the agent's own page afterwards.
-MAX_QUESTION_RUNS: Final = 3
+#: can still edit everything on the agent's own page afterwards. The description is read each
+#: time it, its files, its website or the job changes, and a change past the bound is never read:
+#: a business that sells to clinics is taken for a clinic again. So it has ten (D-1361).
+MAX_QUESTION_RUNS: Final = 10
 MAX_BUILD_RUNS: Final = 3
 
 #: The questions at most that follow the brief: three (founder, 16 Nov 2026; D-863 had four).

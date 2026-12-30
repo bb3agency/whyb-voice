@@ -15,10 +15,9 @@ import {
   fetchPublicRateCard,
   headlineVoice,
   minuteRate,
+  openVoices,
   rateToTenThousandths,
   tierLabel,
-  VOICE_TIERS,
-  voiceNotOffered,
   type PublicRateCard,
   type VoiceTier,
 } from "@/lib/api/rateCard";
@@ -74,6 +73,13 @@ export const metadata: Metadata = publicPageMetadata({
 
 /** The sample call in the hero. Whole minutes, so no billing step changes what it costs. */
 const SAMPLE_MINUTES = 3;
+
+/** What a campaign that plays a recorded message costs, from the card; undefined until it says so. */
+function recordedMessages(card: PublicRateCard | null): string | undefined {
+  const price = card?.played_message_step_inr;
+  const step = card?.played_message_step_seconds;
+  return price && step ? `Recorded messages: ${formatINRExact(price)} for each started ${step} seconds.` : undefined;
+}
 
 /** Everything a bill can hold beside talk time, and how the time is counted. */
 function otherCharges(card: PublicRateCard | null): readonly Detail[] {
@@ -242,7 +248,7 @@ export default async function PricingPage() {
   const prices =
     rateCard === null
       ? []
-      : VOICE_TIERS.filter((voice) => voice !== voiceNotOffered(rateCard)).map((voice) =>
+      : openVoices(rateCard).map((voice) =>
           formatINRExact(minuteRate(rateCard, voice)),
         );
   const month = rateCard?.worked_month ?? null;
@@ -301,7 +307,7 @@ export default async function PricingPage() {
             </a>
           </Band>
         ) : null}
-        <Band id="metered" title="Other charges">
+        <Band id="metered" title="Other charges" lede={recordedMessages(rateCard)}>
           <Details className="mt-6 max-w-4xl" items={otherCharges(rateCard)} />
         </Band>
       </Chapter>

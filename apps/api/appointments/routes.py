@@ -803,7 +803,9 @@ async def change_one(
     starts_at = body.starts_at or row.starts_at
     ends_at = starts_at + lasts
     by, tenant_id = _actor(principal), _tenant(principal)
-    if (starts_at, ends_at) != (row.starts_at, row.ends_at):
+    # The time it had before its event was made to last all day is an answer too.
+    given_back = body.starts_at is not None and await service.waits_for_a_time(session, row)
+    if (starts_at, ends_at) != (row.starts_at, row.ends_at) or given_back:
         _refuse_past(starts_at, datetime.now(UTC))
         row = await service.move(
             session,
