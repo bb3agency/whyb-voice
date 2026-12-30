@@ -499,9 +499,9 @@ async def test_a_message_meta_was_too_busy_for_is_not_a_refusal(
     monkeypatch: pytest.MonkeyPatch, code: int, retried: bool
 ) -> None:
     """Meta sends its "try again" codes under a 400 too, and a 400 after a call is final."""
+    from apps.api.actions.execution import failed_in_passing
     from apps.api.integrations import egress_guard
     from apps.api.whatsapp import template_users
-    from apps.workers.client_actions import _transient
 
     async def values(_session: Any, *, values: list[str], **_kw: Any) -> list[str]:
         return values
@@ -542,7 +542,7 @@ async def test_a_message_meta_was_too_busy_for_is_not_a_refusal(
             audit=False,
         )
     assert not result.ok
-    assert _transient(result.status, result.payload) is retried
+    assert failed_in_passing(result.status, result.payload) is retried
 
 
 def test_every_builder_sends_template_values_on_one_line() -> None:
