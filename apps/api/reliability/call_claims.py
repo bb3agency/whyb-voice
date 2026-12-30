@@ -20,6 +20,7 @@ import os
 import re
 import struct
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 from urllib.parse import urlencode
@@ -40,6 +41,8 @@ from apps.api.reliability.engine_intake_keys import (
     sign_call_claim,
 )
 
+#: `ring` in a hand-over's addresses: everybody at once.
+RING_ALL: Final = "all"
 #: Where carriers reach voice-runtime, under `Settings.webhook_base_url`.
 CARRIER_PATH: Final = "/hooks/v1/carrier"
 CARRIERS: Final[tuple[CarrierName, ...]] = ("plivo", "exotel")
@@ -68,6 +71,7 @@ _CAME_BACK: Final = 4
 #: were written with stays 5 and the reconnect claim takes the next one.
 _FORWARD: Final = 5
 _AGAIN: Final = 6
+_ALSO: Final = 7
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +95,8 @@ class CallClaim:
     #: Every call to a number goes to `to_number` while a broken agent's line is held
     #: (`engine/carrier_hold.py`). Not about one call, so it is never judged by `fresh`.
     forwards: bool = False
+    #: Who is rung beside or after the one the hand-over claim names (`also_claim`).
+    also: tuple[str, ...] = ()
 
     def fresh(self, now: float | None = None) -> bool:
         age = (time.time() if now is None else now) - self.written_at
@@ -170,7 +176,7 @@ def _encoded(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def _claim(kind: int, *ids: str, numbers: tuple[str, str] | None = None) -> str:
+def _claim(kind: int, *ids: str, numbers: Sequence[str] | None = None) -> str:
     head = struct.pack(">BI", kind, int(time.time())) + b"".join(_pack_id(i) for i in ids)
     if numbers is None:
         return _encoded(head)
@@ -208,6 +214,12 @@ def hand_over_claim(ref: str, *, to: str, caller_id: str) -> str:
     return _claim(_HAND_OVER, ref, numbers=(caller_id, to))
 
 
+def also_claim(ref: str, *, to: Sequence[str]) -> str:
+    """Everybody rung beside or after the first (D-1380), in a claim of their own: voice-runtime is
+    deployed apart from the API, and one older than this reads the first alone and rings them."""
+    return _claim(_ALSO, ref, numbers=to)
+
+
 def forward_claim(*, to: str) -> str:
     """Where every caller of a held number is put through. The address it rides in lives as long
     as the hold and is withdrawn with it."""
@@ -232,11 +244,13 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
                 came_back=kind == _CAME_BACK,
                 again=kind == _AGAIN,
             )
-        if kind not in (_INBOUND, _HAND_OVER, _FORWARD):
+        if kind not in (_INBOUND, _HAND_OVER, _FORWARD, _ALSO):
             return None
         head = raw[: len(raw) - len(rest)]
         show = _numbers_mask(key, head, rest[:_NONCE]).decryptor()
         numbers = (show.update(rest[_NONCE:]) + show.finalize()).decode()
+        if kind == _ALSO:
+            return CallClaim(written_at, engine_call_id=named, also=tuple(numbers.split(",")))
         from_number, to_number = numbers.split(",")
     except (binascii.Error, IndexError, struct.error, ValueError):
         return None
@@ -330,20 +344,33 @@ def stream_address(
 
 
 def hand_over_address(
-    base: str, carrier: CarrierName, *, ref: str, to: str, caller_id: str, number: int
+    base: str,
+    carrier: CarrierName,
+    *,
+    ref: str,
+    to: str,
+    caller_id: str,
+    number: int,
+    also: Sequence[str] = (),
+    together: bool = False,
 ) -> str:
     """Where the carrier fetches the document that dials the person. `number` is which transfer of
-    the call this is, given back with everything said about it."""
-    claim = hand_over_claim(ref, to=to, caller_id=caller_id)
-    return callback_address(
-        base,
-        carrier,
-        "hand-over",
-        ref=ref,
-        claim=claim,
-        signature=sign_call_claim(claim),
-        transfer=str(number),
-    )
+    the call this is, given back with everything said about it. `also`: who else is rung, beside
+    `to` when `together` and otherwise after them."""
+    more = {**hand_over_query(ref, to=(to, *also), caller_id=caller_id), "transfer": str(number)}
+    if together:
+        more["ring"] = RING_ALL
+    return callback_address(base, carrier, "hand-over", ref=ref, **more)
+
+
+def hand_over_query(ref: str, *, to: Sequence[str], caller_id: str) -> dict[str, str]:
+    """`to`, who are to be rung, as an address of ours names them."""
+    claim = hand_over_claim(ref, to=to[0], caller_id=caller_id)
+    named = {"claim": claim, "signature": sign_call_claim(claim)}
+    if to[1:]:
+        rest = also_claim(ref, to=to[1:])
+        named |= {"also": rest, "also_signature": sign_call_claim(rest)}
+    return named
 
 
 def waiting_transfer_key(carrier_call_id: str) -> str:
@@ -381,13 +408,16 @@ __all__ = [
     "CARRIER_PATH",
     "CLAIM_FRESH_S",
     "EXOTEL_QUERY_MAX",
+    "RING_ALL",
     "CallClaim",
     "again_claim",
+    "also_claim",
     "callback_address",
     "came_back_claim",
     "forward_claim",
     "hand_over_address",
     "hand_over_claim",
+    "hand_over_query",
     "inbound_claim",
     "placed_claim",
     "played_message_key",

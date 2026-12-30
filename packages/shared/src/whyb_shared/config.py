@@ -97,6 +97,11 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         "THINNEST_TEST_CHAT_CALL_MODE",
         "THINNEST_TIMER_TURN_SILENCE_MS",
         "THINNEST_TURN_DETECTION",
+        # The hand-over the person took with a key, never switched on (D-1380).
+        "WARM_HAND_OVER_ACCEPT_KEY",
+        "WARM_HAND_OVER_ACCEPT_SECONDS",
+        "WARM_HAND_OVER_HOLD_MUSIC_URL",
+        "WARM_HAND_OVER_TENANT_IDS",
     }
 )
 
@@ -705,8 +710,9 @@ class Settings(BaseSettings):
     #: How long a caller and the person they were put through to may talk. The carrier ends
     #: the call there; the agent's own limit has ended the agent's part long before.
     hand_over_max_minutes: int = Field(default=120, ge=5, le=240)
-    #: How many times one caller may be put through. After one that nobody picks up the caller
-    #: comes back to the agent, and each try is half a minute of ringing to them.
+    #: How many times one caller may be put through, and as many again as urgent. After one that
+    #: nobody picks up the caller comes back to the agent, and each try is half a minute of ringing
+    #: to them for each person rung in turn.
     hand_over_tries: int = Field(default=1, ge=1, le=3)
     #: How many times one caller whose line to our loop broke is connected to it again. Each time
     #: they hear about two seconds of silence and the agent's sorry; a stream that cannot stay up
@@ -714,7 +720,8 @@ class Settings(BaseSettings):
     #: connects nobody again.
     own_loop_reconnects: int = Field(default=2, ge=0, le=3)
     #: How long a phone our own loop dials rings before the call counts as unanswered, and how
-    #: long the person a caller is put through to is rung before the caller comes back.
+    #: long each person a caller is put through to is rung before the next, or before the caller
+    #: comes back.
     own_loop_ring_seconds: int = Field(default=30, ge=15, le=60)
     hand_over_ring_seconds: int = Field(default=30, ge=10, le=60)
     #: How long the people chosen for an urgent caller are rung, all at once. Shorter than an
@@ -741,23 +748,6 @@ class Settings(BaseSettings):
     #: (`apps/voice-runtime/carrier_routes.py`). Under the 15 s Plivo gives our answer
     #: (plivo.com/docs/voice/xml/overview, read 22 Dec 2026) and nginx's own 15.
     own_loop_answer_hold_seconds: int = Field(default=13, ge=0, le=14)
-    #: The businesses whose callers are put through warm on Plivo (`engine/plivo_mpc`): the
-    #: person hears who is calling and why, and takes the call with a key, before the caller is
-    #: joined. Comma-separated account ids; empty means every hand-over is the plain transfer.
-    #: A string for `retrieval_shadow_tenant_ids`' reason; a malformed id is dropped.
-    warm_hand_over_tenant_ids: str | None = Field(default=None, max_length=2000)
-    #: The key the person presses to take a warm hand-over.
-    warm_hand_over_accept_key: Literal[
-        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "#"
-    ] = "1"
-    #: How long past the ringing a warm hand-over waits for the person to hear who is calling
-    #: and press the key, before the caller goes back to the agent.
-    warm_hand_over_accept_seconds: int = Field(default=30, ge=10, le=90)
-    #: An mp3 or wav address the caller hears while the person is rung on a warm hand-over.
-    #: Empty: silence. It must be reachable by the phone company.
-    warm_hand_over_hold_music_url: str | None = Field(
-        default=None, max_length=500, pattern=r"^https://\S+$"
-    )
     #: An opening held for the other person's hello starts after this much silence, where the
     #: client set no wait of their own. Two seconds: at four, two of the first four people to
     #: answer a real call heard nothing for that long and hung up as the opening began.

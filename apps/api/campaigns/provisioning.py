@@ -123,9 +123,7 @@ NOT_ACTIVATED_RULE: Final = "number_not_activated"
 # holding that carrier's auth id and token, renting numbers from it. True since our own call
 # loop (D-1097): `engine/carriers.PlivoCarrier.search`/`buy` and `ExotelCarrier` rent on our
 # carrier accounts, and `engine/number_papers` files the business's documents. It used to be
-# False and was cited as "this repository holds no telephony credential", which is why the
-# whisper was once called unachievable; holding the carrier account is also what makes the warm
-# hand-over possible (`engine/plivo_mpc`).
+# False and was cited as "this repository holds no telephony credential".
 #
 # It is NOT consulted by `number_provisioning_capability()`. Two questions, two answers: "do we
 # call a carrier directly" (this) and "may this deployment supply a number now" (the engine

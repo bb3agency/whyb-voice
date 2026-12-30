@@ -2,8 +2,7 @@
 
 Two kinds of request, and the rule for each:
 
-* **A document** (`answer`, `hand-over`, `forward`, `stream-over`, and the warm hand-over's
-  `warm-caller`, `warm-hold`, `warm-whisper`, `warm-after`): somebody is on the line
+* **A document** (`answer`, `hand-over`, `forward`, `stream-over`): somebody is on the line
   waiting for it. It is written from the request and the kept reading of our loop, with no
   database and no queue (hard rule 3), and says where this one call's audio goes or who the
   caller is being put through to. Only where our loop does not take the caller is the database
@@ -13,9 +12,7 @@ Two kinds of request, and the rule for each:
   through to their business's phone) records it only after the document has been sent.
 * **A callback** (`hangup`, `status`, `hand-over-result`, `phone-result`): what became of a
   call. It goes through the inbox every engine's deliveries go through, its body sealed, and a
-  worker reads it (`workers/voice_calls`). The warm hand-over's room events (`warm-room`,
-  `warm-person`) are answered at once: who joined is kept in Redis, and what needs the phone
-  company is queued (`workers/warm_hand_over`).
+  worker reads it (`workers/voice_calls`).
 
 AUTHENTICITY. The addresses are ones we wrote, and each carries `callback_key`, which only we
 and the phone company hold, derived from the intake key. Plivo also signs every request under its
@@ -39,10 +36,9 @@ import dataclasses
 import json
 import re
 import time
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from typing import Annotated, Any, Final, NoReturn
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
-from uuid import UUID
 from xml.sax.saxutils import escape, quoteattr
 
 from apps.api.core.alerting import alert
@@ -52,14 +48,15 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
-from apps.api.reliability import warm_hand_over as warm
 from apps.api.reliability.blocked_callers import turned_away, was_turned_away
 from apps.api.reliability.call_claims import (
     CARRIER_PATH,
+    RING_ALL,
     CallClaim,
     again_claim,
     callback_address,
     came_back_claim,
+    hand_over_query,
     inbound_claim,
     placed_claim,
     played_message_key,
@@ -115,7 +112,7 @@ from webhook_routes import (
     read_bounded,
     settle,
 )
-from whyb_shared import call_words, spoken_lines, voice_lines
+from whyb_shared import voice_lines
 from whyb_shared.carrier import CALLBACK_SECRET_PARAM, NOT_TAKEN_MESSAGE
 from whyb_shared.loop_places import LoopPlace, cloud_stands_in
 from whyb_shared.plivo_signature import NONCE_HEADER
@@ -188,6 +185,11 @@ _AFTER_THE_DOCUMENT: Final = dataclasses.replace(WEBHOOK_ACK, record=_not_an_ack
 _RefParam = Annotated[str, Query(max_length=200)]
 #: Which transfer of the call this is about.
 _TransferParam = Annotated[str, Query(pattern=r"^\d$")]
+#: Whose turn it is to be rung, from 0; whether everybody is rung at once; and who else is rung
+#: (`call_claims.also_claim`), ten numbers at the most.
+_TurnParam = Annotated[str, Query(pattern=r"^\d$")]
+_RingParam = Annotated[str, Query(pattern=rf"^({RING_ALL})?$")]
+_AlsoParam = Annotated[str, Query(max_length=400)]
 
 
 # --- the two documents ----------------------------------------------------------------------
@@ -241,17 +243,25 @@ def plivo_phone_document(
 
 
 def plivo_hand_over_document(
-    *, to: str, caller_id: str, result_address: str, after_address: str
+    *,
+    to: Sequence[str],
+    caller_id: str,
+    ring_s: int,
+    result_address: str,
+    after_address: str,
 ) -> str:
-    """Ring the person, showing the number the caller rang. When that is over the phone company
-    asks `after_address` what the call does next ("Dial Attributes", `action` and `redirect`)."""
+    """Ring `to`, showing the number the caller rang. Whoever picks up first has the caller at once,
+    with nothing said to them and no key to press (founder, D-1380), and the other phones stop
+    ringing. When that is over the phone company asks `after_address` what the call does next
+    ("Dial Attributes", `action` and `redirect`)."""
     cfg = get_settings()
+    numbers = "".join(f"<Number>{escape(number.lstrip('+'))}</Number>" for number in to)
     return (
         '<?xml version="1.0" encoding="UTF-8"?><Response>'
-        f'<Dial callerId={quoteattr(caller_id)} timeout="{cfg.hand_over_ring_seconds}" '
+        f'<Dial callerId={quoteattr(caller_id.lstrip("+"))} timeout="{ring_s}" '
         f'timeLimit="{cfg.hand_over_max_minutes * 60}" redirect="true" '
         f"action={quoteattr(after_address)} callbackUrl={quoteattr(result_address)}>"
-        f"<Number>{escape(to)}</Number></Dial></Response>"
+        f"{numbers}</Dial></Response>"
     )
 
 
@@ -304,9 +314,14 @@ def _reject(carrier: CarrierName, why: str) -> NoReturn:
 def _twice(request: Request) -> bool:
     """Whether the address says one of our own names twice. FastAPI gives a handler the last of
     a name and Plivo's signature is over the first. Plivo adds names of its own, never ours."""
-    ours = {p.alias for p in request.scope["route"].dependant.query_params}
     said = [name for name, _ in parse_qsl(request.url.query, keep_blank_values=True)]
-    return any(said.count(name) > 1 for name in (CALLBACK_SECRET_PARAM, *ours))
+    return any(said.count(name) > 1 for name in _our_names(request))
+
+
+def _our_names(request: Request) -> set[str]:
+    """What we write into this address ourselves, which is not the phone company's word."""
+    named = {p.alias for p in request.scope["route"].dependant.query_params}
+    return {CALLBACK_SECRET_PARAM, *named}
 
 
 def _form(raw: bytes) -> dict[str, str]:
@@ -413,8 +428,9 @@ async def carrier_fields(request: Request) -> dict[str, Any]:
     """What the phone company said: the query, then the body in whichever of the three forms it
     came (Exotel posts multipart unless asked otherwise). An unreadable body is no fields."""
     query: dict[str, Any] = {}
+    ours = _our_names(request)
     for key, value in request.query_params.multi_items():
-        if key not in (CALLBACK_SECRET_PARAM, "ref", "claim", "signature", "transfer"):
+        if key not in ours:
             query.setdefault(key, value)
     # A GET is signed by its address alone, so a body sent with one says nothing.
     raw = b"" if request.method == "GET" else await _body(request)
@@ -969,6 +985,39 @@ async def _note_phoned(carrier: CarrierName, call_id: str, lost: HeldCaller) -> 
         alert("ROUTE_HANDLER", "voice_phoned_unnoted", detail=type(exc).__name__, carrier=carrier)
 
 
+def _others(also: str, signature: str, ref: str) -> tuple[str, ...]:
+    """Who else is rung, when the address names them in our own hand."""
+    if not also:
+        return ()
+    rest = read_claim(also, signature)
+    if rest is None or rest.engine_call_id != ref or not rest.fresh():
+        log.warning("carrier_hand_over_others_unsigned")
+        return ()
+    return rest.also
+
+
+def _ring_document(
+    people: Sequence[str], *, ref: str, caller_id: str, transfer: str, turn: int, together: bool
+) -> str:
+    """Ring all of `people` at once, or the first of them with the rest in the address that is asked
+    when nobody picks up, so that each is rung without the caller going back to the agent between
+    them. Nobody is read from a database while the caller listens to it ring."""
+    cfg = get_settings()
+    base = cfg.webhook_base_url
+    told = {"transfer": transfer, "turn": str(turn)}
+    if together:
+        told["ring"] = RING_ALL
+    waiting = () if together else people[1:]
+    after = hand_over_query(ref, to=waiting, caller_id=caller_id) if waiting else {}
+    return plivo_hand_over_document(
+        to=people if together else people[:1],
+        caller_id=caller_id,
+        ring_s=cfg.urgent_ring_seconds if together else cfg.hand_over_ring_seconds,
+        result_address=callback_address(base, "plivo", "hand-over-result", ref=ref, **told),
+        after_address=callback_address(base, "plivo", "hand-over-after", ref=ref, **told, **after),
+    )
+
+
 @router.api_route("/plivo/hand-over", methods=["GET", "POST"], include_in_schema=False)
 async def plivo_hand_over(
     request: Request,
@@ -976,31 +1025,34 @@ async def plivo_hand_over(
     claim: _RefParam = "",
     signature: _RefParam = "",
     transfer: _TransferParam = "1",
+    ring: _RingParam = "",
+    also: _AlsoParam = "",
+    also_signature: _RefParam = "",
 ) -> Response:
     started = time.perf_counter()
     await _admit(request, "plivo")
-    who = read_claim(claim, signature)
-    if (
-        who is None
-        or not who.hands_over
-        or who.engine_call_id != ref
-        or not who.fresh()
-        or not who.to_number
-    ):
+    who = _put_through_to(ref, claim, signature)
+    if who is None:
         log.warning("carrier_hand_over_unsigned")
         return _measure(Response(_HANG_UP, media_type=_XML), started)
-    base = get_settings().webhook_base_url
-    document = plivo_hand_over_document(
-        to=who.to_number.lstrip("+"),
-        caller_id=who.from_number.lstrip("+"),
-        result_address=callback_address(
-            base, "plivo", "hand-over-result", ref=ref, transfer=transfer
-        ),
-        after_address=callback_address(
-            base, "plivo", "hand-over-after", ref=ref, transfer=transfer
-        ),
+    document = _ring_document(
+        (who.to_number, *_others(also, also_signature, ref)),
+        ref=ref,
+        caller_id=who.from_number,
+        transfer=transfer,
+        turn=0,
+        together=ring == RING_ALL,
     )
     return _measure(Response(document, media_type=_XML), started)
+
+
+def _put_through_to(ref: str, claim: str, signature: str) -> CallClaim | None:
+    """Who is rung next for the call `ref`; None for a claim that is not ours, or of another call,
+    or old."""
+    who = read_claim(claim, signature)
+    if who is None or not who.hands_over or who.engine_call_id != ref:
+        return None
+    return who if who.fresh() and who.to_number else None
 
 
 @router.api_route("/plivo/forward", methods=["GET", "POST"], include_in_schema=False)
@@ -1166,9 +1218,16 @@ async def plivo_hand_over_after(
     tasks: BackgroundTasks,
     ref: _RefParam = "",
     transfer: _TransferParam = "1",
+    turn: _TurnParam = "0",
+    ring: _RingParam = "",
+    claim: _RefParam = "",
+    signature: _RefParam = "",
+    also: _AlsoParam = "",
+    also_signature: _RefParam = "",
 ) -> Response:
-    """The person's leg is over. Nobody picked up: the caller goes back to the agent, on whichever
-    of our loops has room. They talked, or the caller has gone: the call ends.
+    """Nobody is on the phones that were rung any more. Nobody picked up: the next person is rung,
+    and after the last the caller goes back to the agent, on whichever of our loops has room. They
+    talked, or the caller has gone: the call ends.
 
     The leg is noted after the document is sent (`_note_person_leg`), not before: the caller
     hears nothing until Plivo has the document, and the inbox claim may wait up to its
@@ -1180,23 +1239,39 @@ async def plivo_hand_over_after(
     status = _word(fields, "DialStatus").lower()
     document = _OVER
     if call_id and status in _COMES_BACK and _known_ref(ref):
-        document = _SORRY
-        try:
-            standing, place = await _loop_stands()
-            if standing == "takes_calls":
-                document = plivo_stream_document(
-                    stream_address(
-                        get_settings(),
-                        "plivo",
-                        claim=came_back_claim(ref, carrier_call_id=call_id),
-                        place=place,
-                    ),
-                    then=_stream_over_address(),
-                )
-        except ProblemError as exc:
-            _not_answerable("plivo", exc)
-    tasks.add_task(_note_person_leg, {**fields, "transfer": transfer}, _known_ref(ref))
+        following = _put_through_to(ref, claim, signature) if claim else None
+        if following is not None:
+            document = _ring_document(
+                (following.to_number, *_others(also, also_signature, ref)),
+                ref=ref,
+                caller_id=following.from_number,
+                transfer=transfer,
+                turn=int(turn) + 1,
+                together=False,
+            )
+        else:
+            document = await _back_to_the_agent(ref, call_id)
+    told = {**fields, "transfer": transfer, "turn": turn, "ring": ring}
+    tasks.add_task(_note_person_leg, told, _known_ref(ref))
     return _measure(Response(document, media_type=_XML), started)
+
+
+async def _back_to_the_agent(ref: str, call_id: str) -> str:
+    try:
+        standing, place = await _loop_stands()
+        if standing == "takes_calls":
+            return plivo_stream_document(
+                stream_address(
+                    get_settings(),
+                    "plivo",
+                    claim=came_back_claim(ref, carrier_call_id=call_id),
+                    place=place,
+                ),
+                then=_stream_over_address(),
+            )
+    except ProblemError as exc:
+        _not_answerable("plivo", exc)
+    return _SORRY
 
 
 async def _note_person_leg(fields: dict[str, Any], ref: str) -> None:
@@ -1215,194 +1290,6 @@ async def _note_person_leg(fields: dict[str, Any], ref: str) -> None:
     except Exception as exc:
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
         log.warning("carrier_hand_over_unnoted", extra={"code": code})
-
-
-# --- Plivo: the warm hand-over (`engine/plivo_mpc`) ------------------------------------------
-
-#: `workers/warm_hand_over.settle_warm_hand_over`. A literal for `scripts/check_job_wiring`.
-WARM_JOB = "settle_warm_hand_over"
-#: The multiparty call's events we act on (plivo.com/docs/voice/xml/multiparty-call, "Status
-#: Callback Events", read 11 Dec 2026). Roles are compared in lower case: the object spells them
-#: `Agent`, the API takes `agent`.
-_JOINED: Final = "participantjoin"
-_LEFT: Final = "participantexit"
-#: A call status that says a leg is over (`plivo/voice_api_calls.md`, `CallStatus`), under either
-#: spelling of a cancel.
-_LEG_OVER: Final = call_words.Live(
-    lambda: frozenset(w.lower() for w in call_words.words("carrier_routes._LEG_OVER"))
-)
-
-
-def _room_of(ref: str, transfer: str) -> str:
-    """The room a warm hand-over's addresses are about; empty for a ref that is not ours."""
-    known = _known_ref(ref)
-    if not known:
-        return ""
-    return warm.room_name(UUID(known.rsplit(":", 1)[1]), int(transfer))
-
-
-def plivo_warm_caller_document(*, room: str, hold: str, room_events: str, after: str) -> str:
-    """The caller waits in their room, which starts only when the person joins it, so the caller
-    hears nothing of the person until then; the room ends when the caller leaves it. Then what
-    follows the room asks `after` what the call does next (plivo.com/docs/voice/xml/
-    multiparty-call, read 11 Dec 2026: a participant added by XML goes on to the next element)."""
-    cfg = get_settings()
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?><Response>'
-        f'<MultiPartyCall role="Customer" maxDuration="{cfg.hand_over_max_minutes * 60}" '
-        'startMpcOnEnter="false" endMpcOnExit="true" enterSound="none" exitSound="none" '
-        f"waitMusicUrl={quoteattr(hold)} "
-        f'statusCallbackUrl={quoteattr(room_events)} statusCallbackMethod="POST" '
-        'statusCallbackEvents="participant-state-changes">'
-        f"{escape(room)}</MultiPartyCall><Redirect>{escape(after)}</Redirect></Response>"
-    )
-
-
-@router.api_route("/plivo/warm-caller", methods=["GET", "POST"], include_in_schema=False)
-async def plivo_warm_caller(
-    request: Request, ref: _RefParam = "", transfer: _TransferParam = "1"
-) -> Response:
-    started = time.perf_counter()
-    await _admit(request, "plivo")
-    room = _room_of(ref, transfer)
-    document = _OVER
-    if room:
-        at = warm.addresses(ref, int(transfer))
-        document = plivo_warm_caller_document(
-            room=room, hold=at["hold"], room_events=at["room"], after=at["after"]
-        )
-    return _measure(Response(document, media_type=_XML), started)
-
-
-@router.api_route("/plivo/warm-hold", methods=["GET", "POST"], include_in_schema=False)
-async def plivo_warm_hold(request: Request) -> Response:
-    """What the caller hears while the person is rung. A hold address "must return XML with
-    Play, Speak, or Wait elements", not the audio itself (the guide above)."""
-    started = time.perf_counter()
-    await _admit(request, "plivo")
-    cfg = get_settings()
-    music = cfg.warm_hand_over_hold_music_url
-    sound = (
-        f'<Play loop="0">{escape(music)}</Play>'
-        if music
-        else f'<Wait length="{cfg.hand_over_ring_seconds + cfg.warm_hand_over_accept_seconds}"/>'
-    )
-    document = f'<?xml version="1.0" encoding="UTF-8"?><Response>{sound}</Response>'
-    return _measure(Response(document, media_type=_XML), started)
-
-
-@router.api_route("/plivo/warm-whisper", methods=["GET", "POST"], include_in_schema=False)
-async def plivo_warm_whisper(
-    request: Request, ref: _RefParam = "", transfer: _TransferParam = "1"
-) -> Response:
-    """What the person hears before pressing the key, said twice so a first "hello?" does not
-    cover it. Lost words still tell them a caller is waiting and which key takes the call."""
-    started = time.perf_counter()
-    await _admit(request, "plivo")
-    room = _room_of(ref, transfer)
-    words = (await warm.whisper(room) if room else None) or spoken_lines.lines("whisper")[
-        voice_lines.ENGLISH
-    ].format(about="", key=get_settings().warm_hand_over_accept_key)
-    document = (
-        '<?xml version="1.0" encoding="UTF-8"?><Response>'
-        f'<Speak loop="2">{escape(words)}</Speak></Response>'
-    )
-    return _measure(Response(document, media_type=_XML), started)
-
-
-@router.post("/plivo/warm-room", include_in_schema=False)
-async def plivo_warm_room(
-    request: Request,
-    tasks: BackgroundTasks,
-    ref: _RefParam = "",
-    transfer: _TransferParam = "1",
-) -> Response:
-    """Who joined and who left the room. The person joining is kept, so the caller's leaving is
-    known as a conversation; the caller leaving is the end of the person's part, noted after the
-    answer, and lets go of a person who never joined."""
-    started = time.perf_counter()
-    await _admit(request, "plivo")
-    fields = await carrier_fields(request)
-    room = _room_of(ref, transfer)
-    event = _word(fields, "EventName").lower()
-    role = _word(fields, "ParticipantRole").lower()
-    if room and event == _JOINED and role == "agent":
-        await warm.note_joined(room)
-    elif room and event == _LEFT and role == "customer":
-        joined = await warm.joined_at(room)
-        if joined is not None:
-            status, talked = "completed", str(max(0, int(time.time()) - joined))
-        else:
-            status = "no-answer" if await warm.unanswered(room) else "cancel"
-            talked = ""
-            await _settle_warm(room, ref, "caller_left")
-        caller = _word(fields, "ParticipantCallUUID")
-        person = {"DialALegUUID": caller, "DialStatus": status, "transfer": transfer}
-        if talked:
-            person["DialBLegDuration"] = talked
-        tasks.add_task(_note_person_leg, person, _known_ref(ref))
-    log.info("carrier_warm_room_event", extra={"event": event, "role": role})
-    return _measure(Response(status_code=200), started)
-
-
-@router.post("/plivo/warm-person", include_in_schema=False)
-async def plivo_warm_person(
-    request: Request, ref: _RefParam = "", transfer: _TransferParam = "1"
-) -> Response:
-    """The person's own leg. Over before they joined, the caller should not wait for the deadline:
-    a worker ends the room, and does nothing if they joined after all."""
-    started = time.perf_counter()
-    await _admit(request, "plivo")
-    fields = await carrier_fields(request)
-    room = _room_of(ref, transfer)
-    if room and _word(fields, "CallStatus", "Status").lower() in _LEG_OVER():
-        await _settle_warm(room, ref, "person_gone")
-    return _measure(Response(status_code=200), started)
-
-
-async def _settle_warm(room: str, ref: str, why: str) -> None:
-    try:
-        await enqueue(
-            WARM_JOB,
-            {"room": room, "ref": ref, "why": why},
-            job_id=job_id_for(WARM_JOB, room, why),
-        )
-    except (RedisError, OSError) as exc:
-        # Its deadline still comes.
-        log.warning("warm_hand_over_unqueued", extra={"why": why, "error": type(exc).__name__})
-
-
-@router.api_route("/plivo/warm-after", methods=["GET", "POST"], include_in_schema=False)
-async def plivo_warm_after(
-    request: Request, ref: _RefParam = "", transfer: _TransferParam = "1"
-) -> Response:
-    """The caller's room has ended and they are still on the line. They talked to the person: the
-    call ends. Nobody joined, or it cannot be said: they go back to the agent, as after a plain
-    transfer nobody picked up (`plivo_hand_over_after`)."""
-    started = time.perf_counter()
-    await _admit(request, "plivo")
-    fields = await carrier_fields(request)
-    call_id = _word(fields, "CallUUID")
-    room = _room_of(ref, transfer)
-    document = _OVER
-    live = _word(fields, "CallStatus").lower() != _GONE
-    if call_id and room and live and await warm.joined_at(room) is None:
-        document = _SORRY
-        try:
-            standing, place = await _loop_stands()
-            if standing == "takes_calls":
-                document = plivo_stream_document(
-                    stream_address(
-                        get_settings(),
-                        "plivo",
-                        claim=came_back_claim(_known_ref(ref), carrier_call_id=call_id),
-                        place=place,
-                    ),
-                    then=_stream_over_address(),
-                )
-        except ProblemError as exc:
-            _not_answerable("plivo", exc)
-    return _measure(Response(document, media_type=_XML), started)
 
 
 @router.post(
@@ -1424,9 +1311,15 @@ async def plivo_hangup(request: Request, response: Response, ref: _RefParam = ""
     include_in_schema=False,
 )
 async def plivo_hand_over_result(
-    request: Request, response: Response, ref: _RefParam = "", transfer: _TransferParam = "1"
+    request: Request,
+    response: Response,
+    ref: _RefParam = "",
+    transfer: _TransferParam = "1",
+    turn: _TurnParam = "0",
+    ring: _RingParam = "",
 ) -> dict[str, str]:
-    return await _callback(request, response, "plivo", ref, kind="person", transfer=transfer)
+    about = {"transfer": transfer, "turn": turn, "ring": ring}
+    return await _callback(request, response, "plivo", ref, kind="person", about=about)
 
 
 #: The words that say how long the business's phone was on the call: its hang-up, which carries the
@@ -1621,15 +1514,15 @@ async def _callback(
     ref: str,
     *,
     kind: str,
-    transfer: str | None = None,
+    about: dict[str, str] | None = None,
 ) -> dict[str, str]:
+    """`about`: what our own address said this is of."""
     started = time.perf_counter()
 
     async def receive() -> dict[str, str]:
         await _admit(request, carrier)
         fields = await carrier_fields(request)
-        if transfer is not None:
-            fields["transfer"] = transfer
+        fields |= about or {}
         return await _take_in(
             fields,
             response,
@@ -1669,9 +1562,16 @@ async def _take_in(
         return acknowledge_ignored(
             response, started, ENGINE, reason="unusable execution key", meter=meter
         )
-    # A second transfer of one call says the same words as the first.
-    again = fields.get("transfer", "1")
-    event_name = f"{kind}:{status}" if again == "1" else f"{kind}:{status}:{again}"
+    # A second transfer of one call says the same words as the first, and so do the next person rung
+    # and each phone of several that ring at once. Taken for a repeat, the hang-up of a phone that
+    # was not quick enough would hide the hang-up that ends the talk.
+    event_name = f"{kind}:{status}"
+    if (again := fields.get("transfer", "1")) != "1":
+        event_name += f":{again}"
+    if (turn := fields.get("turn", "0")) != "0":
+        event_name += f":next-{turn}"
+    if fields.get("ring") == RING_ALL and (phone := _word(fields, "DialBLegUUID")):
+        event_name += f":{phone}"
     key_id = f"{carrier}:{call_id}"
     sealed = seal_delivery(
         json.dumps(fields), engine=ENGINE, execution_id=key_id, event_name=event_name
@@ -1707,12 +1607,10 @@ async def _take_in(
 __all__ = [
     "CARRIER_EVENT_JOB",
     "PAPERS_JOB",
-    "WARM_JOB",
     "carrier_fields",
     "plivo_forward_document",
     "plivo_hand_over_document",
     "plivo_phone_document",
     "plivo_stream_document",
-    "plivo_warm_caller_document",
     "router",
 ]

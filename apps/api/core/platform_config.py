@@ -357,11 +357,9 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         LIVE_AGENTS, f"saving it changes the number agents tell a caller in danger{_NOW}"
     ),
     "urgent_judgement_retry_minutes": AppliesRule(LIVE),
-    # Read per hand-over (`worker/voice_service`) and per document (`carrier_routes`).
-    "warm_hand_over_tenant_ids": AppliesRule(LIVE),
-    "warm_hand_over_accept_key": AppliesRule(LIVE),
-    "warm_hand_over_accept_seconds": AppliesRule(LIVE),
-    "warm_hand_over_hold_music_url": AppliesRule(LIVE),
+    # Read per document (`carrier_routes`) and when a talk ends (`agents/handoff_attempts`).
+    "urgent_ring_seconds": AppliesRule(LIVE),
+    "urgent_short_talk_seconds": AppliesRule(LIVE),
     # Sent with each call when it opens (`engine/voice_sessions`).
     "own_loop_opening_wait_ms": AppliesRule(LIVE),
     "own_loop_goodbye_wait_ms": AppliesRule(LIVE),

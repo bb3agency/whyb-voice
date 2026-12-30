@@ -286,9 +286,6 @@ ALLOWED_APPS_MODULES: frozenset[str] = frozenset(
         # D-1122. Whether our loop still has the caller whose stream has closed: one Redis read,
         # asked only once a stream is over.
         "apps.api.reliability.held_callers",
-        # A warm hand-over's state between its requests: Redis reads and the intake key's seal,
-        # asked only on a hand-over's own addresses.
-        "apps.api.reliability.warm_hand_over",
         "apps.api.reliability.service",
         # D-678: the engine intake key ring and the two seal/open pairs over it. No ORM,
         # no I/O — envelope calls and context strings.

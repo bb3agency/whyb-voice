@@ -172,7 +172,7 @@ async def hand_over(
 ) -> JSONResponse:
     """200 once the phone company is moving the caller; 409 when nobody can take them, with what
     the agent says instead."""
-    answer = await service.hand_over(engine_call_id, reason=asked.reason)
+    answer = await service.hand_over(engine_call_id, reason=asked.reason, urgent=asked.urgent)
     return JSONResponse(
         {"status": answer.status, "say": answer.say, "close": answer.close},
         status_code=200 if answer.status == "connecting" else 409,

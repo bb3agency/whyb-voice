@@ -38,6 +38,8 @@ class CallPart(BaseModel):
     on_cloud: bool = False
     #: `CallFacts.speaking` while it lasted; empty on one from before that was kept.
     spoke: str = ""
+    #: It ended with an urgent transfer (`HandOverTry.urgent`).
+    urgent: bool = False
 
 
 def on_the_calls_clock(report: CallReport, began_ms: int) -> CallReport:

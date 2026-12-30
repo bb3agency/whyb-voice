@@ -5404,6 +5404,7 @@ def _transferred_line(snapshot: ExecutionSnapshot, caller_s: Decimal) -> Transfe
     The business's own phone, rung in our loop's place, is the same two legs with the client billed
     for none of them. One nobody stated a time for is not guessed at (`_PHONE_UNHEARD_KIND`)."""
     leg = snapshot.handoff
+    lost_race = tuple(Decimal(s) for s in leg.lost_race_s) if leg is not None else ()
     if (phone := snapshot.phone_leg) is not None:
         engine_s, earlier_s = caller_s, Decimal(0)
         if leg is not None and leg.engine_left_after_s is not None:
@@ -5412,7 +5413,10 @@ def _transferred_line(snapshot: ExecutionSnapshot, caller_s: Decimal) -> Transfe
         person_s = Decimal(phone.person_s or 0)
         line_s = Decimal(phone.caller_s) if phone.caller_s is not None else engine_s + person_s
         return TransferredLine(
-            engine_s=engine_s, caller_s=max(line_s, engine_s), person_s=person_s + earlier_s
+            engine_s=engine_s,
+            caller_s=max(line_s, engine_s),
+            person_s=person_s + earlier_s,
+            lost_race_s=lost_race,
         )
     if leg is None or leg.engine_left_after_s is None:
         return None
@@ -5421,7 +5425,9 @@ def _transferred_line(snapshot: ExecutionSnapshot, caller_s: Decimal) -> Transfe
         person_s = Decimal(leg.duration_s)
     else:
         person_s = Decimal(0) if leg.outcome == "unreached" else caller_s - engine_s
-    return TransferredLine(engine_s=engine_s, caller_s=caller_s, person_s=person_s)
+    return TransferredLine(
+        engine_s=engine_s, caller_s=caller_s, person_s=person_s, lost_race_s=lost_race
+    )
 
 
 async def _engine_minute_cost(

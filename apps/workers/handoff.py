@@ -5,11 +5,8 @@ execution snapshot that stage already holds, because the ending of the handover 
 property of that snapshot and a second fetch would be a second vendor round trip for data
 already in hand.
 
-**THE WHISPER.** The founder asked for the agent to brief the human before bridging. That is
-a telephony feature and needs control of the caller's leg: our own loop on Plivo has it and
-gives it to the businesses an operator opts in (`apps/api/engine/plivo_mpc`); Bolna does not
-(`docs/evidence/handoff-warm-transfer.md`). Either way the ending is settled here from the
-call's own account of the person's leg.
+An urgent caller nobody took (D-1380) is not booked a call-back by the agent: the team was told to
+ring them while the call was still on (`agents/handoff_messages.tell_missed`).
 """
 
 from __future__ import annotations
@@ -52,7 +49,7 @@ async def settle_handoff(
     row = (
         await session.execute(
             text(
-                "SELECT id, destination_e164 FROM handoff_attempts "
+                "SELECT id, urgent FROM handoff_attempts "
                 "WHERE source_execution_id = :ex AND outcome IN ('started', 'unknown')"
             ),
             {"ex": snapshot.engine_call_id},
@@ -93,7 +90,7 @@ async def settle_handoff(
             "cid": call_id,
         },
     )
-    if leg.outcome == "unreached" and not leg.talked_after:
+    if leg.outcome == "unreached" and not leg.talked_after and not row[1]:
         booked = await _book_callback_for(
             session,
             tenant_id=tenant_id,

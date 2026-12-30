@@ -91,28 +91,19 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
    usually says UNKNOWN: then open the organisation switcher in Plivo's console and confirm the
    organisation is in the India region before renting any number.
 
-13. **Warm hand-over (off until proven).** Normally a caller put through to a person is a plain
-   transfer: the person hears the caller as soon as they pick up. For a business named in **Accounts
-   whose callers are put through warm** (`warm_hand_over_tenant_ids`, Platform configuration, Our own
-   call loop) the caller waits in a Multiparty Call room instead, and the person hears who is calling
-   and the agent's reason, then presses **Key that takes a warm hand-over** (default 1) to join. Nobody
-   pressing in time (ringing plus **Time to take a warm hand-over**) sends the caller back to the agent.
-   **Music while a caller waits** is an mp3 or wav address; empty is silence. The words are the
-   `whisper` lines in `spoken_lines.json`, spoken in Plivo's English voice. Code:
-   `apps/api/engine/plivo_mpc.py`, routes `/plivo/warm-*`, job `settle_warm_hand_over`.
-   **Prove it on one real call before adding a client**, with our own phones as caller and person:
-   - the caller is moved into the room and hears the music (or silence), not a dead line or a beep;
-   - the person's phone shows our number, they hear the whisper (it is fetched as XML, which Plivo's
-     pages say for `<Dial>` but not for Multiparty Call), and pressing the key joins them to the caller
-     with both hearing each other;
-   - the person declining, letting it ring out, or answering and not pressing: the caller is back with
-     the agent within about the ringing plus the time to take it, and the agent offers a call-back;
-   - the caller hanging up while the person rings: the person's phone stops ringing;
-   - after the person hangs up the call ends, and the call's record shows the person's minutes;
-   - Plivo's call log: the person's leg is rung once (Add Participant counts as a new call against the
-     account's call rate) and nothing is left in the room.
-   If any of these fails, take the business out of the list: every caller goes back to the plain
-   transfer at once.
+13. **Several phones for one caller (urgent callers off until proven).** A caller who asks for a person
+   has the business's people rung one after another, one `<Dial>` each. An urgent caller has everybody
+   chosen for it rung at once, in one `<Dial>` with several `<Number>`; the first to pick up has the
+   caller, with nothing said first and no key. Only the businesses in **Accounts whose agents
+   connect urgent callers** (`urgent_hand_over_for`, Platform configuration) have it. Run OPERATIONS
+   gate E-17 with our own phones before adding a client; if any part fails, empty the setting, and the
+   next call has the ordinary hand-over alone.
+   - Every phone that rings is one of the account's calls at once, so ten people and the caller are
+     eleven for up to **How long phones ring for an urgent caller**. We count them, and campaigns keep
+     clear of them.
+   - Every phone that is answered is a leg Plivo bills, also one cut off because another was quicker.
+   Code: `apps/voice-runtime/carrier_routes.py` (`/plivo/hand-over`, `/plivo/hand-over-after`),
+   `apps/api/engine/hand_over_try.py`, `apps/workers/voice_calls.py`.
 
 14. **Each paying client has its own sub-account (D-1126), made automatically.** Plivo's way for a
     reseller is one sub-account per client: the client's papers are filed for it and its numbers bought

@@ -129,11 +129,26 @@ class FakeCarrier(carriers.PlivoCarrier):
         return True
 
     async def hand_over(
-        self, carrier_call_id: str, *, ref: str, to: str, caller_id: str, number: int
+        self,
+        carrier_call_id: str,
+        *,
+        ref: str,
+        to: Sequence[str],
+        caller_id: str,
+        number: int,
+        together: bool = False,
     ) -> None:
         if self.refuse is not None:
             raise self.refuse
-        self.handed_over.append({"id": carrier_call_id, "ref": ref, "to": to, "from": caller_id})
+        self.handed_over.append(
+            {
+                "id": carrier_call_id,
+                "ref": ref,
+                "to": to[0],
+                "from": caller_id,
+                **({"also": list(to[1:]), "together": together} if to[1:] else {}),
+            }
+        )
 
     async def left_our_stream(self, carrier_call_id: str) -> bool:
         return self.off_stream

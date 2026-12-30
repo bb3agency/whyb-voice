@@ -4557,10 +4557,9 @@ class HandoffSpec(BaseModel):
     `apps/api/agents/handoff.py`: rotation between calls, hours enforced by NOT PUBLISHING
     the tool at all outside them, and a callback booked from the leg that failed.
 
-    **THE WHISPER IS NOT IN THIS MODEL.** Words to the called party before the bridge need the
-    caller's telephony leg: on our own loop on Plivo a business an operator opts in gets them
-    (`apps/api/engine/plivo_mpc`), on Bolna nobody does
-    (`docs/evidence/handoff-warm-transfer.md`).
+    **NOBODY IS SPOKEN TO BEFORE THE CALLER IS JOINED**, on any engine: whoever picks up has the
+    caller at once (founder, D-1380). What the call is about reaches them in writing
+    (`apps/api/agents/handoff_messages.py`).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -6334,6 +6333,9 @@ class HandoffLeg(BaseModel):
     #: Nobody picked up, and the caller came back and talked with the agent (D-1098). What they
     #: agreed stands, so no call-back is booked on our own account.
     talked_after: bool = False
+    #: The seconds of phones that were answered beside the one that got the caller, when several
+    #: rang at once (D-1380): each is a leg of its own on our line's bill, and no talk of theirs.
+    lost_race_s: tuple[int, ...] = ()
     #: A SECOND recording of the same caller exists on the vendor's side.
     #:
     #: **IT IS NOW COPIED, RETAINED AND ERASED LIKE ANY OTHER RECORDING**, and this field

@@ -10,7 +10,7 @@ of the report are decided here, from our own rows:
 * `leaving`: the loop is about to close a stream itself. One that closes without this has lost its
   caller, who is connected again up to `own_loop_reconnects` times (`reliability/held_callers`).
 * `record_report`: the loop's one account of the call. Repeats change nothing.
-* `hand_over`: put the caller through to whoever is on duty this minute.
+* `hand_over`: put the caller through to whoever can be rung this minute.
 
 A refusal is an answer, never an error: the loop hangs up on it, and the reason is a word of
 ours that says nothing about the caller. Hard rule 6: ids and reason words in the logs.
@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
@@ -45,6 +45,7 @@ from whyb_shared.extraction import ascii_digits
 from whyb_shared.loop_places import address_of
 from whyb_shared.plivo_signature import signed_by
 from whyb_shared.voice_session import (
+    URGENT_HAND_OVER_ASK,
     CallReport,
     CallSpend,
     CameBack,
@@ -56,13 +57,19 @@ from whyb_shared.voice_session import (
 )
 
 from apps.api.actions.ready import make_ready_soon
+from apps.api.agents import handoff_attempts
 from apps.api.agents.engine_moves import kept_ref
 from apps.api.agents.handoff import (
     HANDOFF_CAME_BACK_SAY,
     HANDOFF_DEGRADED_SAY,
+    OnDuty,
+    RosterMember,
     handoff_spec,
-    on_duty,
-    whisper_words,
+    ordinary_takers,
+    spoken_line_for,
+    urgent_came_back_say,
+    urgent_takers,
+    urgent_unavailable_say,
 )
 from apps.api.agents.hosted_voices import hosted_voice_id
 from apps.api.agents.models import number_on_hold_sql
@@ -71,7 +78,7 @@ from apps.api.agents.service import (
     INBOUND_SILENCE_TRUTHFUL_ANSWER,
     credit_stop_prompt,
 )
-from apps.api.agents.urgent_calls import urgent_config
+from apps.api.agents.urgent_calls import help_number_of, urgent_config
 from apps.api.agents.voice_pick import Gender, voice_gender
 from apps.api.campaigns.job_ref import Job
 from apps.api.compliance.service import credits_exhausted
@@ -84,11 +91,12 @@ from apps.api.core.settings import get_settings
 from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.base import uuid7
 from apps.api.db.session import dialled_number_session, tenant_session
-from apps.api.engine import opening_sound, plivo_mpc
+from apps.api.engine import opening_sound, ringing_lines
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
-from apps.api.engine.carriers import Carrier, PlivoCarrier, carrier, line_of_number, plus
+from apps.api.engine.carriers import Carrier, carrier, line_of_number, plus
 from apps.api.engine.clear_companies import COMPANIES, company_of, speaks_language
+from apps.api.engine.hand_over_try import HandOverTry, RungPerson
 from apps.api.engine.health import count_engine_failure
 from apps.api.engine.line_events import ask_for_refill
 from apps.api.engine.loop_check import is_check, note_check
@@ -114,7 +122,6 @@ from apps.api.reliability.call_claims import CallClaim, read_claim
 from apps.api.reliability.carrier_signing import plivo_tokens
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.reliability.untaken_callers import note_refused, note_untaken
-from apps.api.reliability.warm_hand_over import warm_for
 from apps.api.worker import hearing_rest, unheard, voice_places
 
 log = get_logger(__name__)
@@ -331,6 +338,7 @@ async def _claim(request: OpenSession) -> CallClaim:
             claim is None
             or claim.hands_over
             or claim.forwards
+            or claim.also
             or claim.carrier_call_id not in ("", request.carrier_call_id)
         ):
             raise _RefusedError("claim_not_ours")
@@ -659,7 +667,7 @@ async def _take(
         elif _came_back(row, claim):
             if row.reported_at is None and not _waited_for_report(claim):
                 raise NotYetError
-            row = await records.take_back(session, row)
+            row = await _nobody_took_them(session, row)
         try:
             agent = await records.read_agent(row.engine_agent_ref, session)
         except ProblemError:
@@ -668,11 +676,13 @@ async def _take(
         if route is not None:
             agent = await _urgent_as_it_stands(session, tenant_id, route.agent_id, agent)
         facts = row.facts()
-        taker = (
-            await _taker(session, route.agent_id, agent)
-            if route is not None and _may_transfer(row, facts)
-            else None
-        )
+        ordinary: _Rung | None = None
+        urgent: _Rung | None = None
+        if route is not None:
+            if _may_transfer(row, facts, urgent=False):
+                ordinary = await _taker(session, route.agent_id, agent, facts)
+            if _may_transfer(row, facts, urgent=True):
+                urgent = await _urgent_taker(session, route.agent_id, row, agent, facts)
         if facts.no_credit:
             agent = _without_credit(agent)
         if row.opened_at is None and request.claim:
@@ -688,7 +698,7 @@ async def _take(
             }
         )
         await records.save_facts(session, facts, row.id)
-        back = _so_far(row, facts, recorded=agent.config.call_is_recorded) if facts.parts else None
+        back = _so_far(row, facts, agent) if facts.parts else None
         try:
             built = build_session(
                 agent,
@@ -699,7 +709,9 @@ async def _take(
                     values=facts.values,
                     opening=facts.opening,
                     secret=route.secret if route is not None else None,
-                    hand_over=taker,
+                    hand_over=ordinary.spec if ordinary is not None else None,
+                    urgent_line=urgent.spec.spoken_line if urgent is not None else None,
+                    urgent_nobody=urgent_unavailable_say(_help_number(agent), team_told=False),
                     recording_url=(
                         await _recording_link(row) if agent.config.call_is_recorded else None
                     ),
@@ -907,11 +919,34 @@ def _waited_for_report(claim: CallClaim) -> bool:
     return datetime.now(UTC).timestamp() - claim.written_at >= PART_REPORT_WAIT_S
 
 
-def _may_transfer(row: CallRow, facts: CallFacts) -> bool:
-    """Every try rings a person for half a minute while the caller waits, so they are counted."""
+def _may_transfer(row: CallRow, facts: CallFacts, *, urgent: bool) -> bool:
+    """Every try rings somebody for half a minute while the caller waits, so they are counted. An
+    urgent caller's are counted apart: one who had asked for a person in vain, and then says that
+    somebody is hurt, has used up none of them."""
     line = carrier(row.carrier)
-    tries = min(get_settings().hand_over_tries, line.most_transfers)
-    return line.hands_over and facts.movable and facts.transfers < tries
+    made = facts.urgent_transfers if urgent else facts.transfers - facts.urgent_transfers
+    return (
+        line.hands_over
+        and facts.movable
+        and facts.transfers < line.most_transfers
+        and made < get_settings().hand_over_tries
+    )
+
+
+async def _nobody_took_them(session: AsyncSession, row: CallRow) -> CallRow:
+    """The caller is back from phones nobody picked up. Said here too, and not only when the phone
+    company's own word of it is read: that word is of an earlier transfer by then, and says nothing
+    (`workers/voice_calls._apply_person`)."""
+    trying = row.facts().trying
+    if trying is not None:
+        trying = await handoff_attempts.follow(session, trying.gave_them_back())
+        facts = row.facts().model_copy(update={"trying": trying})
+        await records.save_facts(session, facts, row.id)
+        await ringing_lines.let_go(session, row.carrier_call_id)
+        held = await records.load_call(session, row.id)
+        assert held is not None
+        row = held
+    return await records.take_back(session, row)
 
 
 def _time_left_s(row: CallRow, facts: CallFacts) -> int:
@@ -922,19 +957,24 @@ def _time_left_s(row: CallRow, facts: CallFacts) -> int:
     return max(left, min(CAME_BACK_AT_LEAST_S, row.time_limit_s))
 
 
-def _so_far(row: CallRow, facts: CallFacts, *, recorded: bool) -> CameBack:
+def _so_far(row: CallRow, facts: CallFacts, agent: HeldAgent) -> CameBack:
     from apps.workers.storage import presigned_url, recording_key
 
     link = (
         presigned_url(recording_key(row.tenant_id, row.id), ttl_s=RECORDING_LINK_S)
-        if recorded
+        if agent.config.call_is_recorded
         else None
     )
     before = earlier_report(facts.parts)
+    last = facts.parts[-1]
+    if last.dropped:
+        note = LINE_BROKE_SAY
+    else:
+        note = urgent_came_back_say(_help_number(agent)) if last.urgent else HANDOFF_CAME_BACK_SAY
     return CameBack(
         turns=before.turns if before is not None else [],
         tool_runs=before.tool_runs if before is not None else [],
-        note=LINE_BROKE_SAY if facts.parts[-1].dropped else HANDOFF_CAME_BACK_SAY,
+        note=note,
         began_ms=facts.began_ms,
         recording_so_far=SecretStr(link) if link else None,
     )
@@ -972,12 +1012,41 @@ async def _urgent_as_it_stands(
     return replace(agent, config=agent.config.model_copy(update={"urgent": urgent}))
 
 
-async def _taker(session: AsyncSession, agent_id: UUID, agent: HeldAgent) -> HandoffSpec | None:
-    """The person on duty this minute, or the phone a stopped agent's callers go to. Asked per
-    call: a roster that closed at six must not be rung at nine by an agent last published at
-    three."""
+def _help_number(agent: HeldAgent) -> str:
+    urgent = agent.config.urgent
+    return urgent.help_number if urgent is not None else help_number_of(None)
+
+
+@dataclass(frozen=True, slots=True)
+class _Rung:
+    """Who would be rung for a caller now, and what the caller hears first."""
+
+    spec: HandoffSpec
+    trying: HandOverTry
+    #: A hand-over the client set up for itself, which their records show. One made because the
+    #: agent is broken is on none, and is not followed by a call-back from that same agent.
+    recorded: bool = True
+
+
+def _people(members: Sequence[RosterMember], facts: CallFacts) -> list[RungPerson]:
+    """Not the caller, who may be one of the team: their phone is busy with this call. Left alone
+    where they are the only one, so that the agent says nobody picked up and not that nobody is on
+    duty."""
+    others = [m for m in members if m.phone_e164 != facts.person] or list(members)
+    return [RungPerson(member_id=m.id, to=m.phone_e164) for m in others]
+
+
+async def _taker(
+    session: AsyncSession, agent_id: UUID, agent: HeldAgent, facts: CallFacts
+) -> _Rung | None:
+    """Everybody who can be rung this minute, in their order, or the phone a stopped agent's callers
+    go to. Asked per call: a roster that closed at six must not be rung at nine by an agent last
+    published at three."""
     if agent.override is not None:
-        return agent.forward
+        if agent.forward is None:
+            return None
+        rung = RungPerson(to=agent.forward.destination_e164)
+        return _Rung(agent.forward, HandOverTry(people=[rung]), recorded=False)
     row = (
         await session.execute(
             text(
@@ -989,8 +1058,34 @@ async def _taker(session: AsyncSession, agent_id: UUID, agent: HeldAgent) -> Han
     ).first()
     if row is None:
         return None
-    duty = await on_duty(session, agent_id=agent_id, enabled=bool(row[0]), agent_hours=row[2])
-    return handoff_spec(duty, trigger=row[1], language=agent.config.language_primary)
+    members = await ordinary_takers(
+        session, agent_id=agent_id, enabled=bool(row[0]), agent_hours=row[2]
+    )
+    spec = handoff_spec(
+        OnDuty(member=members[0], reason=None) if members else OnDuty(None, "outside_hours"),
+        trigger=row[1],
+        language=agent.config.language_primary,
+    )
+    return None if spec is None else _Rung(spec, HandOverTry(people=_people(members, facts)))
+
+
+async def _urgent_taker(
+    session: AsyncSession, agent_id: UUID, row: CallRow, agent: HeldAgent, facts: CallFacts
+) -> _Rung | None:
+    """Everybody rung at once for an urgent caller; None where the agent is told nothing of them
+    (`_urgent_as_it_stands`)."""
+    if agent.override is not None or agent.config.urgent is None:
+        return None
+    members = await urgent_takers(session, agent_id=agent_id, tenant_id=row.tenant_id)
+    if not members:
+        return None
+    people = _people(members, facts)
+    spec = HandoffSpec(
+        destination_e164=people[0].to,
+        trigger=URGENT_HAND_OVER_ASK,
+        spoken_line=spoken_line_for(agent.config.language_primary),
+    )
+    return _Rung(spec, HandOverTry(urgent=True, people=people))
 
 
 async def _recording_link(row: CallRow) -> str | None:
@@ -1590,14 +1685,16 @@ class _Asking:
 
     row: CallRow
     line: Carrier
-    taker: HandoffSpec
+    rung: _Rung
     carrier_call_id: str
+    help_number: str
 
 
-async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
-    """Ring whoever is on duty and move the caller to them. The loop's audio ends when the phone
-    company takes the caller away, so its report follows with `handed_over`. `reason` is the
-    agent's sentence about what the caller wants, which a warm hand-over says to the person.
+async def hand_over(ref: str, *, reason: str = "", urgent: bool = False) -> HandOverAnswer:
+    """Ring the people who take these callers and move the caller to them: for an urgent one all of
+    them at once, else one after another. The loop's audio ends when the phone company takes the
+    caller away, so its report follows with `handed_over`. `reason` is the agent's sentence about
+    what the caller wants, for the people rung.
 
     The hand-over is written before the phone company is asked, so the report and the carrier's
     callbacks that follow it see it, and the row is not held while it is asked: they would wait
@@ -1605,7 +1702,7 @@ async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
     when its first asking times out, so the asking is marked in Redis meanwhile, and a repeat
     waits for the marker to clear before it answers: "connecting" for one the phone company then
     refused would leave the caller in silence until the loop gave up on it."""
-    begun = await _begin_hand_over(ref)
+    begun = await _begin_hand_over(ref, reason=reason, urgent=urgent)
     if isinstance(begun, HandOverAnswer):
         return begun
     tenant_id, call_id = records.parse_call_ref(ref)
@@ -1613,61 +1710,62 @@ async def hand_over(ref: str, *, reason: str = "") -> HandOverAnswer:
         await _until_asked(call_id)
         row = await records.read_call(ref)
         if row.handed_over_at is None:
-            return _UNAVAILABLE
+            return _unavailable(help_number_of(None), team_told=True) if urgent else _UNAVAILABLE
         return HandOverAnswer("connecting", "", close=carrier(row.carrier).moves_on_close)
     facts = begun.row.facts()
+    trying = begun.rung.trying
     line = await _account_of(begun.line, facts.ours)
-    warmly = isinstance(line, PlivoCarrier) and warm_for(tenant_id)
     try:
-        if isinstance(line, PlivoCarrier) and warmly:
-            await plivo_mpc.put_through(
-                line,
-                begun.carrier_call_id,
-                ref=begun.row.ref,
-                call_id=call_id,
-                to=begun.taker.destination_e164,
-                caller_id=facts.ours,
-                number=facts.transfers + 1,
-                whisper=whisper_words(
-                    name=facts.values.get("name", ""),
-                    reason=reason,
-                    accept_key=get_settings().warm_hand_over_accept_key,
-                ),
-            )
-        else:
-            await line.hand_over(
-                begun.carrier_call_id,
-                ref=begun.row.ref,
-                to=begun.taker.destination_e164,
-                caller_id=facts.ours,
-                number=facts.transfers + 1,
-            )
+        await line.hand_over(
+            begun.carrier_call_id,
+            ref=begun.row.ref,
+            to=[person.to for person in trying.people],
+            caller_id=facts.ours,
+            number=facts.transfers + 1,
+            together=trying.together,
+        )
     except ProblemError as exc:
         log.warning("voice_hand_over_refused", extra={"call_id": str(call_id), "code": exc.code})
-        if not _refused(exc) and await _moved(line, begun.carrier_call_id):
-            if isinstance(line, PlivoCarrier) and warmly:
-                # They wait in a room nobody has been rung into, and that nothing would end.
-                await plivo_mpc.ring_person(
-                    line,
-                    begun.carrier_call_id,
-                    ref=begun.row.ref,
-                    call_id=call_id,
-                    to=begun.taker.destination_e164,
-                    caller_id=facts.ours,
-                    number=facts.transfers + 1,
-                )
-            return HandOverAnswer("connecting", begun.taker.spoken_line, close=line.moves_on_close)
-        async with tenant_session(tenant_id) as session:
-            await _undo_attempt(session, begun.row)
-            # The caller may have hung up meanwhile, and the call been left waiting for word of a
-            # person who was never rung.
-            from apps.workers.voice_calls import close_if_whole
+        if _refused(exc) or not await _moved(line, begun.carrier_call_id):
+            async with tenant_session(tenant_id) as session:
+                await _undo_attempt(session, begun, reason)
+                # The caller may have hung up meanwhile, and the call been left waiting for word of
+                # a person who was never rung.
+                from apps.workers.voice_calls import close_if_whole
 
-            await close_if_whole(session, call_id)
-        return _UNAVAILABLE
+                await close_if_whole(session, call_id)
+            return _unavailable(begun.help_number, team_told=True) if urgent else _UNAVAILABLE
     finally:
         await _clear_asking(call_id)
-    return HandOverAnswer("connecting", begun.taker.spoken_line, close=line.moves_on_close)
+    await _tell_who_is_rung(tenant_id, call_id, reason)
+    return HandOverAnswer("connecting", begun.rung.spec.spoken_line, close=line.moves_on_close)
+
+
+def _unavailable(help_number: str, *, team_told: bool) -> HandOverAnswer:
+    return HandOverAnswer("unavailable", urgent_unavailable_say(help_number, team_told=team_told))
+
+
+async def _tell_who_is_rung(tenant_id: UUID, call_id: UUID, reason: str) -> None:
+    """Once the phone company has said yes: a message that somebody is calling, about a phone that
+    then never rings, would be worse than none. The caller is on their way whatever happens here,
+    and the first word of any phone tells them too (`workers/voice_calls`)."""
+    try:
+        async with tenant_session(tenant_id) as session:
+            row = await records.load_call(session, call_id, lock=True)
+            if row is None or row.dial_sealed is None:
+                return
+            facts = row.facts()
+            if facts.trying is None or row.handed_over_at is None:
+                return
+            told = await handoff_attempts.follow(session, facts.trying, reason=reason)
+            if told != facts.trying:
+                facts = facts.model_copy(update={"trying": told})
+                await records.save_facts(session, facts, call_id)
+    except Exception as exc:
+        log.warning(
+            "voice_hand_over_untold",
+            extra={"call_id": str(call_id), "error": type(exc).__name__},
+        )
 
 
 async def _account_of(line: Carrier, ours: str) -> Carrier:
@@ -1679,7 +1777,9 @@ async def _account_of(line: Carrier, ours: str) -> Carrier:
         return line
 
 
-async def _begin_hand_over(ref: str) -> _Asking | HandOverAnswer | None:
+async def _begin_hand_over(
+    ref: str, *, reason: str, urgent: bool
+) -> _Asking | HandOverAnswer | None:
     """Write the hand-over down and mark it asked, or the answer without asking. None: one is
     already written, and maybe still being asked."""
     tenant_id, call_id = records.parse_call_ref(ref)
@@ -1694,16 +1794,43 @@ async def _begin_hand_over(ref: str) -> _Asking | HandOverAnswer | None:
             return _UNAVAILABLE
         if row.handed_over_at is not None:
             return None
-        if not _may_transfer(row, facts):
-            return _UNAVAILABLE
         agent = await records.read_agent(row.engine_agent_ref, session)
-        taker = await _taker(session, route.agent_id, agent)
-        if taker is None or row.carrier_call_id is None:
-            return _UNAVAILABLE
-        if agent.forward is None:
-            # A hand-over the client set up for itself. One made because the agent is broken is
-            # not followed by a call-back from that same agent.
-            await _record_attempt(session, row, route.agent_id, taker.destination_e164)
+        if urgent:
+            agent = await _urgent_as_it_stands(session, tenant_id, route.agent_id, agent)
+        rung: _Rung | None = None
+        if _may_transfer(row, facts, urgent=urgent):
+            rung = (
+                await _urgent_taker(session, route.agent_id, row, agent, facts)
+                if urgent
+                else await _taker(session, route.agent_id, agent, facts)
+            )
+        if rung is None or row.carrier_call_id is None:
+            return _unavailable(_help_number(agent), team_told=False) if urgent else _UNAVAILABLE
+        trying = rung.trying
+        if not line.rings_several:
+            # Exotel: its one Connect step rings one person, so an urgent caller too is put through
+            # to the first of them alone.
+            trying = trying.model_copy(update={"people": trying.people[:1]})
+        if rung.recorded:
+            attempt = await handoff_attempts.begin(
+                session,
+                tenant_id=tenant_id,
+                agent_id=route.agent_id,
+                call_id=call_id,
+                ref=row.ref,
+                trying=trying,
+                reason=reason,
+            )
+            trying = trying.model_copy(update={"attempt_id": attempt})
+        if trying.together:
+            await ringing_lines.hold(
+                session,
+                tenant_id=tenant_id,
+                carrier=row.carrier,
+                carrier_call_id=row.carrier_call_id,
+                people=len(trying.people),
+            )
+        await records.save_facts(session, facts.model_copy(update={"trying": trying}), call_id)
         await session.execute(
             text(
                 "UPDATE voice_calls SET handed_over_at = now(), updated_at = now() WHERE id = :id"
@@ -1711,7 +1838,13 @@ async def _begin_hand_over(ref: str) -> _Asking | HandOverAnswer | None:
             {"id": call_id},
         )
         await _mark_asking(call_id)
-    return _Asking(row=row, line=line, taker=taker, carrier_call_id=row.carrier_call_id)
+    return _Asking(
+        row=row,
+        line=line,
+        rung=replace(rung, trying=trying),
+        carrier_call_id=row.carrier_call_id,
+        help_number=_help_number(agent),
+    )
 
 
 def _refused(exc: ProblemError) -> bool:
@@ -1746,43 +1879,21 @@ async def _forward(ref: str) -> None:
         )
 
 
-async def _record_attempt(session: AsyncSession, row: CallRow, agent_id: UUID, to: str) -> None:
-    """The client's record of the hand-over, settled with the call (`workers/handoff`), which is
-    also what books a call-back when nobody picks up."""
-    await session.execute(
-        text(
-            "INSERT INTO handoff_attempts (id, tenant_id, agent_id, source_execution_id, "
-            "source_call_id, member_id, destination_e164, started_at, created_at, updated_at) "
-            "VALUES (:id, :tid, :aid, :ecid, (SELECT id FROM calls WHERE id = :cid), "
-            "(SELECT id FROM agent_handoff_members WHERE agent_id = :aid AND phone_e164 = :to "
-            "ORDER BY position LIMIT 1), :to, now(), now(), now()) "
-            "ON CONFLICT (tenant_id, source_execution_id) DO NOTHING"
-        ),
-        {
-            "id": uuid7(),
-            "tid": row.tenant_id,
-            "aid": agent_id,
-            "ecid": row.ref,
-            "cid": row.id,
-            "to": to,
-        },
-    )
-
-
-async def _undo_attempt(session: AsyncSession, row: CallRow) -> None:
+async def _undo_attempt(session: AsyncSession, begun: _Asking, reason: str) -> None:
+    row = await records.load_call(session, begun.row.id, lock=True)
+    if row is None:
+        return
+    if row.dial_sealed is not None:
+        facts = row.facts().model_copy(update={"trying": None})
+        await records.save_facts(session, facts, row.id)
     await session.execute(
         text("UPDATE voice_calls SET handed_over_at = NULL, updated_at = now() WHERE id = :id"),
         {"id": row.id},
     )
-    await session.execute(
-        text(
-            "DELETE FROM handoff_attempts "
-            "WHERE source_execution_id = :ecid AND outcome = 'started' "
-            # The record is one per call, and an earlier try that did ring somebody is in it.
-            "AND NOT :tried"
-        ),
-        {"ecid": row.ref, "tried": row.facts().transfers > 0},
-    )
+    await ringing_lines.let_go(session, row.carrier_call_id)
+    # The record is one per call, and an earlier try that did ring somebody is in it.
+    first = begun.row.facts().transfers == 0
+    await handoff_attempts.refused(session, begun.rung.trying, first=first, reason=reason)
 
 
 __all__ = [

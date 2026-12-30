@@ -512,8 +512,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Tries to put a caller through in one call.",
         _OWN_LOOP,
         details="When nobody picks up, the caller comes back to the agent, which may try again up "
-        "to this many times. Each try rings for as long as the person being put through to is "
-        "rung, and the caller waits. On Exotel it is always one.",
+        "to this many times. Each try rings everybody who takes calls, one after another, while "
+        "the caller waits. Tries for an urgent caller are counted apart, up to the same number. On "
+        "Exotel it is always one.",
     ),
     "own_loop_reconnects": _m(
         "voice-engine",
@@ -639,10 +640,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "voice-engine",
         "hand-over",
         "How long your team's phone rings",
-        "Ring time before the caller returns to the agent.",
+        "Ring time before the next person is rung.",
         _OWN_LOOP,
-        details="When a caller is put through and nobody picks up by then, they come back to the "
-        "agent.",
+        details="After the last of them the caller comes back to the agent.",
     ),
     "urgent_hand_over_for": _m(
         "voice-engine",
@@ -669,37 +669,23 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Opening urgent calls on an agent asks for the signs. When that fails it is not "
         "asked again until this long after, however often the page is opened.",
     ),
-    "warm_hand_over_tenant_ids": _m(
+    "urgent_ring_seconds": _m(
         "voice-engine",
         "hand-over",
-        "Accounts whose callers are put through warm",
-        "Their team member hears who is calling and why before taking the call.",
+        "How long phones ring for an urgent caller",
+        "Everyone who takes urgent calls is rung at once for this long.",
         _OWN_LOOP,
-        details="Plivo lines only. Everyone else gets the plain transfer. Turn it on for one "
-        "account and prove it on a real call before adding more. A person who does not press the "
-        "key in time is treated as not answering.",
+        details="When nobody picks up by then, the caller comes back to the agent and the team is "
+        "told to ring them. Kept shorter than an ordinary hand-over, so a phone's own voicemail is "
+        "less likely to pick up first.",
     ),
-    "warm_hand_over_accept_key": _m(
+    "urgent_short_talk_seconds": _m(
         "voice-engine",
         "hand-over",
-        "Key that takes a warm hand-over",
-        "The team member presses this after hearing who is calling.",
+        "Shortest talk that counts for an urgent caller",
+        "A shorter talk may have been a voicemail, so the team is told to ring the caller.",
         _OWN_LOOP,
-    ),
-    "warm_hand_over_accept_seconds": _m(
-        "voice-engine",
-        "hand-over",
-        "Time to take a warm hand-over",
-        "Time to listen and press the key after ringing.",
-        _OWN_LOOP,
-        details="Then the caller goes back to the agent.",
-    ),
-    "warm_hand_over_hold_music_url": _m(
-        "voice-engine",
-        "hand-over",
-        "Music while a caller waits to be put through",
-        "An mp3 or wav address the caller hears on a warm hand-over. Empty is silence.",
-        _OWN_LOOP,
+        details="0 never tells them when somebody picked up.",
     ),
     "own_loop_opening_wait_ms": _m(
         "voice-engine",
@@ -3755,7 +3741,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "retrieval_shadow_tenant_ids": ControlHint(
         kind="entity_picker", source="tenants", multiple=True
     ),
-    "warm_hand_over_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
     "urgent_hand_over_for": ControlHint(
         kind="entity_picker",
         source="tenants",
@@ -4100,8 +4085,11 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "plivo_price_list_currency": _RUPEES_OR_DOLLARS,
     "plivo_price_drift_pct": ControlHint(unit="percent", help="1 to 100."),
     "hand_over_ring_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 60."),
+    "urgent_ring_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 60."),
+    "urgent_short_talk_seconds": ControlHint(
+        kind="duration", unit="seconds", help="0 to 120. 0 never tells them."
+    ),
     "hand_over_message_late_seconds": ControlHint(kind="duration", unit="seconds", help="5 to 60."),
-    "warm_hand_over_accept_seconds": ControlHint(kind="duration", unit="seconds", help="10 to 90."),
     "own_loop_opening_wait_ms": ControlHint(
         kind="duration", unit="milliseconds", help="500 to 10,000."
     ),

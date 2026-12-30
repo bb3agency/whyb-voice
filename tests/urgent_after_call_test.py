@@ -56,7 +56,7 @@ from tests.step_progress_test import pip_on as pip_on
 from whyb_shared.call_script import END_OF_CALL, HAND_OVER
 from whyb_shared.engine import URGENT_HEADER
 from whyb_shared.events import TranscriptTurn
-from whyb_shared.voice_session import URGENT_HAND_OVER
+from whyb_shared.voice_session import SESSIONS_PATH, URGENT_HAND_OVER
 
 SIGN = "Somebody is shut inside a lift"
 SAID = "My mother has been stuck in there since ten."
@@ -331,6 +331,12 @@ async def test_each_call_is_told_what_is_urgent_as_its_owner_has_it_this_minute(
     await _switched_on(place.tenant, place.agent, SIGN)
     now = await rings(loop, place.e164)
     assert URGENT_HEADER in now["system_prompt"] and SIGN in now["system_prompt"]
+    assert now["urgent_hand_over"] is not None
+    asked = await loop.post(
+        f"{SESSIONS_PATH}/{now['engine_call_id']}/hand-over",
+        json={"reason": "Somebody is stuck.", "urgent": True},
+    )
+    assert asked.status_code == 200 and asked.json()["status"] == "connecting", asked.text
 
 
 def test_a_reading_with_nothing_urgent_stores_as_it_did() -> None:

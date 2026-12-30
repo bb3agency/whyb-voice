@@ -46,6 +46,7 @@ from apps.api.db.session import (
     tenant_session,
     voice_call_session,
 )
+from apps.api.engine.hand_over_try import PERSON_UNREACHED, HandOverTry
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.engine.voice_parts import (
     CallPart,
@@ -389,6 +390,11 @@ class CallFacts(BaseModel):
     #: How long that phone was on the call: 0 when nobody took it, None until the phone company
     #: has said.
     phone_s: int | None = None
+    #: Who is being rung for the caller now, or was last, and what each phone said. None on a call
+    #: put through before this was kept.
+    trying: HandOverTry | None = None
+    #: The seconds of phones answered beside the one that got the caller, on tries already over.
+    lost_race_s: list[int] = Field(default_factory=list)
     #: The phone company's own charge for the call, once it said.
     charged: ChargedFacts | None = None
 
@@ -396,6 +402,10 @@ class CallFacts(BaseModel):
     def transfers(self) -> int:
         """How many times they were put through and came back."""
         return sum(not part.dropped for part in self.parts)
+
+    @property
+    def urgent_transfers(self) -> int:
+        return sum(part.urgent for part in self.parts)
 
     @property
     def drops(self) -> int:
@@ -424,13 +434,6 @@ def parse_call_ref(ref: str) -> tuple[UUID, UUID]:
         return tenant_id, UUID(ref.rsplit(":", 1)[1])
     except ValueError:
         raise absent() from None
-
-
-#: The phone company's word for a person's leg that nobody picked up (`DialStatus`,
-#: `own-loop-findings/2026-12-02/plivo/voice_xml_routing.md`).
-PERSON_UNREACHED: Final = frozenset(
-    {"busy", "failed", "cancel", "canceled", "timeout", "no-answer"}
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -595,7 +598,9 @@ async def take_back(session: AsyncSession, row: CallRow, *, again_at: int = 0) -
         reported=row.reported_at is not None,
         on_cloud=facts.on_cloud,
         spoke=facts.speaking,
+        urgent=not again_at and facts.trying is not None and facts.trying.urgent,
     )
+    lost_race = facts.trying.lost_race_s if facts.trying is not None else []
     now = datetime.now(UTC)
     facts = facts.model_copy(
         update={
@@ -605,6 +610,8 @@ async def take_back(session: AsyncSession, row: CallRow, *, again_at: int = 0) -
             "line_lost": False,
             "phoned_at": None,
             "phone_s": None,
+            "trying": None,
+            "lost_race_s": [*facts.lost_race_s, *lost_race],
         }
     )
     await session.execute(
@@ -681,7 +688,8 @@ async def may_hand_over(ref: EngineAgentRef) -> bool:
     async with joined_tenant_session(tenant_id) as session:
         found = await session.execute(
             text(
-                "SELECT a.handoff_enabled FROM pipecat_agents p JOIN agents a ON a.id = p.agent_id "
+                "SELECT a.handoff_enabled OR a.urgent_enabled "
+                "FROM pipecat_agents p JOIN agents a ON a.id = p.agent_id "
                 "WHERE p.engine_agent_ref = :ref"
             ),
             {"ref": ref},

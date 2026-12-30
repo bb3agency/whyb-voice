@@ -524,9 +524,24 @@ class Carrier(Protocol):
 
     async def hang_up(self, carrier_call_id: str) -> bool: ...
 
+    @property
+    def rings_several(self) -> bool:
+        """More than one person can be rung for one caller, at once or one after another."""
+        ...
+
     async def hand_over(
-        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164, number: int
-    ) -> None: ...
+        self,
+        carrier_call_id: str,
+        *,
+        ref: str,
+        to: Sequence[E164],
+        caller_id: E164,
+        number: int,
+        together: bool = False,
+    ) -> None:
+        """Put the caller through to `to`: all at once when `together`, else one after another. The
+        first of them alone where the carrier rings one person."""
+        ...
 
     async def left_our_stream(self, carrier_call_id: str) -> bool:
         """Is this call live and off our loop's stream? Asked when a transfer had no answer."""
@@ -748,9 +763,10 @@ def is_calls_application(name: str) -> bool:
 class PlivoCarrier:
     name: CarrierName = "plivo"
     hands_over = True
-    most_transfers = 3
+    most_transfers = 6
     moves_on_close = False
     returns_callers = True
+    rings_several = True
 
     _BASE: Final = "https://api.plivo.com"
     #: The voice application our main account's numbers point at; made on first use, found by
@@ -883,14 +899,26 @@ class PlivoCarrier:
         return False
 
     async def hand_over(
-        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164, number: int
+        self,
+        carrier_call_id: str,
+        *,
+        ref: str,
+        to: Sequence[E164],
+        caller_id: E164,
+        number: int,
+        together: bool = False,
     ) -> None:
-        """Move the caller's leg to a document that dials the person."""
+        """Move the caller's leg to a document that dials the people. How many one Dial takes is
+        REPORTED as 10, from a Plivo page that is gone (its present ones name no limit, read
+        30 Dec 2026); `handoff.MAX_HANDOFF_MEMBERS` is 10. Whether phones rung from a document wait
+        for their turn in the account's calls a second, as dials do, is UNKNOWN."""
         address = hand_over_address(
             get_settings().webhook_base_url,
             "plivo",
             ref=ref,
-            to=to,
+            to=to[0],
+            also=to[1:],
+            together=together,
             caller_id=caller_id,
             number=number,
         )
@@ -1404,6 +1432,9 @@ class ExotelCarrier:
     #: Every ordinary call ends through the step after our Voicebot, which can ring somebody and
     #: cannot open a stream. The business's own phone is rung instead.
     returns_callers = False
+    #: Its Connect step is asked once who to ring (`fetch_after_attempt` is off), and ringing
+    #: several at once through it has not been read about, let alone tried.
+    rings_several = False
 
     @property
     def hands_over(self) -> bool:
@@ -1500,12 +1531,19 @@ class ExotelCarrier:
         return False
 
     async def hand_over(
-        self, carrier_call_id: str, *, ref: str, to: E164, caller_id: E164, number: int
+        self,
+        carrier_call_id: str,
+        *,
+        ref: str,
+        to: Sequence[E164],
+        caller_id: E164,
+        number: int,
+        together: bool = False,
     ) -> None:
         """Leave who to ring where the flow's Connect step asks for it, the moment our loop closes
         its stream (`voice-runtime/carrier_routes.exotel_hand_over`). The number is hidden in the
         claim, as it is in an address."""
-        claim = hand_over_claim(ref, to=to, caller_id=caller_id)
+        claim = hand_over_claim(ref, to=to[0], caller_id=caller_id)
         try:
             await get_redis().set(
                 waiting_transfer_key(carrier_call_id),

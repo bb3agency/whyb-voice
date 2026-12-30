@@ -403,6 +403,8 @@ class TransferredLine:
     engine_s: Decimal
     caller_s: Decimal
     person_s: Decimal
+    #: Phones answered beside the one that got the caller, each stepped as the leg of its own it is.
+    lost_race_s: tuple[Decimal, ...] = ()
 
     def line_minutes(self, *, pulse_s: int) -> Decimal:
         """Line minutes the engine's own do not already hold. The caller's leg is one call, so
@@ -410,7 +412,11 @@ class TransferredLine:
         beyond = billed_minutes(self.caller_s, pulse_s=pulse_s) - billed_minutes(
             self.engine_s, pulse_s=pulse_s
         )
-        return max(beyond, Decimal(0)) + billed_minutes(self.person_s, pulse_s=pulse_s)
+        people = sum(
+            (billed_minutes(s, pulse_s=pulse_s) for s in (self.person_s, *self.lost_race_s)),
+            Decimal(0),
+        )
+        return max(beyond, Decimal(0)) + people
 
 
 async def engine_minute_cost(

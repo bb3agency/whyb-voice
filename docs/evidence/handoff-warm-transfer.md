@@ -6,16 +6,14 @@ to? can it connect to a list of numbers ... the ai agent first gives context abo
 happened so far in the call and why it is handing the call to a human ... it should work
 like that with industry standards."*
 
-**Where it stands (11 Dec 2026).** On our own call loop (`ENGINE=pipecat`) we hold the
-carrier account (`apps/api/engine/carriers.PlivoCarrier`), so the whisper is built: a warm
-hand-over over Plivo's Multiparty Call (`apps/api/engine/plivo_mpc.py`). The caller waits in a
-room of their own; the person is rung into it and hears who is calling and the agent's reason
-(`agents/handoff.whisper_words`), and only a person who presses the key joins. Nobody joining
-sends the caller back to the agent, as after a plain transfer nobody answered. It is off unless
-an operator names the business in `warm_hand_over_tenant_ids`, and stays so until a real call
-proves it (`runbooks/carriers.md`, Plivo, "Warm hand-over"). On Bolna nothing below has changed:
-the engine places the leg on its own account and there is no whisper. Sections 1 and 2 are the
-reasoning for that engine.
+**Where it stands (30 Dec 2026, D-1380).** Nobody hears a summary and nobody presses a key: the
+founder's rule is that "just picking up the call is enough". A warm hand-over over Plivo's Multiparty
+Call was built on 11 Dec 2026, never switched on, and removed. On our own call loop on Plivo the
+people who take calls are rung one after another, and for an urgent caller all at once, in one
+`<Dial>` with several `<Number>` (`voice-runtime/carrier_routes.plivo_hand_over_document`); why they
+are calling reaches the people rung in writing (`agents/handoff_messages`). What is still to be
+proved on a real call is OPERATIONS gate E-17. Everything below is the reasoning of 4 Sep 2026 for the
+rented engine and is kept for that: on Bolna one person is rung, chosen when the agent is published.
 
 **Answer in one paragraph (4 Sep 2026, for the rented engine).** The industry standard he is describing is a WARM (attended)
 transfer with a *call whisper* — the person answering hears a short summary while the caller
