@@ -431,7 +431,7 @@ async def test_the_read_says_both_prices_and_what_a_minute_costs_us() -> None:
             "standard_inr_per_min": str(STANDARD.inr_per_min(voice)),
             "special_inr_per_min": f"{price:.4f}",
             "pays_inr_per_min": f"{price:.4f}",
-            "cost_inr_per_min": "3",
+            "cost_inr_per_min": "3.00",
         }
         for voice, price in (("clear", CLEAR), ("studio", STUDIO))
     ]

@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.admin.service import tenant_exists
 from apps.api.billing import commitments
 from apps.api.billing.client_price import client_price_at, record_price
-from apps.api.billing.client_price_routes import price_verdicts, standard_prices
+from apps.api.billing.client_price_routes import price_verdicts, standard_prices, stated_cost
 from apps.api.billing.commitments import Commitment, Event, State
 from apps.api.billing.display import exact_inr
 from apps.api.billing.list_rates import exact_rate
@@ -371,12 +371,13 @@ def _operator_id(principal: Principal) -> UUID:
 
 
 def _check(voice: VoiceTier, judged: RateMargin) -> VoiceCheckOut:
+    cost = stated_cost(judged.cost)
     return VoiceCheckOut(
         voice=voice,
         label=voice_tier_label(voice),
         price_inr_per_min=judged.rate,
-        cost_inr_per_min=judged.cost,
-        keep_inr_per_min=judged.rate - judged.cost,
+        cost_inr_per_min=cost,
+        keep_inr_per_min=judged.rate - cost,
         margin_pct=None if judged.margin is None else f"{judged.margin * 100:.0f}",
         verdict="below_cost" if judged.below_cost else "thin" if judged.below_target else "good",
     )
@@ -525,7 +526,7 @@ def _refuse_prices(
             remediation="An offer is lower than that on at least one voice, and higher on none.",
         )
     below = [
-        f"{voice_tier_label(voice)} costs us {exact_inr(judged[voice].cost)} a minute"
+        f"{voice_tier_label(voice)} costs us {exact_inr(stated_cost(judged[voice].cost))} a minute"
         for voice in VOICE_TIERS
         if judged[voice].below_cost
     ]

@@ -21,6 +21,7 @@ from apps.api.billing.client_price_routes import end_price_confirmation, set_pri
 from apps.api.billing.commitment_routes import end_confirmation, offer_confirmation
 from apps.api.billing.commitments import Month, month_holding
 from apps.api.billing.plans import IST
+from apps.api.billing.rates import RateMargin
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
@@ -434,6 +435,17 @@ async def test_the_offer_form_is_told_what_we_would_keep() -> None:
     assert clear["verdict"] in ("good", "thin")
     assert bad.json()["voices"][0]["verdict"] == "below_cost"
     assert missing.status_code == 404
+
+
+@pytest.mark.parametrize(("cost", "said", "kept"), [("3.1432", "3.15", "1.10"), ("3", "3", "1.25")])
+def test_what_a_minute_costs_us_and_what_we_keep_add_up_to_the_price(
+    cost: str, said: str, kept: str
+) -> None:
+    """The screen cuts at the paisa: ₹3.14 and ₹1.10 stood under a price of ₹4.25, and an operator
+    who then typed ₹3.14 was told that ₹3.14 is less than ₹3.14."""
+    judged = RateMargin(Decimal("4.25"), Decimal(cost), Decimal("0.26"), False, False)
+    out = commitment_routes._check("clear", judged)
+    assert (out.cost_inr_per_min, out.keep_inr_per_min) == (Decimal(said), Decimal(kept))
 
 
 def test_the_suggested_prices_are_read_from_the_console() -> None:

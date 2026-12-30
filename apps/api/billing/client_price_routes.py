@@ -13,7 +13,7 @@ unlike the standard card, which the same estimate refuses outright (`credit_pack
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from typing import Annotated
 from uuid import UUID
 
@@ -86,6 +86,12 @@ class VoicePriceOut(Strict):
     pays_inr_per_min: Decimal
     #: Our estimate of what one more minute costs us, made from the dearest inputs.
     cost_inr_per_min: Decimal
+
+
+def stated_cost(cost: Decimal) -> Decimal:
+    """What a minute costs us, as an operator is told it: whole paise, rounded up. Rounded down or
+    cut, the figure on the screen is itself a price that is refused as below cost."""
+    return cost.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
 
 
 class PriceChangeOut(Strict):
@@ -202,7 +208,7 @@ async def _out(session: AsyncSession, *, tenant_id: UUID, at: datetime) -> Clien
                 standard_inr_per_min=standard[voice],
                 special_inr_per_min=special[voice],
                 pays_inr_per_min=pays[voice],
-                cost_inr_per_min=costs[voice].cost,
+                cost_inr_per_min=stated_cost(costs[voice].cost),
             )
             for voice in VOICE_TIERS
         ],
@@ -388,7 +394,8 @@ async def set_client_price(
             include_held_credit=payload.include_held_credit,
         )
         below = [
-            f"{voice_tier_label(voice)} costs us about {exact_inr(verdict.cost)} a minute"
+            f"{voice_tier_label(voice)} costs us about "
+            f"{exact_inr(stated_cost(verdict.cost))} a minute"
             for voice, verdict in (await price_verdicts(scoped, prices, at=at)).items()
             if verdict.below_cost
         ]
