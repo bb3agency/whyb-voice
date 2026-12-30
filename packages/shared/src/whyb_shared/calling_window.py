@@ -161,11 +161,15 @@ def clock_words(at: datetime | time) -> str:
     return f"{at.hour % 12 or 12}:{at.minute:02d} {'AM' if at.hour < 12 else 'PM'}"
 
 
+def _this_year() -> int:
+    return ist_wall_clock(datetime.now(UTC)).year
+
+
 def day_words(day: date, *, now: datetime | None = None) -> str:
     """ "30 Dec" as a person reads a day, and "30 Dec 2026" where that is not this year in India.
 
     `day`: a calendar day, or an instant already read in India's time."""
-    this_year = ist_wall_clock(now or datetime.now(UTC)).year
+    this_year = _this_year() if now is None else ist_wall_clock(now).year
     return f"{day.day} {day:%b}" + ("" if day.year == this_year else f" {day.year}")
 
 

@@ -1178,6 +1178,13 @@ class FakeS3:
 
 
 @pytest.fixture
+def _in_2026(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The year of the days a test's words name. A day of another year says its year
+    (`calling_window.day_words`), so from January "Mon 7 Dec" would read "Mon 7 Dec 2026"."""
+    monkeypatch.setattr("whyb_shared.calling_window._this_year", lambda: 2026)
+
+
+@pytest.fixture
 def s3(monkeypatch: pytest.MonkeyPatch) -> FakeS3:
     fake = FakeS3()
     monkeypatch.setattr(storage, "_client", lambda: fake)

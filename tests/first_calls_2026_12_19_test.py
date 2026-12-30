@@ -546,6 +546,7 @@ def test_a_headline_cut_short_is_not_kept_for_its_tail() -> None:
     assert step_truth.without_clauses(cut, lambda clause: False) == cut
 
 
+@pytest.mark.usefixtures("_in_2026")
 def test_only_a_purpose_follows_a_booked_call_back() -> None:
     at = datetime(2026, 12, 20, 10, 30, tzinfo=UTC)
     facts = reading_truth.BookedFacts(callback_at=at, callback_booked=True)

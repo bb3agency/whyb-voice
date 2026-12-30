@@ -132,6 +132,7 @@ def _facts(case: dict[str, Any]) -> BookedFacts:
     )
 
 
+@pytest.mark.usefixtures("_in_2026")
 @pytest.mark.parametrize("case", CALLBACKS, ids=[c["id"] for c in CALLBACKS])
 def test_a_call_back_time_is_stored_as_the_day_and_time_it_resolves_to(
     case: dict[str, Any],

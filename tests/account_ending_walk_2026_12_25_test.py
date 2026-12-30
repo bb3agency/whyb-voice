@@ -458,7 +458,7 @@ async def test_reopening_rings_nobody_promised_a_call_back_before_the_closing(
     assert ahead in {row["id"] for row in rows}
     assert await _says(tenant_id, call_id) == (
         "needs_you",
-        "Call them back (due Fri 5 Dec, 1:33 pm).",
+        "Call them back (due Fri 5 Dec 2031, 1:33 pm).",
         "business",
     )
     told = await _read_mail(tenant_id, mailbox)
