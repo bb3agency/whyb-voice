@@ -81,6 +81,7 @@ describe("in Telugu", () => {
       <NotificationCenter
         label="bell"
         title="Notifications"
+        heading="Notifications"
         count={1}
         state="ready"
         items={[{ id: "1", title: "Your credit is running low", detail: "Below ₹200. Top up before your calls stop." }]}
