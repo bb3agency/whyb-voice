@@ -914,6 +914,8 @@ async def mark_arrived(
     back: State = (
         "wants_time"
         if row.wanted_at is not None or row.wanted_words is not None
+        else "cancelled"
+        if row.cancelled_at is not None
         else "coming"
         if row.answered_at is not None
         else "booked"
