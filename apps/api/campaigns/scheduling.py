@@ -157,6 +157,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, clock_words
 
+from apps.api.agents.lifecycle import hold_agent_for_campaign_start
 from apps.api.campaigns.business_window import day_open, effective_hours_sql
 from apps.api.campaigns.engine_agent import end_campaign_agent
 from apps.api.campaigns.service import START_NOT_READY_RULE, launch_campaign, put_live_for_start
@@ -1444,7 +1445,16 @@ async def _claim_occurrence(
 
     Returns the schedule as stored, so the advance below can rewrite it wholesale from a
     value read under the lock rather than merging blind into a column it has not seen.
+
+    The campaign's agent is held first: the launch holds it anyway, and every save of a campaign
+    takes the agent and then the campaign (`caller_help.hold_agent`), so in the other order a
+    script saved at the minute of the start and the start would wait for each other.
     """
+    agent_id = await session.scalar(
+        text("SELECT agent_id FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
+    )
+    if agent_id is not None:
+        await hold_agent_for_campaign_start(session, agent_id)
     row = (
         await session.execute(
             text(
