@@ -35,7 +35,7 @@ from apps.api.core.queue import WORKER_JOB_TIMEOUT_S
 from apps.api.core.redis import get_redis
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
-from apps.workers.lead_fields_draft import business_context
+from apps.workers.lead_fields_draft import ANY_WORDING, Wording, business_context, wording_for
 from apps.workers.script_assist import JsonAnswer, ask_json
 
 log = get_logger(__name__)
@@ -78,12 +78,14 @@ _SCHEMA: Final = {
 }
 
 
-def labels_from_model(raw: dict[str, Any]) -> dict[str, str] | None:
-    """The model's names, cleaned as an owner's would be; None when none differs from the
-    platform's, so the ladder's next leg gets its chance."""
+def labels_from_model(raw: dict[str, Any], wording: Wording = ANY_WORDING) -> dict[str, str] | None:
+    """The model's names, cleaned as an owner's would be, less any that breaks a rule of the text a
+    client reads (`Wording.problems`), whose detail keeps our name. None when none differs from
+    the platform's, so the ladder's next leg gets its chance."""
     labels = raw.get("labels")
     named = clean_core_labels(labels if isinstance(labels, dict) else None)
-    return named or None
+    kept = {key: label for key, label in named.items() if not wording.problems(key, label)}
+    return kept or None
 
 
 #: The run in flight holds this lease rather than a database stamp. A stamp written before the
@@ -175,14 +177,15 @@ async def name_core_details(ctx: dict[str, Any], payload: dict[str, Any]) -> str
 
 async def _name(tenant_id: UUID) -> str:
     try:
-        description, _vertical = await business_context(tenant_id)
+        description, vertical = await business_context(tenant_id)
         async with tenant_session(tenant_id) as session:
             tenant_leg = await account_assist_leg(session)
+            wording = await wording_for(session, tenant_id, vertical, description)
         try:
             answer = await ask_json(
                 description,
                 SYSTEM_PROMPT,
-                parse=labels_from_model,
+                parse=lambda raw: labels_from_model(raw, wording),
                 azure_format={
                     "type": "json_schema",
                     "json_schema": {"name": "core_labels", "strict": True, "schema": _SCHEMA},

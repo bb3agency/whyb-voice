@@ -296,11 +296,12 @@ async def keep_suggested(
     if row is None:
         return False
     stored: dict[str, Any] = dict(row[0])
-    read_since = await _read_since(session, tenant_id, stored)
+    # An answer that left the words out has not judged them, and must not settle them.
+    read_since = copy.own_words is not None and await _read_since(session, tenant_id, stored)
     if read_since:
         # Chosen from the trade before anybody had read who is on its calls: a company selling to
         # clinics had "Patients" in its menu. Judged once more, and then kept for good.
-        stored = {key: value for key, value in stored.items() if key == "arrived_is_won"}
+        stored = {key: value for key, value in stored.items() if key not in WORD_KEYS}
     before = await words_for(session, tenant_id)
     support_only = await all_support(session, tenant_id)
     drafted = clean_words(copy.own_words.model_dump() if copy.own_words is not None else {})
@@ -314,7 +315,7 @@ async def keep_suggested(
     for one, many in _PAIRS:
         if one not in stored and one in drafted and many in drafted:
             added |= {one: drafted[one], many: drafted[many]}
-    if "stages" not in stored and copy.stage_names is not None:
+    if copy.stage_names is not None and (read_since or "stages" not in stored):
         stages = await stages_to_keep(session, drafted=copy.stage_names.model_dump(), owner=row[1])
         if stages:
             added["stages"] = stages
@@ -322,16 +323,13 @@ async def keep_suggested(
         verdict = copy.arrived_is_won.applies
         if verdict is not None:
             added["arrived_is_won"] = verdict
-    if read_since and added:
+    if read_since:
         added[_BY_READING] = True
     if not added:
         return False
     await session.execute(
-        text(
-            "UPDATE organizations SET suggested_words = suggested_words || CAST(:words AS jsonb) "
-            "WHERE id = :tid"
-        ),
-        {"tid": tenant_id, "words": json.dumps(added)},
+        text("UPDATE organizations SET suggested_words = CAST(:words AS jsonb) WHERE id = :tid"),
+        {"tid": tenant_id, "words": json.dumps({**stored, **added})},
     )
     await _carry(session, tenant_id=tenant_id, before=before)
     return True

@@ -5,19 +5,28 @@ No model is asked: each test hands the code an answer a model can really give.
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
 from typing import Any
 
 import pytest
-from apps.api.agents import company_training
+from apps.api.agents import company_training, lead_fields
+from apps.api.agents.business_fit import UNKNOWN, BusinessFit
+from apps.api.agents.script_plan import plan_from_playbook
+from apps.api.agents.starters import build_starter
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
+from apps.api.tenancy.business_copy import GeneratedCopy
+from apps.api.tenancy.own_words import OwnWords, keep_suggested, words_for
 from apps.workers import business_copy as copy_worker
 from apps.workers import company_training_draft as training_worker
-from apps.workers import script_context
+from apps.workers import lead_fields_draft, script_context
 from apps.workers.campaign_script_ask import sourced_in
-from apps.workers.lead_fields_draft import READ_AS, business_context
+from apps.workers.core_labels import labels_from_model
+from apps.workers.lead_fields_draft import READ_AS, Wording, business_context, draft_fields
 from apps.workers.training_sections import refused_as, within, written
 from sqlalchemy import text
+from tests.business_copy_test import copy_dict
 from tests.company_training_background_test import (
     OVERVIEW,
     QUOTE,
@@ -209,3 +218,106 @@ async def test_a_description_put_right_at_sign_up_reaches_a_training_already_wri
     read = await _read(tenant)
     assert read.overview == right
     assert read.proposal is not None and read.proposal.reasons == ("owner_words",)
+
+
+# --- the words, details and ready-made steps of a business that rings other businesses ----------
+
+
+def _copy(**own: Any) -> GeneratedCopy:
+    raw = copy_dict()
+    raw["own_words"] = None if own.get("left_out") else {**raw["own_words"], **own}
+    return GeneratedCopy.model_validate(raw)
+
+
+async def _words_after(tenant: Any, new: GeneratedCopy) -> OwnWords:
+    async with tenant_session(tenant) as session:
+        await keep_suggested(session, tenant_id=tenant, copy=new, earlier=None)
+    async with tenant_session(tenant) as session:
+        return await words_for(session, tenant)
+
+
+async def test_an_answer_without_the_words_does_not_settle_the_trades_for_good(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: one answer whose words the checks took out leaves "Patients" in the menu of a
+    company that sells to clinics, never judged again."""
+    tenant, _, _ = await _described(monkeypatch)
+    trade = {"person": "patient", "people": "patients", "booking": "OPD visit"}
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            text("UPDATE organizations SET suggested_words = CAST(:w AS jsonb) WHERE id = :t"),
+            {"w": json.dumps({**trade, "bookings": "OPD visits"}), "t": tenant},
+        )
+    assert (await _words_after(tenant, _copy(left_out=True))).people == "patients"
+    # Nothing shows its callers book, so the trade's word for a booking goes with the other.
+    read = _copy(person="clinic", people="clinics", booking=None, bookings=None)
+    words = await _words_after(tenant, read)
+    assert (words.people, words.bookings) == ("clinics", "bookings")
+    assert (await _words_after(tenant, _copy(person="user", people="users"))).people == "clinics"
+
+
+def test_details_and_names_keep_medical_words_out_of_a_shop() -> None:
+    shop = Wording(health=False, allowed="We sell steel almirahs and doctor's chairs")
+    raw = {
+        "fields": [
+            _field("Patient age", "How old the person is"),
+            _field("Preferred colour", "The colour the doctor asked for"),
+            _field("Delivery day", "The day the hospital should get it"),
+            _field("Budget range", "What they can spend", ["< 5 lakh", "5 to 10 lakh"]),
+        ]
+    }
+    kept, problems = draft_fields(raw, shop)
+    assert [f.label for f in kept] == ["Preferred colour", "Budget range"]
+    assert len(problems) == 2 and all("not a health business" in p for p in problems)
+    assert len(draft_fields(raw, Wording(health=True))[0]) == 4
+    named = {"labels": {"need": "Symptom", "name": "Buyer"}}
+    assert list((labels_from_model(named, shop) or {}).values()) == ["Buyer"]
+    assert len(labels_from_model(named, Wording(health=True)) or {}) == 2
+
+
+def _field(label: str, reason: str, choices: Any = ()) -> dict[str, Any]:
+    kind = "enum" if choices else "text"
+    return {
+        "label": label,
+        "type": kind,
+        "reason": reason,
+        "required": False,
+        "choices": list(choices),
+    }
+
+
+async def test_details_for_calls_to_other_businesses_do_not_start_from_the_trades(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant, _, _ = await _described(monkeypatch)
+    asked: list[str] = []
+
+    async def draft(description: str, _leg: object, **_kw: object) -> Any:
+        asked.append(description)
+        raise ProblemError.business_rule("stopped_here", "Enough was seen.")
+
+    monkeypatch.setattr(lead_fields_draft, "_draft", draft)
+    async with tenant_session(tenant) as session:
+        await lead_fields.request_draft(session, tenant_id=tenant, requested_by=None)
+    await lead_fields_draft.draft_lead_fields({}, {"tenant_id": str(tenant)})
+    assert "Usual details for this type of business" not in asked[0]
+    assert "Usual details" in lead_fields_draft.seed_lines("clinic")
+
+
+async def test_the_trades_ready_made_steps_are_for_its_own_public(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: an agent that rings clinic owners is planned, or offered, a clinic's own steps:
+    the reason for the visit and how soon they need to be seen."""
+    ill = "how soon they need to be seen"
+
+    def said(fit: BusinessFit) -> str:
+        plan = plan_from_playbook("clinic", placed=True, fit=fit)
+        starter = build_starter("clinic", "call_leads", fit)
+        return " ".join([*(s.intent for s in plan.steps), *(s.instruction for s in starter.steps)])
+
+    assert ill in said(UNKNOWN)
+    assert ill not in said(replace(UNKNOWN, calls_the_public=False))
+    tenant, _, _ = await _described(monkeypatch)
+    steps = (await copy_worker.gather_inputs(tenant)).starter_steps
+    assert ill not in str(steps)

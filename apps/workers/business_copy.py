@@ -57,6 +57,7 @@ from whyb_shared.spoken_guard import generation_guidance
 
 from apps.api.admin.capability_overrides import apply_overrides
 from apps.api.agents.assist_leg import google_assist_leg
+from apps.api.agents.business_fit import business_fit
 from apps.api.agents.languages import platform_default_language
 from apps.api.agents.starters import CATALOGUE, LINE_SETS, vertical_of
 from apps.api.billing.ai_quota import (
@@ -120,7 +121,7 @@ from apps.api.tenancy.business_copy import (
 )
 from apps.api.tenancy.models import BUSINESS_COPY_TRIGGERS
 from apps.api.tenancy.own_words import keep_suggested
-from apps.workers.campaign_script_ask import copied_in
+from apps.workers.campaign_script_ask import sourced_in
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.lead_fields_draft import READ_AS, business_context, without_reading
 from apps.workers.model_tiers import FlexAllowance
@@ -544,7 +545,7 @@ def _grounded(quote: object, evidence: str) -> bool:
     return (
         isinstance(quote, str)
         and len(quote.strip()) >= MIN_EVIDENCE_CHARS
-        and copied_in(quote, evidence)
+        and sourced_in(quote, evidence)
     )
 
 
@@ -555,7 +556,7 @@ def ground_capabilities(raw: dict[str, Any], evidence: str) -> tuple[dict[str, A
     A model told to judge from a thin description fills the gap with what such businesses
     usually do: a guessed True puts a booking or a price in an agent's mouth, a guessed False
     hides a switch the owner may need. So a verdict stands only when its quoted evidence is a
-    passage of the owner's details, checked by code (`copied_in`) rather than on the model's
+    passage of the owner's details, checked by code (`sourced_in`) rather than on the model's
     say-so (platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/
     reduce-hallucinations, "Verify with citations", read 29 Nov 2026). The quote is not
     stored; the reason is. An unknown carries no reason, so every unknown reads the same."""
@@ -879,6 +880,7 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
         pinned = (await session.execute(text(_PINNED), {"limit": MAX_PINNED_FACTS})).all()
         noted = await account_fields(session)
         gaps = (await session.execute(text(_OPEN_GAPS), {"limit": MAX_GAPS})).all()
+        fit = await business_fit(session, tenant_id)
         recent = (
             (
                 await session.execute(
@@ -906,7 +908,8 @@ async def gather_inputs(tenant_id: UUID) -> Inputs:
         lines.append(f"A caller recently asked: {question}")
     extra = redact("\n".join(" ".join(str(line).split()) for line in lines)).text
     description = f"{base}\n{extra}".strip()[:MAX_INPUT_CHARS]
-    starter_vertical = vertical_of(vertical)
+    # A trade's ready-made steps are for its own public (`starters.trade_for`).
+    starter_vertical = vertical_of(vertical if fit.calls_the_public else None)
     starter_steps: dict[str, tuple[tuple[str, str], ...]] = {
         job: tuple(
             (step.title, step.instruction) for step in CATALOGUE[(starter_vertical, job)].steps
