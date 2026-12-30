@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.crm.cut_short import party_sql, spoke_sql, was_cut_short
 from apps.api.crm.note_language import shown_line
-from apps.api.crm.outcomes import WRITTEN_UP_WITHIN
+from apps.api.crm.outcomes import being_written_sql
 from apps.api.db.result import rowcount_of
 
 #: The most people one read names; the total says how many there are.
@@ -109,8 +109,7 @@ _SPOKEN_SINCE_SQL: Final = text(
 )
 #: NULL: no such call. False: there is one, and what it came to is not written yet.
 _SPOKEN_BEFORE_DIAL_SQL: Final = text(
-    "SELECT (SELECT bool_or(k.outcome_tag IS NOT NULL OR k.played_s IS NOT NULL "
-    f"OR k.updated_at < now() - make_interval(secs => :late)) {_SINCE_THEIR_TRY}) "
+    f"SELECT (SELECT bool_or(NOT {being_written_sql('k')}) {_SINCE_THEIR_TRY}) "
     "FROM campaign_contacts cc WHERE cc.id = :contact AND cc.status = 'dialing'"
 )
 _UNCLAIM_SPOKEN_SQL: Final = text(
@@ -268,10 +267,7 @@ async def spoken_before_dial(
 
     `settle_spoken` runs at the end of a call's write-up, minutes after it when a step of that is
     tried again, and finds nobody waiting once this claim is made."""
-    written = await session.scalar(
-        _SPOKEN_BEFORE_DIAL_SQL,
-        {"contact": contact_id, "late": WRITTEN_UP_WITHIN.total_seconds()},
-    )
+    written = await session.scalar(_SPOKEN_BEFORE_DIAL_SQL, {"contact": contact_id})
     if written is None:
         return None
     if not written:
