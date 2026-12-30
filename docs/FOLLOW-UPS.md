@@ -148,6 +148,9 @@ and `settings.max_days` (default 14, at most the console's `follow_up_max_days`,
   `CallEnding.unserved`, result `our_fault`) counts as not answered: the next try is made, and
   when the step has none left the first such call of a run gets one in its place, after the same
   `retry_minutes`. Only one a run, so a fault that lasts cannot ring one person again and again.
+  A call the evening ran out on is made at the account's next opening. One whose agent was deleted
+  while it waited takes the step again, which chooses who calls. A new person who has talked with
+  the business since their enquiry leaves their first call `answered`, unrung.
   **A new lead's first call stays inline in `ingest_lead`** when the first step is a `call`
   with `wait_minutes = 0`: speed-to-lead is the product, and that path's hardening (stale
   submissions, consent, uncertain dials, busy lines) is kept as it is. The run is created in the
@@ -178,7 +181,7 @@ A run stops (`stopped`, with the reason) when:
 * the lead replies on WhatsApp, when `settings.stop_on_reply` (the WhatsApp webhook records that
   a message arrived from that number; it never stores the text);
 * the client pauses (runs wait where they are), turns the Follow-up off (runs stop) or stops
-  one run;
+  one run, or cancels its call on Call-backs before anybody was rung for that step;
 * `settings.max_days` passes;
 * the lead or the account is erased.
 

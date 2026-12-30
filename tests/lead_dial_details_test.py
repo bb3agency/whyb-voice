@@ -48,7 +48,7 @@ async def test_a_new_leads_dial_carries_its_form_details(monkeypatch: pytest.Mon
     details = seen[0].contact_details
     assert list(details.values()) == ["80"]
     assert seen[0].lead_name == "Asha"
-    assert seen[0].context_note == "Enquiry via website_form"
+    assert seen[0].context_note == "Enquiry from the website form"
     assert seen[0].details_from_lead is True
 
 

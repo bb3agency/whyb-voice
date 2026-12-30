@@ -326,6 +326,37 @@ async def dial_through(
     return DialThrough()
 
 
+#: Who makes a call back that waited: the agent its campaign has now, else the one it was booked
+#: with, unless that one was deleted; then the agent its line has now, the person's own, and the
+#: account's first that places calls. The first two are taken as they stand, so an agent only
+#: switched off holds its calls and the gate says so.
+_CALLS_NOW_SQL: Final = (
+    "SELECT a.id FROM ("
+    "SELECT c.agent_id AS id, 0 AS rank FROM calls k JOIN campaigns c ON c.id = k.campaign_id "
+    "WHERE k.id = CAST(:cid AS uuid) AND c.archived_at IS NULL AND c.status <> 'cancelled' "
+    "UNION ALL SELECT CAST(:aid AS uuid), 1 "
+    "UNION ALL SELECT l.agent_id, 2 FROM calls k JOIN inbound_lines l "
+    "ON l.id = k.inbound_line_id WHERE k.id = CAST(:cid AS uuid) "
+    "UNION ALL SELECT agent_id, 3 FROM leads WHERE id = CAST(:lid AS uuid) "
+    "UNION ALL SELECT id, 4 FROM agents) w JOIN agents a ON a.id = w.id "
+    "WHERE a.deleted_at IS NULL AND a.archived_at IS NULL AND (w.rank < 2 OR (a.status = 'live' "
+    f"AND {holder_resolves_sql('a')} AND (a.direction <> 'inbound' OR EXISTS (SELECT 1 "
+    f"FROM inbound_lines l WHERE l.agent_id = a.id AND {live_line_sql('l')})))) "
+    "ORDER BY w.rank, a.created_at, a.id LIMIT 1"
+)
+
+
+async def calls_now(
+    session: AsyncSession, *, agent_id: UUID, origin_call_id: UUID | None, lead_id: UUID | None
+) -> UUID | None:
+    """The agent that makes a call back booked with `agent_id`, which may have been deleted, or
+    given its campaign to another, while the call waited. None when it was and none other can."""
+    found = await session.scalar(
+        text(_CALLS_NOW_SQL), {"aid": agent_id, "cid": origin_call_id, "lid": lead_id}
+    )
+    return None if found is None else UUID(str(found))
+
+
 async def hold_for_dial(through: DialThrough, *, tenant_id: UUID) -> DialThrough:
     """`through` ready to dial: a lapsed campaign (step e) is given an engine agent for this
     call (`campaigns/engine_agent.hold_for_direct_call`, its own committed transaction) and
@@ -348,6 +379,7 @@ async def hold_for_dial(through: DialThrough, *, tenant_id: UUID) -> DialThrough
 __all__ = [
     "DialThrough",
     "LapsedCampaign",
+    "calls_now",
     "campaign_holder",
     "campaign_through",
     "dial_through",

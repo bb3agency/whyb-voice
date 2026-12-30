@@ -75,7 +75,7 @@ from whyb_shared.call_script import (
 )
 from whyb_shared.calling_window import CALLING_HOURS_RULE as _CALLING_HOURS_RULE
 from whyb_shared.calling_window import DEFAULT_WINDOW as _DEFAULT_WINDOW
-from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import IST, next_window_opening
 from whyb_shared.engine import (
     DisclosurePosture,
     join_first_words,
@@ -382,12 +382,26 @@ def within_calling_hours(
     return start <= current < end
 
 
-def rings_past_closing(ringing: timedelta) -> bool:
+def rings_past_closing(now_ist: datetime | None = None, ringing: timedelta | None = None) -> bool:
     """Would a phone rung now, inside the calling hours, still be ringing when they end? 21:00 is a
-    promise to the person, whose phone goes on ringing after the dial: asked by everything that
-    rings people by itself, beside the gate."""
-    now = ist_now()
-    return within_calling_hours(now) and not within_calling_hours(now + ringing)
+    promise to the person, whose phone goes on ringing after the dial. `ringing` is how long one of
+    our calls rings unless the caller needs more room (a campaign's pass)."""
+    now = now_ist or ist_now()
+    rung_out = now + (ringing or timedelta(seconds=get_settings().own_loop_ring_seconds))
+    return within_calling_hours(now) and not within_calling_hours(rung_out)
+
+
+def may_ring(now_ist: datetime | None = None) -> bool:
+    """Is this a moment to ring somebody? Inside the calling hours, with room to ring out."""
+    now = now_ist or ist_now()
+    return within_calling_hours(now) and not rings_past_closing(now)
+
+
+def next_ring_opening(now_ist: datetime | None = None) -> datetime:
+    """The first IST instant at or after now that `may_ring` admits."""
+    now = now_ist or ist_now()
+    ring = timedelta(seconds=get_settings().own_loop_ring_seconds)
+    return next_window_opening(now + ring if rings_past_closing(now) else now)
 
 
 # The client-facing wording of the two lifecycle refusals. Shared with the campaign
@@ -1487,7 +1501,8 @@ async def check_dispatch(
     # A test call the owner places to a number they have attested as their own is not a
     # commercial communication to a subscriber, which is what the 21:00-09:00 band forbids;
     # without the attestation the trial could ring anyone at night, so it keeps the window.
-    if not (trial_call and own_number_attested) and not within_calling_hours():
+    in_hours = may_ring() if places_call else within_calling_hours()
+    if not (trial_call and own_number_attested) and not in_hours:
         return DispatchDecision(
             allowed=False,
             rule=CALLING_HOURS_RULE,
@@ -1693,9 +1708,12 @@ __all__ = [
     "kyc_blocker",
     "kyc_rule",
     "latest_call_consent",
+    "may_ring",
+    "next_ring_opening",
     "outbound_pledge_blocker",
     "outbound_requires_consent",
     "person_contact_pacing_refusal",
+    "rings_past_closing",
     "spend_capped",
     "truthful_answer_drift_blocker",
     "within_calling_hours",

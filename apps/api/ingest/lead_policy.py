@@ -48,6 +48,7 @@ from apps.api.ingest.models import (
     WEEKDAYS,
 )
 from apps.api.ingest.starting_hours import starting_hours_sql
+from apps.api.integrations.models import enquiry_from
 
 log = get_logger(__name__)
 
@@ -636,7 +637,7 @@ async def release_held(
         phone_e164=str(row[3]),
         requested_at=due,
         booked_at=moment,
-        note=f"New enquiry via {row[2]}, released by the business",
+        note=f"{enquiry_from(str(row[2]))}, released by the business",
         language=None,
     )
     if booked is None:
@@ -734,7 +735,8 @@ async def book_retry(
         phone_e164=phone_e164,
         requested_at=due,
         booked_at=moment,
-        note="A new enquiry who did not answer the last try",
+        # Booked as the try before it is dialled, and read on Call-backs whatever came of that.
+        note="The next try, if they do not answer",
         language=None,
     )
     return booked[1] if booked else None

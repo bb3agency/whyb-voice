@@ -950,10 +950,62 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
     ).first()
     if row is None or row[0] != "waiting" or row[1] != ref.step_id or row[2] != "live":
         return "stale"
-    if ref.attempt == 0 and await _spoken_since_missed(session, ref.run_id):
+    if ref.attempt == 0 and (
+        await _spoken_since_missed(session, ref.run_id)
+        or await _spoken_since_they_enquired(session, ref.run_id)
+    ):
         await call_answered_elsewhere(session, ref)
         return "stale"
     return "dial"
+
+
+async def when_open_again(
+    session: AsyncSession, ref: CallbackRef, *, opens: datetime
+) -> datetime | None:
+    """When a call of this run the evening ran out on is made instead: the account's next opening
+    from `opens` on, as a new person's call refused at night is booked for. Nobody asked for it at
+    a time, so it is late and not missed. None when that is past the day it was for."""
+    run = await load_run(session, ref.run_id)
+    due = lead_policy.align(await hours_plan(session), opens)
+    if run is None or due is None:
+        return None
+    late = await _past_its_day(session, run, wanted=datetime.now(UTC), due=due)
+    return None if late else due
+
+
+async def call_again_from_the_step(session: AsyncSession, ref: CallbackRef) -> None:
+    """Take this call step again now: the agent its call was booked with was deleted meanwhile, and
+    the step chooses who calls, or tells the owner that nobody can (`_book_call_step`)."""
+    await session.execute(
+        text(
+            "UPDATE follow_up_runs SET wake_at = now(), attempt = :attempt, updated_at = now() "
+            "WHERE id = :rid AND status = 'waiting' AND step_id = :step"
+        ),
+        {"rid": ref.run_id, "step": ref.step_id, "attempt": ref.attempt},
+    )
+
+
+async def hold_for_callback(session: AsyncSession, callback_id: UUID) -> CallbackRef | None:
+    """The Follow-up call a waiting call-back is, its run locked; None for any other. Before the
+    call-back is locked, as everything that takes both does (`hold_for_phones`)."""
+    ref = parse_callback_key(
+        await session.scalar(
+            text("SELECT source_execution_id FROM scheduled_callbacks WHERE id = :id"),
+            {"id": callback_id},
+        )
+    )
+    if ref is not None:
+        await load_run(session, ref.run_id, lock=True)
+    return ref
+
+
+async def call_called_off(session: AsyncSession, ref: CallbackRef) -> None:
+    """The client cancelled this call on the Call-backs screen. A person never rung for it is not
+    to be contacted, so their run stops with it: left alone it would go on as "not reached" an
+    hour later, and tell them we had tried to call. One whose earlier try rang goes on, for that
+    is what happened to them."""
+    if ref.attempt == 0:
+        await end_run(session, ref.run_id, reason="stopped_by_client")
 
 
 async def last_tried_at(session: AsyncSession, ref: CallbackRef) -> datetime | None:
@@ -969,25 +1021,51 @@ async def last_tried_at(session: AsyncSession, ref: CallbackRef) -> datetime | N
     return at if isinstance(at, datetime) else None
 
 
+#: The call `k` was a conversation with the person of the run `r`: what counts as talking on the
+#: line's "still owed a call" list (`inbound/today`).
+_TALKED_WITH_THEM: Final = (
+    "(k.lead_id = r.lead_id OR k.from_e164 = r.phone_e164 OR k.to_e164 = r.phone_e164) "
+    "AND k.status = 'completed' AND k.played_s IS NULL "
+    "AND NOT k.trial_call AND NOT k.paid_test_call "
+    f"AND k.outcome_tag IS DISTINCT FROM :missed AND NOT {unserved_sql('k')} "
+    f"AND (k.outcome_tag IS DISTINCT FROM 'hung_up_early' OR {said_no_sql('k')})"
+)
+
+
+async def _spoken_since_they_enquired(session: AsyncSession, run_id: UUID) -> bool:
+    """Has a new person talked with the business since their enquiry, before its first call? It
+    waits for the owner's own delay, a turn or the morning, and by then they may have rung in or
+    been called by the team. A campaign ringing them about something else does not answer it, and
+    one the client held and then released is called for what they knew when they pressed."""
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM follow_up_runs r "
+                "JOIN follow_up_versions v ON v.id = r.version_id "
+                "JOIN calls k ON k.campaign_id IS NULL AND k.created_at > greatest(r.started_at, "
+                "  (SELECT max(h.settled_at) FROM lead_call_holds h "
+                "   WHERE h.lead_id = r.lead_id AND h.status = 'released')) "
+                "WHERE r.id = :rid AND v.trigger->>'kind' = 'new_lead' "
+                f"AND r.last_call_id IS NULL AND {_TALKED_WITH_THEM})"
+            ),
+            {"rid": run_id, "missed": MISSED},
+        )
+    )
+
+
 async def _spoken_since_missed(session: AsyncSession, run_id: UUID) -> bool:
     """Has somebody talked with this person since the missed call that started the run, when
     the run has not called them yet? A call missed at night falls due in the morning, and by
     then they may have rung again and been answered: ringing to say we missed them would be
-    false. What counts as talking is the line's "still owed a call" list (`inbound/today`).
-    A later try has `lead_policy.retry_still_wanted`, which reads from the try before it."""
+    false. A later try has `lead_policy.retry_still_wanted`, which reads from the try before it."""
     return bool(
         await session.scalar(
             text(
                 "SELECT EXISTS (SELECT 1 FROM follow_up_runs r JOIN calls m "
                 "ON r.trigger_ref = 'call:' || m.id::text AND r.last_call_id = m.id "
                 "JOIN calls k ON k.created_at > m.created_at AND k.id <> m.id "
-                "AND (k.lead_id = r.lead_id OR k.from_e164 = r.phone_e164 "
-                "  OR k.to_e164 = r.phone_e164) "
                 "WHERE r.id = :rid AND m.direction = 'inbound' AND m.outcome_tag = :missed "
-                "AND k.status = 'completed' AND k.played_s IS NULL "
-                "AND NOT k.trial_call AND NOT k.paid_test_call "
-                f"AND k.outcome_tag IS DISTINCT FROM :missed AND NOT {unserved_sql('k')} "
-                f"AND (k.outcome_tag IS DISTINCT FROM 'hung_up_early' OR {said_no_sql('k')}))"
+                f"AND {_TALKED_WITH_THEM})"
             ),
             {"rid": run_id, "missed": MISSED},
         )
@@ -2218,7 +2296,9 @@ __all__ = [
     "at_ist",
     "book_next_try",
     "book_retry",
+    "call_again_from_the_step",
     "call_answered_elsewhere",
+    "call_called_off",
     "call_plan",
     "call_refused",
     "callback_key",
@@ -2230,6 +2310,7 @@ __all__ = [
     "end_run",
     "execute_in_session",
     "held_run",
+    "hold_for_callback",
     "hours_plan",
     "last_tried_at",
     "link_run_to_call",
@@ -2250,4 +2331,5 @@ __all__ = [
     "stop_runs",
     "version",
     "wait_on_call",
+    "when_open_again",
 ]

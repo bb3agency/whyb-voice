@@ -5111,11 +5111,17 @@ async def publish_campaign_agent(
         await session.execute(
             text(
                 "UPDATE campaigns SET engine_agent_ref = :ref, "
-                # As a line's `published_at`: a script saved after it is not on calls yet.
-                "engine_agent_at = CASE WHEN :kept THEN engine_agent_at "
-                "ELSE clock_timestamp() END WHERE id = :cid"
+                # As a line's `published_at`: a script saved after it is not on calls yet. An
+                # ended campaign's is only when it was lent one (`TEST_HOLDER_GRACE`).
+                "engine_agent_at = CASE WHEN :kept AND status = ANY(:holding) "
+                "THEN engine_agent_at ELSE clock_timestamp() END WHERE id = :cid"
             ),
-            {"ref": ref, "cid": campaign_id, "kept": kept is not None},
+            {
+                "ref": ref,
+                "cid": campaign_id,
+                "kept": kept is not None,
+                "holding": list(CAMPAIGN_HOLDING_STATUSES),
+            },
         )
         await session.execute(
             text(

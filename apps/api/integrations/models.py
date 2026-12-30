@@ -6,6 +6,7 @@ webhook_deliveries: forensic log both directions.
 """
 
 from datetime import datetime
+from typing import Final
 from uuid import UUID
 
 from sqlalchemy import (
@@ -38,6 +39,26 @@ INBOUND_SOURCES = (
     "housing",
     "leadsquared",
 )
+#: Where an enquiry came from, as the owner and the agent read it. One we cannot name is only an
+#: enquiry.
+_ENQUIRY_FROM: Final[dict[str, str]] = {
+    "meta_lead_ads": "a Facebook or Instagram form",
+    "website_form": "the website form",
+    "zoho": "Zoho",
+    "sheets": "Google Sheets",
+    "indiamart": "IndiaMART",
+    "99acres": "99acres",
+    "magicbricks": "MagicBricks",
+    "housing": "Housing.com",
+    "leadsquared": "LeadSquared",
+}
+
+
+def enquiry_from(source: str) -> str:
+    named = _ENQUIRY_FROM.get(source)
+    return f"Enquiry from {named}" if named else "A new enquiry"
+
+
 OUTBOUND_KINDS = ("webhook", "google_sheets", "leadsquared")
 DELIVERY_DIRECTIONS = ("in", "out")
 

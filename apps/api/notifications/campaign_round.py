@@ -25,6 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.display import display_count
+from apps.api.compliance.pacing import RECENTLY_CALLED_RULE
 from apps.api.core.owner_text import counted
 from apps.api.reliability.service import enqueue_outbox_once
 from apps.api.tenancy.caller_words import CallerWords
@@ -33,10 +34,19 @@ JOB: Final = "notify_campaign_first_round"
 WHATSAPP_JOB: Final = "send_campaign_round_whatsapp"
 KIND: Final = "campaign_first_round"
 
-#: Somebody on the campaign `c` has still to have their first call, or is on it now.
+#: The person `cc` was reached lately by another campaign or call, so this one leaves them for
+#: days yet ("Skip people called recently").
+HELD_SQL: Final = (
+    f"(cc.status = 'pending' AND cc.included AND cc.waiting_rule = '{RECENTLY_CALLED_RULE}' "
+    "AND cc.next_attempt_at > now())"
+)
+
+#: Somebody on the campaign `c` has still to have their first call, or is on it now. Not one it
+#: holds for days: every list shares people with another, and the owner would be told of a round
+#: a week after it ended.
 UNCALLED_SQL: Final = (
     "EXISTS (SELECT 1 FROM campaign_contacts cc WHERE cc.campaign_id = c.id "
-    "AND ((cc.status = 'pending' AND cc.included AND cc.attempts = 0) "
+    f"AND ((cc.status = 'pending' AND cc.included AND cc.attempts = 0 AND NOT {HELD_SQL}) "
     "OR (cc.status = 'dialing' AND cc.attempts <= 1)))"
 )
 
@@ -60,6 +70,8 @@ class Round:
     #: People who did not answer and are called again.
     again: int
     tries: int
+    #: People not called yet because they were reached lately (`HELD_SQL`).
+    held: int = 0
     #: Who heard the whole message, on a campaign that plays one; None when its agent talks.
     heard_all: int | None = None
 
@@ -102,7 +114,7 @@ async def queue_whatsapp(
     )
 
 
-def figures(result: dict[str, Any], *, again: int, tries: int) -> Round:
+def figures(result: dict[str, Any], *, again: int, tries: int, held: int = 0) -> Round:
     """From `campaigns/results.summary`."""
     tags = result.get("outcome_tags") or {}
     played = result.get("played")
@@ -116,6 +128,7 @@ def figures(result: dict[str, Any], *, again: int, tries: int) -> Round:
         asked_to_stop=int(result.get("opt_outs") or 0),
         again=again,
         tries=tries,
+        held=held,
     )
 
 
@@ -137,13 +150,15 @@ def title(name: str, said: Round, words: CallerWords) -> str:
 
 
 def lines(name: str, said: Round) -> list[str]:
-    if not said.again:
-        return [label(name), "Nobody is left to call again."]
-    who = counted(said.again, "person", "people")
-    return [
-        label(name),
-        f"{who} did not answer. We are calling them again, up to {said.tries} calls each.",
-    ]
+    if said.again:
+        who = counted(said.again, "person", "people")
+        rest = f"{who} did not answer. We are calling them again, up to {said.tries} calls each."
+    else:
+        rest = "Nobody is left to call again."
+    if not said.held:
+        return [label(name), rest]
+    held = counted(said.held, "person was", "people were")
+    return [label(name), rest, f"{held} called lately, so we call them later."]
 
 
 def tiles(said: Round) -> list[tuple[str, str]]:
@@ -184,6 +199,7 @@ def whatsapp_variables(name: str, said: Round) -> tuple[str, ...]:
 
 
 __all__ = [
+    "HELD_SQL",
     "JOB",
     "KIND",
     "UNCALLED_SQL",

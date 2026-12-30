@@ -21,12 +21,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import (
-    CALLING_HOURS_RULE,
-    IST,
-    ist_wall_clock,
-    next_window_opening,
-)
+from whyb_shared.calling_window import CALLING_HOURS_RULE, IST, ist_wall_clock
 
 from apps.api.agents.dial_through import (
     DialThrough,
@@ -36,7 +31,7 @@ from apps.api.agents.dial_through import (
 )
 from apps.api.campaigns import cut_short, played_message
 from apps.api.compliance.audit import write_audit
-from apps.api.compliance.service import check_dispatch
+from apps.api.compliance.service import check_dispatch, next_ring_opening
 from apps.api.core.alerting import record_compliance_block
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -354,7 +349,7 @@ async def call_back_check(
         # the call with nothing saying it was about the "Call back now" button, and read as
         # a call back booked for nothing (4 Nov 2026 call review).
         now = datetime.now(UTC)
-        opens = next_window_opening(ist_wall_clock(now))
+        opens = next_ring_opening(ist_wall_clock(now))
         return CallbackEligibilityOut(
             eligible=False,
             reason=calling_hours_reason(opens, now=now),
@@ -458,7 +453,7 @@ async def place_call_back(
         reason = decision.reason
         if decision.rule == CALLING_HOURS_RULE:
             now = datetime.now(UTC)
-            reason = calling_hours_reason(next_window_opening(ist_wall_clock(now)), now=now)
+            reason = calling_hours_reason(next_ring_opening(ist_wall_clock(now)), now=now)
         return CallbackOut(status="blocked", blocked_reason=reason, blocked_rule=decision.rule)
 
     from apps.api.agents.service import DialUnconfirmedError, dial_was_not_placed, dispatch_call

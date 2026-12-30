@@ -42,10 +42,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import (
-    ist_wall_clock,
-    next_window_opening,
-)
+from whyb_shared.calling_window import ist_wall_clock
 from whyb_shared.indian_mobile import INDIA_E164_PREFIX, MOBILE_LEADING_DIGITS
 
 from apps.api.agents.dial_through import dial_through, hold_for_dial, holder_resolves_sql
@@ -69,6 +66,7 @@ from apps.api.compliance.service import (
     PERSON_CONTACT_PACING_RULE,
     PERSON_ON_A_CALL_RULE,
     check_dispatch,
+    next_ring_opening,
 )
 from apps.api.core.alerting import alert, record_speed_to_lead
 from apps.api.core.errors import ProblemError
@@ -88,6 +86,7 @@ from apps.api.ingest.lead_policy import align, hold_lead, load_plan, when_to_cal
 from apps.api.ingest.sealed_secret import open_source_secret, seal_source_secret
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
+from apps.api.integrations.models import enquiry_from
 from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
 
 log = get_logger(__name__)
@@ -976,7 +975,7 @@ async def ingest_lead(
                 )
             else:
                 assert paced_until is not None
-                due = next_window_opening(ist_wall_clock(paced_until)).astimezone(UTC)
+                due = next_ring_opening(ist_wall_clock(paced_until)).astimezone(UTC)
             if timing.at is not None and timing.at > due:
                 due = timing.at
             due = align(plan, due) or due
@@ -1011,7 +1010,7 @@ async def ingest_lead(
             lead_id=resolved_lead,
             phone_e164=phone,
             lead_name=name,
-            context_note=f"Enquiry via {config.source}",
+            context_note=enquiry_from(config.source),
             why="new_lead",
             campaign=through.campaign,
             number_id=through.number_id,
@@ -1166,7 +1165,7 @@ async def next_allowed_dial(rule: str, *, now: datetime) -> datetime:
         earliest = ends_at if ends_at is not None and ends_at > now else now + RETRY_AFTER
     elif rule in (BIG_RED_SWITCH_RULE, PERSON_ON_A_CALL_RULE):
         earliest = now + RETRY_AFTER
-    return next_window_opening(ist_wall_clock(earliest)).astimezone(UTC)
+    return next_ring_opening(ist_wall_clock(earliest)).astimezone(UTC)
 
 
 async def _defer_to_callback(
@@ -1198,7 +1197,7 @@ async def _defer_to_callback(
         phone_e164=phone,
         requested_at=due,
         booked_at=datetime.now(UTC),
-        note=f"Enquiry via {config.source}",
+        note=enquiry_from(config.source),
         language=None,
     )
     await _timeline(

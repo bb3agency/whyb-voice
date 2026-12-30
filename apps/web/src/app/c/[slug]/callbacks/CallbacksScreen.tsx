@@ -749,6 +749,7 @@ export function CallbacksScreen() {
             {" · due "}
             <strong className="font-semibold text-ink">{formatIST(stopping.requested_at)}</strong>
           </p>
+          {stopping.follow_up && <p>If we have not rung them yet, their follow-up stops too.</p>}
         </CancelCallbackDialog>
       )}
 

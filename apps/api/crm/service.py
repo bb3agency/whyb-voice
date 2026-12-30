@@ -69,7 +69,7 @@ from apps.api.core.shares import rounded_seconds
 from apps.api.core.spreadsheet_safety import disarm_for_csv
 from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import export_words
-from apps.api.crm.attention import block_remedy
+from apps.api.crm.attention import ALREADY_IN_RULE, block_remedy
 from apps.api.crm.call_ending import read_ending
 from apps.api.crm.captured import (
     captured_fields,
@@ -3347,7 +3347,8 @@ def _project_event(
             # `BLOCK_REMEDIES.get(rule, f"Blocked by the {rule} rule.")`, which is two
             # spellings of one decision AND put a wire name on a client's screen.
             rule = _code(payload, "rule") or "unknown"
-            return ("Call blocked", block_remedy(rule), None)
+            title = "Got in touch again" if rule == ALREADY_IN_RULE else "Call blocked"
+            return (title, block_remedy(rule), None)
         if _code(payload, "kind") == OWNER_NOTE_KIND:
             # The words are in `lead_notes`, read by `lead_timeline` beside this row.
             return ("Note", None, _timeline_uuid(payload, "call_id"))
