@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, ClassVar
 from uuid import UUID
 
 import pytest
@@ -461,6 +461,64 @@ async def test_an_action_started_before_a_crash_is_never_run_twice() -> None:
         await runner.record(session, run, step_id="s1", kind="started", result="started")
     await runner.drive(tenant_id, run_id)
     assert [e[2] for e in await _events(tenant_id, run_id)][-1] == "failed:unconfirmed"
+
+
+async def test_an_action_the_other_side_did_not_take_is_tried_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A client's CRM away for a second sent every journey of that second down its "failed" way."""
+    from apps.api.actions.execution import ExecutionResult
+
+    answers = [("crm_error", 503), ("ConnectError", None), ("ok", None)]
+
+    async def _execute(_session: Any, **_kw: Any) -> ExecutionResult:
+        status, code = answers.pop(0)
+        return ExecutionResult(ok=status == "ok", payload={"status_code": code}, status=status)
+
+    class _Tool:
+        id = uuid.uuid4()
+        enabled = True
+        kind = "crm"
+        config: ClassVar[dict[str, Any]] = {}
+
+    async def _get_tool(_session: Any, *, tool_id: UUID) -> Any:
+        return _Tool()
+
+    monkeypatch.setattr("apps.api.actions.execution.execute_action", _execute)
+    monkeypatch.setattr("apps.api.actions.service.get_tool", _get_tool)
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _published_raw(
+        tenant_id, [{"id": "s1", "kind": "action", "action_id": str(uuid.uuid4())}]
+    )
+
+    async def _walked(tries: int) -> list[str]:
+        lead_id, _p = await _lead(tenant_id, agent_id)
+        run_id = await _start(tenant_id, follow_up_id, lead_id)
+        for left in range(tries, 0, -1):
+            await runner.drive(tenant_id, run_id)
+            async with tenant_session(tenant_id) as session:
+                run = await runner.load_run(session, run_id)
+                assert run is not None
+                assert (run.status == "waiting") is (left > 1)
+                await session.execute(
+                    text(
+                        "UPDATE follow_up_runs SET wake_at = now() "
+                        "WHERE id = :r AND wake_at > now() + interval '4 minutes'"
+                    ),
+                    {"r": run_id},
+                )
+        return [e[2] for e in await _events(tenant_id, run_id)]
+
+    results = await _walked(3)
+    assert results.count("started") == 3 and results.count("done") == 1
+
+    # Hours of it, and the journey goes on by its other way out.
+    tries = len(runner.ACTION_AGAIN_AFTER) + 1
+    answers = [("crm_error", 503)] * tries
+    assert "failed:crm_error" in await _walked(tries)
+    # What the other side refused is not asked again.
+    answers = [("crm_error", 400)]
+    assert "failed:crm_error" in await _walked(1)
 
 
 # --- starting --------------------------------------------------------------------------

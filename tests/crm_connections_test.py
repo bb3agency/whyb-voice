@@ -450,7 +450,7 @@ async def test_two_saves_at_once_make_one_person(
         _run(tool, handler, received={"name": "Ravi K"}),
     )
     assert sorted(r.status for r in both) == ["crm_busy", "crm_saved"]
-    assert client_actions._transient("crm_busy", {}), "the second is tried again"
+    assert client_actions.failed_in_passing("crm_busy", {}), "the second is tried again"
     again = await _run(tool, handler, received={"name": "Ravi K"})
     assert (again.payload["record"], made) == ("updated", ["c"])
 
@@ -598,7 +598,7 @@ async def test_our_own_app_refused_is_our_fault_and_no_client_is_told_to_reconne
 
     assert result.status == "auth_unavailable"
     assert result.status not in in_call.CONNECTION_BROKEN
-    assert client_actions._transient(result.status, result.payload)
+    assert client_actions.failed_in_passing(result.status, result.payload)
     assert raised == [("oauth_app_refused", "Zoho")]
 
 
@@ -657,7 +657,7 @@ async def test_a_token_endpoint_over_its_rate_is_retried_not_a_reconnect(
 
     result = await _run(_push_tool("zoho", "Leads"), handler, received={"name": "A"})
     assert result.status == "auth_unavailable"
-    assert client_actions._transient(result.status, result.payload)
+    assert client_actions.failed_in_passing(result.status, result.payload)
 
 
 async def test_a_busy_crm_is_retried_by_the_background_job(
@@ -672,7 +672,7 @@ async def test_a_busy_crm_is_retried_by_the_background_job(
 
     result = await _run(_push_tool("zoho", "Leads"), handler, received={"name": "A"})
     assert (result.status, result.payload.get("status_code")) == ("crm_error", 429)
-    assert client_actions._transient(result.status, result.payload)
+    assert client_actions.failed_in_passing(result.status, result.payload)
 
 
 async def test_a_replaced_refresh_token_is_kept(

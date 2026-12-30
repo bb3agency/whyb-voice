@@ -54,6 +54,7 @@ from apps.api.core.alerting import (
     record_webhook_replay_divergence,
 )
 from apps.api.core.errors import ProblemError
+from apps.api.core.health import in_time
 from apps.api.core.logging import get_logger
 from apps.api.core.observability import set_span_attributes, span, tracing_enabled
 from apps.api.core.queue import enqueue, job_id_for
@@ -805,16 +806,19 @@ async def settle(
     # that can wait on a socket for an unbounded time is inside it: the three Postgres
     # statements and the enqueue.
     try:
-        async with asyncio.timeout(meter.durable_deadline_s):
-            claimed, job_id = await _claim_and_enqueue(work, signed=signed)
+        # `in_time` and not `asyncio.timeout`, which waits for the ROLLBACK as well: with a
+        # Postgres that had stopped answering the sender was never answered and nothing was kept.
+        claimed, job_id = await in_time(
+            _claim_and_enqueue(work, signed=signed), meter.durable_deadline_s
+        )
     except OperationalError as exc:
         # The database refused or lost the connection, so nothing was claimed.
         if not await _held(work, error=type(exc).__name__):
             raise
         return _accepted(work, None, response, started, meter)
     except TimeoutError:
-        # NOT an ack. The transaction rolled back with the cancellation, so the inbox key
-        # is still free and the reconciliation poller can still do this work; saying 202
+        # NOT an ack. The transaction rolls back with the cancellation, so the inbox key
+        # is free again and the reconciliation poller can still do this work; saying 202
         # here would be a call we told the vendor we had taken and then dropped.
         #
         # Alerted here as well as by the 5xx path in `install_error_handlers`, because

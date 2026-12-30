@@ -33,6 +33,11 @@
 # asked about the variable that is unconditionally the peer. The deploy's own health poll
 # and any on-box curl go through this arm.
 #
+# A CONTAINER OF THIS SERVER IS THIS SERVER. When the dashboard is away the worker asks nginx for
+# it from inside, which tells a dead web process from a road that is closed on the way here
+# (`apps/workers/site_watch.py`). Docker's bridges are private addresses, and nobody opens a TCP
+# connection from one over the internet. `$remote_addr` for the loopback's reason.
+#
 # --- HOW TO REFRESH -------------------------------------------------------------
 # Cloudflare's authoritative list is https://www.cloudflare.com/ips-v4 and /ips-v6.
 # `scripts/vps-deploy.sh::check_cloudflare_ip_age` FAILS the deploy when the stamp below
@@ -74,14 +79,15 @@ geo $realip_remote_addr $whyb_from_cloudflare {
     2c0f:f248::/32 1;
 }
 
-geo $remote_addr $whyb_from_loopback {
+geo $remote_addr $whyb_from_this_server {
     default 0;
     127.0.0.1 1;
     ::1 1;
+    172.16.0.0/12 1;
 }
 
 # 1 only when BOTH are 0 — not from Cloudflare and not from this box.
-map "$whyb_from_cloudflare$whyb_from_loopback" $whyb_origin_denied {
+map "$whyb_from_cloudflare$whyb_from_this_server" $whyb_origin_denied {
     default 0;
     "00" 1;
 }

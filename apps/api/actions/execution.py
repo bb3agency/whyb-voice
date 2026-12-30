@@ -134,6 +134,40 @@ UNANSWERED: Final = frozenset(
 )
 
 
+#: Outcomes worth another attempt: the vendor was slow, busy or broken, not refusing us.
+#: The httpx names are the transport failures `execute_action` reports by type: a timeout,
+#: a connection that could not be made or was dropped mid-exchange, or a full pool.
+_PASSING_PREFIXES: Final = (
+    "http_5",
+    # Refused for its rate, so nothing was sent or saved and a repeat is safe.
+    "http_429",
+    # Another save of the same call's sheet row was still running.
+    "sheet_busy",
+    # Another save of the same caller was still running.
+    "crm_busy",
+    "timeout",
+    "unreachable",
+    "ReadTimeout",
+    "WriteTimeout",
+    "PoolTimeout",
+    "ConnectTimeout",
+    "ConnectError",
+    "ReadError",
+    "WriteError",
+    "RemoteProtocolError",
+)
+_PASSING_CODES: Final = frozenset({"crm_error", "sheet_error", "auth_unavailable"})
+
+
+def failed_in_passing(status: str, payload: dict[str, Any]) -> bool:
+    """Did this run fail for something that may be over soon? `may_have_acted` says apart from this
+    whether a repeat could do it twice."""
+    if status.startswith(_PASSING_PREFIXES):
+        return True
+    code = payload.get("status_code")
+    return status in _PASSING_CODES and (code == 429 or (isinstance(code, int) and code >= 500))
+
+
 def may_have_acted(tool: LoadedTool, status: str) -> bool:
     """Did this run end without an answer, on an action a repeat would do a second time: a
     message, a payment link, a booking, a POST to the client's own system? A CRM record and a
@@ -2489,6 +2523,7 @@ __all__ = [
     "access_for_call",
     "caller_of_call",
     "execute_action",
+    "failed_in_passing",
     "for_model",
     "free_slots",
     "keep_replaced_refresh",

@@ -141,6 +141,10 @@ DYNAMIC_ENQUEUE_SITES: dict[str, str] = {
         "is built as `PassSlot(<column>, <module-level constant>)`, which this scan reads "
         "as a seam, so each pass name is checked where its module chooses it"
     ),
+    "apps/workers/mail_again.py::name": (
+        "an email the mail service did not take is queued again under the name of the job that was "
+        "running, one of `mail_again.JOBS`, which `tests/mail_again_test.py` holds to be registered"
+    ),
 }
 
 #: Floors. Each is a fact about the tree today, one below the real number, so a normal

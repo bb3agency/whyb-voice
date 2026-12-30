@@ -39,7 +39,7 @@ from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
-from apps.api.core.transport import EmailPurpose, _domain, get_transport
+from apps.api.core.transport import EmailPurpose, _domain, get_transport, mail_round
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.reliability.service import enqueue_outbox
 from apps.workers.account_closure import account_recipients
@@ -272,7 +272,9 @@ async def notify_campaign_archived(ctx: dict[str, Any], payload: dict[str, Any])
             )
         whatsapp = (
             await _whatsapp_leg(session, tenant_id=tenant_id, business=business)
-            if delivered or attempt >= WORKER_MAX_TRIES or not recipients
+            # The email a later run brings (`workers/mail_again`) comes alone.
+            if (delivered or attempt >= WORKER_MAX_TRIES or not recipients)
+            and not mail_round(ctx.get("job_id"))
             else None
         )
 
