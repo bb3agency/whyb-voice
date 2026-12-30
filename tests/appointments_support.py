@@ -82,6 +82,13 @@ class Calendar:
         match = request.headers.get("If-Match")
         if match and match != event["etag"]:
             return httpx.Response(412, json={})
+        for edge in ("start", "end"):
+            if edge in sent:
+                # A patch goes into what is there, and null takes a field out.
+                merged = {**event[edge], **sent[edge]}
+                sent[edge] = {key: value for key, value in merged.items() if value is not None}
+                if {"date", "dateTime"} <= sent[edge].keys():
+                    return httpx.Response(400, json={})
         self.events[event_id] = self._stamp({**event, **sent, "status": "confirmed"})
         return httpx.Response(200, json=self.events[event_id])
 
@@ -97,13 +104,19 @@ class Calendar:
         last = datetime.fromisoformat(request.url.params["timeMax"])
         items = []
         for event in self.events.values():
-            starts = datetime.fromisoformat(event["start"]["dateTime"])
+            starts = _starts(event["start"])
             marks = event.get("extendedProperties", {}).get("private", {})
             if event["status"] == "cancelled" or not first <= starts < last:
                 continue
             if not ours or marks.get("whyb") == "1":
                 items.append(event)
         return httpx.Response(200, json={"items": items})
+
+
+def _starts(edge: dict[str, str]) -> datetime:
+    if "date" in edge:
+        return datetime.fromisoformat(edge["date"]).replace(tzinfo=IST)
+    return datetime.fromisoformat(edge["dateTime"])
 
 
 @pytest.fixture
@@ -123,6 +136,14 @@ def times(starts_at: datetime, minutes: int = 30) -> dict[str, Any]:
     return {
         "start": {"dateTime": starts_at.isoformat()},
         "end": {"dateTime": ends.isoformat()},
+    }
+
+
+def all_day(day: datetime) -> dict[str, Any]:
+    """The desk drags the event to the line of whole days above the hours."""
+    return {
+        "start": {"date": day.date().isoformat()},
+        "end": {"date": (day.date() + timedelta(days=1)).isoformat()},
     }
 
 

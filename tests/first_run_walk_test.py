@@ -13,6 +13,7 @@ from apps.api.campaigns import workspace
 from apps.api.db.session import tenant_session
 from apps.api.first_run import later_knowledge, service, work
 from apps.api.first_run.later_knowledge import rewrite_first_work
+from apps.api.first_run.models import MAX_QUESTION_RUNS
 from apps.api.inbound import lines
 from apps.api.teach import facts as fact_store
 from apps.workers import campaign_script, script_context
@@ -201,11 +202,35 @@ async def test_what_was_understood_stays_when_the_questions_cannot_be_written_ag
     await _brief(headers)
     await writer.runs(tenant_id)
     async with tenant_session(tenant_id) as session:
-        await session.execute(text("UPDATE first_runs SET question_runs = 3"))
+        await session.execute(
+            text("UPDATE first_runs SET question_runs = :n"), {"n": MAX_QUESTION_RUNS}
+        )
     # The job changed, so the questions are asked again, now the fixed ones.
     again = await _brief(headers, job="answer_calls")
     assert again["questions"]["status"] == "ready"
     assert again["understood"]["people"] == "clinic owners"
+
+
+async def test_a_description_is_read_each_time_it_changes_up_to_ten_times() -> None:
+    """The fourth change was never read, so what the calls asked for was the business type's own.
+    The bound is on our cost: the same words are not read twice, and the eleventh change gets the
+    fixed questions."""
+    tenant_id = await _tenant("clinic")
+    for change in range(1, 12):
+        async with tenant_session(tenant_id) as session:
+            words = f"We sell software to clinics. Ring clinic owners about version {change}."
+            state = await service.save_brief(session, tenant_id=tenant_id, brief=words)
+            assert (await service.save_brief(session, tenant_id=tenant_id, brief=words)) == state
+        assert state.questions_status == ("writing" if change <= 10 else "ready"), change
+    async with tenant_session(tenant_id) as session:
+        runs = await session.scalar(text("SELECT question_runs FROM first_runs"))
+        asked = await session.scalar(
+            text(
+                "SELECT count(*) FROM outbox_messages WHERE job = :j AND payload->>'tenant_id' = :t"
+            ),
+            {"j": service.QUESTIONS_JOB, "t": str(tenant_id)},
+        )
+    assert (runs, asked) == (10, 10)
 
 
 async def test_answers_are_kept_and_never_shown_under_a_new_question(

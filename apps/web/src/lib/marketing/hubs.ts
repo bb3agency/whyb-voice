@@ -15,7 +15,7 @@ export const HUBS = {
     heading: "Your business, your questions",
     description:
       "What an AI phone agent asks and what the owner receives, for clinics, property offices, " +
-      "insurance and coaching in Andhra Pradesh and Telangana.",
+      "insurance and coaching across India.",
   },
   "/integrations": {
     heading: "Connect your tools",

@@ -121,7 +121,8 @@ export function PersonForm({
       return;
     }
     const patch: AppointmentPatch = { expected_updated_at: change.updated_at };
-    if (Date.parse(startsAt) !== Date.parse(change.starts_at)) patch.starts_at = startsAt;
+    // Asked for the time alone, the one it had is an answer too: its event may have lost it.
+    if (only || Date.parse(startsAt) !== Date.parse(change.starts_at)) patch.starts_at = startsAt;
     if (!only) {
       if (name !== change.name) patch.name = name ?? "";
       if (phone && phone !== change.phone_e164) patch.phone = phone;

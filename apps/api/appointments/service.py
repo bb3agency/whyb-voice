@@ -836,8 +836,13 @@ async def move(
     also: dict[str, Any] | None = None,
 ) -> Row:
     """To another time. They have to be asked about the new one, unless they chose it themselves
-    just now for later the same day. The same time for longer is no move: what they said stands."""
-    if starts_at == row.starts_at and row.state != "cancelled":
+    just now for later the same day. The same time for longer is no move: what they said stands,
+    unless the booking had lost its time and this gives it back."""
+    if (
+        starts_at == row.starts_at
+        and row.state != "cancelled"
+        and not await waits_for_a_time(session, row)
+    ):
         return await edit(
             session,
             row,
@@ -870,6 +875,50 @@ async def move(
             **(also or {}),
         },
     )
+
+
+#: The step of a booking whose event was made to last all day in the calendar.
+LOST_ITS_TIME: Final = "all_day"
+
+
+async def lost_its_time(
+    session: AsyncSession,
+    row: Row,
+    *,
+    tenant_id: UUID,
+    by: Actor,
+    etag: str,
+    also: dict[str, Any] | None = None,
+) -> Row:
+    """Its event lasts all day in the calendar now (D-1359): at what time they come is no longer
+    known, so the owner is asked, and nobody is rung by the old time until it has one again."""
+    return await _changed(
+        session,
+        row,
+        tenant_id=tenant_id,
+        kind=LOST_ITS_TIME,
+        by=by,
+        now=datetime.now(UTC),
+        etag=etag,
+        sets={"state": "wants_time", **(also or {})},
+    )
+
+
+async def waits_for_a_time(session: AsyncSession, row: Row) -> bool:
+    """Whether the booking stands without a time since `lost_its_time`. Nobody but the desk made
+    it so: a person who asked for another time on a call is answered by a new one."""
+    return row.state == "wants_time" and await _without_a_time(session, row)
+
+
+async def _without_a_time(session: AsyncSession, row: Row) -> bool:
+    latest = await session.scalar(
+        text(
+            "SELECT kind FROM appointment_steps WHERE appointment_id = :id "
+            "AND kind IN (:lost, 'moved', 'asked_time') ORDER BY at DESC, id DESC LIMIT 1"
+        ),
+        {"id": row.id, "lost": LOST_ITS_TIME},
+    )
+    return bool(latest == LOST_ITS_TIME)
 
 
 async def edit(
@@ -911,9 +960,10 @@ async def mark_arrived(
     if arrived == (row.state == "arrived"):
         return row
     # The time they asked for is kept, so that undoing a wrong press leaves it still to be decided.
+    untimed = not arrived and await _without_a_time(session, row)
     back: State = (
         "wants_time"
-        if row.wanted_at is not None or row.wanted_words is not None
+        if row.wanted_at is not None or row.wanted_words is not None or untimed
         else "cancelled"
         if row.cancelled_at is not None
         else "coming"
@@ -1117,5 +1167,6 @@ __all__ = [
     "tell_calendar",
     "today",
     "unplan_without_agent",
+    "waits_for_a_time",
     "wants_time",
 ]

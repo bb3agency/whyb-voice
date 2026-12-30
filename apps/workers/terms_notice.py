@@ -6,10 +6,15 @@ carries the day it is released and what it changes (`legal/catalogue.Revision.no
 `summary`); this mails it, and `catalogue.binds_now` keeps the account working under the version it
 accepted until the notice has run out.
 
+ONE EMAIL A WEEK AT MOST (D-1361). Our pages can change on several days running, and each day was an
+email. What is released within a week of the last one waits for the end of that week and goes
+together (`catalogue.announced_on`), and its thirty days are counted from there.
+
 `sweep_terms_notices` (daily) walks the clients only while some notice is running, and promises one
 email for each client and set of revisions, so a second pass, a retry and an account opened late
-all converge on one. `notify_terms_change` reads what the client still owes when it is sent: one
-that has accepted meanwhile is told nothing.
+all converge on one. `notify_terms_change` reads what the client still owes when it is sent, and
+what it was told before: one that has accepted meanwhile, or knows it all, is told nothing. It says
+everything new to the client, also what would wait for the next email.
 
 Hard rule 6: tenant ids only in the logs.
 """
@@ -17,7 +22,7 @@ Hard rule 6: tenant ids only in the logs.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
@@ -54,21 +59,31 @@ SWEEP_MINUTE: Final = 46
 
 _RETRY_S: Final = (60.0, 300.0)
 
-#: A client with a published document it accepted once, and the version it did.
-Owed = tuple[LegalDocumentSpec, list[Revision]]
+#: A document, and the revisions of it a client has to be told of.
+Changed = tuple[LegalDocumentSpec, list[Revision]]
+
+
+def _runs(rev: Revision, today: date) -> bool:
+    """Has the email about it been due, and is its notice still running?"""
+    return (
+        rev.notified_on is not None
+        and rev.binds_from is not None
+        and catalogue.announced_on(rev.notified_on) <= today < rev.binds_from
+    )
 
 
 def notices_running(today: date) -> list[str]:
     """`slug@revision` of every revision whose notice runs today."""
     return [
-        f"{spec.slug}@{rev.revision}"
+        _ref(spec, rev)
         for spec in catalogue.DOCUMENTS
-        if spec.blocking
         for rev in spec.revisions
-        if rev.notified_on is not None
-        and rev.binds_from is not None
-        and rev.notified_on <= today < rev.binds_from
+        if _runs(rev, today)
     ]
+
+
+def _ref(spec: LegalDocumentSpec, rev: Revision) -> str:
+    return f"{spec.slug}@{rev.revision}"
 
 
 async def sweep_terms_notices(ctx: dict[str, Any], *, today: date | None = None) -> str:
@@ -103,11 +118,24 @@ def _named(titles: Sequence[str]) -> str:
     return titles[0] if len(titles) == 1 else f"{', '.join(titles[:-1])} and {titles[-1]}"
 
 
-def compose(owed: Sequence[Owed], *, by: date, business: str, slug: str) -> Email:
+def compose(changed: Sequence[Changed], *, by: date | None, business: str, slug: str) -> Email:
     """What changed, until when to accept, and what an owner who does not agree can do: our Terms
-    let them leave before the change applies, with what they have not used refunded."""
-    names = _named([spec.title for spec, _ in owed])
-    changes = list(dict.fromkeys(rev.summary for _, revs in owed for rev in revs if rev.summary))
+    let them leave before the change applies, with what they have not used refunded. `by` is None
+    when nothing in it is for the owner to accept."""
+    names = _named([spec.title for spec, _ in changed])
+    changes = list(dict.fromkeys(rev.summary for _, revs in changed for rev in revs if rev.summary))
+    if by is None:
+        return product_email(
+            look="agreement",
+            subject=f"We have updated our {names}",
+            preheader="There is nothing you need to accept.",
+            heading="We have updated a legal page",
+            lines=["There is nothing you need to accept. Your calls go on as they are."],
+            detail=("What changed", "\n\n".join(changes)),
+            cta="Read it",
+            url=f"{CONSOLE_BASE}/c/{slug}/agreements",
+            reason=account_reason(business),
+        )
     last = ist_day(by)
     # One change is a line of its own. A client that owes several versions has more of them than
     # a product email has lines, and is told under a label.
@@ -135,7 +163,7 @@ def compose(owed: Sequence[Owed], *, by: date, business: str, slug: str) -> Emai
     )
 
 
-async def _owed(session: AsyncSession, *, tenant_id: UUID) -> list[Owed]:
+async def _owed(session: AsyncSession, *, tenant_id: UUID) -> list[Changed]:
     accepted = await latest_acceptances(session, tenant_id=tenant_id)
     return [
         (spec, waiting)
@@ -146,6 +174,71 @@ async def _owed(session: AsyncSession, *, tenant_id: UUID) -> list[Owed]:
     ]
 
 
+async def _told(session: AsyncSession, *, tenant_id: UUID) -> set[str]:
+    """`slug@revision` of every revision this client was emailed about."""
+    mailed = await session.execute(
+        text("SELECT object_id, at FROM audit_log WHERE tenant_id = :tid AND action = :action"),
+        {"tid": tenant_id, "action": NOTICE_SENT_ACTION},
+    )
+    told: set[str] = set()
+    for refs, at in mailed:
+        named = set(str(refs or "").split(","))
+        day = at.astimezone(IST).date()
+        told |= {
+            _ref(spec, rev)
+            for spec in catalogue.DOCUMENTS
+            for rev in spec.revisions
+            if _ref(spec, rev) in named
+            # An email from before D-1361 names its documents alone. It said all that had been
+            # released of them; what came out on its own day may have come after it.
+            or (spec.slug in named and rev.notified_on is not None and rev.notified_on < day)
+        }
+    return told
+
+
+async def _to_be_told(
+    session: AsyncSession, *, tenant_id: UUID, owed: Sequence[Changed]
+) -> list[Changed]:
+    """What is new to this client: of what it owes, and of the pages nobody accepts, which it is
+    told about when they changed after it first agreed to anything."""
+    first = await session.scalar(
+        text("SELECT min(accepted_at) FROM legal_acceptances WHERE tenant_id = :tid"),
+        {"tid": tenant_id},
+    )
+    if first is None:
+        return []
+    told = await _told(session, tenant_id=tenant_id)
+    to_accept = _only(owed, lambda spec, rev: bool(rev.summary) and _ref(spec, rev) not in told)
+    # A page often changes with an agreement and says the same. The agreement is what is asked, so
+    # the page adds nothing where the client is told of that, was told, or has accepted it.
+    waiting = {_ref(spec, rev) for spec, revs in owed for rev in revs}
+    asked = {_ref(spec, rev) for spec, revs in to_accept for rev in revs}
+    said = {
+        rev.summary
+        for spec in catalogue.DOCUMENTS
+        for rev in spec.revisions
+        if (ref := _ref(spec, rev)) in told | asked or (spec.blocking and ref not in waiting)
+    }
+    since = first.astimezone(IST).date()
+    pages = [(spec, list(spec.revisions)) for spec in catalogue.DOCUMENTS if not spec.blocking]
+    return [
+        *to_accept,
+        *_only(
+            pages,
+            lambda _spec, rev: (
+                rev.notified_on is not None and rev.notified_on >= since and rev.summary not in said
+            ),
+        ),
+    ]
+
+
+def _only(
+    changed: Sequence[Changed], keep: Callable[[LegalDocumentSpec, Revision], bool]
+) -> list[Changed]:
+    left = [(spec, [rev for rev in revs if keep(spec, rev)]) for spec, revs in changed]
+    return [(spec, revs) for spec, revs in left if revs]
+
+
 async def notify_terms_change(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     today = datetime.now(IST).date()
@@ -153,10 +246,12 @@ async def notify_terms_change(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         if not await account_is_open(session, tenant_id):
             return "account_closed"
         owed = await _owed(session, tenant_id=tenant_id)
+        changed = await _to_be_told(session, tenant_id=tenant_id, owed=owed)
+        if not any(_runs(rev, today) for _, revs in changed for rev in revs):
+            return "already_told" if owed else "nothing_to_accept"
         days = [rev.binds_from for _, revs in owed for rev in revs if rev.binds_from is not None]
-        waiting = [day for day in days if day > today]
-        if not waiting:
-            return "nothing_to_accept"
+        asked = any(spec.blocking for spec, _ in changed)
+        binds = min((day for day in days if asked and day > today), default=None)
         org = (
             await session.execute(
                 text("SELECT slug, name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
@@ -164,7 +259,10 @@ async def notify_terms_change(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         ).one()
         recipients = await account_recipients(session, tenant_id=tenant_id)
     message = compose(
-        owed, by=min(waiting) - timedelta(days=1), business=str(org[1]), slug=str(org[0])
+        changed,
+        by=None if binds is None else binds - timedelta(days=1),
+        business=str(org[1]),
+        slug=str(org[0]),
     )
     if not recipients:
         return _undelivered(tenant_id, "no_address")
@@ -189,8 +287,8 @@ async def notify_terms_change(ctx: dict[str, Any], payload: dict[str, Any]) -> s
             actor_type="system",
             tenant_id=tenant_id,
             object_type="legal_document",
-            object_id=",".join(spec.slug for spec, _ in owed),
-            summary={"revisions": [f"{s.slug}@{r.revision}" for s, revs in owed for r in revs]},
+            # What the next email must not say again (`_told`).
+            object_id=",".join(_ref(spec, rev) for spec, revs in changed for rev in revs),
         )
     log.info("terms_notice_sent", extra={"tenant_id": str(tenant_id)})
     return "sent"

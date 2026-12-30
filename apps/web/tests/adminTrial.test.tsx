@@ -177,9 +177,9 @@ async function fillTrial(
   fireEvent.change(screen.getByLabelText("Type the number of days again"), {
     target: { value: days },
   });
-  fireEvent.change(screen.getByLabelText("Free test-call minutes"), {
-    target: { value: "30" },
-  });
+  // Not asked for a paying client.
+  const minutes = screen.queryByLabelText("Free test-call minutes");
+  if (minutes) fireEvent.change(minutes, { target: { value: "30" } });
   fireEvent.change(
     screen.getByLabelText("Why this client is being carried (required)"),
     {
@@ -327,7 +327,7 @@ describe("the trial control on the credits screen", () => {
   });
 
   it("tells the operator of a paying client what its trial does, not what an unpaid one is held to", async () => {
-    await render({
+    const { calls } = await render({
       [paidPath(TENANT)]: {
         tenant_id: TENANT,
         paid: true,
@@ -345,8 +345,12 @@ describe("the trial control on the credits screen", () => {
     expect(form.textContent).not.toContain("Test calls only");
     // Its data is never erased for not buying (`billing/trials`), so it is not asked about.
     expect(screen.queryByLabelText(/erase their data after/)).toBeNull();
+    // Its trial ends on its date, so there are no minutes to promise (D-1361).
+    expect(screen.queryByLabelText("Free test-call minutes")).toBeNull();
     fireEvent.click(startButton());
     expect(await screen.findByText(/^On us for 14 days/)).toBeTruthy();
+    const sent = calls.find((call) => call.method === "POST" && call.path === TRIAL_PATH);
+    expect(JSON.parse(String(sent?.body))).toMatchObject({ days: 14, free_minutes: null });
   });
 
   it("reports a trial that has ENDED rather than showing nothing", async () => {

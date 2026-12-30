@@ -141,7 +141,9 @@ number in the text of an invitation to a video call dials into the meeting, and 
 
 **Which side wins.** The later change. Our own write comes back with the `etag` we stored and is
 ignored, and so is a list read before that write. Before a patch the event is read, its `updated`
-compared with ours, and the desk's own notes on it kept; a 412 after that is tried again. A calendar nobody
+compared with ours, and the desk's own notes on it kept; a 412 after that is tried again. An event
+made to last all day has lost its time (D-1359): the booking keeps its old one on record, waits for the
+owner as `wants_time` (step `all_day`) and calls nobody until it is given a time, here or there. A calendar nobody
 can reach any more marks the appointments `problem`; the page and the calls go on.
 
 ## 7. Leaving

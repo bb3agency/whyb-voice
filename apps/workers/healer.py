@@ -71,6 +71,7 @@ from apps.api.healer.playbooks import (
     CALL_MISTAKE_FIX,
     CALL_MISTAKE_REACHING,
     CALL_MISTAKE_SEEN,
+    CAMPAIGN_HUNG_UP_ON,
     ENGINE_PLATFORM_OUTAGE,
     OWN_CALL_SERVICE,
     PLAYBOOK_BY_JOB,
@@ -131,6 +132,7 @@ SELF_OPENED: Final = frozenset(
         AGENT_VOICE_FAILED,
         AGENT_SILENT_CALL,
         AGENT_REPEAT_HANGUPS,
+        CAMPAIGN_HUNG_UP_ON,
         VOICE_DOMAIN_FAILING,
     }
 )
@@ -333,6 +335,8 @@ class _TenantScore:
     failing_in_page_window: dict[UUID, str]
     objective: healer_watch.ObjectiveCounts
     drops: list[healer_watch.PublishDrop]
+    #: Campaigns whose people end their calls at once, of agents whose line is not broken itself.
+    hung_up_on: list[health.HungUpOn] = field(default_factory=list)
     #: The engines each broken agent's calls run on: an outage is judged per engine.
     broken_engines: dict[UUID, frozenset[str]] = field(default_factory=dict)
 
@@ -380,6 +384,14 @@ async def _score_tenant(
         )
         objective = await healer_watch.objective_counts(session)
         drops = await healer_watch.publish_watch(session, tenant_id=tenant_id, now=now)
+        broken = {v.agent_id for v in verdicts if v.broken}
+        hung_up_on = [
+            found
+            for found in await health.campaigns_hung_up_on(
+                session, start=latest - health.WINDOW, end=latest + health.WINDOW
+            )
+            if found.agent_id not in broken
+        ]
         broken_engines = await protection.agent_engines(
             session, [v.agent_id for v in verdicts if v.broken]
         )
@@ -391,6 +403,7 @@ async def _score_tenant(
         failing_in_page_window=in_page,
         objective=objective,
         drops=drops,
+        hung_up_on=hung_up_on,
         broken_engines=broken_engines,
     )
 
@@ -442,6 +455,8 @@ async def _act_on_calls(tenant_id: UUID, scored: _TenantScore, tally: Counter[st
                 agent_id=str(agent_id),
                 episode=str(agent_id),
             )
+    for hung in scored.hung_up_on:
+        await _open_campaign_check(tenant_id, hung, tally)
     for drop in scored.drops:
         alert(
             "CORE_LOGIC",
@@ -458,6 +473,38 @@ async def _act_on_calls(tenant_id: UUID, scored: _TenantScore, tally: Counter[st
             episode=str(drop.agent_id),
         )
         tally["publish_drops"] += 1
+
+
+async def _open_campaign_check(tenant_id: UUID, hung: health.HungUpOn, tally: Counter[str]) -> None:
+    """A check on one campaign whose people end its calls at once (D-1359): it may pause that
+    campaign and nothing else of the agent's."""
+    if await protection.outage_covers(tenant_id, hung.agent_id):
+        return
+    key = incidents.campaign_key(hung.agent_id, hung.campaign_id)
+    async with untenanted_session() as session:
+        if await incidents.resolved_since(session, key, hung.last_at):
+            return
+        _, opened = await incidents.open_incident(
+            session,
+            key=key,
+            playbook="line_protection",
+            trigger_code=CAMPAIGN_HUNG_UP_ON,
+            scope="agent",
+            tenant_id=tenant_id,
+            agent_id=hung.agent_id,
+        )
+    if opened:
+        tally["opened_campaign_check"] += 1
+        alert(
+            "CORE_LOGIC",
+            "campaign_hung_up_on",
+            detail="most of the people one campaign rang ended the call within ten seconds; the "
+            "healer is checking that campaign, and the agent's line goes on answering",
+            tenant_id=str(tenant_id),
+            agent_id=str(hung.agent_id),
+            campaign_id=str(hung.campaign_id),
+            episode=str(hung.campaign_id),
+        )
 
 
 def _judge_objective(counts: healer_watch.ObjectiveCounts, tally: Counter[str]) -> None:
@@ -848,7 +895,12 @@ async def _close_what_cannot_happen(incident: Incident) -> bool:
             publish = reason == "retired_engine"
             if publish and await _waits_for_keys(incident):
                 return True
-            await _give_back(incident.tenant_id, incident.id, incident.agent_id, publish=publish)
+            if incidents.held_campaign(incident) is not None:
+                await _start_again(incident, resume=publish)
+            else:
+                await _give_back(
+                    incident.tenant_id, incident.id, incident.agent_id, publish=publish
+                )
         async with tenant_session(incident.tenant_id) as session:
             await protection.resolve_client_rows(session, incident_id=incident.id)
             if incident.playbook == VOICE_FALLBACK:
@@ -1528,6 +1580,9 @@ async def _restore(
     incident: Incident, *, actor_type: str = "healer", actor_id: UUID | None = None
 ) -> None:
     assert incident.tenant_id is not None and incident.agent_id is not None
+    if incidents.held_campaign(incident) is not None:
+        await _start_again(incident, actor_type=actor_type, actor_id=actor_id)
+        return
     restored = await _give_back(incident.tenant_id, incident.id, incident.agent_id)
     async with untenanted_session() as session:
         await ledger.record(
@@ -1560,6 +1615,10 @@ async def _line_protection(incident: Incident) -> None:
             return
         if await _waits_for_keys(incident):
             return
+    campaign_id = incidents.held_campaign(incident)
+    if campaign_id is not None and incident.state == "mitigated":
+        await _campaign_step(incident, campaign_id, now=now)
+        return
     if incident.state == "open":
         detail = await repair_agent_plumbing(tenant_id, agent_id)
         await _record(
@@ -1620,9 +1679,18 @@ async def _held_step(incident: Incident, *, now: datetime) -> None:
             hold = await _hold(incident, forward=False)
             await _advance(incident, state="mitigated", next_in_s=15 * 60, outcome=f"held:{hold}")
             return
-    if now - held_at < MIN_HOLD:
+    if now - held_at < MIN_HOLD or not await _reads_back_well(incident):
         await _advance(incident, state="mitigated", next_in_s=15 * 60)
         return
+    await _restore(incident)
+    await _advance(
+        incident, state="mitigated", next_in_s=int(PROBATION.total_seconds()), outcome="probation"
+    )
+
+
+async def _reads_back_well(incident: Incident) -> bool:
+    """Whether every copy of the agent reads back and its engines answer without errors."""
+    assert incident.tenant_id is not None and incident.agent_id is not None
     fault = await _read_back_fault(incident.tenant_id, incident.agent_id)
     async with tenant_session(incident.tenant_id) as session:
         engines = await protection.agent_engines(session, [incident.agent_id])
@@ -1639,13 +1707,117 @@ async def _held_step(incident: Incident, *, now: datetime) -> None:
         outcome="ok" if fault is None and quiet else "failed",
         detail=f"{found}; the engine answered {'without' if quiet else 'with'} errors",
     )
-    if fault is not None or not quiet:
-        await _advance(incident, state="mitigated", next_in_s=15 * 60)
+    return fault is None and quiet
+
+
+async def _campaign_step(incident: Incident, campaign_id: UUID, *, now: datetime) -> None:
+    """The next step of a check on one campaign (`_open_campaign_check`), after the repair:
+    pause it if its people still end the call at once, start it again, watch it two hours, and
+    leave it paused for a person if it happens again. The agent's line is never touched."""
+    assert incident.tenant_id is not None and incident.agent_id is not None
+    outcome = incident.last_outcome or ""
+    if outcome == "campaign_held":
+        async with tenant_session(incident.tenant_id) as session:
+            held = await protection.campaign_is_held(
+                session, incident_id=incident.id, campaign_id=campaign_id
+            )
+        if not held:
+            async with untenanted_session() as session:
+                await incidents.close(
+                    session,
+                    incident.id,
+                    reason="cause_gone",
+                    why="a person started or stopped the campaign",
+                )
+            return
+        since = await _last_step_at(incident.id, "protect") or now
+        if now - since < MIN_HOLD or not await _reads_back_well(incident):
+            await _advance(incident, state="mitigated", next_in_s=15 * 60)
+            return
+        await _start_again(incident)
+        await _advance(
+            incident,
+            state="mitigated",
+            next_in_s=int(PROBATION.total_seconds()),
+            outcome="campaign_probation",
+        )
         return
-    await _restore(incident)
-    await _advance(
-        incident, state="mitigated", next_in_s=int(PROBATION.total_seconds()), outcome="probation"
+    watched = outcome == "campaign_probation"
+    since = (
+        await _last_step_at(incident.id, "restore") or now
+        if watched
+        else incident.mitigated_at or incident.opened_at
     )
+    async with tenant_session(incident.tenant_id) as session:
+        calls, broken = await health.calls_since(
+            session, agent_id=incident.agent_id, since=since, campaign_id=campaign_id
+        )
+        paused = health.looks_broken(calls, broken) and await protection.hold_campaign(
+            session, incident_id=incident.id, campaign_id=campaign_id
+        )
+        if paused:
+            await ledger.record(
+                session,
+                playbook=incident.playbook,
+                step="protect",
+                outcome="ok",
+                incident_id=incident.id,
+                tenant_id=incident.tenant_id,
+                agent_id=incident.agent_id,
+                detail=f"campaign {campaign_id} paused; the line answers",
+            )
+    if paused and watched:
+        alert(
+            "CORE_LOGIC",
+            "campaign_hung_up_on",
+            detail="people ended a campaign's calls at once again after the healer started it; "
+            "that campaign stays paused until a person decides, and the line answers",
+            tenant_id=str(incident.tenant_id),
+            agent_id=str(incident.agent_id),
+            campaign_id=str(campaign_id),
+            episode=str(campaign_id),
+        )
+        await _advance(
+            incident,
+            state="escalated",
+            next_in_s=ESCALATED_RECHECK_S,
+            outcome="campaign_held_for_person",
+        )
+    elif paused:
+        await _advance(incident, state="mitigated", next_in_s=15 * 60, outcome="campaign_held")
+    elif (watched and now - since >= PROBATION) or (
+        not watched and (calls >= health.MIN_WINDOW_CALLS or now - since > QUIET_CLOSE)
+    ):
+        await _close_quietly(incident)
+    else:
+        await _advance(incident, state="mitigated", next_in_s=15 * 60)
+
+
+async def _start_again(
+    incident: Incident,
+    *,
+    resume: bool = True,
+    actor_type: str = "healer",
+    actor_id: UUID | None = None,
+) -> None:
+    """Let go of the campaign this incident paused; with `resume` it calls again at once."""
+    assert incident.tenant_id is not None and incident.agent_id is not None
+    async with tenant_session(incident.tenant_id) as session:
+        resumed = await protection.restore_campaigns(
+            session, incident_id=incident.id, agent_id=incident.agent_id, resume=resume
+        )
+        await ledger.record(
+            session,
+            playbook=incident.playbook,
+            step="restore",
+            outcome="ok",
+            incident_id=incident.id,
+            tenant_id=incident.tenant_id,
+            agent_id=incident.agent_id,
+            detail=f"resumed={resumed}",
+            actor_type=actor_type,  # type: ignore[arg-type]
+            actor_id=actor_id,
+        )
 
 
 async def _probation_step(incident: Incident, *, now: datetime) -> None:

@@ -37,6 +37,7 @@ NOT mounted here — the integrator wires this router into `main.py`.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Final
@@ -48,7 +49,7 @@ from pydantic import Field, field_validator
 from apps.api.admin.service import tenant_exists
 from apps.api.billing.comp_notices import owe_comp_notices
 from apps.api.billing.cost_breakdown import CostBreakdownOut, unpriced_rows_between
-from apps.api.billing.first_payment import on_operator_conversion
+from apps.api.billing.first_payment import has_paid, on_operator_conversion
 from apps.api.billing.service import lock_tenant_credits, to_paise
 from apps.api.billing.trials import (
     DEFAULT_ERASURE_GRACE_DAYS,
@@ -142,8 +143,9 @@ class TrialStartIn(Strict):
         le=MAX_ERASURE_GRACE_DAYS,
     )
     #: The free test-call minutes (D-697). The trial ends at its end date or when these are
-    #: used, whichever comes first, and at once when the client pays.
-    free_minutes: int = Field(ge=MIN_FREE_MINUTES, le=MAX_FREE_MINUTES)
+    #: used, whichever comes first, and at once when the client pays. Required for a client
+    #: that has not paid; a paying client's trial ends on its date and keeps none (D-1361).
+    free_minutes: int | None = Field(default=None, ge=MIN_FREE_MINUTES, le=MAX_FREE_MINUTES)
 
     @field_validator("reason")
     @classmethod
@@ -218,7 +220,8 @@ class TrialOut(Strict):
     #: asked about a trial nobody remembers, and the `audit_log` row that records it durably
     #: is not the screen an operator is looking at.
     started_by: UUID | None
-    #: The free test-call minutes this trial carries, or null on one opened before D-697.
+    #: The free test-call minutes that can end this trial, or null where only its date does: a
+    #: paying client's (D-1361), and one opened before D-697.
     free_minutes: int | None
 
 
@@ -279,7 +282,8 @@ async def _assert_tenant_exists(tenant_id: UUID, session: object) -> None:
         "For the length of the trial, or until its free minutes are used, a client that has "
         "not paid may build agents and place outbound test calls from the shared trial "
         "number, billed to nobody (D-697); inbound, campaigns, numbers, KYC and live calling "
-        "open on the first payment, which also ends the trial. Every minute is still "
+        "open on the first payment, which also ends the trial. A client that has paid keeps "
+        "everything it had, and its trial ends on its date alone (D-1361). Every minute is still "
         "METERED, and do-not-call, calling hours, the pledge, the agreements and the AI "
         "disclosure still apply. A trial already running, such as the one every new account starts "
         "with, is REPLACED: this one's days and minutes count from now (D-853). There is no "
@@ -303,13 +307,21 @@ async def open_trial(
         await _assert_tenant_exists(tenant_id, scoped)
         await assert_account_open(scoped, tenant_id=tenant_id)
         await lock_tenant_trial(scoped, tenant_id)
+        paid = await has_paid(scoped, tenant_id=tenant_id)
+        minutes = None if paid else payload.free_minutes
+        if minutes is None and not paid:
+            raise ProblemError.business_rule(
+                "trial_minutes_needed",
+                "This client has not paid, so its trial needs its free test-call minutes.",
+                remediation="Enter the minutes this client was promised.",
+            )
         # After the lock, so a trial started while this waited began before `at`.
         at = datetime.now(UTC)
         again = await just_started_alike(
             scoped,
             tenant_id=tenant_id,
             days=payload.days,
-            free_minutes=payload.free_minutes,
+            free_minutes=minutes,
             erasure_grace_days=payload.erasure_grace_days,
             at=at,
         )
@@ -324,7 +336,7 @@ async def open_trial(
             days=payload.days,
             actor_user_id=principal.user_id,
             erasure_grace_days=payload.erasure_grace_days,
-            free_minutes=payload.free_minutes,
+            free_minutes=minutes,
             at=at,
         )
         # Same transaction as the row: a client carried for free with no audit entry is not
@@ -341,7 +353,7 @@ async def open_trial(
                 "days": str(payload.days),
                 "ends_at": state.ends_at.isoformat(),
                 "erasure_grace_days": str(payload.erasure_grace_days),
-                "free_minutes": str(payload.free_minutes),
+                "free_minutes": "" if minutes is None else str(minutes),
                 "reason": payload.reason,
                 "replaced_trial_id": str(replaced.id) if replaced is not None else "",
             },
@@ -481,6 +493,12 @@ async def read_trial_status(
             if state is not None
             else 0
         )
+        # One given to a paying client before D-1361 still has its minutes on the row.
+        ends_by_date = (
+            state is not None
+            and state.is_active(at=at)
+            and await has_paid(scoped, tenant_id=tenant_id)
+        )
         # D-482 L-1: a direct-admin read of one client's commercial state joins the audit
         # trail, the rule `credit_routes.read_credits` follows.
         await record_admin_tenant_read(
@@ -488,7 +506,7 @@ async def read_trial_status(
         )
     if state is None or breakdown is None:
         return None
-    base = _out(state, at=at)
+    base = _out(replace(state, free_minutes=None) if ends_by_date else state, at=at)
     return TrialStatusOut(
         **base.model_dump(),
         cost_to_us_inr=to_paise(breakdown.total_inr),

@@ -7,6 +7,9 @@ quickly is not accused of anything a sales agent's numbers would make look odd. 
 raised for one bad call: a window needs `MIN_WINDOW_CALLS`, a deviation must hold for
 `SUSTAINED_WINDOWS` windows in a row, and a broken line needs `BROKEN_MIN_CALLS` calls.
 
+A campaign's call the person ended at once is none of the agent's (D-1359): it is judged with the
+rest of that campaign's, which it can hold back, and never with the line's.
+
 What each signal can see, honestly: failed and sub-ten-second calls, escalations and the
 knowledge-gap occurrences work on every engine. A slow call is one whose p90 reply time
 (`calls.engine_quality`) passed `SLOW_REPLY_MS`, or on which the platform reported a
@@ -212,6 +215,23 @@ TURNED_AWAY_SQL: Final = (
     " AND c.created_at < coalesce(h.resolved_at, 'infinity'))))"
 )
 
+
+def hung_up_on_campaign_sql(alias: str) -> str:
+    """A campaign's call the person ended inside `:short` seconds, for the `calls` row `alias`:
+    they picked up and did not want the call. It counts for its campaign alone
+    (`campaigns_hung_up_on`) and never against the agent's line, where it would turn the
+    business's own callers away (D-1359). One a fault of ours ended is not such a call."""
+    return (
+        f"({alias}.direction = 'outbound' AND {alias}.campaign_id IS NOT NULL"
+        f" AND {alias}.status = 'completed' AND coalesce({alias}.duration_s, 0) < :short"
+        f" AND coalesce({alias}.ending ->> 'cut_short', 'false') <> 'true'"
+        f" AND NOT {silent_call_sql(alias)})"
+    )
+
+
+#: The same, less the calls on which the person heard a failure: those are the line's.
+HUNG_UP_ON_CAMPAIGN_SQL: Final = f"({hung_up_on_campaign_sql('c')} AND NOT {HEARD_SQL})"
+
 _COUNTS = text(
     "WITH c AS ("
     " SELECT c.id, c.agent_id, c.engine_call_id, c.status, c.duration_s, c.outcome_tag,"
@@ -221,6 +241,8 @@ _COUNTS = text(
     " AND NOT c.trial_call AND c.played_s IS NULL AND c.status IN ('completed', 'failed')"
     " AND NOT "
     + NEVER_RANG_SQL
+    + " AND NOT "
+    + HUNG_UP_ON_CAMPAIGN_SQL
     + " AND NOT "
     + TURNED_AWAY_SQL
     + " AND (CAST(:aid AS uuid) IS NULL OR c.agent_id = :aid))"
@@ -422,18 +444,34 @@ _SINCE = (
 
 
 async def calls_since(
-    session: AsyncSession, *, agent_id: UUID, since: datetime, while_held: bool = False
+    session: AsyncSession,
+    *,
+    agent_id: UUID,
+    since: datetime,
+    while_held: bool = False,
+    campaign_id: UUID | None = None,
 ) -> tuple[int, int]:
     """Real calls on this agent since `since`, and how many of them were broken.
 
     Broken means what `_COUNTS` means by it, or a line opened for calls the caller heard fail
     would be closed as repaired while they go on. `while_held` counts the calls of a line that
     is held but still answered by the agent (callers handed on to the backup phone); every
-    other caller asks about the agent's own calls, so callers turned away are left out."""
+    other caller asks about the agent's own calls, so callers turned away are left out.
+    `campaign_id` asks about that campaign's calls alone, and counts those the person ended at
+    once as broken."""
     row = (
         await session.execute(
-            text(_SINCE + ("" if while_held else " AND NOT " + TURNED_AWAY_SQL)),
+            text(
+                _SINCE
+                + (
+                    " AND NOT " + HUNG_UP_ON_CAMPAIGN_SQL
+                    if campaign_id is None
+                    else " AND c.direction = 'outbound' AND c.campaign_id = :campaign"
+                )
+                + ("" if while_held else " AND NOT " + TURNED_AWAY_SQL)
+            ),
             {
+                **({"campaign": campaign_id} if campaign_id is not None else {}),
                 **call_check_params(),
                 "aid": agent_id,
                 "since": since,
@@ -443,6 +481,55 @@ async def calls_since(
         )
     ).one()
     return int(row[0]), int(row[1])
+
+
+@dataclass(frozen=True, slots=True)
+class HungUpOn:
+    """A running campaign whose people end its calls at once."""
+
+    agent_id: UUID
+    campaign_id: UUID
+    #: When the newest of its calls was recorded: a check closed after it has seen them all.
+    last_at: datetime
+
+
+_HUNG_UP_ON = text(
+    "SELECT c.agent_id, c.campaign_id, max(c.created_at), count(*), count(*) FILTER (WHERE "
+    "c.status = 'failed' OR (c.status = 'completed' AND coalesce(c.duration_s, 0) < :short) OR "
+    + HEARD_SQL
+    + ") FROM calls c JOIN campaigns g ON g.id = c.campaign_id AND g.status = 'running' "
+    "AND NOT g.plays_message WHERE c.created_at >= :start AND c.created_at < :end "
+    "AND c.agent_id IS NOT NULL AND c.direction = 'outbound' AND NOT c.trial_call "
+    "AND c.played_s IS NULL AND c.status IN ('completed', 'failed') AND NOT "
+    + NEVER_RANG_SQL
+    + " GROUP BY c.agent_id, c.campaign_id HAVING count(*) FILTER (WHERE "
+    + HUNG_UP_ON_CAMPAIGN_SQL
+    + ") > 0 ORDER BY c.campaign_id"
+)
+
+
+async def campaigns_hung_up_on(
+    session: AsyncSession, *, start: datetime, end: datetime
+) -> list[HungUpOn]:
+    """The running campaigns of the session's tenant that look broken by the measure of a line,
+    with calls among them that say nothing of the line itself."""
+    rows = (
+        await session.execute(
+            _HUNG_UP_ON,
+            {
+                **call_check_params(),
+                "start": start,
+                "end": end,
+                "short": SHORT_CALL_S,
+                "never_rang": never_rang_causes(),
+            },
+        )
+    ).all()
+    return [
+        HungUpOn(agent_id=r[0], campaign_id=r[1], last_at=r[2])
+        for r in rows
+        if looks_broken(int(r[3]), int(r[4]))
+    ]
 
 
 def looks_broken(calls: int, broken: int) -> bool:
@@ -466,6 +553,7 @@ __all__ = [
     "BROKEN_SHARE",
     "DEAD_AIR_SQL",
     "HEARD_SQL",
+    "HUNG_UP_ON_CAMPAIGN_SQL",
     "MIN_WINDOW_CALLS",
     "NEVER_RANG_SQL",
     "SILENT_CALL_SQL",
@@ -473,14 +561,17 @@ __all__ = [
     "SUSTAINED_WINDOWS",
     "TURNED_AWAY_SQL",
     "WINDOW",
+    "HungUpOn",
     "Verdict",
     "WindowCounts",
     "baseline_for",
     "call_check_params",
     "calls_since",
+    "campaigns_hung_up_on",
     "count_between",
     "count_window",
     "deviates",
+    "hung_up_on_campaign_sql",
     "judge",
     "looks_broken",
     "prune",

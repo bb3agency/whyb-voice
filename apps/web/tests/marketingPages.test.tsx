@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import IndustriesPage from "@/app/industries/page";
+import IndustriesPage, { metadata as industriesMetadata } from "@/app/industries/page";
 import PricingPage from "@/app/pricing/page";
 import ResourcesPage from "@/app/resources/page";
 import RoiPage from "@/app/roi/page";
@@ -537,6 +537,32 @@ describe("the pricing page", () => {
     expect(fee).toMatch(/incoming calls keep being answered/i);
   });
 
+  it("prices recorded messages in full view, from the card alone (D-1361)", async () => {
+    stubApi({
+      ...RATE_CARD_ROUTES,
+      "/v1/public/rate-card": { ...RATE_CARD, played_message_step_inr: "0.75", played_message_step_seconds: 30 },
+    });
+    const now = render(await PricingPage());
+    // Under the heading, not in a fold.
+    const words = now.getByText("Recorded messages: ₹0.75 for each started 30 seconds.");
+    expect(words.closest("details")).toBeNull();
+    now.unmount();
+
+    // An operator's change is what the page says next.
+    stubApi({
+      ...RATE_CARD_ROUTES,
+      "/v1/public/rate-card": { ...RATE_CARD, played_message_step_inr: "1.10", played_message_step_seconds: 15 },
+    });
+    const changed = render(await PricingPage());
+    expect(changed.getByText("Recorded messages: ₹1.10 for each started 15 seconds.")).toBeTruthy();
+    changed.unmount();
+
+    // A card that does not say it is not given a figure.
+    stubApi(RATE_CARD_ROUTES);
+    const without = render(await PricingPage());
+    expect(bodyText(without.container)).not.toContain("Recorded messages");
+  });
+
   it("never says a number is free, and quotes its monthly fee only from the attested price (D-665, D-944)", async () => {
     stubApi(RATE_CARD_ROUTES);
     const unpriced = render(await PricingPage());
@@ -775,6 +801,13 @@ describe("the security page", () => {
  * would still pass a text-length check and would read exactly like a favourite.
  */
 describe("the industries page", () => {
+  it("is found in all of India, not in two of its states", () => {
+    for (const words of [industriesMetadata.title, industriesMetadata.description]) {
+      expect(String(words)).toContain("India");
+      expect(String(words)).not.toMatch(/Andhra|Telangana/);
+    }
+  });
+
   it("gives all four verticals the same treatment", () => {
     stubApi({});
     const { container } = render(<IndustriesPage />);

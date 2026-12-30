@@ -230,10 +230,10 @@ class WalletOut(Strict):
     #: managed client's dialling does not stop for a wallet they never bought.
     outbound_stopped: bool
     runway: RunwayOut
-    #: WHOLE MINUTES OF CALLING PER VOICE QUALITY, both always present, in catalogue order
-    #: (D-547). It is no longer one number: a wallet is a queue of purchases, each priced
+    #: WHOLE MINUTES OF CALLING PER VOICE QUALITY THAT IS OPEN, in catalogue order
+    #: (D-547, D-1361). It is no longer one number: a wallet is a queue of purchases, each priced
     #: at the rates it was sold at, so the minutes it still buys depend on which voice
-    #: speaks them — and the pair is summed lot by lot at each lot's own frozen rate rather
+    #: speaks them — and each figure is summed lot by lot at each lot's own frozen rate rather
     #: than by dividing one balance by one list price. `null` (the whole field) when no
     #: figure may be quoted at all: an invoiced client, or one whose calling is on us
     #: during a trial. Never a zero standing in for "we cannot say".
@@ -833,8 +833,8 @@ class WalletLotOut(Strict):
 class WalletLotsOut(Strict):
     """The lot queue, oldest first, and what it buys on each quality."""
 
-    #: BOTH qualities, always, in catalogue order — a client shown only the one they use
-    #: could not compare before switching an agent.
+    #: Every quality that is open, in catalogue order (D-1361) — a client shown only the one they
+    #: use could not compare before switching an agent.
     tiers: list[WalletTierRunwayOut]
     #: Oldest first: the order they will be spent in, which is the whole point of showing
     #: them. Bounded by `limit`, because every purchase opens a lot and the list grows with

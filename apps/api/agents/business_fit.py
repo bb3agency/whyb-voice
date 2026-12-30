@@ -34,7 +34,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import ScriptPolicies
 
 from apps.api.agents.call_rules import sensitive_rules
-from apps.api.tenancy.business_copy import GeneratedCopy, StarterWords, parse_stored
+from apps.api.tenancy.business_copy import (
+    SALES_NOUN,
+    GeneratedCopy,
+    StarterWords,
+    parse_stored,
+)
 
 #: The rails only the public of a trade brings to a call.
 PUBLIC_RAILS: Final = frozenset({"health_advice", "urgent_danger"})
@@ -52,7 +57,11 @@ class BusinessFit:
     objections: tuple[tuple[str, str], ...] | None = None
     #: The language `objections`' caller lines are written in.
     language: str | None = None
+    #: What it calls the people on its calls: the word its owner chose for them on their screens
+    #: (`tenancy/own_words`), else the one its copy was written with.
     caller_noun: str | None = None
+    #: Whether `caller_noun` is the owner's own choice, which no writer may trade for another.
+    noun_is_owners: bool = False
     #: English questions this business's callers ask.
     example_questions: tuple[str, ...] = ()
     #: The copy's own sentences for the agent's goal and role (English).
@@ -158,8 +167,8 @@ class BusinessFit:
         said, so an unjudged business's brief is what it was before the profile existed."""
         does = self.does_text()
         lines = [does] if does else []
-        if self.caller_noun:
-            lines.append(f"It calls the people on its calls: {self.caller_noun}.")
+        if called := self.called_text():
+            lines.append(called)
         if self.example_questions:
             lines.append(
                 "Questions its callers really ask: "
@@ -176,6 +185,19 @@ class BusinessFit:
                 + " ".join(rule.writer for rule in rails)
             )
         return "\n".join(lines)
+
+    def called_text(self) -> str:
+        """What it calls the people on its calls, for every request that writes lines about them;
+        empty while nobody knows."""
+        if not self.caller_noun:
+            return ""
+        said = f"It calls the people on its calls: {self.caller_noun}."
+        if self.noun_is_owners:
+            said += (
+                " That is the owner's own word: use it, in the language of the line, wherever a "
+                "line names them, and never customer, client or another word for them."
+            )
+        return said
 
     def does_text(self) -> str:
         """The one sentence of `brief_text` on what the business does with its callers, for a
@@ -261,10 +283,25 @@ async def business_fit(session: AsyncSession, tenant_id: UUID | None = None) -> 
         params["tid"] = tenant_id
     row = (await session.execute(text(sql), params)).first()
     public = await _calls_the_public(session, tenant_id)
-    if row is None:
-        return UNKNOWN if public else replace(UNKNOWN, calls_the_public=False)
-    fit = fit_of(parse_stored(row[0]), language=None if row[1] is None else str(row[1]))
+    fit = (
+        UNKNOWN
+        if row is None
+        else fit_of(parse_stored(row[0]), language=None if row[1] is None else str(row[1]))
+    )
+    if word := await _owners_word(session, tenant_id):
+        fit = replace(fit, caller_noun=word, noun_is_owners=True)
     return replace(fit, calls_the_public=public)
+
+
+async def _owners_word(session: AsyncSession, tenant_id: UUID | None) -> str | None:
+    """The word this account's owner chose for one person. Not the one we suggested, which may
+    be "person" or a word for a list, and not "lead", which nobody is called to their face."""
+    # Imported here: the words' module reads this package.
+    from apps.api.tenancy.own_words import words_for, words_here
+
+    words = await (words_here(session) if tenant_id is None else words_for(session, tenant_id))
+    chosen = "person" in words.owner_set and words.person != SALES_NOUN
+    return words.person if chosen else None
 
 
 __all__ = ["PUBLIC_RAILS", "UNKNOWN", "BusinessFit", "business_fit", "fit_of"]
