@@ -390,14 +390,22 @@ describe("callers who ask for a person", () => {
 
   it("says who gets no WhatsApp message yet, until a save has said they agreed", async () => {
     const { calls, text } = await panel({ members: [member(), member({ id: "m2", contact_id: "c2", position: 1, label: "Priya", whatsapp_agreed: false })] });
-    expect(text()).toContain(WHATSAPP_NOTICE.text);
-    expect(text()).toContain("Not sent to Priya yet.");
-    press("They have agreed");
+    // The words that are recorded stand beside the button that records them.
+    expect(text()).toContain(`Not sent to Priya yet. Is this true? ${WHATSAPP_NOTICE.text}`);
+    press("Yes, they have agreed");
     await waitFor(() => expect(sentCount(calls)).toBe(1));
     expect(JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "{}")).toMatchObject({
       whatsapp: true,
       whatsapp_notice: WHATSAPP_NOTICE.version,
     });
+  });
+
+  it("says of people just added that saving says they agreed, and nothing while nobody is listed", async () => {
+    const { text } = await panel({ members: [], enabled: false });
+    expect(text()).not.toContain(WHATSAPP_NOTICE.text);
+    fireEvent.change(screen.getByRole("combobox", { name: "Add someone, for callers who ask" }), { target: { value: "c2" } });
+    expect(text()).toContain(`Not sent to Priya yet. Saving says this is true: ${WHATSAPP_NOTICE.text}`);
+    expect(screen.queryByRole("button", { name: "Yes, they have agreed" })).toBeNull();
   });
 
   it("gives staff the lists to read, with nothing to press", async () => {
@@ -436,7 +444,7 @@ describe("urgent callers", () => {
     const add = screen.getByRole("combobox", { name: "Add someone, for urgent calls" });
     fireEvent.change(add, { target: { value: "c2" } });
     fireEvent.change(add, { target: { value: "c1" } });
-    expect(text()).toMatch(/Rings Ravi Priya all at once/);
+    expect(text()).toMatch(/Rings all at once Ravi Priya/);
 
     const signs = () => screen.getAllByRole("button", { name: "Change: an urgent sign" });
     const word = () => screen.getByRole("textbox", { name: "What is urgent, in a few words" });

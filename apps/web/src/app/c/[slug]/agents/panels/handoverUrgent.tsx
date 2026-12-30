@@ -7,7 +7,7 @@
  */
 
 import { BellRing, LifeBuoy, ListChecks, Plus, Siren } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import { OpenUnder, PickChip, RowInfo, SentenceCard, SentenceRow, ValueChip } from "@/components/callSentence";
 import { TEXT_ACTION_SM } from "@/components/console/section";
@@ -15,7 +15,7 @@ import { FIELD, FIELD_LABEL, NOTICE_BAR, NOTICE_BASE, ToggleSwitch } from "@/com
 import type { HandoffOut } from "@/lib/api/agents";
 
 import type { HandoverEdit, SignDraft } from "./handoverDraft";
-import { PeopleChips, PeopleNotes, type HandoverTools } from "./handoverPeople";
+import { FLUSH, PeopleChips, PeopleNotes, type HandoverTools } from "./handoverPeople";
 
 /** The save's own limits (`agents/handoff.MAX_URGENT_SIGNS`, `MAX_URGENT_SIGN_CHARS`). */
 const MAX_SIGNS = 12;
@@ -53,6 +53,7 @@ export function UrgentCard({
         : urgent.hours === "open" && !knowsHours
           ? "Add your opening hours, or choose day and night."
           : null;
+  const why = useId();
   const help = urgent.help || saved.default_help_number;
   return (
     <SentenceCard title="Urgent calls">
@@ -63,28 +64,31 @@ export function UrgentCard({
           <ToggleSwitch
             checked={urgent.enabled}
             onChange={(enabled) => onChange({ enabled })}
+            describedBy={warning ? why : undefined}
             label={<span className="sr-only">Put urgent calls through to your team</span>}
           />
         }
       >
-        Urgent calls reach your team{" "}
-        <PickChip
-          label="When urgent calls reach your team"
-          value={urgent.hours}
-          options={HOURS}
-          disabled={!canChange}
-          onChange={(hours) => onChange({ hours: hours === "open" ? "open" : "always" })}
-        />
+        <span className={FLUSH}>
+          Urgent calls reach your team{" "}
+          <PickChip
+            label="When urgent calls reach your team"
+            value={urgent.hours}
+            options={HOURS}
+            disabled={!canChange}
+            onChange={(hours) => onChange({ hours: hours === "open" ? "open" : "always" })}
+          />
+        </span>
         <RowInfo about="urgent calls">
           <ul className="list-disc space-y-1 pl-5">
             <li>Every phone rings at once. Whoever picks up first gets the caller, and the other phones stop.</li>
-            <li>Save your WHYB number as a favourite, so it rings on silent.</li>
+            <li>Save your WHYB number as a favourite, so it can ring on silent.</li>
             <li>Switch voicemail off on these phones, or it may pick up first.</li>
             <li>The agent never judges how serious it is. When unsure, it connects the caller.</li>
           </ul>
         </RowInfo>
         <OpenUnder open={warning !== null}>
-          <p role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
+          <p id={why} role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
             {warning}
           </p>
         </OpenUnder>
@@ -101,23 +105,26 @@ export function UrgentCard({
 
       {tools.contacts.length > 0 ? (
         <SentenceRow icon={BellRing} place="danger">
-          Rings{" "}
-          {chosen.length === 0 && !canChange ? "nobody yet" : <PeopleChips list="urgent" about="for urgent calls" tools={tools} />}
-          {chosen.length > 1 ? " all at once" : null}
+          <span className={FLUSH}>
+            {chosen.length > 1 ? "Rings all at once" : "Rings"}{" "}
+            {chosen.length === 0 && !canChange ? "nobody yet" : <PeopleChips list="urgent" about="for urgent calls" tools={tools} />}
+          </span>
           <PeopleNotes list="urgent" tools={tools} />
         </SentenceRow>
       ) : null}
 
       <SentenceRow icon={LifeBuoy} place="danger">
-        In danger? First told to call{" "}
-        <ValueChip
+        <span className={FLUSH}>
+          In danger? First told to call{" "}
+          <ValueChip
           name="the number told first"
           mark="edit"
           open={open === "help"}
           onPress={canChange ? () => setOpen(open === "help" ? null : "help") : undefined}
         >
-          <span className="tabular-nums">{help}</span>
-        </ValueChip>
+            <span className="tabular-nums">{help}</span>
+          </ValueChip>
+        </span>
         <OpenUnder open={open === "help"}>
           <label className="block">
             <span className={FIELD_LABEL}>Number a caller in danger is told first</span>
@@ -162,6 +169,7 @@ function Signs({
   const written = signs.filter((sign) => sign.text.trim() !== "");
   return (
     <SentenceRow icon={ListChecks} place="danger">
+      <span className={FLUSH}>
       Urgent means{" "}
       {signs.map((sign, index) => {
         const id = `sign:${sign.key}`;
@@ -208,6 +216,7 @@ function Signs({
           Add
         </button>
       ) : null}
+      </span>
       <span role="status" className={SMALL}>
         {writing && written.length === 0 ? (
           "Being written from your business. It shows here soon."
@@ -244,7 +253,7 @@ function SignEditor({
     if (open) box.current?.focus();
   }, [open]);
   return (
-    <>
+    <div className="space-y-3">
       <label className="block">
         <span className={FIELD_LABEL}>What is urgent, in a few words</span>
         <input ref={box} className={FIELD} value={sign.text} maxLength={MAX_SIGN} onChange={(event) => onChange(event.target.value)} />
@@ -262,6 +271,6 @@ function SignEditor({
       >
         Remove
       </button>
-    </>
+    </div>
   );
 }

@@ -17,7 +17,7 @@
 
 import Link from "next/link";
 import { ListOrdered, MessageCircle, Users } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { OpenUnder, RowCards, RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
@@ -42,7 +42,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { isChanged, ontoLatest, toEdit, toSave, type HandoverEdit } from "./handoverDraft";
-import { PeopleChips, PeopleNotes, type HandoverTools } from "./handoverPeople";
+import { FLUSH, PeopleChips, PeopleNotes, type HandoverTools } from "./handoverPeople";
 import { RecentHandovers } from "./handoverRecent";
 import { UrgentCard } from "./handoverUrgent";
 
@@ -62,6 +62,7 @@ export function Handover({ agent }: { agent: Agent }) {
   // answer is read again every time the page is come back to.
   const [draft, setDraft] = useState<{ began: HandoffOut; edit: HandoverEdit } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const why = useId();
 
   const saved = handoff.data;
   const asSaved = useMemo(() => (saved ? toEdit(saved) : null), [saved]);
@@ -131,8 +132,12 @@ export function Handover({ agent }: { agent: Agent }) {
       ? saved.remediation
       : null;
   const onDuty = saved.members.find((member) => member.id === saved.on_duty_member_id)?.label;
-  const unsaid = saved.members.filter((member) => !member.whatsapp_agreed).map((member) => member.label);
-  const suggested = saved.urgent.suggested && !edit.rows.some((row) => row.urgent);
+  const listed = edit.rows.filter((row) => row.calls || row.urgent);
+  const agreed = new Set(began.members.flatMap((member) => (member.whatsapp_agreed ? [member.contact_id] : [])));
+  const unsaid = listed
+    .filter((row) => !agreed.has(row.contact_id))
+    .map((row) => contacts.find((contact) => contact.id === row.contact_id)?.label ?? "someone since removed");
+  const suggested = saved.urgent.suggested && !edit.urgent.enabled && !edit.rows.some((row) => row.urgent);
 
   // No switch or list where no call can be put through: both would save and change nothing.
   // The list is kept, and is back with the first line that can.
@@ -178,12 +183,13 @@ export function Handover({ agent }: { agent: Agent }) {
                 <ToggleSwitch
                   checked={edit.enabled}
                   onChange={(enabled) => change({ enabled })}
+                  describedBy={nobodyChosen ? why : undefined}
                   label={<span className="sr-only">Let callers reach your team</span>}
                 />
               }
             >
               Callers who ask for a person reach your team{" "}
-              <span className="whitespace-nowrap">in opening hours</span>
+              <span>in opening hours</span>
               <RowInfo about="transfers">
                 <ul className="list-disc space-y-1 pl-5">
                   <li>We ring one person after another, in this order. Whoever picks up gets the caller at once.</li>
@@ -207,7 +213,7 @@ export function Handover({ agent }: { agent: Agent }) {
               </span>
               {quietNote ? <span className="block text-meta text-ink-muted">{quietNote}</span> : null}
               <OpenUnder open={nobodyChosen}>
-                <p role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
+                <p id={why} role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
                   {tried.length === 0
                     ? "Nobody is chosen to take calls. Callers get a call-back."
                     : "Everyone chosen is away. Callers get a call-back."}
@@ -221,12 +227,14 @@ export function Handover({ agent }: { agent: Agent }) {
             </SentenceRow>
             {contacts.length > 0 ? (
               <SentenceRow icon={ListOrdered} place="green">
-                Tries{" "}
-                {tried.length === 0 && !write.allowed ? (
-                  "nobody yet"
-                ) : (
-                  <PeopleChips list="calls" between="then" about="for callers who ask" tools={tools} />
-                )}
+                <span className={FLUSH}>
+                  Tries{" "}
+                  {tried.length === 0 && !write.allowed ? (
+                    "nobody yet"
+                  ) : (
+                    <PeopleChips list="calls" between="then" about="for callers who ask" tools={tools} />
+                  )}
+                </span>
                 <PeopleNotes list="calls" tools={tools} />
                 <span className="block text-meta leading-normal text-ink-muted">Nobody free? The agent offers a call-back.</span>
               </SentenceRow>
@@ -247,19 +255,27 @@ export function Handover({ agent }: { agent: Agent }) {
               <RowInfo about="the WhatsApp message">
                 <p>Sent while the phones ring, to the people being rung: who is calling, their number and why.</p>
               </RowInfo>
-              {edit.whatsapp ? (
+              {edit.whatsapp && listed.length > 0 && unsaid.length === 0 ? (
                 <span className="mt-0.5 block text-meta text-ink-muted">{saved.whatsapp_notice.text}</span>
               ) : null}
-              {/* On from the start, but nobody is messaged before a save has said the line above. */}
-              <OpenUnder open={!dirty && saved.whatsapp && unsaid.length > 0}>
-                <p className="text-body text-ink">
-                  Not sent to {PEOPLE.format(unsaid)} yet. Have they agreed to get these messages?
-                </p>
-                {session.impersonateOrg ? null : (
-                  <ActionButton variant="secondary-sm" status={saveFeedback.status} disabled={!write.allowed} onClick={send}>
-                    They have agreed
-                  </ActionButton>
-                )}
+              {/* On from the start, but nobody is messaged before a save has said the business's sentence. */}
+              <OpenUnder open={edit.whatsapp && unsaid.length > 0}>
+                <div className="space-y-3 leading-normal">
+                  <p className="text-body text-ink">
+                    <span className="font-semibold">Not sent to {PEOPLE.format(unsaid)} yet.</span>
+                    {session.impersonateOrg ? null : (
+                      <>
+                        {" "}
+                        {dirty ? "Saving says this is true:" : "Is this true?"} {saved.whatsapp_notice.text}
+                      </>
+                    )}
+                  </p>
+                  {session.impersonateOrg || dirty ? null : (
+                    <ActionButton variant="secondary-sm" status={saveFeedback.status} disabled={!write.allowed} onClick={send}>
+                      Yes, they have agreed
+                    </ActionButton>
+                  )}
+                </div>
               </OpenUnder>
             </SentenceRow>
           </SentenceCard>
@@ -283,6 +299,7 @@ export function Handover({ agent }: { agent: Agent }) {
           <Panel className="space-y-3">
             {isChangedElsewhere(save.error) && <LoadTheLatest onLoad={loadLatest} />}
             <SaveBar
+              carded
               label="Save changes"
               status={saveFeedback.status}
               disabled={!write.allowed}

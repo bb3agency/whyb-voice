@@ -90,6 +90,9 @@ export function PeopleChips({
   );
 }
 
+/** Round a row's sentence: a chip that starts a line stands under the words, not two pixels past them. */
+export const FLUSH = "contents [&_[data-chip]]:ml-0";
+
 /** What was noted about the people of a list, in sight without opening each of them. */
 export function PeopleNotes({ list, tools: { contacts, rows } }: { list: "calls" | "urgent"; tools: HandoverTools }) {
   return rows
@@ -121,7 +124,7 @@ function PersonDetails({
   onRemove: () => void;
 }) {
   return (
-    <>
+    <div className="space-y-3">
       <div className="flex items-start justify-between gap-4">
         <p className="min-w-0 text-body leading-snug text-ink">
           <span className="font-semibold [overflow-wrap:anywhere]">{name}</span>{" "}
@@ -157,7 +160,7 @@ function PersonDetails({
           Remove
         </button>
       </div>
-    </>
+    </div>
   );
 }
 
