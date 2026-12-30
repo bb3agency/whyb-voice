@@ -42,7 +42,7 @@ from tests.own_call_loop_test import (
 from tests.own_call_loop_test import carrier as carrier
 from tests.own_call_loop_test import loop as loop
 from tests.own_loop_fakes import FakeCarrier
-from whyb_shared.engine import UrgentCalls
+from whyb_shared.engine import URGENT_HEADER, UrgentCalls
 from whyb_shared.voice_session import SESSIONS_PATH
 
 RAVI, SITA, ANIL = "+919876500021", "+919876500022", "+919876500023"
@@ -119,13 +119,14 @@ async def staff(
         await session.execute(
             text(
                 "UPDATE agents SET handoff_enabled = :calls, urgent_enabled = :urgent, "
-                "urgent_hours = :hours WHERE id = :id"
+                "urgent_hours = :hours, urgent_help_number = :help WHERE id = :id"
             ),
             {
                 "id": place.agent,
                 "calls": bool(calls),
                 "urgent": bool(urgent),
                 "hours": urgent_hours,
+                "help": HELP,
             },
         )
     return members
@@ -214,13 +215,14 @@ async def test_the_urgent_tool_is_there_only_while_somebody_can_be_rung_for_it(
     assert HELP in refused.json()["say"]
 
 
-async def test_an_agent_published_before_urgent_calls_were_switched_on_is_not_offered_the_tool(
+async def test_an_agent_published_before_urgent_calls_were_switched_on_is_told_and_offered_the_tool(
     carrier: FakeCarrier, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(get_settings(), "urgent_hand_over_for", "all")
     unpublished = await make_place()
     await staff(unpublished)
-    assert (await rings(loop, unpublished.e164))["urgent_hand_over"] is None
+    opened = await rings(loop, unpublished.e164)
+    assert opened["urgent_hand_over"] is not None and URGENT_HEADER in opened["system_prompt"]
 
 
 async def test_urgent_people_are_those_chosen_and_ordinary_ones_those_on_duty_in_order(

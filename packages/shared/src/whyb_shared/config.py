@@ -733,7 +733,7 @@ class Settings(BaseSettings):
     urgent_short_talk_seconds: int = Field(default=20, ge=0, le=120)
     #: The number a caller in danger is told first, where the owner set none of their own. 112 is
     #: India's one emergency number (mha.gov.in, Guidelines for ERSS 2.0, 3 Nov 2026).
-    emergency_number: str = Field(default="112", pattern=r"^[0-9]{3,12}$")
+    emergency_number: str = Field(default="112", max_length=12, pattern=r"^[0-9]{3,12}$")
     #: The businesses whose agents may put urgent callers through: comma-separated account ids, or
     #: `all`. Empty is nobody, until real test calls have proved it.
     urgent_hand_over_for: str | None = Field(default=None, max_length=2000)

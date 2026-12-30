@@ -698,7 +698,8 @@ async def _take(
             }
         )
         await records.save_facts(session, facts, row.id)
-        back = _so_far(row, facts, agent) if facts.parts else None
+        number = await _help_number(session, route.agent_id if route is not None else None)
+        back = _so_far(row, facts, agent, help_number=number) if facts.parts else None
         try:
             built = build_session(
                 agent,
@@ -711,7 +712,7 @@ async def _take(
                     secret=route.secret if route is not None else None,
                     hand_over=ordinary.spec if ordinary is not None else None,
                     urgent_line=urgent.spec.spoken_line if urgent is not None else None,
-                    urgent_nobody=urgent_unavailable_say(_help_number(agent), team_told=False),
+                    urgent_nobody=urgent_unavailable_say(number, team_told=False),
                     recording_url=(
                         await _recording_link(row) if agent.config.call_is_recorded else None
                     ),
@@ -957,7 +958,7 @@ def _time_left_s(row: CallRow, facts: CallFacts) -> int:
     return max(left, min(CAME_BACK_AT_LEAST_S, row.time_limit_s))
 
 
-def _so_far(row: CallRow, facts: CallFacts, agent: HeldAgent) -> CameBack:
+def _so_far(row: CallRow, facts: CallFacts, agent: HeldAgent, *, help_number: str) -> CameBack:
     from apps.workers.storage import presigned_url, recording_key
 
     link = (
@@ -970,7 +971,7 @@ def _so_far(row: CallRow, facts: CallFacts, agent: HeldAgent) -> CameBack:
     if last.dropped:
         note = LINE_BROKE_SAY
     else:
-        note = urgent_came_back_say(_help_number(agent)) if last.urgent else HANDOFF_CAME_BACK_SAY
+        note = urgent_came_back_say(help_number) if last.urgent else HANDOFF_CAME_BACK_SAY
     return CameBack(
         turns=before.turns if before is not None else [],
         tool_runs=before.tool_runs if before is not None else [],
@@ -1012,9 +1013,13 @@ async def _urgent_as_it_stands(
     return replace(agent, config=agent.config.model_copy(update={"urgent": urgent}))
 
 
-def _help_number(agent: HeldAgent) -> str:
-    urgent = agent.config.urgent
-    return urgent.help_number if urgent is not None else help_number_of(None)
+async def _help_number(session: AsyncSession, agent_id: UUID | None) -> str:
+    """The number the owner gave, also where nobody can be rung just now and the agent is told
+    nothing else of urgent callers: that is when a caller in danger needs it most."""
+    stored = await session.scalar(
+        text("SELECT urgent_help_number FROM agents WHERE id = :id"), {"id": agent_id}
+    )
+    return help_number_of(stored)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1805,7 +1810,9 @@ async def _begin_hand_over(
                 else await _taker(session, route.agent_id, agent, facts)
             )
         if rung is None or row.carrier_call_id is None:
-            return _unavailable(_help_number(agent), team_told=False) if urgent else _UNAVAILABLE
+            if not urgent:
+                return _UNAVAILABLE
+            return _unavailable(await _help_number(session, route.agent_id), team_told=False)
         trying = rung.trying
         if not line.rings_several:
             # Exotel: its one Connect step rings one person, so an urgent caller too is put through
@@ -1838,12 +1845,13 @@ async def _begin_hand_over(
             {"id": call_id},
         )
         await _mark_asking(call_id)
+        number = await _help_number(session, route.agent_id)
     return _Asking(
         row=row,
         line=line,
         rung=replace(rung, trying=trying),
         carrier_call_id=row.carrier_call_id,
-        help_number=_help_number(agent),
+        help_number=number,
     )
 
 
