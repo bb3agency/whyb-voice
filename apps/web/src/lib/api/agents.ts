@@ -39,6 +39,7 @@ import {
 import { attentionKey } from "./attention";
 import { apiRequest, type AgentSummary, type Session } from "./client";
 import { useHeldKeys } from "./heldKeys";
+import { untilRefused } from "./queryRetry";
 import { callHandlingKeys, callerHelpKeys, publishingKeys } from "./sharedKeys";
 import type { components } from "./schema";
 
@@ -463,7 +464,7 @@ export function useHandoff(session: Session, agentId: string): UseQueryResult<Ha
     // shop owner "Ravi is taking calls" for five minutes after Ravi's hours ended.
     staleTime: 30_000,
     // What is urgent is being written for the first time: a few seconds' work.
-    refetchInterval: (query) => (query.state.data?.urgent.writing ? 5_000 : false),
+    refetchInterval: untilRefused((query) => (query.state.data?.urgent.writing ? 5_000 : false)),
   });
 }
 
