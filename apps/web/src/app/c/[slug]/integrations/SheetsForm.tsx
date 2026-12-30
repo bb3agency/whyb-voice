@@ -212,9 +212,11 @@ export function SheetsForm({
             waitingFor={
               events.length === 0
                 ? "Choose what to send first."
-                : !sheetReady(sheet) && sheet.mode === "existing" && save.status === "idle"
-                  ? "Choose a spreadsheet first."
-                  : null
+                : !sheet.credentialId
+                  ? "Connect Google Sheets first."
+                  : !sheetReady(sheet) && sheet.mode === "existing" && save.status === "idle"
+                    ? "Choose a spreadsheet first."
+                    : null
             }
             pendingLabel="Adding…"
             successLabel="Added"

@@ -417,6 +417,14 @@ describe("the Sheets capability", () => {
 });
 
 describe("registering a Google Sheet", () => {
+  it("says to connect Google first, over a button that would do nothing", async () => {
+    await render({ "/v1/integrations/credentials": [] });
+    await choose("sheet");
+    const add = await screen.findByRole("button", { name: "Add sheet" });
+    await waitFor(() => expect(add.getAttribute("aria-disabled")).toBe("true"));
+    expect(document.getElementById(add.getAttribute("aria-describedby")!)!.textContent).toBe("Connect Google Sheets first.");
+  });
+
   it("sends the document reference, the tab and the events, and reports what came back", async () => {
     const { calls } = await render({
       [SHEETS_PATH]: {
