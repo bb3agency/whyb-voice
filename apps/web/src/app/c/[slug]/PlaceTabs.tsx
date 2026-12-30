@@ -39,7 +39,7 @@ export function PlaceTabs({ place, count = () => undefined }: { place: PlaceOnSc
   return (
     <nav {...wordsMark()} data-place={placeOf(place.home)} aria-label={say("{heading}: pages", { heading: place.heading })} className="mb-4">
       <ScrollRegion label={say("{heading}: pages", { heading: place.heading })} edgeCue="fade" className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div ref={row} className="flex w-max gap-2">
+        <div ref={row} className="flex w-max gap-2 max-sm:group-data-snug/row:gap-1.5">
           {place.tabs.map((tab) => {
             const on = tab.href === place.current;
             const waiting = count(tab.href);

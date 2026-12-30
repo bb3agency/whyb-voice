@@ -25,7 +25,7 @@ export type TabItem = {
 
 /** One box of a row of places: a tab here, a link over the pages of one menu entry (`PlaceTabs`). */
 export const PLACE_TAB =
-  "flex h-9 shrink-0 items-center rounded-lg border border-line bg-surface px-4 text-body text-ink-muted outline-none max-sm:px-3 transition-colors duration-(--duration-fast) hover:border-ink-faint hover:text-ink focus-visible:ring-2 focus-visible:ring-brand touch:h-11";
+  "flex h-9 shrink-0 items-center rounded-lg border border-line bg-surface px-4 text-body text-ink-muted outline-none max-sm:px-3 max-sm:group-data-snug/row:px-[9px] transition-colors duration-(--duration-fast) hover:border-ink-faint hover:text-ink focus-visible:ring-2 focus-visible:ring-brand touch:h-11";
 /** The open one, in its place's own colour (`data-place` on what is round it). */
 export const PLACE_TAB_ON = "border-transparent! bg-(--place-tint)! font-semibold text-ink!";
 
@@ -251,7 +251,7 @@ export function Tabs({
       >
         {/* The links are no tabs, so they stand outside the list that says "tab 2 of 3" and take their
             place in the row by `order`. */}
-        <div className={links ? "flex w-max gap-2" : "contents"}>
+        <div className={links ? "flex w-max gap-2 max-sm:group-data-snug/row:gap-1.5" : "contents"}>
         {links?.items.map((link) => (
           <Link key={link.href} href={link.href} className={PLACE_TAB} style={{ order: links.at }}>
             {link.label}
@@ -261,7 +261,7 @@ export function Tabs({
           ref={listRef}
           {...tabs.tabListProps}
           aria-label={label}
-          className={links ? "contents" : variant === "pills" ? "flex w-max gap-2" : "flex w-max gap-6"}
+          className={links ? "contents" : variant === "pills" ? "flex w-max gap-2 max-sm:group-data-snug/row:gap-1.5" : "flex w-max gap-6"}
         >
           {items.map((item, index) => {
             const selected = item.value === tabs.value;
@@ -272,7 +272,7 @@ export function Tabs({
                   key={item.value}
                   {...tabProps}
                   style={links ? { order: index < links.at ? index : index + 1 } : undefined}
-                  className={`flex h-9 shrink-0 items-center rounded-lg border px-4 text-body outline-none max-sm:px-3 transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
+                  className={`flex h-9 shrink-0 items-center rounded-lg border px-4 text-body outline-none max-sm:px-3 max-sm:group-data-snug/row:px-[9px] transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
                     item.disabled
                       ? "cursor-default border-line text-ink-faint"
                       : selected
