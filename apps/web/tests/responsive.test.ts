@@ -840,3 +840,12 @@ describe("a finger's buttons are taller and wider than a mouse's", () => {
     expect(finger).toBe(mouse);
   });
 });
+
+describe("a tablet", () => {
+  const client = (...path: string[]) => read(join(SRC, "app", "c", "[slug]", ...path));
+
+  it("moves today's figures under the incoming calls heading before the heading breaks", () => {
+    // `flex-1` starts from no width, so the figures never left the line and the heading gave way.
+    expect(client("IncomingCalls.tsx")).toMatch(/<div className="flex min-w-0 flex-auto items-center gap-3 max-sm:basis-full">/);
+  });
+});
