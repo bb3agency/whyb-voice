@@ -288,10 +288,12 @@ FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind = 'r' AND EXISTS (
   SELECT 1 FROM information_schema.columns
   WHERE table_schema='public' AND table_name = c.relname AND column_name = 'tenant_id')
-  AND NOT (c.relrowsecurity AND c.relforcerowsecurity);
+  AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
+  AND c.relname NOT IN ('audit_log', 'heal_actions', 'heal_incidents', 'live_apply_runs');
 ```
 
-**This must return zero rows.** Any tenant-scoped table without FORCEd RLS is a
+**This must return zero rows.** The four named are open on purpose
+(`apps/api/db/registry.py`, `RLS_EXEMPT_TENANT_COLUMNS`). Any other tenant-scoped table without FORCEd RLS is a
 cross-tenant leak the moment the application connects.
 
 Then the repository's own check, which is stronger. It only reads. Never run the test suite here: it
@@ -447,7 +449,10 @@ platform's personal data.
 
 1. Stand up a new host per DEPLOYMENT §2 (baseline) and §9 steps 1–5: **the same Ubuntu release**
    (another one sorts text differently, and copied indexes are then wrong), PostgreSQL 16 and
-   `postgresql-16-pgvector`. Do not install `postgresql-archiving.conf` yet: the new, empty database
+   `postgresql-16-pgvector`. Before the restored database starts there, make the language it was made
+   in (`sudo locale-gen en_US.UTF-8`, or what the old server's `datcollate` was): without it every
+   connection fails with `database locale is incompatible with operating system`. And set
+   `max_connections` to at least the old server's: below it the replay stops and waits. Do not install `postgresql-archiving.conf` yet: the new, empty database
    would write into the old one's backups.
 2. **The server is gone and Cloudflare is not:** install wal-g and /etc/wal-g/walg.json
    (`runbooks/backup-setup-vps.md`, Phases 2 and 3) with the storage key and **the encryption key

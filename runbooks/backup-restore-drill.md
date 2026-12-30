@@ -78,6 +78,22 @@ down once rather than re-derived each quarter:
 Everything in that table needs a credential, an account or a live host, which is exactly
 why the local harness stops where it does.
 
+## 0b. The restore itself, by script
+
+`scripts/backup/restore-test.sh` does §2 to §6 of this document for chain A. `note`, on the
+production server, only reads and prints one line with yesterday's moment and what must be there.
+`test`, on a new, empty Ubuntu 24.04 server, asks for that line, a storage key that can only read
+and the encryption key, restores, and prints RIGHT or WRONG for each check. It refuses a machine
+that holds a database or the application.
+
+Rehearsed on 30 Dec 2026 between two throwaway machines with this repository's schema, wal-g 3.0.9,
+encryption and an S3 store that refused every write; not yet against Cloudflare R2 or production's
+own data. A wrong encryption key, a wrong storage key and a wrong count each stop it or read WRONG.
+
+It does not do: index checks (the test server's Ubuntu sorts text differently from production's, so
+they would report damage that is not there), the single-table copy, a recording, the RLS test suite,
+and §7. A drill with only the script is a PARTIAL.
+
 ## 1. Before you start
 
 - [ ] A **scratch host or VM** that is not the production VPS, with disk ≥ 2× the database
