@@ -39,6 +39,7 @@ from apps.workers.extraction import GOOGLE_PROVIDER, AssistCapability, TenantMod
 from apps.workers.settings import CRON_JOBS, WorkerSettings
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.api_security_test import _make_tenant
 from tests.conftest import (
     create_org_with_receptionist,
@@ -1507,6 +1508,39 @@ async def test_an_operator_corrects_a_capability_and_a_refresh_keeps_it(
     async with tenant_session(tenant_id) as session:
         back = (await business_copy.capabilities_for(session, tenant_id)).sells
     assert back.reason != OVERRIDE_REASON
+
+
+async def test_a_correction_made_as_a_run_is_stored_is_kept(
+    model: FakeModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: the run writes back the corrections it read before this one was made."""
+    from apps.api.admin.capability_overrides import set_override
+    from tests.two_at_once import held_until_it_waits
+
+    _trial(monkeypatch, False)
+    tenant_id, _slug, _token = await _make_tenant()
+    await _seed_row(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        wanted = not (await business_copy.capabilities_for(session, tenant_id)).sells.applies
+    execute = AsyncSession.execute
+    corrected: list[Any] = []
+
+    async def corrects() -> None:
+        async with tenant_session(tenant_id) as session:
+            await set_override(session, tenant_id=tenant_id, capability="sells", applies=wanted)
+
+    async def meanwhile(self: AsyncSession, statement: Any, *args: Any, **kwargs: Any) -> Any:
+        found = await execute(self, statement, *args, **kwargs)
+        if not corrected and str(statement).startswith("SELECT capability_overrides, generated"):
+            corrected.append(None)
+            corrected[0] = await held_until_it_waits(self, corrects)
+        return found
+
+    monkeypatch.setattr(AsyncSession, "execute", meanwhile)
+    assert await _run(tenant_id, "refresh") == "stored"
+    await corrected[0]
+    async with tenant_session(tenant_id) as session:
+        assert (await business_copy.capabilities_for(session, tenant_id)).sells.applies is wanted
 
 
 async def test_an_unknown_capability_is_refused() -> None:
