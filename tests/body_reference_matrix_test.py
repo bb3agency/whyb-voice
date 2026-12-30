@@ -322,11 +322,12 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
         )
     ),
     *(
-        (method, path, {"name": "Body ref {n}", "filters": {"agent_id": "{their:agent_id}"}})
+        (method, path, {"name": "Body ref {n}", "filters": {field: f"{{their:{field}}}"}})
         for method, path in (
             ("POST", "/v1/leads/views"),
             ("PATCH", "/v1/leads/views/{own:view_id}"),
         )
+        for field in ("agent_id", "campaign_id")
     ),
     *(
         ("POST", path, body)

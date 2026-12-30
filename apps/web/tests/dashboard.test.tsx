@@ -1556,7 +1556,7 @@ describe("the dashboard arrives in one paint", () => {
     );
     await screen.findByRole("heading", { name: "This week" });
     expect(screen.getByText("Your free trial")).toBeTruthy();
-    expect(screen.getByText("26 of 30 minutes left")).toBeTruthy();
+    expect(screen.getByRole("meter", { name: "Free minutes" }).getAttribute("aria-valuetext")).toBe("26 of 30 minutes left");
     expect(calls.some((call) => call.path === "/v1/trial")).toBe(false);
   });
 

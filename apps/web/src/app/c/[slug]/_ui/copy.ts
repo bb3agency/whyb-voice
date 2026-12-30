@@ -137,9 +137,12 @@ export const READINESS_WHY =
 
 export const TRIAL = {
   get title() { return say("Your free trial"); },
-  daysLeft: (n: number | null | undefined) =>
-    n === null || n === undefined ? say("Trial ended") : sayCount(n, "{n} day left", "{n} days left", { n }),
-  callsToday: (used: number, cap: number) => say("{used} of {cap} test calls today", { used, cap }),
+  get ends() { return say("Trial ends"); },
+  endsIn: (n: number | null | undefined) =>
+    n === null || n === undefined ? say("Trial ended") : n === 0 ? say("today") : sayCount(n, "in {n} day", "in {n} days", { n }),
+  callsUsed: (used: number, cap: number) => say("{used} of {cap}", { used, cap }),
+  freeLeft: (left: number) => sayCount(left, "free minute left", "free minutes left", {}),
+  ofFree: (free: string) => say("of {free}", { free }),
   minutesLeft: (left: string, free: string) => say("{left} of {free} minutes left", { left, free }),
   get minutesUsedUp() { return say("Free minutes used up. Add credit."); },
   // The card rings only a number ticked as one's own, which the calling hours do not hold back.
