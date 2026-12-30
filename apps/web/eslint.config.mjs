@@ -116,6 +116,11 @@ const eslintConfig = [
     files: ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
     rules: { "no-restricted-syntax": ["error", NO_DYNAMIC_IN] },
   },
+  {
+    // pm2 loads its process files as CommonJS, where `require` is the only import there is.
+    files: ["**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
 ];
 
 export default eslintConfig;

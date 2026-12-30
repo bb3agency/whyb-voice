@@ -16,10 +16,8 @@ import {
   headlineVoice,
   minuteRate,
   openVoices,
-  rateToTenThousandths,
   tierLabel,
   type PublicRateCard,
-  type VoiceTier,
 } from "@/lib/api/rateCard";
 import { stepExample, stepPhrase } from "@/lib/billingStep";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
@@ -27,7 +25,7 @@ import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import { callCost } from "@/lib/sampleCall";
 import { publicPageMetadata } from "@/lib/seo/metadata";
-import { WORKED_MONTH_CAVEAT, WORKED_MONTH_TITLE, wholeRupees, workedMonthRows } from "@/lib/workedMonth";
+import { WORKED_MONTH_CAVEAT, WORKED_MONTH_TITLE, workedMonthRows } from "@/lib/workedMonth";
 
 /**
  * `/pricing` — one pricing model for every client (D-707), and every figure from the API.
