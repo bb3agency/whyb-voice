@@ -183,6 +183,7 @@ class _Reply:
         watch = SpeechWatch(
             loop.rules,
             language=loop.language,
+            others=loop.other_languages,
             given=str(messages[0]["content"]),
             can_search=loop.can_search,
             can_listen=True,

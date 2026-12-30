@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
 from typing import Any, Final, Literal
+from urllib.parse import quote
 
 import aiohttp
 import google.genai as genai
@@ -480,6 +481,7 @@ def build_ears(
         headers=koyal_speech.authorization(auth_id, keys.plivo_token.get_secret_value()),
         silence_ms=hearing.silence_ms,
         spoken=spoken,
+        once=cfg.mayna_hearing_http_url.replace("{auth_id}", quote(auth_id, safe="")),
     )
     return first, build_hearing(cfg, hearing, sarvam, ledger, spoken, kind=StandInHearing)
 

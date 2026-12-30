@@ -188,6 +188,13 @@ class CallWorld:
     #: The languages of a phrase's words, in turn.
     mayna_spoken: list[str] = field(default_factory=lambda: ["te"])
     mayna_queries: list[dict[str, str]] = field(default_factory=list)
+    #: How sure it is of a phrase's words; what it makes of a piece sent by itself, and how sure it
+    #: is of that; and what it was sent so.
+    mayna_sure: float = 0.9
+    mayna_once: tuple[str, float] = ("", 0.0)
+    mayna_once_wait_s: float = 0.0
+    mayna_once_status: int = 200
+    mayna_sent_once: list[dict[str, Any]] = field(default_factory=list)
     mayna_heard_s: list[float] = field(default_factory=list)
     mayna_controls: list[str] = field(default_factory=list)
     mayna_faults: list[str] = field(default_factory=list)
@@ -956,6 +963,21 @@ def build(world: World) -> FastAPI:
     _mayna_takes = {"model", "language", "mayna_languages", "encoding", "sample_rate"}
     _mayna_takes |= {"interim_results", "endpointing", "vad_events", "mayna_punct_hold"}
 
+    @app.post("/mayna-once/{auth_id}")
+    async def mayna_once(request: Request, auth_id: str) -> Response:
+        call = koyal_call(request.headers, auth_id)
+        if call is None:
+            return Response(status_code=403)
+        seconds = len(await request.body()) / (RATE * 2)
+        call.mayna_sent_once.append({**request.query_params, "seconds": seconds})
+        await asyncio.sleep(call.mayna_once_wait_s)
+        if call.mayna_once_status != 200:
+            return Response(status_code=call.mayna_once_status)
+        text, sure = call.mayna_once
+        words = [{"word": word, "confidence": sure} for word in text.split()]
+        channel = {"transcript": text, "confidence": sure, "words": words}
+        return JSONResponse({"duration": seconds, "language": "hi", "channels": [channel]})
+
     @app.websocket("/mayna/{auth_id}")
     async def mayna(ws: WebSocket, auth_id: str) -> None:
         call = koyal_call(ws.headers, auth_id)
@@ -986,10 +1008,16 @@ def build(world: World) -> FastAPI:
         ) -> None:
             langs = call.mayna_spoken
             each = [
-                {"word": word, "punctuated_word": word, "language": langs[n % len(langs)]}
+                {
+                    "word": word,
+                    "punctuated_word": word,
+                    "language": langs[n % len(langs)],
+                    "confidence": call.mayna_sure,
+                }
                 for n, word in enumerate(text.split())
             ]
-            alternative = {"transcript": text, "confidence": 0.9 if text else 0, "words": each}
+            sure = call.mayna_sure if text else 0
+            alternative = {"transcript": text, "confidence": sure, "words": each}
             await ws.send_json(
                 {
                     "type": "Results",

@@ -107,6 +107,29 @@ def counts(question: str, steps: Sequence[str] = ()) -> bool:
     )
 
 
+#: "Would you like to know more?" in the agent's own lines, by its words (`call_words.json`).
+_MORE: Final = call_words.LivePattern(
+    lambda: call_words.extend(
+        call_words.say("asked_questions.more.english"), "asked_questions.more"
+    ),
+    re.IGNORECASE,
+)
+
+
+def asks_if_more(sentence: str) -> bool:
+    """A question whether they want to know more, which names nothing new. "Anything else?" is
+    another (`turn_checks.offers_more`): it closes a call."""
+    return (
+        checks.is_question(sentence)
+        and not checks.offers_more(sentence)
+        and _MORE.search(sentence) is not None
+    )
+
+
+def asked_if_more(agent_lines: Sequence[str]) -> bool:
+    return any(asks_if_more(part) for line in agent_lines for part, _ in _questions(line))
+
+
 def times_asked(question: str, agent_lines: Sequence[str], *, cut: bool = False) -> int:
     """In how many of the agent's lines `question` was put, cut off or whole. `cut`: so was it."""
     return sum(
@@ -136,6 +159,10 @@ def may_ask(
     if found or not counts(question, steps) or checks.gives_action(" ".join(agent_lines[-1:])):
         # Behind something they were given to do, "what do you see?" is how the step is checked.
         return True
+    if asks_if_more(question) and asked_if_more(agent_lines):
+        # They have said that they do, or that they do not: to ask again in other words, as on the
+        # call of 30 Dec 2026, five times over, tells them nothing.
+        return False
     times = times_asked(question, agent_lines, cut=cut)
     if times < MOST_ASKED:
         return True
@@ -259,7 +286,9 @@ __all__ = [
     "MOST_ASKED",
     "PutAgain",
     "answers_one_of",
+    "asked_if_more",
     "asked_too_often",
+    "asks_if_more",
     "counts",
     "may_ask",
     "offers_passed_over",

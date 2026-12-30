@@ -475,6 +475,10 @@ until it is needed.
   is the turn's only when nothing else is in it.
 - **What it costs** is each stream's seconds connected, rounded up (`CallSpend.mayna_seconds`), beside
   Sarvam's seconds of a call that used both.
+- **A scrap in another language** (D-1358). Mayna is told every language of the agent and prefers none. One or
+  two words in another than the call's are sent once more by themselves (`mayna_hearing.ONCE_URL`) with the
+  call's own language named, for at most 1.2 s, and the hearing it was surer of stands. Each turn logs
+  `heard` with how sure it was, the number of words and the language, never the words.
 - **Noise.** `hearing_threshold` and `hearing_speech_ms` are Sarvam's; Mayna has nothing like them.
 
 `failed_provider` on the report names the first part that failed badly enough for the caller to

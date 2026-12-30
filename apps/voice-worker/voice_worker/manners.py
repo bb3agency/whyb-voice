@@ -241,6 +241,8 @@ class Conductor:
         #: They were asked if they are there after a question, until the agent next answers them.
         #: Their own words do not end it: a fragment would have them asked again after each one.
         self._checked = False
+        #: They were asked to say it again, and nothing has been heard since.
+        self._not_heard = False
         #: The last turn was let go unanswered, because it was not for the agent.
         self._listens = False
         #: It was answered after all, when nobody went on talking: once for each turn.
@@ -433,6 +435,7 @@ class Conductor:
         self._last_sound = self._now()
 
     def caller_said(self) -> None:
+        self._not_heard = False
         self._silent_from = self._last_sound = self._now()
         self._nudges = 0
         self._nudging = False
@@ -1289,6 +1292,22 @@ class Conductor:
 
     def _ask(self, ask: Ask) -> str:
         return ask_for(ask, self._ledger.language or self._session.speaking.language)
+
+    async def could_not_hear(self) -> None:
+        """The caller spoke and no words came of it: too soft, or muffled. They are asked for it
+        once, and not again until something is heard, because a television is a voice too."""
+        if (
+            self._not_heard
+            or self._agent_speaking
+            or self.reply_coming
+            or self._listens
+            or not self.takes_turns()
+            or not self._opening_heard
+            or self._on_hold()
+        ):
+            return
+        self._not_heard = True
+        await self.say(self.line("say_again"))
 
     def not_understood(self) -> str:
         """What to say for words meant for the agent that it did not understand. Their sound is

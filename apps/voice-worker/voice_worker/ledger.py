@@ -126,6 +126,8 @@ class CallLedger:
     _speech_began_ms: int | None = None
     #: The language the voice speaks now; empty until it has spoken.
     language: str = ""
+    #: How sure the recogniser was of the caller's last words, 0 to 1; None where it does not say.
+    heard_sure: float | None = None
     _turn_from_ms: int | None = None
     #: The last turn's answer has neither sounded nor been given up.
     _answer_owed: bool = False

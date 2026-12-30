@@ -42,11 +42,13 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.asked_questions import asked_too_often
+from whyb_shared.call_language import call_language
 from whyb_shared.call_moments import LINE_CHECKS, moment_of
 from whyb_shared.call_script import script_text
 from whyb_shared.call_words import table
 from whyb_shared.cut_off import likely_cut_off_rows
 from whyb_shared.engine_scope import is_retired_handle
+from whyb_shared.languages import built_languages
 
 from apps.api.agents import (
     call_rules,
@@ -651,6 +653,11 @@ def without_told_again(turns: Sequence[SpokenTurn]) -> Sequence[SpokenTurn]:
     return out
 
 
+#: What an agent speaks is not kept with a call, and a caller heard in two sentences of a language
+#: was answered in it or not whatever the agent is set to.
+_ALL_LANGUAGES: Final = tuple(row.bcp47 for row in built_languages())
+
+
 def mistakes_in(
     turns: Sequence[SpokenTurn],
     *,
@@ -675,14 +682,17 @@ def mistakes_in(
         found["opened_again"] = cut_first.turn_idx
     chose_english = False
     english = 0
+    heard: list[str] = []
     for n, item in enumerate(replies, 1):
         english = turn_checks.english_run(english, item.exchange.said, language)
         chose_english = chose_english or english >= turn_checks.ENGLISH_SWITCH_LINES
+        heard.append(item.exchange.said)
         own = turn_checks.turn_problems(
             item.exchange.reply,
             caller_said=item.exchange.said,
             language=language,
             caller_chose_english=chose_english,
+            call_speaks="" if chose_english else call_language(heard, language, _ALL_LANGUAGES),
         )
         # The caller's next line goes with each prefix, unanswered, so a goodbye the caller
         # talked on after is named on the goodbye rather than on the reply after it.
