@@ -95,9 +95,11 @@ export function StartCampaign({
   const resuming = status === "paused";
   // A paused campaign, or one stopped before Stop became a pause, picks up where it stopped.
   const carryOn = resuming || status === "cancelled" || status === "completed";
+  // So does a repeat waiting for its next run, or a draft whose repeat was stopped.
+  const calledBefore = carryOn || data?.launched_at != null;
   const action = resuming ? resume : launch;
   // Said again where it is pressed: on a phone the box that shows it is folded.
-  const cost = estimateWords(useCostEstimate(session, campaignId, asking && !carryOn).data, plays);
+  const cost = estimateWords(useCostEstimate(session, campaignId, asking && !calledBefore).data, plays);
 
   // The server's own refusal, rule by rule, when the start was refused after all.
   const refused: Problem[] =
@@ -159,7 +161,8 @@ export function StartCampaign({
   const never = inTheWay.filter((p) => p.rule === ANSWERS_ONLY_RULE);
   const shown = never.length > 0 ? never : inTheWay;
   const toFix = fixable(shown);
-  const waiting = data?.contacts.pending ?? 0;
+  // Whom Start rings: a stopped campaign also tries again the people it had not reached.
+  const waiting = data?.to_call ?? 0;
 
   const open = () => {
     action.reset();
@@ -215,20 +218,21 @@ export function StartCampaign({
             </>
           ) : (
             <>
-              <span className="block">
-                {carryOn
-                  ? "It carries on from where it stopped."
-                  : data?.total === 1
+              {carryOn && <span className="block">It carries on from where it stopped.</span>}
+              {!calledBefore && (
+                <span className="block">
+                  {data?.total === 1
                     ? "It calls the 1 person on the list."
                     : `It calls the ${formatCount(data?.total ?? 0)} people on the list.`}
-              </span>
-              {carryOn && (
+                </span>
+              )}
+              {calledBefore && (
                 <span className="block">
                   {waiting === 1 ? "1 person is" : `${formatCount(waiting)} people are`} still to be called.
                 </span>
               )}
               {data && <span className="block">Calls go out between {whenWords(data, " and ")}.</span>}
-              {cost && !carryOn && <span className="block text-ink">{cost.replace(/\.?$/, ".")}</span>}
+              {cost && !calledBefore && <span className="block text-ink">{cost.replace(/\.?$/, ".")}</span>}
               <span className="block">You can stop it at any time.</span>
             </>
           )}

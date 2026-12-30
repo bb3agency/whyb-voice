@@ -76,7 +76,11 @@ from whyb_shared.spoken_guard import (
 )
 
 from apps.api.agents import script_checks, script_proposals
-from apps.api.agents.business_fit_rails import with_sensitive_rails, with_sensitive_steps
+from apps.api.agents.business_fit_rails import (
+    with_sensitive_rails,
+    with_sensitive_steps,
+    without_unfitting_rails,
+)
 from apps.api.agents.call_rules import (
     ANSWERED_CALL_RULE,
     PLACED_FIRST_STAGE_RULE,
@@ -845,7 +849,8 @@ def outline_room(context: ScriptContext) -> str:
 def adopting(context: ScriptContext) -> bool:
     """Whether this call takes the adoption / check-in shape (`owner_plan_shapes`): a call
     the agent places whose job is getting people to start or keep using something."""
-    return context.placed and adoption_call(f"{context.main_task} {context.request}")
+    asked = f"{context.main_task} {context.request}"
+    return context.placed and adoption_call(asked, f"{context.situation} {context.said_at_sign_up}")
 
 
 def shaped(context: ScriptContext, plan: ScriptPlan) -> ScriptPlan:
@@ -1936,6 +1941,8 @@ def _unread_cleared(script: CallScript) -> CallScript:
 
 async def _whole(request: WriteRequest) -> WriteResult:
     context, base, started = request.context, request.base, request.started
+    if base is not None:
+        base = without_unfitting_rails(base, context.brief.fit)
     plan, spends, read = await plan_for(context, base, started, outline=request.outline)
     # The adoption shape first: it can put a new step first, and the urgent-help side step
     # hangs off whatever step 1 then is.
@@ -2004,8 +2011,8 @@ async def _whole(request: WriteRequest) -> WriteResult:
 
 #: A part of a whole script whose own request was refused, as the owner reads it.
 OPENING_UNWRITTEN_RULE: Final = (
-    "Pip could not write the opening line this time, and a call with none opens with nothing; "
-    "ask Pip again, or write it."
+    "Pip could not write the opening line this time. Calls start with our standard line "
+    "until there is one. Ask Pip again, or write it."
 )
 FRAME_UNWRITTEN_RULE: Final = (
     "Pip could not write the answers to worries, the goal and the ending this time; ask Pip "

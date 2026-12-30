@@ -922,6 +922,57 @@ async def test_callers_ringing_back_are_counted_and_no_number_is_logged(
     assert number not in caplog.text
 
 
+async def test_ringing_back_about_a_missed_call_or_a_message_is_no_sign_of_a_bad_line() -> None:
+    """FAILS IF: a campaign's missed calls and played messages, answered by the people ringing
+    back, open a line check on a healthy agent."""
+    tenant_id, agent_id = await _agent("ringmissed", CLEAR)
+
+    async def rang(party: str, *, seconds: int, change: str) -> None:
+        ago = timedelta(minutes=20)
+        out = await _call(tenant_id, agent_id, direction="outbound", duration=seconds, ago=ago)
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(f"UPDATE calls SET from_e164 = NULL, to_e164 = :p, {change} WHERE id = :i"),
+                {"p": party, "i": out},
+            )
+        await _call(tenant_id, agent_id, party=party, ago=timedelta(minutes=17))
+
+    await rang("+919812345601", seconds=0, change="status = 'no_answer'")
+    await rang("+919812345602", seconds=5, change="played_s = 24")
+    async with tenant_session(tenant_id) as session:
+        assert await healer_watch.repeat_callers(session) == {}
+    # One the agent spoke on, cut short, still counts.
+    await rang("+919812345603", seconds=5, change="status = 'completed'")
+    async with tenant_session(tenant_id) as session:
+        assert (await healer_watch.repeat_callers(session))[agent_id].calls == 1
+
+
+async def test_calls_no_agent_was_on_do_not_hide_calls_nobody_was_heard_on() -> None:
+    """FAILS IF: a campaign that plays a message to many people keeps the page about callers
+    who hear nothing from being sent."""
+    tenant_id, agent_id = await _agent("hidden", CLEAR)
+    ago = timedelta(minutes=2)
+    for _ in range(10):
+        await _call(tenant_id, agent_id, quality='{"turns": 0}', ago=ago)
+    played = [await _call(tenant_id, agent_id, quality=None, ago=ago) for _ in range(90)]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET played_s = 24, direction = 'outbound' WHERE id = ANY(:i)"),
+            {"i": played[:45]},
+        )
+        # And a list with wrong numbers in it.
+        await session.execute(
+            text(
+                "UPDATE calls SET status = 'failed', direction = 'outbound', "
+                """ending = '{"how": "Invalid Destination Address"}' WHERE id = ANY(:i)"""
+            ),
+            {"i": played[45:]},
+        )
+        counts = await healer_watch.objective_counts(session)
+    assert counts.calls[("fleet", 60)] == 10
+    assert [b.fast for b in healer_watch.burning(counts) if b.group == "fleet"] == [True]
+
+
 async def test_ring_backs_a_closed_line_check_saw_do_not_open_it_again(
     pages: list[str],
 ) -> None:

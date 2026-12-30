@@ -109,6 +109,32 @@ async def kept_on_calls(
     return None if kept is None else kept[0]
 
 
+_FILED_SQL: Final[dict[HolderKind, str]] = {
+    "campaign": (
+        "SELECT script, created_at FROM script_versions WHERE campaign_id = :h "
+        "AND created_at <= :at ORDER BY created_at DESC, id DESC LIMIT 1"
+    ),
+    "line": (
+        "SELECT script, created_at FROM script_versions WHERE inbound_line_id = :h "
+        "AND created_at <= :at ORDER BY created_at DESC, id DESC LIMIT 1"
+    ),
+}
+
+
+async def followed_at(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID, at: datetime
+) -> CallScript | None:
+    """The script a call that began `at` followed: the newest one saved by then, or, while that one
+    is refused, the one kept on calls. None when the history does not reach back that far."""
+    filed = (await session.execute(text(_FILED_SQL[kind]), {"h": holder_id, "at": at})).first()
+    if filed is None:
+        return None
+    kept = await _kept(session, kind, holder_id)
+    if kept is not None and filed.created_at > kept[1]:
+        return kept[0]
+    return CallScript.model_validate(filed.script)
+
+
 async def names_follow(
     session: AsyncSession,
     kind: HolderKind,
@@ -145,4 +171,4 @@ async def names_follow(
         )
 
 
-__all__ = ["kept_on_calls", "names_follow"]
+__all__ = ["followed_at", "kept_on_calls", "names_follow"]

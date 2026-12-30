@@ -13,6 +13,7 @@ import pytest
 from apps.api.billing.number_rental import ist_date, today_ist
 from apps.api.billing.payment_admin_routes import read_disputes
 from apps.api.billing.service import record_entry
+from apps.api.billing.wallet_routes import read_wallet_summary
 from apps.api.campaigns import number_holds as holds
 from apps.api.campaigns.engine_numbers import next_renewal_date
 from apps.api.core.context import Principal
@@ -67,6 +68,19 @@ async def _decided_ago(tenant_id: UUID, did: str, ago: timedelta) -> None:
 async def test_a_wallet_only_a_dispute_keeps_below_zero_never_holds_the_number() -> None:
     tenant_id, _number, _payment, _did = await _disputed()
     assert await _stopped(tenant_id, after=timedelta(days=60)) is None
+
+
+async def test_the_wallet_says_that_a_dispute_keeps_calls_waiting_until_it_is_decided() -> None:
+    """Every screen reads it here: with credit left, or added since, calls out still wait."""
+    tenant_id, _number, payment_id, did = await _disputed(spent="100")
+    await _paid(tenant_id, "5000")
+    owner = Principal(
+        realm="client", user_id=uuid7(), tenant_id=tenant_id, role="owner", impersonating=False
+    )
+    wallet = await read_wallet_summary(owner)
+    assert (wallet.outbound_stopped, wallet.payment_disputed) == (False, True)
+    await _dispute(tenant_id, payment_id, "won", "1000", did)
+    assert (await read_wallet_summary(owner)).payment_disputed is False
 
 
 async def test_a_dispute_under_review_is_still_undecided() -> None:

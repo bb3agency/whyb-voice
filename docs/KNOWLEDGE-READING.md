@@ -82,7 +82,9 @@ The full text is still what calls search: a summary in its place loses the exact
 what people read, and what the company training and the scripts are written from first. A source
 written for investors or staff, or marked confidential, is said so on its row, with one question:
 should agents use it on calls? `PUT /v1/kb/uploads/{id}/use-on-calls {use}` answers it;
-`UploadOut.calls_use` is `asked`, `yes`, `no` or null (nothing to ask).
+`UploadOut.calls_use` is `asked`, `yes`, `no` or null (nothing to ask). The answer is about the item:
+a version on its way to the agents or waiting for approval is held to it, and so is a page found
+later on a website whose every page is kept off.
 
 ## 3. The owner's own words (D-1350)
 
@@ -96,6 +98,7 @@ trade (a clinic's symptoms, an emergency step) reaches calls to other businesses
 ## 4. Knowledge while signing up (D-1351)
 
 The first step has one optional part, "Tell it more about your business": files, a website, a typed note.
-`FirstRunOut` gains `websites: SiteOut[]`. The questions, training, goal and script wait up to a
-minute for what is still being read. Knowledge added later rewrites the first script while it is
+`FirstRunOut` gains `websites: SiteOut[]`. The questions wait up to a
+minute for what is still being read; the first script does not wait. Knowledge read after that,
+also while the script is being written, writes the first script again (three times at most) while it is
 still Pip's and its work is still a draft.

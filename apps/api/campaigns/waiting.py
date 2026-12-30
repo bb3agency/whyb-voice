@@ -28,4 +28,10 @@ def waiting_reason(rule: str, given: str | None = None) -> str:
     return str(words["rules"].get(rule) or words["default"])
 
 
-__all__ = ["waiting_reason"]
+def named_reason(rule: str) -> str | None:
+    """The sentence of a rule the data file names; None for any other."""
+    said = _words()["rules"].get(rule)
+    return None if said is None else str(said)
+
+
+__all__ = ["named_reason", "waiting_reason"]

@@ -11,9 +11,11 @@ import {
   NoticeBox,
   PRIMARY_BUTTON_SM,
   ProblemNotice,
+  RestrictionNote,
   SECONDARY_BUTTON_SM,
   formatCount,
   formatIST,
+  istDateStamp,
 } from "@/components/ui";
 import { OWN_NUMBER_WAIT, OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
 import { paperworkKinds, usePaperwork } from "@/components/paperwork/context";
@@ -25,10 +27,12 @@ import { canTestCall, isDeleted } from "@/lib/agentState";
 import { useAgentJobs } from "@/lib/api/agentJobs";
 import { useAgentLifecycle, useAgents } from "@/lib/api/agents";
 import { ApiProblem } from "@/lib/api/client";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { TEST_CALLS_PAUSED } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
 import { useKeptState } from "@/lib/keptState";
 import { lightGround } from "@/lib/light/palettes";
+import { serverNow } from "@/lib/serverClock";
 import {
   NO_TEST_LINE_RULE,
   testCallIsLive,
@@ -43,7 +47,7 @@ import { LifecycleError } from "./agents/AgentLifecycle";
 import { EarlierTestCalls, TestCallFollow } from "./TestCallStatus";
 import { HOME, TRIAL } from "./_ui/copy";
 import { Why } from "@/components/why";
-import { say, sayCount } from "@/lib/words/say";
+import { say, sayCount, sayGiven } from "@/lib/words/say";
 
 /**
  * THE FREE TRIAL, on the dashboard (D-697): what is left of it, a test call, and the one
@@ -73,7 +77,9 @@ export function TrialCallPanel({
   /** The credit page is the owner's; to anyone else the card offers no way there. */
   canAddCredit: boolean;
 }) {
-  const { href } = useClientRealm();
+  const { session, href } = useClientRealm();
+  // A test call rings a phone, which the server lets only the owner ask for.
+  const mayCall = useWriteAccess(session, "leads:dispatch", say("place calls"));
   if (!trial?.on_trial) return null;
   return (
     <TrialCallCard
@@ -81,6 +87,7 @@ export function TrialCallPanel({
       creditsHref={canAddCredit ? href(`/c/${slug}/billing?tab=credits`) : null}
       agentsHref={href(`/c/${slug}/agents`)}
       newAgentHref={href(`/c/${slug}/agents/first`)}
+      refusal={mayCall.unknown ? null : mayCall.reason}
     />
   );
 }
@@ -166,10 +173,23 @@ const PANE = "@container min-w-0 rounded-[0.9375rem] bg-surface px-4 py-4 sm:px-
 /** More free minutes than this and a mark for each is too thin to see. */
 const MARKS_MAX = 30;
 
+/**
+ * When the trial ends. Its last 24 hours are "today" or "tomorrow", as the strip over the page says:
+ * the server counts days upwards, so "in 1 day" would stand there with an hour left.
+ */
+function endsWhen(trial: TrialPanel): string {
+  if (trial.days_remaining === 1 && trial.ends_at) {
+    return istDateStamp(new Date(trial.ends_at)) === istDateStamp(new Date(serverNow())) ? say("today") : say("tomorrow");
+  }
+  return TRIAL.endsIn(trial.days_remaining);
+}
+
 /** What is left of the trial, and the way out of it. */
 function TrialLeft({ trial, creditsHref }: { trial: TrialPanel; creditsHref: string | null }) {
   const free = trial.free_minutes ?? null;
-  const left = free === null ? 0 : Math.max(0, Math.min(free, trial.minutes_left ?? free));
+  // Null once it has ended, by its days or its minutes; `ends_at` may still be ahead then.
+  const running = trial.days_remaining != null;
+  const left = free === null || !running ? 0 : Math.max(0, Math.min(free, trial.minutes_left ?? free));
   // As in the bar at the top of the page: the last tenth is amber.
   const low = free !== null && left <= free / 10;
   const colour = low ? "bg-chart-warn" : "bg-(--place)";
@@ -209,13 +229,15 @@ function TrialLeft({ trial, creditsHref }: { trial: TrialPanel; creditsHref: str
               )}
             </div>
           ) : null}
-          {free > 0 && left === 0 ? <p className="mt-2 text-meta text-ink-muted">{TRIAL.minutesUsedUp}</p> : null}
+          {free > 0 && !running && trial.minutes_used >= free ? (
+            <p className="mt-2 text-meta text-ink-muted">{creditsHref ? TRIAL.minutesUsedUp : say("Your free minutes are used up.")}</p>
+          ) : null}
         </>
       )}
       <dl className="mt-4 grid grid-cols-2 gap-4">
-        <div title={trial.ends_at ? say("Ends {endsAt} IST", { endsAt: formatIST(trial.ends_at) }) : undefined}>
+        <div title={running && trial.ends_at ? say("Ends {endsAt} IST", { endsAt: formatIST(trial.ends_at) }) : undefined}>
           <dt className="text-meta text-ink-muted">{TRIAL.ends}</dt>
-          <dd className="text-body font-semibold text-ink tabular-nums">{TRIAL.endsIn(trial.days_remaining)}</dd>
+          <dd className="text-body font-semibold text-ink tabular-nums">{endsWhen(trial)}</dd>
         </div>
         <div>
           <dt className="text-meta text-ink-muted">{say("Test calls today")}</dt>
@@ -233,7 +255,9 @@ function TrialLeft({ trial, creditsHref }: { trial: TrialPanel; creditsHref: str
           <Link href={creditsHref} className={SECONDARY_BUTTON_SM}>
             {TRIAL.goLiveAction}
           </Link>
-        ) : null}
+        ) : (
+          <p className="text-meta text-ink-muted">{HOME.creditOwner}</p>
+        )}
       </div>
     </div>
   );
@@ -279,12 +303,15 @@ export function TrialCallCard({
   creditsHref,
   agentsHref,
   newAgentHref,
+  refusal = null,
 }: {
   trial: TrialPanel;
   /** Null for someone who may not add credit. */
   creditsHref: string | null;
   agentsHref: string;
   newAgentHref: string;
+  /** Why this person may not place a test call, said in place of the form. */
+  refusal?: string | null;
 }) {
   const { session, href } = useClientRealm();
   const agents = useAgents(session);
@@ -377,12 +404,14 @@ export function TrialCallCard({
 
           {trial.blocked_reason && trial.pledge_accepted && !noLine && (
             <p role="status" className="text-sm text-warn">
-              {trial.blocked_reason}
+              {sayGiven(trial.blocked_reason)}
             </p>
           )}
 
           {noLine ? (
-            <TypeInstead reason={trial.blocked_reason ?? ""} agentId={chosen} />
+            <TypeInstead reason={sayGiven(trial.blocked_reason ?? "")} agentId={chosen} />
+          ) : refusal ? (
+            <RestrictionNote reason={refusal} />
           ) : (
           <form
             className="grid grid-cols-1 gap-x-7 gap-y-4 @xl:grid-cols-2"
@@ -410,7 +439,7 @@ export function TrialCallCard({
                     {HOME.tryAgain}
                   </button>
                 </span>
-              ) : agents.data !== undefined && agents.data.length === 0 ? (
+              ) : dialers !== undefined && dialers.length === 0 ? (
                 <span className="mt-1 flex flex-wrap items-center gap-3 text-sm text-ink-muted">
                   {TRIAL.noAgents}
                   <Link href={newAgentHref} className={SECONDARY_BUTTON_SM}>
@@ -504,7 +533,7 @@ export function TrialCallCard({
 
           {place.data?.status === "blocked" && paperworkKinds(place.data).length === 0 && (
             <p role="status" className="text-sm text-warn">
-              {place.data.blocked_reason ?? TRIAL.blocked}
+              {sayGiven(place.data.blocked_reason) ?? TRIAL.blocked}
             </p>
           )}
           {prepareInDialog ? null : <LifecycleError error={prepare.error} />}
@@ -532,7 +561,7 @@ export function TrialCallCard({
           ) : null}
           <Why label={TRIAL.howItWorks}>
             <p>{say("Pick an agent, type an Indian number. It rings from a shared number.")}</p>
-            {trial.ends_at ? <p>{say("Your trial ends {endsAt} IST.", { endsAt: formatIST(trial.ends_at) })}</p> : null}
+            {trial.days_remaining != null && trial.ends_at ? <p>{say("Your trial ends {endsAt} IST.", { endsAt: formatIST(trial.ends_at) })}</p> : null}
             <p>
               {say("It rings at any hour, because the number is your own. The do-not-call list still applies. The agent always says it is an AI when asked.")}
             </p>

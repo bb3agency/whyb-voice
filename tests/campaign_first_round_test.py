@@ -141,6 +141,22 @@ async def test_the_owner_is_told_once_when_the_last_first_call_has_ended() -> No
     assert len(await _promises(tenant_id, "notify_campaign_finished")) == 1
 
 
+async def test_nothing_is_said_between_two_calls_while_somebody_was_never_called() -> None:
+    """The first call is over and the next one waits for a line: nobody is on a call, and two
+    people have never been tried, so nothing is written on them that says why they wait."""
+    tenant_id, campaign_id = await _started(concurrency=1)
+    await dispatch_campaign_tick({})
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE campaign_contacts SET status = 'connected' WHERE status = 'dialing'")
+        )
+        assert await campaign_round.mark(session, campaign_id=campaign_id) is None
+        untold = await session.scalar(
+            text("SELECT first_round_at IS NULL FROM campaigns WHERE id = :c"), {"c": campaign_id}
+        )
+    assert untold
+
+
 async def test_somebody_held_as_called_lately_does_not_hold_the_news_for_a_week() -> None:
     tenant_id, campaign_id = await _started()
     await dispatch_campaign_tick({})

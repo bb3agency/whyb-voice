@@ -22650,6 +22650,11 @@ export interface components {
         AnswerOut: {
             /** Choices */
             choices?: string[];
+            /**
+             * Earlier
+             * @default false
+             */
+            earlier: boolean;
             hours?: components["schemas"]["HoursIn"] | null;
             /** Id */
             id: string;
@@ -30354,6 +30359,8 @@ export interface components {
             actions: string[];
             /** Agents */
             agents: components["schemas"]["AgentRef"][];
+            /** Bookings */
+            bookings: boolean;
             /** Caller Messages */
             caller_messages: ("missed_call" | "save_number")[];
             /**
@@ -34827,7 +34834,7 @@ export interface components {
          * @description An update the live agent did not take, so callers still hear its previous settings.
          *
          *     From the newest `live_apply_runs` failure for this agent since it last went live. The
-         *     owner sees `message` on the Script page and the operator on the agent's page.
+         *     owner and the operator each see `message` on the agent's page.
          */
         HeldBackOut: {
             /** Code */
@@ -52966,6 +52973,11 @@ export interface components {
             outbound_stopped: boolean;
             /** Paid Inr */
             paid_inr: string;
+            /**
+             * Payment Disputed
+             * @default false
+             */
+            payment_disputed: boolean;
             /** Prepaid */
             prepaid: boolean;
             runway: components["schemas"]["RunwayOut"];

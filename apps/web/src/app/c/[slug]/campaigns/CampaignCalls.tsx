@@ -24,7 +24,7 @@ import { CallResult } from "../calls/callColumns";
 
 import { matchesWords } from "./matchWords";
 import type { CallSummary } from "@/lib/api/client";
-import { endingLabel, outcomeWords } from "@/lib/callReview";
+import { callTitle, endingLabel, outcomeWords } from "@/lib/callReview";
 
 /** What the call came to, in the business's own outcome where it has one (D-836). */
 function ending(
@@ -59,7 +59,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
     return <p className="text-body text-ink-muted">No calls yet. They show here once it calls.</p>;
   }
   const shown = rows.filter((c) =>
-    matchesWords(query, [c.lead_name, c.headline, c.summary, c.agent_name, ending(c)]),
+    matchesWords(query, [callTitle(c), c.caller_e164, c.headline, c.summary, c.agent_name, ending(c)]),
   );
   return (
     <div className="space-y-4">
@@ -77,7 +77,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
                 them they have fixed widths, so every row's facts line up. */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5 page-lg:flex-nowrap">
               <div className="min-w-0 basis-full page-lg:flex-1 page-lg:basis-0">
-                <p className="text-body font-emphasis text-ink">{call.lead_name || "Unknown caller"}</p>
+                <p className="text-body font-emphasis text-ink">{callTitle(call)}</p>
                 {call.played ? null : (
                   <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
                     {call.headline || call.summary || "No summary yet"}
@@ -95,7 +95,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
                 type="button"
                 aria-expanded={openId === call.id}
                 aria-controls={`campaign-call-${call.id}`}
-                aria-label={`${openId === call.id ? "Fold" : call.duration_s ? "Listen to" : "Open"} the call with ${call.lead_name || "an unknown caller"}`}
+                aria-label={`${openId === call.id ? "Fold" : call.duration_s ? "Listen to" : "Open"} the call with ${callTitle(call)}`}
                 className={`${SECONDARY_BUTTON_SM} min-w-22 shrink-0 justify-center`}
                 onClick={() => setOpenId((id) => (id === call.id ? null : call.id))}
               >

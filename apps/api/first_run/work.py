@@ -159,7 +159,7 @@ async def save_agent(
                 "UPDATE first_runs SET agent_id = :aid, language_primary = :lang, "
                 "languages_extra = :extra, "
                 "build_steps = jsonb_build_object('voice', CAST(:voice AS jsonb)), "
-                "line_id = NULL, campaign_id = NULL, jobs = '{}', "
+                "line_id = NULL, campaign_id = NULL, "
                 "updated_at = now() WHERE id = :id"
             ),
             {
@@ -509,6 +509,19 @@ def main_task_of(row: Any, job: FirstWork) -> str:
     return f"{words[: max(0, MAIN_TASK_MAX - len(tail))].rstrip()}{tail}".strip()
 
 
+#: One literal statement per holder table, each only while the work takes no calls.
+_DROP_NOTES_SQL: Final[dict[str, str]] = {
+    "line": (
+        "UPDATE inbound_lines SET extraction_fields = '[]'::jsonb, updated_at = now() "
+        "WHERE id = :h AND published_at IS NULL RETURNING id"
+    ),
+    "campaign": (
+        "UPDATE campaigns SET extraction_fields = '[]'::jsonb, updated_at = now() "
+        "WHERE id = :h AND status = 'draft' RETURNING id"
+    ),
+}
+
+
 async def _notes_for_these_calls(
     session: AsyncSession, tenant_id: UUID, row: Any, kind: HolderKind, holder_id: UUID
 ) -> None:
@@ -521,6 +534,35 @@ async def _notes_for_these_calls(
     if stored_reading(row.reading).calls_the_public:
         return
     await queue_pass(session, tenant_id=tenant_id, kind=kind, job_id=holder_id)
+
+
+async def drop_the_publics_notes(
+    session: AsyncSession, *, tenant_id: UUID, line_id: UUID | None, campaign_id: UUID | None
+) -> bool:
+    """`_notes_for_these_calls` for work drafted before the description was read as calls to other
+    businesses. Its list goes only while it is still the type's standard one and the work is a
+    draft. Whether any did."""
+    from apps.api.agents.field_suggestions import current_fields
+    from apps.api.agents.lead_fields import platform_sets, standard_fields, untouched
+
+    row = (
+        await session.execute(
+            text("SELECT r.*, o.vertical_template FROM first_runs r, organizations o LIMIT 1")
+        )
+    ).one()
+    if stored_reading(row.reading).calls_the_public:
+        return False
+    offered = platform_sets(standard_fields(row.vertical_template))
+    gone = False
+    for kind, holder_id in _holders(line_id, campaign_id):
+        fields = await current_fields(session, kind, holder_id)
+        if not fields or not untouched(fields, offered):
+            continue
+        dropped = await session.execute(text(_DROP_NOTES_SQL[kind]), {"h": holder_id})
+        if dropped.first() is not None:
+            gone = True
+            await _notes_for_these_calls(session, tenant_id, row, kind, holder_id)
+    return gone
 
 
 async def start_work(

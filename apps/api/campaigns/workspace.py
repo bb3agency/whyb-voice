@@ -36,6 +36,7 @@ from apps.api.agents.field_suggestions import queue_job
 from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
 from apps.api.campaigns import script_history, step_outcomes
 from apps.api.campaigns.job_ref import Job
+from apps.api.campaigns.script_history import TASK_CHANGED_SQL
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.kb import add_and_pick
@@ -204,8 +205,11 @@ async def save_main_task(session: AsyncSession, campaign_id: UUID, value: str) -
     task = _clean(value, limit=MAIN_TASK_MAX, field="main_task")
     await caller_help.hold_agent(session, "campaign", campaign_id)
     await session.execute(
-        text("UPDATE campaigns SET main_task = :t, updated_at = now() WHERE id = :cid"),
-        {"t": task or None, "cid": campaign_id},
+        text(
+            f"UPDATE campaigns SET main_task = :task, {TASK_CHANGED_SQL}, "
+            "updated_at = now() WHERE id = :cid"
+        ),
+        {"task": task or None, "cid": campaign_id},
     )
     await queue_job(session, "campaign", campaign_id)
     return task

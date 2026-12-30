@@ -14,13 +14,14 @@ and the full text stands alone; nothing on a call waits for a digest.
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Final
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.draft_checks import clip_words
@@ -28,11 +29,13 @@ from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.billing.models import ASSIST_FEATURE_KNOWLEDGE_DIGEST
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import enqueue, job_id_for
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb.digest import (
     ABOUT_CHARS,
     DIGEST_JOB,
+    OWED_SITES_SQL,
     OWED_SQL,
     POINT_CHARS,
     POINTS_MAX,
@@ -43,8 +46,10 @@ from apps.api.kb.digest import (
     store_digest,
 )
 from apps.api.kb.models import DIGEST_FAILED, DIGEST_NO_ALLOWANCE, DIGEST_WRITING
+from apps.api.tenancy.members import account_is_open
 from apps.workers.campaign_script_ask import sourced_in
 from apps.workers.first_run import cleaned_documents, fenced_documents
+from apps.workers.fleet_walk import WalkCursor, rotating_page
 from apps.workers.redaction import MASK
 from apps.workers.script_assist import JsonAnswer, UnusableAnswerError, ask_json
 
@@ -309,11 +314,26 @@ async def _write_one(tenant_id: UUID, source: _Source) -> str:
 
 async def write_kb_digests(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     del ctx
+    if (wait := float(payload.get("not_before") or 0) - time.time()) > 0:
+        # The changes of a burst after its first (`digest.queue_digests`).
+        await enqueue(
+            "write_kb_digests",
+            payload,
+            job_id=job_id_for(
+                "write_kb_digests", str(payload["tenant_id"]), str(payload["not_before"])
+            ),
+            _defer_by=wait,
+        )
+        return "waits"
     from apps.api.agents.company_training import schedule_write
     from apps.api.first_run.later_knowledge import rewrite_first_work
     from apps.api.kb.digest import queue_digests
 
     tenant_id = UUID(str(payload["tenant_id"]))
+    async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            # Its content waits out the grace period and is sent nowhere (`copilot/consent`).
+            return "account_closed"
     sources, more = await _claim(tenant_id)
     outcomes = [await _write_one(tenant_id, source) for source in sources]
     if "ready" in outcomes or more:
@@ -330,32 +350,58 @@ async def write_kb_digests(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 
 #: The minute past the hour the catch-up looks.
 SWEEP_MINUTE: Final = 24
-#: The clients one look queues; the rest are owed still at the next.
+#: The clients one look asks about, of each kind; the next look goes on from the last of them.
 CLIENTS_A_LOOK: Final = 50
-#: Uploads whose digest no change of knowledge will ask for: a month's allowance ran out on it, its
-#: writing was cut off or failed, or its job was lost. A file from before D-1349 is not among them:
-#: its client asked for nothing, and is not charged for it until their knowledge next changes.
+#: Clients with an upload whose digest no change of knowledge will ask for: a month's allowance ran
+#: out on it, its writing was cut off or failed, or its job was lost. A file from before D-1349 is
+#: not among them: its client asked for nothing, and is not charged for it until their knowledge
+#: next changes.
 _LEFT_SQL: Final = text(
     "SELECT DISTINCT tenant_id FROM kb_uploads WHERE "
+    "(CAST(:after AS uuid) IS NULL OR tenant_id > CAST(:after AS uuid)) AND ("
     "(digest_state IN ('no_allowance', 'writing') AND updated_at < now() - interval '1 day') "
     "OR (digest_state = 'failed' AND updated_at < now() - interval '1 day' "
     "AND created_at > now() - interval '3 days') "
     "OR (digest_state IS NULL AND site_id IS NULL AND created_at > now() - interval '3 days' "
-    "AND updated_at < now() - interval '1 hour') LIMIT :n"
+    "AND updated_at < now() - interval '1 hour')) ORDER BY tenant_id LIMIT :n"
+)
+#: Clients with a website. Whether its digest is owed only the client's own session can say.
+_WITH_A_SITE_SQL: Final = text(
+    "SELECT DISTINCT tenant_id FROM kb_uploads WHERE site_id IS NOT NULL "
+    "AND (CAST(:after AS uuid) IS NULL OR tenant_id > CAST(:after AS uuid)) "
+    "ORDER BY tenant_id LIMIT :n"
 )
 
 
+async def _look(walk: str, statement: TextClause) -> list[UUID]:
+    async def fetch(after: str | None, limit: int) -> list[UUID]:
+        async with untenanted_session() as session:
+            rows = await session.execute(statement, {"after": after, "n": limit})
+            return [UUID(str(row)) for row in rows.scalars()]
+
+    return await rotating_page(walk, fetch, limit=CLIENTS_A_LOOK)
+
+
 async def sweep_kb_digests(ctx: dict[str, Any]) -> str:
-    """Queue the digests left behind (`_LEFT_SQL`). A site's are asked for by its own reading."""
+    """Queue the digests left behind: of uploads (`_LEFT_SQL`), and of websites."""
     del ctx
     from apps.api.kb.digest import queue_digests
 
-    async with untenanted_session() as session:
-        left = (await session.execute(_LEFT_SQL, {"n": CLIENTS_A_LOOK})).scalars().all()
-    for tenant_id in left:
-        async with tenant_session(UUID(str(tenant_id))) as session:
-            await queue_digests(session, tenant_id=UUID(str(tenant_id)))
-    return f"queued={len(left)}"
+    queued = 0
+    for walk, statement, of_sites in (
+        ("kb_digests_left", _LEFT_SQL, False),
+        ("kb_digests_sites", _WITH_A_SITE_SQL, True),
+    ):
+        for tenant_id in await _look(walk, statement):
+            async with tenant_session(tenant_id) as session:
+                if await account_is_open(session, tenant_id) and (
+                    not of_sites
+                    or (await session.execute(text(OWED_SITES_SQL))).first() is not None
+                ):
+                    await queue_digests(session, tenant_id=tenant_id)
+                    queued += 1
+            await WalkCursor(walk).reached(tenant_id)
+    return f"queued={queued}"
 
 
 #: The outbox name, `digest.DIGEST_JOB` on the enqueue side.

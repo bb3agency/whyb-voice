@@ -94,7 +94,7 @@ Money is `Decimal` end to end and never a float (hard rule 7): NUMERIC out of th
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 from time import perf_counter
@@ -414,6 +414,9 @@ class PeriodAttribution:
     trial_cost_inr: Decimal
     trial_calls: int
     trial_minutes: Decimal
+    #: A free trial covers this month as the client reads it now, so its calls are the ones the
+    #: client's own figures count; otherwise those figures leave a trial's calls out.
+    on_us: bool
     by_agent: tuple[AgentAttribution, ...]
     by_unit: tuple[UnitAttribution, ...]
     by_call: tuple[CallAttribution, ...]
@@ -770,6 +773,7 @@ async def period_attribution(
         by_agent=_roll_up_agents(by_call),
         by_unit=_unit_costs(read.units, total=cost_total),
         by_call=by_call,
+        on_us=bool(usage["trial"]["active"]),
     )
 
 
@@ -896,7 +900,8 @@ def _allocate_managed(buckets: list[_Bucket], *, charge: Decimal) -> tuple[Decim
     instead would move those rupees onto real calls, which is the same money reported as
     something it is not, on the rows a client checks.
     """
-    weights = [b.weight for b in buckets]
+    # A trial's calls are no part of the charge (`counting_window`), so they carry none of it.
+    weights = [Decimal("0") if b.on_trial else b.weight for b in buckets]
     denominator = sum(weights, Decimal("0"))
     if denominator <= 0:
         return tuple(Decimal("0.00") for _ in buckets)
@@ -925,6 +930,31 @@ async def _wallet_debits(
         )
     ).all()
     return {str(ref): Decimal(str(amount or 0)) for ref, amount in rows}
+
+
+def as_the_client_counts(period: PeriodAttribution) -> PeriodAttribution:
+    """`period` with the calls the client's usage and statement count, and no others: the paid ones,
+    or during a trial the trial's (`service.counting_window`). An operator reads the whole month,
+    because every call cost us."""
+    calls = tuple(call for call in period.by_call if call.trial_covered == period.on_us)
+    if len(calls) == len(period.by_call):
+        return period
+    left_out = sum(
+        (call.minutes for call in period.by_call if call.trial_covered != period.on_us),
+        Decimal("0.00"),
+    )
+    itemised = sum((call.charged_inr for call in calls), Decimal("0.00"))
+    residual = period.period_charge_inr - itemised
+    return replace(
+        period,
+        calls=sum(call.counted for call in calls),
+        minutes=period.minutes - left_out,
+        itemised_charge_inr=itemised,
+        itemisation_residual_inr=residual,
+        residual_reason=period.residual_reason if residual != 0 else None,
+        by_agent=_roll_up_agents(calls),
+        by_call=calls,
+    )
 
 
 def _roll_up_agents(calls: tuple[CallAttribution, ...]) -> tuple[AgentAttribution, ...]:
@@ -980,6 +1010,7 @@ __all__ = [
     "ResidualReason",
     "UnattributedCost",
     "UnitAttribution",
+    "as_the_client_counts",
     "month_trial_cost_inr",
     "paid_margin",
     "period_attribution",

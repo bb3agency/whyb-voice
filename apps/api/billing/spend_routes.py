@@ -50,6 +50,7 @@ from apps.api.billing.attribution import (
     CallAttribution,
     PaidMargin,
     PeriodAttribution,
+    as_the_client_counts,
     month_trial_cost_inr,
     paid_margin,
     period_attribution,
@@ -859,7 +860,9 @@ async def my_spend(
     is RLS-scoped to that principal's own tenant, so another account's month is not
     merely forbidden but unaddressable (hard rule 1)."""
     assert principal.tenant_id is not None
-    period = await period_attribution(session, tenant_id=principal.tenant_id, month=month)
+    period = as_the_client_counts(
+        await period_attribution(session, tenant_id=principal.tenant_id, month=month)
+    )
     ranked = _by_charge(period)
     return SpendOut(
         month=period.month,

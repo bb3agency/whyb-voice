@@ -83,6 +83,37 @@ describe("a campaign's sources", () => {
     expect(rendered.calls.some((c) => c.path.includes("/materials"))).toBe(false);
   });
 
+  it("shows a website as one choice of all its pages", async () => {
+    const page = (n: number, name: string): KbUpload => ({
+      ...UPLOAD,
+      id: `page-${n}`,
+      source_id: `0192f0aa-5555-7000-8000-00000000010${n}`,
+      name,
+      source_kind: "url",
+      source_url: `https://www.clinic.example/${n}`,
+      site_id: "0192f0aa-5555-7000-8000-000000000200",
+    });
+    const pages = [page(1, "Welcome"), page(2, "Fees"), page(3, "Contact")];
+    const ids = pages.map((one) => one.source_id);
+    const rendered = await render({
+      "/v1/kb/uploads": [UPLOAD, ...pages],
+      [`PUT ${base}/sources`]: workspaceFixture({ source_ids: ids }),
+    });
+    const list = await screen.findByRole("group", { name: "Files and notes for this campaign" });
+    expect(within(list).getAllByRole("checkbox")).toHaveLength(3);
+    expect(within(list).queryByText("Welcome")).toBeNull();
+    fireEvent.click(within(list).getByRole("checkbox", { name: /clinic\.example, Website/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save files and notes" }));
+    await waitFor(() => expect(bodyOf(rendered.calls, "PUT", `${base}/sources`)).toEqual({ source_ids: ids }));
+    await waitFor(() => expect(onTheRow()).toBe("clinic.example"));
+  });
+
+  it("says which file is kept off calls and does not offer it", async () => {
+    await render({ "/v1/kb/uploads": [{ ...UPLOAD, calls_use: "no", is_live: false }] });
+    const box = (await screen.findByRole("checkbox", { name: /Price list\.pdf.*off calls/ })) as HTMLInputElement;
+    expect(box.disabled).toBe(true);
+  });
+
   it("shows the saved picks ticked", async () => {
     await render({ [`${base}/workspace`]: workspaceFixture({ source_ids: [NOTE_ID] }) });
     const list = await screen.findByRole("group", { name: "Files and notes for this campaign" });

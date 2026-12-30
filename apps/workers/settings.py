@@ -2533,7 +2533,7 @@ CRON_JOBS = [
     # What sources say in short, where no change of knowledge asks for it (D-1349).
     _cron(
         traced_job(sweep_kb_digests),
-        walk=bounded("one read of the uploads left behind, one queued job each for 50 clients"),
+        walk=bounded("two reads of the uploads, one short look or queued job for 100 clients"),
         minute={DIGEST_SWEEP_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),

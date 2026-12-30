@@ -40,6 +40,10 @@ export const ALERT_KINDS: ReadonlySet<AttentionKind> = new Set<AttentionKind>([
   "inbound_stopped",
 ]);
 
+/** The queue is a page of the newest: as one is handled, an older one takes its place. News is dated
+    by when it began, and a call that failed began up to this long before it did. */
+const BEGAN_WITHIN_MS = 60 * 60_000;
+
 export type DesktopAlertState = "unsupported" | "denied" | "off" | "on";
 
 function supported(): boolean {
@@ -113,12 +117,15 @@ export function useDesktopAlerts(
 ): void {
   const state = useDesktopAlertState(slug);
   const seen = useRef<Set<string> | null>(null);
+  const newest = useRef(0);
   const router = useRouter();
 
   useEffect(() => {
     const items = queue?.items;
     if (!items) return;
     const ids = items.map((item) => item.id);
+    const since = newest.current - BEGAN_WITHIN_MS;
+    newest.current = Math.max(newest.current, ...items.map((item) => Date.parse(item.occurred_at) || 0));
     // The first answer is what was already waiting: remember it, announce none of it.
     if (seen.current === null) {
       seen.current = new Set(ids);
@@ -126,7 +133,8 @@ export function useDesktopAlerts(
     }
     const known = seen.current;
     const fresh = items.filter(
-      (item) => !known.has(item.id) && ALERT_KINDS.has(item.kind) && allows(item.kind),
+      (item) =>
+        !known.has(item.id) && Date.parse(item.occurred_at) >= since && ALERT_KINDS.has(item.kind) && allows(item.kind),
     );
     for (const id of ids) known.add(id);
     if (state !== "on" || fresh.length === 0) return;

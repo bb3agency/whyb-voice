@@ -84,6 +84,17 @@ FIRST_RUN_REASON: Final = "Pip wrote this script as your account was set up."
 _OWNER_ACTIONS: Final = ("owner", "restored", "copied")
 
 
+#: The key in `script_heal_fixed` that records when what the work is for was changed under a script
+#: already written (`TASK_CHANGED_SQL`, read by `workers/script_context`).
+TASK_CHANGED_KEY: Final = "task_changed"
+#: Assigned beside `main_task = :task` in the one statement that saves it.
+TASK_CHANGED_SQL: Final = (
+    "script_heal_fixed = CASE WHEN script IS NULL OR main_task IS NOT DISTINCT FROM :task "
+    "THEN script_heal_fixed ELSE script_heal_fixed || "
+    "jsonb_build_object('task_changed', clock_timestamp()) END"
+)
+
+
 async def pip_owns(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> bool:
     """Whether the holder's script is still the one Pip wrote: a `pip_draft` version is on
     file and nothing the owner did comes after the newest one (`owner_made`, or an owner's
@@ -423,6 +434,8 @@ __all__ = [
     "REWRITE_REASON",
     "REWRITE_RULES",
     "SCRIPT_CHANGED_ELSEWHERE",
+    "TASK_CHANGED_KEY",
+    "TASK_CHANGED_SQL",
     "Author",
     "HolderKind",
     "PutBack",

@@ -1807,8 +1807,9 @@ describe("meet your agent", () => {
           { id: "q3", kind: "text", prompt: "Where do people park?", hint: "", options: [], maps_to: null },
         ],
         answers: [
-          { id: "q1", choices: [], words: "Star Health only", services: [], hours: null },
+          { earlier: false, id: "q1", choices: [], words: "Star Health only", services: [], hours: null },
           {
+            earlier: false,
             id: "q2",
             choices: [],
             words: null,

@@ -334,7 +334,7 @@ class HeldBackOut(Strict):
     """An update the live agent did not take, so callers still hear its previous settings.
 
     From the newest `live_apply_runs` failure for this agent since it last went live. The
-    owner sees `message` on the Script page and the operator on the agent's page."""
+    owner and the operator each see `message` on the agent's page."""
 
     code: str
     message: str

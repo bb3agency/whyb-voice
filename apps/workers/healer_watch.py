@@ -39,10 +39,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
 from apps.api.core.settings import get_settings
+from apps.api.engine.carriers import never_rang_causes
 from apps.api.healer import health, ledger, proposals
 from apps.api.healer import voice as voices
 from apps.api.healer.health import (
     HEARD_SQL,
+    NEVER_RANG_SQL,
     SHORT_CALL_S,
     SILENT_CALL_SQL,
     call_check_params,
@@ -89,7 +91,10 @@ class RingBacks:
 
 async def repeat_callers(session: AsyncSession) -> dict[UUID, RingBacks]:
     """Per agent, the calls inside `healer_repeat_call_window_minutes` that are the same
-    caller ringing again within `healer_repeat_call_minutes` of a short or silent call."""
+    caller ringing again within `healer_repeat_call_minutes` of a short or silent call.
+
+    Of our own calls out, only one an agent spoke on: somebody ringing back about a call they
+    missed, or a message they were played, says nothing of how the agent is."""
     settings = get_settings()
     first = _PARTY.format(a="a")
     rows = (
@@ -107,6 +112,7 @@ async def repeat_callers(session: AsyncSession) -> dict[UUID, RingBacks]:
                 # it every call the agent ever had was read, 96 times a day.
                 "AND a.created_at > now() - make_interval(mins => :window + :within, days => 2) "
                 "AND NOT a.trial_call "
+                "AND (a.direction = 'inbound' OR (a.status = 'completed' AND a.played_s IS NULL)) "
                 "AND (coalesce(a.duration_s, 0) < :short OR "
                 + silent_call_sql("a")
                 + " OR coalesce(a.ended_before_agent, false)) GROUP BY b.agent_id"
@@ -180,7 +186,9 @@ def objective_windows() -> tuple[int, int, int, int]:
 
 
 async def objective_counts(session: AsyncSession) -> ObjectiveCounts:
-    """This tenant's real finished calls in each objective window, by rung."""
+    """This tenant's real finished calls in each objective window, by rung. A call that played a
+    message, or that no phone rang for, has no agent to be heard: counted, a campaign of them would
+    hide the calls that fail."""
     windows = objective_windows()
     longest = max(windows)
     rows = (
@@ -189,10 +197,10 @@ async def objective_counts(session: AsyncSession) -> ObjectiveCounts:
                 "SELECT coalesce(c.voice_settings ->> 'engine_voice', a.engine_voice_id), "
                 "extract(epoch FROM now() - c.created_at) / 60, " + HEARD_SQL + " FROM calls c "
                 "JOIN agents a ON a.id = c.agent_id WHERE c.created_at > now() - "
-                "make_interval(mins => :m) AND NOT c.trial_call AND c.status IN ('completed', "
-                "'failed')"
+                "make_interval(mins => :m) AND NOT c.trial_call AND c.played_s IS NULL "
+                "AND c.status IN ('completed', 'failed') AND NOT " + NEVER_RANG_SQL
             ),
-            {**call_check_params(), "m": longest},
+            {**call_check_params(), "m": longest, "never_rang": never_rang_causes()},
         )
     ).all()
     found = ObjectiveCounts()

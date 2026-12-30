@@ -28,6 +28,7 @@ from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import played_message
 from apps.api.campaigns.contact_details import call_origin
 from apps.api.campaigns.engine_agent import give_back_unneeded
+from apps.api.campaigns.waiting import named_reason
 from apps.api.compliance.optout import DETECTED_POST_CALL, record_call_optout
 from apps.api.compliance.regulated_caller import REGULATED_NUMBER_RULE
 from apps.api.compliance.service import (
@@ -98,6 +99,11 @@ ENGINE_DOWN_REASON = "The phone system was not answering; we will try again shor
 #: ...and when a call with them was still on the line when it fell due.
 ON_A_CALL_REASON = "They were still on a call with us; we will try again shortly."
 
+#: They are off a call with the business that is not written up yet. The words are a campaign's for
+#: the same wait (`campaigns/waiting_words.json`).
+JUST_SPOKEN_RULE: Final = "just_spoken"
+JUST_SPOKEN_REASON: Final = "They were just on a call with you."
+
 #: The code of a dial refused because calls are starting too fast
 #: (`vendor_http.EngineRateLimitedError`, `dial_lines.engine_backoff_refusal`).
 ENGINE_RATE_LIMITED_RULE: Final = "engine_rate_limited"
@@ -132,6 +138,14 @@ CANCELLED_BY_CALLER_REASON = "The caller asked us not to ring them back."
 #: Ended at the promised time with the gate's own sentence, which names the fix, rather than
 #: retried for two hours and shown as run out of time.
 _SETUP_REFUSALS = frozenset({NO_ASSIGNMENT_RULE, REGULATED_NUMBER_RULE})
+
+
+def _why_not_placed(code: str) -> str:
+    """What the owner reads of a dial refused before it rang: the cause where one is known (no
+    number of theirs to ring from, its papers not accepted), as a campaign's people list says it.
+    The phone system's own refusal has no cause to name."""
+    known = None if code == callbacks.DIAL_REFUSED_RULE else named_reason(code)
+    return known or DIAL_FAILED_REASON
 
 
 #: What holds a message back for a while and not for good, so the call-back waits for it.
@@ -188,15 +202,22 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     reason=appointment_calls.STALE_REASON,
                 )
                 continue
-            if (
-                step_call is not None
-                and await follow_up_runner.callback_still_wanted(session, step_call) == "stale"
-            ):
+            wanted = (
+                await follow_up_runner.callback_still_wanted(session, step_call)
+                if step_call is not None
+                else "dial"
+            )
+            if wanted == "stale":
                 await callbacks.settle(
                     session,
                     callback.id,
                     status="cancelled",
                     reason=follow_up_runner.STALE_CALLBACK_REASON,
+                )
+                continue
+            if wanted == "being_written":
+                await callbacks.defer(
+                    session, callback.id, rule=JUST_SPOKEN_RULE, reason=JUST_SPOKEN_REASON
                 )
                 continue
             # A RETRY OF A NEW LEAD'S CALL (D-716) was booked before the last try's outcome
@@ -226,6 +247,11 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                 if verdict == "on_a_call":
                     await callbacks.defer(
                         session, callback.id, rule="lead_on_a_call", reason=ON_A_CALL_REASON
+                    )
+                    continue
+                if verdict == "being_written":
+                    await callbacks.defer(
+                        session, callback.id, rule=JUST_SPOKEN_RULE, reason=JUST_SPOKEN_REASON
                     )
                     continue
             if await callbacks.hold_if_campaign_paused(session, callback.id):
@@ -423,7 +449,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     session,
                     callback.id,
                     rule=code,
-                    reason=_WAIT_REFUSALS.get(code, DIAL_FAILED_REASON),
+                    reason=_WAIT_REFUSALS.get(code) or _why_not_placed(code),
                 )
                 continue
 
@@ -526,7 +552,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     )
                 else:
                     await callbacks.defer(
-                        session, callback.id, rule="dial_failed", reason=DIAL_FAILED_REASON
+                        session, callback.id, rule="dial_failed", reason=_why_not_placed(code)
                     )
                 blocked += 1
                 log.warning("callback_dial_failed", extra={"code": code})

@@ -250,6 +250,23 @@ describe("while it runs", () => {
     expect(screen.queryByText("How it went")).toBeNull();
   });
 
+  it("names whom each call rang by their number, for nobody spoke and no name was kept", async () => {
+    const call = {
+      id: "0192f0aa-3333-7000-8000-000000000001", agent_id: "agent-1", agent_name: "Asha", campaign: { id: ID, name: "Holiday" },
+      inbound_line: null, direction: "outbound", status: "no_answer", caller_e164: "+919848020002", started_at: "2026-12-29T04:31:00Z",
+      created_at: "2026-12-29T04:31:00Z", live_state: null, cut_short: false, duration_s: null, outcome_tag: "missed", lead_id: null, lead_name: null,
+      played: { seconds: 24, heard_all: null, audio_url: null, bars: [] }, test_call: false, captured_preview: [],
+    };
+    await renderClientPage(
+      campaignPage(),
+      routes(view, { ...running, [`/v1/campaigns/${ID}/results`]: results, [`/v1/calls?campaign_id=${ID}&limit=25`]: [call] }),
+    );
+    await openTab("Calls");
+    expect(await screen.findByText("+91 98480 20002")).toBeTruthy();
+    expect(screen.queryByText("Unknown caller")).toBeNull();
+    expect(screen.getByRole("button", { name: "Open the call with +91 98480 20002" })).toBeTruthy();
+  });
+
   it("keeps Interested where the agent had already won somebody", async () => {
     await renderClientPage(
       campaignPage(),

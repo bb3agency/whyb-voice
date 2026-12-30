@@ -220,6 +220,15 @@ export function DashboardScreen({ slug }: { slug: string }) {
             ? "the balance failed to load"
             : "still loading",
       },
+      ...(wallet.data?.payment_disputed
+        ? [
+            {
+              key: "payment_disputed",
+              label: "Is a payment disputed?",
+              value: "yes: the bank is deciding it, and no outgoing call is placed until then, even after adding credit",
+            },
+          ]
+        : []),
       ...(dashboard.data
         ? [
             { key: "calls_today", label: "Calls today", value: String(dashboard.data.calls_today) },

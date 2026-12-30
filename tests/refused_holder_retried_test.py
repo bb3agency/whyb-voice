@@ -22,11 +22,14 @@ from apps.api.engine import get_engine
 from apps.api.teach import pinned
 from apps.workers import live_apply as worker
 from sqlalchemy import text
+from tests.agent_lifecycle_test import _fresh_engine
 from tests.call_handling_test import _runs
 from tests.call_notices_holders_test import _line
+from tests.inbound_lines_test import _call, _live_agent
 from tests.live_apply_support import drain_live_apply
 from tests.live_apply_test import _published, _tenant
 from tests.numbers_support import admin_headers, http
+from tests.refused_script_stays_off_calls_test import CORRECTED, SOUND, _save
 from whyb_shared.call_script import CallScript
 
 pytestmark = pytest.mark.anyio
@@ -232,3 +235,54 @@ async def test_a_change_every_line_took_owes_nothing(monkeypatch: pytest.MonkeyP
     tenant_id, agent_id = await _agent_with_line(monkeypatch, refuse=False)
     assert await _cap(tenant_id, agent_id) is True
     assert [run for run in await _runs(tenant_id) if "holder_refused" in run[2]] == []
+
+
+@pytest.mark.parametrize("put_right_by", ["the line", "its agent"])
+async def test_a_line_that_refused_is_still_told_after_another_line_goes_live(
+    monkeypatch: pytest.MonkeyPatch, put_right_by: str
+) -> None:
+    """The other line's own save says nothing about the callers of the one that refused."""
+    _fresh_engine()
+    tenant_id, agent_id, token = await _live_agent()
+    versions: dict[uuid.UUID, int] = {}
+    for _ in range(2):
+        code, made = await _call(token, "POST", "", json={"agent_id": str(agent_id)})
+        assert code == 201, made
+        code, line = await _save(token, uuid.UUID(made["id"]), SOUND, made["version"])
+        assert (code, line["live"]) == (200, True), line
+        versions[uuid.UUID(made["id"])] = line["version"]
+    refusing, other = versions
+    publish = agents_service.publish_line
+    refused = {refusing}
+
+    async def publish_line(session: Any, *, tenant_id: uuid.UUID, line_id: uuid.UUID) -> str:
+        if line_id in refused:
+            raise ProblemError.business_rule("engine_opening_required", "No opening line.")
+        return await publish(session, tenant_id=tenant_id, line_id=line_id)
+
+    async def told() -> bool:
+        async with http() as client:
+            page = await client.get(
+                f"/v1/agents/{agent_id}/pending", headers={"authorization": f"Bearer {token}"}
+            )
+        assert page.status_code == 200, page.text
+        return page.json()["held_back"] is not None
+
+    monkeypatch.setattr(agents_service, "publish_line", publish_line)
+    monkeypatch.setattr(agents_service, "alert", lambda *_a, **_kw: None)
+    monkeypatch.setattr(worker, "alert", lambda *_a, **_kw: None)
+    assert await _cap(tenant_id, agent_id) is False
+    await drain_live_apply(tenant_id)
+    assert await told()
+
+    code, saved = await _save(token, other, CORRECTED, versions[other])
+    assert (code, saved["awaits_put_live"]) == (200, False), saved
+    assert await told()
+
+    refused.clear()
+    if put_right_by == "the line":
+        code, saved = await _save(token, refusing, CORRECTED, versions[refusing])
+        assert (code, saved["awaits_put_live"]) == (200, False), saved
+    else:
+        assert await _cap(tenant_id, agent_id) is True
+    assert not await told()

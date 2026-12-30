@@ -61,6 +61,7 @@ from apps.workers.web_site import (
     address_key,
     blocks_of_its_own,
     front_page_of,
+    kind_of,
     loose_key,
     names_of,
     on_most_pages,
@@ -91,6 +92,9 @@ SITEMAPS: Final = 10
 SITEMAP_ADDRESSES: Final = 5_000
 #: Links are followed this far from the front page.
 DEPTH: Final = 2
+#: The different links looked at of one page, half from its start and half from its end, where the
+#: menu and the footer are. A list of a hundred thousand would be minutes of work a page.
+LINKS_A_PAGE: Final = 2_000
 #: A page with fewer words of its own than this says nothing ("Page 2").
 LEAST_WORDS: Final = 5
 #: Pages in a row a site may refuse before it is left alone.
@@ -171,10 +175,11 @@ class _Visit:
     _turn: asyncio.Lock = field(default_factory=asyncio.Lock)
     _next: float = 0.0
 
+    def refused(self) -> bool:
+        return self.refused_in_a_row >= REFUSALS_MAX
+
     def over(self) -> bool:
-        return (
-            _clock() >= self.until or self.bytes_left <= 0 or self.refused_in_a_row >= REFUSALS_MAX
-        )
+        return _clock() >= self.until or self.bytes_left <= 0 or self.refused()
 
     async def open(
         self,
@@ -333,28 +338,42 @@ def _is_of_no_pages(url: str) -> bool:
     return bool(names & page_words.spoken_items("leave_out_steps"))
 
 
+def _add_all(visit: _Visit, plan: Plan, pages: Sequence[str]) -> None:
+    for page in pages:
+        if visit.over():
+            return
+        plan.add(page, depth=1)
+
+
+def _ours(plan: Plan, maps: Sequence[str], asked: set[str]) -> list[str]:
+    """The maps that are this site's own, each once and none that stands in `asked`, where they are
+    put: a map may name thousands of others."""
+    new = {address_key(url): url for url in maps[:SITEMAP_ADDRESSES] if plan.site.holds(url)}
+    found = [url for key, url in new.items() if key not in asked]
+    asked |= new.keys()
+    return found
+
+
 async def _sitemap_pages(visit: _Visit, plan: Plan, home: str) -> None:
-    waiting = [*plan.robots.sitemaps]
-    waiting += [absolute(path, page=home) for path in ("/sitemap.xml", "/sitemap_index.xml")]
-    asked: set[str] = set()
+    known: set[str] = set()
+    usual = [absolute(path, page=home) for path in ("/sitemap.xml", "/sitemap_index.xml")]
+    waiting = _ours(plan, plan.robots.sitemaps, known) + _ours(plan, usual, known)
+    asked = 0
     named = False
-    while waiting and len(asked) < SITEMAPS and not visit.over():
+    while waiting and asked < SITEMAPS and not visit.over():
         # The map of the pages before the map of the tags.
         waiting.sort(key=_is_of_no_pages)
         url = waiting.pop(0)
-        if address_key(url) in asked or not plan.site.holds(url):
-            continue
-        asked.add(address_key(url))
         if named and url.endswith("/sitemap_index.xml"):
             continue
+        asked += 1
         answer = await visit.open(url, accept="application/xml,text/xml,*/*")
         if answer is None or not answer.body:
             continue
         pages, maps = await asyncio.to_thread(read_sitemap, answer.body, most=SITEMAP_ADDRESSES)
         named = named or bool(pages or maps)
-        waiting = [*maps, *waiting]
-        for page in pages:
-            plan.add(page, depth=1)
+        waiting = [*_ours(plan, maps, known), *waiting]
+        await asyncio.to_thread(_add_all, visit, plan, pages)
 
 
 # --- reading ------------------------------------------------------------------------------
@@ -376,6 +395,8 @@ class _Reader:
         self.reading = reading
         self.wanted = wanted
         self.known: list[_Target] = []
+        #: The pages the owner took away.
+        self.left_out: set[str] = set()
         self._keys: set[str] = set()
 
     def new_pages(self) -> int:
@@ -402,7 +423,7 @@ class _Reader:
                     return
                 done, _ = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
                 for task in done:
-                    self.settle(running.pop(task), *task.result())
+                    await self.settle(running.pop(task), *task.result())
         finally:
             for task in running:
                 task.cancel()
@@ -414,7 +435,12 @@ class _Reader:
     def _may_follow(self, url: str) -> bool:
         return self.plan.site.holds(url) and self.plan.robots.allows(url)
 
-    def settle(self, target: _Target, answer: Answer | None, page: Page | None) -> None:
+    def _leads_nowhere(self, key: str, url: str) -> bool:
+        """Whether an address that sent us on led to a page that would not have been opened by its
+        own: one the owner took away, or a sign-in."""
+        return key in self.left_out or kind_of(url) is None
+
+    async def settle(self, target: _Target, answer: Answer | None, page: Page | None) -> None:
         reading, held = self.reading, target.held
         if answer is None:
             if held is None:
@@ -424,8 +450,12 @@ class _Reader:
             self.visit.refused_in_a_row += 1
             reading.refused += held is None
             return
-        self.visit.refused_in_a_row = 0
+        if not self.visit.refused():
+            # Told to stop, we stop: a page asked for before that may still answer.
+            self.visit.refused_in_a_row = 0
         key = address_key(answer.url)
+        if held is None and key != address_key(target.url) and self._leads_nowhere(key, answer.url):
+            return
         moved_to_front = key == address_key(reading.home_url) != address_key(target.url)
         if answer.status in (404, 410) or (page is not None and _is_not_found(page)):
             if held is not None:
@@ -440,7 +470,8 @@ class _Reader:
                 reading.unanswered += 1
             return
         if target.depth < DEPTH:
-            self.follow(answer.url, page, depth=target.depth + 1)
+            # In a thread, since a page of many links is slow to go through and this is the loop.
+            await asyncio.to_thread(self.follow, answer.url, page, depth=target.depth + 1)
         self.plan.knows(answer.url)
         if key in self._keys and held is None:
             return
@@ -456,7 +487,12 @@ class _Reader:
             reading.pages.append(found)
 
     def follow(self, url: str, page: Page, *, depth: int) -> None:
-        for link in page.links:
+        links = list(dict.fromkeys(page.links))
+        if len(links) > LINKS_A_PAGE:
+            links = links[: LINKS_A_PAGE // 2] + links[-LINKS_A_PAGE // 2 :]
+        for link in links:
+            if self.visit.over():
+                return
             self.plan.add(absolute(link.href, page=url, base=page.base), link.words, depth=depth)
 
     def _twice(self, new: _Found) -> bool:
@@ -493,9 +529,10 @@ async def _look(
     reading = _Reading(site, home)
     of_site = [page for page in held if page.of_site]
     reader = _Reader(visit, plan, reading, wanted=0)
+    reader.left_out = {address_key(removed) for removed in left_out}
     by_key = {address_key(h.url): h for h in held if site.holds(h.url)}
     front_held = by_key.get(address_key(home))
-    reader.settle(_Target(home, 0, front_held), answer, page)
+    await reader.settle(_Target(home, 0, front_held), answer, page)
     if reading.scripted and not of_site and not page.links:
         raise SiteNotReadError(SCRIPTED)
     for known in of_site:
@@ -509,7 +546,10 @@ async def _look(
     ):
         # The page whose address the owner gave is one they want.
         plan.knows(rank_first)
-        reader.known.append(_Target(rank_first, 1))
+        if robots.allows(rank_first):
+            reader.known.append(_Target(rank_first, 1))
+        else:
+            reading.refused += 1
     await _sitemap_pages(visit, plan, home)
     # A page linked by itself before counts as a new one: it is chosen as one, and `_add` takes
     # over the row it has.
@@ -526,7 +566,7 @@ async def _look(
         reading.unanswered += plan.left()
     else:
         reading.unanswered += waiting
-    if visit.refused_in_a_row >= REFUSALS_MAX:
+    if visit.refused():
         # It stopped answering us, so there is nothing to come back for.
         reading.refused += len(reading.left)
         reading.left = []
@@ -579,6 +619,15 @@ _STORED_WORDS_SQL: Final = """
 SELECT string_agg(d.content, E'\\n\\n' ORDER BY d.idx) FROM kb_documents d
 JOIN kb_uploads u ON u.source_id = d.source_id JOIN kb_sources s ON s.id = u.source_id
 WHERE u.site_id = :id AND s.status <> 'archived' GROUP BY s.id
+"""
+
+
+#: Whether the owner keeps the website off calls: every page of it that was approved. A page found
+#: now is held to that answer, for nobody was asked about it by itself.
+_KEPT_OFF_SQL: Final = """
+SELECT COALESCE(bool_and(u.calls_use IS NOT DISTINCT FROM 'no'), false)
+FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
+WHERE u.site_id = :site AND u.id <> :new AND s.status = 'approved'
 """
 
 
@@ -689,11 +738,36 @@ async def _add(
             ),
             {"digest": found.digest, "id": upload_id},
         )
+        if await session.scalar(text(_KEPT_OFF_SQL), {"site": site_id, "new": upload_id}):
+            await session.execute(
+                text(
+                    "UPDATE kb_uploads SET calls_use = 'no', ingest_status = :done WHERE id = :id"
+                ),
+                {"done": UPLOAD_PROCESSED, "id": upload_id},
+            )
+            return None
         return source_id if row.auto_approve else None
 
 
 class _SiteGoneError(Exception):
     """The site was removed while it was read."""
+
+
+async def _still_to_go_live(
+    session: AsyncSession, reading: _Reading, live: list[UUID]
+) -> list[UUID]:
+    """Those of `live` that are still there and that their owner did not keep off calls while the
+    rest were added. Every page this ends with is held here, in one order and before the knowledge
+    lock, as a removal and an answer about calls hold it."""
+    rows = await session.execute(
+        text(
+            "SELECT source_id, calls_use FROM kb_uploads "
+            "WHERE source_id = ANY(:live) OR id = ANY(:pages) ORDER BY id FOR UPDATE"
+        ),
+        {"live": live, "pages": [*reading.gone, *reading.changed]},
+    )
+    ready = {UUID(str(row.source_id)) for row in rows if row.calls_use != "no"}
+    return [source_id for source_id in live if source_id in ready]
 
 
 async def _finish(
@@ -704,6 +778,7 @@ async def _finish(
     async with tenant_session(tenant_id) as session:
         if not await _site_stands(session, site_id):
             return "gone"
+        live = await _still_to_go_live(session, reading, live)
         if reading.gone:
             await remove_uploads(session, tenant_id=tenant_id, upload_ids=reading.gone)
         if live:
@@ -815,11 +890,13 @@ async def _read_site(tenant_id: UUID, site_id: UUID, payload: dict[str, Any]) ->
         reading = await _go_on(home, payload)
     else:
         front = front_page_of(home)
+        # The page whose address was given, now or when the site was first added.
+        given = str(payload.get("page") or home)
         reading = await _look(
             home,
             held=held,
             wanted=min(int(row.pages_wanted), get_settings().site_pages_most),
-            rank_first=None if address_key(front) == address_key(home) else home,
+            rank_first=None if address_key(front) == address_key(given) else given,
             left_out=list(row.left_out),
         )
     own = await asyncio.to_thread(

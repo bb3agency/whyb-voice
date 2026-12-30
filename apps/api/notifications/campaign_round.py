@@ -35,10 +35,11 @@ WHATSAPP_JOB: Final = "send_campaign_round_whatsapp"
 KIND: Final = "campaign_first_round"
 
 #: The person `cc` was reached lately by another campaign or call, so this one leaves them for
-#: days yet ("Skip people called recently").
+#: days yet ("Skip people called recently"). `IS TRUE`, because somebody never claimed has neither
+#: a rule nor a time, and `NOT` of an unknown would count them as called.
 HELD_SQL: Final = (
-    f"(cc.status = 'pending' AND cc.included AND cc.waiting_rule = '{RECENTLY_CALLED_RULE}' "
-    "AND cc.next_attempt_at > now())"
+    f"((cc.status = 'pending' AND cc.included AND cc.waiting_rule = '{RECENTLY_CALLED_RULE}' "
+    "AND cc.next_attempt_at > now()) IS TRUE)"
 )
 
 #: Somebody on the campaign `c` has still to have their first call, or is on it now. Not one it

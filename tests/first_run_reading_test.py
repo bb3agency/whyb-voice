@@ -91,6 +91,14 @@ def test_a_part_stands_only_on_a_line_there_is() -> None:
     assert stored_reading(read.stored()) == read
 
 
+def test_a_figure_the_owner_never_said_is_not_what_the_calls_are_for() -> None:
+    lines = ["We sell flats.", "Prices start at 45 lakh."]
+    invented = {"task": {"text": "Offer them 20 percent off", "from": [1]}}
+    said = {"task": {"text": "Tell them flats start at 45 lakh", "from": [1, 2]}}
+    assert read_out(invented, lines).task == ""
+    assert read_out(said, lines).task == "Tell them flats start at 45 lakh"
+
+
 def test_who_is_called_is_unknown_until_a_line_names_them() -> None:
     """FAILS IF: a trade alone decides who is on the phone."""
     guessed = {"business": READ["business"], "people_kind": "other_businesses"}

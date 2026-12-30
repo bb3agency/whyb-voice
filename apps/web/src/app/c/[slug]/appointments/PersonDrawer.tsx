@@ -195,7 +195,8 @@ function WantedTime({
               status={taking.status}
               retryable={taking.retryable}
               pendingLabel={say("Moving…")}
-              onClick={() => take.mutate(item.id, { onSuccess: (saved) => onMoved(dayOf(saved.starts_at)) })}
+              // Not `mutate`'s own callback: once moved they want nothing, and this box is gone by then.
+              onClick={() => void take.mutateAsync(item.id).then((saved) => onMoved(dayOf(saved.starts_at)), () => undefined)}
             >
               {say("Move it to then")}
             </ActionButton>

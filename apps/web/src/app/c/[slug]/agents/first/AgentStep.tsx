@@ -16,6 +16,7 @@ import { useSaveFirstAgent, useStartFirstWork, type FirstRun } from "@/lib/api/f
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import {
   forgetCardPick,
+  holdCardPick,
   jobToPost,
   languageShortLabel,
   readCardPick,
@@ -93,9 +94,15 @@ export function AgentStep({
   const nameId = useId();
   const languageId = useId();
   const [name, setName] = useState(agent?.name ?? run.default_agent.name);
-  const [primary, setPrimary] = useState(agent?.language_primary ?? run.language_primary ?? defaultLanguage);
-  const [extra, setExtra] = useState<string[]>(
-    agent?.reply_languages.slice(1) ?? (run.language_primary ? run.languages_extra : languages.extraFor(defaultLanguage)),
+  // The language picked on the first card and not saved yet is newer than the agent's own.
+  const [primary, setPrimary] = useState(
+    () => readCardPick(slug).language ?? agent?.language_primary ?? run.language_primary ?? defaultLanguage,
+  );
+  const [extra, setExtra] = useState<string[]>(() =>
+    (
+      agent?.reply_languages.slice(1) ??
+      (run.language_primary ? run.languages_extra : languages.extraFor(defaultLanguage))
+    ).filter((tag) => tag !== primary),
   );
   const [nameless, setNameless] = useState(false);
   const trimmed = name.trim();
@@ -127,6 +134,8 @@ export function AgentStep({
     extra.join() !== agent.reply_languages.slice(1).join();
 
   const choosePrimary = (tag: string) => {
+    // Newer than the first card's, and kept like it until it is saved.
+    holdCardPick(slug, { language: tag });
     setPrimary(tag);
     setExtra((current) => current.filter((other) => other !== tag));
   };
@@ -164,6 +173,7 @@ export function AgentStep({
       { name: trimmed, language_primary: primary, languages_extra: extra },
       {
         onSuccess: () => {
+          holdCardPick(slug, { language: null });
           if (agent !== null) {
             // A new main language has Pip write the work again (`first_run.work.save_agent`):
             // read it again, so Hear it follows the rewrite rather than the old words.

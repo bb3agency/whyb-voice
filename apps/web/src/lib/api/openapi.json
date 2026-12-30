@@ -7530,6 +7530,11 @@
             "title": "Choices",
             "type": "array"
           },
+          "earlier": {
+            "default": false,
+            "title": "Earlier",
+            "type": "boolean"
+          },
           "hours": {
             "anyOf": [
               {
@@ -30126,6 +30131,10 @@
             "title": "Agents",
             "type": "array"
           },
+          "bookings": {
+            "title": "Bookings",
+            "type": "boolean"
+          },
           "caller_messages": {
             "items": {
               "enum": [
@@ -30162,7 +30171,8 @@
           "sheets",
           "caller_messages",
           "team_numbers",
-          "follow_ups"
+          "follow_ups",
+          "bookings"
         ],
         "title": "CredentialUsageOut",
         "type": "object"
@@ -42700,7 +42710,7 @@
       },
       "HeldBackOut": {
         "additionalProperties": false,
-        "description": "An update the live agent did not take, so callers still hear its previous settings.\n\nFrom the newest `live_apply_runs` failure for this agent since it last went live. The\nowner sees `message` on the Script page and the operator on the agent's page.",
+        "description": "An update the live agent did not take, so callers still hear its previous settings.\n\nFrom the newest `live_apply_runs` failure for this agent since it last went live. The\nowner and the operator each see `message` on the agent's page.",
         "properties": {
           "code": {
             "title": "Code",
@@ -93623,6 +93633,11 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Paid Inr",
             "type": "string"
+          },
+          "payment_disputed": {
+            "default": false,
+            "title": "Payment Disputed",
+            "type": "boolean"
           },
           "prepaid": {
             "title": "Prepaid",

@@ -168,7 +168,7 @@ async def test_nothing_is_paid_for_twice_and_no_allowance_is_said(
     async def answer(use: bool) -> Any:
         async with tenant_session(tenant_id) as session:
             upload_id = (await session.execute(text("SELECT id FROM kb_uploads"))).scalar_one()
-            await use_on_calls(session, tenant_id=tenant_id, upload_id=upload_id, use=use)
+            await use_on_calls(session, tenant_id=tenant_id, upload_ids=[upload_id], use=use)
             return (await session.execute(text("SELECT status, is_active FROM kb_sources"))).one()
 
     asked_still = await known()
@@ -177,3 +177,184 @@ async def test_nothing_is_paid_for_twice_and_no_allowance_is_said(
     assert await known() == ""
     assert tuple(await answer(True)) == ("approved", True)
     assert SOURCE.strip()[:40] in await known()
+
+
+async def _site_owed(tenant_id: uuid.UUID, state: str | None) -> uuid.UUID:
+    """A website read days ago with one page live, whose digest was left at `state`."""
+    from apps.api.db.session import tenant_session
+    from apps.api.kb import service as kb_service
+    from sqlalchemy import text
+
+    site_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        source_id, _, _ = await kb_service.insert_source_version(
+            session,
+            tenant_id=tenant_id,
+            name="Fees",
+            kind="url",
+            uri="https://clinic.example/fees",
+            submitted_by=None,
+            auto_approve=True,
+        )
+        await session.execute(
+            text(
+                "INSERT INTO kb_sites (id, tenant_id, home_url, host, state, pages_wanted) "
+                "VALUES (:id, :t, 'https://clinic.example/', 'clinic.example', 'ready', 5)"
+            ),
+            {"id": site_id, "t": tenant_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, source_url, "
+                "ingest_status, site_id, created_at, updated_at) VALUES (:id, :t, :s, 'url', "
+                "'https://clinic.example/fees', 'processed', :site, now(), now())"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id, "s": source_id, "site": site_id},
+        )
+        await kb_service.store_read_copy(
+            session, tenant_id=tenant_id, source_id=source_id, sections=[(None, SOURCE)]
+        )
+        await kb_service.publish_source(session, tenant_id=tenant_id, source_id=source_id)
+        await session.execute(
+            text(
+                "UPDATE kb_sites SET digest_state = :state, "
+                "updated_at = now() - interval '2 days' WHERE id = :id"
+            ),
+            {"state": state, "id": site_id},
+        )
+        await session.execute(text("DELETE FROM outbox_messages WHERE job = 'write_kb_digests'"))
+    return site_id
+
+
+async def _queued(tenant_id: uuid.UUID) -> int:
+    from apps.api.db.session import untenanted_session
+    from sqlalchemy import text
+
+    async with untenanted_session() as session:
+        found = await session.scalar(
+            text(
+                "SELECT count(*) FROM outbox_messages WHERE job = 'write_kb_digests' "
+                "AND payload ->> 'tenant_id' = :t AND consumed_at IS NULL"
+            ),
+            {"t": str(tenant_id)},
+        )
+    return int(found or 0)
+
+
+@pytest.mark.parametrize("state", ["writing", "no_allowance", "failed", None])
+async def test_a_website_whose_digest_was_left_behind_gets_it_later(state: str | None) -> None:
+    from apps.workers.fleet_walk import WalkCursor
+    from tests.first_run_test import _tenant
+
+    tenant_id = await _tenant()
+    await _site_owed(tenant_id, state)
+    assert await _queued(tenant_id) == 0
+    await WalkCursor("kb_digests_sites").reached(uuid.UUID(int=tenant_id.int - 1))
+    await worker.sweep_kb_digests({})
+    assert await _queued(tenant_id) == 1
+
+
+async def test_what_changes_just_after_a_writing_is_written_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first of a burst is written at once. That job may have looked already, so what came
+    after it has one more, once the burst is over."""
+    from datetime import UTC, datetime
+
+    from apps.api.db.session import tenant_session, untenanted_session
+    from apps.api.kb import digest
+    from sqlalchemy import text
+    from tests.first_run_test import _tenant
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return datetime(2026, 12, 30, 9, 0, 5, tzinfo=UTC)
+
+    monkeypatch.setattr(digest, "datetime", _Clock)
+    tenant_id = await _tenant()
+    for _change in range(3):
+        async with tenant_session(tenant_id) as session:
+            await digest.queue_digests(session, tenant_id=tenant_id)
+    async with untenanted_session() as session:
+        rows = await session.execute(
+            text(
+                "SELECT payload FROM outbox_messages WHERE job = 'write_kb_digests' "
+                "AND payload ->> 'tenant_id' = :t ORDER BY id"
+            ),
+            {"t": str(tenant_id)},
+        )
+        first, after = rows.scalars().all()
+    assert "not_before" not in first
+    assert after["not_before"] == datetime(2026, 12, 30, 9, 0, 30, tzinfo=UTC).timestamp()
+
+    waits: list[tuple[dict[str, Any], float]] = []
+
+    async def enqueue(_job: str, payload: dict[str, Any], **how: Any) -> bool:
+        waits.append((payload, how["_defer_by"]))
+        return True
+
+    monkeypatch.setattr(worker, "enqueue", enqueue)
+    monkeypatch.setattr(worker.time, "time", lambda: after["not_before"] - 12.0)
+    assert await worker.write_kb_digests({}, after) == "waits"
+    assert waits == [(after, 12.0)]
+    monkeypatch.setattr(worker.time, "time", lambda: after["not_before"] + 0.1)
+    assert await worker.write_kb_digests({}, after) == "nothing_owed"
+
+
+async def test_clients_whose_digest_stays_left_do_not_keep_others_from_theirs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.db.session import tenant_session
+    from sqlalchemy import text
+    from tests.first_run_test import _tenant
+
+    monkeypatch.setattr(worker, "CLIENTS_A_LOOK", 1)
+    tenants = [await _tenant() for _ in range(3)]
+    for tenant_id in tenants:
+        await _site_owed(tenant_id, "ready")
+        async with tenant_session(tenant_id) as session:
+            # Kept off calls since: nothing is owed on it, and it stays on the list.
+            await session.execute(
+                text(
+                    "UPDATE kb_uploads SET site_id = NULL, digest_state = 'no_allowance', "
+                    "updated_at = now() - interval '40 days'"
+                )
+            )
+    looked: list[Any] = []
+
+    async def fetch(statement: Any, after: Any) -> list[Any]:
+        from apps.api.db.session import untenanted_session
+
+        async with untenanted_session() as session:
+            rows = await session.execute(statement, {"after": after, "n": 500})
+            return list(rows.scalars())
+
+    every = await fetch(worker._LEFT_SQL, None)
+    for _tick in range(len(every)):
+        looked += await worker._look("kb_digests_test", worker._LEFT_SQL)
+        await worker.WalkCursor("kb_digests_test").reached(looked[-1])
+    assert set(tenants) <= set(looked) == set(every)
+
+
+async def test_a_closed_accounts_sources_are_not_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps.api.db.session import tenant_session
+    from apps.workers.fleet_walk import WalkCursor
+    from sqlalchemy import text
+    from tests.first_run_test import _tenant
+
+    asked: list[object] = []
+
+    async def ask(*args: Any, **_kwargs: Any) -> Any:
+        asked.append(args)
+        raise AssertionError
+
+    monkeypatch.setattr(worker, "ask_json", ask)
+    tenant_id = await _tenant()
+    await _site_owed(tenant_id, None)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE organizations SET status = 'churned'"))
+    assert await worker.write_kb_digests({}, {"tenant_id": str(tenant_id)}) == "account_closed"
+    await WalkCursor("kb_digests_sites").reached(uuid.UUID(int=tenant_id.int - 1))
+    await worker.sweep_kb_digests({})
+    assert (asked, await _queued(tenant_id)) == ([], 0)

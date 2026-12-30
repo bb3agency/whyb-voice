@@ -318,7 +318,11 @@ export function OtherCallSettings({
             </select>
           </label>
           {!numberEditable && (
-            <p className="mt-1 text-meta text-ink-faint">Set before it started; the checks passed on this number.</p>
+            <p className="mt-1 text-meta text-ink-faint">
+              {progress.status === "scheduled"
+                ? "Cancel the planned start to change this."
+                : "Set before it started; the checks passed on this number."}
+            </p>
           )}
         </div>
 

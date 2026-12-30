@@ -240,6 +240,24 @@ async def test_only_completed_calls_are_in_the_frame() -> None:
     assert drawn.population == 20
 
 
+async def test_a_campaigns_played_message_is_not_a_call_to_review() -> None:
+    """No agent talks on it and it keeps no words, and one campaign plays thousands: drawn, they
+    would be the reviewers' whole queue and push out the conversations."""
+    tenant_id = await _tenant()
+    await _calls(tenant_id, count=20, when=LAST_WEEK)
+    played = await _calls(tenant_id, count=200, when=LAST_WEEK)
+    week = ist_week_start(LAST_WEEK)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET direction = 'outbound', played_s = 20 WHERE id = ANY(:ids)"),
+            {"ids": played},
+        )
+        drawn = await draw_week_sample(session, tenant_id=tenant_id, week_start=week)
+        rows = await list_samples(session)
+    assert drawn.population == 20
+    assert not {row.call_id for row in rows} & set(played)
+
+
 async def test_a_completed_call_with_nothing_said_on_it_is_still_in_the_frame() -> None:
     """The frame's one honest limitation, MEASURED rather than assumed.
 

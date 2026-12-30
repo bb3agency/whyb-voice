@@ -525,6 +525,7 @@ export const KYC_NOT_STARTED = {
 /** A prepaid wallet with money on it — the state most accounts are in. */
 export function prepaidWallet(over: Partial<Wallet> = {}): Wallet {
   return {
+    payment_disputed: false,
     tenant_id: "o1",
     prepaid: true,
     balance_inr: "3400.00",

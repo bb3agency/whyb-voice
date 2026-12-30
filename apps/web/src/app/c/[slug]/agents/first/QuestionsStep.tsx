@@ -77,10 +77,19 @@ export function QuestionsStep({
   const questions = run.questions.items;
   const asked = askedOf(questions);
   // On a reload, another device or another day, what the server holds.
-  const [before] = useState<GivenAnswers>(() => (given?.asked === asked ? given : heldAnswers(run, asked)));
+  const [before, setBefore] = useState<GivenAnswers>(() => (given?.asked === asked ? given : heldAnswers(run, asked)));
   const [at, setAt] = useState(0);
   const [answers, setAnswers] = useState(before.answers);
   const [kept, setKept] = useState(before.kept);
+  // New questions landed on the open step, under the ids of the old ones: an answer stays with the
+  // question it was given to, which only the server knows.
+  if (before.asked !== asked) {
+    const held = heldAnswers(run, asked);
+    setBefore(held);
+    setAnswers(held.answers);
+    setKept(held.kept);
+    setAt(0);
+  }
   const unsaved = before.unsaved || answers !== before.answers;
   useEffect(() => onGiven?.({ asked, answers, kept, unsaved }), [onGiven, asked, answers, kept, unsaved]);
   const retry = useSaveBrief(session);

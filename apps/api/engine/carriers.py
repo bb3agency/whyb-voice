@@ -305,6 +305,11 @@ _PLIVO_RAN_OUT_CAUSE: Final = "end of xml instructions"
 #: Our answer address gave nothing it could use (7011 and 8011, the same page), after as long as a
 #: minute of asking (`fallback_url`, `voice/api/calls.md`), with the person on the line.
 _PLIVO_NO_ANSWER_CAUSES: Final = frozenset({"error reaching answer url", "invalid answer xml"})
+#: Causes of a dial no phone ever rang for: the number's, the network's, our account's, or we took
+#: it back ("Canceled", before anybody answered). They say nothing of the agent that was to talk.
+_PLIVO_NEVER_RANG_CAUSES: Final = (
+    frozenset(cause for cause, status in _PLIVO_CAUSES.items() if status == "failed") | {"canceled"}
+) - _PLIVO_NO_ANSWER_CAUSES
 #: `HangupCauseCode` of every cause named above, read when the name is not sent (the same page).
 _PLIVO_CAUSE_CODES: Final[dict[str, str]] = {
     "1010": "Canceled (Out Of Credits)",
@@ -347,6 +352,11 @@ def _plivo_cause(name: object, code: object, raw: object = None) -> str:
     return str(
         name or _PLIVO_CAUSE_CODES.get(str(code if code is not None else "").strip()) or raw or ""
     )
+
+
+def never_rang_causes() -> list[str]:
+    """`calls.ending.how`, in lower case, of a dial that failed before any phone rang."""
+    return sorted(_PLIVO_NEVER_RANG_CAUSES)
 
 
 def lines_were_full(carrier: CarrierName | str | None, cause: str | None) -> bool:
@@ -1716,6 +1726,7 @@ __all__ = [
     "is_calls_application",
     "line_of_number",
     "lines_were_full",
+    "never_rang_causes",
     "no_such_number",
     "number_at",
     "number_handle",

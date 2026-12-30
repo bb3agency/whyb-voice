@@ -8,8 +8,8 @@ export interface PartLength {
 
 /**
  * An update the live agent did not take, so callers still hear its previous settings
- * (`PendingOut.held_back`). Shown to the owner on the Script page and to an operator on the
- * agent's page, in the same words.
+ * (`PendingOut.held_back`). Shown to the owner and to an operator, each on the agent's page, in
+ * the same words.
  */
 export function HeldBackNotice({
   held,

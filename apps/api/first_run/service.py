@@ -366,7 +366,7 @@ async def save_brief(
         ),
         {"id": row.id, "brief": cleaned or None, "job": job},
     )
-    await _brief_as_overview(session, tenant_id=tenant_id, brief=cleaned)
+    await _brief_as_overview(session, tenant_id=tenant_id, brief=cleaned, before=row.brief or "")
     # The owner's own words describe the business as well as a list of what it sells does:
     # each is enough to name its details, write its job steps (`starter_plans`) and word its
     # business profile (`profile_wording`).
@@ -385,7 +385,7 @@ async def save_brief(
             text("SELECT questions_brief_hash FROM first_runs WHERE id = :id"), {"id": row.id}
         )
     ).scalar()
-    if digest is not None and digest == current and _questions_status(row) in ("writing", "ready"):
+    if digest == current and _questions_status(row) in ("writing", "ready"):
         return await read_state(session, tenant_id=tenant_id)
     # A document is something to read even with the box left empty (D-918).
     readable = len(cleaned) >= MIN_BRIEF_CHARS or bool(documents)
@@ -424,19 +424,44 @@ async def save_brief(
     return await read_state(session, tenant_id=tenant_id)
 
 
-async def _brief_as_overview(session: AsyncSession, *, tenant_id: UUID, brief: str) -> None:
+async def _brief_as_overview(
+    session: AsyncSession, *, tenant_id: UUID, brief: str, before: str
+) -> None:
     """The owner's words about the business are the company training's overview (founder,
-    16 Nov 2026), the words Pip writes the training from. Only while no training is saved:
-    after that the overview is edited under How they speak, never from here."""
+    16 Nov 2026), the words Pip writes the training from. Once a training is saved, only while it
+    is still Pip's and the overview still the description as it stood `before`: a price put right
+    here would otherwise stay wrong in what every agent is taught. What the owner changed under
+    How they speak is never changed from here."""
     from apps.api.agents import company_training
 
     if not brief:
         return
     training = await company_training.read_training(session, tenant_id)
-    if training.version == 0:
-        await company_training.save_overview(
-            session, tenant_id, brief[: company_training.OVERVIEW_MAX]
+    longest = company_training.OVERVIEW_MAX
+    ours = not training.owner_edited and training.overview == before[:longest].strip()
+    if training.version == 0 or ours:
+        await company_training.save_overview(session, tenant_id, brief[:longest])
+
+
+def _answers_beside(stored: Sequence[object], asked: Sequence[Question]) -> list[dict[str, Any]]:
+    """The answers given before `asked` replaced the questions they answered, marked `earlier`.
+    One whose question is asked again goes with it; any other keeps its own words under an id no
+    question has, so it is never read as the answer to a new question that took its old id."""
+    out: list[dict[str, Any]] = []
+    for item in stored:
+        if not isinstance(item, dict):
+            continue
+        same = next(
+            (
+                q
+                for q in asked
+                if (q.prompt, q.kind) == (item.get("prompt"), item.get("kind"))
+                and set(item.get("choices") or []) <= set(q.options)
+            ),
+            None,
         )
+        out.append({**item, "id": same.id if same else f"was{len(out) + 1}", "earlier": True})
+    return out
 
 
 async def store_questions(
@@ -452,18 +477,27 @@ async def store_questions(
 ) -> bool:
     """Write the questions for the brief they were written for. False when the owner has since
     changed the brief, so the job that wrote them for the old one writes nothing. Answers
-    given to the previous questions are cleared: they name questions no longer asked (what
-    they put into the business profile stays there). `ask_one_thing`: the one thing every
+    given to the previous questions are kept beside them (`_answers_beside`): the owner did not
+    take them back, and the first work is written from them. `ask_one_thing`: the one thing every
     caller should know (D-945) is asked only while the brief states no fact of its own; one
     that does already answered it, and its facts are pinned (`work._pin_owner_statements`)."""
     guard = "AND questions_status = 'writing' AND questions_brief_hash = :hash" if writing else ""
     asked = with_one_thing(questions) if ask_one_thing else list(questions)
+    given = (
+        await session.execute(
+            text("SELECT answers FROM first_runs WHERE id = :id FOR UPDATE"), {"id": run_id}
+        )
+    ).scalar()
     stored = (
         await session.execute(
             text(
                 "UPDATE first_runs SET questions_status = 'ready', "
-                "questions = CAST(:questions AS jsonb), answers = '[]'::jsonb, "
-                "questions_disclosure = :disclosure, reading = CAST(:reading AS jsonb), "
+                "questions = CAST(:questions AS jsonb), answers = CAST(:answers AS jsonb), "
+                "questions_disclosure = :disclosure, "
+                # Words nobody could read again still say what they were read as saying:
+                # `save_brief` clears the reading when they change.
+                "reading = CASE WHEN CAST(:read AS boolean) THEN CAST(:reading AS jsonb) "
+                "ELSE reading END, "
                 "questions_brief_hash = :hash, updated_at = now() "
                 f"WHERE id = :id {guard} RETURNING id"
             ),
@@ -471,8 +505,10 @@ async def store_questions(
                 "id": run_id,
                 "hash": brief_hash,
                 "questions": json.dumps([q.stored() for q in asked]),
+                "answers": json.dumps(_answers_beside(given or [], asked)),
                 "disclosure": disclosure,
-                "reading": json.dumps(reading.stored() if reading.said else {}),
+                "read": reading.said,
+                "reading": json.dumps(reading.stored()),
             },
         )
     ).first()
@@ -897,11 +933,13 @@ async def answer_questions(
     kept = [
         stored
         for stored in row.answers or []
-        if isinstance(stored, dict) and stored.get("id") in asked and stored["id"] not in given
+        if isinstance(stored, dict) and stored.get("id") not in given
     ]
+    # In the order asked, after the answers whose questions are asked no more.
+    place = {question_id: at for at, question_id in enumerate(asked)}
     merged = sorted(
         [*kept, *(_stored(answer, question) for answer, question in pairs)],
-        key=lambda stored: list(asked).index(stored["id"]),
+        key=lambda stored: place.get(str(stored.get("id")), -1),
     )
     await session.execute(
         text(

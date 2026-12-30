@@ -126,6 +126,7 @@ from apps.api.campaigns.scheduling import (
     release_unstarted_slot,
 )
 from apps.api.campaigns.service import (
+    CAMPAIGN_STOPPED_RULE,
     DEFAULT_RETRY_POLICY,
     ON_THE_LIST_SQL,
     campaign_dialable_now,
@@ -2070,6 +2071,9 @@ _SETTLE_PERSON_REFUSED = "status = 'dnc_blocked'"
 _SETTLE_REFUNDED = (
     "status = 'pending', next_attempt_at = now() + interval '30 minutes', attempts = attempts - 1"
 )
+#: The campaign was stopped before this call. Nobody is claimed until it is started again, and
+#: then they are next: any wait here would be served by a campaign that says it is calling.
+_SETTLE_FOR_THE_NEXT_START = "status = 'pending', next_attempt_at = now(), attempts = attempts - 1"
 #: Every line in use, at the voice platform or under our own cap: a line frees when any call
 #: ends, so the contact is dialled as soon as one does rather than after the thirty minutes
 #: a halt or a closed hour is given. A minute is two ticks; the attempt is refunded the same.
@@ -2196,7 +2200,8 @@ async def _refuse_contact(
     `no_consent`) will not become false by waiting, so the contact is finished with;
     everything else — the halt, the account's lifecycle, the agent, the caps, the hour,
     the campaign's own pause or window — is a condition that clears, so the contact goes
-    back to `pending` with its attempt refunded and a thirty-minute wait.
+    back to `pending` with its attempt refunded and a thirty-minute wait (none after a
+    pause, which nothing but its own end lifts: `_SETTLE_FOR_THE_NEXT_START`).
 
     The refund is what makes the retry ladder mean "we tried to reach this person and
     could not" rather than "we were not allowed to try": a blocked dial never rang a
@@ -2229,6 +2234,8 @@ async def _refuse_contact(
         settle = _SETTLE_PERSON_REFUSED_UNDIALLED
     elif rule in _LINE_LIMIT_RULES:
         settle = _SETTLE_LINE_WAIT
+    elif rule == CAMPAIGN_STOPPED_RULE:
+        settle = _SETTLE_FOR_THE_NEXT_START
     elif (rule in _HOLD_RULES or rule in _PACING_RULES) and wait_s is not None:
         settle = _SETTLE_HOLD_WAIT
         params["wait"] = wait_s

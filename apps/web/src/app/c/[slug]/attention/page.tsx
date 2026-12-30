@@ -14,6 +14,7 @@ import { useAttention, type AttentionItem, type AttentionKind } from "@/lib/api/
 import { useStageLabel } from "@/lib/api/leadStages";
 import { useMe, useOwnAccess, useWriteAccess } from "@/lib/api/hooks";
 import { BELL_ROWS, unseenAttention, useMarkNotificationsSeen, useNotifications } from "@/lib/api/notifications";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
 import { useKeptState } from "@/lib/keptState";
@@ -34,7 +35,7 @@ const ALL = "all";
  * - The empty state requires the server to have SAID zero (`total === 0`). With no data
  *   there is no list, only the refusal: "nothing needs you" and "we could not read your
  *   queue" are opposite facts.
- * - The list is capped (50, newest first) and the counts are not, so the filter counts and
+ * - The list is capped (50, a few of every kind and then the newest) and the counts are not, so the filter counts and
  *   the shortfall line come from `counts`/`total`, never from the rows.
  */
 export default function AttentionPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -44,6 +45,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   const from = useFromHere();
   const queue = useAttention(session);
   const stageLabel = useStageLabel();
+  const own = useOwnWords();
   const me = useMe(session);
   // Found again after a row was opened and handled.
   const [chosen, setFilter] = useKeptState<string>(`attention:${session.orgSlug}`, ALL);
@@ -70,7 +72,13 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   // A kind whose last item was handled while it was chosen drops out of `kinds`, and with
   // it the control's option: back to everything, rather than an empty list nobody can leave.
   const filter = chosen === ALL || kinds.some((kind) => kind === chosen) ? chosen : ALL;
-  useAttentionCopilot(queue, me, { value: filter, all: ALL, kinds, set: setFilter });
+  useAttentionCopilot(queue, me, {
+    value: filter,
+    all: ALL,
+    kinds,
+    labelOf: (kind) => kindLabel(kind, stageLabel, own),
+    set: setFilter,
+  });
 
   // Opening the queue counts as seeing it, as closing the bell does: the sidebar badge
   // counts unseen problems, so it drops here. Marked through the newest problem on the
@@ -155,7 +163,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
                   onValueChange={setFilter}
                   options={[
                     { value: ALL, label: say("All"), count: formatCount(data.total) },
-                    ...kinds.map((kind) => ({ value: kind, label: kindLabel(kind, stageLabel), count: formatCount(countOf(kind)) })),
+                    ...kinds.map((kind) => ({ value: kind, label: kindLabel(kind, stageLabel, own), count: formatCount(countOf(kind)) })),
                   ]}
                 />
                 <p className="text-meta text-ink-muted">{ATTENTION.description}</p>
@@ -163,7 +171,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
             )}
             {kinds.length === 1 && (
               <p role="group" aria-label={say("Queue summary")} className="mb-4 text-meta text-ink-muted">
-                {kindLabel(kinds[0], stageLabel)} <span className="font-semibold tabular-nums text-ink">{formatCount(countOf(kinds[0]))}</span>
+                {kindLabel(kinds[0], stageLabel, own)} <span className="font-semibold tabular-nums text-ink">{formatCount(countOf(kinds[0]))}</span>
               </p>
             )}
             <ActionRows>

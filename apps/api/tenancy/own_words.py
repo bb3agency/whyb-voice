@@ -256,18 +256,25 @@ _PAIRS: Final[tuple[tuple[WordKey, WordKey], ...]] = (
 )
 
 
-#: Set in `suggested_words` once they were chosen knowing who is on the calls.
-_BY_READING: Final = "by_reading"
+#: Whom the owner's description was read as calling when `suggested_words` were chosen, in the
+#: reading's words. A mark that only said "chosen after a reading" was also set by an answer asked
+#: for before it, and kept "Patients" in the menu of a company that sells to clinics.
+_CHOSEN_FOR: Final = "chosen_for"
 
 
-async def _read_since(session: AsyncSession, tenant_id: UUID, stored: Mapping[str, Any]) -> bool:
-    """Whether the owner's description was read as calls to other businesses after `stored` was
-    chosen."""
-    from apps.api.agents.business_fit import business_fit
+async def people_read(session: AsyncSession, tenant_id: UUID) -> str | None:
+    """Whom this account's calls are to, where its description was read as calls to other
+    businesses; None otherwise."""
+    from apps.api.first_run.reading import stored_reading
 
-    if stored.get(_BY_READING):
-        return False
-    return not (await business_fit(session, tenant_id)).calls_the_public
+    read = stored_reading(
+        (
+            await session.execute(
+                text("SELECT reading FROM first_runs WHERE tenant_id = :tid"), {"tid": tenant_id}
+            )
+        ).scalar()
+    )
+    return None if read.calls_the_public else read.people or "other businesses"
 
 
 async def keep_suggested(
@@ -276,10 +283,13 @@ async def keep_suggested(
     tenant_id: UUID,
     copy: GeneratedCopy,
     earlier: GeneratedCopy | None,
+    knew_the_people: bool = True,
 ) -> bool:
     """Keep the words this run wrote, for good, where the account has none yet, in the caller's
     transaction. `earlier` is the copy being replaced: a word its owner has been reading from it
     is the one kept, unless it was "lead", which that copy inferred rather than chose.
+    `knew_the_people`: this run was told whom the description says the calls are to, where that has
+    been read; one asked for before the reading landed chose from the trade and settles nothing.
     Returns whether anything was added."""
     # Imported here: the CRM's package reads this one's words.
     from apps.api.crm.stage_labels import stages_to_keep
@@ -296,11 +306,18 @@ async def keep_suggested(
     if row is None:
         return False
     stored: dict[str, Any] = dict(row[0])
-    read_since = await _read_since(session, tenant_id, stored)
+    # An answer that left the words out has not judged them, and must not settle them.
+    people = await people_read(session, tenant_id)
+    read_since = (
+        copy.own_words is not None
+        and knew_the_people
+        and people is not None
+        and stored.get(_CHOSEN_FOR) != people
+    )
     if read_since:
         # Chosen from the trade before anybody had read who is on its calls: a company selling to
         # clinics had "Patients" in its menu. Judged once more, and then kept for good.
-        stored = {key: value for key, value in stored.items() if key == "arrived_is_won"}
+        stored = {key: value for key, value in stored.items() if key not in WORD_KEYS}
     before = await words_for(session, tenant_id)
     support_only = await all_support(session, tenant_id)
     drafted = clean_words(copy.own_words.model_dump() if copy.own_words is not None else {})
@@ -314,7 +331,7 @@ async def keep_suggested(
     for one, many in _PAIRS:
         if one not in stored and one in drafted and many in drafted:
             added |= {one: drafted[one], many: drafted[many]}
-    if "stages" not in stored and copy.stage_names is not None:
+    if copy.stage_names is not None and (read_since or "stages" not in stored):
         stages = await stages_to_keep(session, drafted=copy.stage_names.model_dump(), owner=row[1])
         if stages:
             added["stages"] = stages
@@ -322,16 +339,13 @@ async def keep_suggested(
         verdict = copy.arrived_is_won.applies
         if verdict is not None:
             added["arrived_is_won"] = verdict
-    if read_since and added:
-        added[_BY_READING] = True
+    if read_since:
+        added[_CHOSEN_FOR] = people
     if not added:
         return False
     await session.execute(
-        text(
-            "UPDATE organizations SET suggested_words = suggested_words || CAST(:words AS jsonb) "
-            "WHERE id = :tid"
-        ),
-        {"tid": tenant_id, "words": json.dumps(added)},
+        text("UPDATE organizations SET suggested_words = CAST(:words AS jsonb) WHERE id = :tid"),
+        {"tid": tenant_id, "words": json.dumps({**stored, **added})},
     )
     await _carry(session, tenant_id=tenant_id, before=before)
     return True
@@ -348,6 +362,7 @@ __all__ = [
     "in_sentence",
     "in_use",
     "keep_suggested",
+    "people_read",
     "save_own_words",
     "with_article",
     "word_problem",

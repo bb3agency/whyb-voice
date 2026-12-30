@@ -62,6 +62,7 @@ from apps.api.billing.credit_packs import (
     PACK_BONUS_META_KIND,
 )
 from apps.api.billing.display import exact_inr
+from apps.api.billing.dispute_hold import dispute_hold_active
 from apps.api.billing.gst import GST_STATUS_SENTENCE, supplier_identity
 from apps.api.billing.lots import read_open_lots
 from apps.api.billing.number_rental import RENTAL_CHARGE_LABEL, RENTAL_CHARGE_META_KIND
@@ -251,6 +252,9 @@ class WalletOut(Strict):
     #: and this block is what lets the screen say why instead of showing a client with an
     #: empty wallet a service that is inexplicably still working.
     trial: WalletTrialOut | None
+    #: The client's bank is deciding a payment, so no call goes out whatever the balance: the dial
+    #: gate's own answer (`dispute_hold.dispute_hold_active`), which adding credit does not change.
+    payment_disputed: bool = False
 
 
 class TierMinutesOut(Strict):
@@ -530,6 +534,7 @@ async def read_wallet_summary(principal: WalletRead) -> WalletOut:
         stopped = await credits_exhausted(session, tenant_id=tenant_id)
         alert_chosen = await chosen_low_balance_line(session, tenant_id=tenant_id)
         access = await read_trial_access(session, tenant_id=tenant_id)
+        disputed = await dispute_hold_active(session, tenant_id=tenant_id)
         summary = await read_wallet(
             session,
             tenant_id=tenant_id,
@@ -590,6 +595,7 @@ async def read_wallet_summary(principal: WalletRead) -> WalletOut:
             if summary.trial is not None
             else None
         ),
+        payment_disputed=disputed,
     )
 
 

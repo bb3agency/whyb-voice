@@ -33,6 +33,7 @@ from apps.api.agents.field_suggestions import queue_job
 from apps.api.campaigns import agent_move, script_history, step_outcomes
 from apps.api.campaigns.job_ref import Job
 from apps.api.campaigns.notes import starting_fields
+from apps.api.campaigns.script_history import TASK_CHANGED_SQL
 from apps.api.campaigns.workspace import (
     MAIN_TASK_MAX,
     CampaignProposal,
@@ -351,8 +352,8 @@ async def update_line(
             {"a": agent_id, "lid": line_id},
         )
     if main_task is not None:
-        sets.append("main_task = :m")
-        params["m"] = _clean(main_task, limit=MAIN_TASK_MAX, field="main_task") or None
+        sets += ["main_task = :task", TASK_CHANGED_SQL]
+        params["task"] = _clean(main_task, limit=MAIN_TASK_MAX, field="main_task") or None
     if sets:
         await session.execute(
             text(f"UPDATE inbound_lines SET {', '.join(sets)}, updated_at = now() WHERE id = :lid"),

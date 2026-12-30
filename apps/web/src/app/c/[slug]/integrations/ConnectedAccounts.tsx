@@ -60,6 +60,7 @@ import {
   type OAuthKind,
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
+import { useOwnWords } from "@/lib/api/ownWords";
 
 import type { KeyKind } from "../agents/actions/params";
 import { EVEN_ROWS, OPEN_ALL_UNDER, RowValue } from "@/components/console/rowValue";
@@ -88,7 +89,10 @@ const SIGN_IN: { kind: OAuthKind; label: string; what: string; why?: string | st
     kind: "google_calendar",
     label: "Google Calendar",
     what: "Book callers into free times.",
-    why: "We only read when you are free and add bookings. We never change or delete your events.",
+    why: [
+      "We read your calendar for free times and bookings. We keep only events with a time and a phone number.",
+      "A booking changed here or in your calendar is changed in both. We leave your other events alone.",
+    ],
   },
   {
     kind: "google_sheets",
@@ -146,6 +150,7 @@ export function ConnectedAccounts({
   /** The rows after the keys. */
   after?: ReactNode;
 }) {
+  const words = useOwnWords();
   const creds = useCredentials(session);
   const status = useConnectionsStatus(session);
   // "Connect WhatsApp" on a campaign and in this list names a row below.
@@ -365,7 +370,7 @@ export function ConnectedAccounts({
                     <span className="text-ink-muted">
                       {wordsFor(PROVIDER_LABELS, c.kind)}, ends in {c.last_four}
                     </span>
-                    <UsedBy usage={usage.data} ids={[c.id]} />
+                    <UsedBy usage={usage.data} ids={[c.id]} bookings={words.bookings} />
                     <OpenUnder open={hasResult(c) || replacing === c.id || added === c.id || replaced === c.id}>
                       <div className="space-y-3">
                         {checkResult(c)}
@@ -530,7 +535,7 @@ export function ConnectedAccounts({
                       <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
                         <WrapAddress>{c.label}</WrapAddress>
                       </p>
-                      <UsedBy usage={usage.data} ids={[c.id]} />
+                      <UsedBy usage={usage.data} ids={[c.id]} bookings={words.bookings} />
                     </AccountLine>
                   ))}
                 </ServiceBox>
@@ -589,7 +594,7 @@ export function ConnectedAccounts({
           }}
           onConfirm={() => remove.mutate(pendingDelete.id, { onSuccess: () => setPendingDelete(null) })}
         >
-          <WhatStops usage={usage.data} id={pendingDelete.id} />
+          <WhatStops usage={usage.data} id={pendingDelete.id} bookings={words.bookings} />
           {pendingDelete.kind === "zoho_crm" || pendingDelete.kind === "hubspot" ? (
             <p>We also end our access in {wordsFor(PROVIDER_LABELS, pendingDelete.kind)}.</p>
           ) : null}

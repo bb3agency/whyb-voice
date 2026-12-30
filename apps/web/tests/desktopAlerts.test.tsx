@@ -78,6 +78,17 @@ describe("desktop alerts", () => {
     expect(created.map((n) => n.title)).toEqual(["Item c"]);
   });
 
+  it("does not announce an old item that comes onto the page as a newer one is handled", async () => {
+    permission = "granted";
+    await turnOnDesktopAlerts("acme");
+    const { rerender } = renderHook(({ q }) => useDesktopAlerts("acme", q, (p) => p), {
+      initialProps: { q: queue(["a", "b"]) },
+    });
+    const old = { ...queue(["old"]).items[0], occurred_at: "2026-10-07T04:00:00Z" };
+    rerender({ q: { ...queue(["b"]), items: [...queue(["b"]).items, old] } });
+    expect(created).toHaveLength(0);
+  });
+
   it("stays quiet when the browser has said no", async () => {
     permission = "denied";
     expect(await turnOnDesktopAlerts("acme")).toBe("denied");

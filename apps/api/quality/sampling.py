@@ -38,7 +38,8 @@ WHAT THE FRAME IS
 Completed calls only, by STATUS. A `no_answer` or `failed` row was never connected, so
 reviewing one reviews nothing, and including them would inflate the denominator with
 rows the sample can never learn anything from — 5% of a number padded with non-calls is
-not 5% of the calls.
+not 5% of the calls. A campaign's played message (D-1335) is left out for the same reason: no
+agent spoke on it and it keeps no words.
 
 **AND `completed` IS NOT THE SAME AS "SOMEBODY SPOKE", WHICH THIS PARAGRAPH USED TO
 IMPLY.** A voicemail, an immediate hangup and a caller who says nothing all reach us as
@@ -94,7 +95,8 @@ _DRAW_SQL = f"""
 WITH frame AS (
     SELECT id, md5(:seed || id::text) AS k
     FROM calls
-    WHERE status = 'completed' AND forwarding_test_id IS NULL AND {_IST_WEEK_SQL} = :week_start
+    WHERE status = 'completed' AND forwarding_test_id IS NULL AND played_s IS NULL
+      AND {_IST_WEEK_SQL} = :week_start
 ), ranked AS (
     SELECT id, k,
            row_number() OVER (ORDER BY k, id) AS rank,

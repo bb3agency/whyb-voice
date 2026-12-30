@@ -281,7 +281,9 @@ describe("billing copy: one short line per item", () => {
   it("keeps every named phrase to a phone line", () => {
     const phrases = [...Object.values(HERO_COPY), ...Object.values(TOPUP_COPY), OWNER_ONLY_SPENDING()];
     // The "Why?" sentences are the explanation behind the tap, so they may run long.
-    const shown = phrases.filter((phrase) => phrase !== HERO_COPY.stoppedWhy && phrase !== HERO_COPY.dayOneWhy);
+    const shown = phrases.filter(
+      (phrase) => phrase !== HERO_COPY.stoppedWhy && phrase !== HERO_COPY.dayOneWhy && phrase !== HERO_COPY.disputedWhy,
+    );
     expect(shown.filter((phrase) => phrase.length > MAX)).toEqual([]);
   });
 

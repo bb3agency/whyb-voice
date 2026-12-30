@@ -187,6 +187,8 @@ class CredentialUsageOut(Strict):
     team_numbers: int
     #: Live Follow-ups that send one of its messages.
     follow_ups: int
+    #: The bookings are kept the same in this calendar.
+    bookings: bool
 
 
 @router.get(
@@ -207,6 +209,7 @@ async def credentials_usage(
             caller_messages=list(u.caller_messages),
             team_numbers=u.team_numbers,
             follow_ups=u.follow_ups,
+            bookings=u.bookings,
         )
         for u in await setups.credential_usage(session)
     ]

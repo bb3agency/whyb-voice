@@ -488,6 +488,24 @@ describe("which script callers are actually hearing", () => {
     );
   });
 
+  it("tells the owner of a change a line did not take, and says nothing of it while nobody is rung", async () => {
+    const held_back = {
+      code: "engine_opening_required",
+      message: "Your agent is still using its previous settings because the latest update could not be put on it.",
+      failed_at: "2026-12-29T05:30:00Z",
+      longest: [],
+    };
+    const pending = { "/v1/agents/agent-1/pending": settled({ held_back }) };
+    const live = await renderClientPage(page, routes(pending));
+    expect((await screen.findByRole("alert")).textContent).toContain("Callers still hear the previous version");
+    expect(screen.getByText(held_back.message)).toBeTruthy();
+    live.unmount();
+
+    await renderClientPage(page, routes({ ...pending, "/v1/agents/agent-1": agent({ status: "paused" }) }));
+    await screen.findByRole("switch", { name: /Taking calls/ });
+    expect(screen.queryByText("Callers still hear the previous version")).toBeNull();
+  });
+
   it("says nothing is live yet rather than inventing a version for a first draft", async () => {
     // `live_version` is null until the first Apply, and the server's headline simply drops
     // the clause. Printing "v0" or falling back to the staged number would claim callers

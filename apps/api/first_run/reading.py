@@ -28,6 +28,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Final, Literal, get_args
 
 from apps.api.agents.owner_words import sentences
+from apps.api.kb.figures import missing_figures
 
 PeopleKind = Literal["public", "other_businesses", "both", "unknown"]
 PEOPLE_KINDS: Final[tuple[PeopleKind, ...]] = get_args(PeopleKind)
@@ -142,7 +143,8 @@ NOTHING_READ: Final = Reading()
 
 
 def read_out(raw: object, lines: Sequence[str]) -> Reading:
-    """The model's `reading` with only the parts that name a line there is."""
+    """The model's `reading` with only the parts that name a line there is, and say no figure
+    those lines do not."""
     if not isinstance(raw, Mapping):
         return NOTHING_READ
     kept: dict[str, str] = {}
@@ -152,10 +154,13 @@ def read_out(raw: object, lines: Sequence[str]) -> Reading:
             continue
         said = " ".join(str(part.get("text") or "").split())[:PART_MAX]
         named = part.get("from")
-        rests = isinstance(named, list) and any(
-            isinstance(at, int) and 1 <= at <= len(lines) for at in named
-        )
-        if said and rests:
+        rests = [
+            lines[at - 1]
+            for at in (named if isinstance(named, list) else [])
+            if isinstance(at, int) and 1 <= at <= len(lines)
+        ]
+        # An offer or a price the owner never said would become what the agent calls about.
+        if said and rests and not missing_figures(said, " ".join(rests)):
             kept[key] = said
     # Who they are is a judgement about the people a line names; with none named it is a guess
     # from the trade, which is the mistake this reading exists to stop.

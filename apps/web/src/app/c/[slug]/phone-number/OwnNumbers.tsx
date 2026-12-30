@@ -64,7 +64,7 @@ import {
 import { useNewNumber } from "@/lib/api/newNumbers";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
-import { useShellWallet } from "@/lib/api/wallet";
+import { activeTrial, useShellWallet } from "@/lib/api/wallet";
 import { lookup } from "@/lib/lookup";
 
 import { StatusPill } from "@/components/console/statusPill";
@@ -734,6 +734,8 @@ function BuyPrice({ inrPerMonth }: { inrPerMonth: string }) {
   const wallet = useShellWallet(session);
   const replaces = (useNewNumber(session).data?.old_numbers.length ?? 0) > 0;
   const price = formatPayableINR(inrPerMonth);
+  // A trial's months are on us (`number_rental.collect_number_rental`), as the receipt then says.
+  if (activeTrial(wallet) !== null) return <p className="text-ink">{firstPeriodSentence("trial", inrPerMonth)}</p>;
   if (!wallet?.prepaid || replaces) return <p className="text-ink">{price} a month while you keep it.</p>;
   return (
     <>

@@ -36,6 +36,7 @@ import { AudioLines, BookOpen, PhoneForwarded, Speech, Zap } from "lucide-react"
 
 import { RowCards } from "@/components/callSentence";
 import { useActionFeedback } from "@/components/arc/feedback";
+import { HeldBackNotice } from "@/components/heldBackNotice";
 import { PRIMARY_BUTTON, ProblemNotice, Skeleton, formatCountOf } from "@/components/ui";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
@@ -260,6 +261,8 @@ function AgentDetail({ agent, slug }: { agent: Agent; slug: string }) {
 function LiveAgent({ agent, slug, onDelete }: { agent: Agent; slug: string; onDelete: () => void }) {
   const session = useClientSession();
   const pending = usePendingChanges(session, agent.id);
+  // Said only while the agent takes calls: until then nobody hears the previous version either.
+  const held = agent.status === "live" ? pending.data?.held_back : null;
   const [asking, setAsking] = useState(false);
   // In the order they were opened: the last is the one being read.
   const [openRows, setOpenRows] = useState<readonly AgentRow[]>([]);
@@ -286,7 +289,7 @@ function LiveAgent({ agent, slug, onDelete }: { agent: Agent; slug: string; onDe
         { key: "agent_id", label: "Agent id", value: agent.id },
         { key: "name", label: "Agent name", value: agent.name },
         { key: "status", label: "Status", value: agent.status },
-        { key: "published", label: "Callers hear the latest version", value: agent.published ? "yes" : "no" },
+        { key: "published", label: "Callers hear the latest version", value: agent.published && !held ? "yes" : "no" },
         { key: "direction", label: "Calls it handles", value: agent.direction },
         { key: "language_primary", label: "Main language", value: languageLabel(agent.language_primary) },
         { key: "also_speaks", label: "Also replies in", value: also.length ? also.join(", ") : "no other language" },
@@ -318,6 +321,11 @@ function LiveAgent({ agent, slug, onDelete }: { agent: Agent; slug: string; onDe
         {pending.data?.has_pending && (
           <Panel>
             <PendingBanner state={pending.data} onPutLive={() => setAsking(true)} />
+          </Panel>
+        )}
+        {held && (
+          <Panel>
+            <HeldBackNotice held={held} />
           </Panel>
         )}
         <PageColumns

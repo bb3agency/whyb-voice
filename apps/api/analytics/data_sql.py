@@ -20,6 +20,7 @@ from apps.api.analytics.data_query import DataQueryError, Dimension, Measure
 from apps.api.analytics.service import CALLS_IN_RANGE, PERSON_KEY_SQL
 from apps.api.billing.history import CALL_REF_SQL
 from apps.api.billing.wallet import DRAWDOWN_BUCKETS_SQL
+from apps.api.callbacks.service import NOT_A_BOOKINGS_SQL
 from apps.api.crm.cut_short import cut_short_sql
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.api.crm.performance import (
@@ -453,6 +454,8 @@ def statement(
             f"counted AS (SELECT s.status, {k1} AS k1, {k2} AS k2 FROM scheduled_callbacks s "
             f"LEFT JOIN calls c ON c.id = s.source_call_id{joins} "
             "WHERE s.booked_at >= :start AND s.booked_at < :end "
+            # A booking's own call is told of on its booking (`callbacks.service.list_callbacks`).
+            f"AND {NOT_A_BOOKINGS_SQL} "
             f"AND (c.id IS NULL OR NOT (c.trial_call OR c.paid_test_call)) AND {where})"
         )
     return (

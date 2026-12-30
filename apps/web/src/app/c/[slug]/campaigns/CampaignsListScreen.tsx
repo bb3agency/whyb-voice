@@ -684,7 +684,13 @@ function RowActions({ campaign, canWrite, refusal, fix, held }: RowProps) {
   });
 
   const archived = campaign.archived_at != null;
-  const ended = campaign.status === "completed" || campaign.status === "cancelled";
+  // Stop pauses, so a campaign its owner is done with half-way is `paused` for good, and a draft
+  // whose repeat ran has calls to keep and is never deleted. Both are put away like a finished one.
+  const canPutAway =
+    campaign.status === "completed" ||
+    campaign.status === "cancelled" ||
+    campaign.status === "paused" ||
+    (campaign.status === "draft" && campaign.launched_at != null);
   const deletable = archived
     ? DELETABLE_WHEN_ARCHIVED.has(campaign.status)
     : campaign.status === "draft" && campaign.launched_at == null;
@@ -707,8 +713,8 @@ function RowActions({ campaign, canWrite, refusal, fix, held }: RowProps) {
           ),
         ),
     },
-    // F-10: a finished campaign is archived here; the campaign's own page archives any.
-    ...(ended && !archived
+    // F-10: one that is calling, or has a start planned, is stopped first.
+    ...(canPutAway && !archived
       ? [
           {
             id: "archive",

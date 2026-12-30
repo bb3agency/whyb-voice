@@ -227,8 +227,22 @@ async def what_for(
         session, ref.kind, row.starts_at, tenant_id=tenant_id, language=language, now=now
     )
     booking = (await words_for(session, tenant_id)).booking
-    name = row.name if row.source in rules.NAMED_BY_A_PERSON else None
+    name = row.name if await _named_by_a_person(session, row) else None
     return brief(row, ref.kind, booking=booking, line=line, now=now), name
+
+
+async def _named_by_a_person(session: AsyncSession, row: service.Row) -> bool:
+    """Not once its title was changed in the calendar, unless it was changed here after that."""
+    if row.source not in rules.NAMED_BY_A_PERSON:
+        return False
+    last = await session.scalar(
+        text(
+            "SELECT by_kind FROM appointment_steps WHERE appointment_id = :id "
+            "AND kind IN ('edited', 'new_number') ORDER BY at DESC, id DESC LIMIT 1"
+        ),
+        {"id": row.id},
+    )
+    return bool(last != "calendar")
 
 
 async def _tenant(session: AsyncSession) -> UUID:
