@@ -40,7 +40,8 @@ SELECT EXISTS (SELECT 1 FROM kb_sources)
   OR EXISTS (SELECT 1 FROM business_profiles)
   OR EXISTS (SELECT 1 FROM prompt_versions WHERE body <> :mark)
   OR EXISTS (SELECT 1 FROM agents WHERE name <> :agent OR knowledge_pack_sha256 IS NOT NULL)
-  OR EXISTS (SELECT 1 FROM campaigns WHERE name <> :campaign)
+  OR EXISTS (SELECT 1 FROM campaigns WHERE name <> :campaign OR archive_reason <> :mark)
+  OR EXISTS (SELECT 1 FROM carrier_compliance_applications WHERE document_filename IS NOT NULL)
   OR EXISTS (SELECT 1 FROM follow_ups WHERE name <> :follow_up)
   OR EXISTS (SELECT 1 FROM extraction_schemas)
   OR EXISTS (SELECT 1 FROM knowledge_gaps)
@@ -163,9 +164,19 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
             "retired_fields = '[]'::jsonb, business_outcomes = NULL, "
             "business_outcomes_draft = NULL, field_suggestions = NULL, "
             "field_suggestions_dismissed = '[]'::jsonb, step_outcomes_pip = NULL, "
-            "settings_overrides = NULL, team_alert_rule = NULL, updated_at = now()"
+            "settings_overrides = NULL, team_alert_rule = NULL, "
+            # Why one of us put it away, as `audit_reasons` below. The database asks for words.
+            "archive_reason = CASE WHEN archive_reason IS NOT NULL THEN :mark END, "
+            "updated_at = now()"
         ),
-        {"name": ERASED_CAMPAIGN},
+        {"name": ERASED_CAMPAIGN, "mark": EMPTIED_MARK},
+    )
+    # The paper itself is deleted with the account's files; its name can be a person's.
+    await session.execute(
+        text(
+            "UPDATE carrier_compliance_applications SET document_filename = NULL, "
+            "updated_at = now() WHERE document_filename IS NOT NULL"
+        )
     )
     await session.execute(
         text(

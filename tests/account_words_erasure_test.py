@@ -77,6 +77,8 @@ _PLANT = (
     "jsonb_build_array(CAST(:w AS text)), jsonb_build_array(CAST(:w AS text)), :w, "
     "jsonb_build_object('x', CAST(:w AS text)), jsonb_build_array(CAST(:w AS text)), "
     "jsonb_build_array(CAST(:w AS text)))",
+    "UPDATE campaigns SET archived_at = now(), archived_by_realm = 'admin', archive_reason = :w "
+    "WHERE id = :c",
     "INSERT INTO follow_ups (id, tenant_id, name, trigger, settings, draft) VALUES (:f, :t, :w, "
     "jsonb_build_object('x', CAST(:w AS text)), jsonb_build_object('x', CAST(:w AS text)), "
     "jsonb_build_array(CAST(:w AS text)))",
@@ -275,6 +277,25 @@ async def test_the_sealed_packs_go_and_a_neighbours_stay(packs: dict[str, list[s
     actions = document["actions"]
     assert isinstance(actions, dict)
     assert "2 sealed knowledge pack(s)" in actions["kb_sources"]
+
+
+async def test_the_name_of_a_paper_goes_with_the_paper(packs: dict[str, list[str]]) -> None:
+    """FAILS IF: what the business called a file it gave the phone company outlives the file."""
+    tenant_id = await _account()
+    packs["mine"] = [f"carrier-compliance/{tenant_id}/{uuid.uuid4()}/document.pdf"]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO carrier_compliance_applications (id, tenant_id, carrier, "
+                "document_filename) VALUES (gen_random_uuid(), :t, 'plivo', :w)"
+            ),
+            {"t": tenant_id, "w": WORDS},
+        )
+
+    await _erase(tenant_id)
+
+    assert packs["mine"] == []
+    assert await _tables_that_say_it(tenant_id) == set()
 
 
 async def test_a_store_that_refuses_leaves_the_packs_named_for_the_next_try(
