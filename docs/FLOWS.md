@@ -1174,6 +1174,29 @@ suggestions and example questions. Headings and buttons are never generated.
    (`business_copy_absorbed`). At the ceiling the run stops (`allowance_used_up`) and the copy
    in use stays. A Gemini failure keeps the copy and raises `business_copy_unavailable`.
 
+### 13b. What is urgent for an agent's callers (D-1380)
+
+An agent whose owner switched urgent calls on rings everybody chosen at once for a caller who
+cannot wait. What cannot wait is never written in code: the AI writes it for each agent and its
+owner edits it.
+
+1. **When it is judged** (`judge_urgent_calls`, `workers/urgent_judgement`). When the owner first
+   opens the setting; when what section 13a's copy is written from changes; after a call that shows
+   the line was drawn wrongly (4 below); and by the daily check when the question we ask has
+   changed. After a failure the setting asks again only after `urgent_judgement_retry_minutes`.
+2. **From what.** The business's own words, facts and hours, the agent's script and jobs, callers'
+   recent questions, and what the owner wrote or took off. Redacted, Gemini only, ours to pay for.
+   Every sign must quote the owner's words that show it, checked by code; a business with nothing
+   urgent gets an empty list and the reason.
+3. **Whose list it is.** The owner's signs are never changed and one they took off never comes back
+   (`agents/urgent_calls.with_judged_signs`). The agent reads the list on every call as examples, in
+   instructions that come after its script, so an older "say the number and end the call" step
+   loses to them (`whyb_shared.engine._urgent_section`).
+4. **After the call** the reading of where it got to (`workers/step_progress`) also says whether
+   somebody urgent was missed. Neither connected nor told the help number: the mistake
+   `missed_urgent`. Not connected, told or not: the call reads "Needs you". Connected and not
+   urgent: kept for the next judgement, and nobody is told.
+
 Failure handling: refusals the model can fix come back as Pip's sentence; a refusal at
 Confirm (allowance used up, AI paused) is shown on the card with the server's remediation; a
 failed sort shows in the teach box; a failed lead-details draft offers "Let Pip draft them"

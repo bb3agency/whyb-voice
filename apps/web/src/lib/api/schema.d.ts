@@ -42637,7 +42637,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "preamble" | "how_to_speak" | "languages" | "spoken_register" | "business_facts" | "notices" | "caller_memory" | "client_script" | "what_you_can_do" | "confidentiality" | "truthful_answers" | "this_call";
+            key: "preamble" | "how_to_speak" | "languages" | "spoken_register" | "business_facts" | "notices" | "caller_memory" | "client_script" | "what_you_can_do" | "urgent_callers" | "confidentiality" | "truthful_answers" | "this_call";
             /**
              * Owner
              * @enum {string}
