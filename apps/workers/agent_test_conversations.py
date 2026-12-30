@@ -90,6 +90,7 @@ from apps.api.agents.test_conversations import (
     store_improve_stop,
     store_improvement,
     untested_callers,
+    urgent_scenario,
     wants_auto_improvement,
     wrong_tests,
 )
@@ -398,7 +399,8 @@ async def new_test_set(
             for s in real_call_scenarios(brief, skip=wrong.keys)
         ],
         saved=[s for s in await _saved_scenarios(tenant_id, agent_id) if wrong.keeps(s)],
-        practice=[s for s in written if wrong.keeps(s)],
+        # Before the rest: whoever connects urgent callers is tested on one in every set.
+        practice=[s for s in (*urgent_scenario(brief), *written) if wrong.keeps(s)],
         specimen=[
             s
             for s in specimen_scenarios(

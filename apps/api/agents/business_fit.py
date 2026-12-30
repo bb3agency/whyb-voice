@@ -75,6 +75,9 @@ class BusinessFit:
     #: Whether the public of its trade is on its calls: False only when its owner's description
     #: was read as calls to other businesses (`first_run/reading.Reading.calls_the_public`).
     calls_the_public: bool = True
+    #: The agent this is read for puts urgent callers through (D-1380). Of an agent and never of
+    #: the business: False wherever no agent is in hand.
+    connects_urgent: bool = False
     #: Bookings are only what an agent's switch allows, because nobody has judged the business
     #: yet: enough to offer them, not to tell a writer that its callers make them.
     bookings_assumed: bool = False
@@ -182,7 +185,7 @@ class BusinessFit:
                 "Push-back its callers really raise (the caller's words, then how to answer): "
                 + " ".join(f'"{said}" {does}' for said, does in self.objections)
             )
-        if rails := sensitive_rules(self.sensitive):
+        if rails := sensitive_rules(self.sensitive, connects=self.connects_urgent):
             lines.append(
                 "What its callers may ask that the agent never advises on: "
                 + " ".join(rule.writer for rule in rails)

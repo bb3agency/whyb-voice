@@ -42,6 +42,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.business_frame import BUSINESS_KIND
+from whyb_shared.languages import find_language
 from whyb_shared.spoken_guard import has_indic_letters
 
 from apps.api.agents import urgent_calls
@@ -50,7 +51,7 @@ from apps.api.agents.call_rules import OPEN
 from apps.api.agents.handoff import MAX_URGENT_SIGN_CHARS
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.agents.models import is_published
-from apps.api.agents.urgent_calls import JUDGEMENT_VERSION, Judgement, Trigger
+from apps.api.agents.urgent_calls import JUDGEMENT_VERSION, JudgedSign, Judgement, Trigger
 from apps.api.billing.ai_quota import absorbed_run_refused, new_assist_ref
 from apps.api.billing.models import ASSIST_FEATURE_URGENT_JUDGEMENT
 from apps.api.copilot.consent import account_content_may_reach_models
@@ -84,6 +85,7 @@ MAX_JUDGED_SIGNS: Final = 6
 #: Asked of the model; the column's own limit (`MAX_URGENT_SIGN_CHARS`) is what is refused.
 SIGN_CHARS_ASKED: Final = 80
 REASON_CHARS: Final = 200
+SAID_CHARS: Final = 200
 MIN_EVIDENCE_CHARS: Final = 4
 #: The agent's own words read, over its script and its jobs together.
 AGENT_CHARS: Final = 8_000
@@ -140,6 +142,9 @@ WHAT TO WRITE
 - Each sign is ONE situation, in the plain English words this owner would use to one of their \
 staff: what the caller would be telling us, about the things, people and places this business \
 deals with. A few words, under {SIGN_CHARS_ASKED} characters.
+- With each sign, said: how such a caller might begin, in the call language given under THIS \
+AGENT, the way people really speak it on the phone: one short line, calm, not saying that it is \
+urgent, with no name and no number.
 - With each sign, evidence: words copied exactly from THE BUSINESS or THIS AGENT that show this \
 business deals with it, never from WHAT CALLERS SAID and never your own.
 - Keep a sign of yours that is in use word for word, unless something you were given shows it is \
@@ -148,7 +153,8 @@ wrong, too wide or no longer true.
 WHAT NOT TO DO
 - Do not list what a business of this kind might meet somewhere. Every sign comes from what you \
 were given about this one.
-- Do not name a condition or a cause the caller would not name. Say what they see, feel or cannot do.
+- Do not name a condition or a cause the caller would not name. Say what they see, feel or cannot \
+do.
 - Do not write what the agent should do, how serious something is, or any number, name, price or \
 time.
 - Do not bring back a sign the owner took off, in the same or other words, and do not repeat one \
@@ -162,7 +168,7 @@ really show it? Take out, or narrow, whatever fails.
 
 ANSWER ONLY WITH THIS JSON, in this order:
 - callers: one sentence, who is on these calls and what they want.
-- signs: the list, each with evidence and then text; an empty list when there are none.
+- signs: the list, each with evidence, then text, then said; an empty list when there are none.
 - reason: one plain sentence to the owner, under {REASON_CHARS} characters: what about their \
 business makes these urgent, or why nothing on their calls is. Empty when applies is null.
 - applies: true when their callers can have something urgent, false when what the owner says shows \
@@ -178,8 +184,8 @@ _ANSWER_SCHEMA: Final[dict[str, object]] = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"evidence": _STR, "text": _STR},
-                "required": ["evidence", "text"],
+                "properties": {"evidence": _STR, "text": _STR, "said": _STR},
+                "required": ["evidence", "text", "said"],
                 "additionalProperties": False,
             },
             "minItems": 0,
@@ -204,6 +210,8 @@ class Inputs:
     basis: str = ""
     #: Signs the owner took off or rewrote.
     removed: tuple[str, ...] = ()
+    #: The agent's language.
+    language: str = ""
 
     def digest(self) -> str:
         body = json.dumps({"v": JUDGEMENT_VERSION, "d": self.basis}, sort_keys=True)
@@ -214,8 +222,7 @@ class Inputs:
 class Judged:
     applies: bool | None
     reason: str = ""
-    #: (sign, the owner's words it came from).
-    signs: tuple[tuple[str, str], ...] = ()
+    signs: tuple[JudgedSign, ...] = ()
 
 
 # --- reading --------------------------------------------------------------------------------
@@ -267,11 +274,15 @@ async def gather(tenant_id: UUID, agent_id: UUID) -> Inputs:
         showed = await _calls_showed(session, agent_id) if hears_callers else []
         row = (
             await session.execute(
-                text("SELECT urgent_signs, urgent_judgement FROM agents WHERE id = :aid"),
+                text(
+                    "SELECT urgent_signs, urgent_judgement, language_primary FROM agents "
+                    "WHERE id = :aid"
+                ),
                 {"aid": agent_id},
             )
         ).first()
-    stored, raw = row if row is not None else (None, None)
+    stored, raw, tag = row if row is not None else (None, None, "")
+    language = find_language(str(tag))
     removed = urgent_calls.removed_by_owner(stored, urgent_calls.read_judgement(raw))
     rows = [sign for sign in (stored or []) if isinstance(sign, dict) and sign.get("text")]
     lines = known.description.splitlines()
@@ -282,7 +293,8 @@ async def gather(tenant_id: UUID, agent_id: UUID) -> Inputs:
         *(f"The owner took off: {sign}" for sign in removed),
         *(f"Yours, in use: {sign['text']}" for sign in rows if sign.get("by") == "ai"),
     ]
-    agent = redact("\n".join(parts)).text[:AGENT_CHARS]
+    speaks = f"The call language: {language.english_name if language else tag}"
+    agent = redact("\n".join((parts[0], speaks, *parts[1:]))).text[:AGENT_CHARS]
     basis = "\n\n".join(
         (
             _section("THE BUSINESS", business),
@@ -304,6 +316,7 @@ async def gather(tenant_id: UUID, agent_id: UUID) -> Inputs:
         evidence="\n".join((*ground, *hours, own)),
         basis=basis,
         removed=removed,
+        language=str(tag),
     )
 
 
@@ -312,6 +325,13 @@ async def gather(tenant_id: UUID, agent_id: UUID) -> Inputs:
 
 def _plain(value: object) -> str:
     return " ".join(value.split()) if isinstance(value, str) else ""
+
+
+def _spoken(value: object) -> str:
+    """A practice caller's line, or nothing: one that cannot be used costs a practice caller and
+    never the sign."""
+    line = _plain(value)
+    return "" if len(line) > SAID_CHARS or any(ch.isdigit() for ch in line) else line
 
 
 def _sign_problem(path: str, sign: str, quote: str, inputs: Inputs) -> str | None:
@@ -344,14 +364,16 @@ def read_answer(raw: dict[str, Any], inputs: Inputs, *, lenient: bool = False) -
     if not isinstance(rows, list):
         return None
     problems: list[str] = []
-    signs: dict[str, tuple[str, str]] = {}
+    signs: dict[str, JudgedSign] = {}
     for index, row in enumerate(rows[:MAX_JUDGED_SIGNS]):
         path = f"signs.{index}"
         sign = _plain(row.get("text")).rstrip(".") if isinstance(row, dict) else ""
         quote = _plain(row.get("evidence")) if isinstance(row, dict) else ""
         problem = _sign_problem(path, sign, quote, inputs)
         if problem is None:
-            signs.setdefault(urgent_calls.folded(sign), (sign, quote))
+            signs.setdefault(
+                urgent_calls.folded(sign), JudgedSign(sign, quote, _spoken(row.get("said")))
+            )
         else:
             problems.append(problem)
     reason = _plain(raw.get("reason"))
@@ -448,7 +470,7 @@ async def _store(
         ).scalar()
         # Nothing known either way leaves the signs there are: silence is no reason to take one off.
         judged_signs = (
-            tuple(sign for sign, _words in judged.signs)
+            tuple(sign.text for sign in judged.signs)
             if judged.applies is not None or held is None
             else held.wrote
         )
@@ -464,6 +486,7 @@ async def _store(
                 applies=judged.applies,
                 reason=judged.reason,
                 signs=judged.signs,
+                language=inputs.language,
                 wrote=merged.wrote,
                 removed=merged.removed,
             ),

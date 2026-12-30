@@ -6,7 +6,11 @@ cannot be trusted to add them on every write:
 
 - a business whose callers may be in urgent danger gets an "Urgent help" side step, reached
   from the first step by a way out, whose words the step writer writes in the call language
-  and the owner reviews with the rest of the draft;
+  and the owner reviews with the rest of the draft. It says the number and ends the call, or, for
+  an agent that puts urgent callers through (`BusinessFit.connects_urgent`), says it and connects
+  them. A script written before its owner switched that on keeps its older step until its next
+  rewrite: on a call the agent's own urgent rules are read after the script and win over the step
+  (`whyb_shared.engine._urgent_section`);
 - every rail's in-call sentence is put in the script's identity, which the in-call model
   reads on every turn, so a caller asking for advice at any step meets it. Identity rather
   than a step: advice can be asked anywhere, and a step's words are read only at that step.
@@ -22,6 +26,7 @@ from typing import Final
 
 from whyb_shared.call_script import (
     END_OF_CALL,
+    HAND_OVER,
     MAX_SCRIPT_STAGES,
     MAX_STAGE_BRANCHES,
     CallScript,
@@ -43,8 +48,22 @@ URGENT_INTENT: Final = (
     "few digits at a time, or the emergency services when the facts give none. Give no other "
     "advice and no number the facts do not give, then end the call."
 )
+#: The same step for an agent that puts urgent callers through. It still gives a number of its own:
+#: a script outlives the owner's switch, and without the agent's urgent rules the step must do no
+#: less than the one above.
+URGENT_CONNECT_INTENT: Final = (
+    "A caller has something that cannot wait, or says someone is hurt, very ill or in danger right "
+    "now. In one or two short sentences, tell them to call the emergency number the facts give at "
+    "once, saying it a few digits at a time, or the emergency services when the facts give none, "
+    "and say you are connecting them to the team now. Then connect them. Ask nothing, give no "
+    "other advice and no number the facts do not give, and never end the call."
+)
 #: The identity's own ceiling (`CallScript.identity`).
 IDENTITY_MAX: Final = 1000
+
+
+#: Where the step goes with the owner's switch the other way.
+_OTHER_END: Final = {HAND_OVER: END_OF_CALL, END_OF_CALL: HAND_OVER}
 
 
 def _urgent(fit: BusinessFit) -> bool:
@@ -56,9 +75,22 @@ def with_sensitive_steps(plan: ScriptPlan, fit: BusinessFit) -> ScriptPlan:
     may be in danger; unchanged otherwise, when the plan already has the step (a script
     written since), or when the step list or the first step's ways out are full."""
     first = plan.first
-    if not _urgent(fit) or first is None or len(plan.steps) >= MAX_SCRIPT_STAGES:
+    if not _urgent(fit) or first is None:
         return plan
+    intent, after = (
+        (URGENT_CONNECT_INTENT, HAND_OVER) if fit.connects_urgent else (URGENT_INTENT, END_OF_CALL)
+    )
     if any(s.name.casefold() == URGENT_STEP_NAME.casefold() for s in plan.steps):
+        # Ours, written while the owner's switch stood the other way: written again, never one the
+        # owner laid out.
+        steps = tuple(
+            replace(s, intent=intent, otherwise=after)
+            if s.key.startswith(URGENT_STEP_KEY) and s.otherwise == _OTHER_END[after]
+            else s
+            for s in plan.steps
+        )
+        return plan if steps == plan.steps else replace(plan, steps=steps)
+    if len(plan.steps) >= MAX_SCRIPT_STAGES:
         return plan
     if len(first.ways_out) >= MAX_STAGE_BRANCHES:
         return plan
@@ -68,10 +100,10 @@ def with_sensitive_steps(plan: ScriptPlan, fit: BusinessFit) -> ScriptPlan:
     side = PlanStep(
         key=key,
         name=URGENT_STEP_NAME,
-        intent=URGENT_INTENT,
+        intent=intent,
         number=first.number,
         side=True,
-        otherwise=END_OF_CALL,
+        otherwise=after,
     )
     home = replace(first, ways_out=(*first.ways_out, WayOut(URGENT_WAY_OUT, key)))
     return replace(plan, steps=(home, side, *plan.steps[1:]))
@@ -114,7 +146,7 @@ def with_sensitive_rails(script: CallScript, fit: BusinessFit) -> CallScript:
     """`script` whose identity carries each rail's in-call sentence once. A sentence that does
     not fit in what the identity has left is not added rather than cut: half a rule is a
     different rule."""
-    rails = sensitive_rules(fit.sensitive)
+    rails = sensitive_rules(fit.sensitive, connects=fit.connects_urgent)
     if not rails or script.raw_override is not None:
         return script
     identity = script.identity.strip()
@@ -131,6 +163,7 @@ def with_sensitive_rails(script: CallScript, fit: BusinessFit) -> CallScript:
 
 
 __all__ = [
+    "URGENT_CONNECT_INTENT",
     "URGENT_INTENT",
     "URGENT_STEP_KEY",
     "URGENT_WAY_OUT",

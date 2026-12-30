@@ -22,6 +22,10 @@ it: "there is some fee on it, isn't there", said as a statement in Telugu, was a
 goodbye on the Rytu Khata call of 19 Dec 2026 and nobody was asked for the answer. It rides on
 this request, so it costs a few tokens and no second call.
 
+For an agent that connects urgent callers (D-1380) it also says whether this caller had something
+that could not wait, against its business's own signs (`URGENT_ASK`). What became of them is the
+record's to say and not the model's: `handoff_attempts` knows who was put through.
+
 The reading is taken BEFORE the extraction, so the extraction is asked against it and
 settled by it before anything is stored (`pipeline._step_facts`).
 
@@ -31,10 +35,11 @@ Metered at our cost (`ASSIST_FEATURE_STEP_PROGRESS`, absorbed like the language 
 
 from __future__ import annotations
 
+import copy
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import replace
-from typing import Any, Final
+from typing import Any, Final, cast
 from uuid import UUID
 
 from whyb_shared.business_outcomes import BusinessOutcome
@@ -48,6 +53,7 @@ from whyb_shared.events import TranscriptTurn
 from whyb_shared.extraction import ExtractionSchemaSpec, whole_call_detail
 
 from apps.api.agents.assist_leg import google_assist_leg
+from apps.api.agents.urgent_calls import CallToReview, call_to_review, queue_on_change
 from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.billing.models import ASSIST_FEATURE_STEP_PROGRESS
 from apps.api.copilot.consent import account_content_may_reach_models
@@ -59,6 +65,7 @@ from apps.api.crm.step_progress import (
     StepProgress,
     StepReading,
     Unanswered,
+    UrgentReading,
     holder_script,
     side_steps,
     store_progress,
@@ -80,6 +87,8 @@ TRANSCRIPT_CHARS: Final = 24_000
 _QUOTE_MAX: Final = 300
 #: How many lines either side of the one the model named a quote is looked for in.
 _NEAR_LINES: Final = 2
+#: What a call shows that the next judgement of the agent's signs should know.
+_TEACHES: Final = frozenset({"missed", "not_urgent"})
 
 ASK: Final = (
     "You read a finished phone call against the steps of the script the agent followed. For "
@@ -117,6 +126,19 @@ ASK: Final = (
     "reply_turn, the number of the agent line that should have answered it, else -1. Leave out "
     "what the agent did answer, then or later, a request to hear something again, a request "
     "for a person or a call back, and a plain no, not now or goodbye."
+)
+#: Asked besides, of a call an agent that connects urgent callers was on.
+URGENT_ASK: Final = (
+    " Under urgent, say whether this person had something that could not wait until somebody rang "
+    "them back: somebody's safety or health at risk at that moment, harm or loss that grew while "
+    "they waited, somebody stuck who could not get out of it alone, or something as pressing as "
+    "the examples under URGENT CALLERS, which are examples and not the limits. Go by what was "
+    "happening and never by how it was said: it may be said calmly, in passing or about somebody "
+    "else, and a person who is only in a hurry, annoyed, or asking for a person or an answer has "
+    "nothing urgent. verdict: yes, no, or unclear when the call does not show it either way. For "
+    "yes, caller_turn and quote as above, of the first line that shows it, and told_turn, the "
+    "number of the agent line that told them the help number, else -1. For no, where the agent "
+    "connected them as urgent, caller_turn and quote of the line it connected them for."
 )
 #: The most unanswered points one call files. A call with more is one the owner opens anyway.
 MAX_UNANSWERED: Final = 5
@@ -224,6 +246,30 @@ _FORMAT: Final[dict[str, object]] = {
 }
 
 
+_URGENT_PROPERTIES: Final[dict[str, object]] = {
+    "verdict": {"type": "string", "enum": ["yes", "no", "unclear"]},
+    "caller_turn": {"type": "integer"},
+    "quote": {"type": "string"},
+    "told_turn": {"type": "integer"},
+}
+
+
+def _format(urgent: CallToReview | None) -> dict[str, object]:
+    """`_FORMAT`, with the urgent answer where it is asked for."""
+    if urgent is None:
+        return _FORMAT
+    asked = copy.deepcopy(_FORMAT)
+    schema = cast("dict[str, Any]", asked["json_schema"])["schema"]
+    schema["properties"]["urgent"] = {
+        "type": "object",
+        "properties": _URGENT_PROPERTIES,
+        "required": list(_URGENT_PROPERTIES),
+        "additionalProperties": False,
+    }
+    schema["required"].append("urgent")
+    return asked
+
+
 def steps_of(script: CallScript) -> dict[int, list[ConversationStage]]:
     out: dict[int, list[ConversationStage]] = defaultdict(list)
     for stage, step in zip(script.stages, stage_steps(script.stages), strict=True):
@@ -262,6 +308,7 @@ def request_text(
     *,
     goal: str | None = None,
     outcomes: Sequence[BusinessOutcome] = (),
+    urgent: CallToReview | None = None,
 ) -> str:
     said = {o.step: o.outcome for o in script.step_outcomes}
     sides = side_steps(script)
@@ -296,12 +343,24 @@ def request_text(
         f"[{idx}] {'Person' if speaker == 'caller' else 'Agent'}: {words}"
         for idx, (speaker, words) in sorted(lines.items())
     )[-TRANSCRIPT_CHARS:]
+    signs = "; ".join(urgent.signs) if urgent is not None else ""
+    called = (
+        [
+            "URGENT CALLERS\n"
+            f"Examples: {redact(signs).text or 'none written.'}\n"
+            f"Help number: {urgent.help_number}\n"
+            f"The agent connected this person as urgent: {'yes' if urgent.as_urgent else 'no'}"
+        ]
+        if urgent is not None
+        else []
+    )
     return "\n\n".join(
         [
             "STEPS\n" + "\n".join(steps),
             "DETAILS\n" + ("\n".join(details) if details else "None."),
             "GOAL\n" + (goal_text or "None."),
             "OUTCOMES\n" + ("\n".join(ends) if ends else "None."),
+            *called,
             "TRANSCRIPT\n" + transcript,
         ]
     )
@@ -337,6 +396,7 @@ def checked(
     scenarios: dict[int, tuple[str, ...]] | None = None,
     sides: frozenset[int] = frozenset(),
     ordered: frozenset[int] | None = None,
+    urgent: CallToReview | None = None,
 ) -> StepProgress:
     """What the code can stand behind: a `reached` whose caller line and quote check out, a
     `moved_on_turn` that is an agent line, every step present (`unclear` when not judged),
@@ -393,6 +453,7 @@ def checked(
             outcomes=_outcomes(raw, names, outcomes),
             details=_details(raw, names, spec),
             unanswered=_unanswered(raw, lines),
+            urgent=_urgent(raw, lines, urgent),
         ),
         sides,
     )
@@ -408,6 +469,30 @@ def checked(
     if isinstance(claimed, int) and lines.get(claimed, ("", ""))[0] == "agent" and unfinished:
         return replace(progress, claimed_done_turn=claimed)
     return progress
+
+
+def _urgent(
+    raw: dict[str, Any], lines: dict[int, tuple[str, str]], urgent: CallToReview | None
+) -> UrgentReading | None:
+    """Whether the caller had something urgent, on their own quoted words, and what became of them,
+    on our record of who was put through."""
+    row = raw.get("urgent")
+    if urgent is None or not isinstance(row, dict):
+        return None
+    quote = " ".join(str(row.get("quote") or "").split())[:_QUOTE_MAX]
+    turn = _quoted_turn(quote, row.get("caller_turn"), lines)
+    if turn is None:
+        return None
+    reply = next((idx for idx in sorted(lines) if idx > turn and lines[idx][0] == "agent"), None)
+    if row.get("verdict") == "no":
+        return UrgentReading("not_urgent", turn, reply) if urgent.as_urgent else None
+    if row.get("verdict") != "yes":
+        return None
+    if urgent.put_through:
+        return UrgentReading("connected", turn, reply)
+    told = row.get("told_turn")
+    heard = isinstance(told, int) and lines.get(told, ("", ""))[0] == "agent"
+    return UrgentReading("waiting" if heard else "missed", turn, reply)
 
 
 def _unanswered(raw: dict[str, Any], lines: dict[int, tuple[str, str]]) -> tuple[Unanswered, ...]:
@@ -515,6 +600,7 @@ async def judge_call_steps(
             return None
         if not await account_content_may_reach_models(session, tenant_id=tenant_id):
             return None
+        urgent = await call_to_review(session, tenant_id=tenant_id, call_id=call_id)
     lines = redacted_lines(turns)
     if not any(speaker == "caller" for speaker, _ in lines.values()):
         return None
@@ -534,14 +620,15 @@ async def judge_call_steps(
             scenarios=scenarios,
             sides=sides,
             ordered=ordered,
+            urgent=urgent,
         )
 
     try:
         answer: JsonAnswer[StepProgress] = await ask_json(
-            request_text(script, lines, spec, goal=goal, outcomes=outcomes),
-            ASK,
+            request_text(script, lines, spec, goal=goal, outcomes=outcomes, urgent=urgent),
+            ASK if urgent is None else ASK + URGENT_ASK,
             parse=parse,
-            azure_format=_FORMAT,
+            azure_format=_format(urgent),
             tenant_leg=google_assist_leg(),
             max_tokens=MAX_TOKENS,
             task="step_progress",
@@ -571,6 +658,10 @@ async def judge_call_steps(
             feature=feature,
         )
         await store_progress(session, call_id, answer.value)
+        if answer.value.urgent is not None and answer.value.urgent.state in _TEACHES:
+            # The line between urgent and not was drawn wrongly on this call: the signs are judged
+            # again with it before them.
+            await queue_on_change(session, tenant_id=tenant_id)
     log.info(
         "call_step_progress_stored",
         extra={
@@ -584,6 +675,7 @@ async def judge_call_steps(
 
 __all__ = [
     "ASK",
+    "URGENT_ASK",
     "checked",
     "judge_call_steps",
     "redacted_lines",

@@ -22,6 +22,9 @@ The reading is the structural source for three things:
   when that step was reached whatever the call's later steps did (`details`, applied by
   `workers/step_truth`);
 * the review kinds `moved_on_unconfirmed` and `claimed_complete` (`call_mistakes.step_mistakes`);
+* whether the person had something urgent and what became of it (`urgent`, D-1380), for an agent
+  that connects urgent callers: the review kind `missed_urgent`, the call's "Needs you"
+  (`crm/outcomes`) and what the next judgement of its signs learns (`workers/urgent_judgement`);
 * what the person raised and the agent did not answer (`unanswered`), question or not, which the
   knowledge-gap detector files beside what its own word matching finds (`insights/detection`).
 """
@@ -30,7 +33,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -67,6 +70,22 @@ class Unanswered:
     reply_idx: int | None = None
 
 
+#: What became of a caller with something urgent (D-1380). `missed`: neither connected nor told the
+#: help number. `waiting`: told the number, and nobody of the business has heard of them yet.
+#: `connected`: put through, whoever then picked up. `not_urgent`: connected as urgent, and was not.
+UrgentState = Literal["missed", "waiting", "connected", "not_urgent"]
+URGENT_STATES: Final = ("missed", "waiting", "connected", "not_urgent")
+
+
+@dataclass(frozen=True, slots=True)
+class UrgentReading:
+    state: UrgentState
+    #: The caller turn that shows it.
+    turn_idx: int
+    #: The agent turn that answered it; None when the call had no later one.
+    reply_idx: int | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class StepProgress:
     steps: tuple[StepReading, ...]
@@ -83,6 +102,8 @@ class StepProgress:
     #: Each status or outcome detail that is about one step's outcome: {field key: step}.
     details: dict[str, int] = field(default_factory=dict)
     unanswered: tuple[Unanswered, ...] = ()
+    #: None when nothing was urgent and nobody was connected as if it were.
+    urgent: UrgentReading | None = None
 
     @property
     def furthest(self) -> int | None:
@@ -123,12 +144,22 @@ def progress_json(progress: StepProgress) -> str:
             "unanswered": [
                 {"turn_idx": u.turn_idx, "reply_idx": u.reply_idx} for u in progress.unanswered
             ],
+            **({"urgent": asdict(progress.urgent)} if progress.urgent is not None else {}),
         }
     )
 
 
 def _int(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _urgent(raw: Any) -> UrgentReading | None:
+    if not isinstance(raw, dict) or raw.get("state") not in URGENT_STATES:
+        return None
+    turn = _int(raw.get("turn_idx"))
+    if turn is None:
+        return None
+    return UrgentReading(raw["state"], turn, _int(raw.get("reply_idx")))
 
 
 def read_progress(raw: Any) -> StepProgress | None:
@@ -180,6 +211,7 @@ def read_progress(raw: Any) -> StepProgress | None:
             for row in (left if isinstance(left, list) else [])
             if isinstance(row, dict) and (turn := _int(row.get("turn_idx"))) is not None
         ),
+        urgent=_urgent(raw.get("urgent")),
     )
 
 
@@ -331,6 +363,8 @@ __all__ = [
     "StepReading",
     "StepState",
     "Unanswered",
+    "UrgentReading",
+    "UrgentState",
     "holder_script",
     "progress_json",
     "progress_values",

@@ -7,26 +7,28 @@ the Follow up panel then refused to follow it up (first-call review F-4). The ve
 derived here, AFTER extraction, from things the platform holds:
 
 1. the call never connected                    -> `missed`
-2. a call back was booked on this call          -> `call_back_booked` (always: a promise
+2. they had something urgent and reached nobody -> `needs_you` (D-1380: a call back booked for
+                                                   later does not answer it)
+3. a call back was booked on this call          -> `call_back_booked` (always: a promise
                                                    made to a caller outranks every reading)
-3. a hand-over reached a person                 -> `transferred`
-4. a hand-over was tried and reached nobody     -> `needs_you`
-5. the caller said no to what the call was for,
+4. a hand-over reached a person                 -> `transferred`
+5. a hand-over was tried and reached nobody     -> `needs_you`
+6. the caller said no to what the call was for,
    and neither asked for a call back nor left
    the business something to do                 -> `answered`: dealt with, nothing is owed
-6. a connected call too short to be a talk      -> `hung_up_early`
-7. the caller asked for a call back nobody
+7. a connected call too short to be a talk      -> `hung_up_early`
+8. the caller asked for a call back nobody
    booked, or asked about something the agent
    could not handle, or the model read a need
    nobody met and did not put the next step on
    the caller or on nobody                      -> `needs_you`
-8. the model read `answered` but wrote a next
+9. the model read `answered` but wrote a next
    step that the BUSINESS must take              -> `needs_you`
-9. the model read `hung_up_early` of a call the
+10. the model read `hung_up_early` of a call the
    person talked on                             -> `needs_you` when the business owes a step,
                                                    else `answered`
-10. the model read the conversation             -> its own hint
-11. otherwise                                   -> None (unknown)
+11. the model read the conversation             -> its own hint
+12. otherwise                                   -> None (unknown)
 
 Unknown happens when no model reading was stored: the provider failed (`errors._model`, which
 `workers/extraction_reread` reads again up to three times within a day of the call, D-841)
@@ -112,6 +114,8 @@ class CallFacts:
     refused: bool = False
     #: The person gave more answers than a call hung up early has (`talked_through`).
     talked: bool = False
+    #: They had something urgent and were put through to nobody (`crm/step_progress.UrgentReading`).
+    urgent_waiting: bool = False
 
 
 #: "Needs you" means a person in the business must act. A step that waits on the caller
@@ -132,6 +136,8 @@ def derive_outcome(facts: CallFacts) -> OutcomeTag | None:
     """The client-facing outcome, by the precedence in the module docstring."""
     if facts.status not in CONNECTED_STATUSES:
         return "missed"
+    if facts.urgent_waiting:
+        return "needs_you"
     if facts.callback_booked:
         return "call_back_booked"
     if facts.handoff_outcome == HANDOFF_CONNECTED:

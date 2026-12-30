@@ -33,7 +33,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import day_words, parse_clock
-from whyb_shared.voice_session import HAND_OVER
+from whyb_shared.voice_session import HAND_OVER, URGENT_HAND_OVER
 
 from apps.api.agents.own_stack_chat import OWN_KNOWLEDGE_TOOL, chat_engine
 from apps.api.agents.paid_test_calls import copy_call_live, refresh_test_copy
@@ -197,6 +197,7 @@ _ACTION_WORDS: Final[dict[str, str]] = {
     ACTION_NAMES[CALLBACK_CANCEL]: "Would cancel their call-back",
     ACTION_NAMES[HANDOFF]: "Would pass the call to your team",
     HAND_OVER: "Would pass the call to your team",
+    URGENT_HAND_OVER: "Would ring your team at once: urgent",
 }
 #: A tool that ends the conversation, recognised by the words such a name would hold.
 _ENDS_CALL: Final = re.compile(r"hang|end_?call|end_?conversation", re.IGNORECASE)

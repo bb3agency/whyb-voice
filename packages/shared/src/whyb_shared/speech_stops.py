@@ -200,6 +200,7 @@ HANDLING: Final[Mapping[str, Handling]] = {
     "unbacked_claim": Handling("guesses", ("retried", "noted"), "the rest may be right"),
     "false_history": Handling("guesses", ("dropped", "retried"), "THIS CALL is what is known"),
     "claimed_complete": Handling(None, (), "only a reading of the whole call shows it"),
+    "missed_urgent": Handling(None, (), "only a reading of the whole call shows it"),
     "owner_rule_broken": Handling(None, (), "the rule is in the instructions; code has no copy"),
     "asked_too_often": Handling("repeats", ("dropped", "retried", "noted"), "a question let be"),
 }

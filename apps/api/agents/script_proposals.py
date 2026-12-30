@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -35,6 +35,7 @@ from apps.api.agents.capability_manifest import manifest_for, owner_facts
 from apps.api.agents.script_lint import plain
 from apps.api.agents.starter_plans import stored_plans
 from apps.api.agents.starters import JOB_STEP_COUNTS
+from apps.api.agents.urgent_calls import urgent_config
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.errors import ProblemError
 from apps.api.engine import engine_capabilities
@@ -167,6 +168,7 @@ async def brief_for(
             "ORDER BY published_at DESC LIMIT 20"
         )
     )
+    capabilities = await manifest_for(session, tenant_id=tenant_id, agent_id=agent_id, job=job)
     return ScriptBrief(
         business_name=str(row[3] or ""),
         agent_name=str(row[4] or ""),
@@ -182,15 +184,21 @@ async def brief_for(
             ai=bool(row[6]),
             recording=bool(row[7]) and engine_capabilities().records_audio,
         ),
-        capabilities=await manifest_for(session, tenant_id=tenant_id, agent_id=agent_id, job=job),
+        capabilities=capabilities,
         facts=await owner_facts(session, tenant_id=tenant_id, agent_id=agent_id),
         step_plans=tuple(
             (await stored_plans(session, tenant_id=tenant_id, shapes=JOB_STEP_COUNTS)).items()
         ),
         # The agent's own job, as the switches the owner is editing say it (G1-2): the
         # autosaved working copy when there is one, else the draft version.
-        fit=(await business_fit(session, tenant_id)).for_agent(
-            await _edited_policies(session, agent_id)
+        fit=replace(
+            (await business_fit(session, tenant_id)).for_agent(
+                await _edited_policies(session, agent_id)
+            ),
+            # A step that puts a caller through is one this script may only promise while the
+            # agent hands callers over.
+            connects_urgent=capabilities.hand_over
+            and await urgent_config(session, agent_id, tenant_id) is not None,
         ),
     )
 

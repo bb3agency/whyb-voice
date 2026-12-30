@@ -228,9 +228,20 @@ LESSONS["claimed_complete"] = Lesson(
 )
 
 
+#: Read off the same reading (`UrgentReading`), for an agent that connects urgent callers (D-1380):
+#: a caller with something urgent, neither put through nor told the help number.
+LESSONS["missed_urgent"] = Lesson(
+    "Did not connect a caller with something urgent",
+    "Stop the task and connect them at once, saying the help number first if somebody may be in "
+    "danger.",
+    "URGENT CALLERS (engine._urgent_section); the agent's own signs (agents/urgent_calls)",
+)
+
+
 def step_mistakes(progress: StepProgress | None, turns: Sequence[SpokenTurn]) -> dict[str, int]:
     """`moved_on_unconfirmed` on the first agent line that left a step before its outcome,
-    and `claimed_complete` on the line that called an unfinished task done.
+    `claimed_complete` on the line that called an unfinished task done, and `missed_urgent` on the
+    line that answered a caller with something urgent.
 
     Each must be a spoken agent line of the transcript the mistakes are read on: the stored
     reading is reused when a re-run replaces the transcript (D-187), so its turn numbers can
@@ -249,6 +260,9 @@ def step_mistakes(progress: StepProgress | None, turns: Sequence[SpokenTurn]) ->
         found["moved_on_unconfirmed"] = min(t for t in moved if t is not None)
     if progress.claimed_done_turn in spoken:
         found["claimed_complete"] = progress.claimed_done_turn
+    if progress.urgent is not None and progress.urgent.state == "missed" and spoken:
+        reply = progress.urgent.reply_idx
+        found["missed_urgent"] = reply if reply in spoken else max(spoken)
     return found
 
 

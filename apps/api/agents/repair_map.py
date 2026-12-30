@@ -76,6 +76,7 @@ REPAIRS: Final[Mapping[str, Repair]] = {
     "false_history": _SCRIPT,
     "moved_on_unconfirmed": Repair(("script", "agent"), proof="reading"),
     "claimed_complete": Repair(("agent",), proof="reading"),
+    "missed_urgent": Repair(("agent",), proof="reading"),
     "owner_rule_broken": Repair(("agent",), proof="owner_rules"),
     "missed_lookup": Repair(("agent",), proof="lookup"),
     "suggested_answer": _AGENT,

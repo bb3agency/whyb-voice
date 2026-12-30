@@ -164,6 +164,9 @@ Kind = Literal[
     # also by `conversation_problems` at a small step that waits for what the caller sees.
     "moved_on_unconfirmed",
     "claimed_complete",
+    # D-1380: a caller with something urgent neither connected nor told the help number, read off
+    # the same reading of the whole call (`call_mistakes.step_mistakes`).
+    "missed_urgent",
     # 24 Nov 2026: a reply that needed a knowledge lookup (`needs_lookup`) on a call that made
     # none. Read off the call's lookup count (`call_mistakes.lookup_figures`), not by a reply
     # check: a real call does not say which turns looked something up.
@@ -291,6 +294,8 @@ JOB_KINDS: Final = frozenset(
         # The task called done with steps left (founder, 27 Nov 2026), read off the same
         # reading; how the agent closes is the platform prompt's, so an in-call kind.
         "claimed_complete",
+        # The platform's rules for urgent callers decide it (`engine._urgent_section`).
+        "missed_urgent",
         # The knowledge section's rule (`whyb_shared.engine._knowledge_section`), an
         # in-call behaviour no script line causes (`mistake_lints.IN_CALL_KINDS`).
         "missed_lookup",
@@ -313,6 +318,7 @@ IN_CALL_KINDS: Final = frozenset(
     {
         "missed_lookup",
         "claimed_complete",
+        "missed_urgent",
         "owner_rule_broken",
         "picked_for_them",
         "repeated_turn",

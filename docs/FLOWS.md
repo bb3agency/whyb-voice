@@ -1277,6 +1277,7 @@ this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, 
 | `false_history` | dropped, retried | script, then agent | checks |
 | `moved_on_unconfirmed` | dropped, retried, noted | script, then agent | reading |
 | `claimed_complete` | not on the call | agent | reading |
+| `missed_urgent` | not on the call | agent | reading |
 | `owner_rule_broken` | not on the call | agent | owner rules |
 | `missed_lookup` | noted | agent | lookup |
 | `suggested_answer` | dropped | agent | checks |

@@ -63,6 +63,8 @@ from whyb_shared.voice_session import (
     HAND_OVER_REASON,
     HAND_OVER_REASON_ASK,
     LOOK_UP_PUBLIC,
+    URGENT_HAND_OVER,
+    URGENT_HAND_OVER_ASK,
 )
 
 from apps.api.core.errors import ProblemError
@@ -261,6 +263,7 @@ def _is_mark(line: str) -> bool:
     return any(mark in line.casefold() for mark in (LISTEN_MARK, SAY_AGAIN_MARK))
 
 
+_WHY_HAND_OVER: Final = {HAND_OVER_REASON: (HAND_OVER_REASON_ASK, False)}
 #: What hanging up answers.
 _ENDING: Final = {"status": "ending"}
 
@@ -345,9 +348,18 @@ class OwnStackChat:
             ]
         trigger = await self._hand_over_trigger(*owner) if owner is not None else None
         if trigger is not None:
-            asks = {HAND_OVER_REASON: (HAND_OVER_REASON_ASK, False)}
-            offered.append(_function(HAND_OVER, trigger, asks))
+            offered.append(_function(HAND_OVER, trigger, _WHY_HAND_OVER))
+        if owner is not None and await self._connects_urgent(*owner):
+            offered.append(_function(URGENT_HAND_OVER, URGENT_HAND_OVER_ASK, _WHY_HAND_OVER))
         return offered
+
+    async def _connects_urgent(self, tenant_id: UUID, agent_id: UUID) -> bool:
+        """Offered whoever could be rung this minute: a practice chat rings nobody, and a test run
+        at night must show the same agent as one run in the morning."""
+        from apps.api.agents.urgent_calls import urgent_config
+
+        async with tenant_session(tenant_id) as session:
+            return await urgent_config(session, agent_id, tenant_id) is not None
 
     async def _hand_over_trigger(self, tenant_id: UUID, agent_id: UUID) -> str | None:
         """When the agent would put a caller through now; None while nobody would take them."""

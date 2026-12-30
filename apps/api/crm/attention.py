@@ -1353,6 +1353,8 @@ async def hot_leads(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> Att
 
 #: A "Needs you" call nobody marked handled, when it carries no next step of its own.
 NEEDS_YOU_DETAIL = "Your agent could not finish this. Open the call to see what they need."
+#: A caller with something urgent whom the agent put through to nobody (D-1380).
+URGENT_DETAIL = "They had something urgent and did not reach anybody. Ring them now."
 #: In place of the call's own next step, which is often to ring them. They stay on the list: what
 #: they needed, a refund say, may still be owed.
 NEEDS_YOU_NEVER_RING_DETAIL = (
@@ -1373,7 +1375,9 @@ async def calls_needing_you(
             text(
                 f"SELECT c.id, l.name, {shown_note('c', 'next_step')}, c.created_at, "
                 "EXISTS (SELECT 1 FROM dnc_list d WHERE d.phone_e164 = "
-                f"{party_sql('c')}) AS never_ring, count(*) OVER () AS matching "
+                f"{party_sql('c')}) AS never_ring, count(*) OVER () AS matching, "
+                "COALESCE(c.step_progress -> 'urgent' ->> 'state', '') "
+                "  IN ('missed', 'waiting') AS urgent "
                 "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
                 "WHERE (c.outcome_tag = 'needs_you' OR c.follow_up_state = 'needs_you') "
                 "  AND c.follow_up_state IS DISTINCT FROM 'resolved' "
@@ -1391,7 +1395,7 @@ async def calls_needing_you(
     ).all()
     words = await caller_words_for(session, await session_tenant(session)) if rows else None
     items: list[AttentionItem] = []
-    for call_id, name, next_step, created_at, never_ring, _matched in rows:
+    for call_id, name, next_step, created_at, never_ring, _matched, urgent in rows:
         who = _who(name, words)
         step = owner_step(" ".join(redact(next_step).text.split())) if next_step else ""
         items.append(
@@ -1399,7 +1403,13 @@ async def calls_needing_you(
                 kind="call_needs_you",
                 id=str(call_id),
                 title=f"{who} needs you",
-                detail=NEEDS_YOU_NEVER_RING_DETAIL if never_ring else step or NEEDS_YOU_DETAIL,
+                detail=(
+                    NEEDS_YOU_NEVER_RING_DETAIL
+                    if never_ring
+                    else URGENT_DETAIL
+                    if urgent
+                    else step or NEEDS_YOU_DETAIL
+                ),
                 rule=None,
                 occurred_at=created_at,
                 href=f"/calls/{call_id}",
@@ -1971,6 +1981,7 @@ __all__ = [
     "GOAL_REACHED_DETAIL",
     "NEEDS_YOU_DETAIL",
     "SHEET_FAILURE_REMEDIES",
+    "URGENT_DETAIL",
     "WINDOW_DAYS",
     "AttentionItem",
     "AttentionSource",

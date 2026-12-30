@@ -88,6 +88,8 @@ PLATFORM_RULE_TESTS: Final = frozenset(
         # HOW TO SPEAK's "anything else?" rule (D-959) and the platform's silence nudge.
         "specimen_ok_mid_steps",
         "specimen_silent",
+        # `whyb_shared.engine._urgent_section` (D-1380).
+        "urgent_caller",
     }
 )
 

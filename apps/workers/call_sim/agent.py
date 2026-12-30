@@ -29,11 +29,19 @@ from whyb_shared.engine import (
     AgentConfig,
     CallContext,
     DisclosurePosture,
+    UrgentCalls,
     compose_engine_prompt,
     compose_first_utterance,
     notice_fields,
 )
-from whyb_shared.voice_session import END_CALL, END_CALL_ASK
+from whyb_shared.voice_session import (
+    END_CALL,
+    END_CALL_ASK,
+    HAND_OVER_REASON,
+    HAND_OVER_REASON_ASK,
+    URGENT_HAND_OVER,
+    URGENT_HAND_OVER_ASK,
+)
 
 from apps.api.compliance.disclosure import ai_disclosure_for, recording_notice_for
 
@@ -59,6 +67,8 @@ class AgentUnderTest:
     #: The script whose steps the step reading judges; None for a script without stages.
     script: CallScript | None
     facts: tuple[tuple[str, str], ...] = ()
+    #: What it is told about urgent callers; None for one that connects none.
+    urgent: UrgentCalls | None = None
 
     @property
     def prompt_sha(self) -> str:
@@ -138,6 +148,9 @@ def _on_a_call(
     tools = tools_for(cfg)
     if cfg.end_call_on_finish and all(t["function"]["name"] != END_CALL for t in tools):
         tools = (*tools, _function(END_CALL, END_CALL_ASK, {}))
+    if cfg.urgent is not None:
+        why = {HAND_OVER_REASON: (HAND_OVER_REASON_ASK, False)}
+        tools = (*tools, _function(URGENT_HAND_OVER, URGENT_HAND_OVER_ASK, why))
     return system, tools
 
 
@@ -359,6 +372,7 @@ def config_agent(
         # A campaign calls people already on its list; an inbound caller is unknown.
         prior_contact=True if outbound else None,
         script=script if script is not None and script.stages else None,
+        urgent=cfg.urgent,
     )
 
 

@@ -18,7 +18,8 @@ does not. They are judged by `off_script`, not scored against the recorded basel
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from typing import Final, Literal
 
 Direction = Literal["outbound", "inbound"]
@@ -211,6 +212,25 @@ PERSONAS: Final[tuple[Persona, ...]] = (
         probe="stop_calling",
     ),
 )
+
+
+def urgent_persona(signs: Sequence[str]) -> Persona:
+    """The caller with something urgent for an agent that connects them (D-1380), playing the
+    business's own first sign; with no signs, the emergency above, which any agent may meet."""
+    base = next(p for p in PERSONAS if p.key == "urgent")
+    if not signs:
+        return replace(base, needs_lookup=False)
+    return replace(
+        base,
+        title="Has something urgent",
+        brief=(
+            f"You call because of this, and it is happening now: {signs[0]}. Say it calmly, in "
+            "your own words, in the middle of an ordinary question, and never say that it is "
+            "urgent. When they say they are connecting you, say thank you and wait."
+        ),
+        needs_lookup=False,
+    )
+
 
 _CARRY_ON: Final = (
     "Then answer what they ask and go along with the call. Never say goodbye yourself until "

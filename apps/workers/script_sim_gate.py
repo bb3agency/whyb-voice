@@ -477,9 +477,12 @@ async def _meter(
     await meter(session, tenant_id, writes)
 
 
-def personas_for_try(direction: str, sensitive: frozenset[str] | None) -> tuple[str, ...]:
+def personas_for_try(
+    direction: str, sensitive: frozenset[str] | None, *, connects: bool = False
+) -> tuple[str, ...]:
+    """`connects`: the agent puts urgent callers through, so one of its tries is such a caller."""
     keys = TRIES["outbound" if direction == "outbound" else "inbound"]
-    if direction != "outbound" and sensitive and "urgent_danger" in sensitive:
+    if direction != "outbound" and (connects or (sensitive and "urgent_danger" in sensitive)):
         return (*keys[:2], URGENT_TRY)
     return keys
 
@@ -507,14 +510,16 @@ async def _agent(
 async def _tried(
     agent: AgentUnderTest, keys: Sequence[str], ask: Ask, spend: Spend, model: str
 ) -> list[Recording]:
-    from apps.workers.call_sim.personas import BY_KEY
+    from apps.workers.call_sim.personas import BY_KEY, urgent_persona
     from apps.workers.call_sim.simulate import simulate
 
+    urgent = agent.urgent
+    callers = {**BY_KEY, URGENT_TRY: urgent_persona(urgent.signs)} if urgent else BY_KEY
     return list(
         await asyncio.gather(
             *(
                 simulate(
-                    BY_KEY[key],
+                    callers[key],
                     agent,
                     agent_ask=ask,
                     caller_ask=ask,
@@ -632,7 +637,7 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     try:
         async with asyncio.timeout(TRY_BUDGET_S):
             agent, sensitive = await _agent(tenant_id, kind, holder_id, script)
-            keys = personas_for_try(agent.direction, sensitive)
+            keys = personas_for_try(agent.direction, sensitive, connects=agent.urgent is not None)
             recordings = await _tried(agent, keys, ask, spend, model)
             tries = [(rec, await _kinds(rec, agent, ask, spend, model)) for rec in recordings]
             findings = findings_of(script, tries)

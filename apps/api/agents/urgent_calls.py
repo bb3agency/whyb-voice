@@ -14,7 +14,7 @@ that is no longer stored was removed by a person, and goes to `removed` for good
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, cast, get_args
 from uuid import UUID
@@ -90,6 +90,17 @@ async def urgent_config(
 
 
 @dataclass(frozen=True, slots=True)
+class JudgedSign:
+    """One sign as the AI wrote it."""
+
+    text: str
+    #: The owner's own words it came from.
+    evidence: str = ""
+    #: How a caller with it might begin, in the agent's language, for the practice callers.
+    said: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class Judgement:
     """`agents.urgent_judgement`."""
 
@@ -103,8 +114,10 @@ class Judgement:
     applies: bool | None = None
     #: One sentence to the owner on why, or why not.
     reason: str = ""
-    #: The signs of the last answer with the owner's own words each came from.
-    signs: tuple[tuple[str, str], ...] = ()
+    #: The signs of the last answer.
+    signs: tuple[JudgedSign, ...] = ()
+    #: The agent's language when it was judged, which `JudgedSign.said` is written in.
+    language: str = ""
     #: The signs of the AI's that were stored, as they were stored.
     wrote: tuple[str, ...] = ()
     #: Signs of the AI's a person took off or rewrote. Never written again.
@@ -124,7 +137,8 @@ class Judgement:
             "inputs": self.inputs,
             "applies": self.applies,
             "reason": self.reason,
-            "signs": [{"text": sign, "evidence": words} for sign, words in self.signs],
+            "signs": [asdict(sign) for sign in self.signs],
+            "language": self.language,
             "wrote": list(self.wrote),
             "removed": list(self.removed),
             "stop": self.stop,
@@ -153,10 +167,11 @@ def read_judgement(raw: object) -> Judgement | None:
         applies=applies if isinstance(applies, bool) else None,
         reason=str(raw.get("reason") or ""),
         signs=tuple(
-            (str(s["text"]), str(s.get("evidence") or ""))
+            JudgedSign(s["text"], str(s.get("evidence") or ""), str(s.get("said") or ""))
             for s in (signs if isinstance(signs, list) else [])
             if isinstance(s, dict) and isinstance(s.get("text"), str)
         ),
+        language=str(raw.get("language") or ""),
         wrote=_texts(raw.get("wrote")),
         removed=_texts(raw.get("removed")),
         stop=str(raw.get("stop") or ""),
@@ -192,7 +207,7 @@ def with_judged_signs(
     """The owner's signs as they stand, then the AI's new ones in place of its old ones.
 
     A list the owner emptied stays empty: they read what the AI wrote and wanted none of it. One
-    that is empty because the AI had found nothing, or was saved before it had answered, is filled."""
+    empty because the AI had found nothing, or saved before it had answered, is filled."""
     removed = removed_by_owner(stored, before)
     rows = [
         {"text": str(sign["text"]).strip(), "by": "ai" if sign.get("by") == "ai" else "owner"}
@@ -317,12 +332,33 @@ async def queue_behind(session: AsyncSession, *, tenant_id: UUID, day: str) -> i
     return queued
 
 
+async def practice_line(session: AsyncSession, agent_id: UUID) -> tuple[str, str] | None:
+    """(sign, what a caller with it might say) for the practice caller with something urgent: the
+    first sign still in use that the AI wrote a line for, in the language the agent speaks now."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT urgent_signs, urgent_judgement, language_primary FROM agents "
+                "WHERE id = :aid"
+            ),
+            {"aid": agent_id},
+        )
+    ).first()
+    judgement = read_judgement(row[1]) if row is not None else None
+    if row is None or judgement is None or judgement.language != row[2]:
+        return None
+    kept = {folded(sign) for sign in signs_of(row[0])}
+    return next(
+        ((s.text, s.said) for s in judgement.signs if s.said and folded(s.text) in kept), None
+    )
+
+
 # --- after a call ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
 class CallToReview:
-    """What the reading of a finished call is told about urgent callers (`workers/step_progress`)."""
+    """What the reading of a finished call is told of urgent callers (`workers/step_progress`)."""
 
     signs: tuple[str, ...]
     help_number: str
@@ -363,6 +399,7 @@ __all__ = [
     "JOB",
     "JUDGEMENT_VERSION",
     "CallToReview",
+    "JudgedSign",
     "Judgement",
     "SignList",
     "Trigger",
@@ -371,6 +408,7 @@ __all__ = [
     "folded",
     "held",
     "help_number_of",
+    "practice_line",
     "queue_behind",
     "queue_judgement",
     "queue_on_change",

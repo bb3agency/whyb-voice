@@ -4201,7 +4201,8 @@ _OUTCOME_FACTS_SQL = (
     "     ORDER BY h.started_at DESC LIMIT 1), "
     "  ce.outcome_hint, ce.out_of_scope, c.callback_requested, c.status, "
     "  COALESCE(btrim(c.next_step), '') <> '', c.next_step_by, c.refusal_reason, "
-    f"  {CALLED_OFF_SQL} "
+    f"  {CALLED_OFF_SQL}, "
+    "  COALESCE(c.step_progress -> 'urgent' ->> 'state', '') IN ('missed', 'waiting') "
     "FROM calls c "
     "LEFT JOIN call_extractions ce ON ce.call_id = c.id AND ce.tenant_id = c.tenant_id "
     "WHERE c.id = :cid AND c.tenant_id = :tid"
@@ -4240,6 +4241,7 @@ async def _record_outcome(
             next_step_by,
             refusal,
             called_off,
+            urgent_waiting,
         ) = row
         # Called off after the call: the request is settled, so it is not what the call
         # still needs, and neither is a reading that only said "call them back".
@@ -4263,6 +4265,7 @@ async def _record_outcome(
                 next_step_due=bool(next_step_due),
                 next_step_by="nobody" if called_off and not next_step_due else owner,
                 refused=said_no(refusal_reason_of(refusal)),
+                urgent_waiting=bool(urgent_waiting),
             )
         )
         await session.execute(
