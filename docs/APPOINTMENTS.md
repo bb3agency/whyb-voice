@@ -130,11 +130,13 @@ the same read also runs on a timer (`appointment_calendar_poll_minutes`).
 
 **What is read.** `events.list` from today to `appointment_calendar_days` ahead, asked only for
 events carrying our own mark, so nothing else in the calendar is read. An event of ours that is no longer
-listed is asked for by id before it is taken as cancelled. One Google never held (404) is not
+listed is asked for by id before it is taken as cancelled, and one day of a repeating event also by
+the repeating event it was a day of. One Google never held (404) is not
 cancelled: another account was signed in to, and it is written there. Unless the client
 turns it off (`take_new_events`) or an operator does for everyone
 (`appointment_calendar_new_events`), the whole window is read instead and events with a phone number
-in them are brought in as well (founder, 29 Dec 2026); the rest are read past and never stored.
+in them are brought in as well (founder, 29 Dec 2026); the rest are read past and never stored. A
+number in the text of an invitation to a video call dials into the meeting, and is nobody's.
 
 **Which side wins.** The later change. Our own write comes back with the `etag` we stored and is
 ignored, and so is a list read before that write. Before a patch the event is read, its `updated`
