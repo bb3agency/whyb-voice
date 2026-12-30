@@ -831,4 +831,12 @@ describe("a finger's buttons are taller and wider than a mouse's", () => {
     expect(finger, "each row with a fixed button column needs its touch width").toHaveLength(mouse.length);
     for (const [, width] of finger) expect(Number(width) * REM).toBeGreaterThanOrEqual(TOUCH * 2 + 8);
   });
+
+  it("ends Open all where it ends for a mouse, clear of the rows under it", () => {
+    const fold = read(join(SRC, "app", "c", "[slug]", "campaigns", "FoldSection.tsx"));
+    const mouse = Number(/ sm:-top-([\d.]+)/.exec(fold)?.[1]) * 4 - 34;
+    const finger = Number(/touch:sm:-top-([\d.]+)/.exec(fold)?.[1]) * 4 - TOUCH;
+    expect(mouse).toBeGreaterThan(8);
+    expect(finger).toBe(mouse);
+  });
 });

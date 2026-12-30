@@ -115,7 +115,7 @@ export function QualityReport({ report }: { report: QaReport }) {
 
       <div className="sm:pt-1">
         {/* The line Open all stands on. */}
-        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center">What is in this report</p>
+        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center touch:sm:h-12">What is in this report</p>
         <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
           <FoldSection
             id="quality-tested"

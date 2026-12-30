@@ -72,7 +72,7 @@ function ImproveCards({ slug }: { slug: string }) {
       )}
       <div className="sm:pt-1">
         {/* The line Open all stands on. */}
-        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center">What to fix, and what works</p>
+        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center touch:sm:h-12">What to fix, and what works</p>
         <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
           {shared ? <NumberHealthCard slug={slug} /> : null}
           <KnowledgeGapsCard slug={slug} />

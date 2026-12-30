@@ -167,12 +167,13 @@ export function FoldGroup({
       <FoldCommand.Provider value={command}>
         <FoldRows.Provider value={report}>
           {/* Level with the tabs, whose row leaves it room; under the rows on a phone, where the tabs
-              take the width. One section has nothing to open or close together. */}
+              take the width. A finger's button is 10px taller, so it starts that much higher to end
+              where the tabs do. One section has nothing to open or close together. */}
           <div className="relative flex flex-col">
             {each.length > 1 ? (
               <button
                 type="button"
-                className={`${SECONDARY_BUTTON_SM} max-sm:order-last max-sm:mt-3 max-sm:self-end sm:absolute sm:right-0 sm:-top-12`}
+                className={`${SECONDARY_BUTTON_SM} max-sm:order-last max-sm:mt-3 max-sm:self-end sm:absolute sm:right-0 sm:-top-12 touch:sm:-top-14.5`}
                 onClick={(e) => {
                   keepInView(e.currentTarget);
                   press(!allOpen);

@@ -239,7 +239,7 @@ function Profile({
       )}
       <div>
         {/* The line Open all stands on. */}
-        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center">
+        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center touch:sm:h-12">
           {answers.filter((step) => step.state === "done").length} of {answers.length} answers given
         </p>
         <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>

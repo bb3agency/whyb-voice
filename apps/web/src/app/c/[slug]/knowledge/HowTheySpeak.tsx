@@ -94,7 +94,7 @@ export function HowTheySpeak() {
       ) : (
         <div>
         {/* The line Open all stands on. */}
-        <p className="mb-3 px-0.5 text-body text-ink-muted sm:flex sm:h-9 sm:items-center sm:pr-28">{TAB_LEAD}</p>
+        <p className="mb-3 px-0.5 text-body text-ink-muted sm:flex sm:h-9 sm:items-center touch:sm:h-12 sm:pr-28">{TAB_LEAD}</p>
         <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
           <Overview data={training.data} canWrite={canWrite} refusal={refusal} reload={reload} />
           <Training data={training.data} canWrite={canWrite} refusal={refusal} />
