@@ -32,6 +32,7 @@ from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import LivePattern as _LivePattern
 from whyb_shared.call_words import extend as _extend
 from whyb_shared.call_words import say as _say
+from whyb_shared.call_words import table as _table
 from whyb_shared.call_words import words as _words
 from whyb_shared.languages import find_language
 from whyb_shared.spoken_marks import INDIC_LETTER, bracket_in, without_glosses
@@ -100,6 +101,24 @@ def _owners_words(allowed: str, tag: str | None) -> set[tuple[str, str]]:
         for formal, spoken in textbook_words(allowed, tag)
         if not _word_spans(allowed.replace(formal, " "), spoken)
     }
+
+
+#: How a verb said of oneself ends, by language: a woman's ending and a man's.
+_FIRST_PERSON: Final = _Live(lambda: _table("spoken_guard.first_person"))
+
+
+def as_said_by(text: str, tag: str | None, gender: str | None) -> str:
+    """`text` with the verbs its speaker says of themselves ended as `gender` ends them, in a
+    language whose verbs show it. The model knows the agent's name and not its voice, and on the
+    call of 30 Dec 2026 a man's voice said "I call" as a woman does. Only "I am" forms: they are the
+    speaker's own whoever is spoken of."""
+    if gender not in ("male", "female"):
+        return text
+    for woman, man in _FIRST_PERSON().get((tag or "").split("-")[0].lower(), ()):
+        wrong, right = (woman, man) if gender == "male" else (man, woman)
+        if wrong in text:
+            text = re.sub(rf"{re.escape(wrong)}(?!{INDIC_LETTER.pattern})", right, text)
+    return text
 
 
 def spoken_swapped(text: str, tag: str | None, *, allowed: str = "") -> str:
@@ -655,6 +674,7 @@ __all__ = [
     "UNINTRODUCED_RULE",
     "WRITTEN_FORM_RULE",
     "Side",
+    "as_said_by",
     "brackets_problem",
     "empty_title",
     "english_problem",

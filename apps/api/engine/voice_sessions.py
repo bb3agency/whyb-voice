@@ -133,10 +133,12 @@ def _speaking(
     own_voice: bool,
     dictionary: tuple[str, int] | None = None,
     studio_gender: str | None = None,
+    gender: Literal["male", "female"] | None = None,
     gains: Mapping[str, float] | None = None,
 ) -> SpeakingConfig:
     """`own_voice` False: a Gnani or Koyal voice that cannot be used now is spoken by its stand-in
-    from the first word. `studio_gender`: of a Studio voice, whose id does not say it."""
+    from the first word. `studio_gender`: of a Studio voice, whose id does not say it. `gender`: of
+    the agent's own voice, whichever company's; its stand-in is chosen to be the same."""
     voice = spoken_voice(cfg)
     ours = cfg.engine_voice_id
     stand_in = stand_in_for(ours) if voice.provider in (GNANI_PROVIDER, KOYAL_PROVIDER) else None
@@ -157,6 +159,7 @@ def _speaking(
     # An agent's own dictionary is Cartesia's, whose id Plivo would refuse.
     named = dictionary if koyal is not None else None
     return SpeakingConfig(
+        gender=gender,
         provider=provider,
         model=(tuning.model if tuning is not None else None) or voice.model,
         voice=voice.voice_id,
@@ -453,6 +456,8 @@ class SessionCall:
     own_voice: bool = True
     #: The gender of a Studio agent's voice, when anybody says it (`voice_service._studio_gender`).
     studio_gender: str | None = None
+    #: The gender of the agent's own voice, when the catalogue says it.
+    gender: Literal["male", "female"] | None = None
     #: What each voice this call may be spoken in needs to be as loud as the others
     #: (`voice_levels.gains_for`), by its provider's id.
     gains: Mapping[str, float] = field(default_factory=dict)
@@ -485,6 +490,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         own_voice=call.own_voice,
         dictionary=agent.dictionary,
         studio_gender=call.studio_gender,
+        gender=call.gender,
         gains=call.gains,
     )
     on_plivo = KOYAL_PROVIDER in (speaking.provider, call.heard_by)

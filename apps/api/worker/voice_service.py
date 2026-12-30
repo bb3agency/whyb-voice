@@ -703,6 +703,7 @@ async def _take(
                     comes_back=facts.may_return,
                     own_voice=await _own_voice(row, facts, agent, request),
                     studio_gender=await _studio_gender(session, agent),
+                    gender=await voice_gender(session, agent.config.engine_voice_id),
                     gains=await gains_for(session, agent.config),
                     heard_by=await _heard_by(row, facts, agent, request),
                 ),

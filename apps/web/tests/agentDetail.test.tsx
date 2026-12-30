@@ -3144,6 +3144,16 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
     );
   });
 
+  it("sends whoever rings it to the campaign that has the script", async () => {
+    await renderClientPage(page, routes({ ...TRAINING_READS, "/v1/agents/agent-1/jobs": JOBS }));
+    await screen.findByRole("combobox", { name: "What to try" });
+    expect(screen.queryByRole("link", { name: "Test it with its script" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Call me" }));
+    expect(screen.getByRole("link", { name: "Test it with its script" }).getAttribute("href")).toBe(
+      "/c/acme/campaigns/camp-1#campaign-test",
+    );
+  });
+
   it("says when no Inbound line or campaign uses it yet", async () => {
     await renderClientPage(page, routes(TRAINING_READS));
     const card = await screen.findByRole("region", { name: "How it does" });

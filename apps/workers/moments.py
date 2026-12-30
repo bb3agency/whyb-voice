@@ -42,7 +42,7 @@ from typing import Any, Final, Literal, Protocol
 
 from whyb_shared.announcements import recorded_lines
 from whyb_shared.call_clock import read_when
-from whyb_shared.call_moments import will_call_us
+from whyb_shared.call_moments import says_it_breaks_up, will_call_us
 from whyb_shared.call_words import Live, table, words
 from whyb_shared.devanagari import one_spelling
 from whyb_shared.ends_call import asks_another_call, asks_to_end_call
@@ -566,6 +566,9 @@ def contradicted(kind: str, at: int, lines: Sequence[Line]) -> bool:
             only_ends_the_call(line.speaker, line.text)
             or will_call_us(line.text, lines[at - 1].text if at else "")
         )
+    if kind in ("frustrated", "complaint") and says_it_breaks_up(line.text):
+        # About the sound, which nobody's mood or business is told by.
+        return True
     if kind == "could_not_answer":
         return not left_open(lines, at)
     if kind == "booking_agreed":

@@ -209,6 +209,8 @@ class SpeakingConfig(BaseModel):
     gain_db: float | None = None
     #: None leaves the loop its own (`voice_lines.stand_in_voice`).
     stand_in: StandInVoice | None = None
+    #: The voice's, for the languages whose verbs show who speaks. None where nobody says it.
+    gender: Literal["male", "female"] | None = None
 
 
 class SessionKeys(BaseModel):

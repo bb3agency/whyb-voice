@@ -8,7 +8,7 @@ from whyb_shared.voice_session import VoiceSession
 
 def wording_of(session: VoiceSession) -> Wording:
     speaking = session.speaking
-    return Wording(speaking.language, speaking.other_languages, session.said_names)
+    return Wording(speaking.language, speaking.other_languages, session.said_names, speaking.gender)
 
 
 __all__ = ["wording_of"]

@@ -107,7 +107,8 @@ def counts(question: str, steps: Sequence[str] = ()) -> bool:
     )
 
 
-#: "Would you like to know more?" in the agent's own lines, by its words (`call_words.json`).
+#: "Would you like to know more?" in the agent's own lines, by its words (`call_words.json`). Beside
+#: `turn_checks._ASKS_TO_TELL`, whose words ask it of a subject.
 _MORE: Final = call_words.LivePattern(
     lambda: call_words.extend(
         call_words.say("asked_questions.more.english"), "asked_questions.more"
@@ -117,12 +118,13 @@ _MORE: Final = call_words.LivePattern(
 
 
 def asks_if_more(sentence: str) -> bool:
-    """A question whether they want to know more, which names nothing new. "Anything else?" is
-    another (`turn_checks.offers_more`): it closes a call."""
+    """A question whether to tell them something, whatever it names: "would you like to know about
+    our service?" and "...about one of our services?" are one question to whoever is asked.
+    "Anything else?" is another (`turn_checks.offers_more`): it closes a call."""
     return (
         checks.is_question(sentence)
         and not checks.offers_more(sentence)
-        and _MORE.search(sentence) is not None
+        and bool(_MORE.search(sentence) or checks._ASKS_TO_TELL.search(sentence))
     )
 
 

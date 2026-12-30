@@ -9,11 +9,12 @@ from dataclasses import dataclass
 import pytest
 from apps.api.agents.call_mistakes import mistakes_in
 from apps.api.insights.detection import left_open
-from apps.workers.moments import stated_on
+from apps.workers.moments import contradicted, stated_on
 from whyb_shared import turn_checks
 from whyb_shared.asked_questions import asks_if_more
 from whyb_shared.call_language import asks_for_language, call_language
 from whyb_shared.call_moments import will_call_us
+from whyb_shared.said_aloud import Wording
 from whyb_shared.speech_stops import SAY_AGAIN_MARK, SpeechRules, SpeechWatch, Spoken
 
 HI, TE = "hi-IN", "te-IN"
@@ -110,6 +111,8 @@ def test_words_the_recogniser_was_unsure_of_may_be_asked_for_again() -> None:
         "क्या आप इसके बारे में और डिटेल्स जानना चाहेंगे?",
         "మీకు దీని గురించి ఇంకా ఏమి details కావాలి?",
         "Would you like to know more about it?",
+        # The second call of that day named "one of our services" in each.
+        "क्या आप हमारे किसी खास सर्विस के बारे में जानना चाहेंगे?",
     ],
 )
 def test_wanting_to_know_more_is_asked_once(question: str) -> None:
@@ -126,7 +129,6 @@ def test_wanting_to_know_more_is_asked_once(question: str) -> None:
 @pytest.mark.parametrize(
     "question",
     [
-        "क्या आप हमारे डिजिटल प्लेटफॉर्म के बारे में जानना चाहेंगे?",
         "आपके क्लिनिक में कितने डॉक्टर हैं?",
         "और आपका क्लिनिक कहाँ है?",
         "మీకు ఇంకా ఏమైనా సహాయం కావాలా?",
@@ -184,3 +186,71 @@ def test_a_question_whose_subject_the_reply_takes_up_was_answered() -> None:
 def test_asking_whether_we_speak_a_language_tells_nobody_theirs() -> None:
     assert not stated_on("Telugu", CAN_YOU_TELUGU)
     assert stated_on("Telugu", "తెలుగులో చెప్పండి.")
+
+
+# -- the second call, 5:22 pm ------------------------------------------------------------------
+
+
+def test_the_everyday_word_is_said_and_not_only_counted_afterwards() -> None:
+    said = Wording(HI).reply("टेक्नोलॉजी के बारे में जानकारी देने के लिए कॉल कर रहे हैं।")
+    assert "जानकारी" not in said and "डिटेल्स" in said
+    assert "formal_words" not in [p.kind for p in turn_checks.turn_problems(said, language=HI)]
+    # "For your information" is no "details".
+    kept = "आपकी जानकारी के लिए, हम संडे को बंद रहते हैं।"
+    assert Wording(HI).reply(kept) == kept
+
+
+@pytest.mark.parametrize(
+    ("gender", "written", "said"),
+    [
+        ("male", "मैं आपको कॉल करती हूँ।", "मैं आपको कॉल करता हूँ।"),
+        ("male", "मैं बता रही हूँ, कल भेजूँगी।", "मैं बता रहा हूँ, कल भेजूँगा।"),
+        ("female", "मैं आपको कॉल करता हूँ।", "मैं आपको कॉल करती हूँ।"),
+        ("male", "क्या आप कॉल करती हैं?", "क्या आप कॉल करती हैं?"),
+        (None, "मैं आपको कॉल करती हूँ।", "मैं आपको कॉल करती हूँ।"),
+    ],
+)
+def test_a_voice_speaks_of_itself_as_its_own(gender: str | None, written: str, said: str) -> None:
+    assert Wording(HI, gender=gender).reply(written) == said
+
+
+def test_a_telugu_line_has_no_such_ending() -> None:
+    line = "నేను మీకు కాల్ చేస్తాను."
+    assert Wording(TE, gender="male").reply(line) == Wording(TE).reply(line)
+
+
+def test_a_call_from_us_is_not_offered_where_none_can_be_booked() -> None:
+    lines = talk(OPENING, "हाँ जी बोलो।", WE_DO, "हाँ ठीक है बाद में 10 minute के बाद call करो।")
+    offer = "ठीक है जी, मैं आपको दस मिनट बाद कॉल करता हूँ।"
+    cannot = SpeechWatch(SpeechRules(), language=HI, others=OTHERS, can_call_back=False)
+    gate = cannot.reply(lines)
+    assert gate.offer(offer) == [] and gate.held_kind == "unbacked_claim"
+    assert "cannot be arranged" in gate.again_note()
+    assert watch().reply(lines).offer(offer) == [offer]
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "वैसे तो पहले मेरा number कैसे मिला?",
+        "आपको मेरा नंबर कहाँ से मिला?",
+        "నా నంబర్ మీకు ఎక్కడ దొరికింది?",
+        "How did you get my number?",
+    ],
+)
+def test_where_the_number_came_from_is_not_made_up(asked: str) -> None:
+    note = watch().note(talk(OPENING, "हाँ जी बोलो।", WE_DO, asked), HI)
+    assert note is not None and "never a source" in note.text
+
+
+def test_asking_for_our_number_is_another_question() -> None:
+    note = watch().note(talk(OPENING, "हाँ जी बोलो।", WE_DO, "आपका नंबर क्या है?"), HI)
+    assert note is None or "never a source" not in note.text
+
+
+def test_a_voice_that_breaks_up_is_no_upset_caller() -> None:
+    line = "नहीं आपका आवाज़ ना बहुत बहुत cut cut के आ रहा है। आपका side से कोई problem होगा।"
+    lines = _turns(OPENING, line)
+    assert contradicted("frustrated", 1, lines)  # type: ignore[arg-type]
+    angry = _turns(OPENING, "कितनी बार फ़ोन करोगे, परेशान मत करो!")
+    assert not contradicted("frustrated", 1, angry)  # type: ignore[arg-type]
