@@ -497,8 +497,7 @@ class CallLedger:
                 heard_s = said.received / BYTES_PER_SECOND
                 rest = left_to_say(said.text, heard_s, self.pace())
                 said.text = said.text[: len(said.text) - len(rest)].strip()
-                if said.message is not None:
-                    said.message["content"] = said.text
+                self._write(said)
                 self._rests.append((rest, said.kind, said.anchor))
             said.complete = said.broken = True
         return bool(self._rests)
@@ -523,6 +522,10 @@ class CallLedger:
 
     def _trim(self, said: Utterance) -> None:
         said.text = self._heard_part(said)
+        self._write(said)
+
+    def _write(self, said: Utterance) -> None:
+        """Its words as they now stand in the conversation, where one with none has no turn."""
         if said.message is None:
             return
         if said.text:

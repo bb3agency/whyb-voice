@@ -14,7 +14,7 @@ from apps.api.agents import service as agents_service
 from apps.api.agents.lifecycle import create_agent, update_agent
 from apps.api.agents.live_apply import converge_agent
 from apps.api.agents.script_on_calls import kept_on_calls
-from apps.api.campaigns import controls, workspace
+from apps.api.campaigns import controls, script_history, workspace
 from apps.api.campaigns.engine_agent import campaign_test_dial, hold_for_direct_call
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
@@ -143,6 +143,21 @@ async def test_a_running_campaign_goes_on_with_the_script_it_started_with() -> N
     await save(CORRECTED)
     await converge_agent(tenant_id=tenant_id, agent_id=agent_id)
     assert await _heard(engine, ref) == (False, True)
+
+
+async def test_the_script_on_calls_outlasts_any_number_of_refused_saves() -> None:
+    """The history is bounded, and the version callers hear is not one it may let go of."""
+    tenant_id, agent_id = await _calling_agent()
+    campaign_id = await _campaign(tenant_id, agent_id, script=None, status="running")
+    async with tenant_session(tenant_id) as session:
+        await workspace.save_script(session, campaign_id, SOUND, author="owner")
+    await _publish(tenant_id, campaign_id)
+    async with tenant_session(tenant_id) as session:
+        for n in range(script_history.KEEP + 1):
+            refused = REFUSED.model_copy(update={"goal": f"{REFUSED.goal} Round {n}."})
+            await workspace.save_script(session, campaign_id, refused, author="owner")
+        kept = await kept_on_calls(session, "campaign", campaign_id)
+    assert kept is not None and kept.opening_line == SOUND.opening_line
 
 
 async def test_a_campaign_that_ended_calls_back_with_the_last_script_that_passed() -> None:

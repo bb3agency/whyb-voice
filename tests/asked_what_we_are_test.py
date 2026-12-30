@@ -174,6 +174,17 @@ def test_ai_is_still_heard_however_it_is_written(said: str) -> None:
     assert says_ai(said)
 
 
+@pytest.mark.parametrize("said", ["మీరు robotఆ", "మీరు AIనా", "ఇది machineఆ", "आप robotहो क्या"])
+def test_an_english_word_with_an_ending_joined_on_is_still_the_question(said: str) -> None:
+    assert may_ask_about_us(said)
+
+
+@pytest.mark.parametrize("said", ["ఈ call recordచేస్తారు", "यह call recordहो रही है"])
+def test_a_notice_with_an_ending_joined_on_still_says_it_is_recorded(said: str) -> None:
+    """Not heard, the opening is taken for one that leaves the notice out and says it twice."""
+    assert says_recorded(said)
+
+
 @pytest.mark.parametrize(
     "said",
     [

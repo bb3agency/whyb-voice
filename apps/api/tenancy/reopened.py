@@ -119,8 +119,8 @@ async def keep_quiet(session: AsyncSession, *, tenant_id: UUID) -> Quieted:
     for follow_up_id in live:
         await pause(session, follow_up_id, reason=REASON)
     booking_calls = await _quiet_bookings(session, tenant_id=tenant_id)
-    # Last: a Follow-up's and a booking's calls were called off by their own doors above, and a
-    # campaign's are held by its pause.
+    # Last: a Follow-up's calls were called off by its own door above, and a campaign's are held by
+    # its pause.
     waiting_calls = await end_for_reopened_account(session)
 
     changes = [

@@ -608,27 +608,37 @@ async def end_for_reopened_account(session: AsyncSession) -> int:
     stays held, because Resume is that owner's word; run this after the campaigns are paused. One
     claimed as the account closed, whose dial rang nobody, would go back to waiting
     (`settle_dialled`), so it ends here too.
+
+    A booking's call is on its booking and not on that list, so it is called off as one whose
+    booking changed, for the booking to say what becomes of it, and is not counted.
     """
+    # Imported here: a booking's calls are written on this module.
+    from apps.api.appointments.calls import STALE_REASON
+
     ended = (
         (
             await session.execute(
                 text(
-                    "UPDATE scheduled_callbacks s SET status = 'missed', settled_at = now(), "
-                    "  last_refusal_rule = NULL, last_refusal_reason = :reason, "
-                    "  updated_at = now() "
+                    "UPDATE scheduled_callbacks s SET settled_at = now(), updated_at = now(), "
+                    f"  status = CASE WHEN {NOT_A_BOOKINGS_SQL} THEN 'missed' "
+                    "    ELSE 'cancelled' END, last_refusal_rule = NULL, "
+                    f"  last_refusal_reason = CASE WHEN {NOT_A_BOOKINGS_SQL} THEN :reason "
+                    "    ELSE :booking END "
                     f"WHERE NOT {_HELD} AND (s.status = 'scheduled' OR (s.status = 'dialing' "
                     "  AND (s.last_call_id IS NULL OR EXISTS (SELECT 1 FROM calls c "
                     "    WHERE c.id = s.last_call_id AND c.status = 'failed' "
-                    "    AND c.not_placed_reason IS NOT NULL)))) RETURNING s.id"
+                    "    AND c.not_placed_reason IS NOT NULL)))) "
+                    f"RETURNING s.id, {NOT_A_BOOKINGS_SQL}"
                 ),
-                {"reason": ACCOUNT_REOPENED_REASON},
+                {"reason": ACCOUNT_REOPENED_REASON, "booking": STALE_REASON},
             )
         )
-        .scalars()
+        .tuples()
         .all()
     )
-    await on_call.restate(session, ended)
-    return len(ended)
+    listed = [row_id for row_id, on_the_list in ended if on_the_list]
+    await on_call.restate(session, listed)
+    return len(listed)
 
 
 async def hold_for_paused_campaigns(session: AsyncSession) -> int:

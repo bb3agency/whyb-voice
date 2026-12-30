@@ -6,6 +6,8 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from pipecat.processors.aggregators.llm_context import LLMContext
+from voice_worker.ledger import CallLedger
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by
 from voice_worker_tests.doubles import VOICE_CHARS_PER_S, Reply, was_sent
@@ -140,3 +142,15 @@ async def test_a_caller_who_cuts_in_is_not_told_what_the_lost_socket_left(stand:
     said = " ".join(said_by(report, "agent"))
     assert said.endswith("Yes.")
     assert "nine" not in said
+
+
+def test_a_line_lost_at_its_first_word_leaves_no_empty_turn() -> None:
+    """The model was told that the agent had taken a turn and said nothing in it."""
+    ledger = CallLedger(LLMContext(messages=[{"role": "user", "content": "till when"}]))
+    ledger.sent("first", "We are open till nine.", kind="line", anchor=1, interruptible=True)
+    ledger.received("first", 1600)
+    assert ledger.break_off(["first"])
+    for text, kind, anchor in ledger.take_unsaid():
+        ledger.sent("again", text, kind=kind, anchor=anchor, interruptible=True)
+    said = [message["content"] for message in ledger.context.messages]
+    assert said == ["till when", "We are open till nine."]
