@@ -28,6 +28,7 @@ from apps.api.engine.dial_lines import LINES_BUSY_RULE
 from apps.api.follow_ups import runner
 from apps.api.follow_ups.runner import settle_orphans
 from apps.api.ingest.service import next_allowed_dial
+from apps.api.integrations.models import INBOUND_SOURCES, enquiry_from
 from apps.workers.callbacks import ON_A_CALL_REASON, dispatch_due_callbacks
 from sqlalchemy import text
 from tests.callback_dispatch_test import _book, _dialable_tenant, _fake_engine, _row
@@ -381,3 +382,9 @@ async def test_what_is_said_of_a_campaign_and_its_people_is_what_happened() -> N
             text("SELECT note FROM scheduled_callbacks WHERE status = 'scheduled'")
         )
     assert note == "The next try, if they do not answer"
+
+
+def test_where_an_enquiry_came_from_is_named_and_never_by_our_own_key() -> None:
+    assert enquiry_from("indiamart") == "Enquiry from IndiaMART"
+    for source in (*INBOUND_SOURCES, "webhook"):
+        assert "_" not in enquiry_from(source)

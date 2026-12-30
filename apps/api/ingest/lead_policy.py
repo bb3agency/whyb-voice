@@ -48,6 +48,7 @@ from apps.api.ingest.models import (
     WEEKDAYS,
 )
 from apps.api.ingest.starting_hours import starting_hours_sql
+from apps.api.integrations.models import enquiry_from
 
 log = get_logger(__name__)
 
@@ -636,7 +637,7 @@ async def release_held(
         phone_e164=str(row[3]),
         requested_at=due,
         booked_at=moment,
-        note=f"New enquiry via {row[2]}, released by the business",
+        note=f"{enquiry_from(str(row[2]))}, released by the business",
         language=None,
     )
     if booked is None:

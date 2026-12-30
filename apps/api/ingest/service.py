@@ -86,6 +86,7 @@ from apps.api.ingest.lead_policy import align, hold_lead, load_plan, when_to_cal
 from apps.api.ingest.sealed_secret import open_source_secret, seal_source_secret
 from apps.api.integrations import events as integration_events
 from apps.api.integrations import service as integrations
+from apps.api.integrations.models import enquiry_from
 from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
 
 log = get_logger(__name__)
@@ -1009,7 +1010,7 @@ async def ingest_lead(
             lead_id=resolved_lead,
             phone_e164=phone,
             lead_name=name,
-            context_note=f"Enquiry via {config.source}",
+            context_note=enquiry_from(config.source),
             why="new_lead",
             campaign=through.campaign,
             number_id=through.number_id,
@@ -1196,7 +1197,7 @@ async def _defer_to_callback(
         phone_e164=phone,
         requested_at=due,
         booked_at=datetime.now(UTC),
-        note=f"Enquiry via {config.source}",
+        note=enquiry_from(config.source),
         language=None,
     )
     await _timeline(
