@@ -299,9 +299,9 @@ export function CampaignResults({
                   </li>
                 ))}
               </ul>
-              {r.leads > r.recent_leads.length && (
+              {r.interested_leads > r.recent_leads.length && (
                 <p className="mt-2 text-meta text-ink-muted">
-                  Showing {formatCount(r.recent_leads.length)} of {formatCount(r.leads)}, goals reached first.
+                  Showing {formatCount(r.recent_leads.length)} of {formatCount(r.interested_leads)}, goals reached first.
                 </p>
               )}
               <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">

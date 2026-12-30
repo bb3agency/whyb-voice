@@ -9,17 +9,30 @@ from uuid import UUID
 
 import pytest
 from apps.api.campaigns import results
-from apps.api.compliance.pacing import pacing_reason, said_now
+from apps.api.campaigns.waiting import waiting_reason
+from apps.api.compliance import dnc
+from apps.api.compliance.pacing import (
+    PERSON_ON_A_CALL_REASON,
+    PERSON_ON_A_CALL_RULE,
+    pacing_reason,
+    said_now,
+)
 from apps.api.compliance.service import PERSON_CONTACT_PACING_RULE
+from apps.api.copilot.console_reads import _campaign_detail
+from apps.api.copilot.tools import ToolContext
 from apps.api.crm import swipe
 from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.session import tenant_session
 from apps.api.worker import in_call_tools
 from apps.workers import pipeline
 from apps.workers.after_call_callbacks import book_requested_callback
+from apps.workers.callbacks import TALKED_AT_ITS_TIME_REASON, dispatch_due_callbacks
 from sqlalchemy import text
+from tests.audit_2026_12_24_after_call_test import CALLER, _promise, _sql
+from tests.audit_2026_12_24_after_call_test import _call as _rang_in
+from tests.callback_dispatch_test import _dialable_tenant
 from tests.callback_test import _tenant as _calling_tenant
-from tests.campaign_controls_test import _account, _campaign
+from tests.campaign_controls_test import _account, _campaign, _lead
 from tests.person_contact_pacing_test import _call
 from whyb_shared.calling_window import IST
 from whyb_shared.engine import ExecutionSnapshot
@@ -60,6 +73,14 @@ def test_only_the_sentence_with_a_day_in_it_is_said_again() -> None:
     assert said_now(held, now, now=now) == held
     paced = pacing_reason(2, now, now=now)
     assert said_now(paced, None, now=now) == "Called twice in the last 24 hours."
+
+
+def test_somebody_on_a_call_is_not_said_to_be_on_it_after_it_ended() -> None:
+    """Their place in the list waits half an hour, and the call they were on was over in one
+    minute: "You are already on a call with this person" stood for the other twenty-nine."""
+    said = waiting_reason(PERSON_ON_A_CALL_RULE, PERSON_ON_A_CALL_REASON)
+    assert said == "They were on another call with you."
+    assert waiting_reason("spend_cap", "Your limit is reached.") == "Your limit is reached."
 
 
 # --- a call back the day's limit refuses is not promised --------------------------------------
@@ -218,3 +239,85 @@ async def test_a_ring_back_after_a_played_message_keeps_the_name_on_the_list() -
     async with tenant_session(account.tenant_id) as session:
         name = await session.scalar(text("SELECT name FROM leads WHERE id = :l"), {"l": lead_id})
     assert name == "Qadir"
+
+
+# --- a call back whose person is talking with us at its time -------------------------------------
+
+
+@pytest.mark.parametrize("minutes_ago,rung", [(4, 0), (90, 1)])
+async def test_somebody_who_rang_in_at_the_promised_time_is_not_rung_again(
+    monkeypatch: pytest.MonkeyPatch, minutes_ago: int, rung: int
+) -> None:
+    """Promised a call at seven, they rang in at one minute to, and were rung ten minutes after
+    they hung up about what they had just settled. A talk of an hour and a half before is another
+    matter: that promise is kept."""
+    monkeypatch.setattr(
+        "apps.api.compliance.service.ist_now", lambda: datetime(2026, 8, 11, 11, 0, tzinfo=UTC)
+    )
+    tenant_id, agent_id = await _dialable_tenant()
+    callback_id = await _promise(tenant_id, agent_id, None)
+    await _sql(
+        tenant_id,
+        "UPDATE scheduled_callbacks SET booked_at = now() - interval '1 day' WHERE id = :c",
+        c=callback_id,
+    )
+    talk = await _rang_in(tenant_id, agent_id, outcome="answered")
+    await _sql(
+        tenant_id,
+        "UPDATE calls SET duration_s = 80, started_at = now() - make_interval(mins => :ago), "
+        "ended_at = now() - make_interval(mins => :ago), "
+        "created_at = now() - make_interval(mins => :ago) WHERE id = :c",
+        c=talk,
+        ago=minutes_ago,
+    )
+    outcome = await dispatch_due_callbacks(tenant_id, 5)
+    row = (
+        await _sql(
+            tenant_id,
+            "SELECT status, last_refusal_reason FROM scheduled_callbacks "
+            "WHERE id = :c AND phone_e164 = :p",
+            c=callback_id,
+            p=CALLER,
+        )
+    ).one()
+    assert outcome["dialled"] == rung
+    if not rung:
+        assert tuple(row) == ("cancelled", TALKED_AT_ITS_TIME_REASON)
+
+
+# --- somebody who asked never to be called ------------------------------------------------------
+
+
+async def test_pip_says_of_a_person_to_follow_up_that_they_may_not_be_rung() -> None:
+    """Interested on the campaign's call, and on the do-not-call list since they rang to say so:
+    Pip named them first among the people to follow up."""
+    account = await _account()
+    campaign_id = await _campaign(account, contacts=1, status="running")
+    phone = "+919876500000"
+    lead_id = await _lead(account, phone=phone, status="interested")
+    call_id = await _call(
+        account.tenant_id,
+        account.agent_id,
+        phone,
+        ago=timedelta(hours=1),
+        campaign_id=campaign_id,
+        status="completed",
+    )
+    await _sql(
+        account.tenant_id, "UPDATE calls SET lead_id = :l WHERE id = :c", l=lead_id, c=call_id
+    )
+
+    async def says() -> str:
+        async with tenant_session(account.tenant_id) as session:
+            return await _campaign_detail(
+                session,
+                ToolContext(account.tenant_id, "owner"),
+                {"campaign_id": str(campaign_id)},
+            )
+
+    assert "never to be rung" not in await says()
+    async with tenant_session(account.tenant_id) as session:
+        await dnc.add_numbers(
+            session, tenant_id=account.tenant_id, raw_numbers=[phone], source="manual"
+        )
+    assert "on the do-not-call list, never to be rung" in await says()

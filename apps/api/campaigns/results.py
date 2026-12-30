@@ -525,6 +525,8 @@ async def summary(
             text(
                 "SELECT l.id, l.name, l.status, max(l.updated_at) AS updated_at "
                 "FROM calls k JOIN leads l ON l.id = k.lead_id "
+                # The people `interested_leads` counts, as the campaign's own tab of them lists.
+                f"JOIN {BECAME_LEADS_SQL} AS bl ON bl.id = l.id "
                 "WHERE k.campaign_id = :cid AND l.deleted_at IS NULL "
                 "GROUP BY l.id, l.name, l.status "
                 "ORDER BY (l.status = 'hot') DESC, updated_at DESC, l.id DESC LIMIT :limit"
@@ -678,16 +680,18 @@ async def follow_up_leads(
     """The people this campaign reached who are leads (`LEAD_BAND`), or asked for a call back on
     the last call read (one called back since has had it), furthest along first. Only the
     campaign's own calls count, so a test call (which has no campaign) never puts somebody here;
-    `test_source` marks a lead the owner first made by testing their own agent."""
+    `test_source` marks a lead the owner first made by testing their own agent, and `never_ring`
+    one on the do-not-call list: they stay, as what they needed may still be owed."""
     rows = (
         await session.execute(
             text(
                 "SELECT l.id, l.name, l.status, l.source, "
                 f"  {_ASKED_LAST_SQL} AS asked_back, "
-                "  count(k.id) AS calls "
+                "  count(k.id) AS calls, EXISTS (SELECT 1 FROM dnc_list d "
+                "    WHERE d.phone_e164 = l.phone_e164) AS never_ring "
                 "FROM calls k JOIN leads l ON l.id = k.lead_id "
                 "WHERE k.campaign_id = :cid AND l.deleted_at IS NULL "
-                "GROUP BY l.id, l.name, l.status, l.source "
+                "GROUP BY l.id, l.name, l.status, l.source, l.phone_e164 "
                 "HAVING l.status = ANY(:band) "
                 f"  OR {_ASKED_LAST_SQL} "
                 "ORDER BY array_position(CAST(:order AS text[]), l.status), "
@@ -709,6 +713,7 @@ async def follow_up_leads(
             "test_source": r[3] == "test_call",
             "asked_back": bool(r[4]),
             "calls": int(r[5]),
+            "never_ring": bool(r[6]),
         }
         for r in rows
     ]

@@ -954,6 +954,8 @@ async def test_results_count_interested_people_apart_from_everyone_called() -> N
     assert summary["leads"] == 4
     assert summary["interested_leads"] == 2
     assert summary["hot_leads"] == 1
+    # Named under "Leads from this campaign", beside a tab that counts two of them.
+    assert [lead["status"] for lead in summary["recent_leads"]] == ["hot", "interested"]
 
 
 async def test_a_campaigns_leads_are_its_own_and_so_is_their_file() -> None:
