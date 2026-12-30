@@ -105,10 +105,9 @@ def shown_digest(raw: object) -> dict[str, Any] | None:
 #: The owner's answer to "Should agents use it on calls?", on `kb_uploads.calls_use`.
 CallsUse = Literal["asked", "yes", "no"]
 
-#: Live sources whose digest was not written from the words they hold now, and those the month's
-#: allowance ran out on, a day later; one that failed is tried again for three days. A site's pages
-#: share the site's one digest.
-OWED_SQL: Final = """
+#: Live files and pages whose digest was not written from the words they hold now, and those the
+#: month's allowance ran out on, a day later; one that failed is tried again for three days.
+_OWED_UPLOADS: Final = """
 SELECT u.id, NULL::uuid AS site_id
 FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
 WHERE s.is_active AND u.site_id IS NULL AND (
@@ -120,8 +119,10 @@ WHERE s.is_active AND u.site_id IS NULL AND (
          AND u.updated_at < now() - interval '1 day'
          AND (u.digest_state <> 'failed' OR u.created_at > now() - interval '3 days')))
   AND EXISTS (SELECT 1 FROM kb_documents d WHERE d.source_id = u.source_id)
-UNION ALL
-SELECT NULL::uuid, k.id FROM kb_sites k
+"""
+#: The same of a website, whose pages share one digest.
+OWED_SITES_SQL: Final = """
+SELECT NULL::uuid AS id, k.id AS site_id FROM kb_sites k
 WHERE k.state = 'ready' AND (
         k.digest_state IS NULL
      OR (k.digest_state = 'ready' AND k.digest->>'of' IS DISTINCT FROM (
@@ -131,25 +132,34 @@ WHERE k.state = 'ready' AND (
      OR (k.digest_state IN ('no_allowance', 'failed', 'writing')
          AND k.updated_at < now() - interval '1 day'
          AND (k.digest_state <> 'failed' OR k.created_at > now() - interval '3 days')))
-LIMIT :n
+  AND EXISTS (SELECT 1 FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
+              WHERE u.site_id = k.id AND s.is_active)
 """
+OWED_SQL: Final = f"{_OWED_UPLOADS} UNION ALL {OWED_SITES_SQL} LIMIT :n"
 
 #: Changes this close together are one writing.
 _TOGETHER_S: Final = 20
+#: A change is told of before its transaction commits: what the later job waits past the window.
+_COMMITTED_BY_S: Final = 10
 
 
 async def queue_digests(session: AsyncSession, *, tenant_id: UUID) -> None:
     """Have what this client's sources say written again where it is owed, in the caller's
-    transaction. One job for a burst of files."""
+    transaction. The first change of a burst is written at once; that job may have looked before
+    the next ones were there, so they have one more, after the burst."""
     from apps.api.reliability.service import enqueue_outbox_once
 
     window = int(datetime.now(UTC).timestamp()) // _TOGETHER_S
-    await enqueue_outbox_once(
-        session,
-        job=DIGEST_JOB,
-        payload={"tenant_id": str(tenant_id)},
-        dedupe_key=f"kb-digests:{tenant_id}:{window}",
-    )
+    key = f"kb-digests:{tenant_id}:{window}"
+    payload = {"tenant_id": str(tenant_id)}
+    if await enqueue_outbox_once(session, job=DIGEST_JOB, payload=payload, dedupe_key=key) is None:
+        after = (window + 1) * _TOGETHER_S + _COMMITTED_BY_S
+        await enqueue_outbox_once(
+            session,
+            job=DIGEST_JOB,
+            payload={**payload, "not_before": after},
+            dedupe_key=f"{key}:after",
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,6 +275,7 @@ async def store_digest(
 __all__ = [
     "ABOUT_CHARS",
     "DIGEST_JOB",
+    "OWED_SITES_SQL",
     "OWED_SQL",
     "POINTS_MAX",
     "POINT_CHARS",
