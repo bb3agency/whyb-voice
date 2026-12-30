@@ -24,6 +24,7 @@ import { useRouter } from "next/navigation";
 import { computerAllows, useAlertPreferences } from "@/lib/api/alertPreferences";
 import { useAttention, type AttentionKind, type AttentionQueue } from "@/lib/api/attention";
 import type { Session } from "@/lib/api/client";
+import { sayGiven } from "@/lib/words/say";
 
 const KEY = (slug: string) => `whyb.desktopAlerts.${slug}`;
 const EVENT = "whyb:desktop-alerts";
@@ -143,7 +144,7 @@ export function useDesktopAlerts(
       const path = href(`/c/${slug}${item.href ?? "/attention"}`);
       let note: Notification;
       try {
-        note = new Notification(item.title, { body: item.detail, tag: item.id });
+        note = new Notification(sayGiven(item.title), { body: sayGiven(item.detail), tag: item.id });
       } catch {
         // Chrome on Android refuses the constructor; there an alert can only come from the service
         // worker, which this phone has once phone alerts are on (its push says the same then).

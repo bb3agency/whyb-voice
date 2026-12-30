@@ -231,7 +231,7 @@ function Row({ item, unreadLabel }: { item: NotificationItem; unreadLabel: strin
           ) : null}
         </span>
         {item.detail ? (
-          <span className="mt-0.5 block break-words text-meta text-ink-muted">{item.detail}</span>
+          <span className="mt-0.5 block break-words text-meta text-ink-muted">{sayGiven(item.detail)}</span>
         ) : null}
         {item.at ? <span className="mt-0.5 block text-meta text-ink-faint">{formatIST(item.at)}</span> : null}
       </span>
