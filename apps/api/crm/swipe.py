@@ -267,15 +267,16 @@ async def contact_agent(session: AsyncSession, lead_id: UUID, requested: UUID | 
 
 
 async def standing_refusal(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, phone: str
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, phone: str, at: datetime
 ) -> DispatchDecision | None:
-    """The dispatch gate's refusal that waiting until a booked time cannot lift
-    (`STANDING_REFUSALS`), or None. The person first, on its own: in `check_dispatch` the
-    hours and the account come before the do-not-call list, so a booking made at night
-    would otherwise never learn the number is on it. Asked by the call-back route and by
-    Pip's call-back actions before they book or move one. An agent that only answers is not
-    refused while a live line in its voice can place the call (D-1019); which assignment the
-    call goes through is decided when it is placed, so `unassigned` is not asked here."""
+    """The dispatch gate's refusal that waiting until `at`, the booked time, cannot lift
+    (`STANDING_REFUSALS`, and the person's calls of the day), or None. The person first, on
+    its own: in `check_dispatch` the hours and the account come before the do-not-call list, so
+    a booking made at night would otherwise never learn the number is on it. Asked by the
+    call-back route and by Pip's call-back actions before they book or move one. An agent that
+    only answers is not refused while a live line in its voice can place the call (D-1019);
+    which assignment the call goes through is decided when it is placed, so `unassigned` is not
+    asked here."""
     from apps.api.agents.dial_through import dial_through
 
     through = await dial_through(session, agent_id=agent_id)
@@ -286,7 +287,7 @@ async def standing_refusal(
     )
     if not decision.allowed and decision.rule in STANDING_REFUSALS:
         return decision
-    return None
+    return await callbacks.over_the_cap(session, tenant_id=tenant_id, phone_e164=phone, at=at)
 
 
 async def schedule_lead_callback(
@@ -314,7 +315,9 @@ async def schedule_lead_callback(
     )
     phone, _name = await lead_phone(session, lead_id)
     agent_id = await contact_agent(session, lead_id, agent_id)
-    refused = await standing_refusal(session, tenant_id=tenant_id, agent_id=agent_id, phone=phone)
+    refused = await standing_refusal(
+        session, tenant_id=tenant_id, agent_id=agent_id, phone=phone, at=at
+    )
     if refused is not None:
         return ScheduleCallbackOut(
             status="blocked", blocked_reason=refused.reason, blocked_rule=refused.rule
@@ -427,7 +430,11 @@ async def change_callback(
     if at is None:
         raise _bad_time("Say when to move it to.")
     refused = await standing_refusal(
-        session, tenant_id=tenant_id, agent_id=UUID(str(row.agent_id)), phone=str(row.phone_e164)
+        session,
+        tenant_id=tenant_id,
+        agent_id=UUID(str(row.agent_id)),
+        phone=str(row.phone_e164),
+        at=at,
     )
     if refused is not None:
         return CallbackChangeOut(

@@ -16,6 +16,7 @@ from apps.api.billing.wallet import Runway
 from apps.api.compliance.service import add_to_dnc
 from apps.api.copilot import notes
 from apps.api.copilot.notes import Thresholds, run_detectors
+from apps.api.crm.service import dashboard
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
@@ -277,6 +278,18 @@ async def test_a_good_week_is_noted_once_and_a_flat_week_is_not() -> None:
     assert first["opened"] == 1 and second["opened"] == 0
     kinds = [r[0] for r in await _notes(tenant_id)]
     assert kinds == ["good_week"]
+
+    # The week goes on: the line says what the dashboard beside it says, not Wednesday's count.
+    for _ in range(5):
+        await _call(tenant_id, at=now - timedelta(hours=1))
+    async with tenant_session(tenant_id) as session:
+        week = await dashboard(session)
+        (said,) = [
+            n
+            for n in await notes.read_notes(session, tenant_id=tenant_id, role="owner")
+            if n.kind == "good_week"
+        ]
+    assert week.calls_7d >= 17 and f"{week.calls_7d} calls" in said.line
 
 
 # --- the daily cap and pruning ----------------------------------------------------------------

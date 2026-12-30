@@ -676,17 +676,18 @@ def _callback_time(raw: str, *, field: str) -> datetime:
 
 
 async def _refuse_standing(
-    session: AsyncSession, actor: ToolActor, *, agent_id: UUID, phone: str
+    session: AsyncSession, actor: ToolActor, *, agent_id: UUID, phone: str, at: datetime
 ) -> None:
-    """The gate's refusals that waiting cannot lift, told before a card (D-893 F4)."""
+    """The gate's refusals that waiting until `at` cannot lift, told before a card (D-893 F4)."""
     from apps.api.crm.swipe import standing_refusal
 
     refused = await standing_refusal(
-        session, tenant_id=actor.tenant_id, agent_id=agent_id, phone=phone
+        session, tenant_id=actor.tenant_id, agent_id=agent_id, phone=phone, at=at
     )
     if refused is not None:
+        lifts = "at that time" if refused.opens_at else "whatever the time"
         raise WriteRefusedError(
-            f"the calling rules refuse this call-back whatever the time: {refused.reason}"
+            f"the calling rules refuse this call-back {lifts}: {refused.reason}"
         )
 
 
@@ -697,7 +698,7 @@ async def _plan_callback_book(
     when = _callback_time(parsed.at, field="at")
     agent_name, _status = await _agent_name_status(session, parsed.agent_id)
     phone, name = await crm_service.lead_phone(session, parsed.lead_id)
-    await _refuse_standing(session, actor, agent_id=parsed.agent_id, phone=phone)
+    await _refuse_standing(session, actor, agent_id=parsed.agent_id, phone=phone, at=when)
     note = None if parsed.note is None else (strip_invisible(parsed.note.strip()) or None)
     # Booking moves the lead's waiting call-back rather than adding a second one
     # (`swipe.schedule_lead_callback`), and gives it this agent and note.
@@ -923,7 +924,11 @@ async def _plan_callback_reschedule(
     when = _callback_time(parsed.at, field="at")
     row = await _waiting_callback(session, parsed.callback_id)
     await _refuse_standing(
-        session, actor, agent_id=UUID(str(row["agent_id"])), phone=str(row["phone_e164"])
+        session,
+        actor,
+        agent_id=UUID(str(row["agent_id"])),
+        phone=str(row["phone_e164"]),
+        at=when,
     )
     current = _ist_words(row["requested_at"])
     return Plan(

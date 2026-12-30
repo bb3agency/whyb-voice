@@ -1243,6 +1243,7 @@ async def _campaign_callers(
                 f"- {p['name'] or 'unnamed'} · {stage_name(p['status'], stages)}"
                 + (" · asked for a call-back" if p["asked_back"] else "")
                 + f" · {p['calls']} call(s) on this campaign"
+                + (" · on the do-not-call list, never to be rung" if p["never_ring"] else "")
                 + (" · first came in on the owner's own test call" if p["test_source"] else "")
             )
             + f" [lead_id {p['id']}]"

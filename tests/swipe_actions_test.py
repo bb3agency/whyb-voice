@@ -15,6 +15,7 @@ the WhatsApp follow-up.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -563,6 +564,45 @@ async def test_a_moved_call_back_drops_the_last_refusal_it_was_waiting_on() -> N
         callbacks_service.CAMPAIGN_PAUSED_RULE,
         callbacks_service.CAMPAIGN_PAUSED_REASON,
     )
+
+
+async def test_two_people_changing_the_same_call_backs_both_get_an_answer() -> None:
+    """One moves what the other calls off, ticked from the other end: each held call-backs the
+    other wanted and waited for the audit log the other held, and one lost the whole selection."""
+    tenant_id, headers, _lead, _phone = await _tenant()
+    agent_id = await _outbound_agent(tenant_id)
+    ids = []
+    for n in range(8):
+        lead_id = uuid7()
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, source, status, "
+                    "created_at, updated_at) VALUES (:id, :t, :a, :p, 'manual', 'new', "
+                    "now(), now())"
+                ),
+                {
+                    "id": lead_id,
+                    "t": tenant_id,
+                    "a": agent_id,
+                    "p": f"+9197{uuid.uuid4().int % 100000000:08d}",
+                },
+            )
+        ids.append(str(await _booked(tenant_id, lead_id, 10 + n)))
+
+    async def change(order: list[str], hour: int) -> httpx.Response:
+        async with _client() as http:
+            return await http.post(
+                "/v1/callbacks/bulk",
+                headers=headers,
+                json={"action": "move", "callback_ids": order, "at": _tomorrow_ist(hour)},
+            )
+
+    for _ in range(3):
+        both = await asyncio.gather(change(ids, 11), change(ids[::-1], 15))
+        assert [r.status_code for r in both] == [200, 200], [r.text[:200] for r in both]
+        assert [r.json()["changed"] for r in both] == [8, 8]
+        assert [r["callback_id"] for r in both[1].json()["results"]] == ids[::-1]
 
 
 async def test_many_call_backs_are_moved_or_called_off_each_on_its_own() -> None:

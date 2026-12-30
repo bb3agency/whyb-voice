@@ -254,13 +254,24 @@ async def caller_variables(
     return known
 
 
+#: The name on the list of the campaign that last rang `:phone`. A campaign that played a message
+#: makes no record of the person, so when they ring back this is the only place that names them.
+_LISTED_NAME_SQL: Final = (
+    "(SELECT listed.name FROM calls rang JOIN campaign_contacts listed "
+    "ON listed.campaign_id = rang.campaign_id AND listed.phone_e164 = rang.to_e164 "
+    "WHERE rang.to_e164 = :phone AND rang.direction = 'outbound' "
+    "AND rang.not_placed_reason IS NULL AND NULLIF(btrim(listed.name), '') IS NOT NULL "
+    "ORDER BY rang.created_at DESC LIMIT 1)"
+)
 #: For a new `leads` row of `:phone` with no name given: the name the person's record under
-#: another agent holds. The lookup below greets them by it, so no call asks for it, and without
-#: this their new record would have none and the next call would not know them.
+#: another agent holds, else the one on the list that rang them. The lookup below greets them by
+#: it, so no call asks for it, and without this their new record would have none and the next call
+#: would not know them.
 NAME_ON_FILE_SQL: Final = (
-    "(SELECT known.name FROM leads known WHERE known.tenant_id = :tid "
+    "COALESCE((SELECT known.name FROM leads known WHERE known.tenant_id = :tid "
     "AND known.phone_e164 = :phone AND known.deleted_at IS NULL "
-    "AND NULLIF(btrim(known.name), '') IS NOT NULL ORDER BY known.updated_at DESC LIMIT 1)"
+    "AND NULLIF(btrim(known.name), '') IS NOT NULL ORDER BY known.updated_at DESC LIMIT 1), "
+    f"{_LISTED_NAME_SQL})"
 )
 
 
@@ -270,12 +281,12 @@ async def _known_caller(
     lead = (
         await session.execute(
             text(
-                "SELECT name FROM leads WHERE phone_e164 = :p AND deleted_at IS NULL "
-                "AND NULLIF(btrim(name), '') IS NOT NULL "
+                "SELECT COALESCE((SELECT name FROM leads WHERE phone_e164 = :phone "
+                "AND deleted_at IS NULL AND NULLIF(btrim(name), '') IS NOT NULL "
                 # The lead this agent holds first, then the newest of any other agent's.
-                "ORDER BY (agent_id = :aid) DESC, updated_at DESC LIMIT 1"
+                f"ORDER BY (agent_id = :aid) DESC, updated_at DESC LIMIT 1), {_LISTED_NAME_SQL})"
             ),
-            {"p": phone_e164, "aid": agent_id},
+            {"phone": phone_e164, "aid": agent_id},
         )
     ).scalar()
     name = clean_name(lead)

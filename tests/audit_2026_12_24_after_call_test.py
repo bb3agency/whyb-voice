@@ -175,7 +175,11 @@ async def test_a_call_for_later_is_refused_at_once_and_a_booked_one_ends_at_its_
 
     async with tenant_session(tenant_id) as session:
         refused = await swipe.standing_refusal(
-            session, tenant_id=tenant_id, agent_id=agent_id, phone=CALLER
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            phone=CALLER,
+            at=datetime.now(UTC) + timedelta(hours=1),
         )
     assert refused is not None and refused.rule == RULE
 

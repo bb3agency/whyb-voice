@@ -911,8 +911,9 @@ describe("one campaign's page", () => {
               not_captured: 1,
             },
           ],
-          leads: 1,
-          recent_leads: [{ id: "lead-1", name: "రాము", status: "contacted", updated_at: "2026-10-14T05:00:00Z" }],
+          leads: 9,
+          interested_leads: 3,
+          recent_leads: [{ id: "lead-1", name: "రాము", status: "interested", updated_at: "2026-10-14T05:00:00Z" }],
         }),
       }),
     );
@@ -926,6 +927,8 @@ describe("one campaign's page", () => {
     expect(container.textContent).toContain("Registered on the app");
     expect(container.textContent).toContain("Not given");
     expect(screen.getByRole("button", { name: "All its leads" })).toBeTruthy();
+    // Counted as the Leads tab beside it counts them, not everybody the campaign called.
+    expect(container.textContent).toContain("Showing 1 of 3, goals reached first.");
   });
 
   it("starts a finished campaign again from where it stopped (0.4.47)", async () => {

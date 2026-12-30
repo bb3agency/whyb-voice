@@ -265,7 +265,20 @@ def when_text(at: datetime, *, now: datetime | None = None) -> str:
 def pacing_reason(cap: int, opens_at: datetime, *, now: datetime | None = None) -> str:
     """The owner's sentence for the per-person cap."""
     times = "once" if cap == 1 else "twice" if cap == 2 else f"{cap} times"
-    return f"Called {times} in the last 24 hours. Can call again {when_text(opens_at, now=now)}."
+    return f"Called {times} in the last 24 hours. {_AGAIN}{when_text(opens_at, now=now)}."
+
+
+_AGAIN: Final = "Can call again "
+
+
+def said_now(reason: str, opens_at: datetime | None, *, now: datetime | None = None) -> str:
+    """A stored `pacing_reason`, its day said as of `now`: the "tomorrow" of the evening it was
+    written in is today once midnight has passed. With no `opens_at` the day is left out. Any
+    other sentence is returned as it is."""
+    head, again, _ = reason.partition(_AGAIN)
+    if not again:
+        return reason
+    return head.rstrip() if opens_at is None else f"{head}{again}{when_text(opens_at, now=now)}."
 
 
 __all__ = [
@@ -283,5 +296,6 @@ __all__ = [
     "person_on_a_call",
     "recently_called_opens_at",
     "recently_called_waiting",
+    "said_now",
     "when_text",
 ]

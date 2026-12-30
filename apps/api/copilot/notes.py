@@ -648,10 +648,18 @@ async def read_notes(
                 )
             ).all()
         }
+    # The week goes on after its note is written, beside the same figures on the dashboard: it is
+    # said with this moment's, and not at all once the week is no longer up.
+    weeks = [str(r[0]) for r in rows if r[1] == "good_week"]
+    if weeks:
+        found = await detect_good_week(session, now=at, thresholds=Thresholds.from_settings())
+        payloads |= dict.fromkeys(weeks, found[0].payload if found else {})
     # The lines name the people as this business does ("most interested users", G6-6).
     words = await caller_words_for(session, tenant_id) if rows else CallerWords()
     notes: list[NoteView] = []
     for note_id, kind, _payload, created_at, seen_at in rows:
+        if kind == "good_week" and not payloads[str(note_id)]:
+            continue
         composed = _compose(
             str(kind), payloads[str(note_id)], role=role, gap_labels=labels, words=words
         )
