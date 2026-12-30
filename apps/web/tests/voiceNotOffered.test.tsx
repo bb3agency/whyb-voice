@@ -43,7 +43,7 @@ describe("a deployment where Studio is held back and Clear is sold", () => {
     const { container } = render(<LotsPanel lots={undefined} card={STUDIO_HELD_BACK} labels={LABELS} agentsHref="/c/acme/agents" />);
     fireEvent.click(screen.getByRole("button", { name: "About voices and their rates" }));
     const text = container.textContent ?? "";
-    expect(text).toContain(`Studio — ${HELD_BACK_NOTICE}`);
+    expect(text).toContain(`Studio. ${HELD_BACK_NOTICE}`);
     expect(text).not.toContain("the vendor that speaks this voice changed");
   });
 

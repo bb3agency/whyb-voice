@@ -273,7 +273,8 @@ describe("the people on the campaign", () => {
     await waitFor(() =>
       expect(bodyOf(calls.find((call) => call.path === `${PEOPLE}/move`))).toEqual({ contact_ids: ["p1", "p2"], to_campaign_id: OTHER }),
     );
-    expect(await screen.findByText(/1 person moved. 1 already called/)).toBeTruthy();
+    // On the message, and in the region a screen reader hears.
+    expect((await screen.findAllByText(/1 person moved. 1 already called/)).length).toBeGreaterThan(0);
   });
 
   it("says how many were put back, and not those left out by number", async () => {

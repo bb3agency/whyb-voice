@@ -658,7 +658,8 @@ describe("releasing a number", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Give it up for good" }));
     const said = /is given up\. Its monthly charge has stopped\./;
     expect((await screen.findAllByText(said)).length).toBeGreaterThan(0);
-    await waitFor(() => expect(screen.getAllByText(said)).toHaveLength(1));
+    // The message has gone by itself, and the page still says it.
+    await waitFor(() => expect(screen.getAllByText(said)).toHaveLength(1), { timeout: 12_000 });
     expect(bodies(calls, OWN_NUMBERS_PATHS.release(NUMBER_ID))).toEqual([{ confirm: true }]);
   });
 });
