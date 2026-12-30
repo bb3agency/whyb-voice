@@ -144,7 +144,7 @@ async def test_a_stop_that_fails_is_tried_again_however_late(
     await _playing(handle)
 
     async def away(_call: str) -> bool:
-        raise ProblemError(kind="dependency", code="engine_unreachable", title="Away")
+        raise ProblemError(kind="dependency", code="engine_unreachable", title="Away", detail="")
 
     with monkeypatch.context() as patched:
         patched.setattr(carrier, "hang_up", away)

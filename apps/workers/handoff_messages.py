@@ -17,10 +17,9 @@ sentence, redacted before it is stored and again here. Hard rule 6: ids only in 
 
 WHO AGREED. Meta asks a business to be able to show that a person agreed to its messages, by any
 means (developers.facebook.com/documentation/business-messaging/whatsapp/getting-opt-in, read 30 Dec
-2026). For these people it is the owner's word, given on the save of this agent's list, whose screen
-says so beside its WhatsApp switch. A list last saved before that screen existed gives no such word,
-and nothing marks it but `takes_urgent`, which is off until a save turns it on: only somebody chosen
-for urgent calls counts as agreed. A person's own word stands above the owner's, either way.
+2026). `compliance/hand_over_optin` holds that record for these people: a number it does not name
+gets no WhatsApp, whatever the agent's switch says, and neither does one whose own alerts were
+switched off since (`whatsapp_alert_optin_ledger`). The app, the bell and email wait on neither.
 """
 
 from __future__ import annotations
@@ -41,6 +40,7 @@ from whyb_shared.engine import CALLER_HIDDEN_VARIABLE
 from apps.api.agents.handoff import redacted_brief
 from apps.api.agents.handoff_messages import KINDS, Kind, template_for
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.hand_over_optin import agreed_at
 from apps.api.core.alerting import alert
 from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.errors import ProblemError
@@ -204,27 +204,25 @@ class _Person:
     destination: Destination
 
 
-async def _person(session: AsyncSession, member_id: UUID) -> _Person | None:
+async def _person(session: AsyncSession, tenant_id: UUID, member_id: UUID) -> _Person | None:
     row = (
         await session.execute(
             text(
-                "SELECT m.label, m.phone_e164, CASE WHEN m.takes_urgent THEN m.updated_at END, "
-                "w.status, w.captured_at "
-                "FROM agent_handoff_members m LEFT JOIN LATERAL ("
-                "  SELECT status, captured_at FROM whatsapp_alert_optin_ledger k "
+                "SELECT m.label, m.phone_e164, (SELECT k.status FROM whatsapp_alert_optin_ledger k "
                 "  WHERE k.tenant_id = m.tenant_id AND k.phone_e164 = m.phone_e164 "
-                "  ORDER BY k.captured_at DESC, k.created_at DESC LIMIT 1) w ON true "
-                "WHERE m.id = :id"
+                "  ORDER BY k.captured_at DESC, k.created_at DESC LIMIT 1) = 'withdrawn' "
+                "FROM agent_handoff_members m WHERE m.id = :id"
             ),
             {"id": member_id},
         )
     ).first()
     if row is None:
         return None
-    agreed: datetime | None = {"granted": row[4], None: row[2]}.get(row[3])
+    phone = str(row[1])
+    agreed = await agreed_at(session, tenant_id=tenant_id, phones=[phone])
     return _Person(
         name=shown_or(row[0], "Somebody")[:_NAME_CHARS],
-        destination=Destination(to_e164=str(row[1]), opt_in_at=agreed),
+        destination=Destination(to_e164=phone, opt_in_at=None if row[2] else agreed.get(phone)),
     )
 
 
@@ -250,7 +248,7 @@ async def send_hand_over_whatsapp(ctx: dict[str, Any], payload: dict[str, Any]) 
     }
     async with tenant_session(tenant_id) as session:
         told = await read_told(session, attempt_id)
-        person = await _person(session, member_id)
+        person = await _person(session, tenant_id, member_id)
         if told is None or person is None or not told.whatsapp_on:
             return "not_needed"
         template = template_for(kind, urgent=told.urgent, settings=settings)
@@ -266,7 +264,7 @@ async def send_hand_over_whatsapp(ctx: dict[str, Any], payload: dict[str, Any]) 
             return stale
         taker = None
         if kind == "taken" and told.taken_by is not None:
-            taker = await _person(session, told.taken_by)
+            taker = await _person(session, tenant_id, told.taken_by)
         variables = whatsapp_variables(kind, told, who=taker.name if taker else "Somebody")
         call_id = told.call_id
     if person.destination.opt_in_at is None:

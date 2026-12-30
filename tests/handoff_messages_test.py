@@ -14,6 +14,9 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import handoff_messages
+from apps.api.compliance.audit import write_audit
+from apps.api.compliance.caller_ref import active_caller_ref
+from apps.api.compliance.hand_over_optin import AGREED_ACTION, NOTICE_VERSION
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -65,7 +68,26 @@ class Line:
         )
 
 
-async def _line(*, urgent: bool = True, rang: tuple[str, ...] = tuple(PEOPLE)) -> Line:
+async def _agreed(line: Line, *names: str) -> None:
+    """The business said, on the save of its list, that these people agreed."""
+    async with tenant_session(line.tenant_id) as session:
+        for name in names:
+            ref = active_caller_ref(line.tenant_id, PEOPLE[name]).ref
+            await write_audit(
+                session,
+                action=AGREED_ACTION,
+                actor_type="system",
+                tenant_id=line.tenant_id,
+                object_id=f"{NOTICE_VERSION}:{ref}",
+            )
+
+
+async def _line(
+    *,
+    urgent: bool = True,
+    rang: tuple[str, ...] = tuple(PEOPLE),
+    agreed: tuple[str, ...] = tuple(PEOPLE),
+) -> Line:
     created = await create_org_with_receptionist(
         name="Hand over told",
         slug=f"hand-told-{uuid.uuid4().hex[:8]}",
@@ -124,6 +146,7 @@ async def _line(*, urgent: bool = True, rang: tuple[str, ...] = tuple(PEOPLE)) -
         rang=[line.people[name] for name in rang],
         reason=REASON,
     )
+    await _agreed(line, *agreed)
     return line
 
 
@@ -340,13 +363,18 @@ async def test_a_person_who_stopped_our_whatsapp_is_not_messaged(meta: Meta) -> 
     assert meta.sent == []
 
 
-async def test_a_person_never_saved_with_the_consent_line_is_not_messaged(meta: Meta) -> None:
-    line = await _line(urgent=False, rang=("Ravi",))
-    await line.run("UPDATE agent_handoff_members SET takes_urgent = false")
-    await line.tell("ringing")
-    job = (await line.queued(handoff_messages.WHATSAPP_JOB))[0]
-    assert await worker.send_hand_over_whatsapp({}, job) == "not_agreed"
-    assert meta.sent == []
+async def test_a_person_nobody_said_agreed_has_no_whatsapp_and_the_miss_is_still_told(
+    meta: Meta, mail: list[dict[str, str]]
+) -> None:
+    line = await _line(rang=("Ravi", "Meena"), agreed=("Meena",))
+    await _owner(line, f"owner-{uuid.uuid4().hex[:8]}@example.com")
+    await line.tell("missed")
+    ravi, meena = await line.queued(handoff_messages.WHATSAPP_JOB)
+    assert await worker.send_hand_over_whatsapp({}, ravi) == "not_agreed"
+    assert await worker.send_hand_over_whatsapp({}, meena) == "sent"
+    assert [m.to_e164 for m in meta.sent] == [PEOPLE["Meena"]]
+    [job] = await line.queued(handoff_messages.MISSED_JOB)
+    assert await worker.tell_urgent_missed({}, job) == "sent" and len(mail) == 1
 
 
 async def test_a_caller_who_showed_the_business_its_own_number_has_none_to_ring(
