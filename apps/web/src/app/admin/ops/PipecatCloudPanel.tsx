@@ -16,6 +16,7 @@ import {
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCount,
   formatCountOf,
   formatIST,
 } from "@/components/ui";
@@ -123,7 +124,7 @@ function Hosted({ data, headingLevel }: { data: PipecatCloudOverview; headingLev
         {data.agent ? (
           <div ref={made.ref} tabIndex={-1} className="space-y-4 outline-none">
             <AgentFacts agent={data.agent} data={data} />
-            <Scaling agent={data.agent} />
+            <Scaling agent={data.agent} callsNow={data.active_total ?? 0} />
             <CallServiceTest />
           </div>
         ) : (
@@ -197,13 +198,41 @@ function AgentFacts({ agent, data }: { agent: PipecatCloudAgent; data: PipecatCl
   );
 }
 
-function Scaling({ agent }: { agent: PipecatCloudAgent }) {
+/** The API's own limit (`pipecat_cloud_routes.MAX_AGENTS`). */
+const MOST_COPIES = 50;
+const MINUTES_IN_A_DAY = 1_440;
+
+/** What the typed figures will do once saved: one copy carries one call, and a warm one bills all day. */
+function scalingEffects(
+  agent: PipecatCloudAgent,
+  least: string,
+  most: string,
+  callsNow: number,
+): string[] {
+  if (![least, most].every((typed) => /^\d+$/.test(typed.trim()))) return [];
+  const [warm, all] = [Number(least), Number(most)];
+  if (warm > all || all < 1 || all > MOST_COPIES) return [];
+  const says: string[] = [];
+  if (warm !== (agent.min_agents ?? 0))
+    says.push(
+      warm === 0
+        ? "With none kept warm, a caller waits while one starts."
+        : `${warm} kept warm ${warm === 1 ? "bills" : "bill"} ${formatCount(warm * MINUTES_IN_A_DAY)} minutes a day, with or without calls.`,
+    );
+  if (all !== agent.max_agents) says.push(`${formatCountOf(all, "call")} at once, for all clients together.`);
+  if (all < callsNow) says.push(`${formatCount(callsNow)} are on now, so no new one starts until some end.`);
+  return says;
+}
+
+function Scaling({ agent, callsNow }: { agent: PipecatCloudAgent; callsNow: number }) {
   const [least, setLeast] = useState(String(agent.min_agents ?? 0));
   const [most, setMost] = useState(String(agent.max_agents ?? 1));
   const [problem, setProblem] = useState<string | null>(null);
   const mostBox = useRef<HTMLInputElement>(null);
   const leastBox = useRef<HTMLInputElement>(null);
   const problemId = useId();
+  const effectsId = useId();
+  const effects = scalingEffects(agent, least, most, callsNow);
   useUnsavedGuard(least !== String(agent.min_agents ?? 0) || most !== String(agent.max_agents ?? 1));
   const save = useSetPipecatCloudScaling();
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
@@ -219,17 +248,20 @@ function Scaling({ agent }: { agent: PipecatCloudAgent }) {
         ].find(({ value }) => !/^\d+$/.test(value.trim()));
         const over = !bad && Number(least) > Number(most);
         const none = !bad && Number(most) < 1;
+        const many = !bad && Number(most) > MOST_COPIES;
         setProblem(
           bad
             ? "Use whole numbers."
             : none
               ? "The most at once is 1 or more, or no call could run."
-              : over
-                ? "Kept warm cannot be more than the most at once."
-                : null,
+              : many
+                ? `The most at once is ${MOST_COPIES} or fewer.`
+                : over
+                  ? "Kept warm cannot be more than the most at once."
+                  : null,
         );
-        if (bad || none || over) {
-          (bad?.box ?? (none ? mostBox : leastBox)).current?.focus();
+        if (bad || none || many || over) {
+          (bad?.box ?? (none || many ? mostBox : leastBox)).current?.focus();
           return;
         }
         feedback.run({ min_agents: Number(least), max_agents: Number(most) });
@@ -263,6 +295,7 @@ function Scaling({ agent }: { agent: PipecatCloudAgent }) {
         <ActionButton
           type="submit"
           variant="secondary"
+          aria-describedby={effects.length > 0 ? effectsId : undefined}
           status={feedback.status}
           pendingLabel="Saving…"
           successLabel="Saved"
@@ -270,6 +303,11 @@ function Scaling({ agent }: { agent: PipecatCloudAgent }) {
           Save copies
         </ActionButton>
       </div>
+      {effects.length > 0 && (
+        <p id={effectsId} className="text-meta text-ink-muted">
+          {effects.join(" ")}
+        </p>
+      )}
       {problem && <FieldMessage id={problemId}>{problem}</FieldMessage>}
       {save.error != null && <ProblemNotice error={save.error} />}
     </form>

@@ -205,6 +205,31 @@ describe("PipecatCloudPanel", () => {
     );
   });
 
+  it("says what the typed copies will do before they are saved, and refuses more than can be had", async () => {
+    const { calls } = renderAdminPage(<FoldGroup rows><PipecatCloudPanel access={ALLOWED} /></FoldGroup>, {
+      [PIPECAT_CLOUD_PATH]: { ...HOSTED, active_total: 6 },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Call loop on Pipecat Cloud" }));
+    const warm = await screen.findByRole("textbox", { name: "Kept warm" });
+    const most = screen.getByRole("textbox", { name: "Most at once" });
+    const save = screen.getByRole("button", { name: "Save copies" });
+    const says = () => document.getElementById(save.getAttribute("aria-describedby") ?? "")?.textContent ?? null;
+    expect(says()).toBeNull();
+
+    fireEvent.change(warm, { target: { value: "3" } });
+    expect(says()).toBe("3 kept warm bill 4,320 minutes a day, with or without calls.");
+    fireEvent.change(warm, { target: { value: "0" } });
+    fireEvent.change(most, { target: { value: "4" } });
+    expect(says()).toBe(
+      "With none kept warm, a caller waits while one starts. 4 calls at once, for all clients together. 6 are on now, so no new one starts until some end.",
+    );
+
+    fireEvent.change(most, { target: { value: "51" } });
+    fireEvent.click(save);
+    expect(screen.getByText("The most at once is 50 or fewer.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
   it("leaves the reader on the next session once one is stopped", async () => {
     const other = { ...HOSTED.active![0], session_id: "1e7b3a0f-6d6e-4c37-9c0a-6f5a0b0c1d2e", created_at: "2026-12-11T09:00:00Z" };
     let active = [HOSTED.active![0], other];
