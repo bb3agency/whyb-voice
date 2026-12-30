@@ -345,6 +345,23 @@ describe("archived campaigns (F-10)", () => {
   });
 });
 
+describe("putting away a campaign that will not go on", () => {
+  it.each([
+    ["one stopped half-way", { status: "paused" }, true],
+    ["a draft whose repeat ran, which is never deleted", { status: "draft" }, true],
+    ["one that is calling", { status: "running" }, false],
+    ["a draft that never called", { status: "draft", launched_at: null }, false],
+  ] as const)("%s", async (_what, over, offered) => {
+    await renderClientPage(<ToastProvider>{listPage()}</ToastProvider>, {
+      "/v1/me": ME,
+      [LIST_PATH]: pageFixture([{ ...FINISHED, launched_at: "2026-10-14T04:30:00Z", ...over }]),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "More for Old reminders" }));
+    await screen.findByRole("menuitem", { name: "Duplicate" });
+    expect(screen.queryByRole("menuitem", { name: "Archive" }) !== null).toBe(offered);
+  });
+});
+
 describe("archiving a campaign that promised call-backs (D-1218)", () => {
   it("says how many are called off, before and after, and that Undo does not bring them back", async () => {
     await renderClientPage(<ToastProvider>{listPage()}</ToastProvider>, {
