@@ -4,16 +4,27 @@ nobody is rung by the old time until it has one again."""
 from __future__ import annotations
 
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
-from apps.api.appointments import calendar_sync
+from apps.api.appointments import calendar_sync, in_call
 from apps.api.appointments import service as bookings
 from apps.api.appointments.calls import CallRef, still_wanted
 from apps.api.crm.attention import bookings_waiting
 from apps.api.db.session import tenant_session
+from sqlalchemy import text
 from tests.appointments_calendar_test import PERSON, _channel, _in_google, _move, _push
-from tests.appointments_support import Calendar, all_day, clinic, google, held, history, soon, times
+from tests.appointments_support import (
+    RAVI,
+    Calendar,
+    all_day,
+    clinic,
+    google,
+    held,
+    history,
+    soon,
+    times,
+)
 
 __all__ = ["google"]
 
@@ -102,4 +113,17 @@ async def test_a_time_somebody_asked_for_on_a_call_is_settled_as_before(google: 
             session, row, tenant_id=tenant_id, wanted_at=None, words="later", by=PERSON
         )
     await _move(tenant_id, before.id, soon())
+    assert (await held(tenant_id, before.id)).state == "wants_time"
+
+
+@pytest.mark.parametrize("said", ["", "coming"])
+async def test_somebody_who_rings_in_about_it_is_told_no_time(google: Calendar, said: str) -> None:
+    """FAILS IF: the agent reads out the time the business has just taken away."""
+    tenant_id, before, _, _ = await _made_all_day(google, soon(4))
+    async with tenant_session(tenant_id) as session:
+        agent_id = await session.scalar(text("SELECT id FROM agents LIMIT 1"))
+    answer = await in_call.answer(
+        tenant_id, agent_id=agent_id, call_id=uuid4(), phone_e164=RAVI, args={"answer": said}
+    )
+    assert (answer.status, "no time stands" in answer.say) == ("ask_time", True)
     assert (await held(tenant_id, before.id)).state == "wants_time"
