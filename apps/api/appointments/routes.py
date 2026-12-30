@@ -23,6 +23,7 @@ from apps.api.appointments import calendar_sync, calls, lists, rules, service
 from apps.api.appointments import schemas as s
 from apps.api.appointments import settings as own
 from apps.api.appointments.models import CALL_KINDS, State
+from apps.api.compliance import dnc
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import may_ring, next_ring_opening
 from apps.api.core.auth import client_request_ip, requires
@@ -930,7 +931,14 @@ async def call_now(
     stopped = await service.calls_stopped(session, _tenant(principal))
     if stopped is not None:
         raise ProblemError.conflict("appointment_calls_stopped", stopped)
-    if await service.on_do_not_call(session, [row.phone_e164]):
+    blocked = await dnc.check_number(session, tenant_id=_tenant(principal), raw=row.phone_e164)
+    if blocked.scope == "global":
+        raise ProblemError.conflict(
+            "appointment_cannot_be_called",
+            "We have blocked this number for every business, so it cannot be called from here.",
+            remediation="Write to us if you think this is a mistake.",
+        )
+    if blocked.suppressed:
         raise ProblemError.conflict(
             "appointment_cannot_be_called",
             "This number is on your do-not-call list.",

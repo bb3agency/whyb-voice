@@ -18,7 +18,7 @@ from apps.api.copilot.appointment_actions import APPOINTMENTS_LIST
 from apps.api.copilot.tools import ToolContext
 from apps.api.crm import attention
 from apps.api.crm.one_call import make_lead
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.workers.appointments import appointment_tick
 from apps.workers.callbacks import dispatch_due_callbacks
@@ -410,6 +410,25 @@ async def test_call_now_says_when_a_number_may_not_be_called() -> None:
     assert (pressed.status_code, pressed.json()["detail"]) == (
         409,
         "This number is on your do-not-call list.",
+    )
+
+
+async def test_call_now_does_not_send_the_desk_to_a_list_that_is_not_theirs() -> None:
+    """FAILS IF: a number we blocked for everybody is said to be on the clinic's own list, which
+    they would open and not find it on."""
+    tenant_id, _, _ = await clinic()
+    phone = f"+9198{uuid4().int % 10**8:08d}"
+    row = await book(tenant_id, soon(), phone=phone)
+    async with untenanted_session() as session:
+        await dnc.add_global_numbers(session, raw_numbers=[phone], source="regulator")
+        await session.commit()
+    async with _client() as http:
+        pressed = await http.post(f"{BASE}/{row.id}/call-now", headers=await _owner(tenant_id))
+    said = pressed.json()
+    assert (pressed.status_code, said["detail"], said.get("remediation")) == (
+        409,
+        "We have blocked this number for every business, so it cannot be called from here.",
+        "Write to us if you think this is a mistake.",
     )
 
 
