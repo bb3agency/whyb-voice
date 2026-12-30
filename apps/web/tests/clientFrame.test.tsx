@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Phone } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

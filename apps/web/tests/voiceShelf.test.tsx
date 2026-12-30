@@ -1,5 +1,5 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
 import { AgentIdentity } from "@/app/c/[slug]/agents/AgentIdentity";
 import { ClientEngineVoices } from "@/components/engineCatalogueList";
