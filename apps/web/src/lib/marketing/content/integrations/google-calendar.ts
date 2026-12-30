@@ -31,7 +31,7 @@ export const page: IntegrationPageCopy = {
         },
         {
           kind: "p",
-          text: "The time is checked again at the moment of booking. If someone took it seconds earlier, the agent says so and offers another. The new event has the reason as its title and the caller's number inside.",
+          text: "The time is checked again at the moment of booking. If someone took it seconds earlier, the agent says so and offers another. The new event has the caller's name as its title, when we know it, and their number inside.",
         },
       ],
     },
