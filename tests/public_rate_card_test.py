@@ -32,9 +32,8 @@ from pathlib import Path
 
 import pytest
 from apps.api.billing.credit_packs import PACK_CATALOGUE, pack_talk_time_minutes
+from apps.api.billing.open_voices import _NOT_YET_OPENED_NOTICE, _UNPRICED_VOICE_NOTICE
 from apps.api.billing.payment_routes import (
-    _NOT_YET_OPENED_NOTICE,
-    _UNPRICED_VOICE_NOTICE,
     RATE_CARD_CACHE_CONTROL,
     CreditPackOut,
     CreditPacksOut,

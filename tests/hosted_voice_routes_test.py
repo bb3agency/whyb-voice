@@ -24,7 +24,7 @@ from apps.api.agents.hosted_voices import (
 from apps.api.agents.languages import BUILT_LANGUAGES
 from apps.api.agents.models import PlatformVoiceCatalogEntry
 from apps.api.agents.voice_sync import sync_voice_catalogue
-from apps.api.billing.payment_routes import voice_tier_not_offered
+from apps.api.billing.open_voices import voice_tier_not_offered
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine.catalogue import HostedVoice
@@ -290,7 +290,7 @@ async def test_studio_is_on_sale_only_with_its_voices_listed_its_minute_attested
 ) -> None:
     from datetime import UTC, datetime
 
-    from apps.api.billing import payment_routes
+    from apps.api.billing import open_voices
     from apps.api.core.settings import get_settings
 
     now = datetime.now(UTC)
@@ -302,20 +302,20 @@ async def test_studio_is_on_sale_only_with_its_voices_listed_its_minute_attested
     async def _listed(session: Any) -> bool:
         return listed
 
-    monkeypatch.setattr(payment_routes, "attested_rate_keys", _attested)
+    monkeypatch.setattr(open_voices, "attested_rate_keys", _attested)
     monkeypatch.setattr("apps.api.agents.studio_voices.studio_voices_listed", _listed)
     monkeypatch.setattr(get_settings(), "cartesia_api_key", None)
     listed = False
     async with admin_session() as session:
-        assert not await payment_routes._studio_on_sale(session, engine="fake", at=now)
-        assert not await payment_routes._studio_on_sale(session, engine=ENGINE, at=now)
+        assert not await open_voices.studio_on_sale(session, engine="fake", at=now)
+        assert not await open_voices.studio_on_sale(session, engine=ENGINE, at=now)
         attested.add("byok_llm_voice")
         listed = True
-        assert not await payment_routes._studio_on_sale(session, engine=ENGINE, at=now)
+        assert not await open_voices.studio_on_sale(session, engine=ENGINE, at=now)
         monkeypatch.setattr(get_settings(), "cartesia_api_key", "ck-test")
-        assert await payment_routes._studio_on_sale(session, engine=ENGINE, at=now)
+        assert await open_voices.studio_on_sale(session, engine=ENGINE, at=now)
         listed = False
-        assert not await payment_routes._studio_on_sale(session, engine=ENGINE, at=now)
+        assert not await open_voices.studio_on_sale(session, engine=ENGINE, at=now)
 
 
 @pytest.mark.parametrize(

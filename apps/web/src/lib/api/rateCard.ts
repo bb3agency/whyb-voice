@@ -185,7 +185,7 @@ export function tierLabel(card: PublicRateCard, voice: VoiceTier): string {
 /**
  * **THE VOICE NO AGENT CAN BE PUT ON ON THIS DEPLOYMENT, AND THE ONE SENTENCE THAT SAYS SO.**
  *
- * The server decides both (`billing/payment_routes.voice_tier_not_offered`), because the
+ * The server decides both (`billing/open_voices.voice_tier_not_offered`), because the
  * answer follows the voice engine: a rung whose minute has no attested invoice figure is not
  * offered (D-629, hard rule 7). A rate the buyer cannot be put on still prices credit bought
  * today, so the
@@ -199,6 +199,11 @@ export function voiceNotOffered(card: PublicRateCard): VoiceTier | null {
 /** The server's sentence for `voiceNotOffered`, rendered verbatim, or null. */
 export function voiceNotOfferedNotice(card: PublicRateCard): string | null {
   return card.voice_not_offered_notice ?? null;
+}
+
+/** The voices a price or a count of minutes is given for: one that is not open is not quoted. */
+export function openVoices(card: PublicRateCard): VoiceTier[] {
+  return VOICE_TIERS.filter((voice) => voice !== voiceNotOffered(card));
 }
 
 /** The voice a headline quotes: one somebody can actually be put on. */

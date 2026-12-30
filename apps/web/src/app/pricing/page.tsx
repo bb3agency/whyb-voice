@@ -15,10 +15,9 @@ import {
   fetchPublicRateCard,
   headlineVoice,
   minuteRate,
+  openVoices,
   rateToTenThousandths,
   tierLabel,
-  VOICE_TIERS,
-  voiceNotOffered,
   type PublicRateCard,
   type VoiceTier,
 } from "@/lib/api/rateCard";
@@ -242,7 +241,7 @@ export default async function PricingPage() {
   const prices =
     rateCard === null
       ? []
-      : VOICE_TIERS.filter((voice) => voice !== voiceNotOffered(rateCard)).map((voice) =>
+      : openVoices(rateCard).map((voice) =>
           formatINRExact(minuteRate(rateCard, voice)),
         );
   const month = rateCard?.worked_month ?? null;

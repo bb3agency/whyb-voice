@@ -71,8 +71,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin.service import tenant_exists
-from apps.api.agents.hosted_voices import rungs_awaiting_setup
-from apps.api.agents.studio_voices import studio_open_to
 from apps.api.billing.client_price import ClientPrice, cells_for_client, client_price_at
 from apps.api.billing.credit_expiry import (
     credit_expiry_months,
@@ -85,13 +83,8 @@ from apps.api.billing.credit_packs import (
     pack_talk_time_minutes,
 )
 from apps.api.billing.display import display_inr
-from apps.api.billing.engine_minutes import (
-    BAND_SOLD_ENGINES,
-    attested_rate_keys,
-    client_rungs,
-    own_voice_rate_key,
-)
 from apps.api.billing.list_rates import card_at, card_with_rates, pending_cards
+from apps.api.billing.open_voices import voice_not_open
 from apps.api.billing.payment_events import (
     UNATTRIBUTED_CODE,
     UNKNOWN_TENANT_CODE,
@@ -507,7 +500,7 @@ class CreditPacksOut(Strict):
     #: The voice quality no agent can be put on on this deployment, or null when both can.
     #: Its rates are still real and still frozen on credit bought today; pages say so with
     #: `voice_not_offered_notice` beside its table rather than hiding it. Per deployment
-    #: because it follows the voice engine (`voice_tier_not_offered`).
+    #: because it follows the voice engine (`open_voices.voice_tier_not_offered`).
     voice_not_offered: VoiceTier | None
     #: The one sentence saying why, rendered verbatim. Null exactly when the field above is.
     voice_not_offered_notice: str | None
@@ -785,46 +778,6 @@ async def stated_for_account(card: CreditPacksOut, *, tenant_id: UUID) -> Credit
 
 #: On an engine that does not sell its own voices by band the cheaper rung has no attested
 #: invoice figure, so hard rule 7 keeps every voice in it off the picker.
-#: Client-facing (billing, pricing page): short, and naming no supplier (D-679).
-_UNPRICED_VOICE_NOTICE: Final = (
-    "Not open yet: we are still confirming what this voice costs to run. Credit you buy "
-    "today keeps its rate, and moving an agent onto it later costs nothing."
-)
-#: On an engine whose own voices are sold by band (D-681), a rung no band is sold as.
-_NOT_YET_OPENED_NOTICE: Final = (
-    "Not open yet. Credit you buy today keeps its rate, and moving an agent "
-    "onto it later costs nothing."
-)
-
-
-def voice_tier_not_offered(engine: str, *, studio_ready: bool) -> tuple[VoiceTier, str] | None:
-    """The rung no agent can be put on under `engine`, with the sentence a page shows.
-
-    On an engine that sells its own voices by band, the rungs those bands are sold as are the
-    ones on offer (`engine_minutes.client_rungs`), less a rung whose voices wait on a setup
-    step: the Studio rung until our Cartesia key is held and its minute is attested
-    (`studio_ready`, D-688).
-    Everywhere else the cheaper rung is unpriced.
-    """
-    sold = client_rungs(engine)
-    if sold is not None:
-        waiting = rungs_awaiting_setup(engine, studio_ready=studio_ready)
-        held = [tier for tier in VOICE_TIERS if tier not in set(sold.values()) or tier in waiting]
-        return (held[0], _NOT_YET_OPENED_NOTICE) if held else None
-    return VALUE_VOICE_TIER, _UNPRICED_VOICE_NOTICE
-
-
-async def _studio_on_sale(session: AsyncSession, *, engine: str, at: datetime) -> bool:
-    """On an engine whose voices are sold by band: is Studio open on this deployment
-    (`studio_voices.studio_open_to`) and its minute attested? False elsewhere, where the
-    answer is not asked."""
-    if engine not in BAND_SOLD_ENGINES:
-        return False
-    if own_voice_rate_key(engine) not in await attested_rate_keys(session, engine=engine, at=at):
-        return False
-    return await studio_open_to(session, tenant_id=None)
-
-
 def _published_platform_fee() -> Decimal | None:
     """The fee a public page may quote: only while the switch is on and priced."""
     switch = fee_switch()
@@ -865,11 +818,8 @@ async def rate_card_out(session: AsyncSession, *, own: ClientPrice | None = None
     ]
     packs = [_pack_out(pack) for pack in in_force]
     from_sarvam = min(pack.clear_inr_per_min for pack in packs)
-    engine = get_settings().engine
     months = credit_expiry_months()
-    not_offered = voice_tier_not_offered(
-        engine, studio_ready=await _studio_on_sale(session, engine=engine, at=now)
-    )
+    not_offered = await voice_not_open(session, at=now)
     number = await attested_price_inr(session)
     number_inr = None if number is None else to_paise(number.inr_per_month)
     platform_fee = _published_platform_fee()

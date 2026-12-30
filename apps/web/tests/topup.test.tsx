@@ -153,9 +153,8 @@ const PACK_CARD = {
   from_studio_inr_per_min: "6.00",
   clear_tier_label: "Clear",
   studio_tier_label: "Studio",
-  voice_not_offered: "clear",
-  voice_not_offered_notice:
-    "Not open yet: we are still confirming what this voice costs to run. Credit you buy today keeps its rate, and moving an agent onto it later costs nothing.",
+  voice_not_offered: null,
+  voice_not_offered_notice: null,
   packs: [
     {
       pack_id: "starter",
@@ -373,7 +372,7 @@ const amountBox = () => screen.findByLabelText("You add");
 
 /** What the shown amount buys, voice by voice, as a reader sees it. */
 function buys(): string {
-  const list = screen.getByText("Clear", { selector: "[role=dialog] dt" }).closest("dl");
+  const [list] = screen.getAllByText(/^(Clear|Studio)$/, { selector: "[role=dialog] dt" }).map((name) => name.closest("dl"));
   return [...(list?.children ?? [])].map((voice) => [...voice.children].map((line) => line.textContent).join(", ")).join("; ");
 }
 
@@ -756,6 +755,28 @@ describe("the top-up panel", () => {
     expect((screen.getByRole("radio", { name: /^₹5,000/ }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Pay ₹5,000" }));
     await waitFor(() => expect(calls.find((c) => c.path === "/v1/billing/topups/intent")?.body).toBe(JSON.stringify({ pack_id: "growth" })));
+  });
+
+  it("quotes only a voice that is open, in the amounts and in the helper", async () => {
+    const closed = (voice: "clear" | "studio") =>
+      routes({ [PACKS]: { ...PACK_CARD, voice_not_offered: voice, voice_not_offered_notice: "Not open yet." } });
+    const { unmount } = await renderBillingHub(closed("studio"), "Credits");
+    fireEvent.click(await screen.findByRole("radio", { name: /^₹50,000/ }));
+    expect(buys()).toBe("Clear, 11,111 min, ₹4.50 a min");
+    // There is no voice to choose, so the page does not talk of choosing one.
+    expect(document.body.textContent).not.toContain("Your credit works on both voices");
+    // The helper starts from, and matches on, the minutes this account can spend.
+    fireEvent.click(screen.getByRole("button", { name: "Not sure? Tell us your minutes" }));
+    fireEvent.change(await screen.findByLabelText("Minutes you call in a month"), { target: { value: "1100" } });
+    const match = screen.getByRole("status", { name: "Which pack covers your month" });
+    expect(match.textContent).toContain("₹5,000");
+    expect(match.textContent).toContain("1,111 min on Clear");
+    expect(match.textContent).not.toContain("Studio");
+    unmount();
+
+    await renderBillingHub(closed("clear"), "Credits");
+    fireEvent.click(await screen.findByRole("radio", { name: /^₹50,000/ }));
+    expect(buys()).toBe("Studio, 8,333 min, ₹6.00 a min");
   });
 
   it("prints no rate and no vendor name when the card carries no tier names", async () => {
