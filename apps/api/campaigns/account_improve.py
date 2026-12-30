@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.call_mistakes import LESSONS
 from apps.api.agents.mistake_fixes import HolderKind
 from apps.api.billing.rates import ROUNDING
+from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import diagnose
 from apps.api.campaigns.learning import ANSWERED_SQL, PICKED_UP_SQL, chance_better
 from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
@@ -608,12 +609,7 @@ async def follow_up_counts(session: AsyncSession) -> FollowUpCounts:
     hot = (
         await session.execute(text(f"SELECT count(*) FROM {WAITING_FOR_US_SQL} AS waiting"))
     ).scalar_one()
-    due = (
-        await session.execute(
-            text("SELECT count(*) FROM scheduled_callbacks WHERE status = 'scheduled'")
-        )
-    ).scalar_one()
-    return FollowUpCounts(hot_leads=int(hot), callbacks_due=int(due))
+    return FollowUpCounts(hot_leads=int(hot), callbacks_due=await callbacks.count_waiting(session))
 
 
 # --- 7. Contact list health ----------------------------------------------------------------

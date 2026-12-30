@@ -15,12 +15,14 @@ from typing import Any
 import pytest
 from apps.api.admin import service as admin_service
 from apps.api.agents.business_hours import DAYS
+from apps.api.analytics import data_figures
 from apps.api.analytics import service as analytics
 from apps.api.billing.plans import IST
+from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import account_improve, results, weekly_summary
 from apps.api.campaigns import service as campaigns
 from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
-from apps.api.copilot import charts, console_reads, context, notes, tools
+from apps.api.copilot import ask_data, charts, console_reads, context, notes, tools
 from apps.api.copilot.chart_spec import ChartArgs, ChartSpec
 from apps.api.core.shares import percent_tenths, percent_words, rounded_seconds
 from apps.api.crm import attention
@@ -534,6 +536,37 @@ async def test_nobody_the_business_booked_itself_waits_for_it() -> None:
         assert (await account_improve.follow_up_counts(session)).hot_leads == 2
         assert (await context._read_counts(session)).leads_waiting["hot"] == 2
         assert (await attention.hot_leads(session)).total == 2
+
+
+async def test_a_bookings_own_call_is_not_a_call_back_anywhere() -> None:
+    """The Call-backs screen leaves it to its booking, so every count that leads there does."""
+    tenant_id, _slug, _token = await _make_tenant()
+    now = datetime.now(UTC)
+    async with tenant_session(tenant_id) as session:
+        for n, source in enumerate(("client-schedule:1", "appointment:x:1:reminder:0")):
+            assert await callbacks.book(
+                session,
+                callback_id=uuid7(),
+                tenant_id=tenant_id,
+                agent_id=await _agent(session),
+                source_call_id=None,
+                source_execution_id=source,
+                lead_id=None,
+                phone_e164=f"+9198482{n:05d}",
+                requested_at=now + timedelta(minutes=5),
+                booked_at=now,
+                note=None,
+                language=None,
+            )
+        assert len(await callbacks.list_callbacks(session, limit=9, open_only=True)) == 1
+        summary = await daily_summary.build_summary(
+            session, tenant_id=tenant_id, day=now.astimezone(IST).date()
+        )
+        assert summary.follow_ups_waiting == 1
+        assert (await account_improve.follow_up_counts(session)).callbacks_due == 1
+        asked = ask_data.read_query({"measures": ["callbacks"], "dates": "last_1_days"})
+        told = await data_figures.answer(session, tenant_id=tenant_id, query=asked)
+        assert told.cell("callbacks").value == 1
 
 
 # --- a lakh, and an erased person ---------------------------------------------------------------
