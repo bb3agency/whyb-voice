@@ -184,7 +184,7 @@ export function BriefKnowledge({ knowledge }: { knowledge: Knowledge }) {
           </h3>
           <span className="text-meta text-ink-muted">Optional</span>
         </div>
-        <p className="mt-0.5 text-meta text-ink-muted">Its answers and script are written from what you add.</p>
+        <p className="mt-0.5 text-meta text-pretty text-ink-muted">Its answers and script are written from what you add.</p>
       </div>
       <div role="group" aria-labelledby={titleId} className="grid grid-cols-3 gap-2">
         {WAYS.map(({ way: one, label, icon: Icon }) => (
