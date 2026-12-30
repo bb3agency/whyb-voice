@@ -124,4 +124,13 @@ describe("on a computer too", () => {
     expect(toastPlace({ ...DESK, controls: [save] }).left).not.toBe(left);
     expect(toastPlace({ ...DESK, controls: [{ ...save, up: 500 }] }).left).toBe(left);
   });
+
+  it("goes under the top bar when the foot holds what was pressed and, beside it, Pip's ask box", () => {
+    const short = { ...DESK, window: { width: 812, height: 375 }, content: box(0, 56, 812, 375), free: { top: 56, bottom: 375 }, height: 90, beside: [box(430, 56, 812, 375)] };
+    const pressed = control(box(20, 280, 420, 324), { inUse: true });
+    const ask = control(box(440, 280, 800, 360));
+    const { left, foot, width } = toastPlace({ ...short, controls: [pressed, ask] });
+    expect(left + width).toBeLessThanOrEqual(430);
+    expect(375 - foot).toBeLessThanOrEqual(280);
+  });
 });

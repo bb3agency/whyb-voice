@@ -113,29 +113,26 @@ function onComputer({ window, content, beside, over, bars, controls, free, heigh
         .filter((bar) => bar.right > left && bar.left < left + width && bar.bottom > window.height - height - 2 * EDGE && bar.top < window.height)
         .map((bar) => window.height - bar.top),
     ) + EDGE;
-  const boxAt = (left: number): Box => {
-    const bottom = window.height - footAt(left);
-    return { left, right: left + width, top: bottom - height, bottom };
-  };
-  const covered = (left: number) => {
-    const at = boxAt(left);
-    return [...beside, ...over].reduce((sum, box) => {
+  const covered = (at: Box) =>
+    [...beside, ...over].reduce((sum, box) => {
       const across = Math.min(box.right, at.right) - Math.max(box.left, at.left);
       const down = Math.min(box.bottom, at.bottom) - Math.max(box.top, at.top);
       return across > 0 && down > 0 ? sum + across * down : sum;
     }, 0);
-  };
-  // The first that covers no panel and no control the person cannot scroll to; with nowhere clear,
+  const lefts = [...(inPage ? [middle] : []), EDGE, window.width - width - EDGE];
+  // Under the bar at the top only where every place at the foot lies on something in use.
+  const head = window.height - free.top - EDGE - height;
+  const places = [...lefts.map((left) => ({ left, foot: footAt(left) })), ...(head > EDGE ? lefts.map((left) => ({ left, foot: head })) : [])].map((place) => {
+    const bottom = window.height - place.foot;
+    const at = { left: place.left, right: place.left + width, top: bottom - height, bottom };
+    return { ...place, panel: covered(at), control: taken(at, controls, free) };
+  });
+  // The first that covers no control the person cannot scroll to and no panel; with nowhere clear,
   // the one that covers least.
-  const places = [...(inPage ? [middle] : []), EDGE, window.width - width - EDGE].map((left) => ({
-    left,
-    panel: covered(left),
-    control: taken(boxAt(left), controls, free),
-  }));
-  const { left } = places.reduce((best, place) =>
+  const { left, foot } = places.reduce((best, place) =>
     place.control !== best.control ? (place.control < best.control ? place : best) : place.panel < best.panel ? place : best,
   );
-  return { left, foot: footAt(left), width };
+  return { left, foot, width };
 }
 
 /** From the layout and not from the screen: a panel that is sliding in is not yet at its place. */
