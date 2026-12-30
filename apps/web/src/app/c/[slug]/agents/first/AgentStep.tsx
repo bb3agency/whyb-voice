@@ -134,6 +134,8 @@ export function AgentStep({
     extra.join() !== agent.reply_languages.slice(1).join();
 
   const choosePrimary = (tag: string) => {
+    // Newer than the first card's, and kept like it until it is saved.
+    holdCardPick(slug, { language: tag });
     setPrimary(tag);
     setExtra((current) => current.filter((other) => other !== tag));
   };

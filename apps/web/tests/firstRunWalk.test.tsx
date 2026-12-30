@@ -77,12 +77,13 @@ describe("questions that change while the step is open", () => {
       },
     });
     let saved = false;
-    await open({
+    const { calls } = await open({
       "/v1/first-run": () => (saved ? ready : run({ brief: null })),
       "PUT /v1/first-run/brief": () => {
         saved = true;
         return writing;
       },
+      "POST /v1/first-run/answers": ready,
     });
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
     await screen.findByRole("heading", { name: "What does a cake cost?" }, { timeout: 4000 });
@@ -90,6 +91,10 @@ describe("questions that change while the step is open", () => {
     fireEvent.click(screen.getByRole("button", { name: "Skip this question" }));
     await screen.findByRole("heading", { name: "What is one thing to know?" });
     expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Open since 1998");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(calls.some((call) => call.path === "/v1/first-run/answers")).toBe(true));
+    const sent = calls.find((call) => call.path === "/v1/first-run/answers");
+    expect(JSON.parse(sent?.body ?? "{}")).toEqual({ answers: [{ id: "value", text: "Open since 1998" }] });
   });
 
   it("resumes on new questions that nobody has answered", () => {
