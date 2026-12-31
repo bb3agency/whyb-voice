@@ -181,6 +181,7 @@ from apps.workers.billing import FEE_SWEEP_MINUTE, issue_platform_fees
 from apps.workers.billing_address_code import send_billing_address_code
 from apps.workers.bolna_keys import check_bolna_keys, push_bolna_keys
 from apps.workers.bolna_trial_line import check_bolna_trial_line, converge_bolna_trial_line
+from apps.workers.booking_messages import send_booking_message
 from apps.workers.business_copy import (
     generate_business_copy,
     queue_upgrade_on_start,
@@ -869,6 +870,7 @@ FUNCTIONS: list[Any] = [
         follow_up_call_ended,
         # D-1333. Bookings kept the same here and in the client's Google Calendar.
         push_appointment,
+        send_booking_message,
         pull_calendar,
         # D-23: the client's CRM hears about leads and calls through the same outbox as
         # every other side effect, so a delivery cannot outlive a rolled-back write.

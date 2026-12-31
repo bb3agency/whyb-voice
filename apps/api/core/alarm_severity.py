@@ -788,6 +788,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The once-per-caller "save our number" WhatsApp (D-746) failed every attempt: one caller,
     # one client, never retried.
     "save_number_message_undelivered": "attention",
+    "booking_message_undelivered": "attention",
     # Clients' own WhatsApp through Meta's Embedded Signup (D-784). One client's sending, a
     # template or a number at a time: looked at today, not paged. A stranger's bad signature
     # is noise; a sustained run of them is read on the console like `meta_signature_rejected`.

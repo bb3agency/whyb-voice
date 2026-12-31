@@ -352,6 +352,27 @@ async def assert_recipient_may_be_messaged(
     return phone_e164
 
 
+async def keep_spoken(
+    session: AsyncSession, *, tenant_id: UUID, recipient_e164: str, spoken: SpokenConsent
+) -> None:
+    """Record what they answered on a call whose message goes later, by the rules of one that goes
+    at once (`_apply_spoken`): a yes that cannot say what it rests on is not one."""
+    phone_e164 = normalize_phone(recipient_e164)
+    if phone_e164 is None:
+        return
+    held = await read_messaging_consent(session, tenant_id=tenant_id, raw_phone=phone_e164)
+    try:
+        await _apply_spoken(
+            session,
+            tenant_id=tenant_id,
+            phone_e164=phone_e164,
+            spoken=spoken,
+            on_file=held.messageable,
+        )
+    except (WhatsAppCallerDeclinedError, WhatsAppConsentNotAskedError, WhatsAppReaskLockedError):
+        return
+
+
 async def _apply_spoken(
     session: AsyncSession,
     *,

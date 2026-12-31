@@ -366,6 +366,12 @@ WHATSAPP_CONSENT_PARAMS: Final = (
         True,
     ),
 )
+#: The same question on an action that books, for a business whose bookings speak on WhatsApp
+#: (D-1400). The booking is made whatever they answer.
+BOOKING_CONSENT_TIMING: Final = (
+    " Before you call this, ask the caller once, in their own language: 'Shall I send this on "
+    "WhatsApp to this number?' Pass their answer and book whatever it is."
+)
 #: The kinds that send the caller a WhatsApp.
 WHATSAPP_SENDING_KINDS: Final = frozenset({"whatsapp", "payment_link"})
 
@@ -421,6 +427,22 @@ async def _notes_in(session: AsyncSession, agent_id: UUID | None) -> str:
     return plain_name(str(tag or ENGLISH))
 
 
+def is_booking(tool: LoadedTool) -> bool:
+    return tool.kind == "calendar" and tool.config.get("operation") == "book"
+
+
+async def bookings_message(session: AsyncSession) -> bool:
+    """Whether a booking of the session's account sends them a WhatsApp."""
+    # Imported here: bookings reach this module.
+    from apps.api.appointments import messages
+    from apps.api.appointments import settings as booking_settings
+    from apps.api.db.session import session_tenant
+
+    tenant_id = await session_tenant(session)
+    resolved = await booking_settings.resolve(session, tenant_id=tenant_id)
+    return await messages.uses_whatsapp(session, resolved)
+
+
 async def client_definitions(
     session: AsyncSession, engine: str, engine_agent_ref: str, agent_id: UUID
 ) -> tuple[ActionDefinition, ...]:
@@ -446,6 +468,7 @@ async def client_definitions(
     count = len(tools) + (1 if tell_team else 0)
     if count > client_actions_max(engine):
         raise too_many_client_actions(engine)
+    writes_to = any(map(is_booking, tools)) and await bookings_message(session)
     out: list[ActionDefinition] = []
     if tell_team:
         out.append(
@@ -474,7 +497,8 @@ async def client_definitions(
         )
         lookup = tool.kind == "caller_lookup"
         sends_whatsapp = tool.kind in WHATSAPP_SENDING_KINDS
-        if sends_whatsapp:
+        books = writes_to and is_booking(tool)
+        if sends_whatsapp or books:
             params = (*params, *WHATSAPP_CONSENT_PARAMS)
         out.append(
             ActionDefinition(
@@ -483,6 +507,7 @@ async def client_definitions(
                     tool.description.strip()
                     + (CALLER_LOOKUP_TIMING if lookup else "")
                     + (WHATSAPP_CONSENT_TIMING if sends_whatsapp else "")
+                    + (BOOKING_CONSENT_TIMING if books else "")
                     + CLIENT_DESCRIPTION_SUFFIX
                 ),
                 url=client_action_url(engine, engine_agent_ref, tool.name),

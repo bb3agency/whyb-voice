@@ -14,15 +14,14 @@ so.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, cast
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import clock_words, ist_wall_clock
-from whyb_shared.spoken_numbers import days_in
+from whyb_shared.written_days import written_when
 
 from apps.api.appointments import rules
 from apps.api.appointments import settings as own
@@ -74,7 +73,7 @@ _COLUMNS: Final = (
     "m.refusal_code AS reason, m.answer"
 )
 #: About the time they hold now: one sent before it was moved spoke of another.
-_NOW: Final = (
+ABOUT_NOW: Final = (
     "m.step_id = (SELECT s.id FROM appointment_steps s WHERE s.appointment_id = m.appointment_id "
     f"AND s.kind IN {GIVES_A_TIME} ORDER BY s.at DESC, s.id DESC LIMIT 1)"
 )
@@ -98,7 +97,7 @@ async def latest(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, Sent]
     rows = await session.execute(
         text(
             f"SELECT DISTINCT ON (m.appointment_id) m.appointment_id, {_COLUMNS} "
-            f"FROM appointment_messages m WHERE m.appointment_id = ANY(:ids) AND {_NOW} "
+            f"FROM appointment_messages m WHERE m.appointment_id = ANY(:ids) AND {ABOUT_NOW} "
             "ORDER BY m.appointment_id, m.created_at DESC, m.id DESC"
         ),
         {"ids": list(ids)},
@@ -110,7 +109,8 @@ async def about_now(session: AsyncSession, appointment_id: UUID) -> dict[Message
     """Every message about the time this booking holds, by its kind."""
     rows = await session.execute(
         text(
-            f"SELECT {_COLUMNS} FROM appointment_messages m WHERE m.appointment_id = :id AND {_NOW}"
+            f"SELECT {_COLUMNS} FROM appointment_messages m "
+            f"WHERE m.appointment_id = :id AND {ABOUT_NOW}"
         ),
         {"id": appointment_id},
     )
@@ -167,14 +167,6 @@ async def connection(session: AsyncSession) -> dict[str, Any]:
     }
 
 
-def when_words(at: datetime, language: str, *, now: datetime) -> str:
-    """ "Today, 4:30 pm", "Saturday 2 January, 4:30 pm", with the day in the message's language."""
-    local = ist_wall_clock(at)
-    days = days_in(language) or days_in("en")
-    assert days is not None, "English days are always written"
-    return days.at(local.date(), clock_words(local).lower(), today=ist_wall_clock(now).date())
-
-
 async def business_name(session: AsyncSession, *, tenant_id: UUID) -> str:
     return str(
         await session.scalar(
@@ -196,10 +188,18 @@ async def details_for(
 ) -> wa.Details:
     return wa.Details(
         business=await business_name(session, tenant_id=tenant_id),
-        when=when_words(at, language, now=now),
+        when=written_when(at, language, now=now),
         phone=await phone_to_call(session, agent_id=agent_id) or "",
         address=(await address(session, tenant_id=tenant_id) or "") if with_address else "",
     )
+
+
+def in_language(details: wa.Details, at: datetime, language: str, *, now: datetime) -> wa.Details:
+    return replace(details, when=written_when(at, language, now=now))
+
+
+def with_phone(details: wa.Details, phone: str) -> wa.Details:
+    return replace(details, phone=phone)
 
 
 def template_of(kind: MessageKind, details: wa.Details) -> wa.BookingMessage:
@@ -242,19 +242,23 @@ async def shown(
     return out
 
 
-async def uses_whatsapp(session: AsyncSession, resolved: own.Resolved) -> bool:
-    """Whether a booking of this account sends a WhatsApp, so that its agent asks on the call
-    whether they want one."""
+def wants_whatsapp(resolved: own.Resolved) -> bool:
+    """Whether anything the business has switched on goes as a WhatsApp."""
     figures = resolved.figures
-    wanted = (
+    return (
         resolved.booked_message_on
         or (figures.reminder_on and figures.reminder_by != "call")
         or (figures.late_on and figures.late_by == "whatsapp")
         or (figures.after_on and figures.after_by == "whatsapp")
     )
-    return (
-        resolved.shown and wanted and (await wa.readiness(session, "reminder")).account is not None
-    )
+
+
+async def uses_whatsapp(session: AsyncSession, resolved: own.Resolved) -> bool:
+    """Whether a booking of this account sends a WhatsApp, so that its agent asks on the call
+    whether they want one."""
+    if not (resolved.shown and wants_whatsapp(resolved)):
+        return False
+    return (await wa.readiness(session, "reminder")).account is not None
 
 
 # --- sending --------------------------------------------------------------------------------
@@ -340,7 +344,7 @@ async def not_delivered(session: AsyncSession, *, ref: str) -> bool:
     )
     if found is None:
         return False
-    await _plan_again(session, UUID(str(found)))
+    await plan_again(session, UUID(str(found)))
     return True
 
 
@@ -356,7 +360,7 @@ async def sent_to(session: AsyncSession, *, ref: str) -> str | None:
     return str(found) if found else None
 
 
-async def _plan_again(session: AsyncSession, appointment_id: UUID) -> None:
+async def plan_again(session: AsyncSession, appointment_id: UUID) -> None:
     from apps.api.appointments import service
     from apps.api.db.session import session_tenant
 
@@ -383,7 +387,7 @@ async def tapped(
     found = (
         await session.execute(
             text(
-                f"SELECT m.id, m.appointment_id, m.kind, m.answered_at, {_NOW} AS current "
+                f"SELECT m.id, m.appointment_id, m.kind, m.answered_at, {ABOUT_NOW} AS current "
                 "FROM appointment_messages m WHERE m.message_ref = :ref FOR UPDATE OF m"
             ),
             {"ref": ref},
@@ -425,6 +429,7 @@ async def tapped(
 
 
 __all__ = [
+    "ABOUT_NOW",
     "GIVES_A_TIME",
     "LOST_AFTER",
     "SEND_JOB",
@@ -437,14 +442,17 @@ __all__ = [
     "connection",
     "details_for",
     "goes_by",
+    "in_language",
     "latest",
     "not_delivered",
+    "plan_again",
     "queue",
     "sent_to",
     "shown",
     "tapped",
     "template_of",
     "uses_whatsapp",
-    "when_words",
+    "wants_whatsapp",
+    "with_phone",
     "write",
 ]

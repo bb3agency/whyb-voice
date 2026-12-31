@@ -51,9 +51,13 @@ from apps.api.actions.execution import (
     may_have_acted,
 )
 from apps.api.actions.jobs import in_call_tool
-from apps.api.actions.schema import SheetsConfig
+from apps.api.actions.schema import CALLER_AGREED_ARG, SheetsConfig
 from apps.api.actions.service import LoadedTool
-from apps.api.actions.whatsapp import SPOKEN_CONSENT_ARGS, spoken_consent_from_args
+from apps.api.actions.whatsapp import (
+    SPOKEN_CONSENT_ARGS,
+    keep_spoken,
+    spoken_consent_from_args,
+)
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
@@ -456,7 +460,8 @@ async def _run_in_call_action(
             )
             return InCallAnswer("accepted", _ACCEPTED_SAY)
     spoken = None
-    if tool.kind in MESSAGING_KINDS and call.direction != "test":
+    books = tool.kind == "calendar" and CALLER_AGREED_ARG in args
+    if (tool.kind in MESSAGING_KINDS or books) and call.direction != "test":
         # The caller's answer to the agent's question travels apart from the template
         # values, so it can never fill a blank in the message.
         spoken = spoken_consent_from_args(
@@ -473,7 +478,7 @@ async def _run_in_call_action(
                 session,
                 tool=tool,
                 received={k: v for k, v in args.items() if k not in SPOKEN_CONSENT_ARGS},
-                spoken=spoken,
+                spoken=None if books else spoken,
                 source="in_call",
                 call=call,
                 budget_s=(LOOKUP_BUDGET_S if tool.kind == "caller_lookup" else IN_CALL_BUDGET_S)
@@ -484,6 +489,13 @@ async def _run_in_call_action(
                 from apps.api.appointments.from_call import keep as keep_booking
 
                 await keep_booking(session, tool=tool, payload=result.payload, args=args, call=call)
+                if books and spoken is not None and call.caller_e164:
+                    await keep_spoken(
+                        session,
+                        tenant_id=tenant_id,
+                        recipient_e164=call.caller_e164,
+                        spoken=spoken,
+                    )
     if not result.ok and result.status in NOTHING_SENT:
         await _give_back_limit(tool, call)
     if result.status in CONNECTION_BROKEN:

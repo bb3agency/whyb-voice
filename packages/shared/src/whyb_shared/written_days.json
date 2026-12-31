@@ -1,0 +1,41 @@
+{
+  "en": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "weekdays": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
+    ]
+  },
+  "te": {
+    "today": "ఈ రోజు",
+    "tomorrow": "రేపు",
+    "weekdays": [
+      "సోమవారం",
+      "మంగళవారం",
+      "బుధవారం",
+      "గురువారం",
+      "శుక్రవారం",
+      "శనివారం",
+      "ఆదివారం"
+    ]
+  },
+  "hi": {
+    "today": "आज",
+    "tomorrow": null,
+    "weekdays": [
+      "सोमवार",
+      "मंगलवार",
+      "बुधवार",
+      "गुरुवार",
+      "शुक्रवार",
+      "शनिवार",
+      "रविवार"
+    ]
+  }
+}

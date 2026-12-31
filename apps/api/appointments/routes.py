@@ -41,6 +41,7 @@ from apps.api.ingest.service import PUBLISHED_AGENT
 from apps.api.reliability.engine_actions import sync_client_actions_now
 from apps.api.teach.routes import read_bounded_upload
 from apps.api.tenancy.own_words import words_for
+from apps.api.whatsapp import booking_messages
 
 log = get_logger(__name__)
 
@@ -535,16 +536,51 @@ async def save_settings(
                 "This agent cannot make calls.",
                 remediation="Choose an agent that is switched on and makes calls.",
             )
-    before = (await own.resolve(session, tenant_id=tenant_id)).shown
+    was = await own.resolve(session, tenant_id=tenant_id)
+    before = (was.shown, await messages.uses_whatsapp(session, was))
     await own.save(session, tenant_id=tenant_id, changes=changes)
+    await _whatsapp_can_go(session, changes, tenant_id=tenant_id)
     await service.replan_all(session, tenant_id=tenant_id, now=datetime.now(UTC))
     await calendar_sync.ensure_rows(session, tenant_id=tenant_id)
     await _audit(
         session, request, principal, "settings_changed", summary={"fields": sorted(changes)}
     )
-    if (await own.resolve(session, tenant_id=tenant_id)).shown != before:
+    now_is = await own.resolve(session, tenant_id=tenant_id)
+    if (now_is.shown, await messages.uses_whatsapp(session, now_is)) != before:
         await _agents_follow(session)
     return await _settings(session, tenant_id)
+
+
+#: The settings that decide whether a WhatsApp is sent.
+_ABOUT_WHATSAPP: Final = frozenset(
+    {
+        "booked_message_on",
+        "reminder_on",
+        "reminder_by",
+        "late_on",
+        "late_by",
+        "after_on",
+        "after_by",
+    }
+)
+
+
+async def _whatsapp_can_go(
+    session: AsyncSession, changes: Mapping[str, Any], *, tenant_id: UUID
+) -> None:
+    """A WhatsApp is chosen only where one can be sent, so a choice never stands for messages that
+    cannot exist; and Meta is sent the messages this account does not have yet."""
+    if not _ABOUT_WHATSAPP & changes.keys():
+        return
+    if not messages.wants_whatsapp(await own.resolve(session, tenant_id=tenant_id)):
+        return
+    if (await messages.connection(session))["state"] in ("not_connected", "provider_setup"):
+        raise ProblemError.business_rule(
+            "whatsapp_not_connected",
+            "Connect your WhatsApp first. These messages go from your own number.",
+            remediation="Open Integrations and connect WhatsApp.",
+        )
+    await booking_messages.ensure_submitted(session, tenant_id=tenant_id)
 
 
 async def _agents_follow(session: AsyncSession) -> None:

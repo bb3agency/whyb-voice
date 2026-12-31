@@ -31,6 +31,7 @@ from apps.api.db.session import admin_session, tenant_session
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.members import account_is_open
 from apps.api.tenancy.own_words import capitalised, words_for
+from apps.workers.booking_messages import close_lost_messages
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -91,7 +92,7 @@ async def bookings_catch_up(ctx: dict[str, Any]) -> str:
     nobody else. So are those on a day the business came to be closed on, or open on, where that was
     changed among the business's details."""
     del ctx
-    planned = unplanned = moved = failed = 0
+    planned = unplanned = moved = lost = failed = 0
     tenants = await live_tenants()
     async for tenant_id in resumed_walk("bookings_catch_up", tenants, WalkBudget(TICK_BUDGET)):
         try:
@@ -103,13 +104,17 @@ async def bookings_catch_up(ctx: dict[str, Any]) -> str:
                         session, tenant_id=tenant_id, now=now
                     )
                     moved += await service.follow_closed_days(session, tenant_id=tenant_id, now=now)
+                    lost += await close_lost_messages(session, tenant_id=tenant_id, now=now)
         except Exception as exc:
             failed += 1
             log.warning(
                 "bookings_catch_up_tenant_failed",
                 extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
             )
-    return f"planned={planned} unplanned={unplanned} closed_days={moved} failed={failed}"
+    return (
+        f"planned={planned} unplanned={unplanned} closed_days={moved} messages={lost} "
+        f"failed={failed}"
+    )
 
 
 async def push_appointment(ctx: dict[str, Any], payload: dict[str, Any]) -> str:

@@ -274,7 +274,12 @@ async def _call_once(
                 "SELECT id, starts_at, next_call_at FROM appointments WHERE phone_e164 = :phone "
                 "AND state = 'booked' AND call_kind = 'reminder' AND next_call_at IS NOT NULL "
                 "AND call_booked_at IS NULL AND call_attempt = 0 AND NOT call_by_person "
-                "AND starts_at > :now ORDER BY starts_at, id FOR UPDATE SKIP LOCKED"
+                "AND starts_at > :now "
+                # The call after a WhatsApp waits for its reply, not for the reminder's minute.
+                "AND NOT EXISTS (SELECT 1 FROM appointment_messages m "
+                "WHERE m.appointment_id = appointments.id AND m.kind = 'reminder' "
+                f"AND {booking_messages.ABOUT_NOW}) "
+                "ORDER BY starts_at, id FOR UPDATE SKIP LOCKED"
             ),
             {"phone": phone_e164, "now": now},
         )

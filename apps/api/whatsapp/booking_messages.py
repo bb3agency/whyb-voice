@@ -80,12 +80,18 @@ async def prepare(
     raise NotImplementedError
 
 
+async def ensure_submitted(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """Have Meta sent the booking messages this account does not have yet."""
+    raise NotImplementedError
+
+
 __all__ = [
     "BUTTONS",
     "BookingMessage",
     "Details",
     "Preview",
     "Tap",
+    "ensure_submitted",
     "language_for",
     "prepare",
     "preview",
