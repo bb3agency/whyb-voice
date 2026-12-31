@@ -183,7 +183,7 @@ function WeekFigures({ stats }: { stats: UseQueryResult<Stats> }) {
 /** Shorter names than the Performance page's, whose tiles carry a line of explanation each. The
  *  third keeps the business's own word for the people it counts. */
 const SHORT_LABEL: Partial<Record<(typeof WEEK_KEYS)[number], string>> = {
-  get calls() { return say("Calls this week"); },
+  get calls() { return say("Calls"); },
   get answer_rate_pct() { return say("Picked up"); },
   get avg_duration_s() { return say("Average call"); },
 };
@@ -191,7 +191,7 @@ const SHORT_LABEL: Partial<Record<(typeof WEEK_KEYS)[number], string>> = {
 function WeekBand({ stats }: { stats: Stats }) {
   const own = useOwnWords();
   const items: StatItem[] = WEEK_KEYS.flatMap((key) =>
-    statItems(stats, [key], { before: say("the 7 days before"), own }).map((item) => ({
+    statItems(stats, [key], { before: `the ${stats.window.days} days before`, own }).map((item) => ({
       ...item,
       label: SHORT_LABEL[key] ?? item.label,
       // What a figure counts is behind the ⓘ; with no change to show, its line says why.
@@ -203,13 +203,13 @@ function WeekBand({ stats }: { stats: Stats }) {
     <div className="@container relative">
       <StatsBand
         coloured
-        label={say("The last 7 days, not counting your test calls")}
+        label={`${stats.window.days} days, not counting your test calls`}
         items={items}
         className="gap-x-3! border-b-0! pb-0! md:grid-cols-2! @2xl:grid-cols-4!"
       />
       <span className="absolute right-1.5 top-1.5 flex touch:right-0">
         <InfoTip label={say("this week")} align="end">
-          <p>{say("The last 7 days, against the 7 days before. Your test calls are not counted.")}</p>
+          <p>{`These ${stats.window.days} days, against the ${stats.window.days} days before. Your test calls are not counted.`}</p>
           <p>{say("Picked up: calls someone answered.")}</p>
           {leads ? <p>{say("{label}: people who showed interest.", { label: leads.label })}</p> : null}
           <p>{say("Average call: completed calls only.")}</p>

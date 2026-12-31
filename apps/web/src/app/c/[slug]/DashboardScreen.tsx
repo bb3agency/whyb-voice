@@ -13,7 +13,12 @@ import { LIVE_PAGE, LIVE_STATUS } from "@/components/console/liveCalls";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { useAgents } from "@/lib/api/agents";
-import { useAnalyticsStats } from "@/lib/api/analytics";
+import { useQuery } from "@tanstack/react-query";
+import { DateRangePicker, defaultRangePresets, type DateRange } from "@/components/arc/calendar";
+import { addDays, daysBetween, todayIST } from "@/components/arc/ist-dates";
+import { useActivityTimeline, useAnalyticsStats } from "@/lib/api/analytics";
+import { apiRequest } from "@/lib/api/client";
+import { useKeptState } from "@/lib/keptState";
 import { useAttention } from "@/lib/api/attention";
 import { isPrepaid } from "@/lib/api/billing";
 import { setupHref, useBusinessProfile } from "@/lib/api/businessProfile";
@@ -55,6 +60,8 @@ import { PinnedRow } from "./PinnedRow";
 import { PipNotes } from "./PipNotes";
 import { SentimentSplit } from "./SentimentSplit";
 import { SpendThisMonth } from "./SpendThisMonth";
+import { MonthByMonth } from "./MonthByMonth";
+import { NextMonth, type Forecast } from "./NextMonth";
 import { NextSteps } from "./NextSteps";
 import { WeekActions, WeekRecap, besideTheName, placeActions, recapActions } from "./WeekRecap";
 import { CampaignTop } from "./campaigns/CampaignTop";
@@ -122,7 +129,13 @@ export function DashboardScreen({ slug }: { slug: string }) {
   const agents = useAgents(session);
   // Last 7 IST days against the 7 before, the server's default window, without the owner's
   // own test calls: the cost-per-lead tile beside it leaves them out too (L3-05).
-  const stats = useAnalyticsStats(session, { testCalls: false });
+  const today = todayIST();
+  const [chosen, setChosen] = useKeptState<DateRange | null>(`dashboard:${session.orgSlug}:dates`, null);
+  const range = chosen ?? { start: addDays(today, -29), end: today };
+  const period = { days: daysBetween(range.start, range.end), to: range.end, testCalls: false };
+  const stats = useAnalyticsStats(session, period);
+  const timeline = useActivityTimeline(session, period);
+  const forecast = useQuery({ queryKey: ["forecast", session.orgSlug], queryFn: () => apiRequest<Forecast>(session, "/v1/analytics/forecast") });
   const readiness = useAccountReadiness(session);
   // "This week" offers only the actions this reader may take; the endpoints still refuse.
   const campaigns = useCampaigns(session);
@@ -416,7 +429,29 @@ export function DashboardScreen({ slug }: { slug: string }) {
   return (
     <>
       {besideTheName(actions) ? <CampaignTop list /> : null}
-      <PageTop actions={<WeekActions actions={actions} quiet={settingUp} href={path} />} />
+      <PageTop
+        actions={
+          <>
+            <DateRangePicker
+              label="Dates"
+              hideLabel
+              value={range}
+              onChange={setChosen}
+              presets={[
+                ...defaultRangePresets(),
+                { label: "Last 90 days", range: () => ({ start: addDays(today, -89), end: today }) },
+                { label: "Last 12 months", range: () => ({ start: addDays(today, -364), end: today }) },
+              ]}
+              clearable={chosen !== null}
+              clearLabel="Show the last 30 days"
+              max={today}
+              min={addDays(today, -732)}
+              className="min-w-0 max-sm:order-last sm:w-60"
+            />
+            <WeekActions actions={actions} quiet={settingUp} href={path} />
+          </>
+        }
+      />
       <PageStack>
         {/* What has gone wrong, each rendering nothing when there is nothing to say. */}
         <Panel className="space-y-2 py-3! empty:hidden">
@@ -480,6 +515,9 @@ export function DashboardScreen({ slug }: { slug: string }) {
             <>
               <InOrder place={stopped ? 1 : 4}>{settingUp ? null : nextSteps}</InOrder>
               <InOrder place={5}>
+                <NextMonth forecast={forecast.data} />
+              </InOrder>
+              <InOrder place={5}>
                 <AgentsAtAGlance
                   agents={agents}
                   onTrial={data.trial?.on_trial === true}
@@ -510,8 +548,11 @@ export function DashboardScreen({ slug }: { slug: string }) {
         >
           <InOrder place={2}>
             <Panel>
-              <DailyCalls days={data.daily_7d} today={data.calls_today} />
+              <DailyCalls days={timeline.data?.days ?? []} range={range} today={data.calls_today} loading={!timeline.data} />
             </Panel>
+          </InOrder>
+          <InOrder place={3}>
+            <MonthByMonth session={session} />
           </InOrder>
           <InOrder place={3}>
             <LatestCalls recent={recent} allHref={path("/calls")} callHref={(id) => path(`/calls/${id}`)} />
