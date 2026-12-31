@@ -16,6 +16,7 @@ from typing import Annotated, Final
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Response
+from redis.exceptions import RedisError
 
 from apps.api.appointments import calendar_sync
 from apps.api.core.errors import ProblemError
@@ -71,7 +72,7 @@ async def calendar_changed(
             # Read once the window has closed, so a change made later in it is in the read.
             _defer_by=_TOGETHER_S,
         )
-    except OSError as exc:
+    except (RedisError, OSError) as exc:
         raise ProblemError(
             kind="dependency",
             code="calendar_notice_not_queued",

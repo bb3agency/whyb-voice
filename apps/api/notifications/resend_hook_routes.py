@@ -43,6 +43,7 @@ from apps.api.reliability.hook_health import (
     refuse_unsigned,
 )
 from apps.api.reliability.service import (
+    InboxEventInHandError,
     claim_inbox_event,
     mark_inbox_enqueued,
     mark_inbox_failed,
@@ -139,6 +140,8 @@ async def resend_events(request: Request) -> ResendHookAckOut:
                 payload_hash=hashlib.sha256(raw).hexdigest(),
                 event_name=str(event["type"]),
             )
+        if claim.in_hand:
+            raise InboxEventInHandError
         if claim.state == "duplicate":
             log.info("resend_hook_duplicate", extra={"event": event["type"]})
             return ResendHookAckOut(accepted=True, duplicate=True)

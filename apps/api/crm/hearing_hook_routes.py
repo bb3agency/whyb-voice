@@ -33,6 +33,7 @@ from apps.api.reliability.heard_address import (
 )
 from apps.api.reliability.hook_health import note_received, note_refused
 from apps.api.reliability.service import (
+    InboxEventInHandError,
     claim_inbox_event,
     mark_inbox_enqueued,
     mark_inbox_failed,
@@ -108,6 +109,8 @@ async def recording_heard(
                 payload_hash=hashlib.sha256(raw).hexdigest(),
                 event_name=HEARD_EVENT,
             )
+        if claim.in_hand:
+            raise InboxEventInHandError
         if claim.state == "duplicate":
             return HeardAckOut(accepted=True, duplicate=True)
         unqueued = claim.row_id

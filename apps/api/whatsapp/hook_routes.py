@@ -40,6 +40,7 @@ from apps.api.reliability.hook_health import (
     refuse_unsigned,
 )
 from apps.api.reliability.service import (
+    InboxEventInHandError,
     claim_inbox_event,
     mark_inbox_enqueued,
     mark_inbox_failed,
@@ -169,6 +170,7 @@ async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
     #: refuses it, because Meta's redelivery inside `CLAIM_LEASE` would otherwise read the
     #: `processing` row as a duplicate, be answered 200, and the event would be lost.
     unqueued: UUID | None = None
+    in_hand = False
     try:
         for event in events:
             if event.kind in BUCKETED_KINDS and "message_ref" not in event.detail:
@@ -193,6 +195,9 @@ async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
                     payload_hash=key,
                     event_name=event.change,
                 )
+            if claim.in_hand:
+                in_hand = True
+                continue
             if claim.state == "duplicate":
                 duplicate += 1
                 continue
@@ -205,6 +210,9 @@ async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
             async with untenanted_session() as session:
                 await mark_inbox_enqueued(session, row_id=claim.row_id)
             accepted += 1
+        if in_hand:
+            # After the others, which must not wait for this one's lease.
+            raise InboxEventInHandError
     except ProblemError:
         raise
     except Exception as exc:
