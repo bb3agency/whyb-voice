@@ -1,8 +1,8 @@
 """The in-house provider — a REAL adapter over a contract we own, not a mock.
 
 Same role `engine/fake.py` plays for the voice engine, and it exists for a sharper reason
-here: no vendor's DigiLocker contract is readable from this environment (see `setu.py`),
-so without this adapter the entire client-verification seam — the request row, the tenant
+here: no vendor's DigiLocker can be reached from a test, so without this adapter the
+entire client-verification seam — the request row, the tenant
 resolution, the signature refusal, the replay, both entity branches, the widened evidence
 constraint — would be code nothing has ever executed. The behaviour that matters is
 proven against this, and swapping in a vendor changes one file.
