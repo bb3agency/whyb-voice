@@ -1,8 +1,8 @@
 """An event of Google's as one of our bookings, and one of our bookings as an event.
 
 Pure: no reads and no requests. The one place that says what in a calendar is a booking: our own
-event, or a timed one with a phone number written in it. Everything else in a client's calendar
-is read past and never kept.
+event, or a timed one with a phone number written in it that the business wrote or said yes to.
+Everything else in a client's calendar is read past and never kept.
 """
 
 from __future__ import annotations
@@ -49,6 +49,24 @@ class Event:
     booking_id: UUID | None
     #: It lasts whole days, so nothing in it says at what time anybody comes.
     all_day: bool = False
+    #: Somebody else's invitation the business has not said yes to.
+    unanswered: bool = False
+
+
+#: The answers of this calendar's own guest that are not a yes. The names are Google's (events
+#: resource, `attendees[].self` and `responseStatus`), REPORTED and not read at the source; an
+#: event without them counts as the business's own.
+_NOT_A_YES: Final = frozenset({"needsAction", "declined"})
+
+
+def _unanswered(raw: dict[str, Any]) -> bool:
+    guests = raw.get("attendees")
+    return isinstance(guests, list) and any(
+        isinstance(guest, dict)
+        and guest.get("self") is True
+        and guest.get("responseStatus") in _NOT_A_YES
+        for guest in guests
+    )
 
 
 def _moment(raw: Any) -> datetime | None:
@@ -134,12 +152,19 @@ def read(raw: Any) -> Event | None:
         phone_e164=phone,
         booking_id=booking,
         all_day=starts_at is None and _whole_days(raw.get("start")),
+        unanswered=_unanswered(raw),
     )
 
 
 def is_booking(event: Event) -> bool:
-    """Whether an event nobody here made is somebody's booking: it has a time and a number."""
-    return not event.cancelled and event.starts_at is not None and event.phone_e164 is not None
+    """Whether an event nobody here made is somebody's booking: it has a time and a number, and
+    the business put it there. Anybody can send an invitation, and a booking rings the number."""
+    return (
+        not event.cancelled
+        and not event.unanswered
+        and event.starts_at is not None
+        and event.phone_e164 is not None
+    )
 
 
 def id_for(row: Row, *, again: bool = False) -> str:

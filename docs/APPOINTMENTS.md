@@ -172,7 +172,8 @@ cancelled: another account was signed in to, and it is written there. Unless the
 turns it off (`take_new_events`) or an operator does for everyone
 (`appointment_calendar_new_events`), the whole window is read instead and events with a phone number
 in them are brought in as well (founder, 29 Dec 2026); the rest are read past and never stored. A
-number in the text of an invitation to a video call dials into the meeting, and is nobody's.
+number in the text of an invitation to a video call dials into the meeting, and is nobody's. An
+invitation from somebody else is brought in only once the business says yes to it in its calendar.
 
 **Which side wins.** The later change. Our own write comes back with the `etag` we stored and is
 ignored, and so is a list read before that write. Before a patch the event is read, its `updated`
