@@ -118,15 +118,8 @@ _RATE_AT = (
 )
 
 _COLUMNS = "(rate_key, effective_from, inr_amount, recorded_by, source_note)"
-_INSERT = (
-    f"INSERT INTO platform_list_rates {_COLUMNS} "
-    "VALUES (:key, clock_timestamp(), :amount, :by, :note)"
-)
-#: The same append with the instant SUPPLIED rather than taken from the statement clock —
-#: `record_card` reads the clock once and binds it to every row, so a whole card shares one
-#: `effective_from`. Derived from the same `_COLUMNS` literal as `_INSERT` so the two
-#: statements cannot come to disagree about the column list (`check_raw_sql`'s rule: SQL is
-#: built from literals in one place, never assembled from values).
+#: The instant is SUPPLIED rather than taken from the statement clock: `record_card` reads the
+#: clock once and binds it to every row, so a whole card shares one `effective_from`.
 _INSERT_AT = f"INSERT INTO platform_list_rates {_COLUMNS} VALUES (:key, :at, :amount, :by, :note)"
 
 
@@ -159,44 +152,6 @@ async def self_serve_rate_at(session: AsyncSession, *, at: datetime) -> Decimal:
     # NUMERIC as Decimal already, and this costs nothing while making a driver that ever
     # returned something else fail loudly here rather than float its way into a wallet.
     return Decimal(str(row[0]))
-
-
-async def record_list_rate(
-    session: AsyncSession,
-    *,
-    rate_key: str,
-    inr_amount: Decimal,
-    recorded_by: UUID,
-    note: str,
-) -> None:
-    """Append ONE rate that comes into force NOW, on the caller's transaction.
-
-    ⚠ **THE OPS CONSOLE NO LONGER CALLS THIS; `record_card` DOES, AND IT WRITES THE LEGACY
-    KEY ITSELF (D-547).** This survives as the one-row primitive — the shape a single-key
-    correction takes, and what `tests/self_serve_list_rate_test.py` drives to prove the
-    statement clock advances inside a transaction, which is the whole reason `record_card`
-    reads the clock once instead of thirteen times. It is deliberately NOT what `record_card`
-    is built on: that function needs one instant across every row and this one cannot give
-    it, and pushing an `effective_from` parameter down here would put a card's requirement
-    into the primitive that exists to not have one.
-
-    Money's rule (BACKEND-PATTERNS §4) applies either way: the price and the record of when
-    it changed land in the caller's transaction together or neither does.
-
-    `effective_from` is `clock_timestamp()` and not `now()`: `now()` is transaction start
-    time, and two rate rows written inside one transaction would then collide on the primary
-    key. Nothing in this repository writes two, but the collision would be a 500 on an
-    operator's Save rather than anything a reader could sort out, and the statement-clock is
-    free.
-
-    NO UPDATE, EVER — the table's trigger refuses one. A price correction is a NEW row at a
-    later instant, which is what makes a re-rendered statement re-derivable rather than
-    re-priced (`platform_list_rates`' migration argues it in full).
-    """
-    await session.execute(
-        text(_INSERT),
-        {"key": rate_key, "amount": inr_amount, "by": recorded_by, "note": note},
-    )
 
 
 #: The prefix every per-(pack, voice) card row's key carries. A row is a card row iff its
@@ -308,10 +263,9 @@ async def record_card(
     refuse it, or would have to learn to tell the two apart, which is a policy question the
     writer has no way to answer.
 
-    **ONE INSTANT FOR THE WHOLE CARD, AND THAT IS THE REASON THIS IS NOT TWELVE CALLS TO
-    `record_list_rate`.** That function stamps `clock_timestamp()` per statement, which is
-    the STATEMENT clock and genuinely advances between statements inside one transaction. A
-    card written that way would have twelve `effective_from` values microseconds apart, and
+    **ONE INSTANT FOR THE WHOLE CARD**, not `clock_timestamp()` in each INSERT: that is the
+    STATEMENT clock and genuinely advances between statements inside one transaction. A card
+    written that way would have twelve `effective_from` values microseconds apart, and
     a lot opened in that window would freeze a card that is half old and half new — a
     client charged the new Cartesia rate against the old Sarvam one. So the instant is read
     once, here, and bound to every row.
@@ -321,7 +275,7 @@ async def record_card(
     BEFORE anything is written and with every margin in it. A validation buried in the
     writer would be a 500 on a Save instead of an answer.
 
-    NO UPDATE, EVER — the table's trigger refuses one, as it does for `record_list_rate`.
+    NO UPDATE, EVER — the table's trigger refuses one.
     A correction is a new card at a later instant, which is what makes a lot's frozen rates
     re-derivable rather than re-priced.
     """
@@ -663,6 +617,5 @@ __all__ = [
     "pack_rate_key",
     "pending_cards",
     "record_card",
-    "record_list_rate",
     "self_serve_rate_at",
 ]

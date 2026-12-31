@@ -73,9 +73,6 @@ class OwnWords:
         """ "1 patient", "12 patients"."""
         return f"{n} {self.person if n == 1 else self.people}"
 
-    def booking_count(self, n: int) -> str:
-        return f"{n} {self.booking if n == 1 else self.bookings}"
-
 
 def capitalised(word: str) -> str:
     """The word as a heading, a button or a sentence begins with it."""

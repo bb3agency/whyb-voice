@@ -1226,78 +1226,35 @@ memory) if a memory-API class provider; (f) DPDP posture (data residency, deleti
 with proof via API); (g) unit cost at our volumes. Record the winner as a decision-log
 entry with the scorecard committed to the repo.
 
-### 6.3 The dashboard store: what stays in our Postgres, and the Supermemory option (D-502, D-604)
+### 6.3 The dashboard store: what stays in our Postgres (D-502, D-1406)
 
 What follows is the store behind the dashboard copilot, the CRM paths and the in-call
 `search_knowledge` action, selected per request by
-`Settings.retrieval_provider` (`compiled-facts`, `pgvector` or `supermemory`; `applies: live`)
+`Settings.retrieval_provider` (`compiled-facts` or `pgvector`; `applies: live`)
 through `apps/api/retrieval/service.get_retriever`, behind
-`whyb_shared.retrieval.RetrievalProvider`.
+`whyb_shared.retrieval.RetrievalProvider`. Another store would be one adapter module and one
+branch there, with no caller touched, which is what the founder's condition in D-502 needs.
 
-**Supermemory as a T3 provider.** A self-hosted Supermemory install is a candidate T3 member
-behind that seam: dashboard copilot and CRM search read from it, and if it is down calls and
-uploads do not notice — only dashboard search degrades to the Postgres fallback. Its local
-build is **single-tenant with one auto-generated API key**; scoped per-tenant keys are an
-Enterprise feature [VERIFIED-VENDOR-DOCS: supermemory.ai /docs/self-hosting/local-vs-enterprise,
-read by the founder 14 Sep 2026]. Its default embedding model (`Xenova/bge-base-en-v1.5`) runs
-on the host's CPU [same source, /docs/self-hosting/overview], so on a small VPS embedding must
-be pointed at a hosted API (`SUPERMEMORY_EMBEDDING_PROVIDER` and siblings,
-/docs/self-hosting/configuration) and the setting proven with one upload and `top`, because
-upstream issue #1336 reports the variables ignored. Issues #1336, #1315 (empty searches on
-Linux in 0.0.6) and #1320 (segfault under concurrent embedding) bear on which release is
-pinned; their current state is **UNVERIFIED** (`supermemory.ai` is egress-blocked here). They
-are a version gate, not a verdict. Caller memory is NOT behind this seam: it is the voice engine's own (D-973), and
-our retired `caller_memories` table is read only by erasure, export and retention; a data principal's
-durable profile does not go to a store whose local build cannot enforce tenancy.
+Caller memory is NOT behind this seam: it is the voice engine's own (D-973), and our retired
+`caller_memories` table is read only by erasure, export and retention.
 
 **What stays in our Postgres whatever the T3 store is.** The document LEDGER, `kb_documents`:
 which tenant uploaded what, which version is published, when it was erased. Four reasons:
 
 1. **Tenant isolation we can prove.** Ours is FORCEd RLS enforced by Postgres (hard rule 1).
-   Against Supermemory's local build, a container tag is a filter WE remember to send, not a
-   wall the server enforces — so the wall stays on our side.
 2. **DPDP erasure.** "Delete everything for this tenant" must be one statement we can prove
-   returned zero rows. Where documents have been sent to Supermemory, `kb_index_documents`
-   records what was sent, `retrieval/supermemory_index.purge_tenant_index` sends a scope-wide
-   delete and empties those rows inside `execute_tenant_erasure`, and
-   `scripts/check_erasure_coverage.py` walks that module. The vendor publishes no way to verify
-   a deletion, so `deletion_proof` stays **False** and the certificate says the request was
-   accepted rather than confirmed; if the credential is gone while rows remain, the erasure
-   raises and issues no certificate rather than certifying a copy nothing can address.
+   returned zero rows; an outside store that offers no way to verify a deletion declares
+   `deletion_proof` **False**.
 3. **Provenance.** Records carry our `document_id` + `document_version`, so an answer traces
    to "brochure v3, chunk 12". The id has to be minted by us.
 4. **Rebuildability.** If the T3 store is rebuilt, the ledger says what should be in it.
 
-**When `kb_chunks` may be retired.** `kb_chunks` stays the populated pgvector store until each
-of the following is a produced fact, not a judgement:
+If `kb_chunks` is ever replaced, it is over three releases, never one (hard rule 8): stop
+reading, stop writing, drop.
 
-| # | Must be proven | How |
-|---|---|---|
-| a | **Reachable.** An install answers on `supermemory_base_url` and its responses match `retrieval/supermemory_wire.ASSUMED_CONTRACT`, or the contract is corrected to what it really sends | Requests from the host, the `top` check above; corrections land in `ASSUMED_CONTRACT` with page and date, and OPERATIONS §2 gets the gate |
-| b | **Priced.** An operator has attested the embedding price, so `retrieval/supermemory.search_is_billable()` is True | Ops console. Until then the provider cannot be selected, so (c)–(e) are unreachable |
-| c | **Ingested.** An ingestion path exists, has run over a real tenant's published sources, and every record carries the tenant tag and our `source_id`/`document_version` | The sweep's logs, plus a scoped search returning records `supermemory_wire.parse_search` keeps; `supermemory_records_out_of_scope` at zero |
-| d | **Measured.** `retrieval/compare.py` scores both arms over the same corpus and `k`, and the challenger does not lose recall | `compare_arms` against the real `PgVectorRetriever` and `SupermemoryRetriever`; the number goes in `docs/evidence/` with the corpus named |
-| e | **Agreed in production.** The shadow read has run on live dashboard traffic for enrolled tenants and every class of disagreement is explained | `retrieval_shadow_compared` log lines |
-| f | **Rollback without a redeploy.** Setting `retrieval_provider` back serves the next question from Postgres | Already true: `get_retriever` is called per request and holds no state; it stays true only while `kb_chunks` is populated, which is why the drop is last |
-
-The retirement is three releases, never one (hard rule 8): **stop reading**
-(`retrieval_provider = supermemory` platform-wide; the projection keeps writing, so rollback
-is one setting); **stop writing** (`kb/service.project_chunks` and `workers/kb_embeddings.py`
-stop, after a sweep proves nothing reads `kb_chunks`; the table stays populated and readable);
-**drop**, in a later release, with a reversible migration whose `downgrade` recreates the
-table, indexes and RLS policy and a backfill from `kb_documents`, because every byte in
-`kb_chunks` is derived (D-502). `kb_documents` stays in all three.
-
-**The comparison machinery.** `apps/api/retrieval/shadow.py` asks the challenger the same live
-question and serves the incumbent's answer regardless (`ShadowReadRetriever.retrieve` returns
-the primary arm's own `RetrievalResult`; the challenger's answer reaches one log line). It is
-sequential because both arms may hold the caller's one `AsyncSession`.
-`apps/api/retrieval/compare.py` scores recall@1, recall@k, MRR and agreement keyed on the
-DOCUMENT (`Provenance.source_id`), not chunk text, so it scores the two stores rather than two
-chunkers; the same scoring runs offline over `tests/fixtures/telugu_gloss_corpus.json`. Two
-live settings, both off: `retrieval_shadow_arm` names the store asked in the dark, and
-`retrieval_shadow_tenant_ids` names whose questions may be asked (**empty means nobody**),
-because a shadow search buys an embedding metered against the tenant whose question it was.
+`kb_index_documents`, the record of what an outside index was sent, has had no writer since
+D-1406. Erasing an account still empties it (`workers/account_words.erase_account_words`), and a
+later release drops it.
 
 ## 7. Schema-Driven Extraction (the product core)
 
@@ -2353,11 +2310,6 @@ own screen (`AiQuotaOut.kb_used_inr`).
 what clients upload, not with how much they are called, and there is no client upload figure to
 multiply; the formula is tokens published × the attested input rate, and the multiplicand is
 UNKNOWN until there are clients uploading.
-
-**If Supermemory is adopted (§6.3), the cost to watch is its ingestion, not embedding.** A
-50-page document is about 200 chunks, each drawing a chat call far larger than an embedding call
-(ESTIMATE). Ingestion must therefore be QUEUED, never inline: one client uploading a 300-page
-manual must not sit in front of another client's work on a small box.
 
 ## 11. Multi-Tenancy & Security (engineering-level; full detail in SECURITY-COMPLIANCE.md)
 

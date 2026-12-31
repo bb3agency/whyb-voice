@@ -243,11 +243,6 @@ async def sweep_expired(ctx: dict[str, Any]) -> str:
     return f"idempotency_swept={removed}"
 
 
-async def _count_stalled(session: AsyncSession) -> int:
-    """How many completed calls this tenant is still owed an extraction for."""
-    return (await _stalled_calls(session))[0]
-
-
 async def _stalled_calls(session: AsyncSession) -> tuple[int, UUID | None]:
     """Completed calls this tenant is still owed an extraction for, and the oldest one's id
     so the alarm names a call an operator can look up.

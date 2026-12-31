@@ -463,7 +463,7 @@ async def test_soft_deleted_leads_are_absent_from_counts_and_export() -> None:
 
 
 async def test_paging_a_bulk_import_returns_every_lead_exactly_once() -> None:
-    """Offset pagination is kept (see the note in `list_leads`), but it is only correct
+    """Offset pagination is kept (see `list_leads_page`), but it is only correct
     over a TOTAL order. `ORDER BY updated_at DESC` alone is not one: 220 leads written
     in a single import share the timestamp, Postgres may return them in any order per
     query, and the same row lands on page 1 and page 3 while another lands nowhere.

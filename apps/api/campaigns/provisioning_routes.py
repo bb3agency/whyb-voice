@@ -31,17 +31,6 @@ Session = Annotated[AsyncSession, Depends(db, scope="function")]
 NumberManager = Annotated[Principal, Depends(requires("org:manage"))]
 
 
-class HolderOut(BaseModel):
-    """The recorded holder, or `recorded: false` before there is one."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    recorded: bool
-    holder_type: Literal["individual", "business"] | None = None
-    holder_name: str | None = None
-    holder_email: str | None = None
-
-
 class AssignIn(BaseModel):
     """Which agent answers this number, and what the number is for.
 

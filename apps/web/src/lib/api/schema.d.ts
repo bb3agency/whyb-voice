@@ -5452,26 +5452,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{agent_id}/script/opening-line/put-back": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Put back the opening line Pip rewrote to say the notices, and put it live
-         * @description The Undo for the notice writer (D-971): the opening line it replaced goes live again and is not rewritten on the next publish; the stored notice sentences are said beside it. Refused when the line has changed since it was rewritten, or while other script changes are waiting to go live.
-         */
-        post: operations["put_back_opening_line_v1_agents__agent_id__script_opening_line_put_back_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/agents/{agent_id}/script/tests": {
         parameters: {
             query?: never;
@@ -15434,7 +15414,7 @@ export interface paths {
          *     audited, and a narrower request is not a cheaper permission.
          *
          *     The COLUMN CHOOSER and the FACETS mean exactly what they mean on the list — see
-         *     `_COLUMNS_Q` for why an unknown column is dropped and an unknown facet is refused.
+         *     `_FIELD_FILTER_Q` for why an unknown column is dropped and an unknown facet is refused.
          *     That mirroring is a correctness requirement here rather than a nicety: the screen and
          *     the file must not disagree about which rows and which columns, because the file is the
          *     one carrying the whole contact list out of the building in a single click.
@@ -40551,7 +40531,7 @@ export interface components {
          *
          *     `ai` and `recording` are the exact words of `line` that say each notice, as the writer
          *     returned them; they count only while the opening is still `line` (`said_in`). `before` is
-         *     the line the writer replaced, shown with an Undo; `kept_own` is a line the owner put back
+         *     the line the writer replaced; `kept_own` is a line the owner put back
          *     over the writer's, which is not rewritten again.
          */
         OpeningNotices: {
@@ -44109,15 +44089,6 @@ export interface components {
         PutBackIn: {
             /** Contact Ids */
             contact_ids: string[];
-        };
-        /** PutBackOpeningIn */
-        PutBackOpeningIn: {
-            /**
-             * When
-             * @default answers
-             * @enum {string}
-             */
-            when: "answers" | "calls";
         };
         /**
          * QaQueueClient
@@ -64691,41 +64662,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OpeningLineIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OpeningLineOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    put_back_opening_line_v1_agents__agent_id__script_opening_line_put_back_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PutBackOpeningIn"];
             };
         };
         responses: {

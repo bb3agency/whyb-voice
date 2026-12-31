@@ -577,14 +577,6 @@ class ResendTransport:
         )
 
 
-#: The server was there and did not want this message.
-_SMTP_REFUSED_THIS_ONE: Final = (
-    smtplib.SMTPRecipientsRefused,
-    smtplib.SMTPSenderRefused,
-    smtplib.SMTPDataError,
-)
-
-
 class SmtpTransport:
     """The escape hatch (`EMAIL_PROVIDER=smtp`). See the module docstring for why it is
     kept rather than migrated away: it is what makes a provider outage a config change."""

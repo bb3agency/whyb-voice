@@ -20,11 +20,9 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.integrations import service
-from apps.api.integrations.routes import CreateEndpointIn, assert_may_opt_into_raw_transcript
 from apps.workers import storage
 from apps.workers.redaction import redact
 from sqlalchemy import text
@@ -352,17 +350,11 @@ async def test_the_recording_link_is_signed_for_each_delivery(
 # --- 5. the registration gate (unit, no live request) -------------------------
 
 
-def _principal(role: str) -> Principal:
-    return Principal(realm="client", user_id=uuid.uuid4(), tenant_id=uuid.uuid4(), role=role)
-
-
-def _body(**kw: bool) -> CreateEndpointIn:
-    return CreateEndpointIn(url="https://crm.example/hook", events=["call.completed"], **kw)
-
-
 def test_raw_optin_requires_transcript_optin() -> None:
     with pytest.raises(ProblemError) as exc:
-        assert_may_opt_into_raw_transcript(_body(include_raw_transcript=True), _principal("owner"))
+        service.assert_raw_transcript_opt_in(
+            include_transcript=False, include_raw_transcript=True, role="owner"
+        )
     assert exc.value.code == "raw_transcript_requires_transcript"
 
 
@@ -370,8 +362,8 @@ def test_raw_optin_requires_calls_read_raw() -> None:
     # `staff` holds neither `org:manage` nor `calls:read_raw`; here it stands in for any
     # future role that reaches the route without the raw permission.
     with pytest.raises(ProblemError) as exc:
-        assert_may_opt_into_raw_transcript(
-            _body(include_transcript=True, include_raw_transcript=True), _principal("staff")
+        service.assert_raw_transcript_opt_in(
+            include_transcript=True, include_raw_transcript=True, role="staff"
         )
     assert exc.value.status == 403
 
@@ -386,6 +378,6 @@ def test_raw_optin_requires_calls_read_raw() -> None:
     ],
 )
 def test_an_allowed_opt_in_passes(raw: bool, role: str) -> None:
-    assert_may_opt_into_raw_transcript(
-        _body(include_transcript=True, include_raw_transcript=raw), _principal(role)
+    service.assert_raw_transcript_opt_in(
+        include_transcript=True, include_raw_transcript=raw, role=role
     )

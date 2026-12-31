@@ -61,7 +61,7 @@ async def _reopen(tenant_id: UUID) -> None:
 async def test_a_saved_setting_is_not_failed_on_a_closed_accounts_agent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from apps.api.agents.live_apply import queue_live_apply, read_run
+    from apps.api.agents.live_apply import queue_live_apply, recent_runs
 
     tenant_id, _agent, _ = await healer_flow._published("closed-apply")
     await _close(tenant_id)
@@ -71,8 +71,7 @@ async def test_a_saved_setting_is_not_failed_on_a_closed_accounts_agent(
         run_id = await queue_live_apply(session, scope="tenant", tenant_id=tenant_id, reason="test")
     await drain_live_apply(tenant_id)
     async with untenanted_session() as session:
-        run = await read_run(session, run_id)
-    assert run is not None
+        (run,) = [run for run in await recent_runs(session, limit=500) if run.id == run_id]
     assert (run.status, run.failed, run.retrying, run.applied) == ("done", 0, 0, 0)
     assert alarms == []
 

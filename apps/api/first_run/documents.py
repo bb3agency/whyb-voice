@@ -5,7 +5,7 @@ its formats, size limit, review, OCR metering and permission are the knowledge b
 becomes part of what every agent knows (D-689). This module only reads what the knowledge
 pipeline already holds about each one: how far its reading got, whether its words reach the
 agents on calls (`kb.service.upload_reaches_agents`), and the words themselves
-(`kb_documents`, the chunks `store_extracted_text` and `store_read_copy` write).
+(`kb_documents`, the chunks `store_document_text` and `store_read_copy` write).
 
 Nothing here redacts: the words leave this module only for `workers/first_run`, which redacts
 them before any model sees them (D-127 G-1/G-2).

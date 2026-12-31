@@ -154,6 +154,11 @@ DATA_ONLY_REPAIRS: dict[str, str] = {
         "Settings no longer declares since D-830; no DDL, the DELETE is a no-op once done, "
         "and restoring the row would make earlier code send a list the founder withdrew"
     ),
+    "c2f7d9b4e618": (
+        "deletes the platform_settings rows of settings that left Settings with D-1406 and moves "
+        "a saved knowledge store of supermemory to pgvector; no DDL, a no-op once done, and "
+        "earlier code reads a missing row as its own default"
+    ),
     "b6d3f1a8e592": (
         "deletes the platform_settings rows stored under bolna_* and call_acknowledgements, which "
         "Settings no longer declares since D-1408; no DDL, the DELETE is a no-op once done, and "

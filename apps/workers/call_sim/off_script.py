@@ -141,10 +141,6 @@ def cast(persona: Persona, *, known: str = "", unknown: str = "") -> Persona:
     return replace(persona, brief=brief.replace("{unknown}", unknown or ASKS_UNKNOWN))
 
 
-def callers_for(direction: str) -> tuple[Persona, ...]:
-    return tuple(p for p in OFF_SCRIPT if direction in p.directions)
-
-
 # --- what code decides -----------------------------------------------------------------
 
 
@@ -653,7 +649,6 @@ __all__ = [
     "as_dumped",
     "by",
     "calibrate",
-    "callers_for",
     "cast",
     "counts_json",
     "dump",

@@ -182,12 +182,6 @@ class DocumentParts:
     headings: dict[int, str] = field(default_factory=dict)
 
 
-def extract_document(data: bytes, kind: IngestKind) -> ExtractedText:
-    """One uploaded object → its text, pictures left unread. Raises `DocumentRefusedError`
-    and nothing else."""
-    return assemble(read_document(data, kind), {})
-
-
 def read_document(data: bytes, kind: IngestKind) -> DocumentParts:
     """One uploaded object → its blocks and pictures. Raises `DocumentRefusedError`.
 
@@ -1044,7 +1038,6 @@ __all__ = [
     "cell_text",
     "decode_text",
     "docx_grids_and_lines",
-    "extract_document",
     "open_ooxml",
     "read_document",
     "render_table",

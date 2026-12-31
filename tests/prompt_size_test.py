@@ -12,13 +12,14 @@ import uuid
 from typing import Any
 
 import pytest
-from apps.api.agents import live_apply, prompt_size, script_builder
+from apps.api.agents import live_apply, prompt_size
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine import get_engine
 from apps.api.engine.fake import FakeEngine
 from sqlalchemy import text
 from tests.hosted_voice_fakes import selected
 from tests.publish_fixtures import _agent_with_script, loop_fake
-from whyb_shared.call_script import CallScript, ScriptStep
+from whyb_shared.call_script import CallScript, ScriptStep, compile_call_script
 from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
     CONFIDENTIALITY_RULE,
@@ -147,9 +148,19 @@ async def test_the_meter_counts_what_a_publish_sends() -> None:
     tenant_id, agent_id = await _agent_with_script("Greet, then help.")
     with selected(loop_fake()):
         async with tenant_session(tenant_id) as session:
-            preview = await script_builder.compiled_preview(session, agent_id, _long_script(10))
+            script = _long_script(10)
+            engine = get_engine()
+            cfg = await prompt_size.publish_config(
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                engine=engine,
+                body=compile_call_script(script),
+                structured_script=script.model_dump(mode="json"),
+            )
+            size = prompt_size.measure_config(cfg, engine)
     # Everything the calling system receives, not only the client's text.
-    assert preview.size.total == preview.instructions_chars > 3_000
+    assert size.total == len(compose_engine_prompt(cfg)) > 3_000
 
 
 # --- a refused live update is shown on the agent ---------------------------------------

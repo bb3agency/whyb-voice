@@ -91,16 +91,6 @@ GENDER_TAGS: Final[tuple[GenderTag, ...]] = ("female", "male")
 #: screen every time the vendor's list is re-read.
 CurationState = Literal["enabled", "disabled", "archived"]
 
-#: The state a NEWLY SYNCED voice arrives in. Named once so the column default, the sync's
-#: reasoning and the console's empty state cannot come to disagree about it.
-#:
-#: DISABLED, and this is the whole of the founder's requirement in one constant: *only the
-#: voices they add there are selectable*. A voice defaulting to `enabled` would mean the
-#: vendor adding a persona to their platform silently puts it in front of every client of
-#: every tenant, with no operator in the loop — the failure direction that cannot be undone
-#: by noticing it later, because by then somebody's agent is speaking it.
-ARRIVAL_CURATION_STATE: Final[CurationState] = "disabled"
-
 #: WHY A CATALOGUE ROW EXISTS (D-590). `synced` — a sync read it off the voice platform's
 #: list; `operator` — somebody typed its facts and they were verified against that list.
 #:
@@ -110,10 +100,6 @@ ARRIVAL_CURATION_STATE: Final[CurationState] = "disabled"
 #: operator added rather than with the vendor's whole catalogue, and a sync that cannot
 #: reclassify a typed row as a cache line it may overwrite.
 VoiceOrigin = Literal["synced", "operator"]
-
-#: The provenance a row gets when nothing says otherwise — the column default, and what the
-#: sync produces. Named so the migration, the model and the sync cannot disagree.
-DEFAULT_VOICE_ORIGIN: Final[VoiceOrigin] = "synced"
 
 
 #: There is no default TTS model: an agent with no voice id speaks whatever the leg that runs
@@ -250,22 +236,11 @@ def catalogue_note(provider: VoiceProvider) -> str:
     return _CARTESIA_NOTE
 
 
-#: Where the voices currently in force came from. `"engine"` means a sync read them off the
-#: engine account; `"unsynced"` means no sync has ever succeeded on this process, so there
-#: are NO voices and nobody can be offered one. Carried on the API response so an operator
-#: or a client reading an empty picker is told which of those two they are looking at,
-#: instead of guessing at a bug.
-#:
-#: ⚠ **THE THIRD VALUE, `"seed"`, IS GONE (D-588)** — there is no compiled fallback any
-#: more. A surface that still branches on it is reading a state this process cannot be in.
-CatalogueSource = Literal["unsynced", "engine"]
-
-
 @dataclass(frozen=True, slots=True)
 class _Snapshot:
-    """The voices in force, their id index and where they came from — as ONE value.
+    """The voices in force and their id index, as ONE value.
 
-    One object rather than three module globals for `VoiceSelectionCapability`'s reason: a
+    One object rather than two module globals for `VoiceSelectionCapability`'s reason: a
     reader that took the list from one place and the index from another could observe a
     half-applied refresh. Installing a snapshot is a single rebind, so every reader sees
     either the whole old catalogue or the whole new one.
@@ -273,16 +248,15 @@ class _Snapshot:
 
     voices: tuple[Voice, ...]
     by_id: dict[str, Voice]
-    source: CatalogueSource
 
 
-def _snapshot_of(voices: tuple[Voice, ...], source: CatalogueSource) -> _Snapshot:
-    return _Snapshot(voices=voices, by_id={voice.id: voice for voice in voices}, source=source)
+def _snapshot_of(voices: tuple[Voice, ...]) -> _Snapshot:
+    return _Snapshot(voices=voices, by_id={voice.id: voice for voice in voices})
 
 
 #: NO VOICES, BECAUSE NOBODY HAS SYNCED. The state a process boots in and the state it
 #: returns to when the cache is empty — not an error, and not a shorter list.
-_UNSYNCED_SNAPSHOT: Final = _snapshot_of((), "unsynced")
+_UNSYNCED_SNAPSHOT: Final = _snapshot_of(())
 
 #: THE CATALOGUE IN FORCE. Rebound by `install_voice_catalogue`; never mutated in place.
 _snapshot: _Snapshot = _UNSYNCED_SNAPSHOT
@@ -320,7 +294,7 @@ def install_voice_catalogue(voices: tuple[Voice, ...] | None) -> None:
     if not voices:
         _snapshot = _UNSYNCED_SNAPSHOT
         return
-    _snapshot = _snapshot_of(voices, "engine")
+    _snapshot = _snapshot_of(voices)
 
 
 def catalogue() -> tuple[Voice, ...]:
@@ -339,12 +313,6 @@ def catalogue() -> tuple[Voice, ...]:
     return _snapshot.voices
 
 
-def catalogue_source() -> CatalogueSource:
-    """`"unsynced"` or `"engine"` — see `CatalogueSource` for why a caller must be able to
-    tell an empty picker on a fresh deployment from a broken one."""
-    return _snapshot.source
-
-
 def get_voice(voice_id: str) -> Voice | None:
     """The catalog entry for `voice_id`, or None if we do not offer it.
 
@@ -353,12 +321,6 @@ def get_voice(voice_id: str) -> Voice | None:
     one we tested, which is the entire failure this module exists to prevent.
     """
     return _snapshot.by_id.get(voice_id)
-
-
-def is_supported_voice(voice_id: str) -> bool:
-    """Is this a voice we support? — the question the API must be able to answer
-    BEFORE a string reaches an agent row and, from there, the engine."""
-    return voice_id in _snapshot.by_id
 
 
 def voice_ids() -> tuple[str, ...]:
@@ -504,12 +466,9 @@ def voice_tier_of_provider(provider: VoiceProvider, *, voice_id: str | None = No
 
 
 __all__ = [
-    "ARRIVAL_CURATION_STATE",
-    "DEFAULT_VOICE_ORIGIN",
     "GENDER_TAGS",
     "TONE_TAGS",
     "VOICE_TIER_OF_PROVIDER",
-    "CatalogueSource",
     "CurationState",
     "Gender",
     "GenderTag",
@@ -522,10 +481,8 @@ __all__ = [
     "VoiceTone",
     "catalogue",
     "catalogue_note",
-    "catalogue_source",
     "get_voice",
     "install_voice_catalogue",
-    "is_supported_voice",
     "provider_of_tts_model",
     "speech_for_voice_id",
     "tts_model_of_voice_id",

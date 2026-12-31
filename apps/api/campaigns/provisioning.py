@@ -86,28 +86,9 @@ from apps.api.engine.capabilities import engine_capabilities
 
 log = get_logger(__name__)
 
-# The carriers a CLIENT may hold their OWN connection with — Model B's whole relationship
-# with any of them, and untouched by D-537. A name outside this tuple resolves to
-# `provider_not_implemented` rather than looking configured: `NUMBER_PROVIDER=twilio` must
-# fail loudly, not quietly behave like Exotel.
-#
-# `plivo` is a carrier a client may hold its own connection with. `exotel` is the Indian carrier a
-# client brings its own account from (`docs/legal/LEGAL-OPS-PLAYBOOK.md` §9).
-# `twilio` is absent on purpose: it is the non-India provider
-# (`bolna-findings/mirror/pages/supported-telephony-providers.md:34` lists its countries
-# and India is not one).
-#
-# ⚠ **THIS IS NOT THE LIST OF PROVIDERS WE MAY BUY FROM.** That set is the engine's and is
-# asked of the engine, per purchase, from the search result an operator picked. Two
-# questions, two answers; conflating them is how `NUMBER_PROVIDER` would come to decide
-# something it knows nothing about.
-KNOWN_PROVIDERS: Final[tuple[str, ...]] = ("exotel", "plivo")
-
 # Authored reason codes — never vendor prose. They name OUR configuration or legal state,
 # are logged, and are never returned to a client (telling them which of our secrets or
 # papers is missing is an internals leak).
-NO_PROVIDER_REASON: Final = "no_number_provider"
-PROVIDER_NOT_IMPLEMENTED_REASON: Final = "provider_not_implemented"
 #: The engine this deployment runs sells no number of any class. A VENDOR fact.
 NO_ENGINE_SUPPLY_REASON: Final = "engine_supplies_no_numbers"
 #: **THE GO-LIVE GATE.** No written VNO/reseller status has been recorded, so no number
@@ -141,16 +122,11 @@ PURCHASABLE_SERIES: Final = "standard"
 class NumberProvisioningCapability:
     """What this deployment can do about buying a number, as ONE answer.
 
-    `reason` is non-None exactly when `available` is False. `provisions_numbers` is
-    carried on the same object rather than read separately so a caller cannot conclude
-    "a provider is configured" and then assume "so a number can be bought" — those are
-    different facts and conflating them is how a UI grows a button nothing serves.
+    `reason` is non-None exactly when `available` is False.
     """
 
     available: bool
-    provider: str | None = None
     reason: str | None = None
-    provisions_numbers: bool = False
 
 
 def number_provisioning_capability() -> NumberProvisioningCapability:
@@ -162,26 +138,11 @@ def number_provisioning_capability() -> NumberProvisioningCapability:
     problem. A deployment that CAN buy and MAY NOT is the interesting state, and it is the
     state every deployment is in today.
     """
-    provider = (get_settings().number_provider or "").strip().lower()
-    if provider and provider not in KNOWN_PROVIDERS:
-        # A misconfiguration worth reporting even though nothing below depends on it: it
-        # is the value a client's own-connection screen names back to them.
-        return NumberProvisioningCapability(
-            available=False,
-            provider=provider,
-            reason=f"{PROVIDER_NOT_IMPLEMENTED_REASON}:{provider}",
-        )
     if not engine_capabilities().provisions(PURCHASABLE_SERIES):
-        return NumberProvisioningCapability(
-            available=False, provider=provider or None, reason=NO_ENGINE_SUPPLY_REASON
-        )
+        return NumberProvisioningCapability(available=False, reason=NO_ENGINE_SUPPLY_REASON)
     if not number_resale_authorization():
-        return NumberProvisioningCapability(
-            available=False, provider=provider or None, reason=NOT_AUTHORIZED_REASON
-        )
-    return NumberProvisioningCapability(
-        available=True, provider=provider or None, reason=None, provisions_numbers=True
-    )
+        return NumberProvisioningCapability(available=False, reason=NOT_AUTHORIZED_REASON)
+    return NumberProvisioningCapability(available=True)
 
 
 def number_resale_authorization() -> str | None:
@@ -287,12 +248,9 @@ async def assert_holder_verified_for_activation(session: AsyncSession, *, tenant
 
 
 __all__ = [
-    "KNOWN_PROVIDERS",
     "NOT_ACTIVATED_RULE",
     "NOT_AUTHORIZED_REASON",
     "NO_ENGINE_SUPPLY_REASON",
-    "NO_PROVIDER_REASON",
-    "PROVIDER_NOT_IMPLEMENTED_REASON",
     "PROVISIONING_IMPLEMENTED",
     "PURCHASABLE_SERIES",
     "NumberProvisioningCapability",

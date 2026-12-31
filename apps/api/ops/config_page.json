@@ -3499,15 +3499,6 @@
        "used_when": "own_loop",
        "was": "Plivo applications we accept",
        "example": "12345678901234567"
-      },
-      {
-       "key": "number_provider",
-       "label": "Phone company on the practice service",
-       "description": "Only a name used when testing without real calls; no number is bought with it.",
-       "details": "Our call service has its own numbers and never uses this.",
-       "fine": true,
-       "used_when": "practice",
-       "was": "Phone-number provider"
       }
      ]
     },
@@ -4032,38 +4023,8 @@
        "key": "retrieval_provider",
        "label": "Where the website looks up answers",
        "description": "For searches on clients' pages; calls always search our own database.",
-       "details": "Compiled facts only: no search store, only the facts prepared in advance. Postgres search: our own database. Supermemory: a search program on a server of ours; if it does not answer, our own database does.",
+       "details": "Compiled facts only: no search store, only the facts prepared in advance. Postgres search: our own database.",
        "was": "Knowledge search store"
-      },
-      {
-       "key": "supermemory_base_url",
-       "label": "Supermemory: address",
-       "description": "Where the Supermemory program on our server answers, if we have one.",
-       "was": "Supermemory URL"
-      },
-      {
-       "key": "supermemory_embedding_model",
-       "label": "Supermemory: AI it uses",
-       "description": "Its name, so that we know what each search costs.",
-       "details": "Supermemory calls it the embedding model. Without a name and a recorded price, Supermemory is not used.",
-       "was": "Supermemory embedding model",
-       "example": "text-embedding-3-small"
-      },
-      {
-       "key": "retrieval_shadow_arm",
-       "label": "Compare with a second search",
-       "description": "The same question is also asked here; clients still get the main answer.",
-       "details": "Only for the clients chosen below. It makes their searches a little slower and uses some of their AI allowance. The two answers are compared in our log.",
-       "fine": true,
-       "was": "Shadow comparison store"
-      },
-      {
-       "key": "retrieval_shadow_tenant_ids",
-       "label": "Clients in that comparison",
-       "description": "Empty: no search is compared.",
-       "details": "Choose only our own accounts, or clients that agreed.",
-       "fine": true,
-       "was": "Accounts in the shadow comparison"
       }
      ]
     },

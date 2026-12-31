@@ -40,10 +40,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from apps.api.db.base import Base, PKMixin, TimestampMixin
 
-#: The two kinds, closed. `episodic` is what happened; `semantic` is what was learned from
-#: a run of episodes. Rendered into `ck_copilot_memories_kind_enum`.
-MEMORY_KINDS: Final[tuple[str, ...]] = ("episodic", "semantic")
-
 #: The DB's own ceiling on one row's `content`, repeated here so a writer can refuse
 #: BEFORE the round trip and say something useful instead of surfacing a constraint name.
 #: Same number as `copilot/schemas._MAX_TEXT`, for that constant's reason.
@@ -105,6 +101,7 @@ class CopilotMemory(PKMixin, TimestampMixin, Base):
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
+    #: `episodic` is what happened; `semantic` is what was learned from a run of episodes.
     kind: Mapped[str] = mapped_column(String, nullable=False)
     #: Already through `workers.redaction.redact` before it gets here — see
     #: `copilot/memory.py::redacted_content`, which is the only sanctioned writer.
@@ -197,11 +194,6 @@ class AdminCopilotMemory(PKMixin, TimestampMixin, Base):
         TSVECTOR,
         Computed(f"to_tsvector('{SEARCH_CONFIG}'::regconfig, content)", persisted=True),
     )
-
-
-#: The roles a stored turn may carry, closed. Rendered into
-#: `ck_copilot_conversation_turns_role_enum` and its admin twin.
-TURN_ROLES: Final[tuple[str, ...]] = ("user", "assistant")
 
 
 class _ConversationTurnColumns:
@@ -366,30 +358,8 @@ class AdminCopilotUpload(_UploadColumns, PKMixin, TimestampMixin, Base):
     )
 
 
-#: Every state one action-log row can be in (D-694, migration `e6c2a9d41f07`).
-#:
-#: * `done`             — it ran. An immediate row may then become `undone`.
-#: * `undone`           — its inverse ran.
-#: * `refused`          — the tool, the permission ladder or the platform said no. No args.
-#: * `pending_approval` — a background job reached an action (any tier), which waits in the
-#:                        Approvals inbox; it becomes `done`, `rejected` or `expired`.
-ACTION_STATUSES: Final[tuple[str, ...]] = (
-    "done",
-    "undone",
-    "refused",
-    "pending_approval",
-    "rejected",
-    "expired",
-)
-
-#: Where the action came from: a question asked in the panel, or a background job.
-ACTION_SOURCES: Final[tuple[str, ...]] = ("interactive", "job")
-
 #: The longest authored sentence a row keeps (`summary`, `refusal_reason`).
 MAX_ACTION_TEXT: Final = 500
-
-#: The states a background job moves through.
-JOB_STATUSES: Final[tuple[str, ...]] = ("queued", "running", "done", "failed", "cancelled")
 
 #: How many progress entries one job keeps. A list bound (`scripts/check_list_bounds.py`'s
 #: subject): a job is capped at `service.JOB_LIMITS.max_turns` turns, each emitting at most
@@ -409,7 +379,13 @@ class _ActionColumns:
 
     tool: Mapped[str] = mapped_column(String(80), nullable=False)
     tier: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: * `done`             — it ran. An immediate row may then become `undone`.
+    #: * `undone`           — its inverse ran.
+    #: * `refused`          — the tool, the permission ladder or the platform said no. No args.
+    #: * `pending_approval` — a background job reached an action (any tier), which waits in the
+    #:                        Approvals inbox; it becomes `done`, `rejected` or `expired`.
     status: Mapped[str] = mapped_column(String(24), nullable=False)
+    #: A question asked in the panel (`interactive`), or a background job (`job`).
     source: Mapped[str] = mapped_column(String(16), nullable=False)
     object_type: Mapped[str] = mapped_column(String(40), nullable=False)
     object_id: Mapped[str | None] = mapped_column(String(80))
@@ -592,13 +568,7 @@ class CopilotJob(PKMixin, TimestampMixin, Base):
     finished_at: Mapped[datetime | None]
 
 
-#: How one Pip answer can be rated (D-937, migration `c9e4a7d2f15b`). A reason explains a
-#: thumbs down only; `other` carries one short redacted line.
-VOTES: Final[tuple[str, ...]] = ("up", "down")
-VOTE_REASONS: Final[tuple[str, ...]] = ("wrong", "not_done", "too_slow", "misunderstood", "other")
-#: A question the gate refused before any answer: the daily fair-use cap, Pip not turned on
-#: for the account, or the platform-wide AI brake.
-GATE_REFUSALS: Final[tuple[str, ...]] = ("fair_use", "consent", "paused")
+#: The one short line a thumbs down for `other` may carry (D-937).
 MAX_VOTE_NOTE: Final = 120
 
 _OUTCOME_CHECKS: Final[tuple[tuple[str, str], ...]] = (
@@ -651,6 +621,8 @@ class _OutcomeColumns:
     first_token_ms: Mapped[int | None] = mapped_column(Integer)
     total_ms: Mapped[int | None] = mapped_column(Integer)
     completed: Mapped[bool] = mapped_column(nullable=False)
+    #: Refused before any answer: the daily fair-use cap (`fair_use`), Pip not turned on for the
+    #: account (`consent`), or the platform-wide AI brake (`paused`).
     refusal: Mapped[str | None] = mapped_column(String(16))
     vote: Mapped[str | None] = mapped_column(String(4))
     vote_reason: Mapped[str | None] = mapped_column(String(16))
@@ -692,20 +664,12 @@ class AdminCopilotAnswerOutcome(_OutcomeColumns, PKMixin, TimestampMixin, Base):
 
 
 __all__ = [
-    "ACTION_SOURCES",
-    "ACTION_STATUSES",
-    "GATE_REFUSALS",
-    "JOB_STATUSES",
     "MAX_ACTION_TEXT",
     "MAX_CONTENT_CHARS",
     "MAX_JOB_PROGRESS",
     "MAX_TURN_CHARS",
     "MAX_VOTE_NOTE",
-    "MEMORY_KINDS",
     "SEARCH_CONFIG",
-    "TURN_ROLES",
-    "VOTES",
-    "VOTE_REASONS",
     "AdminCopilotAction",
     "AdminCopilotAnswerOutcome",
     "AdminCopilotConversationTurn",

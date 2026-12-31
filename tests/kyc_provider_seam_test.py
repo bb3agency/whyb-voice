@@ -32,7 +32,6 @@ from apps.api.compliance.kyc_providers.registry import (
     PROVIDER_CONTRACT_UNVERIFIED,
     PROVIDER_NOT_LICENSED,
 )
-from apps.api.compliance.kyc_providers.setu import SetuDigiLocker
 from apps.api.compliance.models import KYC_ENTITY_TYPES, KycRecord, KycVerificationRequest
 from apps.api.core.settings import get_settings
 
@@ -67,13 +66,13 @@ def test_a_configured_provider_with_no_secret_still_has_no_feed(monkeypatch) -> 
     assert capability.reason == NO_WEBHOOK_SECRET
 
 
-def test_a_provider_whose_contract_was_never_read_is_unavailable(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """Setu is a member of the vocabulary and has no implemented adapter, because Cashfree
-    was chosen (D-692). Selecting it must be answered as
-    unavailable-with-a-reason rather than raised: the client's own screen asks this
+@pytest.mark.parametrize("name", ["setu", "digio", "sandbox"])
+def test_a_provider_with_no_adapter_is_unavailable(name: str, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """An old record may name these companies and nothing here speaks to them. Selecting one must
+    be answered as unavailable-with-a-reason rather than raised: the client's own screen asks this
     selector, and a 500 there tells a blocked client nothing they can act on."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "kyc_verification_provider", "setu", raising=False)
+    monkeypatch.setattr(settings, "kyc_verification_provider", name, raising=False)
     monkeypatch.setattr(settings, "kyc_verification_webhook_secret", SECRET, raising=False)
     capability = available_provider()
     assert not capability.available
@@ -93,12 +92,15 @@ def test_the_in_house_adapter_is_not_selectable_outside_local(monkeypatch) -> No
     assert capability.reason == PROVIDER_NOT_LICENSED
 
 
-def test_the_unimplemented_adapter_raises_rather_than_returning_false() -> None:
-    """`verify_webhook` returning False would read as "this delivery was not signed
-    correctly" and let a caller treat the endpoint as working-and-strict. It is neither,
-    and the difference is the whole of hard rule 11 on this seam."""
-    with pytest.raises(Exception, match="not implemented"):
-        SetuDigiLocker().verify_webhook(raw=BODY, headers={})
+def test_an_adapter_whose_contract_was_never_read_is_unavailable(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Building an adapter cannot fail for an unread contract, so the selector asks it."""
+    settings = get_settings()
+    monkeypatch.setattr(settings, "kyc_verification_provider", "fake", raising=False)
+    monkeypatch.setattr(settings, "kyc_verification_webhook_secret", SECRET, raising=False)
+    monkeypatch.setattr(FakeIdentityProvider, "contract_verified", False)
+    capability = available_provider()
+    assert not capability.available
+    assert capability.reason == PROVIDER_CONTRACT_UNVERIFIED
 
 
 # ------------------------------------------------------------------- signature refusals

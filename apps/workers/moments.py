@@ -286,12 +286,6 @@ def _affirms(value: Any) -> bool:
     return value is True or (isinstance(value, str) and _normalize(value) in _YES_WORDS)
 
 
-def anchor_of(value: Any, turns: Sequence[Turn]) -> int | None:
-    """`anchor_turn`'s `start_ms`, or None."""
-    turn = anchor_turn(value, turns)
-    return turn.start_ms if turn is not None else None
-
-
 def moment(
     *,
     turn: Turn,
@@ -749,7 +743,6 @@ __all__ = [
     "MomentPrecision",
     "MomentSource",
     "Turn",
-    "anchor_of",
     "anchor_turn",
     "content_words",
     "contradicted",

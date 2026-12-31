@@ -19,7 +19,7 @@ wrote, word for word, with the `RULES_VERSION` it was written under (`PipRecord`
 is Pip's while the script holds exactly that text, on whichever step it now sits; one the
 owner typed or edited is not, and is never touched. When `RULES_VERSION` moves past the
 version an outcome of Pip's was written under, the pass rewrites it, and the hourly sweep
-finds such holders (`pip_outcomes_stale`, twinned in SQL by migration f7a3c9d1b5e2).
+finds such holders (`script_pip_outcomes_stale`, in SQL by migration f7a3c9d1b5e2).
 
 Outcomes 0.5.33 wrote have no record: that pass kept a hash of its request, not the text, so
 nothing stored tells its outcomes from ones the owner typed since, and they count as the
@@ -128,13 +128,6 @@ def pip_steps(script: CallScript | None, record: PipRecord) -> dict[int, int]:
         for o in script.step_outcomes
         if o.outcome in record.written
     }
-
-
-def pip_outcomes_stale(script: CallScript | None, record: PipRecord, rules: int) -> bool:
-    """Whether the sweep should ask for a pass: no pass has run under `rules`, and an outcome
-    of Pip's written under an older version is still on the script. The SQL twin is
-    `script_pip_outcomes_stale` (migration f7a3c9d1b5e2)."""
-    return record.rules < rules and any(v < rules for v in pip_steps(script, record).values())
 
 
 def record_json(
@@ -266,7 +259,6 @@ __all__ = [
     "hand_back_to_pip",
     "missing_steps",
     "pending",
-    "pip_outcomes_stale",
     "pip_steps",
     "queue_after_save",
     "record_json",

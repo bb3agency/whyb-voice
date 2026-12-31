@@ -116,10 +116,8 @@ class TenantErasureScopeOut(Strict):
     # before the vector store existed", not "none".
     caller_vectors_erased: int | None
     caller_memories_erased: int | None
-    # The documents withdrawn from the EXTERNAL search index (box 3).
-    # Nullable and required for the two counts above's reason — absent is "a proof
-    # from before that store existed" — and a first-class count rather than only a sentence
-    # because it is the one copy of this account's data that was never in our Postgres.
+    # Documents withdrawn from an outside search index: only certificates written before D-1406
+    # carry it, and every later one is null here.
     indexed_documents_purged: int | None
 
 

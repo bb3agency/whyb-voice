@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 from apps.api.agents import live_apply, prompts
-from apps.api.agents.live_apply import AGENT_JOB, APPLY_JOB, queue_live_apply, read_run
+from apps.api.agents.live_apply import AGENT_JOB, APPLY_JOB, queue_live_apply, recent_runs
 from apps.api.core.errors import ProblemError
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.db.session import tenant_session, untenanted_session
@@ -48,8 +48,7 @@ async def _queue(tenant_id: uuid.UUID, reason: str = "test") -> uuid.UUID:
 
 async def _run(run_id: uuid.UUID) -> live_apply.LiveApplyRunView:
     async with untenanted_session() as session:
-        run = await read_run(session, run_id)
-    assert run is not None
+        (run,) = [run for run in await recent_runs(session, limit=500) if run.id == run_id]
     return run
 
 

@@ -24,8 +24,6 @@ from apps.api.agents import starter_plans, starters
 from apps.api.agents.starter_plans import PlanStep, clean_plan, plans_to_json, with_focus
 from apps.api.agents.trade_playbooks import (
     NEXT_STEP_TITLE,
-    VALUE_STEP_TITLE,
-    playbook_guidance,
 )
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
@@ -103,21 +101,6 @@ def test_only_the_title_and_focus_are_the_businesss() -> None:
     assert starter.planned((PlanStep("Only one"),)) is starter
     # A focus that would push the section past its limit is left out.
     assert with_focus("x" * STAGE_DETAIL_MAX, "more") == "x" * STAGE_DETAIL_MAX
-
-
-def test_the_writer_keeps_the_businesss_titles_and_finds_its_value_step() -> None:
-    plan = clean_plan(_raw("call_leads"), steps=COUNTS["call_leads"])
-    assert plan is not None
-    guidance = playbook_guidance("custom", "outbound", {"call_leads": plan})
-    assert "Use these step titles as written" in guidance
-    ours = [s.title for s in starters.starter_for("custom", "call_leads").steps]
-    for step, title in zip(plan, ours, strict=True):
-        assert (step.title in guidance) == (title != NEXT_STEP_TITLE)
-    value_index = [s.title for s in starters.starter_for("custom", "call_leads").steps].index(
-        VALUE_STEP_TITLE
-    )
-    assert f"(none for {plan[value_index].title!r})" in guidance
-    assert "Step plan for this kind of business" in playbook_guidance("custom", "outbound")
 
 
 def test_the_model_answer_is_all_jobs_or_none() -> None:

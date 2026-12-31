@@ -48,10 +48,10 @@ from apps.api.billing.models import Plan
 from apps.api.billing.rates import (
     BASE_RATE_LLM_MODEL,
     CLIENT_CHOSEN_LLM_SOURCES,
+    PRICED_LLM_MODELS,
     is_surchargeable_llm_model,
     llm_surcharge_applies,
     llm_surcharge_billed_inr,
-    surchargeable_models_are_dearer,
 )
 from apps.api.billing.service import (
     _SURCHARGED_MODEL_SQL,
@@ -313,7 +313,14 @@ def test_every_model_the_surcharge_applies_to_actually_costs_us_more() -> None:
     choosable set. One did. The fix was to correct the predicate rather than to widen this,
     so what it now guards is that the predicate and the price table still agree.
     """
-    assert surchargeable_models_are_dearer(), (
+    base = LLM_MODELS[BASE_RATE_LLM_MODEL].price
+    surcharged = [LLM_MODELS[m].price for m in PRICED_LLM_MODELS if is_surchargeable_llm_model(m)]
+    assert surcharged
+    assert all(
+        price.input_usd_per_mtok > base.input_usd_per_mtok
+        and price.output_usd_per_mtok > base.output_usd_per_mtok
+        for price in surcharged
+    ), (
         "a model the surcharge applies to is not dearer than the base-rate one on both "
         "token legs; `is_surchargeable_llm_model` has stopped meaning 'an upgrade'"
     )

@@ -547,5 +547,3 @@ async def test_the_draft_autosaves_without_a_version() -> None:
         await script_builder.save_draft(session, agent_id, V2, base_saved_at=draft.saved_at)
         # No version per autosave.
         assert len(await script_builder.list_versions(session, agent_id)) == len(before)
-        await script_builder.clear_draft(session, agent_id)
-        assert await script_builder.read_draft(session, agent_id) is None

@@ -144,4 +144,4 @@ def test_yesterday_s_booking_is_not_booked_for_next_december() -> None:
     ],
 )
 def test_a_time_as_people_write_it(said: str, clock: time | None) -> None:
-    assert lists.time_in(said) == clock
+    assert lists._time_and_rest(said)[0] == clock

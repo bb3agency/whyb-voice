@@ -37,7 +37,6 @@ from apps.api.public_api.version import (
 
 #: How much of a problem document is read to find its `type` and `remediation`.
 _PROBLEM_READ_MAX: Final = 16 * 1024
-_PROBLEM_PREFIX: Final = "/problems/"
 KEY_POLICY: Final = "per-key"
 
 

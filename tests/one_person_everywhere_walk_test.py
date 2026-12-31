@@ -19,14 +19,14 @@ import httpx
 import psycopg
 import pytest
 from apps.api.compliance.export import subject_ref
-from apps.api.copilot.transcript import CLIENT, append_exchange
+from apps.api.copilot.transcript import CLIENT
 from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session
 from apps.api.engine import voice_records as records
 from apps.workers import retention, storage
 from psycopg import sql
 from sqlalchemy import text
-from tests.conftest import FakeS3
+from tests.conftest import FakeS3, store_pip_exchange
 from tests.delivery_body_retention_test import ENDPOINT_URL, SECRET, _receiver, _run_delivery
 from tests.one_caller_walk_2026_12_25_test import (
     _asks,
@@ -225,7 +225,7 @@ async def test_one_person_known_everywhere_is_gone_everywhere(
         asker = await session.scalar(
             text("SELECT user_id FROM memberships WHERE tenant_id = :t LIMIT 1"), {"t": tenant}
         )
-        await append_exchange(
+        await store_pip_exchange(
             session,
             realm=CLIENT,
             owner_id=asker,

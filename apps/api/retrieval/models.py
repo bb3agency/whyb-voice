@@ -114,10 +114,6 @@ EMBED_STATES: Final[tuple[str, ...]] = (
     EMBED_ERASED,
 )
 
-#: The two states that mean "forgotten for good". Read by the erasure arms (which write
-#: them) and by the discovery statement (which refuses to revive them).
-FORGOTTEN_STATES: Final[tuple[str, ...]] = (EMBED_EXPIRED, EMBED_ERASED)
-
 
 class CallerChunk(PKMixin, TimestampMixin, Base):
     """ONE retrievable chunk of ONE thing a caller said, or of a fact learned from them.
@@ -330,7 +326,6 @@ __all__ = [
     "EMBED_REFUSED",
     "EMBED_STATES",
     "EMBED_SUPERSEDED",
-    "FORGOTTEN_STATES",
     "RETENTION_CALLER_MEMORY",
     "RETENTION_CATEGORIES",
     "RETENTION_LEAD",

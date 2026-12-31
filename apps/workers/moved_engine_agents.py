@@ -41,9 +41,6 @@ from apps.api.reliability.engine_actions import call_connected_on
 
 log = get_logger(__name__)
 
-#: `agents/service.RETIRE_MOVED_AGENT_JOB`, the name every producer enqueues.
-RETIRE_JOB: Final = "retire_moved_engine_agent"
-
 _RETRY_AFTER_S: Final = (60.0, 600.0)
 _LIVE_CALL_RETRY_S: Final = 300.0
 
@@ -199,4 +196,4 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
     return "retired"
 
 
-__all__ = ["RETIRE_JOB", "retire_moved_engine_agent"]
+__all__ = ["retire_moved_engine_agent"]

@@ -50,7 +50,7 @@ from apps.api.billing.list_rates import (
     PACK_RATE_KEY_PREFIX,
     SELF_SERVE_PER_MIN,
     pack_rate_key,
-    record_list_rate,
+    record_card,
     self_serve_rate_at,
 )
 from apps.api.billing.plans import ist_billing_month, ist_month_end, month_pricing_instant
@@ -508,25 +508,13 @@ async def test_a_console_price_change_dates_itself(monkeypatch: pytest.MonkeyPat
 
 
 async def test_the_writer_refuses_to_leave_a_gap_in_the_history() -> None:
-    """`record_list_rate` stamps `clock_timestamp()`, so a row is always resolvable from
+    """`record_card` stamps `clock_timestamp()`, so a row is always resolvable from
     the instant it was written — and two rows written in one transaction do not collide on
     the primary key, which `now()` (transaction start time) would."""
     admin = await _admin()
     async with untenanted_session() as session:
-        await record_list_rate(
-            session,
-            rate_key=SELF_SERVE_PER_MIN,
-            inr_amount=_OLD_RATE,
-            recorded_by=admin,
-            note="first",
-        )
-        await record_list_rate(
-            session,
-            rate_key=SELF_SERVE_PER_MIN,
-            inr_amount=_NEW_RATE,
-            recorded_by=admin,
-            note="second",
-        )
+        for rate, note in ((_OLD_RATE, "first"), (_NEW_RATE, "second")):
+            await record_card(session, self_serve_inr_per_min=rate, recorded_by=admin, note=note)
     async with untenanted_session() as session:
         rows = (
             await session.execute(

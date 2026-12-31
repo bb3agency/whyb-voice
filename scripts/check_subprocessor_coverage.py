@@ -17,9 +17,9 @@ published category must have a vendor behind it; and the names the page prints m
 exactly the rows the register marks public.
 
 **THE FAILURE THIS EXISTS FOR.** A vendor that is in the tree and on no list is perfectly
-consistent with every check that compares the lists to each other, and that is how
-Supermemory came to be two complete adapters whose settings the ops console can switch at
-runtime while appearing nowhere a client could read. The register being private now makes
+consistent with every check that compares the lists to each other, and that is how a
+knowledge store once had two complete adapters the ops console could switch on at runtime
+while it appeared nowhere a client could read. The register being private now makes
 this guard the ONLY thing between a new integration and an undisclosed recipient.
 
 **HOW VENDOR IDENTITY IS DERIVED FROM CODE, AND WHY THIS SHAPE.** Two signals, both
@@ -34,7 +34,7 @@ structural, both chosen because they are what a vendor integration cannot exist 
    `apps/api/retrieval/<vendor>*.py` are the two directories hard rule 2 lets hold vendor
    payload shapes on this side. A module there is a vendor we speak to.
 
-Each signal yields a TOKEN (`supermemory`, `sarvam`, `azure_openai`, …), and `VENDOR_OF`
+Each signal yields a TOKEN (`cartesia`, `sarvam`, `azure_openai`, …), and `VENDOR_OF`
 maps a token to the identity the register publishes — the two are not the same string and
 must not be conflated: `gemini_api_key` and `google_oauth_client_secret` are both
 **Google**, `azure_openai_api_key` is **Microsoft**. That map is the one hand-maintained
@@ -116,7 +116,6 @@ VENDOR_OF: dict[str, str | None] = {
     # The phone carriers our own call loop dials and answers on (D-1097).
     "plivo": "Plivo",
     "exotel": "Exotel",
-    "supermemory": "Supermemory",
     # Our Cartesia key, the Studio voice (D-688).
     "cartesia": "Cartesia",
     "cartesia_admin": "Cartesia",
@@ -207,6 +206,11 @@ REGISTER_ONLY: dict[str, str] = {
         "A contingency embedding vendor that appears nowhere in the code at all, which is "
         "what a contingency nobody has selected should look like. Kept as a declared "
         "alternative under the DPA's change clause."
+    ),
+    "Supermemory": (
+        "A second knowledge store the code no longer reaches (D-1406). The public page still "
+        "describes it, so its row stays until those words change, then the row and this entry "
+        "go together."
     ),
     "Hostinger": (
         "The application host chosen by D-180 and not yet provisioned. A server is reached "

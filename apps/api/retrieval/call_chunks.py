@@ -107,18 +107,6 @@ from apps.api.retrieval.models import EMBED_SUPERSEDED
 #: around a re-projection racing an erasure.
 REDACTED_MARK: Final = "[erased]"
 
-#: `retention.DERIVED_COPIES["transcript"]` gains these two entries — THE LINE TO ADD, and
-#: it is spelled here so the scope that creates the copies is the scope that names them.
-#:
-#: They are two entries and not one because `DERIVED_COPIES` is read by humans as the
-#: policy statement of what the transcript clock owns, and "the vectors of the turns" and
-#: "the vector of the summary" are two derived copies of two different things, exactly as
-#: `calls.summary` and `knowledge_gap_occurrences.question_redacted` are listed apart.
-DERIVED_COPIES_ENTRIES: Final[tuple[str, ...]] = (
-    "caller_chunks.tsv[call_turn]",
-    "caller_chunks.tsv[call_summary]",
-)
-
 #: The caller's own number on a call. `from_e164` inbound, `to_e164` outbound — the OTHER
 #: party in both cases, never our client's line. Getting this backwards would file every
 #: projection of an outbound campaign under the tenant's own DID, which is one `subject_ref`
@@ -502,7 +490,6 @@ SUMMARY_PROJECTION: Final = register_projection(
 
 
 __all__ = [
-    "DERIVED_COPIES_ENTRIES",
     "REDACTED_MARK",
     "SUMMARY_PROJECTION",
     "TURN_PROJECTION",

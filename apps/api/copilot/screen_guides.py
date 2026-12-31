@@ -25,10 +25,6 @@ from typing import Final
 #: The route the first-agent screen declares, with the slug or its `{slug}` template.
 FIRST_AGENT_ROUTE: Final = re.compile(r"^/c/[^/]+/agents/first/?$")
 
-#: The greeting ceiling the first-agent screen counts toward (D-846's advice to keep the
-#: opening short enough that the notices still fit). The web card reads the same number.
-FIRST_GREETING_MAX_CHARS: Final = 120
-
 FIRST_AGENT_GUIDE: Final = (
     "--- FIRST AGENT (WHYB Voice's guide for this screen) ---\n"
     "The person is setting up their business's first work with you. An agent here is staff: "
@@ -82,7 +78,6 @@ def screen_guide(route: str) -> str:
 __all__ = [
     "FIRST_AGENT_GUIDE",
     "FIRST_AGENT_ROUTE",
-    "FIRST_GREETING_MAX_CHARS",
     "LINE_OR_CAMPAIGN_GUIDE",
     "screen_guide",
 ]

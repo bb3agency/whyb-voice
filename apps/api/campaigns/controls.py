@@ -79,8 +79,6 @@ log = get_logger(__name__)
 #: The most leads one "add from my leads" request may add. The same ceiling as one CSV
 #: upload (`routes.AddContactsIn`), so the two ways in cannot differ in what they allow.
 MAX_LEADS_PER_ADD = 5000
-#: The most contacts one removal may name.
-MAX_CONTACTS_PER_REMOVE = 1000
 
 #: The columns a draft edit may set, and nothing else: the SET clause is built from these
 #: names only, never from a caller's keys.
@@ -1051,7 +1049,6 @@ async def resume_campaigns_after_credit(session: AsyncSession, *, tenant_id: UUI
 
 
 __all__ = [
-    "MAX_CONTACTS_PER_REMOVE",
     "MAX_LEADS_PER_ADD",
     "MAX_LEAVE_OUT",
     "UNREACHED_STATUSES",

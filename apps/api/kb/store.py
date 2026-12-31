@@ -127,7 +127,7 @@ class ItemText:
     #: What a file, photo, link or website says in short, once written, and how writing it went.
     digest: Digest | None = None
     digest_state: str | None = None
-    #: The owner's answer to "Should agents use it on calls?" (`digest.CallsUse`).
+    #: The owner's answer to "Should agents use it on calls?": `asked`, `yes` or `no`.
     calls_use: str | None = None
     #: How many pages a website holds; None for anything else.
     site_pages: int | None = None

@@ -161,7 +161,7 @@ async def test_a_request_filed_moments_ago_is_a_queue_not_an_incident(
     A request is written and dispatched within seconds. If the probe counted every open
     row it would fire on every normal erasure, and an alarm that is always on is one
     nobody reads on the night a real one arrives — the same argument
-    `_count_stalled` records about silent calls.
+    `_stalled_calls` records about silent calls.
     """
     tenant_id = await _tenant()
     only(tenant_id)

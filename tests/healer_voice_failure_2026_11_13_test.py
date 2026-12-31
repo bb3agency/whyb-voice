@@ -1158,7 +1158,13 @@ async def test_a_drop_after_a_script_publish_proposes_going_back() -> None:
         )
 
     async with tenant_session(tenant_id) as session:
-        await script_builder.clear_draft(session, agent_id)
+        await session.execute(
+            text(
+                "UPDATE agents SET script_draft = NULL, script_draft_saved_at = NULL "
+                "WHERE id = :aid"
+            ),
+            {"aid": agent_id},
+        )
         for words in ("Ask what they need.", "Ask what they need today, briefly."):
             await script_builder.save_agent_script(
                 session,

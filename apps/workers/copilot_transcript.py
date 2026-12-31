@@ -9,7 +9,7 @@ unbroken run of sign-ins began, and every turn is stamped with it.
 **EXPIRY IS A TIMESTAMP PASSING, NOT AN EVENT**, so it has to be OBSERVED somewhere real
 rather than assumed to fire. Two places do, and they cover different halves:
 
-* `copilot/transcript.load` and `.append_exchange` drop every turn from an older run
+* `copilot/transcript.load` and `.append_turn` drop every turn from an older run
   before they read or write, so the person who signed out of their last session and back
   in gets a fresh thread on their next request whatever this job has or has not done. That
   is the LAZY observer, and it is what closes this job's window.

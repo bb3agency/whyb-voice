@@ -1,7 +1,7 @@
 """Bolna's console settings, and the spoken acknowledgements only it read, leave the store (D-1408)
 
 Revision ID: b6d3f1a8e592
-Revises: a9c3e7f5b148
+Revises: c2f7d9b4e618
 Create Date: 2026-12-31 23:30:00.000000
 
 A row saved under a key `Settings` does not declare makes every process log
@@ -24,7 +24,7 @@ from alembic import op
 from apps.api.db.migration_offline import execute_data_statement, is_offline
 
 revision: str = "b6d3f1a8e592"
-down_revision: str | None = "a9c3e7f5b148"
+down_revision: str | None = "c2f7d9b4e618"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -40,14 +40,10 @@ def upgrade() -> None:
             sa.text(_RETIRED_SQL), note="Deleted the retired bolna_* platform_settings rows."
         )
         return
-    for key, value, by, at in (
-        op.get_bind()
-        .execute(
-            sa.text(f"{_RETIRED_SQL} RETURNING key, value::text, updated_by::text, updated_at::text")
-        )
-        .all()
+    for key, at in (
+        op.get_bind().execute(sa.text(f"{_RETIRED_SQL} RETURNING key, updated_at::text")).all()
     ):
-        print(f"retired platform_settings row {key}: value={value} updated_by={by} updated_at={at}")
+        print(f"retired platform_settings row {key}, last saved {at}")
 
 
 def downgrade() -> None:

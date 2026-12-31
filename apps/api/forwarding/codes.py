@@ -193,7 +193,6 @@ PROVIDER_GUIDE: Final = CarrierGuide(
     note="Ask your provider to enable call divert to your WHYB Voice number.",
 )
 
-JIO_SOURCE: Final = (_JIO, "carrier_own")
 AIRTEL_SOURCE: Final = (_AIRTEL, "carrier_own")
 
 

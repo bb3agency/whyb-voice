@@ -44,7 +44,6 @@ from apps.api.agents.t0_block import (
     T0_HEADER,
     T0_KNOWLEDGE_MARKER,
     block_of,
-    intake_lines,
     splice_t0_block,
 )
 from apps.api.agents.write_guard import lock_agent_row
@@ -56,11 +55,6 @@ log = get_logger(__name__)
 
 _NOTES = "Business facts recompiled (FLOWS §7)"
 _NOTES_APPLIED = "Business facts recompiled onto the applied script while a script edit is staged"
-
-
-def intake_half(block: str | None) -> list[str]:
-    """The business lines of a block, header excluded (`t0_block.intake_lines`)."""
-    return intake_lines(block)
 
 
 def compile_block(facts: Sequence[str]) -> str:
@@ -266,7 +260,6 @@ __all__ = [
     "T0_KNOWLEDGE_MARKER",
     "block_of",
     "compile_block",
-    "intake_half",
     "recompile_t0",
     "splice_t0_block",
 ]

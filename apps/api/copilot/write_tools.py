@@ -1056,13 +1056,6 @@ def tier_of(name: str) -> ActionTier | None:
     return None if tool is None else tool.tier
 
 
-def immediate_tool_names() -> frozenset[str]:
-    """The Tier 1 actions, derived. For tests and for `service.py`'s own assertions — a
-    hand-kept list of "the ones that run without a click" is the drift this function
-    exists to make impossible."""
-    return frozenset(tool.name for tool in WRITE_TOOLS if tool.tier == "immediate")
-
-
 # --- proposing ---------------------------------------------------------------------------
 
 
@@ -2382,7 +2375,6 @@ __all__ = [
     "confirm",
     "conversation_seed",
     "grounding_problem",
-    "immediate_tool_names",
     "is_write_tool",
     # Exported because the EXECUTORS re-parse the signed arguments through it, so it is
     # part of this module's contract rather than an implementation detail — and a test that

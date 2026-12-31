@@ -2072,7 +2072,7 @@ class ProvisionNumberIn(BaseModel):
     # Who holds this number. Required. An engine's name is a number held in that engine's
     # account (`provision_number` below); `plivo` is a client's own connection, which is never
     # the caller id on an engine that dials only its own numbers
-    # (`agents.service.agent_outbound_numbers`; the campaign gate refuses it as
+    # (`agents.service.caller_lines`; the campaign gate refuses it as
     # `number_not_on_carrier`).
     provider: RecordableNumberProvider
     # Which legs the number was bought for. `inbound` (the column's own default) cannot

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import pytest
 from apps.api.billing.payments import PROVIDER as PAYMENT_PROVIDER
-from apps.api.campaigns.provisioning import KNOWN_PROVIDERS
 from apps.api.compliance.models import KYC_PROVIDERS
 from apps.api.core import platform_config as pc
 from apps.api.core.settings import get_settings
@@ -114,7 +113,6 @@ def test_labels_for_a_closed_field_name_values_its_validator_accepts() -> None:
     [
         ("email_provider", set(SELECTABLE_EMAIL_PROVIDERS)),
         ("payment_provider", {PAYMENT_PROVIDER}),
-        ("number_provider", set(KNOWN_PROVIDERS)),
         ("whatsapp_provider", {CLOUD_API_PROVIDER, WHATSAPP_CONSOLE}),
         ("google_sheets_provider", {CLIENT_ACCOUNT_PROVIDER, SHEETS_CONSOLE}),
         ("meta_lead_retriever", {GRAPH_PROVIDER, RECORDED_PROVIDER}),
@@ -135,7 +133,7 @@ def test_entity_pickers_name_a_live_source() -> None:
         if control.kind == "entity_picker":
             assert control.source in catalog.ENTITY_SOURCES, key
     assert _control("trial_caller_number").source == "trial_numbers"
-    tenants = _control("retrieval_shadow_tenant_ids")
+    tenants = _control("gnani_test_tenant_ids")
     assert tenants.source == "tenants" and tenants.multiple
 
 

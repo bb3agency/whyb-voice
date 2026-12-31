@@ -59,9 +59,8 @@ AADHAAR = "123456789012"
 def _fake_provider_configured(monkeypatch: pytest.MonkeyPatch) -> None:
     """Put this deployment on the in-house adapter.
 
-    No vendor's DigiLocker contract is readable from this environment (`kyc_providers/
-    setu.py` records the measurement), so the in-house provider is what exercises the
-    seam. Its signature scheme is OURS and is therefore a thing this repo can state —
+    No vendor's DigiLocker can be reached from a test, so the in-house provider is what
+    exercises the seam. Its signature scheme is OURS and is therefore a thing this repo can state —
     which is exactly why the test signs with `fake.sign` rather than restating HMAC here:
     two spellings of one scheme is how they drift apart.
     """

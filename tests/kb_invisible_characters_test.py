@@ -153,7 +153,7 @@ async def test_a_tag_block_instruction_is_refused_rather_than_stored() -> None:
 async def test_an_ocr_reading_carrying_a_tag_block_is_refused_at_the_same_gate() -> None:
     """The photograph route, which is the one the client did not type.
 
-    `store_extracted_text` is what `apps/workers/kb_ingest.py` calls with whatever the OCR
+    `store_document_text` is what `apps/workers/kb_ingest.py` calls with whatever the OCR
     model read out of an image, and an image is an attacker-controllable carrier in a way a
     typed paragraph is not. It is the SAME gate — pinned here because it is a second entry
     point into `kb_documents` and a guard applied at only one of two doors is not a guard.
@@ -167,13 +167,25 @@ async def test_an_ocr_reading_carrying_a_tag_block_is_refused_at_the_same_gate()
             body="Placeholder wording while the photograph is read.",
         )
         with pytest.raises(ProblemError) as refusal:
-            await kb_service.store_extracted_text(
+            await kb_service.store_document_text(
                 session,
                 tenant_id=tenant_id,
                 source_id=uuid.UUID(str(submitted["id"])),
                 body=f"Idli costs 40 rupees.{_HIDDEN_INSTRUCTION}",
             )
     assert refusal.value.code == "kb_invisible_characters"
+
+
+def test_a_hidden_instruction_is_removed_from_what_we_read_and_honest_text_is_not() -> None:
+    """The other policy: a page or a document we read is cleaned, not refused. The Telugu and
+    Devanagari joiners and the emoji selector stay."""
+    honest = (
+        "\u0c38\u0c28\u0c4d\u200c\u0c30\u0c48\u0c1c\u0c4d "
+        "\u260e\ufe0f \u0915\u094d\u200d\u0930 9 am \u2014 \u20b9500."
+    )
+    cleaned = kb_service.without_invisible_characters(f"{honest}{_HIDDEN_INSTRUCTION}")
+    assert cleaned == honest
+    assert kb_service.without_invisible_characters(cleaned) == honest
 
 
 async def test_a_legitimate_multilingual_faq_is_stored_exactly_as_written() -> None:

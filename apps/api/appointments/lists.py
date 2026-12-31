@@ -243,11 +243,6 @@ def _time_and_rest(text: str, *, known: time | None = None) -> tuple[time | None
     return known or said[0], text
 
 
-def time_in(text: str) -> time | None:
-    """A clock time written in `text`: "4:30 pm", "16:30", "4 pm", "4.30"."""
-    return _time_and_rest(text)[0]
-
-
 def _guess(table: PeopleTable, *, person: str | None) -> dict[Part, int | None]:
     roles = guess_roles(table, caller_noun=person)
     found: dict[Part, int | None] = {
@@ -372,5 +367,4 @@ __all__ = [
     "Skipped",
     "day_in",
     "read",
-    "time_in",
 ]

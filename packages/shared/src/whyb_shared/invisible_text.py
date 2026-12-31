@@ -40,17 +40,12 @@ do, and which no reviewer can see to refuse.
 
 Callers choose, and the two choices are not interchangeable:
 
-* **At a door a client is standing at** (`kb/service`'s submit and extract), REFUSE. The
+* **At a door a client is standing at** (`kb/service.reject_invisible_characters`), REFUSE. The
   client can fix their source, and a guard that silently repairs its input teaches the
   caller nothing (`workers/extraction.run_assist`'s input guard's doctrine).
-* **At a point no client is standing at** (`kb/pack.read_entries`, which runs on a publish
-  and on a background staleness sweep, over rows that may predate any gate), STRIP and
-  alert. Refusing there would take an agent's ENTIRE knowledge pack away over one stored
-  row, turning a hidden instruction into a silent outage — and the pack builder cannot ask
-  anybody anything.
-
-`find_shadow_text` serves the first and `strip_shadow_text` the second; neither is a
-weaker version of the other.
+* **At a point no client is standing at** (`kb/service.without_invisible_characters`: a page
+  or a document we read, facts stored before the gate), STRIP. Refusing there would lose a
+  whole document over one hidden character, and nobody is there to be asked anything.
 """
 
 from __future__ import annotations
@@ -60,26 +55,28 @@ from typing import Final
 
 __all__ = [
     "PROMPT_INVISIBLE",
-    "SHADOW_TEXT",
     "TAG_BLOCK",
     "VARIATION_SELECTORS",
     "ZERO_WIDTH_CONTROLS",
-    "find_shadow_text",
     "has_invisible",
     "strip_invisible",
-    "strip_shadow_text",
 ]
 
 #: **U+E0000-U+E007F, the Tags block.** The ASCII shadow described above. No script uses
 #: it, no font draws it, and the deprecated language-tag use it was assigned for was
 #: withdrawn in Unicode 5.1 — so a knowledge base carrying one is carrying it on purpose.
+#:
+#: The one family both the dashboard and the knowledge path refuse. NOT
+#: `unicodedata.category(ch) == "Cf"`: `Cf` also contains `U+00AD SOFT HYPHEN` and the bidi
+#: controls, and it does NOT contain the variation selectors, which are `Mn`. A category test
+#: would strip things this product needs and miss one of the families it exists to catch.
 TAG_BLOCK: Final[frozenset[int]] = frozenset(range(0xE0000, 0xE0080))
 
 #: **U+FE00-U+FE0F, variation selectors.** Sixteen codepoints that modify the glyph of the
 #: character BEFORE them; a run of them encodes arbitrary bytes and renders as nothing when
 #: the base character is absent.
 #:
-#: NOT in `SHADOW_TEXT` and therefore not refused in stored knowledge: `U+FE0F` is the
+#: NOT refused in stored knowledge: `U+FE0F` is the
 #: emoji presentation selector that ordinary text carries by the thousand, and unlike a tag
 #: character a variation selector has no ASCII twin — it cannot SPELL an instruction, only
 #: smuggle bytes that something else would have to decode. Stripping it out of a composed
@@ -91,24 +88,14 @@ VARIATION_SELECTORS: Final[frozenset[int]] = frozenset(range(0xFE00, 0xFE10))
 #: family is separable and why `kb/service` takes only two of the four.
 ZERO_WIDTH_CONTROLS: Final[frozenset[int]] = frozenset({0x200B, 0x200C, 0x200D, 0x2060})
 
-#: The family both the dashboard and the knowledge path refuse. One member today; a set
-#: rather than a range so a second family can join it without changing any call site.
-#:
-#: NOT `unicodedata.category(ch) == "Cf"`, which was the tempting one-liner: `Cf` also
-#: contains `U+00AD SOFT HYPHEN` and the bidi controls, and — the reason it is actually
-#: wrong — it does NOT contain the variation selectors, which are `Mn`. A category test
-#: would strip things this product needs and miss one of the families it exists to catch.
-SHADOW_TEXT: Final[frozenset[int]] = TAG_BLOCK
-
 #: What a composed prompt and a browser-written value may not carry: all three families.
 #: This is `copilot/sanitize._INVISIBLE` verbatim in content, moved rather than copied.
 PROMPT_INVISIBLE: Final[frozenset[int]] = TAG_BLOCK | VARIATION_SELECTORS | ZERO_WIDTH_CONTROLS
 
-#: The two sets as translation tables, built once. `str.translate` is one pass in C; the
-#: alternative — a comprehension per string — runs over every field label, every option,
-#: every history turn, every streamed fragment and every chunk of every pack.
+#: A translation table, built once. `str.translate` is one pass in C; the alternative — a
+#: comprehension per string — runs over every field label, every option, every history turn
+#: and every streamed fragment.
 _PROMPT_TABLE: Final[dict[int, None]] = dict.fromkeys(PROMPT_INVISIBLE)
-_SHADOW_TABLE: Final[dict[int, None]] = dict.fromkeys(SHADOW_TEXT)
 
 
 def strip_invisible(text: str) -> str:
@@ -123,22 +110,6 @@ def strip_invisible(text: str) -> str:
 def has_invisible(text: str) -> bool:
     """Does this string carry one? Used by tests and by the copilot's egress assertion."""
     return any(ord(character) in PROMPT_INVISIBLE for character in text)
-
-
-def find_shadow_text(text: str) -> tuple[int, ...]:
-    """The `SHADOW_TEXT` codepoints in `text`, sorted and deduplicated.
-
-    Codepoints and not the text (hard rule 6, and it is also the only actionable half):
-    "there is an invisible character at U+E0041" is something a person can search for in
-    their own document, and an echo of their prose in a log or a problem body is not.
-    """
-    return tuple(sorted({ord(character) for character in text} & SHADOW_TEXT))
-
-
-def strip_shadow_text(text: str) -> str:
-    """`text` with the tag block removed and everything else — Telugu conjunct joiners,
-    emoji and their selectors, soft hyphens — left exactly as written."""
-    return text.translate(_SHADOW_TABLE)
 
 
 #: A zero-width non-joiner straight after a Telugu virama: how Telugu print writes a suffix

@@ -140,7 +140,7 @@ AI_ASSIST_UNIT_TYPES = ("ai_assist_ktok_in", "ai_assist_ktok_out", "ai_assist_10
 #: constant's own docstring). These five are bought because a client PUT KNOWLEDGE IN: the
 #: English gloss beside a Telugu chunk, the OCR pass over a photographed price list, the
 #: pgvector row for the dashboard's own search, the vectors of the retired in-call knowledge pack
-#: (rows from before D-763), and the document written into the managed retrieval box.
+#: (rows from before D-763), and the document written into an outside index (before D-1406).
 #: `kb_search_embedding`,
 #: `call_search_embedding` and `lead_search_embedding` are bought because somebody ASKED A
 #: QUESTION, which is ordinary AI use and belongs in the other column. `caller_embed` and
@@ -1634,12 +1634,6 @@ class TopUpAttempt(PKMixin, TimestampMixin, Base):
 TRIAL_STATUSES = ("active", "converted", "expired", "stopped")
 #: `TenantTrial.origin`: the account's birth trial, or a gift an operator gave.
 TRIAL_ORIGINS = ("signup", "operator")
-
-#: The terminal states that mean the client did NOT buy. Named rather than spelled as
-#: "everything except converted", because the sweep that erases a non-converting client's
-#: personal data reads it and a fifth status must be argued INTO an irreversible act
-#: rather than fall into it by default.
-TRIAL_NON_CONVERTING_STATUSES = ("expired", "stopped")
 
 
 class TenantTrial(PKMixin, TimestampMixin, Base):

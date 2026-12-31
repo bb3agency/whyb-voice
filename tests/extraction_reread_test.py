@@ -78,7 +78,7 @@ def _payload(tenant_id: UUID, call_id: UUID) -> dict[str, str]:
 
 async def _stalled(tenant_id: UUID) -> int:
     async with tenant_session(tenant_id) as session:
-        return await dispatcher._count_stalled(session)
+        return (await dispatcher._stalled_calls(session))[0]
 
 
 async def test_a_failed_reading_is_read_again_and_the_crm_hears_the_new_outcome(

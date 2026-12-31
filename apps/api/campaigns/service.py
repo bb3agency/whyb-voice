@@ -312,7 +312,6 @@ UNCONFIRMED_RULES: Final = (
 #: it, maintenance, a read-back that did not hold. Those are ours to fix. Also the rule
 #: `scheduling.claim_slot_at_start` records a refused start under.
 START_NOT_READY_RULE: Final = "campaign_not_ready_to_call"
-START_NOT_READY_REASON: Final = "Couldn't get ready to call. Press Start again."
 
 
 @dataclass(frozen=True, slots=True)
@@ -2589,7 +2588,6 @@ __all__ = [
     "PEOPLE_ADDED_REASON",
     "PEOPLE_ADDED_SQL",
     "RETRY_GAP_MENU",
-    "START_NOT_READY_REASON",
     "START_NOT_READY_RULE",
     "TRANSACTIONAL_CAMPAIGN_REASON",
     "UNCONFIRMED_RULES",

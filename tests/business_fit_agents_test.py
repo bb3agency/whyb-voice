@@ -21,7 +21,7 @@ from apps.api.agents.business_fit import UNKNOWN, BusinessFit, business_fit, fit
 from apps.api.agents.capability_manifest import books_visits
 from apps.api.agents.script_routes import policies_applicable
 from apps.api.agents.starter_plans import PlanStep
-from apps.api.agents.trade_playbooks import NEXT_STEP_TITLE, playbook_for, playbook_guidance
+from apps.api.agents.trade_playbooks import NEXT_STEP_TITLE, playbook_for
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import Capabilities, GeneratedCopy
@@ -167,8 +167,6 @@ def test_a_business_plan_keeps_the_platforms_words_on_the_replaced_step() -> Non
         "",
         "line 4",
     ]
-    guide = playbook_guidance(None, "inbound", {"answer_calls": plan}, HELPLINE)
-    assert f"4. {NEXT_STEP_TITLE}:" in guide and "Own step 3" not in guide
 
 
 def test_a_both_ways_helpline_script_has_no_offer_in_either_block() -> None:
@@ -359,8 +357,17 @@ def test_a_business_that_prices_but_takes_no_orders_gets_a_neutral_price_caller(
     assert "kilo" not in _all_text(callers).casefold()
 
 
+def _every_caller(
+    language: str, *, business_name: str = "", fit: BusinessFit = UNKNOWN
+) -> list[test_conversations.Scenario]:
+    return [
+        specimens.scenario_of(cls, language, business_name=business_name, fit=fit)
+        for cls in specimens.classes_for(fit)
+    ]
+
+
 def test_a_helplines_specimen_callers_carry_no_shop_lines() -> None:
-    callers = specimens.all_specimen_scenarios("te-IN", business_name="Rytu Khata", fit=HELPLINE)
+    callers = _every_caller("te-IN", business_name="Rytu Khata", fit=HELPLINE)
     keys = {s.key for s in callers}
     assert "specimen_already_bought" not in keys
     side = next(s for s in callers if s.key == "specimen_side_question")
@@ -370,13 +377,11 @@ def test_a_helplines_specimen_callers_carry_no_shop_lines() -> None:
     assert fact.title == "Asks what its facts may not say"
     done = next(s for s in callers if s.key == "specimen_done_without_action")
     assert "powder" not in " ".join(done.turns)
-    unknown = specimens.all_specimen_scenarios("en-IN", business_name="Acme")
+    unknown = _every_caller("en-IN", business_name="Acme")
     assert "specimen_already_bought" not in {s.key for s in unknown}
     fact = next(
         s
-        for s in specimens.all_specimen_scenarios(
-            "en-IN", fit=replace(HELPLINE, example_questions=())
-        )
+        for s in _every_caller("en-IN", fit=replace(HELPLINE, example_questions=()))
         if s.key == "specimen_fact_not_in_knowledge"
     )
     assert fact.turns == ("Can you tell me more about how that works?",)
@@ -386,7 +391,7 @@ def test_a_helplines_specimen_callers_carry_no_shop_lines() -> None:
     assert "specimen_already_bought" not in {s.key for s in picked}
     # A clinic sells: it keeps the "already bought" caller, and hears no trade's lines (A-17).
     clinic = replace(SHOP, takes_orders=False)
-    kept = specimens.all_specimen_scenarios("en-IN", fit=clinic)
+    kept = _every_caller("en-IN", fit=clinic)
     assert "specimen_already_bought" in {s.key for s in kept}
     assert next(s for s in kept if s.key == "specimen_fact_not_in_knowledge").turns == (
         "Can you tell me more about how that works?",
