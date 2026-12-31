@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computerAllows, type AlertPreferences } from "@/lib/api/alertPreferences";
 import type { AttentionKind, AttentionQueue } from "@/lib/api/attention";
 import { desktopAlertState, turnOnDesktopAlerts, useDesktopAlerts } from "@/lib/desktopAlerts";
+import { alertPreferencesFixture } from "./fixtures/alertPreferences";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -81,8 +82,11 @@ describe("desktop alerts", () => {
   it("announces a booking cancelled on a call, unless calls flagged for you are switched off", async () => {
     permission = "granted";
     await turnOnDesktopAlerts("acme");
-    const off = { kinds: [{ key: "hot_lead", cells: { computer: "off" } }] } as unknown as AlertPreferences;
-    for (const [prefs, told] of [[undefined, 1], [off, 0]] as const) {
+    const off = alertPreferencesFixture({
+      kinds: [{ key: "hot_lead", label: "A call flagged for you", why: null, always: false, cells: { computer: "off" } }],
+    });
+    const cases: [AlertPreferences | undefined, number][] = [[undefined, 1], [off, 0]];
+    for (const [prefs, told] of cases) {
       created.length = 0;
       const { rerender, unmount } = renderHook(
         ({ q }) => useDesktopAlerts("acme", q, (p) => p, (kind) => computerAllows(prefs, kind)),
