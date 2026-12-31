@@ -366,8 +366,8 @@ async def buy_for_client(
                     application_ref=application.ref,
                     rent_in_dollars=rent_currency(on) == "USD",
                 )
-                # Before the price, so a number standing in for one on another platform is
-                # charged one rent (`billing/number_rental.covered_by_old_number`).
+                # Before the price, so a number taken back and recorded again is charged one rent
+                # (`billing/number_rental.covered_by_old_number`).
                 await new_numbers.given(
                     session, tenant_id=tenant_id, number_id=bought.number_id, engine=on
                 )

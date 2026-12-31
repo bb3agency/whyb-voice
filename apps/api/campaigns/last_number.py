@@ -1,13 +1,11 @@
 """A client is never left without a number that answers (D-1117).
 
 The one rule behind every way of giving a number up: the client's own Release, the operator's
-release and take-back on both number panels, the New numbers list, Pip's two, and closing the
-records of an engine that is gone. It is asked inside the functions that give a number up, so a new
-button cannot leave it out.
+release and take-back on both number panels, and Pip's two. It is asked inside the functions that
+give a number up, so a new button cannot leave it out.
 
-A number in use goes only while another one answers for the client: one beside it on the same
-platform, or one on the platform in use once the client said its callers have it. A number nobody
-uses goes freely, and so does every number of a client whose account is closed.
+A number in use goes only while another one beside it on the same platform answers for the client. A
+number nobody uses goes freely, and so does every number of a client whose account is closed.
 
 An operator may go past it knowingly, with a confirmation of its own (`last_number_confirmation`),
 which no captured or habitual press of an ordinary release carries. A client may not: it writes to
@@ -50,11 +48,8 @@ async def left_without(
     staying = [n for n in held if n.id not in giving_up]
 
     def stands_in(one: new_numbers.HeldNumber, gone: new_numbers.HeldNumber) -> bool:
-        if one.engine == gone.engine:
-            # On a platform we left, our record of who answers is the new platform's: what rings
-            # there is what was put to use there.
-            return one.answers if one.engine == selected else one.in_use
-        return one.answers and one.callers_have_it
+        # Of a connection of the client's own we know only what was put to use on it.
+        return one.engine == gone.engine and (one.answers if one.engine == selected else one.in_use)
 
     return any(not any(stands_in(one, gone) for one in staying) for gone in going)
 
@@ -73,13 +68,6 @@ async def refuse_last_number(
     )
     if not await left_without(session, tenant_id=tenant_id, giving_up={number_id}):
         return
-    others = [n for n in await new_numbers.held_numbers(session) if n.id != number_id]
-    if any(n.answers for n in others):
-        raise ProblemError.conflict(
-            LAST_NUMBER_CODE,
-            "Callers do not have the new number yet. They still ring this one.",
-            remediation="Wait until the business says its callers have the new number.",
-        )
     raise ProblemError.conflict(
         LAST_NUMBER_CODE,
         "This is the last number that answers. Without it, callers reach nobody.",
