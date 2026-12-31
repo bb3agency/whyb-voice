@@ -30,7 +30,10 @@ Today that is `ai_provider_degraded`, hourly. A condition that can report its ow
 closes its episode at once and the mail (`Cleared:`) says "the condition reported recovery".
 A `page` whose mail could not leave (the mail service or our own network was away) is mailed late,
 within some minutes of the mail service being back (`apps/workers/alerts.mail_unsent_pages`): look
-at `First seen` in it, which may be hours ago.
+at `First seen` in it, which may be hours ago. Meanwhile it goes once to the admins who have WhatsApp
+on, if Meta has approved the message (`whatsapp_unsent_pages`, `runbooks/service-balances.md`): "You
+get this on WhatsApp because our email is not going out." Open `/admin/ops/alerts` for the rest of it,
+and look at the mail service too.
 
 You were paged. The subject line is
 `[whyb/<env>/<service>] Action needed: <plain headline> (<code>)` (`Still open:` on a

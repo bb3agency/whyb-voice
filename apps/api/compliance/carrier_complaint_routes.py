@@ -62,9 +62,9 @@ COMPLAINT_ADDRESS_CONFIRMATION = "show_complaint_address"
 class ComplaintOut(Strict):
     id: UUID
     status: str
-    #: The business's number that made the call, and the complainant's.
+    #: The business's number that made the call, and the complainant's, null once deleted.
     from_number: str
-    to_number: str
+    to_number: str | None
     call_id: UUID | None
     call_date: date | None
     registered_at: Instant

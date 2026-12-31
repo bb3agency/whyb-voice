@@ -5,7 +5,7 @@
     POST   /v1/ops/warnings/number           add or change my number
     DELETE /v1/ops/warnings/number           forget my number
     POST   /v1/ops/warnings/test             send me one by every way I have on
-    POST   /v1/ops/warnings/templates        send Meta our three messages for approval
+    POST   /v1/ops/warnings/templates        send Meta our messages for approval
 
 Every route but the last touches only the caller's own settings, so both admin tiers may use it:
 `admin:tenants` is the write permission both hold (`core/rbac`). Submitting templates acts on the
@@ -95,6 +95,8 @@ class AdminWarningsOut(BaseModel):
     told_by_whatsapp: int
     last_email: LastToldOut | None
     last_whatsapp: LastToldOut | None
+    #: Whether urgent alarms can go to WhatsApp while our email is away, or what stops it.
+    alarm_backup: warnings.AlarmBackup
     whatsapp: OwnWhatsAppOut
 
 
@@ -172,13 +174,15 @@ async def _out(me: UUID, own: warnings.OwnWhatsApp) -> AdminWarningsOut:
         mine = await warnings.mine(session, me)
         last = await warnings.last_told(session, me)
     ready = own.can_send("service_low")
+    numbers = sum(1 for a in everybody if a.whatsapp_to)
     return AdminWarningsOut(
         email=mine.email,
         email_on=mine.email_on,
         whatsapp_on=mine.whatsapp_on,
         number_masked=mine.masked,
         told_by_email=sum(1 for a in everybody if a.email and a.email_on),
-        told_by_whatsapp=sum(1 for a in everybody if a.whatsapp_to) if ready else 0,
+        told_by_whatsapp=numbers if ready else 0,
+        alarm_backup=warnings.alarm_backup(own, numbers=numbers),
         last_email=_last_out(last.get("email")),
         last_whatsapp=_last_out(last.get("whatsapp")),
         whatsapp=_own_out(own),

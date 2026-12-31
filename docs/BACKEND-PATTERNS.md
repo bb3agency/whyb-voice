@@ -329,7 +329,7 @@ tidy. **`alert()` DELIVERS** as well as logs (D-49): the ERROR log line first an
 unconditionally, then a row in `platform_alerts` for every alarm, then email **only for
 the `page` rung** (D-591 — `core/alarm_severity.py` classifies every code, and
 `scripts/check_alarm_wiring.py` refuses one that is unclassified; everything else is read
-on `/admin/ops/alerts`), with per-fingerprint suppression and a global hourly bucket. It
+on `/admin/ops/alerts`; to the admins' WhatsApp while mail is away, D-1376), with per-fingerprint suppression and a global hourly bucket. It
 is the one side effect in this document that deliberately does NOT go through the outbox
 of §4 — the alarms that matter most are the ones saying the outbox is broken, so it
 touches no Redis, and the one database write it does make can only SUPPRESS A REPEAT: the

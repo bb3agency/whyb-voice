@@ -812,6 +812,16 @@ direction, towards what already ran and what was already published.
   (`outbox_messages`, `failed`). The two phone numbers on the call row go once the call is
   past the longest of the account's periods and no lead in use is tied to it; not earlier,
   because an erasure finds a call by its number.
+- **The number on a complaint the phone company forwarded (`carrier_complaints.to_e164`, D-1377)
+  goes on that same longest period**, counted from the day the complaint was registered. A person's
+  erasure deletes it at once from a complaint the phone company has closed. One still being
+  answered keeps it, because the proof the phone company asks for has to name the person (DPDP
+  §12(3), as for a recording inside the floor): `erase_asked_at` is set, the certificate says how
+  many and by which day, and the nightly sweep deletes the number once the complaint is closed or
+  90 days old. A complaint that arrives after the erasure about a call from before it is treated
+  alike. The rest of the row stays, with nobody's number on it, because the phone company tells us
+  of a complaint again for a month and one we did not hold would be written down afresh. The
+  do-not-call entry stays, as the certificate already says.
 - `engine_payload` and `kb` (D-179) were never part of the divergence: this document
   promised nothing about either store. 90 days is the period
   `infra/object-lifecycle/policy.json` already assigned the `engine-payloads/` prefix, and

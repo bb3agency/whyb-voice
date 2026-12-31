@@ -19,6 +19,9 @@ do-not-call list in the same transaction (hard rule 5: the gate reads the list l
 dial), and say who must hear of it. The proof itself is a document only a person can make from
 what the business holds; we hand the operator the consent we recorded and send the file they
 upload, and never write one.
+
+The complainant's number is deleted with the call records, or at their erasure once the complaint is
+over (`workers/retention`, D-1377); the rest of the row stays, with nobody's number on it.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 
 from apps.api.compliance import dnc
+from apps.api.compliance.deletion import erased_before_keeping
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -108,12 +112,12 @@ class Owner:
     call_id: UUID | None
 
 
-def _call_day_over(complaint: CarrierComplaint) -> datetime:
-    """The end, in IST, of the day of the call; of the day it was registered when the carrier
+def _call_day(complaint: CarrierComplaint) -> datetime:
+    """The start, in IST, of the day of the call; of the day it was registered when the carrier
     gave no day for the call."""
     registered = complaint.registered_at or complaint.changed_at or datetime.now(UTC)
     day = complaint.call_date or registered.astimezone(IST).date()
-    return datetime.combine(day + timedelta(days=1), time(0, 0), IST).astimezone(UTC)
+    return datetime.combine(day, time(0, 0), IST).astimezone(UTC)
 
 
 async def owner_of(complaint: CarrierComplaint) -> Owner | None:
@@ -160,7 +164,7 @@ async def owner_of(complaint: CarrierComplaint) -> Owner | None:
                 "SELECT tenant_id FROM phone_numbers WHERE e164 = :e AND released_at IS NULL "
                 "AND created_at < :over"
             ),
-            {"e": complaint.from_e164, "over": _call_day_over(complaint)},
+            {"e": complaint.from_e164, "over": _call_day(complaint) + timedelta(days=1)},
         )
     return None if tenant is None else Owner(tenant_id=UUID(str(tenant)), call_id=None)
 
@@ -179,9 +183,10 @@ class Recorded:
 _UPSERT: Final = text(
     "INSERT INTO carrier_complaints (id, tenant_id, carrier, reference_id, status, from_e164, "
     "to_e164, call_id, carrier_call_id, call_date, category, rejection_reason, registered_at, "
-    "changed_at, proof_due_at, created_at, updated_at) VALUES (:id, :tid, :carrier, :ref, "
+    "changed_at, proof_due_at, erase_asked_at, created_at, updated_at) "
+    "VALUES (:id, :tid, :carrier, :ref, "
     ":status, :from_e164, :to_e164, :call_id, :carrier_call_id, :call_date, :category, "
-    ":rejection, :registered, :changed, :due, now(), now()) "
+    ":rejection, :registered, :changed, :due, CASE WHEN :erased THEN now() END, now(), now()) "
     "ON CONFLICT (carrier, reference_id) DO UPDATE SET status = EXCLUDED.status, "
     "rejection_reason = EXCLUDED.rejection_reason, changed_at = EXCLUDED.changed_at, "
     "call_id = coalesce(carrier_complaints.call_id, EXCLUDED.call_id), updated_at = now() "
@@ -212,6 +217,14 @@ async def record_complaint(complaint: CarrierComplaint) -> Recorded | None:
         return None
     registered = complaint.registered_at or complaint.changed_at or datetime.now(UTC)
     async with tenant_session(owner.tenant_id) as session:
+        # A complaint can reach us days after the call, and the person may have been erased between
+        # the two: then their number goes when the complaint is over, as their certificate says.
+        erased = await erased_before_keeping(
+            session,
+            tenant_id=owner.tenant_id,
+            phone_e164=complaint.to_e164,
+            at=_call_day(complaint),
+        )
         row = (
             await session.execute(
                 _UPSERT,
@@ -231,6 +244,7 @@ async def record_complaint(complaint: CarrierComplaint) -> Recorded | None:
                     "registered": registered,
                     "changed": complaint.changed_at,
                     "due": proof_due_at(registered),
+                    "erased": erased,
                 },
             )
         ).first()
@@ -334,7 +348,7 @@ async def _count_complainants(session: AsyncSession, tenant_id: UUID) -> None:
     people = int(
         await session.scalar(
             text(
-                "SELECT count(DISTINCT to_e164) FROM carrier_complaints "
+                "SELECT count(DISTINCT coalesce(to_e164, id::text)) FROM carrier_complaints "
                 "WHERE registered_at > now() - make_interval(days => :days)"
             ),
             {"days": COMPLAINANT_WINDOW_DAYS},
@@ -363,7 +377,8 @@ class ComplaintView:
     reference_id: str
     status: str
     from_e164: str
-    to_e164: str
+    #: None once deleted.
+    to_e164: str | None
     call_id: UUID | None
     call_date: date | None
     category: str | None
@@ -391,7 +406,7 @@ def _view(r: Row[Any]) -> ComplaintView:
         reference_id=str(r[2]),
         status=str(r[3]),
         from_e164=str(r[4]),
-        to_e164=str(r[5]),
+        to_e164=r[5],
         call_id=None if r[6] is None else UUID(str(r[6])),
         call_date=r[7],
         category=r[8],

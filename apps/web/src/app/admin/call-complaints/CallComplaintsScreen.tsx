@@ -195,7 +195,9 @@ function ComplaintRow({
       about={
         <>
           Call from <span className="whitespace-nowrap tabular-nums">{formatPhone(complaint.from_number)}</span> to{" "}
-          <span className="whitespace-nowrap tabular-nums">{formatPhone(complaint.to_number)}</span>
+          <span className="whitespace-nowrap tabular-nums">
+            {complaint.to_number ? formatPhone(complaint.to_number) : "a deleted number"}
+          </span>
           {complaint.call_date ? ` on ${formatISTDate(complaint.call_date) ?? complaint.call_date}` : ""}
           {complaint.rejection_reason && (
             <span className="block text-meta text-ink">Proof refused: {complaint.rejection_reason}</span>
@@ -250,7 +252,9 @@ function ComplaintDetail({ complaint, onSent }: { complaint: AdminComplaint; onS
       <div>
         <h3 className="text-body font-semibold text-ink">Consent on file for this number</h3>
         {complaint.category && <p className="mt-0.5 text-meta text-ink-muted">Complaint: {complaint.category}</p>}
-        {consent.length === 0 ? (
+        {!complaint.to_number ? (
+          <p className="mt-2 text-meta text-ink-muted">The number is deleted, so its consent is not shown.</p>
+        ) : consent.length === 0 ? (
           <p className="mt-2 text-meta text-ink-muted">
             Nothing recorded here. Ask the client for their own record of the opt-in.
           </p>

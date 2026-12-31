@@ -240,8 +240,8 @@ async def test_a_page_whose_record_fails_is_not_sent_again(
 
 async def test_a_released_page_claim_may_be_taken_again() -> None:
     alert_id = uuid.uuid4()
-    assert await healer._claim_page(alert_id)
-    assert not await healer._claim_page(alert_id)
-    await healer._release_page(alert_id)
-    assert await healer._claim_page(alert_id)
-    await healer._release_page(alert_id)
+    assert await healer.claim_founder_page(alert_id)
+    assert not await healer.claim_founder_page(alert_id)
+    await healer.release_founder_page(alert_id)
+    assert await healer.claim_founder_page(alert_id)
+    await healer.release_founder_page(alert_id)

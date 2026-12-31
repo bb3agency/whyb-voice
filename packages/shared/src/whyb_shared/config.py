@@ -2065,6 +2065,8 @@ class Settings(BaseSettings):
     whatsapp_template_payment_received: str = Field(
         default="whyb_payment_received_v1", max_length=128
     )
+    # An urgent alarm to our admins while our email is away (D-1376). Same file, same rule.
+    whatsapp_template_system_alarm: str = Field(default="whyb_system_alarm_v1", max_length=128)
     # Everyone on a client's campaign has been called once (D-1315). Same file, same rule.
     whatsapp_template_campaign_round: str = Field(default="whyb_campaign_round_v1", max_length=128)
 

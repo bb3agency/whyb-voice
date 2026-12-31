@@ -93,6 +93,7 @@ export function warnings(over: Partial<AdminWarnings> = {}, whatsapp: Partial<Ad
     told_by_whatsapp: 0,
     last_email: null,
     last_whatsapp: null,
+    alarm_backup: "ready",
     whatsapp: {
       state: "ready",
       missing: [],

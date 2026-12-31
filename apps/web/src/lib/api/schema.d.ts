@@ -20748,7 +20748,7 @@ export interface components {
             /** Tenant Slug */
             tenant_slug: string | null;
             /** To Number */
-            to_number: string;
+            to_number: string | null;
         };
         /**
          * AdminCopilotAskIn
@@ -20978,6 +20978,11 @@ export interface components {
         };
         /** AdminWarningsOut */
         AdminWarningsOut: {
+            /**
+             * Alarm Backup
+             * @enum {string}
+             */
+            alarm_backup: "ready" | "no_number" | "not_set_up" | "unread" | "number_waiting" | "not_sent" | "waiting" | "refused";
             /** Email */
             email: string | null;
             /** Email On */
@@ -22325,6 +22330,8 @@ export interface components {
              * @description What the alarm index says to do, one step each.
              */
             what_to_do?: string[];
+            /** Whatsapp Sent At */
+            whatsapp_sent_at?: string | null;
         };
         /** AlertKindOut */
         AlertKindOut: {
@@ -28289,7 +28296,7 @@ export interface components {
             /** Status */
             status: string;
             /** To Number */
-            to_number: string;
+            to_number: string | null;
         };
         /**
          * ComplaintReviewIn
@@ -53195,7 +53202,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "service_low" | "service_fine" | "admin_code" | "client_paid" | "payment_received" | "campaign_round";
+            key: "service_low" | "service_fine" | "admin_code" | "client_paid" | "payment_received" | "campaign_round" | "system_alarm";
             /** Name */
             name: string;
             /**

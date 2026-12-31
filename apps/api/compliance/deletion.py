@@ -315,6 +315,16 @@ UNIDENTIFIED_COUNT_KEY: Final = "calls_without_an_identifiable_party"
 # `tests/erasure_certificate_test`. ABSENT IS NOT ZERO: proofs before D-810 carry no key.
 RECALLED_DIALS_KEY: Final = "booked_dials_recall_requested"
 
+# Complaints to the phone company about this person's calls (D-1377): how many gave up the number,
+# how many are still being answered and keep it, and the last day any of those may. Duplicated in
+# `apps.workers.retention` and pinned like the keys above. ABSENT IS NOT ZERO: no erasure looked at
+# complaints before 31 Dec 2026.
+COMPLAINTS_CLEARED_KEY: Final = "complaint_numbers_deleted"
+COMPLAINTS_OPEN_KEY: Final = "complaints_still_being_answered"
+COMPLAINTS_UNTIL_KEY: Final = "complaint_number_kept_until"
+#: Its own word: kept until something ends, where the floor's recordings are kept until a day.
+COMPLAINT_OUTCOME: Final = "retained_until_complaint_closed"
+
 #: Calls no phone number can match, because neither party was ever recorded on them.
 #:
 #: Its own outcome word rather than the `by name` entry's `not_reachable_without_the_number`
@@ -500,6 +510,12 @@ ERASURE_LIMITATIONS: tuple[str, ...] = (
     "that entry is retained. Removing it would make the person callable again, which is "
     "the opposite of what suppression is for. A DNC entry records a number and a scope, "
     "and nothing else about the person.",
+    "If this person complained to their phone company about a call from this business, and that "
+    "complaint is still being answered, it keeps their number until the phone company closes it, "
+    f"and never more than {RECORDING_FLOOR_DAYS} days after it was made. The number is then "
+    "deleted without a second request. It is needed until then because the business has to prove "
+    "to the phone company that this person agreed to the call. A complaint that is already "
+    "closed has the number deleted by this request.",
     "The knowledge base is SEARCHED by this request but never changed. The knowledge "
     "sources a client uploads for their agents — FAQs, price lists, staff and contact "
     "details — are content they wrote rather than a record of a caller, so this request "
@@ -813,6 +829,26 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
             "WHYB Voice's rule that a do-not-call entry takes effect before the next call "
             "is dispatched. Deleting the entry would put the number back in reach, which "
             "is why an erasure does not touch it."
+        ),
+    ),
+    ErasureLimitation(
+        what="The number on a complaint to the phone company that is still being answered.",
+        keyword="phone company closes it",
+        outcome=COMPLAINT_OUTCOME,
+        why=(
+            "A person who gets a call they did not agree to can complain to their phone company, "
+            "and the business that called has to answer with proof that they agreed. That proof "
+            "has to name them, so a complaint still being answered keeps their number. It is "
+            "deleted automatically, within a day of the phone company closing the complaint and "
+            f"at the latest {RECORDING_FLOOR_DAYS} days after the complaint was made. A complaint "
+            "already closed when this request ran had the number deleted then."
+        ),
+        # TCCCPR 2018 as `compliance/carrier_complaints` describes it; the outer limit is ours.
+        authority=(
+            "DPDP §12(3), which requires erasure 'unless retention of the same is necessary for "
+            "the specified purpose or for compliance with any law for the time being in force', "
+            "read with TRAI's rules on unwanted commercial calls, under which the complaint is "
+            f"made and answered. The {RECORDING_FLOOR_DAYS}-day limit is WHYB Voice's own."
         ),
     ),
     ErasureLimitation(

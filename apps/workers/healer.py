@@ -2133,11 +2133,12 @@ async def founder_destination() -> Any:
 #: Taken before the founder's WhatsApp is sent. The `notify` row is what stops a resend, and it
 #: can only be written after the send; if that write fails, this claim is what keeps the next
 #: tick from paging the founder again every minute. It outlives the alarm's page window.
+#: `workers/alerts.whatsapp_unsent_pages` takes it too, so the founder gets one of the two.
 _PAGE_CLAIM_KEY: Final = "whyb:healer:founder-paged:{alert_id}"
 _PAGE_CLAIM_TTL_S: Final = int(PAGE_FRESHNESS.total_seconds()) + 3600
 
 
-async def _claim_page(alert_id: object) -> bool:
+async def claim_founder_page(alert_id: object) -> bool:
     """Whether this tick may page the founder about `alert_id`. Fails towards paging: a Redis
     that cannot answer costs a possible second page, never a missed one."""
     try:
@@ -2148,7 +2149,7 @@ async def _claim_page(alert_id: object) -> bool:
         return True
 
 
-async def _release_page(alert_id: object) -> None:
+async def release_founder_page(alert_id: object) -> None:
     try:
         await get_redis().delete(_PAGE_CLAIM_KEY.format(alert_id=alert_id))
     except Exception as exc:
@@ -2181,7 +2182,7 @@ async def _page_founder(tally: Counter[str]) -> None:
         return
     transport = get_whatsapp_transport()
     for alert_id, code in rows:
-        if not await _claim_page(alert_id):
+        if not await claim_founder_page(alert_id):
             continue
         try:
             result = await transport.send(
@@ -2193,12 +2194,12 @@ async def _page_founder(tally: Counter[str]) -> None:
                 )
             )
         except BaseException:
-            await _release_page(alert_id)
+            await release_founder_page(alert_id)
             raise
         if not result.delivered:
             # Nothing reached the founder: if the row below cannot be written either, the next
             # tick may try again.
-            await _release_page(alert_id)
+            await release_founder_page(alert_id)
         async with untenanted_session() as session:
             await ledger.record(
                 session,

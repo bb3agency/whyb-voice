@@ -5498,6 +5498,7 @@ const ADMIN_SCREENS: Screen[] = [
         ...ADMIN_ME,
         permissions: [...ADMIN_ME.permissions, "ops:manage"],
       },
+      "/v1/ops/warnings": warnings({ alarm_backup: "waiting" }),
       "/v1/ops/alerts?days=7": {
         window_days: 7,
         complete: false,

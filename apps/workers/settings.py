@@ -134,7 +134,7 @@ from apps.workers.agent_test_conversations import (
     improve_agent_test_run,
     run_agent_test_conversations,
 )
-from apps.workers.alerts import mail_unsent_pages, sweep_alert_clears
+from apps.workers.alerts import mail_unsent_pages, sweep_alert_clears, whatsapp_unsent_pages
 from apps.workers.api_key_expiry import (
     WARN_HOUR_IST as API_KEY_WARN_HOUR_IST,
 )
@@ -2368,6 +2368,15 @@ CRON_JOBS = [
         traced_job(mail_unsent_pages),
         walk=bounded("one claim of UNSENT_BATCH episodes and one email each"),
         minute=set(range(4, 60, 5)),
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # The same alarms by WhatsApp while the mail service is away (D-1376). One read of the alarms
+    # when it is not.
+    _cron(
+        traced_job(whatsapp_unsent_pages),
+        walk=bounded("one claim of at most ALERT_BURST episodes and one message per admin each"),
+        minute=set(range(60)),
+        second={50},
         max_tries=WORKER_MAX_TRIES,
     ),
     # THE AUTO-HEALER (D-701). Every minute it opens incidents for open alarms a playbook

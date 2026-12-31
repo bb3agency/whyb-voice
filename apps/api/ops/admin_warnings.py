@@ -1,5 +1,8 @@
 """Who among our admins is warned that an outside service is running out, and how (D-1169).
 
+The same admins and the same WhatsApp carry an urgent alarm while our email is away (D-1376,
+`workers/alerts.whatsapp_unsent_pages`).
+
 Each admin sets their own: email, WhatsApp, and the number WhatsApp goes to, proved with a
 six-digit code sent to it. No row means email only (`balance_models.AdminWarningChannel`).
 
@@ -50,7 +53,13 @@ from apps.workers.whatsapp import (
 log = get_logger(__name__)
 
 TemplateKey = Literal[
-    "service_low", "service_fine", "admin_code", "client_paid", "payment_received", "campaign_round"
+    "service_low",
+    "service_fine",
+    "admin_code",
+    "client_paid",
+    "payment_received",
+    "campaign_round",
+    "system_alarm",
 ]
 TEMPLATE_KEYS: Final[tuple[TemplateKey, ...]] = (
     "service_low",
@@ -59,6 +68,7 @@ TEMPLATE_KEYS: Final[tuple[TemplateKey, ...]] = (
     "client_paid",
     "payment_received",
     "campaign_round",
+    "system_alarm",
 )
 
 
@@ -82,6 +92,7 @@ def template_name(key: TemplateKey) -> str:
         "client_paid": cfg.whatsapp_template_client_paid,
         "payment_received": cfg.whatsapp_template_payment_received,
         "campaign_round": cfg.whatsapp_template_campaign_round,
+        "system_alarm": cfg.whatsapp_template_system_alarm,
     }[key]
 
 
@@ -330,6 +341,7 @@ _CALLED: Final[dict[TemplateKey, str]] = {
     "client_paid": "A client has paid",
     "payment_received": "Payment received",
     "campaign_round": "Everyone called once",
+    "system_alarm": "An urgent alarm",
 }
 
 
@@ -359,6 +371,37 @@ def _meta_unreachable() -> ProblemError:
         detail="We could not read our WhatsApp account at Meta.",
         remediation="Try again in a minute.",
     )
+
+
+#: Whether an urgent alarm can reach an admin by WhatsApp while our email is away, or what stops it.
+AlarmBackup = Literal[
+    "ready",
+    "no_number",
+    "not_set_up",
+    "unread",
+    "number_waiting",
+    "not_sent",
+    "waiting",
+    "refused",
+]
+
+
+def alarm_backup(own: OwnWhatsApp, *, numbers: int) -> AlarmBackup:
+    """`numbers`: how many admins have WhatsApp on. What Meta still has to do comes first."""
+    if own.missing:
+        return "not_set_up"
+    if own.unread:
+        return "unread"
+    word = own.status("system_alarm")
+    if word is None:
+        return "not_sent"
+    if word in REFUSED_WORDS:
+        return "refused"
+    if word != "APPROVED":
+        return "waiting"
+    if not own.number_connected:
+        return "number_waiting"
+    return "ready" if numbers else "no_number"
 
 
 # --- one admin's own settings ---------------------------------------------------------
@@ -557,10 +600,12 @@ async def remove_number(
 __all__ = [
     "REFUSED_WORDS",
     "TEMPLATE_KEYS",
+    "AlarmBackup",
     "Channels",
     "LastTold",
     "OwnWhatsApp",
     "TemplateKey",
+    "alarm_backup",
     "everybody",
     "forget_own_whatsapp",
     "last_told",

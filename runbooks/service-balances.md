@@ -40,9 +40,10 @@ Balances > **WhatsApp set-up** lists what is missing and disappears when nothing
 2. **Number.** It must say Connected in WhatsApp Manager. Register it there once Meta's review of
    the account is done.
 3. **Payment method** on our WhatsApp account in Meta. Meta charges for each delivered message.
-4. Press **Send to Meta** on Balances. That submits six messages: a service needs attention, it
-   is fine again, the code for a client's own phone, a client has paid, payment received and
-   everyone on a campaign called once (the last two to the client). Meta may refuse the code message (code 10) until our account sends more; the others
+4. Press **Send to Meta** on Balances. That submits seven messages: a service needs attention, it
+   is fine again, the code for a client's own phone, a client has paid, an urgent alarm while our
+   email is down, payment received and everyone on a campaign called once (the last two to the
+   client). Meta may refuse the code message (code 10) until our account sends more; the others
    go all the same and no warning waits for it. Only those Meta does not hold yet are sent. Review "can take up to 24 hours" (Meta).
 5. Type your number under Who is warned and press Save, now or later: no code is asked for.
    Sending starts by itself when Meta approves.
@@ -54,10 +55,32 @@ need the Meta app to be Live: "some webhooks will not be sent if your app is in 
 (.../whatsapp/webhooks/overview, read 20 Dec 2026). Until it is, a message Meta took and did not
 deliver still reads "sent", and the email has gone out beside it.
 
+### The urgent alarm, while our email is down (D-1376)
+
+The same admins get it, on the same numbers. Until Meta approves it nothing goes, and
+Operations > Alerts says why. **Send to Meta** submits exactly this:
+
+| | |
+|---|---|
+| Name | `whyb_system_alarm_v1` (setting `whatsapp_template_system_alarm`) |
+| Language | English (`en`, setting `whatsapp_template_locale`) |
+| Category | Utility |
+| Header | An urgent alarm |
+| Body | 🚨 \*Alarm:\* {{1}}<br>👥 \*Who it affects:\* {{2}}<br>🗓️ \*Since:\* {{3}}<br><br>You get this on WhatsApp because our email is not going out. |
+| Sample {{1}} | Our call service is not picking up |
+| Sample {{2}} | Every client on our own call service: people are connected to silence. |
+| Sample {{3}} | 31 Dec 2026, 02:38 pm IST |
+| Footer | WHYB Voice system alert |
+| Button | Open alerts, to `https://admin.whybvoice.com/admin/ops/alerts` |
+
+Each alarm goes once, whether WhatsApp takes it or not. The message never holds a client's name, a
+caller's number or the alarm's detail: those are on the Alerts page.
+
 The words are `apps/api/ops/admin_whatsapp_templates.json`. To change one Meta already approved,
 edit it in WhatsApp Manager and here alike, with the same blanks in the same order.
 
 ## Checks
 
 - Jobs: `send_service_warning` (from the outbox) and `sweep_service_warnings` (every five minutes).
+- `whatsapp_unsent_pages` (every minute); an alarm's own `whatsapp_tried_at` and `whatsapp_sent_at`.
 - What reached whom: `outside_service_deliveries` (`status`, `detail`, `arrived_at`; no address).

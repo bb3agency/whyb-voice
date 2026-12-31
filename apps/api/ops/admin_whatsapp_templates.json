@@ -1,5 +1,5 @@
 {
-  "_about": "The WhatsApp messages WHYB Voice sends from its own number and submits itself: outside services running out (D-1169) and a client's payment (D-1308), to our admins, and to the client's owner ('to': 'client') the payment and the summary of a campaign's first round (D-1315). 'Send to Meta' on the Balances page submits them word for word; each is used only once Meta approves it. The names are the console settings under 'setting'. No fixed word names a client, an amount or an account number, and none starts or ends with a blank, which Meta refuses.",
+  "_about": "The WhatsApp messages WHYB Voice sends from its own number and submits itself: outside services running out (D-1169) and a client's payment (D-1308) and an urgent alarm while our email is away (D-1376), to our admins, and to the client's owner ('to': 'client') the payment and the summary of a campaign's first round (D-1315). 'Send to Meta' on the Balances page submits them word for word; each is used only once Meta approves it. The names are the console settings under 'setting'. No fixed word names a client, an amount or an account number, and none starts or ends with a blank, which Meta refuses.",
   "service_low": {
     "setting": "whatsapp_template_service_low",
     "category": "UTILITY",
@@ -36,6 +36,19 @@
     "examples": ["₹5,000", "Sunrise Homes", "UPI", "28 Dec 2026, 02:38 pm IST", "pay_AbCdEfGhIjKlMn"],
     "footer": "WHYB Voice system alert",
     "button": { "text": "Open payments", "path": "/admin/payments" }
+  },
+  "system_alarm": {
+    "setting": "whatsapp_template_system_alarm",
+    "category": "UTILITY",
+    "header": "An urgent alarm",
+    "body": "🚨 *Alarm:* {{1}}\n👥 *Who it affects:* {{2}}\n🗓️ *Since:* {{3}}\n\nYou get this on WhatsApp because our email is not going out.",
+    "examples": [
+      "Our call service is not picking up",
+      "Every client on our own call service: people are connected to silence.",
+      "31 Dec 2026, 02:38 pm IST"
+    ],
+    "footer": "WHYB Voice system alert",
+    "button": { "text": "Open alerts", "path": "/admin/ops/alerts" }
   },
   "payment_received": {
     "setting": "whatsapp_template_payment_received",

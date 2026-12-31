@@ -973,6 +973,12 @@ class PlatformAlert(PKMixin, Base):
     #: construction, and on a `page` row whose transport failed.
     emailed: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     emailed_at: Mapped[datetime | None] = mapped_column()
+    #: When this alarm's email was last refused. Later than every `emailed_at` in the table, the
+    #: mail service is away and the alarms it holds go by WhatsApp (D-1376, `workers/alerts`).
+    mail_failed_at: Mapped[datetime | None] = mapped_column()
+    #: Taken before the WhatsApp is sent and never given back: each alarm is tried once.
+    whatsapp_tried_at: Mapped[datetime | None] = mapped_column()
+    whatsapp_sent_at: Mapped[datetime | None] = mapped_column()
     #: When the condition went quiet for `ALERT_CLEAR_AFTER_S` and `sweep_alert_clears`
     #: closed the episode. NULL means "still happening", which is what the console's
     #: "Open" filter reads and what the partial unique index above keys on.

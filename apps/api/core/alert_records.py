@@ -56,7 +56,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, LiteralString
 
 import uuid_utils
 
@@ -112,6 +112,10 @@ RETURNING id, (xmax = 0) AS opened, platform_alerts.emailed AS already_emailed,
 
 _MARK_EMAILED = """
 UPDATE platform_alerts SET emailed = true, emailed_at = now() WHERE id = %(id)s
+"""
+
+_MARK_MAIL_FAILED = """
+UPDATE platform_alerts SET mail_failed_at = now() WHERE id = %(id)s
 """
 
 
@@ -226,6 +230,16 @@ def mark_emailed(alert_id: str) -> None:
     promises the second. A `page` whose transport failed twice keeps `emailed = false`,
     which is exactly the row an operator needs to see.
     """
+    _mark(_MARK_EMAILED, alert_id)
+
+
+def mark_mail_failed(alert_id: str) -> None:
+    """The mail service took no email about this episode. `workers/alerts.whatsapp_unsent_pages`
+    reads it to know that mail is away. Best effort."""
+    _mark(_MARK_MAIL_FAILED, alert_id)
+
+
+def _mark(statement: LiteralString, alert_id: str) -> None:
     dsn = sync_dsn()
     if not dsn:
         return
@@ -233,9 +247,9 @@ def mark_emailed(alert_id: str) -> None:
         import psycopg
 
         with psycopg.connect(dsn, **_CONNECT_KWARGS) as conn:
-            conn.execute(_MARK_EMAILED, {"id": alert_id})
+            conn.execute(statement, {"id": alert_id})
     except Exception as exc:
-        log.warning("alert_mark_emailed_failed", extra={"error": type(exc).__name__})
+        log.warning("alert_mark_failed", extra={"error": type(exc).__name__})
 
 
 def named_clients(ids: Mapping[str, object] | None) -> list[tuple[str, str]]:
@@ -391,6 +405,7 @@ __all__ = [
     "forget_all",
     "last_mailed_age_s",
     "mark_emailed",
+    "mark_mail_failed",
     "named_clients",
     "record",
     "sync_dsn",

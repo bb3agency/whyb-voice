@@ -40,12 +40,14 @@ import {
   type AlertReport,
   type RecopyTarget,
 } from "@/lib/api/alerts";
+import { useMyWarnings, type AdminWarnings } from "@/lib/api/adminWarnings";
 import { useKeptState } from "@/lib/keptState";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { viewAsHref } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
@@ -208,6 +210,7 @@ export function AlertsScreen() {
           ) : (
             <Board report={data} />
           )}
+          <WhileEmailIsDown />
         </>
       )}
     </PageStack>
@@ -234,6 +237,38 @@ function NotEmailed({ count }: { count: number }) {
         Check the mailbox
       </Link>
     </section>
+  );
+}
+
+/** Why an urgent alarm could not go to WhatsApp if our email stopped now. */
+const NO_WHATSAPP: Record<Exclude<AdminWarnings["alarm_backup"], "ready">, string> = {
+  not_set_up: "Our WhatsApp is not set up.",
+  not_sent: "The message is not sent to Meta yet.",
+  waiting: "Meta has not approved the message yet.",
+  refused: "Meta refused the message.",
+  number_waiting: "Meta has not connected our number yet.",
+  unread: "Meta did not answer just now.",
+  no_number: "No admin has WhatsApp on.",
+};
+
+/** The other way out for urgent alarms, or what keeps it shut. */
+function WhileEmailIsDown() {
+  const warnings = useMyWarnings();
+  if (warnings.error != null) {
+    return <p className="text-meta text-ink-muted">Whether urgent alarms can go to WhatsApp did not load.</p>;
+  }
+  if (!warnings.data) return null;
+  const state = warnings.data.alarm_backup;
+  if (state === "ready") {
+    return <p className="text-meta text-ink-muted">If our email goes down, urgent alarms go to the admins on WhatsApp.</p>;
+  }
+  return (
+    <p className="text-meta text-ink-muted">
+      If our email goes down, urgent alarms cannot go to WhatsApp. {lookup(NO_WHATSAPP, state) ?? "The reason is not known."}{" "}
+      <Link href="/admin/balances" className={TEXT_ACTION}>
+        Open WhatsApp set-up
+      </Link>
+    </p>
   );
 }
 
@@ -343,7 +378,11 @@ function EpisodeRow({ episode, open, onToggle }: { episode: AlertEpisode; open: 
           {happening ? "Still happening" : "Stopped"}
         </StatusPill>
         {happening ? <span className="text-meta text-ink-muted">{severityLabel(episode.severity)}</span> : null}
-        {unsent ? <span className="text-meta font-semibold text-danger">Email not sent</span> : null}
+        {unsent ? (
+          <span className={`text-meta font-semibold ${episode.whatsapp_sent_at ? "text-ink-muted" : "text-danger"}`}>
+            {episode.whatsapp_sent_at ? "Sent on WhatsApp" : "Email not sent"}
+          </span>
+        ) : null}
       </div>
       <span className={`${ROW_END} sm:w-24`}>{formatCountOf(episode.occurrences, "time")}</span>
       <span className={`${ROW_END} max-sm:ml-auto sm:w-24`}>
@@ -382,7 +421,15 @@ function SeverityPill({ severity }: { severity: string }) {
  */
 function EmailState({ episode }: { episode: AlertEpisode }) {
   if (episode.emailed) return <span className="text-ink-muted">Sent {formatIST(episode.emailed_at)}</span>;
-  if (episode.severity === "page") return <span className="font-semibold text-danger">Not sent</span>;
+  if (episode.severity === "page")
+    return (
+      <span className="font-semibold text-danger">
+        Not sent
+        {episode.whatsapp_sent_at ? (
+          <span className="font-normal text-ink-muted">. On WhatsApp {formatIST(episode.whatsapp_sent_at)}</span>
+        ) : null}
+      </span>
+    );
   return <span className="text-ink-muted">Not emailed</span>;
 }
 

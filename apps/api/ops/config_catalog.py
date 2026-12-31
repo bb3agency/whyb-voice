@@ -3096,6 +3096,12 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Payment received template name",
         "Template telling a client their payment arrived.",
     ),
+    "whatsapp_template_system_alarm": _m(
+        "notifications",
+        "whatsapp",
+        "Urgent alarm template name",
+        "Template telling admins of an urgent alarm while our email is away.",
+    ),
     "whatsapp_template_campaign_round": _m(
         "notifications",
         "whatsapp",

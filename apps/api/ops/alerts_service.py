@@ -84,6 +84,8 @@ class AlertEpisode(BaseModel):
     #: Whether the TRANSPORT said it landed — not whether the severity would have mailed.
     emailed: bool
     emailed_at: datetime | None = None
+    #: When an admin had it on WhatsApp because our email was away (D-1376).
+    whatsapp_sent_at: datetime | None = None
     #: NULL while the condition is still happening.
     cleared_at: datetime | None = None
 
@@ -112,7 +114,7 @@ class AlertReport(BaseModel):
 
 _SELECT = """
 SELECT id, code, stage, severity, service, detail, ids,
-       first_seen_at, last_seen_at, occurrences, emailed, emailed_at, cleared_at
+       first_seen_at, last_seen_at, occurrences, emailed, emailed_at, whatsapp_sent_at, cleared_at
 FROM platform_alerts
 -- The window limits CLEARED episodes only. An open one is listed however long ago it was
 -- last seen: the open counts below are not windowed, and a screen that counted an alarm it
