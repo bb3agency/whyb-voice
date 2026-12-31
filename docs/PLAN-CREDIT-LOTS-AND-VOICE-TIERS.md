@@ -70,7 +70,7 @@ The maps found more already built than the conversation assumed. Read this befor
 - **The ledger** — `credit_ledger` (`alembic/versions/f170dbce6f47`), INSERT-only, per-tenant `pg_advisory_xact_lock` in `record_entry` (`billing/service.py:233-397`), `balance_after` denormalised, unique `(tenant_id, reason, ref)`.
 - **`cartesia_api_key` as an installable platform secret** with a live probe (`ops/secret_probes.py:145-157`), alongside `sarvam_api_key`.
 - **"Credits never expire"** — already published (`pricing/page.tsx:141`), contradicted by no Terms clause (`lib/legal/terms.ts`, `refunds.ts` — read in full).
-- **Cartesia on Bolna** — first-class provider, `sonic-3.5` recommended (`bolna-findings/mirror/pages/providers/voice/cartesia.md:58-66`); credential store takes ONE entry named `CARTESIA` (`providers.md:146-150`).
+- **Cartesia on Bolna** — first-class provider, `sonic-3.5` recommended (Bolna's docs, `providers/voice/cartesia.md:58-66`); credential store takes ONE entry named `CARTESIA` (`providers.md:146-150`).
 
 **What changes:**
 1. The pack discount moves from **bonus credits** (a second `bonus` ledger row, `payments.py:1155-1212`) to **two per-minute rates carried by the lot the pack creates**.
@@ -696,7 +696,7 @@ Phase C's fail-loud design (C.3) stands unchanged. What follows is only what it 
 ## New facts that change a design detail
 - **`sonic-3.6` is STABLE on Cartesia's side with no retirement date**, while Bolna's page
   calls its `sonic-preview` "Sonic 3.6 (Beta)" and tells you to use `sonic-3.5` in
-  production (`bolna-findings/mirror/pages/providers/voice/cartesia.md:58-66`).
+  production (Bolna's docs, `providers/voice/cartesia.md:58-66`).
   **CONTRADICTION, recorded not resolved.** We send the id BOLNA accepts, so the catalogue
   stays on `sonic-3.5`; `TTS_MODEL_LIFECYCLE` carries both with the disagreement in the
   comment. Revisit when gate 52 runs.

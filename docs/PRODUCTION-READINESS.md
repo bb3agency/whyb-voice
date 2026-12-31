@@ -31,29 +31,24 @@ Sections A and B are that split, and they are the whole point of the document.
 
 ## A. External blockers — nobody can code around these
 
-### A1. The voice engine: our own loop and Bolna (the H gates that still block)
+### A1. The voice engine: our own call loop (the H gates that still block)
 
-Our own call loop (`ENGINE=pipecat`) with Plivo carries production calls and Bolna is the
-backup engine (D-1097, D-1125); both run the call on our own keys (`docs/ENGINE-PARITY.md`). OPERATIONS §2's
+Our own call loop (`ENGINE=pipecat`) with Plivo carries production calls, on our own keys (D-1125,
+D-1408). OPERATIONS §2's
 E-series is the roster of record; this is the dependency view of the gates that still decide
 whether a client's call may go live. A gate present there and absent here is still open there.
 
 | Gate | What is open | Consequence of it staying open |
 |---|---|---|
-| E-2 H | A real call in and out on each engine in use, spoken in Telugu, with transcript, recording and bill landing in the console. | Nothing about a real call on Bolna or on our loop has been heard; every path is proved against documented shapes and stub servers. |
+| E-2 H | A real call in and out, spoken in Telugu, with transcript, recording and bill landing in the console. | Nothing about a real call on our loop has been heard; every path is proved against documented shapes and stub servers. |
 | E-3 H | Opt-out, booking, knowledge and hand-over during a real call. | As above, for the in-call actions. |
-| E-4 H | How Bolna deletes one call: its API documents no per-call deletion, so the erasure job writes to its support and an operator records the answer. | An erasure on Bolna is complete only once Bolna answers in writing. |
-| E-5 H | Sarvam hears every caller on both engines (with Mayna switched on, only the calls it cannot hear or loses), and its ToS v2.0 s.17.5 permits training unless a signed order form displaces it. | Blocks until the order form is signed or the founder decides in writing to go on without it. |
-| E-6 H | A data processing agreement with each company the chosen engine uses, and the engine-switch legal draft signed off. | **Blocks client calls on that engine.** |
-| E-7 H · E-8 H | Whose name the numbers are in; whether an Indian number may be carried on Bolna's United States servers. | Numbers cannot be rented in the client's name, and Bolna cannot carry Indian numbers, until each is answered. Our own loop in Mumbai does not raise E-8. |
-
-Numbers on Bolna are bought into our account under the client's own compliance application, or
-are numbers of our own Plivo or Exotel account; on our own loop an operator adds one from the
-admin console (`docs/ENGINE-PARITY.md`).
+| E-5 H | Sarvam hears every caller (with Mayna switched on, only the calls it cannot hear or loses), and its ToS v2.0 s.17.5 permits training unless a signed order form displaces it. | Blocks until the order form is signed or the founder decides in writing to go on without it. |
+| E-6 H | A data processing agreement with each company a call uses, and the legal draft signed off. | **Blocks client calls.** |
+| E-7 H | Whose name the numbers are in. | Numbers cannot be rented in the client's name until it is answered. |
 
 ### A2. The model accounts
 
-Our Gemini key answers every call on Bolna and on our own loop and is
+Our Gemini key answers every call and is
 the dashboard assistant's first leg (D-899, 27 Oct 2026); Azure OpenAI in East US 2 is used
 only where it is configured, then the Sarvam standby. Nothing here runs against a vendor
 deadline: `ModelLifecycle.retirement_stance` and `scripts/check_model_lifecycle.py` hold any
@@ -91,14 +86,14 @@ deployment-level retirement control are attached to.
 |---|---|---|
 | Phone numbers | `campaigns/provisioning.py` | **Not a hole — a decided non-feature (D-474), for a client's own connection.** Our own call loop rents numbers on our carrier accounts (D-1097, `PROVISIONING_IMPLEMENTED` = True since then). Model B: the client buys the connection on their own licensed carrier account and stays the subscriber of record; `POST /v1/numbers/purchase` refuses every request and its remediation names the carriers and asks for the number plus revocable credentials. An operator records the number with `POST /v1/admin/tenants/{tenant_id}/numbers`. |
 | Engine never names the synthesizer | `billing/rates.py`, `ENGINE_TTS_MODEL_GENERATION_VERIFIED = False` | **This row's old note was wrong twice and §P1.7 corrects it — read that before acting on this one.** There is no engine-model-name-to-rung mapping to confirm, because no engine model name enters this system: `ExecutionSnapshot` and `CostBreakdown` carry no synthesizer field (`tests/tts_tier_metering_test.py`), and the margin panel's split is by the PLAN's overage rung — the constant `BASE_OVERAGE_RUNG`, stamped on every call by `apps/workers/pipeline.py::_meter` — not by anything the engine says. No bill and no margin figure reads this flag. What it still records is narrower and true: the engine never confirms that a call SPOKE the model we configured for it. Closed only by a live capture (OPERATIONS §2 gate 7, D-358) — EXTERNAL, nothing in this repository can close it. |
-| HMAC path in the receiver | `voice-runtime/engine_intake.py` — `reason="signature verification not implemented"` | Only reachable for an engine that SIGNS. Bolna does not (gate 1), so this is unreached today and would be needed the moment a signing engine is added. |
+| HMAC path in the receiver | `voice-runtime/engine_intake.py` — `reason="signature verification not implemented"` | Only reachable for an engine that SIGNS. None posts to us, so this is unreached today and would be needed the moment a signing engine is added. |
 
 ### B2. Structural, worth doing before scale rather than after
 
 | Item | Status | Why it matters |
 |---|---|---|
 | `apps/api/core/transport.py` move | **DONE** (10 Sep 2026) | Was: the SMTP transport lived under `apps.workers`, which voice-runtime is forbidden to import, so the alert delivery thread held a recorded, measured exception (`RUNTIME_IMPORTS_ON_THE_ALERT_THREAD`). It now lives at `apps/api/core/transport.py` — it only ever imported stdlib, `whyb_shared.config` and `apps.api.core`, so it was never worker code and there was no cycle to break. The exception dict and the consistency test that pinned it are DELETED, not emptied; the transport's entry moved to `INTENDED_RUNTIME_IMPORTS_ON_THE_ALERT_THREAD`, because the measurement of what that thread acquires is still worth pinning even once nothing bans the module. `apps.workers` stays in `FORBIDDEN` with nothing excepting it. |
-| Per-call latency storage | **OURS, built (D-736, D-770)** | Bolna reports each turn's time to first token (`latency_data`, read by `engine/bolna.parse_quality`) and the median, p90 and max are stored on `calls.engine_quality`; the admin Voice response time screen (`GET /v1/ops/reply-times`) aggregates them across clients against the `reply_time_typical_target_ms` and `reply_time_slow_target_ms` console targets (D-896), split by the voice settings each call ran on. `calls.latency` stays dropped, and `call_engine_latency` (the Pipecat per-turn table) has no writer and awaits its drop migration. The platform's clock is not the caller's ear, so gate 4's stopwatch remains the voice-to-voice measurement. |
+| Per-call latency storage | **OURS, built (D-736, D-770)** | Our call loop times every turn itself (`engine/pipecat.py`) and the median, p90 and max are stored on `calls.engine_quality`; the admin Voice response time screen (`GET /v1/ops/reply-times`) aggregates them across clients against the `reply_time_typical_target_ms` and `reply_time_slow_target_ms` console targets (D-896), split by the voice settings each call ran on. `calls.latency` stays dropped, and `call_engine_latency` (the Pipecat per-turn table) has no writer and awaits its drop migration. The platform's clock is not the caller's ear, so gate 4's stopwatch remains the voice-to-voice measurement. |
 
 ---
 
@@ -120,20 +115,15 @@ This is the category that most resembles progress and is not.
 ## D. Unverified vendor premises baked into shipped code
 
 These are not defects. They are marked assumptions (D-31/D-32's doctrine: a vendor
-behaviour is a gate or a marked assumption, never a silent premise). Bolna's wire shapes are
-read from the docs mirrored at `bolna-findings/snapshots/2026-12-02/`, and our own loop's
-carriers and speech vendors from `own-loop-findings/2026-12-02/`; the premises left are the ones
-the docs do not settle and a live account has not yet shown (`docs/ENGINE-PARITY.md` lists them
-feature by feature):
+behaviour is a gate or a marked assumption, never a silent premise). Our carriers' and speech vendors' shapes are
+read from the copies under `own-loop-findings/`; the premises left are the ones
+the docs do not settle and a live account has not yet shown:
 
-- **Nothing has been heard on a real call** on either engine (E-2, E-3).
+- **Nothing has been heard on a real call** (E-2, E-3).
 - **Our cost per minute** reaches money only through an operator's attestation of each rung's
   minute (`billing/engine_minutes.py`), plus Gemini tokens and, on Studio, Cartesia characters
-  (`billing/own_stack_costs.py`). Bolna's platform fee of $0.02 a minute with every leg on our
-  keys is VENDOR-PUBLISHED (read 2 Dec 2026); whether it is billed by the second or the minute is
-  gate E-9. An unattested rate leaves the minute unpriced and alarms
+  (`billing/own_stack_costs.py`); the first invoices settle it (gate E-9). An unattested rate leaves the minute unpriced and alarms
   `engine_minute_rate_unattested`.
-- **Erasure on Bolna** is a written request to its support, answered by hand (E-4).
 
 ---
 
@@ -147,9 +137,8 @@ backups run (§C); what is missing is the restore drill (`runbooks/backup-restor
 scratch machine, never the production VPS). Until it passes once, OPERATIONS §8 "backups
 verified" cannot be ticked (DEPLOYMENT §7).
 
-**Step 2 — the voice engine's paper and first calls.** The data processing agreements and the
-engine-switch legal draft (E-6), Sarvam's training clause (E-5) and where Indian calls may be
-carried (E-8); then real calls in Telugu on each engine (E-2, E-3).
+**Step 2 — the paper and first calls.** The data processing agreements and the
+legal draft (E-6) and Sarvam's training clause (E-5); then real calls in Telugu (E-2, E-3).
 
 **Step 3 — money in.** Razorpay live keys and the attended ₹100 payment and refund
 (gate 44, `runbooks/topup-payments.md`).

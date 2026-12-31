@@ -23,9 +23,8 @@ Shared infra: PostgreSQL 16 (+pgvector) on the host, Redis (Compose), Cloudflare
 object storage. Hosting (D-25 narrows D-13; D-180 chose a Hostinger India VPS): the site
 stack is NOT in the live-call path. A call runs in `apps/voice-worker` (`ENGINE=pipecat`), a
 deployable of its own (VOICE-WORKER.md). So the site stack deploys on a general-purpose VPS; see
-DEPLOYMENT.md. What a caller waits on from the VPS is the caller lookup at call start and the
-in-call actions the engine sends to our API (`/v1/worker/engine-actions/**`,
-`/v1/worker/engine-lookups/**`; `worker/engine_actions.py` and `engine_lookups.py`), which is
+DEPLOYMENT.md. What a caller waits on from the VPS is the call's opening (`/v1/worker/voice/open`) and the
+in-call actions sent to our API (`/v1/worker/engine-actions/**`, `worker/engine_actions.py`), which is
 why D-13's co-location reasoning still binds any in-call-path service.
 
 Module boundaries inside `api` (each owns its tables; no cross-module SQL; communicate via

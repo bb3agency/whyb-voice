@@ -103,9 +103,9 @@ changed it. **Evidence class: VENDOR-PUBLISHED** (founder-relayed, 27 Aug 2026);
 `sarvam.ai` and `docs.sarvam.ai` are egress-blocked from this container.
 
 Our code = admin console, client dashboards, schema-driven lead extraction/CRM, knowledge
-bases, metering/billing, compliance (TRAI/DLT/DPDP), the call loop and the engine adapters. Engines'
-and carriers' webhooks land on `apps/voice-runtime`; in-call actions and caller lookups land on
-`/v1/worker/engine-actions/**` and `/v1/worker/engine-lookups/**` on the api, and our loop calls
+bases, metering/billing, compliance (TRAI/DLT/DPDP), the call loop and the engine adapters. The
+carriers' callbacks land on `apps/voice-runtime`; in-call actions land on
+`/v1/worker/engine-actions/**` on the api, and our loop calls
 `/v1/worker/voice/**`.
 
 ## Repo layout
@@ -179,7 +179,8 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
    `carrier_routes._signed_by_plivo` with the account token the workers keep for it,
    `reliability/carrier_signing`) and must carry our address secret as well; Exotel
    signs nothing, so `carrier_routes._admit` checks the secret in
-   the address we gave it (`engine_intake.verify_source` does for an engine's webhook), and the call is read back before it is believed. Our own
+   the address we gave it, and the call is read back before it is believed. An engine's own webhook is
+   refused unless `engine_intake.verify_source` knows how that engine proves itself. Our own
    loop reports to the api with its one secret (`worker/voice_routes.py`), and each call it takes
    carries a claim we signed (`reliability/call_claims`). Handlers verify authenticity per engine (HMAC where the engine signs;
    an unsigned engine gets execution-id dedupe, payloads as hints, poller as truth — TRD §5),

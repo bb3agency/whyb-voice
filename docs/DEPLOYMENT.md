@@ -15,8 +15,7 @@ The whybvoice.com site is NOT in the live-call path — when this was decided th
 engine (Bolna, D-31) hosted the entire voice pipeline. Production calls now run on our own call
 loop with Plivo (D-1125), and placed on a server that loop IS the call path: where it belongs is §4e
 (D-1097), on this host or on Pipecat Cloud, and either way in India, because Plivo refuses a call whose
-audio ends elsewhere (`runbooks/carriers.md`). Bolna, the backup engine, hosts its calls off this host.
-So the site stack (web, api, workers, webhook receiver) needs only a **general-purpose VPS; India
+audio ends elsewhere (`runbooks/carriers.md`). So the site stack (web, api, workers, webhook receiver) needs only a **general-purpose VPS; India
 co-location is NOT REQUIRED for it.**
 
 **The host is nevertheless an Indian one: a Hostinger India VPS (D-180).** Read the two
@@ -25,10 +24,7 @@ somebody quotes one of them: co-location is not a *requirement* of this stack, a
 founder bought it anyway. What that buys is one leg of the residency question and not the
 question — the R2 buckets are hinted `apac`, i.e. deliberately placed in Asia-Pacific and
 deliberately NOT in India, because R2 has no India jurisdiction to place them in (D-450;
-`AWS_REGION=auto` is the signature scope and says nothing about placement). Bolna, when it
-hosts a call as the backup engine, runs it on servers in the United States once any key of ours is connected
-(`bolna-findings/snapshots/2026-12-02/pages/docs/enterprise/indian-server-configuration.md`;
-whether an Indian number may be carried that way is OPERATIONS §2 gate E-8), and the language
+`AWS_REGION=auto` is the signature scope and says nothing about placement), and the language
 legs are not India-resident either: the dashboard and in-call model is our Gemini key (D-899),
 Sarvam permits processing outside India, and Resend and Sentry are operated outside India. So **an Indian host does not make the data plane India-resident and nothing
 here may claim it does** (D-180, LEGAL-SURFACE F-1).
@@ -295,12 +291,8 @@ worker) that rate was **≈250 acks/s per process**, and the measured latencies 
     processes needed                           =  peak in-flight ÷ (0.5 x T)
     plan at half that ceiling                  →  processes = peak ÷ (0.25 x T)
 
-D-32 records Bolna at **100 concurrent on Pilots and 250+ in production** — one
-campaign's calls hanging up together is exactly a burst of in-flight deliveries. (The 100
-is a plan claim from their marketing pricing page; their documentation publishes 2
-concurrent on free and "Starts at 10" on paid, `bolna-findings/mirror/pages/pricing/outbound-calling-concurrency.md:15,19`,
-and the account's real number is on `GET /user/me`. The sizing below stands on the 250+
-production datapoints, which are the conservative half.) So:
+One campaign's calls hanging up together is a burst of in-flight deliveries. The sizing below plans
+for 250 at once, the largest figure D-32 found a voice platform's customers running. So:
 
 | environment | peak in flight | processes | why |
 |---|---|---|---|
@@ -870,16 +862,16 @@ Sequence, with the WHYB Voice substitutions (uv/alembic for npm/prisma):
    `Settings()`), before any swap. In the image rather than on the host because what
    matters is what the process about to serve traffic can read. It also refuses a `.env`
    still carrying a key whose field a decision deleted (`retired_env_key`; the list is
-   `whyb_shared.config.RETIRED_ENV_KEYS`: D-639's `BOLNA_*` keys, D-642's and D-763's,
+   `whyb_shared.config.RETIRED_ENV_KEYS`: D-639's and D-1408's `BOLNA_*` keys, D-642's and D-763's,
    D-952's `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` — embeddings run on `GEMINI_API_KEY` — and
    D-1124's four `THINNEST_*` keys), naming each key and the decision — so no hand `grep` for
    leftovers is needed before a deploy. Delete the named lines and re-run. `Settings()` itself
    refuses the same keys at boot, from `.env` or the process environment, so a container
    started by hand fails with the same sentence rather than a generic "Extra inputs are not
-   permitted". `ENGINE=thinnest` is refused as `engine_retired` (§12a).
+   permitted". `ENGINE=thinnest` or `ENGINE=bolna` is refused as `engine_retired` (§12a).
 8. **Migrations** (`compose --profile migrate run --rm migrate`), before the swap — §4a. The
    service first runs `scripts/check_engine_retired.py`, which reads the database for anything of
-   ThinnestAI's not yet moved, closed or settled and migrates nothing while there is (§12a) —
+   an engine we removed still working or unsettled and migrates nothing while there is (§12a) —
    **then the seed** in the same profile. `scripts/seed.py` writes the reserved-slug list,
    the vertical templates and the retention defaults, and until this step existed it ran
    nowhere but `make db-reset`: production had none of them, so the first tenant could
@@ -1048,9 +1040,7 @@ What is done about it:
   service gets 30s, because nobody else answers then.
   `tests/worker_reliability_test.py` pins drain < grace for all three services.
 - **The safety net already exists.** A delivery arriving in voice-runtime's gap gets no
-  ack; whether Bolna retries it is UNSETTLED and we assume not (D-352 — the OSS deliverer
-  is a different program from the hosted one and their hosted webhook page states no
-  guarantee either way); the reconciliation poller recovers it on a 10-minute
+  ack, and we assume nobody sends it again; the reconciliation poller recovers it on a 10-minute
   tick regardless, which is why the gap is survivable under either reading. Leads appear late, not never. This is the same net OPERATIONS §5 leans on.
 
 **Rejected: a blue/green rollout plugin** (`docker rollout` and friends). It does the same with a
@@ -1245,8 +1235,8 @@ WHYB Voice adaptations:
    flagged it.)
 4. **Rate zones** (ours): `auth_by_net` 20r/m · `admin_api_by_net` 900r/m · `client_api_by_net` 3000r/m (burst 240 each, above the app's own limits so the app, which answers with CORS and Retry-After, is the one that refuses) ·
    `webhooks_by_net` 600r/m (engine events burst on campaign completion) · `worker_by_net` 1200r/m (the api
-   vhost's `/v1/worker/` location: Bolna's in-call actions and caller lookups, which
-   arrive from a handful of published sending addresses) · `health_by_net` 60r/m · `browser_by_net`
+   vhost's `/v1/worker/` location: our call loop's requests, which
+   arrive from few addresses) · `health_by_net` 60r/m · `browser_by_net`
    600r/m. App-layer limits stay authoritative; nginx is edge defense. An IPv6 address is
    counted as its /64, as the app counts it. The end of a name says what the zone counts by
    (`_by_net`), and a new key takes new names: a running nginx refuses a reload that changes
@@ -1688,9 +1678,8 @@ working through §4d's six hand-first items →
 **the privileged scripts and
 the hygiene timer (9.7a)**, **and only now set `VPS_DEPLOY_ENABLED=true`** → 8. one full CD cycle
 (push → CI → auto-deploy) verified green, **then the rollback drill of §4d step 7** → **9. backups (below — the longest step, and
-the one this order previously assumed away)** → 10. ~~configure Bolna per-agent webhook URLs and verify the source-IP
-allowlist~~ WITHDRAWN by D-639 (that first Bolna adapter and its allowlist were deleted); the engine's
-configuration is §12 and setting it up is `runbooks/bolna.md` → 11. pre-launch checklist (OPERATIONS §8).
+the one this order previously assumed away)** → 10. the call loop: its configuration is §12 and setting it up is `runbooks/voice-worker.md`
+and `runbooks/carriers.md` → 11. pre-launch checklist (OPERATIONS §8).
 
 ### 9.3a Step 3 in full — the two roles, and why the sequence is written out
 
@@ -2071,39 +2060,32 @@ Ours:
 ## 12. The voice engine: configuration
 
 `ENGINE=pipecat`, our own call loop (`apps/voice-worker`) with Plivo as the carrier, is the
-production engine (D-1125); Bolna (`ENGINE=bolna`) is the backup engine, kept ready and selectable,
-and `fake` is for tests (D-1097, D-1124). Our loop is set up by `runbooks/carriers.md` and
-`runbooks/voice-worker.md`, Bolna by `runbooks/bolna.md`, and moving every agent from one to the
-other by `runbooks/engine-switch.md`. On both, the call runs on our own keys: Sarvam hears
-(`OWN_STACK_STT_MODEL`; on our own loop Plivo's Mayna once switched on, D-1173), our Gemini answers, Clear speaks on Sarvam
-(`OWN_STACK_CLEAR_TTS_MODEL`) and Studio on Cartesia (`OWN_STACK_STUDIO_TTS_MODEL`). Bolna vendor
-facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
+one engine (D-1125, D-1408), and `fake` is for tests. It is set up by `runbooks/carriers.md` and
+`runbooks/voice-worker.md`. A call runs on our own keys: Sarvam hears
+(`OWN_STACK_STT_MODEL`; Plivo's Mayna once switched on, D-1173), our Gemini answers, Clear speaks on Sarvam
+(`OWN_STACK_CLEAR_TTS_MODEL`) and Studio on Cartesia (`OWN_STACK_STUDIO_TTS_MODEL`).
 
 | Variable | Read by | Where it comes from | What it is for |
 |---|---|---|---|
-| `ENGINE` | api, workers, voice-runtime | the VPS `.env` for where a server starts, then Switch engine in the console, whose choice wins (D-1121) | `bolna` selects `apps/api/engine/bolna.py`, `pipecat` our own loop. `thinnest` is no longer an engine: the deploy refuses a `.env` that names it (`engine_retired`, §12a). |
+| `ENGINE` | api, workers, voice-runtime | the VPS `.env`; an engine saved in the console wins (D-1121) | `pipecat`, our own loop. `thinnest` and `bolna` are no longer engines: the deploy refuses a `.env` that names one (`engine_retired`, §12a). |
 | `CARRIER` | api, workers | ops console (**Phone company for new numbers**), default `plivo` | The carrier our own loop searches and rents NEW numbers on: `plivo` (production, D-1125) or `exotel`. A number held stays on the carrier its handle names (`pipecat:plivo:…`, D-1112). |
-| `PLIVO_AUTH_ID` / `PLIVO_AUTH_TOKEN` | api, workers | Plivo's console home page; the ID in Platform configuration, the token in Credentials and keys after **Test with the vendor** (`runbooks/carriers.md`, Plivo) | Our loop's numbers, dials and hand-overs on Plivo; with Bolna connected to the same account, also what ends a connected Bolna call and forwards a held line. |
+| `PLIVO_AUTH_ID` / `PLIVO_AUTH_TOKEN` | api, workers | Plivo's console home page; the ID in Platform configuration, the token in Credentials and keys after **Test with the vendor** (`runbooks/carriers.md`, Plivo) | Our loop's numbers, dials and hand-overs on Plivo. |
 | `VOICE_WORKER_STREAM_URL` / `VOICE_WORKER_SERVICE_HOST` | api, workers | ops console (**Address of our call service**, **Pipecat Cloud name**) | Where a call's audio is streamed: `wss://voice.<ROOT_DOMAIN>` on our own server (§4e), or Pipecat Cloud's `wss://ap-south.api.pipecat.daily.co` with our deployment's name. Read when a call is answered, so a change moves the next call. |
 | `VOICE_WORKER_RUNS_ON` / `PIPECAT_CLOUD_ENV_SET` | api, workers | ops console (**Where our call service runs**, **Name of our secrets at Pipecat Cloud**) | `own_server` or `pipecat_cloud` (§4f); the secret set the loop on Pipecat Cloud reads. |
 | `PIPECAT_CLOUD_PRIVATE_KEY` | api, workers | ops console Secrets | Pipecat Cloud's private API key, for the routes in §4f. Unset: the loop still takes calls, but its capacity is unread and the ops page is empty. |
 | `VOICE_WORKER_API_TOKEN` | api, workers | ops console (**Make one**), and the same value as the loop's `WORKER_API_TOKEN` (`runbooks/voice-worker.md`) | The secret the loop presents to our API, and our API to the loop (its health check and the knock that wakes it). Each call's own claim is signed with `ENGINE_INTAKE_KEK`. |
-| `BOLNA_API_KEY` | api, workers | Bolna's console, Settings → Developers, saved in our ops console after **Test with the vendor** | Absent, the Bolna engine reports itself unconfigured and cannot be switched to. The speech, model and voice keys Bolna holds for us (`SARVAM_VOICE_API_KEY`, `GEMINI_API_KEY`, `CARTESIA_API_KEY`) are saved in our console too; we put them into Bolna and an hourly check puts back any that are missing (`apps/workers/bolna_keys.py`). |
-| `BOLNA_WEBHOOK_SOURCE_IPS` | voice-runtime | ops console, default Bolna's published sending addresses | Bolna does not sign a delivery, so these addresses and the secret in the webhook address are what prove one, as a hint; the worker reads the call back by id (`WEBHOOK_AUTH_BY_ENGINE["bolna"] = "shared_secret"`). |
-| `BOLNA_TELEPHONY_PROVIDER` | api, workers | ops console, default `plivo` | The carrier Bolna runs our agents' audio on: `plivo`, `exotel` or `trunk`. With Plivo, the same account's `PLIVO_AUTH_ID` / `PLIVO_AUTH_TOKEN` end a connected call and forward a held line (`apps/api/engine/bolna_line.py`). |
-| `BOLNA_MAX_CONCURRENT_CALLS` / `PIPECAT_MAX_CONCURRENT_CALLS` | api, workers | ops console, default 10 each | Simultaneous calls on the engine, inbound and outbound together. `INBOUND_RESERVE_RATIO` of it is kept for callers; every dial counts the calls on now, in and out, under one lock and is refused with `carrier_lines_busy` when no line is free or the free ones are other clients' turn (FLOWS §5), and a vendor `429` holds off every dial for its `Retry-After`. |
-| `BOLNA_LOW_WALLET_USD` | workers | ops console, default 10 | Dollars left in our Bolna wallet under which an operator is told, read hourly; 0 never tells. |
-| `ENGINE_INTAKE_KEK` | api, workers, **voice-runtime** | **generate it on your own machine**: base64 of 32 random bytes (`python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"`), the SAME value in the VPS `.env` for all three; back it up with `PLATFORM_KEK` | seals the verified delivery bodies voice-runtime queues for the worker (`apps/api/reliability/engine_intake_keys.py`). `ENV_ONLY`: voice-runtime needs it and never opens the credential store, so unlike `PLATFORM_KEK` it is **not** blanked for voice-runtime in `compose.prod.yml`. A delivery sealed under a lost key cannot be opened. Under `ENGINE=bolna` or `pipecat` outside `local`, and in `prod` with no `ENGINE` line (the console then holds the engine, never the test double there), an unset value is refused by the deploy preflight (`engine_intake_kek_missing`); a value that is not 32 base64 bytes, or is the development key this repository publishes, is refused in every non-local environment (`engine_intake_kek_unusable`). |
+| `PIPECAT_MAX_CONCURRENT_CALLS` | api, workers | ops console, default 10 | Simultaneous calls on our call loop, inbound and outbound together. `INBOUND_RESERVE_RATIO` of it is kept for callers; every dial counts the calls on now, in and out, under one lock and is refused with `carrier_lines_busy` when no line is free or the free ones are other clients' turn (FLOWS §5), and a vendor `429` holds off every dial for its `Retry-After`. |
+| `ENGINE_INTAKE_KEK` | api, workers, **voice-runtime** | **generate it on your own machine**: base64 of 32 random bytes (`python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"`), the SAME value in the VPS `.env` for all three; back it up with `PLATFORM_KEK` | seals the verified delivery bodies voice-runtime queues for the worker (`apps/api/reliability/engine_intake_keys.py`). `ENV_ONLY`: voice-runtime needs it and never opens the credential store, so unlike `PLATFORM_KEK` it is **not** blanked for voice-runtime in `compose.prod.yml`. A delivery sealed under a lost key cannot be opened. Under `ENGINE=pipecat` outside `local`, and in `prod` with no `ENGINE` line (the console then holds the engine, never the test double there), an unset value is refused by the deploy preflight (`engine_intake_kek_missing`); a value that is not 32 base64 bytes, or is the development key this repository publishes, is refused in every non-local environment (`engine_intake_kek_unusable`). |
 | `ENGINE_INTAKE_KEK_RETIRED` | api, workers, voice-runtime | the VPS `.env`, only during a rotation | the previous intake key, used only to open what it sealed. Equal to `ENGINE_INTAKE_KEK` is refused (`retired_key_equals_active`). |
-| `WEBHOOK_BASE_URL` | api, voice-runtime | ops console (needs republish) | Bolna sends each call's result to `<WEBHOOK_BASE_URL>/hooks/v1/engine/bolna`; our own loop's carrier callbacks reach voice-runtime's carrier routes on the same host. Not a public `https://` origin is refused by the deploy preflight (`webhook_base_url_not_public`). |
-| `ENGINE_ACTIONS_BASE_URL` | api | ops console (needs republish), no default | The API's public `https://` origin (e.g. `https://api.whybvoice.com`). Each agent's in-call actions (opt-out, call-back, call-back cancel, hand-over, and the search of the business's knowledge) call `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/<engine>/<tool>`, and Bolna's caller lookups `/v1/worker/engine-lookups/bolna`. Publish refuses with `engine_actions_url_not_public` while it is unset or not public, and the drift sweep raises `engine_actions_unreachable` (`apps/workers/engine_reconciliation.py`). Not `WEBHOOK_BASE_URL`, which is voice-runtime's host. |
+| `WEBHOOK_BASE_URL` | api, voice-runtime | ops console (needs republish) | The phone company's callbacks reach voice-runtime's carrier routes on this host. Not a public `https://` origin is refused by the deploy preflight (`webhook_base_url_not_public`). |
+| `ENGINE_ACTIONS_BASE_URL` | api | ops console (needs republish), no default | The API's public `https://` origin (e.g. `https://api.whybvoice.com`). Each agent's in-call actions (opt-out, call-back, call-back cancel, hand-over, and the search of the business's knowledge) call `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/<engine>/<tool>`. Publish refuses with `engine_actions_url_not_public` while it is unset or not public, and the drift sweep raises `engine_actions_unreachable` (`apps/workers/engine_reconciliation.py`). Not `WEBHOOK_BASE_URL`, which is voice-runtime's host. |
 | `IN_CALL_MODEL_DEFAULT` | api, workers | ops console (applies to live agents), default `gemini-3.1-flash-lite` (D-817) | The Gemini model an agent with none of its own answers with; must be offerable (key installed, price attested, no Google access limit). |
-| `CALL_REPLY_LENGTH` | api, workers | ops console (applies to live agents), added by D-769, default 800 | The reply ceiling, in tokens, every agent with none of its own is published with (Bolna `max_tokens`). A reply that reaches it is cut off mid-word, so the default is the top of the range. An operator sets one agent's own on the admin agent page (Call handling, "Reply length"). |
-| `CALL_TURN_SILENCE_MS` | api, workers | ops console (applies to live agents), default 250 (200-3000) | The pause after the caller's last words before the agent answers, for an agent that sets none of its own (Bolna `endpointing`). |
-| `CALL_OPENING_WAIT_MS` | api, workers | ops console (applies to live agents), default unset | How long an opening that waits for the person's hello waits through silence before it plays (Bolna `welcome_message_delay`). Unset, the engine's own wait applies. |
-| `CALL_EARLY_ANSWERS` / `CALL_ACKNOWLEDGEMENTS` / `CALL_INTERRUPT_WORDS` | api, workers | ops console (applies to live agents); defaults on / off / 2 (1-6) | Whether replies start before the caller has finished, whether the agent says a short acknowledgement while a caller explains, and how many words a caller must say over the agent to stop it (Bolna `number_of_words_for_interruption`, one fewer). The settings a call on Bolna ignores are listed in `docs/ENGINE-PARITY.md`. |
+| `CALL_REPLY_LENGTH` | api, workers | ops console (applies to live agents), added by D-769, default 800 | The reply ceiling, in tokens, every agent with none of its own is published with. A reply that reaches it is cut off mid-word, so the default is the top of the range. An operator sets one agent's own on the admin agent page (Call handling, "Reply length"). |
+| `CALL_TURN_SILENCE_MS` | api, workers | ops console (applies to live agents), default 250 (200-3000) | The pause after the caller's last words before the agent answers, for an agent that sets none of its own. |
+| `CALL_OPENING_WAIT_MS` | api, workers | ops console (applies to live agents), default unset | How long an opening that waits for the person's hello waits through silence before it plays. Unset, the engine's own wait applies. |
+| `CALL_EARLY_ANSWERS` / `CALL_INTERRUPT_WORDS` | api, workers | ops console (applies to live agents); defaults on / 2 (1-6) | Whether replies start before the caller has finished, and how many words a caller must say over the agent to stop it. |
 | `REPLY_TIME_TYPICAL_TARGET_MS` / `REPLY_TIME_SLOW_TARGET_MS` | api | ops console (applies live), added by D-896, defaults 1600 / 2200 | How long a caller should wait from the end of their speech to the first word of the actual answer (D-902; a filler line does not end it): the typical wait (median) and the slow one (p90). The admin Voice response time screen judges calls against them. |
-| `TRIAL_CALLER_NUMBER` | api | ops console (applies live), added by D-697 (9 Oct 2026), optional | The shared +91 number every free-trial test call rings from, held in our own engine account and recorded against no client. Unset, trial calling is shown as not available yet. On Bolna, while **Answer people who ring our test numbers** (`BOLNA_TRIAL_LINE_ANSWERS`, default off) is on, someone ringing it back hears that it only places test calls (`apps/api/campaigns/platform_line_answer.py`). |
+| `TRIAL_CALLER_NUMBER` | api | ops console (applies live), added by D-697 (9 Oct 2026), optional | The shared +91 number every free-trial test call rings from, held in our own Plivo account and recorded against no client. Unset, trial calling is shown as not available yet. Nobody answers someone who rings it back. |
 | `TRIAL_DAILY_CALL_CAP` | api | ops console (applies live), added by D-697, default 10 | Test calls one trial account may place per IST day. |
 | `TRIAL_STUDIO_MINUTES` | api | ops console (applies live), added by D-727, default 15 | Studio minutes one trial account may use on test calls before a Studio test call is refused (`trial_studio_minutes_used`); Clear test calls are unaffected. |
 | `TRIAL_CALL_MAX_SECONDS` | api | ops console (applies live), added by D-697, default 180 (60..1200) | The longest a trial test call may run. |
@@ -2115,35 +2097,26 @@ facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
 What a minute costs us is an operator attestation, not an environment variable (hard rule 7):
 `apps/api/billing/engine_minutes.py` reads the attested minute rates, and Gemini tokens and, on Studio,
 Cartesia characters are added (`apps/api/billing/own_stack_costs.py`). Without an attested rate no
-minute on an engine is sold (`runbooks/engine-switch.md`, Price per minute).
+minute is sold (`runbooks/voice-worker.md`, "Keys, voices and prices").
 
-### 12a. A server still on ThinnestAI is refused (D-1124)
+### 12a. A server still on an engine we removed is refused (D-1124, D-1408)
 
-This release has no ThinnestAI adapter. A stored handle with no `bolna:` or `pipecat:` prefix is a
-retired ThinnestAI handle; it resolves to no adapter and nothing calls a vendor about it, while its
+This release has no adapter for ThinnestAI or Bolna. A stored `bolna:` handle, or one with no engine's
+name, resolves to no adapter and nothing calls a vendor about it, while its
 calls, transcripts, copied recordings, bills and leads stay readable in our database. That is safe
-only once nothing of ours still runs on ThinnestAI, so the deploy stops before migrations and before
+only once nothing of ours still runs there, so the deploy stops before migrations and before
 any container is swapped:
 
-- **`.env` says `ENGINE=thinnest`.** `scripts/check_deploy_env.py` (`retired_engine()`, code
-  `engine_retired`) refuses it and names the line to change: `ENGINE=pipecat`, the production engine
-(D-1125). A `.env` still
-  holding `THINNEST_API_KEY`, `THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` or
-  `THINNEST_ACTION_SOURCE_IPS` is refused as `retired_env_key`; every process would refuse to boot
-  on them (`RETIRED_ENV_KEYS`).
+- **`.env` says `ENGINE=thinnest` or `ENGINE=bolna`.** `scripts/check_deploy_env.py`
+  (`retired_engine()`, code `engine_retired`) refuses it and names the line to change:
+  `ENGINE=pipecat`. A `.env` still holding a setting of theirs (`BOLNA_API_KEY`, `THINNEST_API_KEY` and
+  the others in `RETIRED_ENV_KEYS`) is refused as `retired_env_key`: delete the line.
 - **The database still uses it.** `scripts/check_engine_retired.py`, run in the new image by the
-  `migrate` service of `compose.prod.yml` before alembic, refuses when the
-  engine saved on Switch engine is `thinnest`; when ThinnestAI still has agents, published inbound
-  lines, running or paused campaigns, unreleased numbers or calls in our records and
-  `closed_engines` does not name `thinnest` (nobody pressed **This engine is gone**); or when a
-  ThinnestAI call is still queued, ringing or in progress. Answered ThinnestAI calls with no
-  recording in our store are counted and printed for the operator, never refused: our records
+  `migrate` service of `compose.prod.yml` before alembic, refuses while the engine saved in the console
+  is one of them, while a live or paused agent, a published inbound line, a running or paused campaign
+  or an unreleased number is still on one, or while one of its calls has not settled. Answered calls
+  with no recording in our store are counted and printed for the operator, never refused: our records
   cannot tell an uncopied recording from a call that was not recorded.
-
-So this release reaches a server only after the switch to our own call loop has finished there (D-1125), **This engine
-is gone** has been pressed for ThinnestAI, and its recordings and call results have been copied. Production
-on 0.10.1 can do none of that and takes 0.11.0 first (`runbooks/engine-switch.md` §9). ThinnestAI-only columns and tables stay in the schema for this
-release and are dropped in the next (hard rule 8).
 
 
 ## 13. Time zone: IST everywhere (D-709)
@@ -2276,6 +2249,6 @@ sudo systemctl reload nginx
 The app image needs no rollback for the host's sake: it names every zone it depends on.
 
 Cross-references: TRD §1 (deployables) · OPERATIONS §5–6 (SLOs, drills) ·
-SECURITY-COMPLIANCE §5 (secrets, TLS) · ROADMAP D-25/D-26/D-27/D-763/D-1097/D-1124/D-1125 · SURFACES §3 ·
-`docs/ENGINE-PARITY.md`, `runbooks/voice-worker.md`, `runbooks/carriers.md` and `runbooks/bolna.md` for
-the engines configured in §12.
+SECURITY-COMPLIANCE §5 (secrets, TLS) · ROADMAP D-25/D-26/D-27/D-763/D-1097/D-1124/D-1125/D-1408 · SURFACES §3 ·
+`runbooks/voice-worker.md` and `runbooks/carriers.md` for
+the engine configured in §12.

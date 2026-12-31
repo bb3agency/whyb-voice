@@ -130,11 +130,11 @@ make web-check                # frontend: typecheck + lint + vitest + browser ax
   session modules (`lib/authn/`, D-177) that share no logic; typed
   API client via `pnpm -C apps/web gen:api` (never hand-write fetchers).
 - `apps/api` — modular monolith; modules own their tables; no cross-module SQL.
-- `apps/voice-runtime` — latency-critical: the engine's webhooks and the phone carriers'
+- `apps/voice-runtime` — latency-critical: the phone carriers'
   callbacks. Each is checked by the secret in the address we gave and read back before it is
   believed; Plivo alone also signs, and its signature is checked too; ack <500ms, defer to workers; deployed independently. In-call
-  actions and caller lookups land
-  on the api at `/v1/worker/engine-actions/**` and `/v1/worker/engine-lookups/**`.
+  actions land
+  on the api at `/v1/worker/engine-actions/**`.
 - `apps/workers` — ARQ jobs; idempotent, keyed by call_id; **3 attempts total** (i.e. 2
   retries — `WORKER_MAX_TRIES`; a delivery to a client's own system has its own schedule,
   `integrations/service.WEBHOOK_RETRY_SCHEDULE`) + DLQ. A job

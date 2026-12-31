@@ -167,7 +167,7 @@ s.43A + SPDI Rules 2011 remain operative (§3.3). Sources §9.
 | DP-8 | Grievance redressal within a published timeline, ≤90 days | Rule 14(3) | **PARTIAL** | `/legal/grievance` now publishes 2 business days to acknowledge, 15–30 days to resolve. There is **no grievance intake surface, no ticket record and no clock in the product** — it is an email address. What closes it: either a mailbox + a written procedure (sufficient at this size), or a `grievances` table. Say which; do not leave it implied. |
 | DP-9 | Publish the business contact of the person answering data-principal questions, and repeat it in every reply | Rule 9 | **PARTIAL** | `DATA_PROTECTION_CONTACT_NAME` and `_EMAIL` carry values since 2 Sep 2026, so the contact publishes on `/legal/privacy` §14 and `/legal/grievance` §1. The "repeat it in every reply" half is still a process nobody has written, which is what keeps this partial. |
 | DP-10 | Reasonable security safeguards: encryption/masking, access control, logs+monitoring, retained **one year**, continuity | Rule 6 | **CLOSED (stated policy), 24 Aug 2026** | Everything in §4 below is real, and the one leg that was unevidenced — log retention — is now a stated policy in `docs/OPERATIONS.md` §4.1. Two record classes, governed separately: **`audit_log`** (and every append-only ledger in `db/registry.APPEND_ONLY_TABLES`) is INSERT-only under a DB trigger with no sweep row against it, so it is **retained indefinitely, never expired — ≥1 year by construction** and now stated as such rather than inferred; **application logs** (structured JSON on stdout + Sentry events) carry a **365-day** period set at the host log sink (journald / shipper index / Sentry project retention). Application logs are NOT written to object storage — there is no `logs/` prefix in `infra/object-lifecycle/policy.json` and nothing in the app puts them there — so this closes as an OPERATIONS-stated policy, **not** a lifecycle rule (a lifecycle rule over a bucket that holds no logs would be theatre). The 365-day floor is DPDP Rule 6's "one year"; CERT-In's shorter-but-stricter 180-days-in-India log rule (S-7) is satisfied within it on days, with its Indian-jurisdiction condition flagged in §4.1 for when a host is provisioned. |
-| DP-11 | Data-processor contract imposing equivalent safeguards | §8(2), Rule 6(f) | **MET as text, UNMET as practice** | `/legal/dpa` is that contract, and Annex B is the equivalent-safeguards clause. **Downward**: we owe the same to *our* sub-processors, and **no vendor contract has been signed** — the Bolna residency commitment is an unrun pilot gate (`evidence/bolna-pilot-scorecard.md` is an empty template). |
+| DP-11 | Data-processor contract imposing equivalent safeguards | §8(2), Rule 6(f) | **MET as text, UNMET as practice** | `/legal/dpa` is that contract, and Annex B is the equivalent-safeguards clause. **Downward**: we owe the same to *our* sub-processors, and **no vendor contract has been signed** (OPERATIONS §2 gate E-6). |
 | DP-12 | Breach notification: Board without delay, detailed report ≤72h, affected principals with no threshold | Rule 7 | **MET as procedure; one lookup outstanding** | D-179: `runbooks/data-breach-notification.md` (the three clocks, the role split, the scope walk, the sign-off), `apps/api/compliance/breach.py` (the Rule 7 content, refused if an element is missing or a phone number is present) and `scripts/breach_notice.py`. The 48-hour DPA promise is pinned by test across the DPA, the runbook and the notice. **Outstanding: the Board's own reporting channel** — a lookup nobody has done, recorded in the runbook's §7 rather than left to be discovered mid-incident — and counsel's review of the wording. |
 | DP-13 | Retention limited to purpose; erase when purpose served | §8(7), Rule 8 | **PARTIAL** | Nightly sweep enforces per-tenant TTLs (`apps/workers/retention.py`). The two stores that escaped it are closed (F-2, F-3, D-179). **One store still has no clock: uploaded campaign contacts** — the category is deliberately absent because the period is a DPA commitment the founder must give, and `tests/dpdp_known_gaps_test.py` holds that open by probing the CHECK constraint. |
 | DP-14 | Third Schedule erasure periods + 48h pre-erasure notice | Rule 8(1), 8(2) | **NOT ENGAGED** | They bind e-commerce/gaming/social-media fiduciaries above 2 crore / 50 lakh user thresholds. WHYB Voice is none of those. |
@@ -298,7 +298,7 @@ requirement for a sub-64-bit authenticator looks like when it is taken seriously
 - **Secrets**: envelope encryption in Postgres with the KEK env-only
   (`PLATFORM_KEK`, `scripts/check_bootstrap_keys.py`); rotation with an overlap
   (`PLATFORM_KEK_RETIRED`).
-- **Webhooks**: Bolna is unsigned, so source-IP allowlist + execution-id dedupe + poller as
+- **Webhooks**: the carrier's callbacks carry our secret, and Plivo's its signature; the poller is the
   truth (TRD §5); outbound HMAC-signed with a bounded retry budget.
 - **Model residency**: `scripts/check_model_residency.py` fails the build if the region is
   spelled anywhere but the single frozen `AZURE_LOCATION`, if any `Settings` field could
@@ -470,7 +470,7 @@ to any client who bought on that sentence.
    processing outside India, so "Indian service" may not be written where a reader will take
    it for residency (see the correction in §4 above).
 
-**Every call runs on our own keys (D-1124).** On Bolna and on our own loop Sarvam hears every
+**Every call runs on our own keys, on our own call loop (D-1124, D-1408).** Sarvam hears every
 caller on our account, our Gemini answers, and the voice is Sarvam (Clear) or Cartesia
 (Studio). The published copy says so in privacy revision 29, DPA revision 19 and sub-processors
 revision 26 (version L, D-1125); `docs/legal/DRAFT-engine-switch.md` is the founder's sign-off
@@ -479,8 +479,8 @@ fallback. The live marketing string,
 `apps/web/src/lib/marketing/compliance.ts::WHERE_IT_RUNS` (rendered by
 `components/marketing/home/trust.tsx` and `app/security/page.tsx`), says the call runs on a
 hosted voice platform that keeps data in India by its own account and may process the
-language-model step outside India. That sentence was written for the platform before Bolna,
-and whether it is true of Bolna is not established here.
+language-model step outside India. That sentence was written for ThinnestAI and is not true of our
+own loop; the public words are the founder's to change.
 
 **⚠ AND THE NARROWED REPLACEMENT ON THE LANDING PAGE IS NOW WRONG TOO, IN TWO WAYS. Read
 this before quoting anything above as closed.** ⚠ **THE QUOTED TILE NO LONGER EXISTS**
@@ -803,8 +803,7 @@ somebody's home.
 
 ### F-10 — Sub-processor contracts: none signed, downward flow-through unevidenced.
 
-DP-11's downward leg. Bolna's residency and erasure commitments are unrun pilot gates
-(`evidence/bolna-pilot-scorecard.md` is an empty template); no DPA has been executed with
+DP-11's downward leg. No DPA has been executed with
 Resend, Sentry, Cloudflare or the hosting provider. *(Clerk was on this list until D-177
 and is not a sub-processor any more — one contract fewer to obtain, and the only entry on
 it that closed by deletion rather than by signature.)* **D-410 adds a sub-processor that
@@ -819,8 +818,7 @@ strongest statement available about that leg is the region it is configured for.
 requires the contract to impose equivalent safeguards, and today we would be promising a
 client something we have not obtained upstream. **What closes it:** sign the vendors' standard
 DPAs — Microsoft, Google (for Sheets lead delivery, D-23), Resend, Sentry, Cloudflare and the
-hosting provider all publish one — and record the Bolna residency term in the contract before
-flipping `ENGINE=bolna`.
+hosting provider all publish one.
 
 ### F-11 — ~~The published sub-processor list and cookie table named vendors we do not use, and repeated a residency claim §4 had withdrawn.~~ **CLOSED on the copy, 20 Aug 2026, AND on the mechanism, 27 Aug 2026** *(this heading said the mechanism was still open after its own closing paragraph below said it was not — reconciled 31 Aug 2026).*
 
@@ -882,7 +880,7 @@ copies of recordings have been observed outside India"*). Every one of those sen
 written from an OBSERVATION — recording URLs on `s3.us-east-1` — rather than from the
 vendor's documentation, which nobody in this repository had been able to reach.
 
-**What their documentation says**, now mirrored at `bolna-findings/mirror/pages/`:
+**What their documentation says** (our copy: `bolna-findings/mirror/pages/` at commit `904a6d7c1`):
 
 - *"By default, all Bolna AI services operate in United States (US)-hosted infrastructure,
   but customers on enterprise plans can choose to have their data processed exclusively in
@@ -913,9 +911,8 @@ India"*, which was false at the orchestration layer.
 **What is NOT fixed and is not ours.** Whether to keep BYOK and accept US orchestration,
 or move to Bolna's own provider integrations (losing BYOK's cost control, its named-model
 transparency and the Azure region pinning D-410 exists for) and buy the Enterprise
-residency, is an engine-level decision with a commercial half — OPERATIONS §2 gates 9 and
-12. `docs/evidence/bolna-compliance-residency.md` §5 lays out the fork and what each arm
-costs. **Nothing in the client-facing copy waits on it**: the documents now describe what
+residency, was an engine-level decision with a commercial half. **D-1408 ended it: Bolna carries no
+call of ours, and our own loop runs in Mumbai.** **Nothing in the client-facing copy waits on it**: the documents now describe what
 is true today.
 
 **What survived of the residency story on 20 Aug 2026, and what D-449 then withdrew:** the
@@ -1137,8 +1134,8 @@ Recorded so a later edit cannot quietly reinstate them, and each is asserted by
   SLA and says why, matching the landing page's own refusal to print a latency tile.
 - No GSTIN, CIN, PAN or PIN-coded address invented anywhere.
   (`invents no company identity anywhere in the prose`)
-- No claim that an engine-side copy is gone before the platform confirms it. Bolna has no
-  per-call deletion we may call, so an erasure emails Bolna's support the call ids, once
+- No claim that an engine-side copy is gone before the platform confirms it. A call an engine we removed ran (Bolna, D-1408) has no
+  per-call deletion we may call, so its erasure emails Bolna's support the call ids, once
   (`apps/workers/engine_erasure_requests.py`), and the task is done only when an operator
   records Bolna's written answer (`apps/api/compliance/processor_erasure.py`); until then
   the certificate reports `unconfirmed_pending_vendor_api`. `/legal/privacy` and
@@ -1297,7 +1294,7 @@ publication — that is the first thing §10 asks for.
 
 **Voice-platform residency and compliance (F-12) — first-party vendor documentation**
 
-Mirrored locally at `bolna-findings/mirror/pages/`, read 20 Aug 2026. These are the vendor's
+Read 20 Aug 2026; our copy is `bolna-findings/mirror/pages/` at commit `904a6d7c1`. These are the vendor's
 own pages, not third-party reporting, and every residency sentence in the client documents
 now traces to one of them.
 
@@ -1384,7 +1381,7 @@ now traces to one of them.
 | ~~FOLLOW-UP-12~~ | ~~F-16(a): give the DATA-PRINCIPAL erasure an arm over `copilot_memories`, or add the limitation to the certificate.~~ — **DONE.** The arm is built (`retention._erase_copilot_memories`, D-893 F4), the certificate's assistant entry names the by-name limit, and `/legal/privacy` §12.4 says so (D-1378). | — |
 | FOLLOW-UP-13 | **F-16(b): tell the person typing into the assistant that it remembers.** `apps/web/src/components/copilot/CopilotPanel.tsx` was corrected for the write tools ("it asks you to confirm first"), but its empty-state copy still says nothing about the memory: that the question is stored per person for 180 days and read back to a model on an hourly job. That panel is the surface the data subject actually reads; a privacy notice they will not open does not discharge it. One paragraph. | The copilot UI lane owns `apps/web/src/components/copilot/`. **OURS, no external dependency.** |
 | FOLLOW-UP-11 | **Correct `apps/api/compliance/deletion.py:62`**, which quotes the withdrawn *"90-day minimum retention of call recordings on Indian infrastructure"* from `SECURITY-COMPLIANCE.md` §1. The duration is right and the location half has no citable source (§1, 22 Aug 2026). | `apps/api` is another lane's. One docstring line. |
-| ~~FOLLOW-UP-14~~ | ~~Describe the account-level deletion at the voice platform (D-922) in the published documents.~~ — **Does not apply after D-1124**: that deletion was ThinnestAI's, and Bolna's erasure is by written request (§6). | — |
+| ~~FOLLOW-UP-14~~ | ~~Describe the account-level deletion at the voice platform (D-922) in the published documents.~~ — **Does not apply after D-1124**: that deletion was ThinnestAI's, and an erasure of a call Bolna ran is by written request (§6). | — |
 | ~~FOLLOW-UP-5~~ | ~~F-6: write the breach-notification runbook section.~~ — **DONE (D-179)**: `runbooks/data-breach-notification.md`, `apps/api/compliance/breach.py` and `scripts/breach_notice.py`. What remains is the Board's own reporting channel, which is a lookup and is recorded in that runbook's §7. | Was outside the audit session's ownership; closed in the next one. |
 
 ---
