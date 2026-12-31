@@ -510,6 +510,8 @@ export function stubApi(routes: Routes): ApiCall[] {
         // WHAT THE ADMIN MENU AND ITS TABS COUNT, answered "nothing waits" by default. A test about
         // the alerts or the health board names the route itself.
         if (scoped === "GET /v1/ops/alerts?days=7") return jsonResponse({ open_by_severity: {}, episodes: [] });
+        // Whether urgent alarms can go to WhatsApp, under every alert board: they can, by default.
+        if (scoped === "GET /v1/ops/warnings") return jsonResponse({ alarm_backup: "ready" });
         if (scoped === "GET /v1/admin/call-complaints") return jsonResponse([]);
         if (scoped === "GET /v1/admin/payments/disputes?limit=200&include_closed=false") return jsonResponse([]);
         // The counts on New numbers and Numbers to file, over every To review page.

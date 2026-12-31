@@ -2438,6 +2438,20 @@
       "AdminWarningsOut": {
         "additionalProperties": false,
         "properties": {
+          "alarm_backup": {
+            "enum": [
+              "ready",
+              "no_number",
+              "not_set_up",
+              "unread",
+              "number_waiting",
+              "not_sent",
+              "waiting",
+              "refused"
+            ],
+            "title": "Alarm Backup",
+            "type": "string"
+          },
           "email": {
             "anyOf": [
               {
@@ -2509,6 +2523,7 @@
           "told_by_whatsapp",
           "last_email",
           "last_whatsapp",
+          "alarm_backup",
           "whatsapp"
         ],
         "title": "AdminWarningsOut",
@@ -6480,6 +6495,18 @@
             },
             "title": "What To Do",
             "type": "array"
+          },
+          "whatsapp_sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp Sent At"
           }
         },
         "required": [
@@ -94270,7 +94297,8 @@
               "admin_code",
               "client_paid",
               "payment_received",
-              "campaign_round"
+              "campaign_round",
+              "system_alarm"
             ],
             "title": "Key",
             "type": "string"

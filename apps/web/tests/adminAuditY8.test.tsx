@@ -6,6 +6,7 @@ import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import AlertsPage from "@/app/admin/ops/alerts/page";
 import type { AlertEpisode, AlertReport } from "@/lib/api/alerts";
 
+import { warnings } from "./balancesData";
 import { problem, renderAdminPage } from "./harness";
 
 /** Frontend audit round 5, lane Y8 (admin operations): cases not owned by another suite. */
@@ -95,6 +96,38 @@ describe("the alert board's words", () => {
     expect(screen.getByRole("link", { name: "Check the mailbox" }).getAttribute("href")).toBe(
       "/admin/ops/config?section=notifications&setting=alerts_email",
     );
+  });
+
+  it("says an alarm went on WhatsApp when its email did not go", async () => {
+    renderAdminPage(<AlertsPage />, {
+      [ADMIN_ME_PATH]: ME,
+      "/v1/ops/alerts?days=7": {
+        ...QUIET,
+        episodes: [{ ...ALARM, whatsapp_sent_at: "2026-12-31T09:08:00Z" }],
+        open_by_severity: { page: 1 },
+        open_unmailed_pages: 1,
+      },
+    });
+    expect(await screen.findByText("Sent on WhatsApp")).toBeTruthy();
+    expect(screen.queryByText("Email not sent")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Webhook delivery failed/ }));
+    expect(await screen.findByText(/On WhatsApp 31 Dec/)).toBeTruthy();
+  });
+
+  it("says whether urgent alarms can go to WhatsApp, and what stops them", async () => {
+    const board = { [ADMIN_ME_PATH]: ME, "/v1/ops/alerts?days=7": QUIET };
+    const shut = renderAdminPage(<AlertsPage />, { ...board, "/v1/ops/warnings": warnings({ alarm_backup: "waiting" }) });
+    expect(await screen.findByText(/cannot go to WhatsApp\. Meta has not approved the message yet\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open WhatsApp set-up" }).getAttribute("href")).toBe("/admin/balances");
+    shut.unmount();
+    const open = renderAdminPage(<AlertsPage />, { ...board, "/v1/ops/warnings": warnings() });
+    expect(await screen.findByText("If our email goes down, urgent alarms go to the admins on WhatsApp.")).toBeTruthy();
+    open.unmount();
+    renderAdminPage(<AlertsPage />, {
+      ...board,
+      "/v1/ops/warnings": () => problem(500, { title: "Failed", detail: "No.", retryable: false }),
+    });
+    expect(await screen.findByText("Whether urgent alarms can go to WhatsApp did not load.")).toBeTruthy();
   });
 
   it("sorts the alarms, the loudest first until somebody asks otherwise", async () => {

@@ -31,11 +31,12 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import text
 
 from apps.api.core import transport
+from apps.api.core.alarm_guide import summary_for
 from apps.api.core.alarm_severity import (
     MAIL_AT_MOST_EVERY_S,
     mail_at_most_every,
@@ -45,14 +46,20 @@ from apps.api.core.alert_email import EpisodeView, compose_alert, compose_clear
 from apps.api.core.alert_records import named_clients
 from apps.api.core.alerting import (
     ALERT_BUDGET_PER_HOUR,
+    ALERT_BURST,
     ALERT_CLEAR_AFTER_S,
     ALERT_REPEAT_INTERVAL_S,
     AlertNotice,
 )
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_moment
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose
 from apps.api.db.session import untenanted_session
+from apps.api.ops.admin_warnings import Channels, everybody, own_whatsapp, send_whatsapp
+from apps.api.ops.service_changes import ALARM as SERVICE_RAN_OUT
+from apps.workers.healer import claim_founder_page, release_founder_page
+from apps.workers.whatsapp import Destination
 
 log = get_logger(__name__)
 
@@ -204,7 +211,10 @@ async def mail_unsent_pages(ctx: dict[str, Any]) -> str:
             continue
         async with untenanted_session() as session:
             await session.execute(
-                text("UPDATE platform_alerts SET emailed = false, emailed_at = NULL WHERE id = :i"),
+                text(
+                    "UPDATE platform_alerts SET emailed = false, emailed_at = NULL, "
+                    "mail_failed_at = now() WHERE id = :i"
+                ),
                 {"i": row.id},
             )
     return f"sent={sent} of {len(rows)}"
@@ -246,4 +256,125 @@ async def _mail_late(row: Any, *, to: str, app_env: str) -> bool:
         return False
 
 
-__all__ = ["CLEAR_BATCH", "mail_unsent_pages", "sweep_alert_clears"]
+# --- while the mail service is away -----------------------------------------------------
+
+#: Longer than one alarm's two tries at an email take, so none still on its way is sent twice.
+WHATSAPP_FROM_S = 120.0
+#: The registry's alarm that a service we pay has run out goes to the same admins with what is left
+#: and where to pay (`workers/service_warnings`), so it is not told here too.
+_TOLD_BY_SERVICE_LOW: Final = frozenset({SERVICE_RAN_OUT})
+
+#: Urgent alarms nobody could be emailed, while mail is away: the last email that was refused is
+#: later than the last one that was taken. Capped codes are left out for `_UNSENT_SQL`'s reason, a
+#: stranger's request can raise them.
+_BY_WHATSAPP_WHERE: Final = """
+FROM platform_alerts p
+WHERE p.cleared_at IS NULL AND p.severity = 'page' AND NOT p.emailed
+  AND p.whatsapp_tried_at IS NULL
+  AND (p.mail_failed_at IS NOT NULL OR p.first_seen_at < now() - make_interval(secs => :from_s))
+  AND p.code <> ALL (CAST(:left_out AS text[]))
+  AND (SELECT max(mail_failed_at) FROM platform_alerts)
+    > (SELECT coalesce(max(emailed_at), '-infinity') FROM platform_alerts)
+"""
+_ANY_BY_WHATSAPP_SQL: Final = f"SELECT EXISTS (SELECT 1 {_BY_WHATSAPP_WHERE})"
+_BY_WHATSAPP_SQL: Final = f"""
+WITH picked AS MATERIALIZED (
+    SELECT p.id {_BY_WHATSAPP_WHERE}
+    ORDER BY p.first_seen_at
+    LIMIT least(:burst, greatest(0, :per_hour - (
+        SELECT count(*) FROM platform_alerts
+        WHERE whatsapp_tried_at > now() - interval '1 hour')))
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE platform_alerts SET whatsapp_tried_at = now()
+WHERE id IN (SELECT id FROM picked)
+RETURNING id, code, first_seen_at
+"""
+
+
+async def whatsapp_unsent_pages(ctx: dict[str, Any]) -> str:
+    """While our email service is away, send urgent alarms to the admins' WhatsApp (D-1376).
+
+    Each alarm is claimed before it is sent and never given back, so it goes once, whatever becomes
+    of it: a failure is a log line and never an alarm, which would need this same way out. Nothing
+    is claimed while Meta has not approved the message or no admin has WhatsApp on, so an alarm
+    still open when that changes goes then. Its email is still tried (`mail_unsent_pages`)."""
+    del ctx
+    asked = {"from_s": WHATSAPP_FROM_S, "left_out": list(MAIL_AT_MOST_EVERY_S)}
+    async with untenanted_session() as session:
+        if not await session.scalar(text(_ANY_BY_WHATSAPP_SQL), asked):
+            return "nothing_owed"
+    own = await own_whatsapp()
+    if not own.can_send("system_alarm"):
+        log.warning("alert_whatsapp_shut", extra={"state": own.state})
+        return "waiting_for_meta"
+    if own.can_send("service_low"):
+        asked["left_out"] = [*MAIL_AT_MOST_EVERY_S, *_TOLD_BY_SERVICE_LOW]
+    async with untenanted_session() as session:
+        admins = [admin for admin in await everybody(session) if admin.whatsapp_to]
+        if not admins:
+            log.warning("alert_whatsapp_no_number")
+            return "no_number"
+        rows = (
+            await session.execute(
+                text(_BY_WHATSAPP_SQL),
+                {**asked, "burst": ALERT_BURST, "per_hour": int(ALERT_BUDGET_PER_HOUR)},
+            )
+        ).all()
+    told = 0
+    for row in rows:
+        reached = 0
+        for admin in admins:
+            reached += await _message(admin, row)
+        log.info("alert_whatsapped", extra={"code": row.code, "admins": reached})
+        if not reached:
+            continue
+        told += 1
+        async with untenanted_session() as session:
+            await session.execute(
+                text("UPDATE platform_alerts SET whatsapp_sent_at = now() WHERE id = :i"),
+                {"i": row.id},
+            )
+    return f"sent={told} of {len(rows)}"
+
+
+def alarm_message(code: str, since: datetime) -> tuple[str, ...]:
+    """What the message says: our own words for the alarm and when it began. Never its detail or
+    its ids, which can name a client or quote a vendor."""
+    summary = summary_for(code)
+    return (
+        summary.headline if summary else code.split(":", 1)[0].replace("_", " "),
+        summary.affects if summary else "Not known. Open the alarm to see.",
+        ist_moment(since),
+    )
+
+
+async def _message(admin: Channels, row: Any) -> bool:
+    """Whether this admin has the alarm on WhatsApp. The founder's number may have it already from
+    the healer, which pages it for every urgent alarm when that is switched on."""
+    number = str(admin.whatsapp_to)
+    founder = number == (get_settings().healer_founder_whatsapp or "").strip()
+    if founder and not await claim_founder_page(row.id):
+        return True
+    try:
+        result = await send_whatsapp(
+            Destination(to_e164=number, opt_in_at=admin.verified_at),
+            "system_alarm",
+            alarm_message(row.code, row.first_seen_at),
+        )
+        reached = result.delivered
+    except Exception as exc:
+        log.warning("alert_whatsapp_failed", extra={"code": row.code, "error": type(exc).__name__})
+        reached = False
+    if founder and not reached:
+        await release_founder_page(row.id)
+    return reached
+
+
+__all__ = [
+    "CLEAR_BATCH",
+    "alarm_message",
+    "mail_unsent_pages",
+    "sweep_alert_clears",
+    "whatsapp_unsent_pages",
+]

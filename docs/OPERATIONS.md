@@ -479,8 +479,17 @@ as hot-lead notifications.
   closes an episode after an hour of quiet and sends one CLEARED line for the ones that
   had mailed, which is also what lets the same condition mail again if it recurs. The
   onset check FAILS OPEN: a database that cannot say whether an episode is new gets a
-  mail, and so does one whose earlier delivery failed. No WhatsApp sink: that is a BSP decision (see the open items in ROADMAP §6),
-and a second delivery mechanism is a second thing to be broken on the night it is needed.
+  mail, and so does one whose earlier delivery failed.
+- **While the mail service refuses our emails, a `page` goes to WhatsApp (D-1376).**
+  `workers/alerts.whatsapp_unsent_pages`, every minute: each open `page` nobody could be mailed
+  goes once to every admin with WhatsApp on (Balances, Who is warned), under the emails' own
+  hourly bound. It says the alarm's plain headline, who it affects and since when, and never the
+  detail or the ids. Shut until Meta has approved `whyb_system_alarm_v1`; the Alerts page says what
+  keeps it shut. A WhatsApp that fails is not tried again and raises no alarm. Its email still
+  comes when mail is back. Not told twice: `service_ran_out`, which the same admins get as a
+  service warning, and the founder's own number where the healer already paged it (H-1). It needs
+  the workers and the database: with those down, the backup heartbeat's own alert (D-54) is the
+  way we hear.
 
 - **Configuration**: `ALERTS_EMAIL` plus a working email transport — `EMAIL_PROVIDER`
   and its credential (`resend` + `RESEND_API_KEY`, which is ENV-ONLY on every host —

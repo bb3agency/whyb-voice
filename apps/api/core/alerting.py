@@ -22,6 +22,10 @@ things now stand between `alert()` and a message:
 3. **A CLEAR NOTICE** (`workers/alerts.sweep_alert_clears`), because a condition ending is
    worth one line too, and because an episode that never closes could never mail again.
 
+While the mail service refuses our emails, a `page` goes to the admins' WhatsApp instead
+(`workers/alerts.whatsapp_unsent_pages`, D-1376). It is a job of the workers and not a second
+transport here: voice-runtime runs this module too and may not hold `apps.workers`.
+
 **An alert has to reach a person.** OPERATIONS §4 promises "alerts (WhatsApp/email to
 Sri)" and §8 makes "alerts firing to Sri's phone" a pre-launch gate. Until this file
 grew a delivery path, `alert()` wrote an ERROR log line and stopped — so an exhausted
@@ -838,6 +842,10 @@ def _deliver(notice: AlertNotice, outcome: RecordOutcome | None = None) -> bool:
                 "transport": transport.name,
             },
         )
+        if outcome is not None:
+            from apps.api.core.alert_records import mark_mail_failed
+
+            mark_mail_failed(outcome.alert_id)
         _forget(notice.fingerprint)
         return False
     finally:
