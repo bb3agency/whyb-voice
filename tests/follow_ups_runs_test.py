@@ -18,6 +18,7 @@ from apps.api.crm import service as crm
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
+from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner, service
 from apps.api.whatsapp.webhooks import extract_events, message_ref
 from apps.workers import follow_ups as worker
@@ -419,6 +420,40 @@ async def test_whatsapp_and_action_steps_go_out_once(monkeypatch: pytest.MonkeyP
     assert len(ran) == 1
     results = [e[2] for e in await _events(tenant_id, run_id)]
     assert results[-3:] == ["sent", "started", "done"]
+
+
+async def test_somebody_whose_name_nobody_knows_is_greeted_without_it() -> None:
+    """D-1372. FAILS IF: a WhatsApp that says the name is not sent for want of one, or a blank
+    that is not the name is filled with a greeting."""
+    tenant_id, agent_id = await _dialable_tenant()
+    step = d.WhatsAppStep.model_validate(
+        {
+            "id": "s1",
+            "kind": "whatsapp",
+            "template_id": str(uuid.uuid4()),
+            "values": [
+                {"source": "lead_name"},
+                {"source": "lead_field", "key": "name"},
+                {"source": "lead_field", "key": "city"},
+            ],
+        }
+    )
+    follow_up_id = await _published_raw(tenant_id, [step.model_dump(mode="json")])
+    lead_id, _p = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+
+    async def said(name: str | None) -> list[str]:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE leads SET name = :n WHERE id = :l"), {"n": name, "l": lead_id}
+            )
+            run = await runner.load_run(session, run_id)
+            assert run is not None
+            return await runner._template_values(session, run, step)
+
+    assert await said("Asha") == ["Asha", "Asha", ""]
+    assert await said(None) == ["there", "there", ""]
+    assert await said("  ") == ["there", "there", ""]
 
 
 async def _published_raw(tenant_id: UUID, steps: list[dict[str, Any]]) -> UUID:
@@ -1748,7 +1783,6 @@ async def test_a_released_lead_paused_before_its_call_is_called_on_resume() -> N
 
 
 async def test_a_lead_source_condition_needs_a_new_lead_trigger() -> None:
-    from apps.api.follow_ups import definition as d
 
     def codes(trigger: dict[str, Any]) -> list[str]:
         problems = d.shape_problems(

@@ -430,6 +430,12 @@ async def assert_business_contact_may_be_messaged(
     return phone_e164
 
 
+#: What a message to the person says where their name goes and nobody knows it: "Hi there". Only
+#: for a blank that is the person's name, since anywhere else it would read as a mistake. Holding
+#: the message back for want of a name lost the follow-up itself (D-1372).
+UNKNOWN_NAME: Final = "there"
+
+
 def _digits(e164: str) -> str:
     return e164.lstrip("+")
 
@@ -592,6 +598,7 @@ __all__ = [
     "SPOKEN_CONSENT_ARGS",
     "SPOKEN_CONSENT_SOURCE",
     "SPOKEN_QUESTION",
+    "UNKNOWN_NAME",
     "SpokenConsent",
     "WhatsAppBlockedError",
     "WhatsAppCallerDeclinedError",

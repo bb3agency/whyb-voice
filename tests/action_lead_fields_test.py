@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from dataclasses import replace
 from uuid import UUID
 
 import pytest
@@ -126,6 +127,14 @@ async def test_captured_detail_resolves_from_the_callers_lead() -> None:
         assert await captured_values(s, tool=tool, call=known) == {"budget": "40k"}
         stranger = CallFacts(call_ref="c2", caller_e164="+919876500000", direction="inbound")
         assert await captured_values(s, tool=tool, call=stranger) == {"budget": None}
+
+        # A message says the name the account has for them when no call gave one; other kinds of
+        # action send what was captured, as before.
+        await s.execute(text("UPDATE leads SET name = 'Asha' WHERE agent_id = :a"), {"a": agent})
+        named = [{"name": "who", "source": "lead_var", "lead_var": "field:name"}]
+        for kind, who in (("whatsapp", "Asha"), ("custom_api", None)):
+            asks_name = replace(tool, kind=kind, params=named)
+            assert await captured_values(s, tool=asks_name, call=known) == {"who": who}
 
     # A neighbour cannot read this tenant's lead through the same binding (RLS).
     other = await _tenant("lf-other")
