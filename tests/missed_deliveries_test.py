@@ -99,6 +99,8 @@ async def test_a_system_that_was_down_is_one_line_with_how_many_it_missed() -> N
         for left in missed[1:]:
             await service.resend_delivery(session, delivery_id=left)
         assert [item.id for item in (await failed_deliveries(session)).items] == [str(sheet)]
+        # The sweep that sends what is due reads every account, so nothing is left waiting for it.
+        await session.rollback()
 
 
 async def test_a_line_is_never_another_accounts() -> None:
