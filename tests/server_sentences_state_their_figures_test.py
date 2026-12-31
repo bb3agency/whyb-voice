@@ -44,7 +44,6 @@ from apps.api.integrations.breaker import STREAK
 from apps.api.integrations.feed import FEED_RETENTION
 from apps.api.reliability.service import replay_dead_letters
 from apps.api.team_alerts.service import CODE_TTL as CONTACT_CODE_TTL
-from apps.api.tenancy.call_lines import SELF_SERVE_LINES_MAX
 from apps.api.tenancy.setup_nudges import EVIDENCE_WINDOW
 from apps.api.whatsapp.signup import SIGNUP_STATE
 from apps.workers.settings import WorkerSettings
@@ -123,7 +122,6 @@ SAID: list[tuple[str, str]] = [
         f"one send every {_word(_minutes(RESEND_MIN_INTERVAL))} minutes and "
         f"{_word(RESEND_MAX_SENDS)} sends in all",
     ),
-    ("ops/config_catalog.py", f"past the {_word(SELF_SERVE_LINES_MAX)} it adds itself."),
     ("ops/config_catalog.py", f"Different people within {_word(COMPLAINANT_WINDOW_DAYS)} days."),
     ("compliance/tenant_erasure.py", f"the {_KEPT['recording']}-day floor"),
 ]

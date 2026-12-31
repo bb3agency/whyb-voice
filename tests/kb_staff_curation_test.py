@@ -576,10 +576,14 @@ async def test_the_role_table_itself_is_untouched() -> None:
     # and how long one call may run. It opens exactly two client-realm routes and no admin
     # surface, which `tests/agent_settings_live_edit_test.py` asserts over the live route
     # table rather than leaving to this set to imply.
+    # `bookings:desk` (D-1371, founder, 31 Dec 2026) is the fourth: staff put people down for a
+    # time and tick that they came. Moving, cancelling and the settings stay with
+    # `leads:dispatch`, which `tests/bookings_the_desk_keeps_test.py` asks the routes about.
     assert ROLE_PERMISSIONS["staff"] == frozenset(
         {
             "agents:read",
             "agents:write",
+            "bookings:desk",
             "calls:read",
             "copilot:use",
             "leads:read",
