@@ -27,7 +27,7 @@ import { placeOf } from "@/lib/places";
 import { stepStatuses } from "../verify-business/Steps";
 import { AppLanguageRow } from "./AppLanguage";
 import { BillingAddressRow } from "./BillingAddress";
-import { BookingsPageRow } from "./BookingsPage";
+import { BookingMessagesRow, BookingsPageRow } from "./BookingsPage";
 import { NotesLanguageRow } from "./NotesLanguage";
 import { PipRow } from "./PipRow";
 
@@ -36,7 +36,7 @@ type Now = { value?: string; chip?: string; done?: boolean };
 
 /** The rows, by the last word of their address, in the menu's own order under each heading. */
 const PARTS: readonly { heading: string; fold?: ReactNode; rows: readonly string[] }[] = [
-  { heading: "Business", fold: <BookingsPageRow />, rows: ["business", "your-words", "team", "alerts"] },
+  { heading: "Business", fold: <><BookingsPageRow /><BookingMessagesRow /></>, rows: ["business", "your-words", "team", "alerts"] },
   { heading: "Calls", fold: <NotesLanguageRow />, rows: ["call-notices", "models", "do-not-call", "messaging-consent"] },
   { heading: "Papers", rows: ["agreements", "verify-business", "data-rights", "caller-notice", "breach-playbook"] },
   { heading: "Account", fold: <><AppLanguageRow /><PipRow /><BillingAddressRow /></>, rows: ["close-account"] },

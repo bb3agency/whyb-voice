@@ -1,6 +1,7 @@
 import { addDays, type ISODate } from "@/components/arc/ist-dates";
 import { formatPhone, istDateStamp, type NoticeTone } from "@/components/ui";
-import type { Appointment, AppointmentCallKind, AppointmentStep, ListRead, NoCall } from "@/lib/api/appointments";
+import type { Appointment, AppointmentCallKind, AppointmentStep, BookingMessageKind, ListRead, NoCall } from "@/lib/api/appointments";
+import { notSentWords } from "@/lib/api/callerMessages";
 import { formatDayShort, formatISTInput } from "@/lib/istTime";
 import { clockAsInstant } from "@/lib/clock";
 import { lookup } from "@/lib/lookup";
@@ -44,15 +45,63 @@ export function hiddenPhone(phone: string): string {
   return [...shown].map((char, at) => (at >= first && at < last && char !== " " ? "•" : char)).join("");
 }
 
-const callName = (kind: AppointmentCallKind) => (kind === "late" ? say("Late call") : say("Reminder"));
+type Next = NonNullable<Appointment["next_call"]>;
+type Message = NonNullable<Appointment["last_message"]>;
 
-/** "Reminder at 4:30 pm", with its day only where that is not the day being looked at. */
-function callLine(kind: AppointmentCallKind, at: string, listed: ISODate, today: ISODate): string {
+/** Sentences of the WhatsApps and the two newer calls (D-1400). English until their Telugu is
+ *  approved, as `CLOSED_THAT_DAY`. */
+const CALL_AFTER = "Call after the visit";
+const CALL_FOR_A_TIME = "Call to choose a new time";
+const ON_WHATSAPP = "On WhatsApp";
+export const NO_REMINDER = "No reminder";
+
+function callName(kind: AppointmentCallKind): string {
+  switch (kind) {
+    case "late":
+      return say("Late call");
+    case "after":
+      return CALL_AFTER;
+    case "new_time":
+      return CALL_FOR_A_TIME;
+    default:
+      return say("Reminder");
+  }
+}
+
+/** "Reminder at 4:30 pm" or "WhatsApp at 4:30 pm", with its day only where that is not the day being
+ *  looked at. */
+function nextLine({ kind, at, by }: Next, listed: ISODate, today: ISODate): string {
   const day = dayOf(at);
   const time = timeOf(at);
-  return day === listed
-    ? say("{call} at {time}", { call: callName(kind), time })
-    : say("{call} {day} at {time}", { call: callName(kind), day: dayInside(day, today), time });
+  const call = by === "whatsapp" ? "WhatsApp" : callName(kind);
+  return day === listed ? say("{call} at {time}", { call, time }) : say("{call} {day} at {time}", { call, day: dayInside(day, today), time });
+}
+
+const NEXT_WHATSAPP: Record<AppointmentCallKind, string> = {
+  reminder: "WhatsApp reminder",
+  late: "WhatsApp if they do not come",
+  after: "WhatsApp after the visit",
+  new_time: "WhatsApp",
+};
+
+/** The same as the head of a line of its own. */
+export function nextTitle({ kind, by }: Next): string {
+  if (by === "whatsapp") return NEXT_WHATSAPP[kind];
+  return callTitle(kind);
+}
+
+/** Why a booking's WhatsApp did not go. Two of the server's codes mean something else here than for a
+ *  message after a call. */
+function notGone(reason: string): string {
+  if (reason === "booking_changed") return "The booking changed before it went.";
+  return reason === "too_late" ? "It was too late to send it." : notSentWords(reason);
+}
+
+/** "WhatsApp sent at 2:30 pm", or why it did not go. */
+export function messageLine({ at, sent, reason }: Message, listed: ISODate, today: ISODate): string {
+  if (!sent) return reason === null ? "WhatsApp is on its way" : `WhatsApp did not go. ${notGone(reason)}`;
+  const day = dayOf(at);
+  return `WhatsApp sent ${day === listed ? "" : `${dayInside(day, today)} `}at ${timeOf(at)}`;
 }
 
 /** On a day the business is closed (D-1370). English until its Telugu is approved. */
@@ -71,13 +120,22 @@ const NO_CALL: Readonly<Record<string, string>> = {
   get no_agent() { return say("No agent makes calls yet"); },
   get refused() { return say("We may not call this number"); },
   closed_day: CLOSED_THAT_DAY,
+  no_whatsapp: "WhatsApp could not go",
   get account() { return say("Calls are stopped on your account"); },
 };
 
 /** Where one stands, as the chip of its row and the few words after it. */
 export function standingOf(item: Appointment, listed: ISODate, today: ISODate): { tone: NoticeTone; chip: string; note: string | null } {
-  const next = item.next_call ? callLine(item.next_call.kind, item.next_call.at, listed, today) : null;
-  const uncalled = noCallWords(item.no_call_reason);
+  const next = item.next_call ? nextLine(item.next_call, listed, today) : null;
+  const message = item.last_message;
+  const wrote = message ? messageLine(message, listed, today) : null;
+  // What a WhatsApp asked them stands before what comes next; the one that only gave them their time
+  // is said where nothing else is.
+  const asked = message && message.kind !== "booked" ? wrote : null;
+  const noCall = noCallWords(item.no_call_reason);
+  // The message says itself why it could not go.
+  const uncalled = item.no_call_reason === "no_whatsapp" && message && !message.sent ? wrote : noCall;
+  const ahead = [asked, next].filter(Boolean).join(". ") || null;
   if (item.no_call_reason === "closed_day" && item.state !== "arrived" && item.state !== "cancelled")
     return { tone: "warn", chip: item.state === "coming" ? say("Coming") : say("Needs you"), note: CLOSED_THAT_DAY };
   switch (item.state) {
@@ -86,24 +144,24 @@ export function standingOf(item: Appointment, listed: ISODate, today: ISODate): 
     case "cancelled":
       return { tone: "neutral", chip: say("Cancelled"), note: null };
     case "wants_time":
-      return { tone: "warn", chip: wantedChip(item, today), note: null };
+      return { tone: "warn", chip: wantedChip(item, today), note: next };
     case "no_answer":
       return {
         tone: "stop",
         chip: sayCount(item.calls_made, "No answer, called once", "No answer, called {n} times", { n: item.calls_made }),
-        note: next,
+        note: ahead,
       };
     default:
   }
-  if (item.late) return { tone: "warn", chip: say("Not here yet"), note: next };
+  if (item.late) return { tone: "warn", chip: say("Not here yet"), note: ahead };
   if (item.state === "coming") {
     const said = item.answered_at;
     return { tone: "info", chip: say("Coming"), note: said && dayOf(said) === listed ? say("Said yes at {time}", { time: timeOf(said) }) : null };
   }
   if (item.phone_e164 === null) return { tone: "neutral", chip: say("Cannot be called"), note: say("No phone number") };
   if (item.last_call?.reached) return { tone: "warn", chip: say("No clear answer"), note: next };
-  if (item.last_call) return { tone: "neutral", chip: say("No answer yet"), note: next ?? uncalled };
-  return { tone: "neutral", chip: say("Not asked yet"), note: next ?? uncalled };
+  if (item.last_call || (asked && message?.sent)) return { tone: "neutral", chip: say("No answer yet"), note: ahead ?? uncalled };
+  return { tone: "neutral", chip: say("Not asked yet"), note: ahead ?? uncalled ?? wrote };
 }
 
 function wantedChip(item: Appointment, today: ISODate): string {
@@ -136,59 +194,80 @@ export interface StepLine {
 /** What they answered on a call is a step of its own on the server; here it is part of the call. */
 const SAID_ON_A_CALL = new Set(["coming", "asked_time", "cancelled", "moved"]);
 
-/** What happened to one, newest first as the server gives it. */
-export function stepLines(steps: readonly AppointmentStep[], today: ISODate): StepLine[] {
+const WHY_WRITTEN: Record<BookingMessageKind, string> = {
+  booked: "With the time they booked",
+  reminder: "Asked if they are coming",
+  late: "Asked if they want another time",
+  after: "Asked if they have questions",
+};
+
+/** "Booked, 4:30 pm", or its day where that is not today. */
+function titled(what: string, at: string, today: ISODate): string {
+  const day = dayOf(at);
+  return say("{what}, {when}", { what, when: day === today ? timeOf(at) : dayFirst(day, today) });
+}
+
+function messageStep(message: Message, today: ISODate): Omit<StepLine, "key"> {
+  if (message.sent) return { title: titled("WhatsApp sent", message.at, today), line: WHY_WRITTEN[message.kind], tone: "ok" };
+  if (message.reason === null) return { title: "WhatsApp is on its way", line: WHY_WRITTEN[message.kind], tone: "neutral" };
+  return { title: titled("WhatsApp did not go", message.at, today), line: notGone(message.reason), tone: "warn" };
+}
+
+/** What happened to one, newest first as the server gives it, with the last WhatsApp at its time. */
+export function stepLines(steps: readonly AppointmentStep[], today: ISODate, message: Message | null = null): StepLine[] {
   const answered = new Set(steps.filter((step) => step.kind.endsWith("_answered") && step.call_id).map((step) => step.call_id));
-  return steps
-    .filter((step) => !(SAID_ON_A_CALL.has(step.kind) && step.call_id !== null && answered.has(step.call_id)))
-    .map((step, at) => ({
-      key: `${step.at}:${step.kind}:${at}`,
-      ...stepWords(step, steps.filter((other) => other !== step && other.call_id !== null && other.call_id === step.call_id), today),
-    }));
+  const shown = steps.filter((step) => !(SAID_ON_A_CALL.has(step.kind) && step.call_id !== null && answered.has(step.call_id)));
+  const lines = shown.map((step, at) => ({
+    key: `${step.at}:${step.kind}:${at}`,
+    ...stepWords(step, steps.filter((other) => other !== step && other.call_id !== null && other.call_id === step.call_id), today),
+  }));
+  if (message) {
+    const older = shown.findIndex((step) => Date.parse(step.at) <= Date.parse(message.at));
+    lines.splice(older < 0 ? lines.length : older, 0, { key: `whatsapp:${message.kind}:${message.at}`, ...messageStep(message, today) });
+  }
+  return lines;
 }
 
 function stepWords(step: AppointmentStep, sameCall: readonly AppointmentStep[], today: ISODate): Omit<StepLine, "key"> {
-  const day = dayOf(step.at);
-  const titled = (what: string) => say("{what}, {when}", { what, when: day === today ? timeOf(step.at) : dayFirst(day, today) });
+  const named = (what: string) => titled(what, step.at, today);
   const by = stepBy(step);
   const to = step.to_at ? say("To {day} at {time}", { day: dayInside(dayOf(step.to_at), today), time: timeOf(step.to_at) }) : null;
+  const call = /^(reminder|late|after|new_time)_(answered|missed|tried|refused)$/.exec(step.kind);
+  if (call) {
+    const title = named(callTitle(call[1] as AppointmentCallKind));
+    if (call[2] === "refused") return { title, line: say("The call could not be made"), tone: "stop" };
+    if (call[2] !== "answered") return { title, line: say("Nobody answered"), tone: "stop" };
+    // After the visit there is no question about the booking to answer.
+    return call[1] === "after" ? { title, line: say("Answered"), tone: "ok" } : { title, ...answerWords(sameCall, today) };
+  }
   switch (step.kind) {
     case "booked":
-      return { title: titled(say("Booked")), line: by, tone: "ok" };
+      return { title: named(say("Booked")), line: by, tone: "ok" };
     case "moved":
-      return { title: titled(say("Moved")), line: [to, by].filter(Boolean).join(". ") || null, tone: "neutral" };
+      return { title: named(say("Moved")), line: [to, by].filter(Boolean).join(". ") || null, tone: "neutral" };
     case "coming":
-      return { title: titled(say("Said they are coming")), line: by, tone: "ok" };
+      return { title: named(say("Said they are coming")), line: by, tone: "ok" };
     case "asked_time":
-      return { title: titled(say("Asked for another time")), line: to, tone: "warn" };
+      return { title: named(say("Asked for another time")), line: to ?? (wroteBack(step) ? by : null), tone: "warn" };
     case "arrived":
-      return { title: titled(say("Arrived")), line: by, tone: "ok" };
+      return { title: named(say("Arrived")), line: by, tone: "ok" };
     case "not_arrived":
-      return { title: titled(say("Arrival taken back")), line: by, tone: "neutral" };
+      return { title: named(say("Arrival taken back")), line: by, tone: "neutral" };
     case "cancelled":
-      return { title: titled(say("Cancelled")), line: by, tone: "stop" };
+      return { title: named(say("Cancelled")), line: by, tone: "stop" };
     case "closed_day":
-      return { title: titled("Held"), line: CLOSED_THAT_DAY, tone: "warn" };
+      return { title: named("Held"), line: CLOSED_THAT_DAY, tone: "warn" };
     case "kept":
-      return { title: titled("Kept on that day"), line: by, tone: "ok" };
-    case "reminder_answered":
-    case "late_answered": {
-      const said = answerWords(sameCall, today);
-      return { title: titled(callTitle(step.kind)), line: said.line, tone: said.tone };
-    }
-    case "reminder_missed":
-    case "reminder_tried":
-    case "late_missed":
-      return { title: titled(callTitle(step.kind)), line: say("Nobody answered"), tone: "stop" };
-    case "reminder_refused":
-    case "late_refused":
-      return { title: titled(callTitle(step.kind)), line: say("The call could not be made"), tone: "stop" };
+      return { title: named("Kept on that day"), line: by, tone: "ok" };
     default:
-      return { title: titled(say("Changed")), line: by, tone: "neutral" };
+      return { title: named(say("Changed")), line: by, tone: "neutral" };
   }
 }
 
-const callTitle = (kind: string) => (kind.startsWith("late") ? say("Late call") : say("Reminder call"));
+const callTitle = (kind: AppointmentCallKind) => (kind === "reminder" ? say("Reminder call") : callName(kind));
+
+/** An answer of theirs that no call brought is a tap on a WhatsApp. */
+const wroteBack = (step: AppointmentStep) => step.by === "caller" && step.call_id === null;
 
 function answerWords(sameCall: readonly AppointmentStep[], today: ISODate): Pick<StepLine, "line" | "tone"> {
   const said = sameCall.find((step) => SAID_ON_A_CALL.has(step.kind));
@@ -215,6 +294,7 @@ function stepBy(step: AppointmentStep): string | null {
     case "agent":
       return step.by_name ? say("By {who}, on a call", { who: step.by_name }) : say("On a call");
     case "caller":
+      if (wroteBack(step)) return ON_WHATSAPP;
       return step.by_name ? say("On a call with {who}", { who: step.by_name }) : say("On a call");
     case "calendar":
       return say("In Google Calendar");
@@ -230,11 +310,6 @@ export function minutesWords(minutes: number): string {
   const hours = minutes / 60;
   if (Number.isInteger(hours) && hours > 0) return sayCount(hours, "1 hour", "{n} hours", { n: hours });
   return sayCount(minutes, "1 minute", "{n} minutes", { n: minutes });
-}
-
-export function timesWords(n: number): string {
-  if (n === 1) return say("once");
-  return n === 2 ? say("twice") : say("{n} times", { n });
 }
 
 /** Why a row of a list was left out. */

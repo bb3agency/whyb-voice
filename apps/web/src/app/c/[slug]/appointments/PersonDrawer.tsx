@@ -23,7 +23,7 @@ import type { OwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { say, sayWith } from "@/lib/words/say";
 
-import { CLOSED_THAT_DAY, bookedLine, dayFirst, dayInside, dayOf, noCallWords, stepLines, timeOf, whoOf, type StepLine } from "./appointmentWords";
+import { CLOSED_THAT_DAY, NO_REMINDER, bookedLine, dayFirst, dayInside, dayOf, nextTitle, noCallWords, stepLines, timeOf, whoOf, type StepLine } from "./appointmentWords";
 import { PersonForm, typedOf } from "./PersonForm";
 
 type Editing = "time" | "all" | "again" | null;
@@ -286,13 +286,13 @@ function Steps({
       {next ? (
         <Step
           dot="border-[1.5px] border-ink-faint"
-          title={next.kind === "late" ? say("Late call") : say("Reminder call")}
+          title={nextTitle(next)}
           line={say("{day} at {time}", { day: dayFirst(dayOf(next.at), today), time: timeOf(next.at) })}
         />
       ) : none ? (
-        <Step dot="border-[1.5px] border-ink-faint" title={say("No call planned")} line={none} />
+        <Step dot="border-[1.5px] border-ink-faint" title={item.no_call_reason === "no_whatsapp" ? NO_REMINDER : say("No call planned")} line={none} />
       ) : null}
-      {stepLines(steps, today).map((step) => (
+      {stepLines(steps, today, item.last_message).map((step) => (
         <Step key={step.key} dot={DOT[step.tone]} title={step.title} line={step.line} />
       ))}
     </ol>

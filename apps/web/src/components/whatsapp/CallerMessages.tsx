@@ -196,7 +196,8 @@ function Fix({ session, trouble }: { session: Session; trouble: Trouble }) {
   );
 }
 
-function FixInMeta({ session, button }: { session: Session; button: string }) {
+/** Opens the owner's own account at Meta; nothing until its address has been read. */
+export function FixInMeta({ session, button }: { session: Session; button: string }) {
   const meta = useWhatsApp(session).data?.setup.payment_method_url;
   return meta ? (
     <a href={meta} target="_blank" rel="noreferrer" className={SECONDARY_BUTTON_SM}>

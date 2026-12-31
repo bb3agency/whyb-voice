@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The people a business expects, by day, and the calls their bookings place (D-1332, D-1333;
- * docs/APPOINTMENTS.md §5). In code it is always `appointment`; what a person reads is the
+ * The people a business expects, by day, and the calls and WhatsApps of their bookings (D-1332,
+ * D-1333, D-1400; docs/APPOINTMENTS.md §5 and §8). In code it is always `appointment`; what a person reads is the
  * business's own word (`lib/api/ownWords`).
  */
 
@@ -32,7 +32,8 @@ export type AppointmentStep = AppointmentDetail["steps"][number];
 export type AppointmentDay = Schemas["DayOut"];
 export type AppointmentDays = Schemas["DaysOut"];
 export type NextCall = Schemas["NextCallPreviewOut"];
-export type AppointmentIn = Schemas["AppointmentIn"];
+/** `just_booked` is for one person added by hand; a list says nothing of it. */
+export type AppointmentIn = Omit<Schemas["AppointmentIn"], "just_booked"> & Partial<Pick<Schemas["AppointmentIn"], "just_booked">>;
 export type AppointmentPatch = Schemas["AppointmentEditIn"];
 export type ListRead = Schemas["ListReadOut"];
 export type ListAdded = Schemas["BookingListAddedOut"];
@@ -53,7 +54,21 @@ export type AppointmentChoices = Pick<
   | "late_on"
   | "late_minutes"
   | "duration_minutes"
+  | "booked_message_on"
+  | "booked_message_address"
+  | "reminder_by"
+  | "reply_wait_minutes"
+  | "late_by"
+  | "after_on"
+  | "after_by"
+  | "after_days"
+  | "after_at"
 >;
+/** One WhatsApp of a booking, as its reader sees it. */
+export type BookingMessage = AppointmentSettings["messages"][number];
+export type BookingMessageKind = BookingMessage["kind"];
+/** How a booking reaches somebody: a call, a WhatsApp, or a WhatsApp and then a call. */
+export type ReachBy = AppointmentSettings["reminder_by"];
 type CalendarRef = NonNullable<Schemas["AppointmentSettingsIn"]["calendar"]>;
 
 const ROOT = "/v1/appointments";
@@ -65,7 +80,7 @@ export const appointmentKeys = {
   day: (org: string, day: string) => ["appointments", org, "day", day] as const,
   days: (org: string, from: string, days: number) => ["appointments", org, "days", from, days] as const,
   one: (org: string, id: string) => ["appointments", org, "one", id] as const,
-  nextCall: (org: string, startsAt: string) => ["appointments", org, "next-call", startsAt] as const,
+  nextCall: (org: string, startsAt: string, justBooked: boolean) => ["appointments", org, "next-call", startsAt, justBooked] as const,
   people: (org: string) => ["appointments", org, "people"] as const,
   settings: (org: string) => ["appointment-settings", org] as const,
 };
@@ -96,11 +111,12 @@ export function useAppointment(session: Session, id: string): UseQueryResult<App
   });
 }
 
-/** When one at this time would be called, said before it is saved. */
-export function useNextCall(session: Session, startsAt: string | null): UseQueryResult<NextCall> {
+/** When one at this time would be called or messaged, said before it is saved. */
+export function useNextCall(session: Session, startsAt: string | null, justBooked = false): UseQueryResult<NextCall> {
   return useQuery({
-    queryKey: appointmentKeys.nextCall(session.orgSlug, startsAt ?? ""),
-    queryFn: () => apiRequest<NextCall>(session, `${ROOT}/next-call?starts_at=${encodeURIComponent(startsAt ?? "")}`),
+    queryKey: appointmentKeys.nextCall(session.orgSlug, startsAt ?? "", justBooked),
+    queryFn: () =>
+      apiRequest<NextCall>(session, `${ROOT}/next-call?starts_at=${encodeURIComponent(startsAt ?? "")}${justBooked ? "&just_booked=true" : ""}`),
     enabled: startsAt !== null,
   });
 }

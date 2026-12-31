@@ -146,6 +146,7 @@ import BreachPlaybookPage from "@/app/c/[slug]/breach-playbook/page";
 import CallerNoticePage from "@/app/c/[slug]/caller-notice/page";
 import CallbacksPage from "@/app/c/[slug]/callbacks/page";
 import MakeCallPage from "@/app/c/[slug]/make-a-call/page";
+import AppointmentMessagesPage from "@/app/c/[slug]/appointments/messages/page";
 import AppointmentsPage from "@/app/c/[slug]/appointments/page";
 import FollowUpsPage from "@/app/c/[slug]/follow-ups/page";
 import FollowUpPage from "@/app/c/[slug]/follow-ups/[followUpId]/page";
@@ -3888,9 +3889,26 @@ const CLIENT_SCREENS: Screen[] = [
       [`/v1/appointments/days?from=${istDateStamp()}&days=5`]: { days: [] },
       [`/v1/appointments?day=${istDateStamp()}`]: dayOf([
         booking({ id: "a", state: "wants_time", needs_you: true, wanted_at: "2026-12-30T05:30:00Z" }),
-        booking({ id: "b", name: null, late: true, next_call: { kind: "late", at: "2026-12-29T11:10:00Z" } }),
+        booking({ id: "b", name: null, late: true, next_call: { kind: "late", at: "2026-12-29T11:10:00Z", by: "call" } }),
         booking({ id: "c", name: "Meena K", state: "arrived", arrived_at: "2026-12-29T10:55:00Z" }),
       ]),
+    },
+  },
+  {
+    // Every card on, by WhatsApp and by a call, with a message Meta is still checking.
+    file: "c/[slug]/appointments/messages/page.tsx",
+    realm: "client",
+    element: () => <AppointmentMessagesPage />,
+    routes: {
+      "/v1/me": { ...ME, permissions: [...ME.permissions, "org:manage"] },
+      "/v1/appointments/settings": {
+        ...BOOKINGS_SETTINGS,
+        booked_message_on: true,
+        reminder_by: "both",
+        late_on: true,
+        after_on: true,
+        messages: BOOKINGS_SETTINGS.messages.map((message) => (message.kind === "after" ? { ...message, state: "waiting" as const } : message)),
+      },
     },
   },
   {
