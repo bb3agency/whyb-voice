@@ -45,7 +45,6 @@ from apps.api.crm.attention import goal_outcome_labels
 from apps.api.crm.call_times import CALL_AT, called_since_sql
 from apps.api.crm.lead_definition import (
     BECAME_LEADS_SQL,
-    GOAL_BAND,
     goal_reached_words,
     stage_name,
 )
@@ -138,7 +137,7 @@ class DailySummary:
     answered: int
     missed: int
     leads: int
-    #: Of `leads`, those that reached the business's goal (`GOAL_BAND`).
+    #: Of `leads`, those that reached the business's goal (`lead_definition`).
     hot_leads: int
     top_hot: tuple[HotLead, ...]
     spent_inr: Decimal
@@ -221,9 +220,9 @@ _SETTLED_CALLS_SQL: Final = text(
     "WHERE settled >= :start AND settled < :end"
 )
 #: People who became a lead that day (`crm/lead_definition`) and how many of them reached a
-#: goal (`GOAL_BAND`, the definition the stats band and campaign results count too).
+#: goal (`reached_goal`, the definition the stats band and campaign results count too).
 _LEADS_SQL: Final = text(
-    "SELECT count(*), count(*) FILTER (WHERE bl.status = ANY(:goal)) "
+    "SELECT count(*), count(*) FILTER (WHERE bl.reached_goal) "
     f"FROM {BECAME_LEADS_SQL} AS bl "
     "WHERE bl.became_lead_at >= :start AND bl.became_lead_at < :end"
 )
@@ -231,7 +230,8 @@ _LEADS_SQL: Final = text(
 _TOP_HOT_SQL: Final = text(
     f"SELECT l.name, l.phone_e164, l.id FROM {BECAME_LEADS_SQL} AS bl "
     "JOIN leads l ON l.id = bl.id "
-    "WHERE bl.status = 'hot' AND bl.became_lead_at >= :start AND bl.became_lead_at < :end "
+    "WHERE bl.status = 'hot' AND bl.reached_goal "
+    "AND bl.became_lead_at >= :start AND bl.became_lead_at < :end "
     "ORDER BY l.status_set_at DESC NULLS LAST, bl.became_lead_at DESC LIMIT :n"
 )
 _ORG_SQL: Final = text(
@@ -263,7 +263,7 @@ async def build_summary(
             {**counted, "unsettled": UNSETTLED_FOR, "began": began} if by_settling else counted,
         )
     ).one()
-    leads, hot = (await session.execute(_LEADS_SQL, {**binds, "goal": list(GOAL_BAND)})).one()
+    leads, hot = (await session.execute(_LEADS_SQL, binds)).one()
     top = (await session.execute(_TOP_HOT_SQL, {**binds, "n": TOP_HOT_LEADS})).all()
     goals = await goal_outcome_labels(session, [row[2] for row in top])
     whole = await full_numbers_in_emails(session, tenant_id=tenant_id)

@@ -26,9 +26,9 @@ from apps.api.appointments import settings as own
 from apps.api.appointments.models import By, CallKind, Source, State
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.crm.lead_definition import lead_source_of_call
+from apps.api.crm.lead_definition import DESK_ACTOR, lead_source_of_call
 from apps.api.crm.one_call import make_lead
-from apps.api.crm.service import emit_lead_updated, set_lead_status
+from apps.api.crm.service import count_goal_on_call, emit_lead_updated, set_lead_status
 from apps.api.db.base import uuid7
 from apps.api.db.transition import _identifier
 from apps.api.reliability.service import enqueue_outbox
@@ -685,6 +685,9 @@ async def tell_calendar(session: AsyncSession, row: Row, *, tenant_id: UUID) -> 
     )
 
 
+_BOOKED_ON_A_CALL: Final = "booked_on_a_call"
+
+
 async def _move_lead(
     session: AsyncSession, lead_id: UUID | None, what: str, *, tenant_id: UUID, by: Actor
 ) -> None:
@@ -708,12 +711,17 @@ async def _move_lead(
         target = "won"
     else:
         return
-    if current != target and await set_lead_status(
+    on_a_call = by.kind in ("agent", "caller")
+    if current == target:
+        if on_a_call and by.call_id is not None:
+            await count_goal_on_call(session, lead_id, call_id=by.call_id)
+        return
+    if await set_lead_status(
         session,
         lead_id,
         status=target,
-        actor="appointments",
-        on_call=by.call_id if by.kind in ("agent", "caller") else None,
+        actor=_BOOKED_ON_A_CALL if on_a_call else DESK_ACTOR,
+        on_call=by.call_id if on_a_call else None,
     ):
         # Left to its callers by `set_lead_status`: the client's CRM hears the move.
         await emit_lead_updated(session, [lead_id])
@@ -736,10 +744,12 @@ async def _take_stage_back(session: AsyncSession, lead_id: UUID | None, stage: s
             {"id": lead_id, "stage": stage},
         )
     ).first()
-    if latest is None or latest[2] is None or latest[3] or latest[:2] != ("appointments", stage):
+    if latest is None or latest[2] is None or latest[3] or latest[1] != stage:
+        return
+    if latest[0] not in (DESK_ACTOR, _BOOKED_ON_A_CALL):
         return
     if await set_lead_status(
-        session, lead_id, status=str(latest[2]), expected_status=stage, actor="appointments"
+        session, lead_id, status=str(latest[2]), expected_status=stage, actor=DESK_ACTOR
     ):
         await emit_lead_updated(session, [lead_id])
 

@@ -199,7 +199,7 @@ from apps.api.crm.cut_short import cut_short_sql, was_cut_short
 from apps.api.crm.lead_definition import lead_source_of_call
 from apps.api.crm.note_language import ENGLISH, read_language, said_after
 from apps.api.crm.outcomes import CallFacts, derive_outcome, hint_of, talked_through
-from apps.api.crm.service import emit_lead_created, emit_lead_updated
+from apps.api.crm.service import count_goal_on_call, emit_lead_created, emit_lead_updated
 from apps.api.crm.step_progress import StepProgress, holder_script, stored_progress
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
@@ -4473,6 +4473,8 @@ async def _advance_lead_status(
         )
         if announce:
             await emit_lead_updated(session, [lead_id])
+    elif target == "hot":
+        await count_goal_on_call(session, lead_id, call_id=call_id)
     return bool(moved)
 
 

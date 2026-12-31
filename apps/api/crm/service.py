@@ -89,6 +89,7 @@ from apps.api.crm.cut_short import cut_short_sql, was_cut_short
 from apps.api.crm.find import spelled_like
 from apps.api.crm.lead_definition import (
     BECAME_LEADS_SQL,
+    ONLY_THE_DESK_SQL,
     REAL_CALL_SQL,
     WAITING_FOR_US_SQL,
     stage_name,
@@ -2335,6 +2336,22 @@ async def set_lead_status(
                 session, lead_id=lead_id, status=status, except_run=follow_up_run_id
             )
     return moved
+
+
+async def count_goal_on_call(session: AsyncSession, lead_id: UUID, *, call_id: UUID) -> None:
+    """A call reached the goal with somebody whom only the business's own diary had put at that
+    stage. Their stage does not move, and without a line of its own a clinic's regular patient
+    who books by phone would never count for the agent (`lead_definition`, D-1370)."""
+    await session.execute(
+        text(
+            "INSERT INTO lead_events (id, tenant_id, lead_id, type, payload, actor, created_at, "
+            "updated_at) SELECT :id, l.tenant_id, l.id, 'status_change', jsonb_build_object("
+            "'status', l.status, 'by', 'after_call_rules', 'call_id', CAST(:cid AS text)), "
+            "'system', now(), now() FROM leads l WHERE l.id = :lid AND l.deleted_at IS NULL "
+            f"AND l.status = 'hot' AND {ONLY_THE_DESK_SQL}"
+        ),
+        {"id": uuid7(), "lid": lead_id, "cid": str(call_id)},
+    )
 
 
 async def set_lead_assignee(

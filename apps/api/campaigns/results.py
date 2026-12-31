@@ -43,7 +43,7 @@ from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.compliance.pacing import said_now
 from apps.api.core.errors import ProblemError
 from apps.api.crm.cut_short import cut_short_sql
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND, LEAD_BAND
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, LEAD_BAND, ONLY_THE_DESK_SQL
 from apps.api.crm.note_language import quote, quotes_shown, shown_note
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.db.like import contains_pattern, phone_suffix_pattern
@@ -511,13 +511,13 @@ async def summary(
         await session.execute(
             text(
                 "SELECT count(DISTINCT l.id), "
-                "count(DISTINCT l.id) FILTER (WHERE l.status = ANY(:goal)), "
+                "count(DISTINCT bl.id) FILTER (WHERE bl.reached_goal), "
                 "count(DISTINCT bl.id) "
                 "FROM calls k JOIN leads l ON l.id = k.lead_id "
                 f"LEFT JOIN {BECAME_LEADS_SQL} AS bl ON bl.id = l.id "
                 "WHERE k.campaign_id = :cid AND l.deleted_at IS NULL"
             ),
-            {"cid": campaign_id, "goal": list(GOAL_BAND)},
+            {"cid": campaign_id},
         )
     ).one()
     recent = (
@@ -692,7 +692,8 @@ async def follow_up_leads(
                 "FROM calls k JOIN leads l ON l.id = k.lead_id "
                 "WHERE k.campaign_id = :cid AND l.deleted_at IS NULL "
                 "GROUP BY l.id, l.name, l.status, l.source, l.phone_e164 "
-                "HAVING l.status = ANY(:band) "
+                # Not one whom only the business's own diary put there: it has seen to them.
+                f"HAVING (l.status = ANY(:band) AND NOT {ONLY_THE_DESK_SQL}) "
                 f"  OR {_ASKED_LAST_SQL} "
                 "ORDER BY array_position(CAST(:order AS text[]), l.status), "
                 "  max(l.updated_at) DESC, l.id DESC LIMIT :limit"

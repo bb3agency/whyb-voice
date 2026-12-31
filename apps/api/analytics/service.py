@@ -57,7 +57,7 @@ from apps.api.analytics.window import EARLIEST_RANGE_END, Window, today_ist
 from apps.api.billing.history import spend_series, spent_between
 from apps.api.core.errors import ProblemError
 from apps.api.core.shares import percent_tenths, rounded_seconds
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL, GOAL_BAND
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL
 from apps.api.crm.lens import CallDirection
 from apps.api.crm.performance import (
     CONNECTED_SQL,
@@ -80,8 +80,6 @@ MAX_DURATION_GROUPS: Final = 12
 
 MAX_CAMPAIGN_SERIES: Final = 10
 
-#: Of the range's leads, those that reached the business's goal (`crm/lead_definition.GOAL_BAND`).
-HOT_STATUSES: Final = GOAL_BAND
 
 _ONE_DP = Decimal("0.1")
 
@@ -513,7 +511,7 @@ _BAND_SQL: Final = (
     "COALESCE(sum(duration_s) FILTER (WHERE connected AND played_s IS NULL), 0) AS talk_s "
     "FROM c GROUP BY now), "
     "leads AS (SELECT bl.became_lead_at >= :mid AS now, count(*) AS leads, "
-    "count(*) FILTER (WHERE bl.status = ANY(:hot)) AS hot "
+    "count(*) FILTER (WHERE bl.reached_goal) AS hot "
     f"FROM bl WHERE {_LEADS_IN_RANGE} GROUP BY 1), "
     "interest AS (SELECT p.now, count(*) AS reached, count(bl.id) AS interested FROM "
     "(SELECT DISTINCT now, lead_id FROM c WHERE lead_id IS NOT NULL AND connected) p "
@@ -565,11 +563,7 @@ async def _figures(
     """The window's figures and those of the same number of days before it."""
     both = Window(start=window.previous().start, end=window.end)
     params = _params(both, agent_id=agent_id, test_calls=test_calls, narrow=narrow)
-    rows = (
-        await session.execute(
-            text(_BAND_SQL), {**params, "mid": window.start_at, "hot": list(HOT_STATUSES)}
-        )
-    ).all()
+    rows = (await session.execute(text(_BAND_SQL), {**params, "mid": window.start_at})).all()
     found = {bool(row.now): _figures_of(row) for row in rows}
     return found[True], found[False]
 

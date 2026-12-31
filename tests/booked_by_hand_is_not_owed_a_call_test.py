@@ -62,7 +62,7 @@ async def _book(tenant_id: UUID, source: service.Source) -> None:
                 source=source,
             ),
             tenant_id=tenant_id,
-            by=service.Actor("person"),
+            by=service.Actor("agent" if source == "call" else "person"),
         )
 
 
