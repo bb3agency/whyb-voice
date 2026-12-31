@@ -1,4 +1,4 @@
-"""The voices our own keys speak on Bolna and on our own call loop (D-1097)."""
+"""The voices our own keys speak on our own call loop (D-1097)."""
 
 from __future__ import annotations
 

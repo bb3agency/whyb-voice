@@ -179,9 +179,8 @@ class UnreadableEngine(RecordingEngine):
     """Answers the read-back with a snapshot whose prompt could not be parsed.
 
     `system_prompt_readable=False` is the honest answer a real adapter gives when the
-    vendor's response shape drifts — `bolna._agent_system_prompt` returns None rather
-    than guessing. It is NOT a mismatch, and the whole `AgentSnapshot.*_readable`
-    doctrine is that it must not be scored as one in either direction.
+    vendor's response shape drifts, rather than guessing. It is NOT a mismatch, and the whole
+    `AgentSnapshot.*_readable` doctrine is that it must not be scored as one in either direction.
     """
 
     async def get_agent(self, ref: EngineAgentRef) -> AgentSnapshot:
@@ -1355,8 +1354,8 @@ async def test_an_arm_created_before_a_siblings_failure_is_reclaimed_too() -> No
 def test_a_second_running_prompt_without_the_floor_refuses_the_publish() -> None:
     """D-494 — hard rule 5 against the prompt the CALLER hears, not only the one we sent.
 
-    A Bolna agent given a second language in the vendor's console runs that language's own
-    `system_prompt` mid-call, and nothing in this tree ever wrote the floor into it. The
+    An agent given a second language may run that language's own
+    prompt mid-call, and nothing in this tree wrote the floor into it. The
     base prompt still reads back perfect, so before `every_prompt_carries` this scored
     `applied` — on both the publish read-back and the half-hourly drift sweep — while a
     caller who switched language could be told the agent is a human.

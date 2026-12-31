@@ -222,7 +222,7 @@ async def test_a_call_live_when_the_engine_is_switched_is_finished_on_our_loop(
     await _studio_route(place)
     opened = await rings(loop, place.e164)
     handle, carrier_call = opened["engine_call_id"], opened["_carrier_call_id"]
-    _select(monkeypatch, "bolna")
+    _select(monkeypatch, "pipecat")
 
     _uploaded(s3, handle)
     assert (await report(loop, handle)).status_code == 200

@@ -1285,8 +1285,6 @@ _FIXED_HOSTS = frozenset(
         "apps/api/compliance/kyc_providers/cashfree.py",
         "apps/api/compliance/kyc_providers/digilocker.py",
         "apps/api/core/transport.py",
-        "apps/api/engine/bolna.py",
-        "apps/api/engine/bolna_actions.py",
         "apps/api/engine/carriers.py",
         "apps/api/engine/cartesia_voices.py",
         "apps/api/engine/gnani_voices.py",

@@ -47,7 +47,7 @@ from tests.hosted_voice_fakes import (
 )
 
 #: The engine `HostingEngine` answers as; the sync files withdrawals under it.
-ENGINE = "bolna"
+ENGINE = "pipecat"
 
 
 def _client() -> AsyncClient:
@@ -707,7 +707,7 @@ async def test_a_voice_no_engine_of_ours_speaks_cannot_be_added_or_enabled(
     admin: dict[str, str], hosted_rows: CatalogueRows
 ) -> None:
     """A platform voice that is not a Sarvam Clear voice was listed by the engine before
-    Bolna: it is shown, and never sold."""
+    ours: it is shown, and never sold."""
     old = await hosted_rows.add(
         "engine",
         origin="synced",

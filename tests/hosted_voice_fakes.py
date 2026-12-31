@@ -16,7 +16,6 @@ from typing import Any
 from apps.api.agents.hosted_voices import STUDIO_VOICE_PROVIDER, hosted_voice_id
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import admin_session
-from apps.api.engine.bolna import BOLNA_CAPABILITIES
 from apps.api.engine.catalogue import (
     HostedVoice,
     HostedVoiceListing,
@@ -26,6 +25,7 @@ from apps.api.engine.catalogue import (
 )
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.own_stack import CLEAR_PROVIDER, clear_voice_id
+from apps.api.engine.pipecat import PIPECAT_CAPABILITIES
 from sqlalchemy import text
 from whyb_shared.engine import AgentConfig, AgentSnapshot, ByokVoiceTuning, EngineAgentRef
 
@@ -36,7 +36,7 @@ OFF_KEY = OwnVoiceKeyState(enabled=False, scope=None, complete=False, using="non
 
 
 class HostingEngine(FakeEngine):
-    """A `HostsVoices` engine named `bolna`, recording what it was sent, with each agent's
+    """A `HostsVoices` engine named `pipecat`, recording what it was sent, with each agent's
     own-voice-key switch held as the vendor would hold it."""
 
     def __init__(
@@ -49,7 +49,7 @@ class HostingEngine(FakeEngine):
         key_state: OwnVoiceKeyState = READY_KEY,
         **kw: Any,
     ) -> None:
-        super().__init__(name="bolna", capabilities=BOLNA_CAPABILITIES, **kw)
+        super().__init__(name="pipecat", capabilities=PIPECAT_CAPABILITIES, **kw)
         self.hosted = hosted or []
         #: Voices listed in a tier the adapter does not read, by the vendor's word.
         self.unread_bands: dict[str, int] = {}

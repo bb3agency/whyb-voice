@@ -557,7 +557,7 @@ async def test_the_trial_number_is_never_recorded_against_a_client(
             await number_accounts.record_held_number(
                 session,
                 tenant_id=tenant_id,
-                provider="bolna",
+                provider="pipecat",
                 e164=TRIAL_NUMBER,
                 series="standard",
                 direction="inbound",
@@ -667,7 +667,7 @@ def platform_numbers(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     async def listed() -> list[ProvisionedNumber]:
         return [
             ProvisionedNumber(
-                e164=e164, provider="bolna", engine_number_ref=e164[1:], engine_owned=True
+                e164=e164, provider="pipecat", engine_number_ref=e164[1:], engine_owned=True
             )
             for e164 in held
         ]
@@ -675,10 +675,10 @@ def platform_numbers(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     async def recorded() -> set[str]:
         return {"918045678902"}
 
-    engine = SimpleNamespace(name="bolna", list_engine_numbers=listed)
+    engine = SimpleNamespace(name="pipecat", list_engine_numbers=listed)
     monkeypatch.setattr(trial_number, "get_engine", lambda: engine)
     monkeypatch.setattr(trial_number, "recorded_number_digits", recorded)
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
     return held
 
 

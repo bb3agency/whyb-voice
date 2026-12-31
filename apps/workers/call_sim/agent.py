@@ -99,7 +99,7 @@ def tools_for(cfg: AgentConfig) -> tuple[dict[str, Any], ...]:
         _function(
             d.name, d.description, {p.name: (p.description, p.required) for p in d.parameters}
         )
-        for d in definitions("bolna", "call-sim")
+        for d in definitions("pipecat", "call-sim")
         if d.name not in RETIRED_ACTION_NAMES
     ]
     if cfg.knowledge_tool:

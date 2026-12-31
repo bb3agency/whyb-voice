@@ -41,14 +41,11 @@ from whyb_shared.engine import (
     CallHandle,
     EngineAgentRef,
     EngineCapabilities,
-    EngineVoiceListing,
     ExecutionListing,
     ExecutionSnapshot,
     HandoffLeg,
     HandoffLegOutcome,
     HandoffSpec,
-    LlmCredentialPlacement,
-    LlmProvider,
     NumberSearch,
     NumberSpec,
     PhoneLeg,
@@ -187,7 +184,6 @@ PIPECAT_CAPABILITIES: Final = EngineCapabilities(
     number_series=frozenset({"standard"}),
     caller_id=True,
     inbound_binding=True,
-    transfer=False,
     in_call_handoff=True,
     action_tools=True,
     script_override=True,
@@ -1376,9 +1372,6 @@ class PipecatEngine:
     async def hang_up_forwarding_leg(self, handle: str) -> None:
         await self.hang_up_call(handle)
 
-    async def transfer(self, call_id: str, to: E164, warm: bool) -> None:
-        raise engine_lacks("transfer", engine=self.name)
-
     async def get_execution(self, call_id: str) -> ExecutionSnapshot:
         return _snapshot(await records.read_call(call_id))
 
@@ -1507,11 +1500,6 @@ class PipecatEngine:
 
     # --- our keys and the voices they speak ----------------------------------------------
 
-    async def set_llm_credential(
-        self, secret: str, *, provider: LlmProvider
-    ) -> LlmCredentialPlacement:
-        raise engine_lacks("llm", engine=self.name)
-
     async def own_key_state(self) -> OwnVoiceKeyState:
         return own_key_state()
 
@@ -1570,9 +1558,6 @@ class PipecatEngine:
         volume = tuning.volume if tuning is not None else None
         heard = volume if speak in (cartesia_voices.speak, koyal_voices.speak) else None
         return levelled(audio, volume=float(heard) if heard is not None else None)
-
-    async def list_voices(self) -> EngineVoiceListing:
-        raise engine_lacks("tts", engine=self.name)
 
 
 #: Samples spoken at once in one process. They are spoken on the keys live calls speak with, whose

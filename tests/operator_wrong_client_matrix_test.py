@@ -151,7 +151,7 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
     ("POST", "/v1/ops/tenants/{own:tenant_id}/calls/{their:call_id}/recording/recopy", None),
     (
         "POST",
-        "/v1/ops/engine-setup/bolna/agents",
+        "/v1/ops/engine-setup/pipecat/agents",
         {"tenant_id": "{own:tenant_id}", "agent_id": "{their:agent_id}"},
     ),
     ("POST", "/v1/ops/vendor-deletions/{own:tenant_id}/{their:task_id}/sent", {}),

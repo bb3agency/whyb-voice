@@ -6,7 +6,7 @@ it under the lock every dial takes, the dispatch pass budgets with it, and the c
 the console show it, so none can disagree with the calls themselves: it is worked out from the
 calls each time, and there is no counter that could drift from them.
 
-WHAT IS COUNTED. Two limits, each with its own count. Our call loop (or Bolna) runs so many calls
+WHAT IS COUNTED. Two limits, each with its own count. Our call loop runs so many calls
 at once; a caller put through to a person has left it. The phone company allows so many lines, and
 that caller holds two. Lines the phone company counted at its last comparison that no call of ours
 explains are taken as well (`line_capacity.Capacity.unexplained`).

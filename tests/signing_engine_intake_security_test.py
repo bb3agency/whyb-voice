@@ -43,7 +43,6 @@ from whyb_shared.engine import WEBHOOK_AUTH_BY_ENGINE
 
 # RFC 5737 documentation ranges — unroutable, so a copy-paste into a real config is inert.
 ENGINE_EGRESS_IP = "198.51.100.7"
-ATTACKER_IP = "203.0.113.9"
 EDGE_PROXY_IP = "127.0.0.1"  # inside TRUSTED_PROXY_CIDRS — our own nginx
 
 #: Derived, never listed. A fifth adapter that declares `hmac` is covered by these tests
@@ -69,19 +68,11 @@ def _event() -> tuple[str, str, dict[str, Any]]:
 
 
 @pytest.mark.parametrize("engine", SIGNING_ENGINES)
-def test_a_signing_engine_is_refused_from_every_source_address(engine: str) -> None:
-    """No source address is signature evidence, including the good one.
-
-    Three callers: a plausible engine egress address, a stranger, and a delivery whose
-    client IP could not be established at all. The verdict must be byte-identical across all
-    three — if it is not, some source-IP reasoning has leaked into the signature branch.
-    """
-    allowlisted = verify_source(engine, ENGINE_EGRESS_IP)
-    assert allowlisted.ok is False
-    assert allowlisted.method == "hmac"
-    assert allowlisted.reason == "signature verification not implemented"
-    assert verify_source(engine, ATTACKER_IP) == allowlisted
-    assert verify_source(engine, None) == allowlisted
+def test_a_signing_engine_is_refused_before_its_signature_can_be_checked(engine: str) -> None:
+    verdict = verify_source(engine)
+    assert verdict.ok is False
+    assert verdict.method == "hmac"
+    assert verdict.reason == "signature verification not implemented"
 
 
 @pytest.mark.parametrize("engine", SIGNING_ENGINES)
@@ -105,7 +96,7 @@ def test_a_signing_engine_is_refused_even_on_the_deployment_that_runs_it(
         pytest.skip(f"{engine} is deliberately not selectable as ENGINE=")
 
     monkeypatch.setattr(get_settings(), "engine", engine)
-    verdict = verify_source(engine, ENGINE_EGRESS_IP)
+    verdict = verify_source(engine)
     assert verdict.ok is False, (
         f"a deployment running ENGINE={engine} admitted an unverified signed delivery — "
         "the `none` branch's 'this engine is ours' gate has reached the `hmac` branch"
@@ -213,7 +204,7 @@ def test_an_engine_that_verifies_nothing_is_refused_outside_local(
             "engine_intake.get_settings",
             lambda env=env: real.model_copy(update={"engine": engine, "app_env": env}),
         )
-        verdict = verify_source(engine, ENGINE_EGRESS_IP)
+        verdict = verify_source(engine)
         assert verdict.ok is False, (
             f"APP_ENV={env} running ENGINE={engine} admitted a delivery nothing verified"
         )
@@ -238,7 +229,7 @@ def test_the_offline_pipeline_still_runs_on_a_developers_machine(
         "engine_intake.get_settings",
         lambda: real.model_copy(update={"engine": engine, "app_env": "local"}),
     )
-    verdict = verify_source(engine, ATTACKER_IP)
+    verdict = verify_source(engine)
     assert verdict.ok is True
     assert verdict.method == "none"
 
@@ -273,10 +264,10 @@ def test_a_refused_delivery_is_labelled_with_its_engine_and_not_unknown() -> Non
         webhook_routes.WEBHOOK_ACK,
         record=lambda elapsed, *, provider: labels.append(provider),
     )
-    for engine in ("bolna", "fake", "twilio"):
+    for engine in ("pipecat", "fake", "twilio"):
         webhook_routes._refuse(time.perf_counter(), engine, meter=spy)
 
-    assert labels == ["bolna", "fake", "unknown"]
+    assert labels == ["pipecat", "fake", "unknown"]
 
 
 def test_the_set_the_receiver_labels_is_the_set_it_authenticates() -> None:
@@ -290,14 +281,14 @@ def test_the_set_the_receiver_labels_is_the_set_it_authenticates() -> None:
     nor one dropped from it can leave the two disagreeing.
     """
     for engine in sorted(KNOWN_ENGINES):
-        assert verify_source(engine, ENGINE_EGRESS_IP).reason != "unknown engine", (
+        assert verify_source(engine).reason != "unknown engine", (
             f"{engine} is labelled as an engine we run but the receiver has no "
             "authenticity story for it"
         )
 
     for stranger in ("twilio", "vapi", "retell", ""):
         assert stranger not in KNOWN_ENGINES
-        verdict = verify_source(stranger, ENGINE_EGRESS_IP)
+        verdict = verify_source(stranger)
         assert verdict.ok is False
         assert verdict.reason == "unknown engine"
 

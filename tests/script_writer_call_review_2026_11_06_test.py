@@ -27,10 +27,7 @@ from apps.api.agents.script_lint import (
     script_problems,
     spoken_line_problems,
 )
-from apps.api.core.settings import get_settings
 from apps.workers.opening_line import PLACED_TASK
-from tests.bolna_adapter_test import _cfg as _bolna_cfg
-from tests.engine_subjects.bolna import BolnaDouble, over
 from whyb_shared.call_script import (
     CallScript,
     ConversationStage,
@@ -38,8 +35,6 @@ from whyb_shared.call_script import (
     StageBranch,
     fill_spoken_line,
 )
-from whyb_shared.engine import CallContext
-from whyb_shared.engine_scope import vendor_id
 
 
 def _stage(
@@ -141,26 +136,6 @@ NAME_CASES = json.loads(
 @pytest.mark.parametrize("case", NAME_CASES, ids=[c["text"] for c in NAME_CASES])
 def test_an_unfilled_name_goes_with_its_title(case: dict[str, Any]) -> None:
     assert fill_spoken_line(case["text"], case["values"]) == case["spoken"]
-
-
-async def test_the_dial_with_no_name_leaves_no_title_alone(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
-        monkeypatch.setattr(get_settings(), name, f"{name}-value")
-    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.whyb.example")
-    vendor = BolnaDouble()
-    engine = over(vendor)
-    ref = await engine.create_agent(_bolna_cfg())
-    ctx = CallContext(
-        from_e164="+918035739222",
-        lead_name=None,
-        opening="Hello {{lead_name}} sir, Asha from Acme. Can we talk now?",
-    )
-    await engine.start_outbound_call(ref, "+919876543210", ctx)
-    (body,) = vendor.sent("POST", "/call")
-    assert body["agent_id"] == vendor_id(ref)
-    assert body["user_data"]["first_words"] == "Hello, Asha from Acme. Can we talk now?"
 
 
 def test_a_placed_opening_must_read_without_the_name() -> None:

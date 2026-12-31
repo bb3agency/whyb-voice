@@ -367,15 +367,15 @@ async def test_the_sweep_labels_repoints_and_tidies_applications(plivo: PlivoAcc
     plivo.number(moved, app_id=foreign)
     plivo.number(idle)
     plivo.number(idle_foreign, app_id=foreign)
-    bolna_number, unknown = _digits(), _digits()
-    plivo.number(bolna_number, app_id=foreign)
+    theirs, unknown = _digits(), _digits()
+    plivo.number(theirs, app_id=foreign)
     plivo.number(unknown)
 
     ids = {d: await _our_number(tenant, agent, d) for d in (answering, moved)}
     idle_tenant, idle_agent = await _client(answers=False)
     ids[idle] = await _our_number(idle_tenant, idle_agent, idle)
     ids[idle_foreign] = await _our_number(idle_tenant, idle_agent, idle_foreign)
-    await _our_number(tenant, agent, bolna_number, provider="bolna", ref=f"bolna:{bolna_number}")
+    await _our_number(tenant, agent, theirs, provider="bolna", ref=f"bolna:{theirs}")
     get_settings().plivo_known_applications = accepted
 
     with alert_scope() as raised:
@@ -383,12 +383,12 @@ async def test_the_sweep_labels_repoints_and_tidies_applications(plivo: PlivoAcc
 
     for digits, number_id in ids.items():
         assert plivo.numbers[digits]["alias"] == str(number_id)
-    assert plivo.numbers[bolna_number]["alias"] is None
+    assert plivo.numbers[theirs]["alias"] is None
     assert plivo.numbers[unknown]["alias"] is None
     assert plivo.numbers[moved]["application"] == _uri(ours)
     assert plivo.numbers[idle]["application"] is None
     assert plivo.numbers[idle_foreign]["application"] == _uri(foreign)
-    assert plivo.numbers[bolna_number]["application"] == _uri(foreign)
+    assert plivo.numbers[theirs]["application"] == _uri(foreign)
     assert set(plivo.apps) == {ours, foreign, accepted}
     assert duplicate not in plivo.apps
     assert set(raised) == {

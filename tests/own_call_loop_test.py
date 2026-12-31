@@ -689,7 +689,8 @@ async def test_a_forwarding_tests_arrival_is_counted_by_the_phone_companys_id(
 async def test_a_number_our_carrier_holds_goes_on_answering_after_its_agent_moved(
     place: Place, loop: httpx.AsyncClient
 ) -> None:
-    """Moved to Bolna, the agent keeps what it had here for the numbers that did not move."""
+    """Moved to another engine, the agent keeps what it had here for the numbers that did not
+    move."""
     moved_to = f"bolna:{uuid.uuid4()}"
     async with tenant_session(place.tenant) as session:
         await session.execute(

@@ -33,7 +33,7 @@ MOVE_STATES: Final[tuple[MoveState, ...]] = get_args(MoveState)
 
 
 class AgentWorkspaceMove(PKMixin, TimestampMixin, Base):
-    """One agent's move into one client workspace of the engine before Bolna. Nothing writes
+    """One agent's move into one client workspace of the engine D-1124 removed. Nothing writes
     or reads it any more (D-1124); the table goes in the next release (hard rule 8)."""
 
     __tablename__ = "agent_workspace_moves"

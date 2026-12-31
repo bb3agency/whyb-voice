@@ -244,7 +244,7 @@ def test_a_rule_is_not_harmful_because_the_one_call_before_it_was_clean() -> Non
 @pytest.fixture
 def _on(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = get_settings()
-    monkeypatch.setattr(settings, "engine", "bolna")
+    monkeypatch.setattr(settings, "engine", "pipecat")
     monkeypatch.setattr(settings, "healer_enabled", True)
     monkeypatch.setattr(settings, "healer_paused_playbooks", "")
     monkeypatch.setattr(settings, "healer_shadow_playbooks", "")
@@ -287,7 +287,7 @@ async def _real_call(
                 "id": call_id,
                 "t": tenant_id,
                 "a": agent_id,
-                "e": f"bolna:{call_id.hex}",
+                "e": f"pipecat:{call_id.hex}",
                 "s": started,
             },
         )
@@ -340,7 +340,7 @@ async def _put_in(tenant_id: UUID, agent_id: UUID, kind: str = "same_opening") -
             agent_id=agent_id,
             kind=kind,
             rule=speech_heal.Rule("Start with the point itself.", "ready", "ready:1"),
-            engine="bolna",
+            engine="pipecat",
             baseline=Tally(),
             proof=None,
         )
@@ -400,7 +400,7 @@ async def test_agents_past_the_most_a_sweep_queues_have_their_turn(
 
 
 @pytest.mark.rls
-@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
+@pytest.mark.parametrize("engine", ["pipecat"])
 async def test_an_agent_on_our_call_rules_is_healed(
     _on: None, monkeypatch: pytest.MonkeyPatch, engine: str
 ) -> None:
@@ -438,7 +438,7 @@ async def test_another_client_reads_no_rule(_on: None) -> None:
             agent_id=agent_id,
             kind="same_opening",
             rule=speech_heal.Rule("Open differently.", "ready", "ready:2"),
-            engine="bolna",
+            engine="pipecat",
             baseline=Tally(),
             proof=None,
         )

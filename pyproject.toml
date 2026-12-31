@@ -153,7 +153,6 @@ source_modules = [
     "apps.workers",
 ]
 forbidden_modules = [
-    "apps.api.engine.bolna",
     "apps.api.engine.fake",
     "apps.api.engine.pipecat",
 ]

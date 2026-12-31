@@ -78,8 +78,8 @@ async def _number_id(tenant_id: uuid.UUID, e164: str) -> uuid.UUID:
 
 
 @pytest.fixture
-def on_bolna(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
+def on_our_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
 
 
 # --- the column ------------------------------------------------------------------
@@ -87,7 +87,7 @@ def on_bolna(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def test_the_column_admits_an_engine_and_still_refuses_a_free_text_provider() -> None:
     tenant_id, agent_id = await _tenant_agent()
-    await _number(tenant_id, agent_id, provider="bolna")
+    await _number(tenant_id, agent_id, provider="pipecat")
     with pytest.raises(IntegrityError):
         await _number(tenant_id, agent_id, provider="exotel")
 
@@ -95,14 +95,14 @@ async def test_the_column_admits_an_engine_and_still_refuses_a_free_text_provide
 # --- the dial gate ----------------------------------------------------------------
 
 
-async def test_on_bolna_a_registered_bolna_number_is_presented(on_bolna: None) -> None:
+async def test_on_our_loop_a_registered_number_is_presented(on_our_loop: None) -> None:
     tenant_id, agent_id = await _tenant_agent()
-    e164 = await _number(tenant_id, agent_id, provider="bolna")
+    e164 = await _number(tenant_id, agent_id, provider="pipecat")
     async with tenant_session(tenant_id) as session:
         assert await resolve_caller_id(session, agent_id=agent_id) == e164
 
 
-async def test_on_bolna_a_number_not_recorded_there_is_refused(on_bolna: None) -> None:
+async def test_on_our_loop_a_number_not_recorded_there_is_refused(on_our_loop: None) -> None:
     tenant_id, agent_id = await _tenant_agent()
     await _number(tenant_id, agent_id, provider="plivo")
     await _number(tenant_id, agent_id, provider=None)
@@ -111,37 +111,37 @@ async def test_on_bolna_a_number_not_recorded_there_is_refused(on_bolna: None) -
         assert await resolve_caller_id(session, agent_id=agent_id) is None
 
 
-async def test_on_bolna_a_number_never_registered_on_dlt_is_presented(
-    on_bolna: None,
+async def test_on_our_loop_a_number_never_registered_on_dlt_is_presented(
+    on_our_loop: None,
 ) -> None:
     """D-793: every number is inserted `pending` and no client registers on DLT (D-692), so
     the caller id cannot depend on `dlt_status`."""
     tenant_id, agent_id = await _tenant_agent()
-    e164 = await _number(tenant_id, agent_id, provider="bolna", dlt_status="pending")
+    e164 = await _number(tenant_id, agent_id, provider="pipecat", dlt_status="pending")
     async with tenant_session(tenant_id) as session:
         assert await resolve_caller_id(session, agent_id=agent_id) == e164
 
 
-async def test_on_bolna_only_an_outgoing_number_held_there_is_presented(
-    on_bolna: None,
+async def test_on_our_loop_only_an_outgoing_number_held_there_is_presented(
+    on_our_loop: None,
 ) -> None:
     tenant_id, agent_id = await _tenant_agent()
-    await _number(tenant_id, agent_id, provider="bolna", direction="inbound")
+    await _number(tenant_id, agent_id, provider="pipecat", direction="inbound")
     await _number(tenant_id, agent_id, provider="plivo", dlt_status="pending")
     await _number(tenant_id, agent_id, provider=None, dlt_status="pending")
     outgoing = await _number(
-        tenant_id, agent_id, provider="bolna", direction="outbound", dlt_status="pending"
+        tenant_id, agent_id, provider="pipecat", direction="outbound", dlt_status="pending"
     )
     async with tenant_session(tenant_id) as session:
         assert await resolve_caller_id(session, agent_id=agent_id) == outgoing
 
 
-async def test_on_bolna_a_campaign_number_set_up_for_incoming_calls_is_refused(
-    on_bolna: None,
+async def test_on_our_loop_a_campaign_number_set_up_for_incoming_calls_is_refused(
+    on_our_loop: None,
 ) -> None:
     tenant_id, agent_id = await _tenant_agent()
-    await _number(tenant_id, agent_id, provider="bolna", dlt_status="pending")
-    inbound = await _number(tenant_id, agent_id, provider="bolna", direction="inbound")
+    await _number(tenant_id, agent_id, provider="pipecat", dlt_status="pending")
+    inbound = await _number(tenant_id, agent_id, provider="pipecat", direction="inbound")
     number_id = await _number_id(tenant_id, inbound)
     async with tenant_session(tenant_id) as session:
         with pytest.raises(ProblemError) as refused:
@@ -149,27 +149,27 @@ async def test_on_bolna_a_campaign_number_set_up_for_incoming_calls_is_refused(
     assert refused.value.code == CAMPAIGN_NUMBER_UNAVAILABLE_CODE
 
 
-async def test_on_bolna_a_number_bought_for_incoming_calls_is_refused(
-    on_bolna: None,
+async def test_on_our_loop_a_number_bought_for_incoming_calls_is_refused(
+    on_our_loop: None,
 ) -> None:
     tenant_id, agent_id = await _tenant_agent()
-    await _number(tenant_id, agent_id, provider="bolna", direction="inbound")
+    await _number(tenant_id, agent_id, provider="pipecat", direction="inbound")
     async with tenant_session(tenant_id) as session:
         assert await agent_outbound_numbers(session, agent_id=agent_id) == []
         assert await resolve_caller_id(session, agent_id=agent_id) is None
 
 
-def test_the_campaign_gate_names_why_a_number_cannot_dial_on_bolna(on_bolna: None) -> None:
+def test_the_campaign_gate_names_why_a_number_cannot_dial_on_our_loop(on_our_loop: None) -> None:
     """`number_dial_refusal` backs the campaign launch gate and the number picker."""
-    assert number_dial_refusal("bolna", "both") is None
-    assert number_dial_refusal("bolna", "outbound") is None
+    assert number_dial_refusal("pipecat", "both") is None
+    assert number_dial_refusal("pipecat", "outbound") is None
     assert number_dial_refusal("plivo", "both") == LaunchBlocker(
         NUMBER_NOT_ON_CARRIER_RULE, NUMBER_NOT_ON_CARRIER_REASON
     )
     assert number_dial_refusal(None, "both") == LaunchBlocker(
         NUMBER_NOT_ON_CARRIER_RULE, NUMBER_NOT_ON_CARRIER_REASON
     )
-    assert number_dial_refusal("bolna", "inbound") == LaunchBlocker(
+    assert number_dial_refusal("pipecat", "inbound") == LaunchBlocker(
         NUMBER_INBOUND_ONLY_RULE, NUMBER_INBOUND_ONLY_REASON
     )
 
@@ -181,7 +181,7 @@ def test_the_campaign_gate_admits_any_number_on_an_engine_without_a_carrier(
     assert number_dial_refusal("plivo", "inbound") is None
 
 
-async def test_check_dispatch_admits_an_armed_agent_on_bolna(on_bolna: None) -> None:
+async def test_check_dispatch_admits_an_armed_agent_on_our_loop(on_our_loop: None) -> None:
     tenant_id, agent_id = await _tenant_agent()
     await arm_agent_for_outbound(tenant_id, agent_id)
     async with tenant_session(tenant_id) as session:
@@ -193,13 +193,13 @@ async def test_check_dispatch_admits_an_armed_agent_on_bolna(on_bolna: None) -> 
                 text("SELECT provider FROM phone_numbers WHERE agent_id = :a"), {"a": agent_id}
             )
         ).scalar_one()
-    assert provider == "bolna"
+    assert provider == "pipecat"
     assert decision.allowed, decision.rule
 
 
-async def test_another_tenants_bolna_number_is_zero_rows(on_bolna: None) -> None:
+async def test_another_tenants_number_is_zero_rows(on_our_loop: None) -> None:
     a_tenant, a_agent = await _tenant_agent()
-    await _number(a_tenant, a_agent, provider="bolna")
+    await _number(a_tenant, a_agent, provider="pipecat")
     b_tenant, _b_agent = await _tenant_agent()
     async with tenant_session(b_tenant) as session:
         seen = (
@@ -223,7 +223,7 @@ async def test_the_record_route_refuses_a_provider_whose_engine_cannot_be_reache
         "Authorization": f"Bearer {token}",
         "X-Confirm-Action": f"provision_number:{tenant_id}",
     }
-    body = {"e164": _e164("140"), "series": "140", "provider": "bolna", "direction": "both"}
+    body = {"e164": _e164("140"), "series": "140", "provider": "pipecat", "direction": "both"}
     async with _client() as http:
         refused = await http.post(NUMBERS.format(tenant_id=tenant_id), json=body, headers=headers)
     assert refused.status_code == 422

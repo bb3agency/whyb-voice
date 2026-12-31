@@ -103,8 +103,8 @@ def test_a_value_nobody_said_verbatim_produces_no_anchor_at_all() -> None:
 
 
 def test_a_call_whose_lines_have_no_times_keeps_its_markers_on_their_lines() -> None:
-    """Bolna sends a transcript with no times at all, so every one of its calls had none of
-    the moments its owner must act on."""
+    """A transcript may carry no times at all, and its call still has the moments its owner must
+    act on."""
     untimed = [_Turn(idx=t.idx, speaker=t.speaker, text=t.text, start_ms=None) for t in CALL]
     derived = derive_moments(
         turns=untimed,

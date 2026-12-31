@@ -1806,7 +1806,7 @@ export interface paths {
         };
         /**
          * Numbers that account holds and no client has
-         * @description Read live from the platform. Leaves out every number recorded for a client and the ones WHYB Voice's own test calls ring from. With `tenant_id`, that client's numbers on our own carrier account that another platform answers are listed too, marked `moves`.
+         * @description Read live from the platform. Leaves out every number recorded for a client and the ones WHYB Voice's own test calls ring from.
          */
         get: operations["read_held_numbers_v1_admin_numbers_accounts__engine__held_get"];
         put?: never;
@@ -24277,7 +24277,7 @@ export interface components {
             /** E164 */
             e164: string;
             /** Engine */
-            engine?: ("plivo" | "bolna" | "pipecat") | null;
+            engine?: ("plivo" | "pipecat") | null;
             /** Monthly Price Usd */
             monthly_price_usd: number | string;
             /** Provider */
@@ -25146,7 +25146,7 @@ export interface components {
          *     moment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).
          *     `precision` says how much to trust the
          *     TIME: `approximate` when the turn's time is the voice platform's rough position (a call
-         *     on the engine before Bolna), shown as "~0:21" and played from a couple of seconds earlier.
+         *     on the engine D-1124 removed), shown as "~0:21" and played from a couple of seconds earlier.
          */
         CallMomentOut: {
             /** At Ms */
@@ -27326,9 +27326,9 @@ export interface components {
         ChangeEngineIn: {
             /**
              * Engine
-             * @enum {string}
+             * @constant
              */
-            engine: "bolna" | "pipecat";
+            engine: "pipecat";
         };
         /** ChargeOut */
         ChargeOut: {
@@ -32635,7 +32635,7 @@ export interface components {
              * To
              * @enum {string}
              */
-            to: "fake" | "bolna" | "pipecat";
+            to: "fake" | "pipecat";
         };
         /** EngineSwitchOut */
         EngineSwitchOut: {
@@ -32646,7 +32646,7 @@ export interface components {
              * Selected
              * @enum {string}
              */
-            selected: "fake" | "bolna" | "pipecat";
+            selected: "fake" | "pipecat";
         };
         /** EntryChangeIn */
         EntryChangeIn: {
@@ -35187,11 +35187,6 @@ export interface components {
             monthly_rental_inr?: string | null;
             /** Monthly Rental Usd */
             monthly_rental_usd: string | null;
-            /**
-             * Moves
-             * @default false
-             */
-            moves: boolean;
             /** Provider */
             provider: string | null;
             /**
@@ -36525,7 +36520,7 @@ export interface components {
         /** JourneyOut */
         JourneyOut: {
             /** Account */
-            account: ("plivo" | "bolna" | "exotel" | "other") | null;
+            account: ("plivo" | "exotel") | null;
             /** Account Label */
             account_label: string | null;
             application: components["schemas"]["JourneyApplicationOut"] | null;
@@ -36540,7 +36535,7 @@ export interface components {
             /** Client */
             client: string;
             /** Engine */
-            engine: ("bolna" | "pipecat") | null;
+            engine: "pipecat" | null;
             /** In Own Name */
             in_own_name: boolean;
             /** Kyc Status */
@@ -40070,7 +40065,7 @@ export interface components {
              * Engine
              * @enum {string}
              */
-            engine: "plivo" | "bolna" | "pipecat";
+            engine: "plivo" | "pipecat";
             /** In Use */
             in_use: boolean;
             /** Label */
@@ -41066,10 +41061,6 @@ export interface components {
             available: boolean;
             /** Blocker */
             blocker: string | null;
-            /** Business Review Note */
-            business_review_note: string | null;
-            /** Business Review Takes */
-            business_review_takes?: ("minutes" | "a_day") | null;
             /** Business Status */
             business_status: string | null;
             /** Business Submitted At */
@@ -42280,7 +42271,7 @@ export interface components {
              * Engine
              * @enum {string}
              */
-            engine: "fake" | "bolna" | "pipecat";
+            engine: "fake" | "pipecat";
             /** Engine Label */
             engine_label: string;
             /** Enough Calls */
@@ -43075,7 +43066,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "plivo" | "bolna" | "pipecat";
+            provider: "plivo" | "pipecat";
             /** Purpose */
             purpose?: string | null;
             /**
@@ -44784,9 +44775,9 @@ export interface components {
         RecordApplicationIn: {
             /**
              * Engine
-             * @enum {string}
+             * @constant
              */
-            engine: "bolna" | "pipecat";
+            engine: "pipecat";
             /** Reason */
             reason?: string | null;
             /** Reference */
@@ -46983,9 +46974,9 @@ export interface components {
         SendPapersIn: {
             /**
              * Engine
-             * @enum {string}
+             * @constant
              */
-            engine: "bolna" | "pipecat";
+            engine: "pipecat";
         };
         /** SentIn */
         SentIn: {
@@ -49201,7 +49192,7 @@ export interface components {
              * Engine
              * @enum {string}
              */
-            engine: "fake" | "bolna" | "pipecat";
+            engine: "fake" | "pipecat";
             /** Held */
             held: boolean;
             /** Held Since */
@@ -49255,7 +49246,7 @@ export interface components {
              * To
              * @enum {string}
              */
-            to: "fake" | "bolna" | "pipecat";
+            to: "fake" | "pipecat";
             /** To Label */
             to_label: string;
             to_move: components["schemas"]["ClientsToMoveOut"];
@@ -49287,7 +49278,7 @@ export interface components {
              * From Engine
              * @enum {string}
              */
-            from_engine: "fake" | "bolna" | "pipecat";
+            from_engine: "fake" | "pipecat";
             /** From Label */
             from_label: string;
             /**
@@ -49306,7 +49297,7 @@ export interface components {
              * To Engine
              * @enum {string}
              */
-            to_engine: "fake" | "bolna" | "pipecat";
+            to_engine: "fake" | "pipecat";
             /** To Label */
             to_label: string;
             /** Total */
@@ -49609,7 +49600,7 @@ export interface components {
             /** Certificate */
             certificate?: ("registration" | "gst") | null;
             /** Engine */
-            engine?: ("bolna" | "pipecat") | null;
+            engine?: "pipecat" | null;
             /** Note */
             note?: string | null;
             /** Tenant Ids */
@@ -53491,8 +53482,6 @@ export interface components {
              * @enum {string}
              */
             certificate: "registration" | "gst";
-            /** Must */
-            must: boolean;
             /** Name */
             name: string;
             /** On File */
@@ -53554,7 +53543,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "razorpay" | "resend" | "google_calendar" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare" | "plivo_heard";
+            key: "razorpay" | "resend" | "google_calendar" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "lead_sources" | "pipecat_cloud" | "cloudflare" | "plivo_heard";
             /** Last Received At */
             last_received_at: string | null;
             /** Last Refused At */
@@ -57452,7 +57441,7 @@ export interface operations {
     list_new_numbers_v1_admin_new_numbers_get: {
         parameters: {
             query?: {
-                engine?: ("bolna" | "pipecat") | null;
+                engine?: "pipecat" | null;
                 limit?: number;
             };
             header?: never;
@@ -57517,7 +57506,7 @@ export interface operations {
     read_one_new_number_v1_admin_new_numbers__tenant_id__get: {
         parameters: {
             query?: {
-                engine?: ("bolna" | "pipecat") | null;
+                engine?: "pipecat" | null;
             };
             header?: never;
             path: {
@@ -57816,12 +57805,10 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
-                /** @description The client a number is wanted for. */
-                tenant_id?: string | null;
             };
             header?: never;
             path: {
-                engine: "plivo" | "bolna" | "pipecat";
+                engine: "plivo" | "pipecat";
             };
             cookie?: never;
         };
@@ -57855,7 +57842,7 @@ export interface operations {
                 provider?: string | null;
                 limit?: number;
                 /** @description The account to search in. */
-                engine?: ("plivo" | "bolna" | "pipecat") | null;
+                engine?: ("plivo" | "pipecat") | null;
             };
             header?: never;
             path?: never;
@@ -86483,7 +86470,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86516,7 +86503,7 @@ export interface operations {
                 "x-confirm-action"?: string | null;
             };
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86553,7 +86540,7 @@ export interface operations {
                 "x-confirm-action"?: string | null;
             };
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86584,7 +86571,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86615,7 +86602,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86648,7 +86635,7 @@ export interface operations {
                 "x-confirm-action"?: string | null;
             };
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86679,7 +86666,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86710,7 +86697,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86741,7 +86728,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86776,7 +86763,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86810,7 +86797,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                engine: "fake" | "bolna" | "pipecat";
+                engine: "fake" | "pipecat";
             };
             cookie?: never;
         };
@@ -86963,7 +86950,7 @@ export interface operations {
     preview_engine_switch_v1_ops_engine_switch_preview_get: {
         parameters: {
             query: {
-                to: "fake" | "bolna" | "pipecat";
+                to: "fake" | "pipecat";
             };
             header?: never;
             path?: never;
@@ -90423,7 +90410,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "razorpay" | "resend" | "google_calendar" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "bolna" | "lead_sources" | "pipecat_cloud" | "cloudflare" | "plivo_heard";
+                key: "razorpay" | "resend" | "google_calendar" | "whatsapp" | "kyc" | "plivo" | "plivo_ucc" | "lead_sources" | "pipecat_cloud" | "cloudflare" | "plivo_heard";
             };
             cookie?: never;
         };

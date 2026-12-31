@@ -1003,7 +1003,7 @@ server {
 # POLICY, restated here because it is the one server block whose rules are inverted
 # (DEPLOYMENT §5.2): NEVER maintenance-gated, NEVER behind auth_request, NEVER challenged
 # at the edge. An engine callback that meets a maintenance page or a bot challenge is a
-# lost call, and Bolna sends no retry (D-31) — the reconciliation poller is the only
+# lost call where the sender does not retry (D-31): the reconciliation poller is the only
 # recovery and it runs on a 10-minute tick.
 server {
     listen 443 ssl;

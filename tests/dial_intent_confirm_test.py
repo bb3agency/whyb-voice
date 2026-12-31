@@ -9,7 +9,7 @@ proved everywhere — `lead_dial_routes_test`, `dispatch_budget_test` and
 The half nobody had executed is the one where the stamp does NOT land, and it is the
 half that decides whether a phone that already rang is a call record or a mystery:
 
-1. **The poller got there first.** Bolna is unsigned, so the reconciliation poller is
+1. **The poller got there first.** A report may never arrive, so the reconciliation poller is
    the truth (TRD §5) and it creates rows for executions it discovers. It can therefore
    already hold a row for THIS execution by the time we come to stamp ours. The
    `NOT EXISTS` guard is what stops the stamp; without it the unique index would abort a

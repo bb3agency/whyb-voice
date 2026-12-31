@@ -24,7 +24,7 @@ MONEY (hard rule 7)
 * **NUMERIC INR, never float.** The vendor quotes dollars; `phone_numbers
   .monthly_rental_usd` holds the dollars as `NUMERIC(12,4)`, and the rupee is computed
   here, once, and stored in `unit_cost_paid`.
-* **THE RATE IS THE MONTH'S, NOT THE PURCHASE'S.** Bolna debits its wallet in dollars on
+* **THE RATE IS THE MONTH'S, NOT THE PURCHASE'S.** A rent stated in dollars is charged on
   the renewal date, so our rupee cost genuinely differs month to month. Freezing the
   purchase-day rate onto the row would produce a ledger that disagrees with the bank by a
   little, for ever, in a direction nobody could reconstruct. `core/fx.usd_inr_rate_now` is

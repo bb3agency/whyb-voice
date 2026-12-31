@@ -254,7 +254,7 @@ async def test_the_halt_records_its_reason_and_the_release_clears_it() -> None:
     """
     token = await _make_admin()
     auth = {"Authorization": f"Bearer {token}"}
-    reason = "Bolna outage — every dial failing (INC-2031)"
+    reason = "Voice platform outage — every dial failing (INC-2031)"
     watermark = await _last_audit_id()
 
     try:

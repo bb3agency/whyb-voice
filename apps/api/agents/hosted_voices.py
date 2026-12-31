@@ -1,6 +1,6 @@
 """Voices an ENGINE hosts, curated by an operator and offered to clients (D-687, D-688).
 
-On an engine that speaks voices it hosts (`engine/catalogue.HostsVoices`: Bolna and our own
+On an engine that speaks voices it hosts (`engine/catalogue.HostsVoices`: our own
 call loop) the voice catalogue is NOT the cached `<model>:<speaker>` catalogue. Its rows live
 in the same table (`platform_voice_catalog`) and are told apart by their id, which is
 namespaced by where the voice comes from:
@@ -9,8 +9,8 @@ namespaced by where the voice comes from:
   or Gnani's Timbre (`own_stack.gnani_voice_id`), which only our own call loop speaks and only an
   operator's switch offers, to everybody or to the accounts that test it
   (`engine/clear_companies.ClearCompany.ready`); cached under the band the Clear
-  minute is priced at (`engine_minutes.clear_rate_key`). Rows of the voices of the engine before
-  Bolna stay in the table for history; no engine speaks them (`speaks_here`), so none is sold or
+  minute is priced at (`engine_minutes.clear_rate_key`). Rows of the voices of the engine D-1124
+  removed stay in the table for history; no engine speaks them (`speaks_here`), so none is sold or
   offered.
 * `byok:<id>` — a voice of our Cartesia key, sold as STUDIO and metered at the own-voice rate
   (`billing/engine_minutes.own_voice_rate_key`) plus Cartesia's own charge to our key.
@@ -149,7 +149,7 @@ def parse_hosted_voice_id(voice_id: str | None) -> HostedVoiceRef | None:
 
 
 #: A Clear voice on our own keys: Sarvam's Bulbul, as `engine/own_stack.clear_voice_id` names
-#: it. Bolna and our own loop speak these.
+#: it.
 _SARVAM_CLEAR: Final = re.compile(r"^engine:sarvam-v\d+-")
 
 
@@ -165,8 +165,8 @@ def is_own_stack_clear(voice_id: str | None) -> bool:
 
 def speaks_here(engine: str, voice_id: str | None) -> bool:
     """Can `engine` speak this hosted voice? Studio voices are ours on every engine, and so is
-    a Sarvam Clear voice; a Gnani or Koyal one is our own loop's alone (Bolna's pages name
-    neither); an `engine:` voice of the engine before Bolna is spoken nowhere. The fake speaks
+    a Sarvam Clear voice; a Gnani or Koyal one is our own loop's alone; any other `engine:`
+    voice is the engine's D-1124 removed, spoken nowhere. The fake speaks
     whatever a test gives it."""
     ref = parse_hosted_voice_id(voice_id)
     if ref is None or ref.source == "byok" or engine == "fake":
@@ -194,7 +194,7 @@ def rung_of_source(engine: str, source: HostedVoiceSource) -> VoiceTier:
 
 
 def voice_not_sold(row: HostedVoiceRow) -> ProblemError:
-    """A voice no engine of ours speaks: a row the engine before Bolna listed."""
+    """A voice no engine of ours speaks: a row the engine D-1124 removed listed."""
     return ProblemError(
         kind="business_rule",
         code="voice_not_sold",

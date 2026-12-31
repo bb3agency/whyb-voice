@@ -1056,17 +1056,12 @@ async def archive_agent(
     released (below), which is the half that matters: inbound is answered by whatever the
     vendor has bound to a number and nothing in our database is consulted, so a retired
     agent whose bindings survived would go on picking up. The vendor's AGENT OBJECT is left
-    standing, and `VoiceEngine.delete_agent` is deliberately NOT called here — deleting an
-    agent at Bolna destroys all of its batches and executions with it
-    (VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/api-reference/agent/v2/delete.md`
-    lines 7 and 10, read 4 Sep 2026), and those executions are the vendor-side record of
-    calls we hold a retention obligation over (SECURITY-COMPLIANCE §4). An object nothing
+    standing, and `VoiceEngine.delete_agent` is deliberately NOT called here: deleting an
+    agent at a voice platform can take the platform's own record of its calls with it, and we
+    hold a retention obligation over those (SECURITY-COMPLIANCE §4). An object nothing
     is bound to cannot be rung, `check_dispatch` refuses to dial it and
     `assert_assignable` refuses to put it on a campaign, so what is left standing is
-    unreachable rather than loose. What it COSTS to leave standing is UNKNOWN in the strict
-    sense — the mirrored vendor documentation carries no per-agent standing charge that a
-    search of it found, and no reading of their live pricing page has been made from here
-    (`www.bolna.ai` is egress-blocked). The one caller of `delete_agent` stays what it was:
+    unreachable rather than loose. The one caller of `delete_agent` stays what it was:
     `agents/service.py`'s orphan compensator, whose subject is an agent minted seconds ago
     that has never taken a call.
 

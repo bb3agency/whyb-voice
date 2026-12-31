@@ -28,7 +28,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import create_org_with_receptionist
-from tests.engine_switch_test import Account, NamedEngine, _select
+from tests.engine_switch_test import Account, NamedEngine
 from tests.engine_switch_test import account as account
 from tests.engine_switch_test import engines as engines
 from whyb_shared.engine import AvailableNumber, ProvisionedNumber
@@ -98,27 +98,6 @@ async def _give(account: Account, provider: str, e164: str, headers: dict[str, s
         )
 
 
-async def test_the_next_engines_account_is_offered_before_the_switch(
-    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    headers = await _headers()
-    free, taken = _e164(), _e164()
-    _hold(monkeypatch, engines["pipecat"], free, taken)
-    async with _http() as http:
-        accounts = await http.get("/v1/admin/numbers/accounts", headers=headers)
-        assert accounts.status_code == 200, accounts.text
-        assert [(a["engine"], a["in_use"]) for a in accounts.json()] == [
-            ("bolna", True),
-            ("pipecat", False),
-        ]
-        given = await _give(account, "pipecat", taken, headers)
-        assert given.status_code == 201, given.text
-        held = await http.get("/v1/admin/numbers/accounts/pipecat/held", headers=headers)
-        assert [n["e164"] for n in held.json()] == [free]
-        unknown = await http.get("/v1/admin/numbers/accounts/plivo/held", headers=headers)
-        assert unknown.json()["type"].endswith("number_account_not_reachable")
-
-
 async def test_a_number_given_is_ours_is_on_the_first_line_and_is_paid_for_by_the_client(
     account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -134,12 +113,12 @@ async def test_a_number_given_is_ours_is_on_the_first_line_and_is_paid_for_by_th
 
     monkeypatch.setattr(number_accounts, "attested_price_inr", priced)
     number = _e164()
-    _hold(monkeypatch, engines["bolna"], number)
-    given = await _give(account, "bolna", number, headers)
+    _hold(monkeypatch, engines["pipecat"], number)
+    given = await _give(account, "pipecat", number, headers)
     assert given.status_code == 201, given.text
     row = await _row(account, given.json()["id"])
-    assert row.provider == "bolna"
-    assert row.engine_number_ref == f"bolna:{number[1:]}"
+    assert row.provider == "pipecat"
+    assert row.engine_number_ref == f"pipecat:{number[1:]}"
     assert row.engine_owned is True
     assert row.monthly_rental_usd == Decimal("5")
     assert row.client_inr_per_month == Decimal("700")
@@ -159,7 +138,7 @@ async def test_a_number_given_is_ours_is_on_the_first_line_and_is_paid_for_by_th
         )
         assert back.status_code == 204, back.text
     assert (await _row(account, given.json()["id"])).released_at is not None
-    assert [n.e164 for n in await number_accounts.free_numbers("bolna")] == [number]
+    assert [n.e164 for n in await number_accounts.free_numbers("pipecat")] == [number]
 
 
 async def test_another_clients_number_is_not_put_under_this_ones_documents(
@@ -168,8 +147,8 @@ async def test_another_clients_number_is_not_put_under_this_ones_documents(
     """Two operators with the same list open. The second press is refused, and the phone company
     is not asked to move the first client's number into the second one's name."""
     headers, number = await _headers(), _e164()
-    _hold(monkeypatch, engines["bolna"], number)
-    assert (await _give(account, "bolna", number, headers)).status_code == 201
+    _hold(monkeypatch, engines["pipecat"], number)
+    assert (await _give(account, "pipecat", number, headers)).status_code == 201
     asked: list[str] = []
 
     async def moved(*_args: Any, e164: str, **_more: Any) -> None:
@@ -190,64 +169,13 @@ async def test_another_clients_number_is_not_put_under_this_ones_documents(
             json={
                 "e164": number,
                 "series": "standard",
-                "provider": "bolna",
+                "provider": "pipecat",
                 "direction": "both",
             },
             headers={**headers, "X-Confirm-Action": f"provision_number:{other['id']}"},
         )
     assert refused.status_code == 409 and refused.json()["type"].endswith("number_taken")
     assert asked == []
-
-
-async def test_a_number_on_an_engine_not_in_use_waits_on_the_line_without_being_bound(
-    account: Account, engines: dict[str, NamedEngine], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    headers = await _headers()
-    number = _e164()
-    _hold(monkeypatch, engines["pipecat"], number)
-    given = await _give(account, "pipecat", number, headers)
-    row = await _row(account, given.json()["id"])
-    assert row.inbound_line_id == account.line_id
-    assert engines["pipecat"].inbound_agent_for(row.engine_number_ref) is None
-    # The switch makes the line there, and the line's numbers ring from then on.
-    from apps.api.inbound.publish import put_line_live
-
-    await put_line_live(tenant_id=account.tenant_id, line_id=account.line_id)
-    _select(monkeypatch, "pipecat")
-    await account.move("pipecat")
-    assert (
-        engines["pipecat"].inbound_agent_for(row.engine_number_ref)
-        == (await account.refs())["line"]
-    )
-
-
-@pytest.mark.parametrize(("recorded", "stated"), [(None, None), ("INR", "INR"), ("USD", "USD")])
-async def test_a_rent_is_named_in_the_currency_of_the_account_that_charges_it(
-    account: Account,
-    engines: dict[str, NamedEngine],
-    monkeypatch: pytest.MonkeyPatch,
-    recorded: str | None,
-    stated: str | None,
-) -> None:
-    """Plivo's is in what an operator confirmed, and in nothing while nobody has: 2.50 of a
-    number that is ₹200 a month must not be read as rupees (D-1138)."""
-    monkeypatch.setattr(get_settings(), "plivo_rent_currency", recorded)
-    monkeypatch.setattr(get_settings(), "plivo_inr_per_usd", None)
-    headers = await _headers()
-    number = _e164()
-    _hold(monkeypatch, engines["pipecat"], number)
-    async with _http() as http:
-        accounts = (await http.get("/v1/admin/numbers/accounts", headers=headers)).json()
-        assert {a["engine"]: a["rent_currency"] for a in accounts} == {
-            "bolna": "USD",
-            "pipecat": stated,
-        }
-    await _give(account, "pipecat", number, headers)
-    async with _http() as http:
-        rows = (
-            await http.get(f"/v1/admin/numbers/tenants/{account.tenant_id}", headers=headers)
-        ).json()
-    assert [r["rent_currency"] for r in rows if r["e164"] == number] == [stated]
 
 
 async def test_a_rent_plivo_states_as_2_50_reads_200_rupees_once_confirmed(
@@ -308,7 +236,7 @@ async def test_buying_is_refused_until_permitted_and_then_records_the_rent(
 
         monkeypatch.setattr(get_settings(), "number_resale_authorization", "VNO-1")
         accounts = (await http.get("/v1/admin/numbers/accounts", headers=headers)).json()
-        assert [a["buying_blocked"] for a in accounts] == [None, None]
+        assert [a["buying_blocked"] for a in accounts] == [None]
         offers = (
             await http.get("/v1/admin/numbers/available?engine=pipecat", headers=headers)
         ).json()
@@ -351,18 +279,8 @@ async def test_a_free_trials_shared_number_works_on_the_engines_with_one_account
     assert trial_calling_ready()
     # And it is never offered to a client.
     await platform_line("trial_caller_number", number)
-    _hold(monkeypatch, engines["bolna"], number)
-    assert await number_accounts.free_numbers("bolna") == []
-
-
-async def test_every_setting_a_call_ignores_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "plivo")
-    assert {"loudness", "emotion", "waits_for_hello"} <= settings_not_followed("bolna")
-    assert "background_sound" not in settings_not_followed("bolna")
-    monkeypatch.setattr(get_settings(), "bolna_telephony_provider", "trunk")
-    assert "background_sound" in settings_not_followed("bolna")
-    # Our own loop follows every one of them (D-1118).
-    assert settings_not_followed("pipecat") == frozenset()
+    _hold(monkeypatch, engines["pipecat"], number)
+    assert await number_accounts.free_numbers("pipecat") == []
 
 
 # --- a number in a client's own sub-account at the phone company (D-1126) -------------------------
@@ -462,3 +380,38 @@ async def test_a_number_already_in_this_clients_own_sub_account_is_given(
     number = _e164()
     _hold_in(monkeypatch, engines["pipecat"], number, _OWN)
     assert (await _record(account, number, under_own_application=True)).number_id
+
+
+@pytest.mark.parametrize(("recorded", "stated"), [(None, None), ("INR", "INR"), ("USD", "USD")])
+async def test_a_rent_is_named_in_the_currency_of_the_account_that_charges_it(
+    account: Account,
+    engines: dict[str, NamedEngine],
+    monkeypatch: pytest.MonkeyPatch,
+    recorded: str | None,
+    stated: str | None,
+) -> None:
+    """Plivo's is in what an operator confirmed, and in nothing while nobody has: 2.50 of a
+    number that is ₹200 a month must not be read as rupees (D-1138)."""
+    monkeypatch.setattr(get_settings(), "plivo_rent_currency", recorded)
+    monkeypatch.setattr(get_settings(), "plivo_inr_per_usd", None)
+    headers = await _headers()
+    number = _e164()
+    _hold(monkeypatch, engines["pipecat"], number)
+    async with _http() as http:
+        accounts = (await http.get("/v1/admin/numbers/accounts", headers=headers)).json()
+        assert {a["engine"]: a["rent_currency"] for a in accounts} == {"pipecat": stated}
+    await _give(account, "pipecat", number, headers)
+    async with _http() as http:
+        rows = (
+            await http.get(f"/v1/admin/numbers/tenants/{account.tenant_id}", headers=headers)
+        ).json()
+    assert [r["rent_currency"] for r in rows if r["e164"] == number] == [stated]
+
+
+async def test_every_setting_a_call_ignores_is_named() -> None:
+    # Our own loop follows every one of them (D-1118), and a voice follows an emotion in English
+    # alone.
+    assert settings_not_followed("pipecat") == frozenset()
+    assert settings_not_followed("pipecat", "en-IN") == frozenset()
+    assert settings_not_followed("pipecat", "te-IN") == {"emotion"}
+    assert settings_not_followed("fake") == frozenset()

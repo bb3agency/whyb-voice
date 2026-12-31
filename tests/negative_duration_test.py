@@ -2,7 +2,7 @@
 
 `ExecutionSnapshot.duration_s` is `int | None` with no floor, and both adapters build it
 as `int(duration) if isinstance(duration, int | float) else None`
-(`apps/api/engine/bolna.py`, `apps/api/engine/cartesia.py`). A `-1` "unknown" sentinel, or
+(`apps/api/engine/pipecat.py`). A `-1` "unknown" sentinel, or
 a duration derived from two clocks that disagree, therefore arrives in `_meter` as a real
 quantity and is multiplied through the whole money path.
 

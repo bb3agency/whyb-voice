@@ -1107,8 +1107,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/trial-number": BoundedByConstruction(
         by=(
             "the numbers our ONE engine account holds that no client has recorded: what we rent "
-            "on that account, read in one listing (Bolna `GET /phone-numbers/all`; the trunk "
-            "and our own loop list the carrier numbers we configured)."
+            "on that account, read in one listing of the carrier numbers we configured."
         )
     ),
     # --- D-699 Razorpay payments ----------------------------------------------------------
@@ -1180,9 +1179,8 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/numbers/own/cities": BoundedByConstruction(
         by=(
             "one entry per region among one search's Indian numbers "
-            "(`campaigns/own_numbers.available_cities`): India's states and union "
-            "territories on Bolna, and at most `own_numbers.READ_MAX` (200) numbers read on "
-            "our own loop's phone company."
+            "(`campaigns/own_numbers.available_cities`): at most "
+            "`own_numbers.READ_MAX` (200) numbers read on our own loop's phone company."
         )
     ),
     "POST /v1/admin/engine-agents/tenants/{tenant_id}/agent-engine-retirement": (

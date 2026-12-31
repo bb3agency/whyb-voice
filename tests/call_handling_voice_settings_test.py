@@ -350,7 +350,7 @@ async def test_an_attached_engine_number_is_reported_to_the_config(
     number held by another provider than the selected engine, does not count."""
     from apps.api.core.settings import get_settings
 
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
     tenant_id, agent_id, _ = await _tenant()
 
     async def attached() -> bool:
@@ -365,14 +365,14 @@ async def test_an_attached_engine_number_is_reported_to_the_config(
             text(
                 "INSERT INTO phone_numbers (id, tenant_id, agent_id, e164, provider, "
                 "engine_number_ref, released_at, created_at, updated_at) VALUES (:id, :tid, "
-                ":aid, :e164, 'bolna', :ref, now(), now(), now())"
+                ":aid, :e164, 'pipecat', :ref, now(), now(), now())"
             ),
             {
                 "id": number_id,
                 "tid": tenant_id,
                 "aid": agent_id,
                 "e164": f"+9180{uuid.uuid4().int % 10**8:08d}",
-                "ref": f"bolna:{uuid.uuid4()}",
+                "ref": f"pipecat:{uuid.uuid4()}",
             },
         )
     assert await attached() is False, "a released number is not attached"
@@ -388,7 +388,7 @@ async def test_an_attached_engine_number_is_reported_to_the_config(
                 "UPDATE agents SET status = 'live', direction = 'inbound', "
                 "engine_agent_ref = :ref WHERE id = :aid"
             ),
-            {"ref": f"bolna:{uuid.uuid4()}", "aid": agent_id},
+            {"ref": f"pipecat:{uuid.uuid4()}", "aid": agent_id},
         )
     assert await attached() is True
     # An outbound-only agent is lent the number to call out on, and the platform places calls

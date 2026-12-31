@@ -211,6 +211,7 @@ UNWIRED_BASELINE: dict[str, str] = {
     "TenantEngineWorkspace.agent_allowance": _D1124_REASON,
     "TenantEngineWorkspace.business_checked_at": _D1124_REASON,
     "TenantEngineWorkspace.business_document_id": _D1124_REASON,
+    "TenantEngineWorkspace.business_review_note": _D1124_REASON,
     "TenantEngineWorkspace.external_ref": _D1124_REASON,
     "TenantEngineWorkspace.last_error_code": _D1124_REASON,
     "TenantEngineWorkspace.own_model_checked_at": _D1124_REASON,
@@ -308,7 +309,7 @@ UNWIRED_BASELINE: dict[str, str] = {
         "adapter gains a staging clone (pilot gate 5)"
     ),
     "Campaign.engine_campaign_ref": (
-        "the id Bolna's own campaign object would carry. TRD §5 lists engine campaigns "
+        "the id an engine's own campaign object would carry. TRD §5 lists engine campaigns "
         "as UNVERIFIED, so dispatch runs in our layer and writes nothing here; closes "
         "with the campaign built-in verification or is dropped in a two-step (rule 8)"
     ),

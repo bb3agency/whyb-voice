@@ -7,34 +7,19 @@ console's `call_temperature_tenths` governs the in-call model again.
 
 from __future__ import annotations
 
-import pytest
-from apps.api.core.settings import get_settings
+from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.publish_view import publish_view
-from tests.agent_config_fixtures import _cfg
-from tests.engine_subjects.bolna import BolnaDouble, over
+from tests.loop_session import loop_cfg, session_for
 from whyb_shared.engine import IN_CALL_MODEL_DEFAULT, call_temperature
-from whyb_shared.engine_scope import vendor_id
 
 
-async def test_our_gemini_3_model_runs_at_the_console_temperature(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    for name in ("sarvam_voice_api_key", "gemini_api_key"):
-        monkeypatch.setattr(get_settings(), name, f"{name}-value")
-    vendor = BolnaDouble()
-    cfg = _cfg(
-        temperature=0.3,
-        engine_own_model=IN_CALL_MODEL_DEFAULT,
-        engine_voice_id="sarvam-v3-priya",
-        webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
-    )
+def test_our_gemini_3_model_runs_at_the_console_temperature() -> None:
+    cfg = loop_cfg(temperature=0.3, engine_own_model=IN_CALL_MODEL_DEFAULT)
     assert call_temperature(cfg) == 0.3
-    ref = await over(vendor).create_agent(cfg)
-    task = vendor.agents[vendor_id(ref)]["tasks"][0]
-    assert task["tools_config"]["llm_agent"]["llm_config"]["temperature"] == 0.3
+    assert session_for(cfg).thinking.temperature == 0.3
 
 
 def test_what_was_sent_shows_the_temperature_the_call_runs_at() -> None:
-    cfg = _cfg(temperature=0.3, engine_own_model=IN_CALL_MODEL_DEFAULT)
-    view = publish_view(over(BolnaDouble()), cfg)
+    cfg = loop_cfg(temperature=0.3, engine_own_model=IN_CALL_MODEL_DEFAULT)
+    view = publish_view(PipecatEngine(), cfg)
     assert {s.key: s.value for s in view.settings}["temperature"] == "0.3"

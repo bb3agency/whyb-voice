@@ -397,9 +397,9 @@ def judge(engine: VoiceEngine, cfg: AgentConfig, snapshot: AgentSnapshot) -> Pub
         if cfg.opening_line.strip()
         else None
     )
-    # EVERY prompt the engine will run, not only the one we published. On Bolna a
-    # console-added language carries its own `system_prompt` that the platform switches to
-    # mid-call, and nothing in this tree ever wrote the floor into it — so scoring the base
+    # EVERY prompt the engine will run, not only the one we published. A
+    # language added beside the base may carry a prompt of its own that the engine switches to
+    # mid-call, and nothing in this tree wrote the floor into it — so scoring the base
     # prompt alone answered `True` about a string that is not in the path for the language
     # the caller switched into (`AgentSnapshot.alternate_prompts`). The script and
     # disclosure checks deliberately stay on `carries_prompt_marker`: a translated prompt is

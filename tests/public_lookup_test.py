@@ -23,7 +23,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.pipecat_actions import PipecatActions
@@ -294,7 +293,7 @@ async def test_it_goes_on_only_once_a_source_is_ready_and_clients_are_told(
         assert await _gated_value(session, "public_lookup_enabled", False) is False
 
 
-async def test_bolna_is_never_given_it(
+async def test_no_other_engine_is_given_it(
     place: Place,  # noqa: F811
     loop: httpx.AsyncClient,  # noqa: F811
     switched_on: Outside,
@@ -305,8 +304,8 @@ async def test_bolna_is_never_given_it(
     await let_it_look_up(place)
     async with tenant_session(place.tenant) as session:
         assert await actions._looks_up_public(session, "pipecat", place.agent)
-        assert not await actions._looks_up_public(session, BolnaEngine.name, place.agent)
-    assert LOOK_UP_PUBLIC in actions._platform_names(BolnaEngine.name), "so one left is removed"
+        assert not await actions._looks_up_public(session, "fake", place.agent)
+    assert LOOK_UP_PUBLIC in actions._platform_names("fake"), "so one left is removed"
 
 
 # -- one lookup -------------------------------------------------------------------------------

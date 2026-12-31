@@ -4,8 +4,8 @@ Two defects, one seam. `whyb_shared.languages` declared what the SPEECH STACK ca
 — 23 languages Sarvam's STT can transcribe, 11 its TTS can speak — and nothing consumed
 it, so the three tags the product actually sells were spelled independently in seven
 places (`agents/voices.Language`, `agents/voice_sync._PRODUCT_LANGUAGES`,
-`copilot/agent_actions._LANGUAGES` plus a second label table, `engine/bolna.
-_VOICE_LANGUAGES`, `admin/routes.CreateOrgIn.language`, `tenancy/signup_routes.Language`,
+`copilot/agent_actions._LANGUAGES` plus a second label table, an engine adapter's,
+`admin/routes.CreateOrgIn.language`, `tenancy/signup_routes.Language`,
 and three tables of labels across the frontend), none derived from another. Meanwhile
 `agents.language_primary` was a bare `Text` column with no CHECK and a `str` on the wire,
 so the API would accept and store `xx-IN`.

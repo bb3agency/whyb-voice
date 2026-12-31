@@ -1288,12 +1288,12 @@ CRON_JOBS = [
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-31: the guarantee of record, not a safety net. 10 minutes matches the window
-    # in which a Bolna execution reaches `completed` plus margin.
+    # in which a call's record is whole, plus margin.
     #
     # `max_tries` EXPLICIT, for its neighbours' reason and with the sharpest version of
     # it (R-4): `cron()` defaults `max_tries` to 1 and `WorkerSettings.max_tries` does not
     # reach a function carrying its own, so this job — the ONLY mechanism that recovers a
-    # webhook Bolna never delivered — was finished on its first attempt by any error the
+    # report that never arrived — was finished on its first attempt by any error the
     # tick met, including a container swap cancelling it mid-sweep. The sweep itself now
     # isolates per execution, so what reaches this ladder is the tick-wide failure (the
     # engine listing, Redis, the pool) rather than one tenant's, and re-running it is free:

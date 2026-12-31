@@ -18,11 +18,11 @@ from whyb_shared.config import SELECTABLE_ENGINES
 NumberProvider = Literal["plivo", "thinnest", "bolna", "pipecat"]
 
 #: The providers an operator may record a NEW number under: a client's own Plivo connection
-#: (Model B) or a number held on an engine we run. `thinnest` stays in `NumberProvider` while
-#: rows a retired engine left may hold it (D-1124); it is never recorded again.
-RecordableNumberProvider = Literal["plivo", "bolna", "pipecat"]
+#: (Model B) or a number held on an engine we run. `thinnest` (D-1124) and `bolna` (D-1408) stay
+#: in `NumberProvider` while rows a retired engine left may hold them; neither is recorded again.
+RecordableNumberProvider = Literal["plivo", "pipecat"]
 
-#: Providers whose numbers only the retired platform could act on. Nothing may be sent to any
+#: Providers whose numbers only a retired platform could act on. Nothing may be sent to any
 #: engine about them: a release or a hold settles in our records alone.
 RETIRED_NUMBER_PROVIDERS: Final[frozenset[str]] = frozenset(get_args(NumberProvider)) - frozenset(
     get_args(RecordableNumberProvider)

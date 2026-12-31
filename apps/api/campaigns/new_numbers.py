@@ -34,6 +34,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER, engine_holding
 from whyb_shared.config import EngineName
+from whyb_shared.engine_scope import RETIRED_NAMED_ENGINES
 
 from apps.api.agents.models import number_on_hold_sql
 from apps.api.campaigns import engine_numbers
@@ -277,7 +278,8 @@ async def held_numbers(session: AsyncSession) -> list[HeldNumber]:
         HeldNumber(
             id=row[0],
             e164=str(row[1]),
-            engine=engine_holding(row[2]),
+            # One a removed engine held is what the client's new number stands in for.
+            engine=engine_holding(row[2]) or (row[2] if row[2] in RETIRED_NAMED_ENGINES else None),
             direction=str(row[4]),
             answers=row[2] is not None
             and row[2] == selected
@@ -381,7 +383,7 @@ async def read_journey(
     ).one()
     task = await read_task(session, tenant_id=tenant_id)
     engine = next_engine(task.engine if task else None, prefer)
-    account = papers_account(engine) if engine is not None else None
+    account = papers_account() if engine is not None else None
     application = (
         await read_application(session, tenant_id=tenant_id, account=account)
         if account is not None
@@ -618,7 +620,10 @@ async def given(session: AsyncSession, *, tenant_id: UUID, number_id: UUID, engi
         ),
         {
             "nid": number_id,
-            "elsewhere": [p for e, p in ENGINE_NUMBER_PROVIDER.items() if e != engine],
+            "elsewhere": [
+                *(p for e, p in ENGINE_NUMBER_PROVIDER.items() if e != engine),
+                *sorted(RETIRED_NAMED_ENGINES),
+            ],
         },
     )
 

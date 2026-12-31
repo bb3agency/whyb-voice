@@ -175,7 +175,6 @@ PLATFORM_PROMPT_REASON: Final = "platform_prompt"
 #: Console settings every agent is published with whose code default goes into
 #: `platform_prompt_revision`.
 ENGINE_CONSOLE_DEFAULT_KEYS: Final = (
-    "call_acknowledgements",
     "call_interrupt_words",
     "call_temperature_tenths",
     "call_thinking_delay_ms",
@@ -189,8 +188,7 @@ def platform_prompt_revision() -> str:
     platform layers `compose_engine_prompt` wraps around a script, how a script's sections
     compile to engine steps and the platform's leads in a compiled script, our call rules
     (`CALL_INSTRUCTIONS`, D-850), the order of the greeting field and its salutations
-    (`join_first_words`) and the call-behaviour values every agent is published with
-    (`hosted_platform.PLATFORM_AGENT_VALUES`).
+    (`join_first_words`) and the code defaults of the call values every agent is published with.
 
     Composed over reference agents rather than read from the constants, so a change in any
     section builder (registers, knowledge, the cannot-help rules) moves it too. Stable across
@@ -401,11 +399,6 @@ def platform_prompt_revision() -> str:
             business="Bee Shop",
         )
     )
-    # The fixed call-behaviour values too (filler timing, interruptions, re-ask), so a deploy
-    # that changes one republishes every live agent rather than each reading as drift.
-    from apps.api.engine.hosted_platform import PLATFORM_AGENT_VALUES
-
-    parts.append(json.dumps(PLATFORM_AGENT_VALUES, sort_keys=True))
     # The reply ceiling's code default, which every agent without its own is published with
     # while the console holds no value: a deploy that moves it republishes.
     from whyb_shared.engine import REPLY_TOKENS_DEFAULT

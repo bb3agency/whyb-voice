@@ -1,6 +1,6 @@
 """Where each line of a call's transcript falls in the recording, for the call page.
 
-Lines stored from calls on the engine before Bolna carry one time each: when the line was
+Lines stored from calls on the engine D-1124 removed carry one time each: when the line was
 written down, not where it falls in the audio. A line is written down once its words exist, so
 the two speakers' times mean different things:
 

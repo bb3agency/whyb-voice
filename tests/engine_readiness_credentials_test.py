@@ -19,10 +19,7 @@ answers both halves: `holds_credentials()` for the verdict (already the single a
 `engine_availability` derives from) and `credential_env_keys` for the NAME, because "not
 ready" without the key to set is a red light with no next step.
 
-These drive `runtime_config_missing_keys` with hand-built `Settings`, which is the case
-that also forced `build_engine` out of `get_engine`: the cache is keyed on engine NAME, so
-a cached adapter built from one configuration would answer for another and readiness would
-be reporting about a deployment that does not exist.
+These drive `runtime_config_missing_keys` with hand-built `Settings`.
 """
 
 from __future__ import annotations
@@ -31,8 +28,8 @@ import base64
 from typing import Any
 
 import pytest
-from apps.api.core.settings import Settings, runtime_config_missing_keys
-from apps.api.engine import build_engine, get_engine, missing_engine_credential_keys
+from apps.api.core.settings import Settings, get_settings, runtime_config_missing_keys
+from apps.api.engine import build_engine, missing_engine_credential_keys
 from whyb_shared.config import SELECTABLE_ENGINES
 
 
@@ -92,40 +89,45 @@ def _settings(**overrides: Any) -> Settings:
     return Settings(_env_file=None, **base)  # type: ignore[arg-type]
 
 
-def _bolna(**overrides: Any) -> Settings:
-    """`_settings` on Bolna with its non-credential requirements met (public callback origins,
-    the engine intake key, our own speech and model keys), so only the API key clause can
-    report anything."""
+def _our_loop(monkeypatch: pytest.MonkeyPatch, **overrides: Any) -> Settings:
+    """`_settings` on our own loop with everything but its phone company's token met, so only the
+    credential clause can report anything. The adapter reads its keys from the settings in force."""
+    keys: dict[str, Any] = {
+        "sarvam_voice_api_key": "sk-sarvam-voice",
+        "gemini_api_key": "g-key",
+        "voice_worker_stream_url": "wss://calls.example.com",
+        "voice_worker_api_token": "t" * 40,
+        "voice_worker_runs_on": "own_server",
+        "plivo_auth_id": "MA1",
+        "plivo_auth_token": None,
+        **overrides,
+    }
+    for name, value in keys.items():
+        monkeypatch.setattr(get_settings(), name, value)
     return _settings(
-        engine="bolna",
+        engine="pipecat",
         webhook_base_url="https://hooks.example.com",
         engine_actions_base_url="https://api.example.com",
         engine_intake_kek=base64.b64encode(b"e" * 32).decode(),
-        sarvam_voice_api_key="sk-sarvam-voice",
-        gemini_api_key="g-key",
-        **overrides,
+        **keys,
     )
 
 
-def test_a_credential_less_bolna_deployment_is_not_ready() -> None:
-    """THE BUG, stated as the assertion that was missing.
-
-    Before D-104 this returned `[]` and `/healthz/ready` was 200 — the deployment declared
-    itself fit to receive traffic while every outbound call it could be asked to place
-    would refuse at the vendor boundary.
-    """
-    missing = runtime_config_missing_keys(_bolna())
-    assert "BOLNA_API_KEY" in missing, (
-        "a deployment that cannot reach its voice platform reported itself ready — "
+def test_a_credential_less_deployment_is_not_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A deployment that declares itself fit to receive traffic while every outbound call it could
+    be asked to place would refuse at the vendor boundary (D-104)."""
+    missing = runtime_config_missing_keys(_our_loop(monkeypatch))
+    assert "PLIVO_AUTH_TOKEN" in missing, (
+        "a deployment that cannot reach its phone company reported itself ready — "
         "the exact condition /healthz/ready exists to catch"
     )
 
 
-def test_a_credentialled_bolna_deployment_is_ready() -> None:
+def test_a_credentialled_deployment_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
     """The other half: a readiness probe that is red when it should be green is an outage
     of its own, and the cheapest way to get the test above passing is a check that never
     goes green."""
-    assert runtime_config_missing_keys(_bolna(bolna_api_key="k")) == []
+    assert runtime_config_missing_keys(_our_loop(monkeypatch, plivo_auth_token="p")) == []
 
 
 def test_the_fake_engine_never_holds_readiness_down() -> None:
@@ -157,24 +159,3 @@ def test_every_selectable_engine_names_the_keys_it_is_missing(engine: str) -> No
         f"{engine} reports {keys!r}; readiness publishes ENVIRONMENT key names, and a "
         "lowercase Settings field name sends an operator looking for the wrong thing"
     )
-
-
-def test_readiness_reads_the_settings_it_was_handed_not_a_cached_adapter() -> None:
-    """WHY `build_engine` EXISTS, as a test rather than a comment.
-
-    `get_engine` caches on the engine NAME, which is right for the request path — one
-    process serves one deployment. It is wrong for a caller that constructs its own
-    `Settings`: warm the cache with a credentialled adapter, then ask readiness about a
-    credential-less configuration of the same engine, and a cache-reading implementation
-    answers "ready" about a deployment that is not.
-    """
-    from apps.api.engine import reset_engine_cache
-
-    reset_engine_cache()
-    try:
-        get_engine(_bolna(bolna_api_key="warm-the-cache"))
-        assert runtime_config_missing_keys(_bolna()) == ["BOLNA_API_KEY"], (
-            "readiness answered from a cached adapter built from different settings"
-        )
-    finally:
-        reset_engine_cache()

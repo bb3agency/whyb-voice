@@ -614,7 +614,7 @@ async def test_the_fake_engine_hook_is_closed_on_a_deployment_that_runs_another_
     settings = get_settings()
     execution_id, status, body = _event()
 
-    monkeypatch.setattr(settings, "engine", "bolna")
+    monkeypatch.setattr(settings, "engine", "pipecat")
     async with _client(ATTACKER_IP) as http:
         refused = await http.post("/hooks/v1/engine/fake", json=body)
     assert refused.status_code == 401, "the fake hook must be shut on any other engine"
@@ -649,16 +649,14 @@ def test_an_engine_that_signs_is_refused_until_a_verifier_exists_not_waved_throu
     us, and the operator reading it needs to know the deliveries are being dropped
     deliberately (the poller is still the guarantee of record, D-31).
     """
-    verdict = verify_source("fake-restricted", ENGINE_EGRESS_IP)
+    verdict = verify_source("fake-restricted")
     assert verdict.ok is False
     assert verdict.method == "hmac"
     assert verdict.reason == "signature verification not implemented"
 
     # The declaration is what makes it hmac — not the engine's name — so the real adapter
     # that declares the same method gets the same answer here.
-    assert verify_source("pipecat", ENGINE_EGRESS_IP).ok is False
-    # And the caller's address does not rescue it: an address is not signature evidence.
-    assert verify_source("pipecat", ENGINE_EGRESS_IP) == verify_source("pipecat", ATTACKER_IP)
+    assert verify_source("pipecat").ok is False
 
 
 def test_an_engine_this_deployment_never_heard_of_is_refused_and_never_labelled() -> None:
@@ -671,7 +669,7 @@ def test_an_engine_this_deployment_never_heard_of_is_refused_and_never_labelled(
     URL cannot mint unbounded label cardinality and blind the monitoring of the service
     they are probing.
     """
-    verdict = verify_source("twilio", ENGINE_EGRESS_IP)
+    verdict = verify_source("twilio")
     assert verdict.ok is False
     assert verdict.method == "none"
     assert verdict.reason == "unknown engine"
@@ -686,8 +684,8 @@ def test_an_engine_this_deployment_never_heard_of_is_refused_and_never_labelled(
         record=lambda elapsed, *, provider: labels.append(provider),
     )
     webhook_routes._refuse(time.perf_counter(), "twilio", meter=spy)
-    webhook_routes._refuse(time.perf_counter(), "bolna", meter=spy)
-    assert labels == ["unknown", "bolna"], "a stranger's engine name must not become a label"
+    webhook_routes._refuse(time.perf_counter(), "pipecat", meter=spy)
+    assert labels == ["unknown", "pipecat"], "a stranger's engine name must not become a label"
 
 
 async def test_a_strangers_engine_name_reaches_no_alert_field_either(
@@ -1145,9 +1143,9 @@ def test_an_acked_response_cannot_mint_a_metric_label_either() -> None:
         Response(), time.perf_counter(), "../../etc/passwd\n", {"status": "ignored"}, meter=meter
     )
     webhook_routes._ack(
-        Response(), time.perf_counter(), "bolna", {"status": "ignored"}, meter=meter
+        Response(), time.perf_counter(), "pipecat", {"status": "ignored"}, meter=meter
     )
-    assert labels == ["unknown", "bolna"], labels
+    assert labels == ["unknown", "pipecat"], labels
 
 
 # --- 15. a claimed transition with no job behind it --------------------------

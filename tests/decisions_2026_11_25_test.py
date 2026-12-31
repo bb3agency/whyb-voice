@@ -41,7 +41,7 @@ from tests.campaign_controls_test import Account, _account, _campaign
 from tests.campaign_improve_test import OWN_OPENING, SECOND_OPENING, _opening_trial, _with_test
 from tests.hosted_voice_fakes import selected
 from tests.notes_per_job_test import _line
-from tests.publish_fixtures import _agent_with_script, bolna_fake
+from tests.publish_fixtures import _agent_with_script, loop_fake
 from whyb_shared import spoken_lines
 from whyb_shared.call_script import (
     CallScript,
@@ -49,7 +49,6 @@ from whyb_shared.call_script import (
     FaqEntry,
     ProcedureStep,
 )
-from whyb_shared.config import Settings
 from whyb_shared.engine import AgentConfig
 
 pytestmark = pytest.mark.anyio
@@ -138,7 +137,7 @@ def _platform_in(config: AgentConfig) -> None:
 async def _campaign_config(
     tenant_id: uuid.UUID, campaign_id: uuid.UUID, script: CallScript
 ) -> AgentConfig:
-    with selected(bolna_fake()):
+    with selected(loop_fake()):
         async with tenant_session(tenant_id) as session:
             return await agents_service.campaign_config(
                 session, tenant_id=tenant_id, campaign_id=campaign_id, script=script
@@ -146,7 +145,7 @@ async def _campaign_config(
 
 
 async def _line_config(tenant_id: uuid.UUID, line_id: uuid.UUID, script: CallScript) -> AgentConfig:
-    with selected(bolna_fake()):
+    with selected(loop_fake()):
         async with tenant_session(tenant_id) as session:
             return await agents_service.line_config(
                 session, tenant_id=tenant_id, line_id=line_id, script=script
@@ -262,13 +261,6 @@ def test_the_preset_is_in_the_platform_revision_so_live_holders_are_republished(
 
 
 # --- 2. Acknowledgements off ----------------------------------------------------------------
-
-
-def test_acknowledgements_default_off_end_to_end() -> None:
-    assert Settings.model_fields["call_acknowledgements"].default is False
-    assert AgentConfig.model_fields["acknowledgements"].default is False
-    # A deploy that moves the default walks the fleet once.
-    assert "call_acknowledgements" in live_apply.ENGINE_CONSOLE_DEFAULT_KEYS
 
 
 ACK_MIGRATION = "d0f6b2c4a5e7_acknowledgements_console_row_follows_new_default"

@@ -3,7 +3,6 @@ stands in for a voice that failed."""
 
 from __future__ import annotations
 
-import uuid
 from typing import Any
 
 import httpx
@@ -102,17 +101,6 @@ async def test_a_studio_voices_stand_in_is_of_its_gender(
     assert speaking["provider"] == "cartesia"
     # Nobody has measured it here, so it plays as it comes (D-1242).
     assert speaking["stand_in"] == {"model": model, "voice": speaker, "gain_db": None}
-
-
-def test_a_gnani_agent_on_bolna_is_healed_as_the_sarvam_voice_its_callers_heard(
-    switched_on: None,
-) -> None:
-    voice, client = f"engine:{WOMAN}", uuid.uuid4()
-    with on_engine("pipecat"):
-        assert healer_voice.heard_voice(voice, client, "te-IN") == voice
-    with on_engine("bolna"):
-        heard = healer_voice.heard_voice(voice, client, "te-IN")
-    assert healer_voice.failure_domain(heard) == healer_voice.OWN_CLEAR_DOMAIN
 
 
 async def _tag(voice_id: str, gender: str) -> None:

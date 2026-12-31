@@ -142,8 +142,7 @@ def window_start(at: datetime) -> datetime:
 #: and none of the agent's.
 #:
 #: The evidence has to be there. A missing quality block is not silence: our own loop has
-#: nothing to time when a caller hears the opening and says nothing, and Bolna's records may
-#: carry no timings (its own example, `executions/get_execution.md`, has none). Reading either
+#: nothing to time when a caller hears the opening and says nothing, and reading that
 #: as silence moves a healthy agent off its voice. A voice that failed outright reaches us as
 #: the call's own `problem`, counted beside this one.
 def silent_call_sql(alias: str) -> str:

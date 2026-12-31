@@ -12,7 +12,6 @@ from apps.api.core.settings import (
     runtime_config_missing_keys,
     webhook_receiver_missing_keys,
 )
-from apps.api.engine import engine_named, reset_engine_cache
 from apps.api.ops import secret_probes
 from apps.api.ops.secret_probes import probe_credential
 from whyb_shared.config import Settings
@@ -46,15 +45,9 @@ def test_our_own_loop_names_the_chosen_carriers_keys() -> None:
     ]
 
 
-def test_bolna_needs_our_speech_and_model_keys_and_no_carrier_of_ours() -> None:
-    cfg = _cfg(engine="bolna", plivo_auth_token=None, gemini_api_key=None)
-    assert own_key_engine_missing(cfg) == ["gemini_api_key"]
-
-
-@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
-def test_every_real_engine_needs_the_intake_key_and_public_addresses(engine: str) -> None:
+def test_our_loop_needs_the_intake_key_and_public_addresses() -> None:
     cfg = _cfg(
-        engine=engine,
+        engine="pipecat",
         app_env="prod",
         engine_intake_kek=None,
         webhook_base_url="http://localhost:8100",
@@ -69,25 +62,7 @@ def test_the_receiver_needs_the_loops_address_only_on_our_own_loop() -> None:
     assert webhook_receiver_missing_keys(_cfg(engine="pipecat", voice_worker_stream_url=None)) == [
         "VOICE_WORKER_STREAM_URL"
     ]
-    assert webhook_receiver_missing_keys(_cfg(engine="bolna", voice_worker_stream_url=None)) == []
-
-
-# --- a key saved in the console -------------------------------------------------------------
-
-
-def test_a_bolna_key_saved_in_the_console_reaches_the_next_request(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    reset_engine_cache()
-    monkeypatch.setattr(get_settings(), "bolna_api_key", None)
-    assert engine_named("bolna").holds_credentials() is False
-    monkeypatch.setattr(get_settings(), "bolna_api_key", "first")
-    held = engine_named("bolna")
-    assert held.holds_credentials() is True
-    assert engine_named("bolna") is held
-    monkeypatch.setattr(get_settings(), "bolna_api_key", "second")
-    assert engine_named("bolna") is not held
-    reset_engine_cache()
+    assert webhook_receiver_missing_keys(_cfg(engine="fake", voice_worker_stream_url=None)) == []
 
 
 # --- probes ---------------------------------------------------------------------------------
@@ -112,12 +87,6 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
 
 def _basic(user: str, password: str) -> str:
     return "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
-
-
-async def test_bolna_is_asked_for_our_account(asked: list[httpx.Request]) -> None:
-    assert (await probe_credential("bolna_api_key", "candidate")).outcome == "accepted"
-    assert str(asked[0].url) == "https://api.bolna.ai/user/me"
-    assert asked[0].headers["authorization"] == "Bearer candidate"
 
 
 async def test_plivos_token_is_tried_with_the_saved_id(

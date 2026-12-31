@@ -562,7 +562,7 @@ def _key_action(waits: str) -> Action:
     if waits == "carrier_keys":
         names = tuple(n for n in CARRIER_KEYS if n.startswith(cfg.carrier))
     else:
-        names = ("bolna_api_key", *OWN_KEYS) if cfg.engine == "bolna" else OWN_KEYS
+        names = OWN_KEYS
     return Action("open_credential", "Open the keys", target=_unset(names))
 
 

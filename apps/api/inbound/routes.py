@@ -40,7 +40,6 @@ from apps.api.campaigns import (
 from apps.api.campaigns.workspace import MAIN_TASK_MAX
 from apps.api.campaigns.workspace_routes import (
     GIVE_TIME_DESCRIPTION,
-    OWN_LINE_SQL,
     SCRIPT_CHANGED_RESPONSES,
     TEST_CALLS_SHOWN,
     CampaignLinkIn,
@@ -66,10 +65,9 @@ from apps.api.campaigns.workspace_routes import (
     link_into_knowledge,
     note_into_knowledge,
     part_focus,
-    platform_line_digits,
     remember_test_number,
     saved_test_numbers,
-    test_call_items,
+    test_call_item,
 )
 from apps.api.campaigns.workspace_routes import _proposal as proposal_out
 from apps.api.compliance.audit import write_audit
@@ -1248,17 +1246,13 @@ async def line_test_calls(
     rows = await session.execute(
         text(
             "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL, "
-            f"k.engine_call_id, {OWN_LINE_SQL} FROM calls k "
+            "k.engine_call_id FROM calls k "
             "WHERE k.inbound_line_id = :lid AND (k.trial_call OR k.paid_test_call) "
             "ORDER BY k.created_at DESC, k.id DESC LIMIT :n"
         ),
-        {
-            "lid": line_id,
-            "n": TEST_CALLS_SHOWN,
-            "platform_lines": await platform_line_digits(session),
-        },
+        {"lid": line_id, "n": TEST_CALLS_SHOWN},
     )
-    return await test_call_items(rows)
+    return [test_call_item(row) for row in rows]
 
 
 @router.get(

@@ -180,7 +180,7 @@ async def test_a_halted_dial_cancelled_before_ringing_is_refunded_and_dialled_af
 async def test_a_dial_the_platform_took_and_then_refused_for_our_account_spends_no_attempt() -> (
     None
 ):
-    """Bolna answers every dial `queued` and refuses it afterwards, so an empty account there
+    """A platform may answer a dial `queued` and refuse it afterwards, so an empty account there
     would otherwise use up every person's attempts in minutes."""
     tenant_id, campaign_id, call_id, _ecid = await _dialled("9876670009")
     async with tenant_session(tenant_id) as session:

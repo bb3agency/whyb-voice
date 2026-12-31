@@ -55,13 +55,13 @@ def _inputs() -> FloorInputs:
 
 
 @pytest.fixture
-def _on_bolna(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(credit_packs, "deployment_engine", lambda: "bolna")
+def _on_our_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(credit_packs, "deployment_engine", lambda: "pipecat")
 
 
 def _minute() -> Decimal:
-    """Bolna's Studio minute before Cartesia and the gateway fee, as every column reads it."""
-    return studio_minute_inr_per_min(engine="bolna", inputs=_inputs())
+    """Our loop's Studio minute before Cartesia and the gateway fee, as every column reads it."""
+    return studio_minute_inr_per_min(engine="pipecat", inputs=_inputs())
 
 
 #: The gateway's 2.36% of the ₹6.00 Studio rate.
@@ -76,7 +76,7 @@ def _studio_month(
             month="2026-11", characters=Decimal(characters), call_minutes=Decimal(minutes)
         ),
         now=_NINE_DAYS_IN,
-        engine="bolna",
+        engine="pipecat",
         inputs=_inputs(),
         own_model_prompt_tokens=None,
         attested_bill_inr=None if attested is None else Decimal(attested),
@@ -108,7 +108,7 @@ def test_the_first_hours_of_a_month_project_from_one_day() -> None:
     assert pace.month_days == 30
 
 
-@pytest.mark.usefixtures("_on_bolna")
+@pytest.mark.usefixtures("_on_our_loop")
 def test_clear_has_no_monthly_fee_so_its_average_minute_is_its_next_minute() -> None:
     clear = _cells(_studio_month())["clear"]
     assert clear.cost_inr_per_min_at_volume == clear.cost_floor_inr_per_min
@@ -116,7 +116,7 @@ def test_clear_has_no_monthly_fee_so_its_average_minute_is_its_next_minute() -> 
     assert clear.breakeven_call_minutes is None
 
 
-@pytest.mark.usefixtures("_on_bolna")
+@pytest.mark.usefixtures("_on_our_loop")
 def test_studio_at_this_months_pace_spreads_the_plan_fee_over_the_projected_month() -> None:
     studio = _cells(_studio_month())["studio"]
     # Pro's ₹475 over 80 projected minutes (48,000 characters, inside the allotment), not over
@@ -125,14 +125,14 @@ def test_studio_at_this_months_pace_spreads_the_plan_fee_over_the_projected_mont
     assert studio.cost_inr_per_min_at_volume == str(expected)
 
 
-@pytest.mark.usefixtures("_on_bolna")
+@pytest.mark.usefixtures("_on_our_loop")
 def test_the_operators_recorded_invoice_replaces_the_list_price() -> None:
     studio = _cells(_studio_month(attested="520.00"))["studio"]
     expected = (_minute() + _GATEWAY_ON_SIX + Decimal(520) / 80).quantize(MONEY_Q, ROUNDING)
     assert studio.cost_inr_per_min_at_volume == str(expected)
 
 
-@pytest.mark.usefixtures("_on_bolna")
+@pytest.mark.usefixtures("_on_our_loop")
 def test_the_break_even_is_the_plan_fee_over_what_each_minute_leaves() -> None:
     studio = _cells(_studio_month())["studio"]
     found = studio_breakeven_call_minutes(
@@ -210,7 +210,7 @@ def test_an_own_key_studio_minute_is_struck_only_at_its_inputs() -> None:
     from apps.api.billing import rates
 
     with pytest.raises(ValueError, match="none were passed"):
-        rates.studio_minute_inr_per_min(engine="bolna", inputs=None)
+        rates.studio_minute_inr_per_min(engine="pipecat", inputs=None)
 
 
 def test_a_breakeven_refuses_a_speaking_rate_that_is_not_positive() -> None:

@@ -1139,7 +1139,6 @@ def _to_config(
         max_reply_tokens=resolve_max_reply_tokens(agent.get("max_reply_tokens")),
         # An operator's per-agent trial (D-901) over the console's mode for every agent.
         turn_detection=agent.get("turn_detection") or platform_turn_detection(),
-        acknowledgements=settings.call_acknowledgements,
         early_answers=settings.call_early_answers,
         interrupt_words=settings.call_interrupt_words,
         temperature=settings.call_temperature_tenths / 10,
@@ -1294,8 +1293,8 @@ async def _reclaim_orphan(engine: VoiceEngine, agent_id: UUID, ref: str, reason:
     one.
 
     **`delete_agent` IS NOT CALLED ON A HUMAN'S SOFT-DELETE**, and that is deliberate.
-    Bolna's delete destroys the agent's executions with it, and a soft-deleted agent's
-    call history is a retention obligation of ours (SECURITY-COMPLIANCE §4). The subject
+    A platform's delete may take its own record of the agent's calls with it, and a soft-deleted
+    agent's call history is a retention obligation of ours (SECURITY-COMPLIANCE §4). The subject
     here is an agent minted seconds ago that has never taken a call, which is the only
     population for which "remove it entirely" is the right answer.
 
@@ -1435,10 +1434,8 @@ async def route_inbound_numbers(
 
     **THE STEP THAT WAS MISSING BETWEEN OUR DATABASE AND A RINGING PHONE.** Assigning an
     agent to a number wrote `phone_numbers.agent_id` — with real care, including D-331's
-    cross-tenant FK check — and stopped there. The vendor's own instruction is not
-    ambiguous: *"You will need to assign a phone number to your Bolna Voice AI agent for
-    automatically answering all incoming calls on that phone number"*, and the route that
-    does it (`POST /inbound/setup`) was called nowhere in this repository. So an admin
+    cross-tenant FK check — and stopped there: nothing told the engine which
+    agent answers the number. So an admin
     assigned a receptionist, the console said it worked, and the number answered with
     whatever was last set in the vendor's dashboard — or did not answer at all. Inbound is
     half this product, and its first configuration step was a screen with nothing behind it.
@@ -1868,7 +1865,7 @@ async def retire_in_call_actions(*, agent_id: UUID, ref: str | None) -> int:
 # webhook afterwards (`apps/voice-runtime/webhook_routes.py` — a hint, and the fetch is the
 # truth). There is no pre-answer hook to refuse from, so the enforcement is durable state
 # AT the engine, applied by `override_call_script`: the agent's opening and script become the
-# one reasonless sentence below (on Bolna `PATCH /v2/agent/{id}`, `engine/bolna.py`). Unbinding
+# one reasonless sentence below (`engine/pipecat.py`). Unbinding
 # the number instead would leave the caller whatever the carrier does with an unanswered
 # number, which the founder refused for the maintenance window ("play a message instead of
 # the call not connecting"). An engine without `script_override` reports `unsupported`
@@ -2360,10 +2357,8 @@ HealerHold = Literal["paused", "forwarded", "unsupported", "not_answering", "gon
 @runtime_checkable
 class ForwardsLine(Protocol):
     """An adapter that can put every caller of an agent through to another phone
-    (`can_forward_line`). Our own loop has the phone company move each call as it opens.
-    Bolna tells the agent to hand every caller over with its transfer tool, which a broken
-    model may not do (`line_forward_best_effort`), and its numbers on our own Plivo account are
-    forwarded by the phone company as well (`healer/carrier_forwards.py`)."""
+    (`can_forward_line`). Our own loop has the phone company move each call as it
+    opens."""
 
     async def forward_line(
         self,
@@ -4029,7 +4024,7 @@ async def publish_variant(
     Why an engine agent per arm rather than a per-call prompt override: the portability
     contract carries the script on the AGENT (`AgentConfig.system_prompt`) and
     `start_outbound_call` takes a ref and a `CallContext` of variables — there is no
-    prompt slot on a call, in our protocol or in Bolna's. Inventing one would mean
+    prompt slot on a call in our protocol. Inventing one would mean
     widening `VoiceEngine` for a feature one adapter can serve, which is the vendor leak
     hard rule 2 exists to stop.
 
@@ -6989,8 +6984,8 @@ TRIAL_LINE_LOCK_KEY: Final = 0x5452_4941_4C4C_494E
 async def _hold_trial_line(session: AsyncSession) -> None:
     """Refuse a test call while another one is live anywhere on the platform (D-697).
 
-    Every test call rings from ONE shared number, and they go one at a time: two calls at
-    once from it are not documented by Bolna, and the forwarding test shares it. The line is
+    Every test call rings from ONE shared number, and they go one at a time: the line is
+    one, and the forwarding test shares it. The line is
     held for the WHOLE call: the lock serialises the count with this intent row, and
     from commit the row's own status is the hold, exactly as `_hold_engine_line` works. A call
     whose end is never reported ages out at

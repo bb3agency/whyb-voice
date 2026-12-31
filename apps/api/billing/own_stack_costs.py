@@ -1,8 +1,7 @@
-"""What a minute costs on the engines that run on our own keys, part by part (D-1097).
+"""What a minute costs on our own call loop, part by part (D-1097).
 
-On Bolna and on our own call loop nobody sells us a whole minute: a call is a phone line, a
-platform or hosting fee, Sarvam's hearing, a voice, and our Gemini's tokens. The parts below are
-the vendors' published prices. They have two readers:
+Nobody sells us a whole minute: a call is a phone line, a hosting fee, Sarvam's hearing, a voice,
+and our Gemini's tokens. The parts below are the vendors' published prices. They have two readers:
 
 * the cost floors (`rates.cost_floor_inr_per_min`), while no minute is attested to judge a card at;
 * the operator's price screen, which lists them beside the rate to attest.
@@ -31,11 +30,6 @@ if TYPE_CHECKING:
 
 READ_ON: Final = date(2026, 12, 2)
 
-#: Bolna's fee on a call whose speech and model all run on our keys, in dollars a minute
-#: (`bolna-findings/snapshots/2026-12-02/pages/docs/frequently-asked-questions.md`, "Call
-#: pricing"). With any one of the three missing Bolna bills that leg at its own rate instead
-#: (`pricing/call-pricing.md`, "BYOK on the basic plan").
-BOLNA_PLATFORM_USD_PER_MIN: Final = Decimal("0.02")
 #: A warm instance (`min_agents`) is billed as reserved minutes around the clock: "`--min-agents 1`
 #: accrues 1,440 reserved minutes a day" (`own-loop-findings/2026-12-11/pipecat-docs/
 #: pipecat-cloud/fundamentals/scaling.md:292`). Its price per minute is attested, never a constant.
@@ -128,19 +122,6 @@ class MinutePart:
     note: str | None = None
 
 
-def _platform(engine: str, inputs: FloorInputs) -> MinutePart | None:
-    if engine == "bolna":
-        return MinutePart(
-            label="Bolna's platform fee",
-            published=f"${BOLNA_PLATFORM_USD_PER_MIN} a minute",
-            inr_per_min=BOLNA_PLATFORM_USD_PER_MIN * inputs.usd_inr,
-            source="https://www.bolna.ai/docs/frequently-asked-questions",
-            note="Only while Sarvam, Gemini and Cartesia all run on our keys. Wallet top-ups in "
-            "rupees carry 18% GST.",
-        )
-    return _loop_hosting(inputs)
-
-
 _PCC_PRICING: Final = "https://www.daily.co/pricing/pipecat-cloud/"
 
 
@@ -220,24 +201,23 @@ def _clear_voice(model: str, chars_per_call_minute: Decimal) -> MinutePart:
     )
 
 
-def _carrier_of(engine: str) -> str:
+def _line_of(engine: str) -> MinutePart:
     if engine not in OWN_KEY_ENGINES:
         raise ValueError(f"{engine!r} does not run on our own keys")
     from apps.api.core.settings import get_settings
 
-    settings = get_settings()
-    return settings.bolna_telephony_provider if engine == "bolna" else settings.carrier
+    return _line(get_settings().carrier)
 
 
 def carrier_parts(engine: str) -> tuple[MinutePart, ...]:
     """What a call that ended before the agent spoke costs: the phone line alone."""
-    return (_line(_carrier_of(engine)),)
+    return (_line_of(engine),)
 
 
 def shared_parts(engine: str, *, inputs: FloorInputs) -> tuple[MinutePart, ...]:
     """The parts both rungs pay on `engine`: the fee or hosting, the line and the hearing."""
-    line = _line(_carrier_of(engine))
-    hosting = _platform(engine, inputs)
+    line = _line_of(engine)
+    hosting = _loop_hosting(inputs)
     return (*(() if hosting is None else (hosting,)), line, _hearing())
 
 
@@ -261,7 +241,6 @@ def parts_total(parts: tuple[MinutePart, ...]) -> Decimal:
 
 
 __all__ = [
-    "BOLNA_PLATFORM_USD_PER_MIN",
     "GNANI_SPEECH_INR_PER_KCHAR",
     "KOYAL_SPEECH_INR_PER_KCHAR",
     "MAYNA_HEARING_INR_PER_MIN",

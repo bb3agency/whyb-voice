@@ -74,9 +74,7 @@ MOVE_AGENTS_JOB: Final = "move_agents_to_engine"
 MOVE_AGENT_JOB: Final = "move_agent_to_engine"
 
 #: An operator's name for each engine. Never on a client's screen (D-679).
-ENGINE_LABELS: Final[dict[str, str]] = (
-    {"bolna": "Bolna"} | {"pipecat": "Our own call loop"} | {"fake": "Test engine"}
-)
+ENGINE_LABELS: Final[dict[str, str]] = {"pipecat": "Our own call loop"} | {"fake": "Test engine"}
 #: The longest a preview or a one-agent trial waits for the engine's own voice list.
 VOICE_READ_S: Final = 10
 
@@ -213,10 +211,6 @@ _CARRIER_STEP: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
         ),
     ),
 }
-#: Each vendor engine's own account: its key where the console stores it, and its settings.
-_ACCOUNT_STEP: Final[dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
-    "bolna": (("bolna_api_key",), ("bolna_telephony_provider", "bolna_max_concurrent_calls")),
-}
 
 
 def gives_address(cfg: Settings, engine: EngineName) -> bool:
@@ -348,15 +342,12 @@ async def readiness(session: AsyncSession, engine: EngineName) -> EngineReadines
         )
     else:
         held = engine_named(engine).holds_credentials()
-        keys_of, settings_of = _ACCOUNT_STEP.get(engine, ((), ()))
         checks.append(
             Check(
                 "engine_key",
                 "Account key",
                 ok=held,
                 missing=None if held else f"Missing the {ENGINE_LABELS[engine]} key.",
-                credentials=keys_of,
-                settings=settings_of,
             )
         )
 

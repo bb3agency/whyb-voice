@@ -350,20 +350,20 @@ async def test_a_hold_on_the_engine_being_left_is_lifted_by_its_own_campaigns(
     hold._quiet_alarms(monkeypatch)
 
     async def on_the_old_one(*_args: object, **_kwargs: object) -> str:
-        return "bolna"
+        return "pipecat"
 
     async def nothing_dialled(*_args: object, **_kwargs: object) -> list[object]:
         return []
 
     monkeypatch.setattr(campaign_dispatch, "engine_of_holder", on_the_old_one)
-    with on_engine("bolna"):
+    with on_engine("pipecat"):
         await outage.note_dial_failure()
         await outage.note_dial_failure()
         assert await outage.hold_is_on()
     # The gates below it are not what this is about.
     monkeypatch.setattr(campaign_dispatch, "dispatch_blockers", nothing_dialled)
     await _tick_one_campaign(tenant_id, campaign_id)
-    with on_engine("bolna"):
+    with on_engine("pipecat"):
         assert not await outage.hold_is_on()
     assert engine.probes == 1
     await get_redis().delete(*outage.state_keys())

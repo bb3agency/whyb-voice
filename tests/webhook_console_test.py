@@ -479,7 +479,7 @@ async def test_a_recording_never_answered_alarms_until_the_next_one_is(
 
 async def test_an_address_that_is_its_own_proof_names_no_key(nothing_saved: None) -> None:
     rows = await _listed()
-    assert [rows[key]["secret_key"] for key in ("plivo_heard", "bolna")] == [None, None]
+    assert rows["plivo_heard"]["secret_key"] is None
 
 
 async def test_a_webhook_that_is_not_set_up_never_alarms(

@@ -2,7 +2,7 @@
 
 THE DEFECT (P1.1). `pipeline._meter` called
 `charge_for_call(..., amount_inr=cost.total_inr)`, and `cost.total_inr` is what the
-ENGINE charges US — converted from USD cents by the Bolna adapter, roughly ₹2/min.
+ENGINE charges US — roughly ₹2/min.
 Meanwhile `self_serve_inr_per_min` (₹6.00) was read in exactly ONE place, and only to
 render the "about N minutes left" runway string on the client's own screen.
 

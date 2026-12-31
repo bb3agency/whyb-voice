@@ -838,7 +838,7 @@ async def test_an_undocumented_vendor_status_is_still_treated_as_a_possible_ring
     """The default has to stay conservative or the fix above becomes the defect.
 
     A `502` is a proxy answering AFTER the vendor may have committed, and `422` is a
-    status Bolna documents on other routes but never as a `POST /call` outcome. Neither
+    status no carrier documents as the outcome of a dial. Neither
     proves anything, so both keep D-181's terminal treatment — the contact is finished
     with and the client is told, rather than dialled a second time on a guess.
     """

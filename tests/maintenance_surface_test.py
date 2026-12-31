@@ -270,7 +270,7 @@ async def test_the_operator_surface_survives_an_active_window() -> None:
         ("/v1/ops/maintenance/x/end", "POST"),
         ("/v1/admin/tenants", "GET"),
         ("/healthz/live", "GET"),
-        ("/hooks/v1/engine/bolna", "POST"),
+        ("/hooks/v1/engine/pipecat", "POST"),
     ):
         assert not is_shed(status, path=path, method=method), f"{method} {path} was shed"
     # The maintenance routes are covered by an EXISTING prefix rather than a new

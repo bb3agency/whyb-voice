@@ -215,26 +215,22 @@ async def test_a_token_maps_back_to_our_model_choice_and_anything_else_passes_th
 
 
 def test_no_tier_is_chosen_where_our_keys_run_the_call() -> None:
-    """On Bolna and our own loop the choice changed nothing: the page offered Plus and Pro, and
-    told the client the model answering their calls was "not on yet"."""
+    """On our own loop the choice changes nothing, so no page offers Plus or Pro."""
     from apps.api.engine.fake import FakeEngine
     from tests.hosted_voice_fakes import selected
 
     assert llm_tiers.tiers_choosable()
-    for name in ("bolna", "pipecat"):
-        with selected(FakeEngine(name=name)):
-            assert not llm_tiers.tiers_choosable()
-            assert llm_tiers.model_chosen_on() == "engine"
-            with pytest.raises(ProblemError) as refused_tier:
-                llm_tiers.resolve_tier_choice("plus", current_model=None, field="llm_tier")
-            assert refused_tier.value.code == llm_tiers.TIER_NOT_CHOSEN_HERE
-            assert refused_tier.value.detail == llm_tiers.TIER_INCLUDED_NOTE
-            # Clearing an old choice stays allowed.
-            assert (
-                llm_tiers.resolve_tier_choice(None, current_model="gpt-4o-mini", field="x") is None
-            )
-            # An operator's choice for a client changed no call either, and said it would.
-            with pytest.raises(ProblemError) as refused:
-                llm_tiers.refuse_unused_account_model("gpt-4o-mini")
-            assert refused.value.code == llm_tiers.TIER_NOT_CHOSEN_HERE
-            llm_tiers.refuse_unused_account_model(None)
+    with selected(FakeEngine(name="pipecat")):
+        assert not llm_tiers.tiers_choosable()
+        assert llm_tiers.model_chosen_on() == "engine"
+        with pytest.raises(ProblemError) as refused_tier:
+            llm_tiers.resolve_tier_choice("plus", current_model=None, field="llm_tier")
+        assert refused_tier.value.code == llm_tiers.TIER_NOT_CHOSEN_HERE
+        assert refused_tier.value.detail == llm_tiers.TIER_INCLUDED_NOTE
+        # Clearing an old choice stays allowed.
+        assert llm_tiers.resolve_tier_choice(None, current_model="gpt-4o-mini", field="x") is None
+        # An operator's choice for a client changed no call either, and said it would.
+        with pytest.raises(ProblemError) as refused:
+            llm_tiers.refuse_unused_account_model("gpt-4o-mini")
+        assert refused.value.code == llm_tiers.TIER_NOT_CHOSEN_HERE
+        llm_tiers.refuse_unused_account_model(None)

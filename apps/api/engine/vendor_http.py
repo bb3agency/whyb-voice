@@ -7,34 +7,18 @@ identical, checkable behaviour" (the conformance suite's own opening paragraph) 
 in exactly the place it is hardest to notice: the failure paths, which no fixture
 exercised.
 
-WHAT THE TWO COPIES ACTUALLY DISAGREED ABOUT — measured, not inferred (D-240):
+Two copies had drifted (D-240), and neither difference was cosmetic:
 
-* **429 + `Retry-After`** — `bolna` backed off and then raised `engine_rate_limited`
-  (`transient`, retryable). `cartesia` raised `engine_rejected` (`dependency`, terminal)
-  with no backoff at all.
-* **200 with a non-JSON body** — `bolna` raised `engine_bad_response`. `cartesia`
-  returned `{}`, and `get_execution` then built a SNAPSHOT out of it.
-* **502, and a transport failure** — the two agreed.
+* **The throttle.** A 429 says nothing about the request, so on the campaign path it must not burn
+  a contact's retry budget. It is backed off from and then raised as `engine_rate_limited`
+  (`transient`): `apps.workers.pipeline.TRANSIENT_ENGINE_CODES` and `apps.api.agents.service` both
+  key off that code, so a flat `engine_rejected` was a terminal failure everywhere they decide.
+* **The unreadable success.** A WAF challenge, a CDN interstitial or a proxy maintenance page is a
+  200 carrying HTML. Read as `{}` it becomes a call recorded as failed, metered at nothing and
+  settled forever: a conclusion drawn from nothing wearing the shape of a measurement. It is
+  `engine_bad_response`.
 
-Both halves matter and neither is cosmetic.
-
-* **The throttle.** The argument is the one the first adapter made — "a throttle says
-  nothing about the request, so on the campaign path it must not burn a contact's retry
-  budget for a reason that has nothing to do with the contact" — and the second adapter
-  did precisely that. `apps.workers.pipeline.TRANSIENT_ENGINE_CODES` and
-  `apps.api.agents.service` both key off `engine_rate_limited`, so a throttled Cartesia
-  call was a terminal failure everywhere those two decide.
-* **The unreadable success.** A WAF challenge, a CDN interstitial or a proxy maintenance
-  page is a 200 carrying HTML, and it is the ordinary failure mode of an API behind an
-  edge. `tests/adapter_escaping_exception_test.py` (P2.2) found and closed this on ONE
-  adapter; on the other, `get_execution` answered with `engine_call_id=''`,
-  `status='failed'`, no cost and no transcript — a conclusion drawn from nothing wearing
-  the shape of a measurement, which is verbatim what `VoiceEngine.get_agent`'s contract
-  clause forbids. Downstream that is a completed call recorded as failed, metered at
-  nothing, archived with `{}` as the vendor's own document, and read `settled` by the
-  reconciliation poller forever.
-
-So there is now one ladder, and `packages/shared/tests/engine_conformance` has clauses
+There is one ladder, and `packages/shared/tests/engine_conformance` has clauses
 that FAIL a second copy that drifts (`test_a_throttled_vendor_is_reported_as_transient_
 rather_than_as_a_rejection`, `test_a_success_we_cannot_read_never_becomes_an_answer`, and
 the two beside them). The clauses run against every adapter that speaks HTTP, and the
@@ -42,7 +26,7 @@ suite refuses to let a new one opt out.
 
 LOG CODES CARRY AN `engine` LABEL RATHER THAN A VENDOR PREFIX. `cartesia_request_failed`
 and `engine_error` were the same event under two greppable names, which is the same drift
-D-93 removed from the voice-runtime receiver's `if engine == "bolna":`. One code, one
+D-93 removed from the voice-runtime receiver. One code, one
 label, one runbook line.
 
 WHAT IS DELIBERATELY NOT HERE: the client. Each adapter still builds and owns its own
@@ -521,7 +505,7 @@ _VENDOR_CODE_RE: Final = re.compile(
 def _vendor_error_name(envelope: dict[str, Any] | None) -> str | None:
     """The string `code` of a `{error, code}` envelope, or None.
 
-    Bolna's `error` is an integer and other vendors send an object, so only an envelope whose
+    Vendors spell `error` differently, so only an envelope whose
     `code` is a short identifier is read: a vendor that never sends one is unchanged.
     """
     if envelope is None:
@@ -622,11 +606,9 @@ def _retry_after_seconds(response: httpx.Response) -> float | None:
 def _throttle_details(response: httpx.Response) -> tuple[str | None, float | None]:
     """`(limitType, retryAfter)` from a 429's error envelope, either one None when absent.
 
-    The older shape is `{"error": {"details": {"limitType": "cps", "retryAfter": 1}}}`. Bolna
-    puts
-    `retry_after_seconds` at the top level while a number just bought is being activated
-    (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/calls/make.md`). Anything
-    else is no information, and the ladder falls back to the header and its own backoff.
+    One shape is `{"error": {"details": {"limitType": "cps", "retryAfter": 1}}}`; the other puts
+    `retry_after_seconds` at the top level. Anything else is no information, and the ladder falls
+    back to the header and its own backoff.
     """
     envelope = _error_envelope(response)
     stated = envelope.get("retry_after_seconds") if envelope is not None else None

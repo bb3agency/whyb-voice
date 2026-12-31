@@ -27,7 +27,7 @@ from tests.agent_config_fixtures import _cfg as engine_cfg
 from tests.agent_test_loop_test import BRIEF
 from tests.api_security_test import _make_tenant
 from tests.conftest import create_org_with_receptionist
-from tests.publish_fixtures import bolna_fake
+from tests.publish_fixtures import loop_fake
 from whyb_shared import spoken_lines
 from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
@@ -271,10 +271,10 @@ async def test_switching_on_gives_callers_time_where_the_owner_kept_the_default(
 
 def test_the_size_report_counts_our_frame_for_a_screen_agent() -> None:
     screen = engine_cfg(caller_has_screen=True)
-    assert prompt_size.measure_config(screen, bolna_fake()).call_rules == len(
+    assert prompt_size.measure_config(screen, loop_fake()).call_rules == len(
         SCREEN_CALL_INSTRUCTIONS
     )
-    # Only an engine on our keys (Bolna, our own loop) runs our call rules.
+    # Only an engine on our keys (our own loop) runs our call rules.
     assert prompt_size.measure_config(screen, FakeEngine()).call_rules == 0
 
 

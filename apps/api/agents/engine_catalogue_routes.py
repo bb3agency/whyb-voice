@@ -1,6 +1,6 @@
 """The voices and models an agent may be put on, where the ENGINE hosts its voices (D-687).
 
-For an engine that speaks voices it hosts (`engine/catalogue.HostsVoices`: Bolna and our own
+For an engine that speaks voices it hosts (`engine/catalogue.HostsVoices`: our own
 call loop); on any other engine the answer says there is no such list and the voice picker at
 `/v1/agents/voices` is the one to read.
 

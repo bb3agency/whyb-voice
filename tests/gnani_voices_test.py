@@ -196,7 +196,7 @@ async def test_only_our_own_loop_speaks_them_and_only_the_switch_offers_them(
     rows: CatalogueRows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     voice_id = await gnani_row(rows, WOMAN)
-    assert speaks_here("pipecat", voice_id) and not speaks_here("bolna", voice_id)
+    assert speaks_here("pipecat", voice_id)
 
     async def offered(engine: str, tenant_id: uuid.UUID | None = None) -> set[str]:
         with on_engine(engine):  # type: ignore[arg-type]
@@ -209,7 +209,6 @@ async def test_only_our_own_loop_speaks_them_and_only_the_switch_offers_them(
     assert voice_id not in await offered("pipecat"), "and has saved the key"
     monkeypatch.setattr(get_settings(), "gnani_api_key", "gn-test")
     assert voice_id in await offered("pipecat")
-    assert voice_id not in await offered("bolna")
 
 
 async def test_a_voice_is_chosen_only_when_every_part_of_its_cost_is_attested(
@@ -306,13 +305,6 @@ async def test_the_backup_engine_gives_the_agent_a_sarvam_voice_of_the_same_gend
         assert chosen is not None
         return chosen
 
-    moved = await settle("bolna", man)
-    assert moved.startswith("engine:sarvam-")
-    async with untenanted_session() as session:
-        (spoken,) = [
-            r for r in await list_hosted_voices(session, scope="all") if r.voice_id == moved
-        ]
-    assert spoken.gender == "male"
     assert await settle("pipecat", man) == man
 
 

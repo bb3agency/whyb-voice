@@ -50,7 +50,7 @@ class OwnKeysEngine(FakeEngine):
     every line it is asked to speak is recorded."""
 
     def __init__(self) -> None:
-        super().__init__(name="bolna")
+        super().__init__(name="pipecat")
         self.previews: list[str] = []
         self.preview_lines: list[tuple[str | None, str | None]] = []
 

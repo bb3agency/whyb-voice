@@ -7,14 +7,11 @@ from __future__ import annotations
 import pytest
 from apps.api.agents import live_apply, prompts
 from apps.api.agents.service import _load_agent, _to_config
-from apps.api.agents.voice_stamp import stamp_of
 from apps.api.core.platform_config import LIVE_AGENTS, applies_rule
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.ops.config_service import validated_value
-from tests.agent_config_fixtures import _cfg
 from tests.call_handling_test import _tenant
-from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.hosted_voice_fakes import HostingEngine
 from whyb_shared.config import Settings
 
@@ -57,11 +54,6 @@ def test_a_deploy_that_moves_a_default_moves_the_revision(monkeypatch: pytest.Mo
     monkeypatch.setattr(field, "default", 2100)
     assert live_apply.platform_prompt_revision() != before
     assert set(KEYS) <= set(live_apply.ENGINE_CONSOLE_DEFAULT_KEYS)
-
-
-def test_a_bolna_call_is_stamped_without_a_filler_delay() -> None:
-    """Bolna plays no filler line, so its calls did not run on the published delay."""
-    assert stamp_of(_cfg(thinking_delay_ms=3000), over(BolnaDouble()))["filler_delay_ms"] is None
 
 
 async def test_publish_reads_the_console(monkeypatch: pytest.MonkeyPatch) -> None:

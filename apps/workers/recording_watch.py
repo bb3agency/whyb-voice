@@ -2,7 +2,7 @@
 
 We keep our own copy of every call recording for the TRAI 90-day floor
 (docs/SECURITY-COMPLIANCE.md). A copy we never made cannot be made once the voice platform has
-deleted its own, and how long Bolna keeps one is not documented, so an operator sets it
+deleted its own, and how long it keeps one is an operator's figure
 (`engine_recording_keep_days`).
 
 The pipeline alarms on the failures it sees (`recording_copy_failed`, `recording_source_gone`)

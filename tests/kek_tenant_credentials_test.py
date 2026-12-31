@@ -200,7 +200,7 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
     tenant = await _tenant()
     old, rotating, only_new = _ring(b"\x71"), _ring(b"\x72", retired=b"\x71"), _ring(b"\x72")
     ref, source, call = f"kek-{uuid.uuid4().hex}", uuid.uuid4(), uuid.uuid4()
-    action = seal("action", context=action_secret_context("bolna", ref), ring=old)
+    action = seal("action", context=action_secret_context("pipecat", ref), ring=old)
     held = [
         sealed_text.pack(seal(value, context=source_secret_context(tenant, source), ring=old))
         for value in ("now", "before")
@@ -212,7 +212,7 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
                 "active, action_secret_ciphertext, action_secret_nonce, action_secret_dek_wrapped, "
                 "action_secret_dek_nonce, action_secret_kek_version, created_at, updated_at) "
-                "VALUES ('bolna', :ref, :tid, :aid, true, :ac, :an, :aw, :adn, :k, now(), now())"
+                "VALUES ('pipecat', :ref, :tid, :aid, true, :ac, :an, :aw, :adn, :k, now(), now())"
             ),
             {
                 "ref": ref,
@@ -267,7 +267,7 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
             )
         ).one()
     opened = [
-        unseal(Envelope(*row), context=action_secret_context("bolna", ref), ring=only_new),
+        unseal(Envelope(*row), context=action_secret_context("pipecat", ref), ring=only_new),
         *(
             unseal(
                 sealed_text._unpacked(value),

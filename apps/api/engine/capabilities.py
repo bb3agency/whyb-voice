@@ -102,11 +102,6 @@ _REMEDIATION: Final[dict[EngineCapabilityName, str]] = {
         "this number has to be pointed at the agent by hand. Contact us and we will set "
         "it up."
     ),
-    "transfer": (
-        "The voice platform in use cannot transfer a live call from outside it. The agent "
-        "can still hand a caller to a person during the call — configure the people "
-        "who take calls on the agent's handover list."
-    ),
     "action_tools": (
         "The voice platform in use cannot call this account's own actions during a call, "
         "so an action set to run during the call would never fire. Switch those actions "
@@ -130,7 +125,7 @@ class EngineCapabilityAbsentError(ProblemError):
     identical to any other "the platform we rent cannot do this", and `remediation` is
     what actually tells them what to do.
 
-    NOT raised for a capability that merely has not been VERIFIED yet. "Bolna probably
+    NOT raised for a capability that merely has not been VERIFIED yet. "The vendor probably
     supports transfer but nobody has run the pilot gate" is a different fact from "this
     engine has no transfer", and conflating them would let a pilot result quietly change
     a client-facing refusal. An adapter waiting on the evidence keeps the
@@ -181,7 +176,7 @@ def engine_not_configured(reason: str | None) -> ProblemError:
 
     RFC-9457: the machine code is the LAST SEGMENT of `type` and there is no `code` key.
     The authored `reason` is logged for an operator and never returned — a client cannot
-    act on `no_engine_credentials:bolna`, and naming our vendor to them leaks an
+    act on `no_engine_credentials:pipecat`, and naming our vendor to them leaks an
     internal detail they have no use for.
     """
     log.warning("engine_not_configured", extra={"reason": reason or "unknown"})

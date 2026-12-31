@@ -54,7 +54,7 @@ async def test_an_unreadable_lease_is_not_taken_for_a_refill(
 async def test_a_second_engine_nothing_of_ours_is_on_is_given_no_lines(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    engines = [SimpleNamespace(name="fake"), SimpleNamespace(name="bolna")]
+    engines = [SimpleNamespace(name="fake"), SimpleNamespace(name="pipecat")]
     asked: list[str] = []
 
     async def not_on_it(engine: str) -> bool:
@@ -64,7 +64,7 @@ async def test_a_second_engine_nothing_of_ours_is_on_is_given_no_lines(
     monkeypatch.setattr(campaign_dispatch, "engines_holding_credentials", lambda: engines)
     monkeypatch.setattr(campaign_dispatch, "_dials_out_on", not_on_it)
     shared = await campaign_dispatch._shared_lines(3)
-    assert asked == ["bolna"]
+    assert asked == ["pipecat"]
     assert len(shared.pools) == 1
 
 

@@ -63,7 +63,6 @@ from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.clear_companies import COMPANIES
 from apps.api.engine.loop_health import read_loop_health
 from apps.api.engine.mayna_calls import MAYNA
-from apps.api.engine.own_stack import KeyHeld, read_bolna_account, read_bolna_keys
 from apps.api.ops import engine_switch as switch
 from apps.api.ops.carrier_balance import BalanceReading, BalanceStanding, kept_balance, standing
 from apps.api.ops.config_service import propagate
@@ -480,37 +479,6 @@ async def _loop_health(cfg: Settings) -> SetupProbeOut:
     return SetupProbeOut(label="Our call loop", ok=ok, said=said)
 
 
-async def _bolna_account(cfg: Settings) -> list[SetupProbeOut]:
-    """Whether the account can carry calls: its money and how many it runs at once. Bolna takes a
-    dial with neither and refuses it afterwards, so nothing else says so before a call does."""
-    try:
-        read = await read_bolna_account({})
-    except (ProblemError, httpx.HTTPError, OSError):
-        return [SetupProbeOut(label="Bolna wallet", ok=False, said="It could not be read.")]
-    wallet, most = read or (None, None)
-    results = []
-    if wallet is not None:
-        results.append(
-            SetupProbeOut(
-                label="Bolna wallet",
-                ok=wallet > 0 and wallet >= cfg.bolna_low_wallet_usd,
-                said=f"${wallet:.2f} left."
-                + ("" if wallet >= cfg.bolna_low_wallet_usd else " Add money in Bolna."),
-            )
-        )
-    if most is not None:
-        ours = cfg.bolna_max_concurrent_calls
-        results.append(
-            SetupProbeOut(
-                label="Calls at once",
-                ok=ours <= most,
-                said=f"Bolna runs {most}, and our setting is {ours}."
-                + ("" if ours <= most else " Lower our setting."),
-            )
-        )
-    return results
-
-
 #: The accounts every call on our own keys runs on, by the key that opens each.
 _OWN_ACCOUNTS: Final[tuple[tuple[str, str], ...]] = (
     ("sarvam_voice_api_key", "Sarvam, hearing and Clear voices"),
@@ -549,52 +517,6 @@ async def _own_accounts(cfg: Settings) -> list[SetupProbeOut]:
     return list(await asyncio.gather(*(ask(key, label) for key, label in asked)))
 
 
-#: Bolna's provider names for our three keys, as an operator knows the companies.
-_BOLNA_KEY_COMPANIES: Final[dict[str, str]] = {
-    "SARVAM": "Sarvam",
-    "GOOGLE": "Google",
-    "CARTESIA": "Cartesia",
-}
-
-
-def _named(companies: list[str]) -> str:
-    if len(companies) == 1:
-        return companies[0]
-    return f"{', '.join(companies[:-1])} and {companies[-1]}"
-
-
-async def _bolna_keys() -> SetupProbeOut:
-    """Which of our keys Bolna's integrations hold, by company only, judged as the hourly repair
-    judges them (`workers/bolna_keys`). A call whose key is not ours there still runs, on Bolna's
-    account and at its rates, so nothing else shows it before the bill."""
-    label = "Our keys in Bolna"
-    try:
-        read = await read_bolna_keys({})
-    except (ProblemError, httpx.HTTPError, OSError):
-        return SetupProbeOut(label=label, ok=False, said="They could not be read.")
-    by_state: dict[KeyHeld, list[str]] = {}
-    for name, state in (read or {}).items():
-        by_state.setdefault(state, []).append(_BOLNA_KEY_COMPANIES[name])
-    said = []
-    if ours := by_state.get("ours"):
-        said.append(f"Bolna holds ours for {_named(ours)}.")
-    if absent := by_state.get("absent"):
-        said.append(f"It holds none for {_named(absent)}.")
-    if another := by_state.get("another"):
-        said.append(f"It holds somebody else's for {_named(another)}.")
-    if absent or another:
-        said.append(
-            "Calls there use Bolna's own and it bills them. Ours are put back within the hour, "
-            "or at once when the key is saved again in Platform configuration, Keys."
-        )
-    if unsaved := by_state.get("unsaved"):
-        said.append(
-            f"Nothing is saved here for {_named(unsaved)}: save it in Platform configuration, Keys."
-        )
-    ok = len(ours or ()) == len(_BOLNA_KEY_COMPANIES)
-    return SetupProbeOut(label=label, ok=ok, said=" ".join(said))
-
-
 @router.post(
     "/{engine}/check",
     response_model=SetupCheckOut,
@@ -631,9 +553,7 @@ async def check_engine_setup(
         return SetupCheckOut(results=[SetupProbeOut(label=label, ok=False, said=missing), *ours])
     with on_engine(engine):
         answered = await _answers(label, engine_named(engine).list_engine_numbers)
-    if engine != "bolna" or not answered.ok:
-        return SetupCheckOut(results=[answered, *ours])
-    return SetupCheckOut(results=[answered, *await _bolna_account(cfg), await _bolna_keys(), *ours])
+    return SetupCheckOut(results=[answered, *ours])
 
 
 def _instant(seconds: float | None) -> datetime | None:

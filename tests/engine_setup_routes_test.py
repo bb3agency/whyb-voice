@@ -108,54 +108,6 @@ async def test_a_client_reaches_none_of_it() -> None:
             assert answer.status_code in {401, 403}, path
 
 
-async def test_every_step_names_what_fixes_it(monkeypatch: pytest.MonkeyPatch) -> None:
-    cfg = get_settings()
-    async with untenanted_session() as session:
-        for engine, chosen in (("bolna", "plivo"), ("pipecat", "plivo"), ("pipecat", "exotel")):
-            monkeypatch.setattr(cfg, "carrier", chosen)
-            ready = await engine_switch.readiness(session, engine)  # type: ignore[arg-type]
-            for check in ready.checks:
-                assert check.credentials or check.settings or check.panel, (engine, check.code)
-                for name in (*check.credentials, *check.settings):
-                    assert name in type(cfg).model_fields, name
-            assert any(check.gives_address for check in ready.checks) == (chosen == "exotel")
-
-
-async def test_check_now_asks_every_account_a_call_runs_on(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    cfg = get_settings()
-    monkeypatch.setattr(cfg, "sarvam_voice_api_key", "a-sarvam-key")
-    monkeypatch.setattr(cfg, "gemini_api_key", "a-google-key")
-    for unset in ("cartesia_api_key", "plivo_auth_token", "bolna_api_key"):
-        monkeypatch.setattr(cfg, unset, None)
-    outcomes: dict[str, ProbeOutcome] = {
-        "sarvam_voice_api_key": "accepted",
-        "gemini_api_key": "rejected",
-    }
-
-    async def probe(key: str, candidate: str) -> ProbeResult:
-        return ProbeResult(outcomes[key], 200, "", True, None)
-
-    async def loop(_cfg: object) -> setup.SetupProbeOut:
-        return setup.SetupProbeOut(label="Our call loop", ok=True, said="It is running.")
-
-    monkeypatch.setattr(setup, "probe_credential", probe)
-    monkeypatch.setattr(setup, "_loop_health", loop)
-    headers = await _operator()
-    async with _client() as http:
-        for engine in ("pipecat", "bolna"):
-            answer = await http.post(f"{BASE}/{engine}/check", headers=headers)
-            assert answer.status_code == 200, answer.text
-            said = {row["label"]: (row["ok"], row["said"]) for row in answer.json()["results"]}
-            assert said["Sarvam, hearing and Clear voices"] == (True, "It answered.")
-            assert said["Google, the answers"] == (
-                False,
-                "It refused our key. Save a new one above.",
-            )
-            assert said["Cartesia, Studio voices"] == (False, "Its key is not saved.")
-
-
 async def test_the_answer_address_is_shown_only_when_confirmed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -172,49 +124,6 @@ async def test_the_answer_address_is_shown_only_when_confirmed(
         assert "/hooks/v1/carrier/exotel/hand-over?callback_key=" in connect
         monkeypatch.setattr(get_settings(), "carrier", "plivo")
         assert (await http.post(path, headers=confirmed)).status_code >= 400
-
-
-async def test_one_agent_tries_the_next_engine_and_comes_back(
-    account: Account,  # noqa: F811
-    engines: dict[str, NamedEngine],  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def ready(_session: Any, engine: str) -> engine_switch.EngineReadiness:
-        return engine_switch.EngineReadiness(engine=engine, label=engine, checks=())  # type: ignore[arg-type]
-
-    async def no_run(_session: Any) -> None:
-        return None
-
-    monkeypatch.setattr(engine_switch, "readiness", ready)
-    monkeypatch.setattr(engine_switch, "latest_run", no_run)
-    _select(monkeypatch, "bolna")
-    headers = await _operator()
-    who = {"tenant_id": str(account.tenant_id), "agent_id": str(account.agent_id)}
-
-    async def move(to: str) -> None:
-        confirm = {**headers, "X-Confirm-Action": setup.move_one_confirmation(to)}
-        async with _client() as http:
-            answer = await http.post(f"{BASE}/{to}/agents", headers=confirm, json=who)
-        assert answer.status_code == 200 and answer.json() == {"moved": True}, answer.text
-
-    await move("pipecat")
-    assert get_settings().engine == "bolna"
-    assert _all_on(await account.refs(), "pipecat")
-    assert (await account.dial()).startswith("pipecat:"), "its calls must run where it is tried"
-    trying = await engine_switch.agents_on("pipecat")
-    assert account.agent_id in {agent.agent_id for agent in trying}
-    # What "Open" beside it on that list leads to: what it is told, on the engine it is tried on.
-    async with _client() as http:
-        told = await http.get(
-            f"/v1/admin/tenants/{account.tenant_id}/agents/{account.agent_id}/prompt/layers",
-            headers=headers,
-        )
-    assert told.status_code == 200, told.text
-    assert {"agent", "line", "campaign"} <= {one["kind"] for one in told.json()["holders"]}
-
-    await move("bolna")
-    assert _all_on(await account.refs(), "bolna")
-    assert account.agent_id not in {a.agent_id for a in await engine_switch.agents_on("pipecat")}
 
 
 async def test_no_agent_is_tried_while_a_switch_is_moving_agents(
@@ -256,7 +165,7 @@ async def test_no_real_client_is_sent_to_the_test_engine(
 
     monkeypatch.setattr(engine_switch, "readiness", ready)
     monkeypatch.setattr(engine_switch, "latest_run", no_run)
-    _select(monkeypatch, "bolna")
+    _select(monkeypatch, "pipecat")
     headers = await _operator()
     before = await account.refs()
     async with _client() as http:
@@ -273,14 +182,54 @@ async def test_no_real_client_is_sent_to_the_test_engine(
     for answer in (switched, moved):
         assert answer.status_code == 422, answer.text
         assert "engine_not_switchable" in answer.json()["type"]
-    assert get_settings().engine == "bolna"
+    assert get_settings().engine == "pipecat"
     assert await account.refs() == before
 
 
-@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
-async def test_an_engine_on_our_own_line_is_not_priced_without_the_line(
-    monkeypatch: pytest.MonkeyPatch, engine: str
+async def test_every_step_names_what_fixes_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = get_settings()
+    async with untenanted_session() as session:
+        for chosen in ("plivo", "exotel"):
+            monkeypatch.setattr(cfg, "carrier", chosen)
+            ready = await engine_switch.readiness(session, "pipecat")
+            for check in ready.checks:
+                assert check.credentials or check.settings or check.panel, check.code
+                for name in (*check.credentials, *check.settings):
+                    assert name in type(cfg).model_fields, name
+            assert any(check.gives_address for check in ready.checks) == (chosen == "exotel")
+
+
+async def test_check_now_asks_every_account_a_call_runs_on(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "sarvam_voice_api_key", "a-sarvam-key")
+    monkeypatch.setattr(cfg, "gemini_api_key", "a-google-key")
+    for unset in ("cartesia_api_key", "plivo_auth_token"):
+        monkeypatch.setattr(cfg, unset, None)
+    outcomes: dict[str, ProbeOutcome] = {
+        "sarvam_voice_api_key": "accepted",
+        "gemini_api_key": "rejected",
+    }
+
+    async def probe(key: str, candidate: str) -> ProbeResult:
+        return ProbeResult(outcomes[key], 200, "", True, None)
+
+    async def loop(_cfg: object) -> setup.SetupProbeOut:
+        return setup.SetupProbeOut(label="Our call loop", ok=True, said="It is running.")
+
+    monkeypatch.setattr(setup, "probe_credential", probe)
+    monkeypatch.setattr(setup, "_loop_health", loop)
+    async with _client() as http:
+        answer = await http.post(f"{BASE}/pipecat/check", headers=await _operator())
+    assert answer.status_code == 200, answer.text
+    said = {row["label"]: (row["ok"], row["said"]) for row in answer.json()["results"]}
+    assert said["Sarvam, hearing and Clear voices"] == (True, "It answered.")
+    assert said["Google, the answers"] == (False, "It refused our key. Save a new one above.")
+    assert said["Cartesia, Studio voices"] == (False, "Its key is not saved.")
+
+
+async def test_our_loop_is_not_priced_without_the_line(monkeypatch: pytest.MonkeyPatch) -> None:
     """A call a person takes over runs on our line after the agent leaves, and is metered with
     no cost at all while the line has no price."""
     attested: set[str] = {"studio", "byok_llm_voice"}
@@ -293,7 +242,7 @@ async def test_an_engine_on_our_own_line_is_not_priced_without_the_line(
 
     async def step() -> engine_switch.Check:
         async with untenanted_session() as session:
-            ready = await engine_switch.readiness(session, engine)  # type: ignore[arg-type]
+            ready = await engine_switch.readiness(session, "pipecat")
         return next(check for check in ready.checks if check.code == "price")
 
     asked = await step()

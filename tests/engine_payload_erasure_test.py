@@ -163,7 +163,7 @@ def test_the_key_names_the_tenant_and_the_call() -> None:
     matters is the shape of the key it produces, not how the f-string is written."""
     tenant_id, call_id = uuid.uuid4(), uuid.uuid4()
     key = storage.payload_key(
-        tenant_id=tenant_id, call_id=call_id, engine="bolna", execution_id="exec-1"
+        tenant_id=tenant_id, call_id=call_id, engine="pipecat", execution_id="exec-1"
     )
 
     assert key.startswith(f"engine-payloads/{tenant_id}/{call_id}/"), key
@@ -178,7 +178,7 @@ def test_a_hostile_execution_id_cannot_escape_the_call_prefix() -> None:
     erasure lists, which is still reached."""
     tenant_id, call_id = uuid.uuid4(), uuid.uuid4()
     key = storage.payload_key(
-        tenant_id=tenant_id, call_id=call_id, engine="bolna", execution_id="../../../etc/passwd"
+        tenant_id=tenant_id, call_id=call_id, engine="pipecat", execution_id="../../../etc/passwd"
     )
 
     assert key.startswith(storage.payload_call_prefix(tenant_id=tenant_id, call_id=call_id))

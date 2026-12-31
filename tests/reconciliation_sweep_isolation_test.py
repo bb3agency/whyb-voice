@@ -1,7 +1,7 @@
 """One execution's failure must not end the guarantee of record for everything behind it.
 
 D-31 makes the poller — not webhook delivery — the thing that makes call records
-trustworthy: Bolna delivers at most once with no retry, so an event lost to a deploy or a
+trustworthy: an engine may deliver at most once with no retry, so an event lost to a deploy or a
 500 is lost forever at the webhook layer and `reconcile_executions` is the only mechanism
 that recovers it. Its repair loop had no per-execution `try` (R-4), so:
 

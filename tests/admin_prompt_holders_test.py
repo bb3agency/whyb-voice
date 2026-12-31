@@ -26,17 +26,16 @@ from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
-from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.fake import FakeEngine
+from apps.api.engine.pipecat import PipecatEngine
 from apps.api.engine.publish_view import publish_view
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.agent_config_fixtures import _cfg
-from tests.bolna_published import bolna_cfg, bolna_keys, llm_config, published, task_config
 from tests.call_handling_test import _operator
 from tests.campaign_engine_agents_test import OTHER, _campaign, _live_agent, _publish
-from tests.engine_subjects.bolna import BolnaDouble, over
+from tests.loop_session import loop_cfg, session_for
 from whyb_shared.engine import (
     LAYER_SEPARATOR,
     call_instructions,
@@ -145,30 +144,22 @@ async def test_each_holder_shows_the_drift_verdict_on_its_own_route() -> None:
 # --- 2. the sections are what the published agent holds -----------------------------------
 
 
-def _bolna() -> BolnaEngine:
-    # The view makes no request, so the account is never reached.
-    return over(BolnaDouble())
-
-
-async def test_the_settings_section_matches_the_published_agent(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    bolna_keys(monkeypatch)
-    cfg = bolna_cfg(
+def test_the_settings_section_matches_the_call() -> None:
+    cfg = loop_cfg(
         temperature=0.4,
         interrupt_words=3,
         max_call_duration_s=420,
         filler_lines=("One moment.", "Let me check."),
     )
-    _vendor, engine, _ref, document = await published(cfg)
+    sent = session_for(cfg)
 
-    view = publish_view(engine, cfg)
+    view = publish_view(PipecatEngine(), cfg)
 
     assert view.greeting == compose_first_utterance(cfg)
     settings = {s.key: s.value for s in view.settings}
-    assert settings["temperature"] == f"{llm_config(document)['temperature']:g}"
-    assert settings["max_call_seconds"] == f"{task_config(document)['call_terminate']} s"
-    assert settings["interrupt_words"] == "3"
+    assert settings["temperature"] == f"{sent.thinking.temperature:g}"
+    assert settings["max_call_seconds"] == "420 s"
+    assert settings["interrupt_words"] == str(sent.manners.interrupt_words) == "3"
     assert settings["languages"] == cfg.language_primary
     assert settings["call_instructions"] == f"ours, {len(call_instructions(cfg)):,} characters"
     assert list(view.thinking_lines) == list(cfg.filler_lines)
@@ -178,7 +169,7 @@ async def test_the_settings_section_matches_the_published_agent(
 
 
 def test_the_digest_moves_with_what_is_sent_and_only_with_it() -> None:
-    engine = _bolna()
+    engine = PipecatEngine()
     cfg = _cfg()
     same = publish_view(engine, cfg).digest
     assert publish_view(engine, cfg.model_copy()).digest == same

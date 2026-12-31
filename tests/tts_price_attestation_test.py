@@ -1,7 +1,7 @@
 """The TTS price is an OPERATOR ATTESTATION, and a voice with none may not be metered.
 
-D-547 / plan §3.5. Bolna's own pricing page says a BYOK component costs nothing from the
-engine (plan ADDENDUM 3 §3.5), so the synthesizer figure the pipeline writes as
+D-547 / plan §3.5. A component on our own key costs nothing from the
+engine, so the synthesizer figure the pipeline writes as
 `unit_cost_paid` is ₹0 for a Cartesia call — and what Cartesia actually bills is a MONTHLY
 PLAN with a character allotment, which no payload can report. The cost of a Cartesia
 character is therefore a figure only a human holding the invoice can state, and hard rule

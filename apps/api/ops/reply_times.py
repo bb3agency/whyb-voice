@@ -17,9 +17,9 @@ p90 and max over its turns:
   handling between them. Admin only: this screen names the parts, and no client screen shows
   them.
 
-Each engine adapter fills `CallQuality` from what it measures (`engine/bolna.py`,
-`engine/pipecat.py`). A call had a slow reply when its longest wait passed `SLOW_REPLY_MS`, or
-when an engine that says so while the call is live reported one (`call_engine_signals`).
+Each engine adapter fills `CallQuality` from what it measures (`engine/pipecat.py`). A call
+had a slow reply when its longest wait passed `SLOW_REPLY_MS`, or when an engine that says so while
+the call is live reported one (`call_engine_signals`).
 
 AGGREGATION. For the per-call figures the unit is the CALL: a percentile of percentiles is
 not a percentile of the turns. So "typical" is the median of the calls' own medians and "slow"

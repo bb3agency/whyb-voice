@@ -1241,16 +1241,13 @@ async def _copy_recordings(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSn
     """
     # An engine that serves its own recording names the address and the rules for fetching
     # it; for that engine the snapshot's link is not used, because a call settled from the
-    # call list carries none. It may do the same for the leg a person took. A leg the engine
-    # does not describe is fetched from the snapshot's link.
+    # call list carries none. The leg a person took
+    # is fetched from the snapshot's link.
     engine = get_engine()
-    describers = {
-        "call": getattr(engine, "recording_source", None),
-        "transfer": getattr(engine, "transfer_recording_source", None),
-    }
+    describers = {"call": getattr(engine, "recording_source", None)}
     outcomes: list[str] = []
     for leg, column in _RECORDING_LEGS:
-        describe = describers[leg]
+        describe = describers.get(leg)
         if callable(describe):
             engine_source: EngineRecordingSource | None = describe(snapshot)
             outcomes.append(
@@ -1304,22 +1301,12 @@ async def _copy_recording_once(
     silently stopped guaranteeing that call. Skipping the copy we already hold is what
     unblocks it.
 
-    **THE EXPIRY IS NO LONGER HYPOTHETICAL AND THIS PARAGRAPH USED TO SAY IT WAS.** It
-    read "Bolna's are direct S3 links with no documented expiry, TRD §5", which was true
-    of a URL shape the vendor retired on 1 June 2026 (VERIFIED-DOCS,
-    `bolna-findings/mirror/pages/changelog/may-2026.md:87-119`, tagged *Breaking Change*):
-    `https://bolna-recordings-india.s3.amazonaws.com/...` stopped working and
-    `telephony_data.recording_url` now carries
-    `https://api.bolna.ai/recordings/call/{execution-id}`. That endpoint is *"permanent
-    and stable"*, but *"the resolved pre-signed link it returns expires after 24 hours —
-    do not store or cache it"*.
-
-    WE ALREADY DO THE RIGHT THING, WHICH IS WHY THIS IS A COMMENT AND NOT A FIX: nothing
+    A recording's address may lead to a signed link that ends, so nothing
     here parses, stores or re-uses the vendor URL. We fetch through whatever
     `snapshot.recording_url` says at the moment we hold it — `storage._fetch_recording`
     walks the redirect to the pre-signed link itself (`RECORDING_REDIRECT_LIMIT`), never
-    persisting it — and `calls.recording_url` is overwritten with OUR key. The vendor's
-    24-hour window therefore only has to outlive one fetch, not one retention period.
+    persisting it — and `calls.recording_url` is overwritten with OUR key. The link
+    therefore only has to outlive one fetch, not one retention period.
     What DOES land on the expiry is a re-drive of a call older than a day, and the guard
     below is exactly what keeps that from re-fetching at all.
 
@@ -3066,9 +3053,7 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
     second run's words under the first run's speaker, and a tail belonging to a reading
     that has been superseded.
 
-    It is reachable through our own parser rather than only through a fickle vendor.
-    Bolna sends one prefix-tagged blob and `bolna.parse_transcript` indexes turns by
-    POSITION, dropping a leading line it cannot attribute — so two fetches that disagree
+    Turns are indexed by POSITION, so two fetches that disagree
     about the opening line are off by one for the whole call, and every turn inherits the
     other reading's speaker. `speaker` is not cosmetic: the extractor is speaker-aware
     (that is why `SAMPLE_TURNS` has the CALLER ask to book), and a mis-attributed turn is
@@ -6139,9 +6124,8 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         # counts, qty becomes the count and the price divides by it like the rows above.
         #
         # **THAT IS THE SARVAM LEG. THE CARTESIA LEG IS NOT A LEG COST AT ALL (D-547).**
-        # Bolna charges nothing for a component you bring your own key for, and their own
-        # pricing page says so (plan ADDENDUM 3 §3.5) — so on a Cartesia call the figure
-        # below is expected to be ₹0 and recording it would meter a real vendor bill as
+        # The engine charges nothing for a component on our own key, so on a Cartesia call the
+        # figure below is expected to be ₹0 and recording it would meter a real vendor bill as
         # free. What Cartesia actually charges is a MONTHLY PLAN with a character
         # allotment, so the cost of the leg is the operator-attested plan rate times the
         # characters sent to the voice (`spoken_characters`). `_tts_cost_rows` decides
@@ -6656,7 +6640,7 @@ async def _meter_what_came_late(
             )
         ).all()
     }
-    # The call's own instant, not this report's: Bolna dates a call's end by its record's last
+    # The call's own instant, not this report's: a call's end may be dated by its record's last
     # change, so a report from after midnight on the 1st put the call, and its charge, in both
     # months (`billing/service._CALL_IN_MONTH`).
     at: datetime = (

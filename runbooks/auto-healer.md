@@ -73,10 +73,7 @@ Most of an agent's recent real calls failed or ended inside ten seconds. The pla
 
 1. repairs the agent's own settings and in-call actions once;
 2. if calls still fail fifteen minutes later, holds the line: callers are handed to the
-   client's backup phone where the line can do it (on Bolna a number of our own Plivo
-   account is pointed at that phone by Plivo and given back as it was on restore,
-   `healer_carrier_forward_refused` if Plivo will not; every other Bolna number reaches the
-   agent, told to hand each caller over; `docs/ENGINE-PARITY.md`),
+   client's backup phone where the line can do it (`docs/ENGINE-PARITY.md`),
    otherwise they hear the neutral can't-take-your-call sentence; the agent's running
    campaigns are paused under `campaigns.paused_by_heal_id`; the client is told by
    dashboard notice, email and (once H-1 is closed) WhatsApp;

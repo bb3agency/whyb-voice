@@ -9,9 +9,6 @@ operator gave it when that is higher. A lower number of its own limits its calls
 
 Whether a dial may go out at all is the line check's to say, before this (`agents/service`). This
 one is for callers, whom nothing else stops, and holds a dial to the share a second time.
-
-Bolna needs none of this: "inbound calls are never restricted or queued"
-(`bolna-findings/snapshots/2026-12-02/pages/docs/pricing/outbound-calling-concurrency.md`).
 """
 
 from __future__ import annotations

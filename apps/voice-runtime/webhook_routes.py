@@ -78,7 +78,6 @@ from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from starlette.requests import ClientDisconnect
-from whyb_shared.carrier import CALLBACK_SECRET_PARAM
 from whyb_shared.client_address import client_ip
 
 log = get_logger(__name__)
@@ -638,15 +637,13 @@ async def _receive(
         request.headers,
         app_env=get_settings().app_env,
     )
-    verdict = verify_source(engine, source_ip, request.query_params.get(CALLBACK_SECRET_PARAM))
+    verdict = verify_source(engine)
     if not verdict.ok:
         # Alert, do not process. An unverified event at an unsigned endpoint is either
         # a misconfigured edge or someone probing us; both are worth waking up for.
-        # `source_ip` is in the alert because of the incident it is FOR: the vendor
-        # renumbers, every webhook starts 401ing, every call falls back to the poller.
-        # An alert that says only "not allowlisted" leaves the operator running tcpdump
-        # to learn the one value they need to fix it. Not PII under hard rule 6 — it is
-        # a machine caller's address — and it never appears in the response body.
+        # `source_ip` is in the alert so the operator can tell which of the two it is. Not PII under
+        # hard rule 6 — it is a machine caller's address — and it never appears in the response
+        # body.
         alert(
             "ROUTE_HANDLER",
             "webhook_source_rejected",
@@ -665,7 +662,7 @@ async def _receive(
         raise _too_large(engine)
 
     # Step 3 — parse defensively. Anyone who reaches this line has cleared the source
-    # check, but "the engine's IP sent it" is not "the engine sent well-formed JSON",
+    # check, but "the engine sent it" is not "the engine sent well-formed JSON",
     # and `json.loads` raises RecursionError — NOT JSONDecodeError — on a deeply nested
     # document. A 500 here is not cosmetic: an unsigned engine may deliver at most once
     # and swallow errors, so a receiver that crashes on one hostile POST is
@@ -954,7 +951,7 @@ async def _claim_and_enqueue(work: InboxWork, *, signed: bool) -> tuple[bool, st
             if claimed:
                 # The minimal event row: forensic trail only (SEC-COMP §4). `signature_valid`
                 # records what evidence we actually had, so a later investigation can tell an
-                # IP-allowlisted event from a signed one.
+                # unsigned event from a signed one.
                 await session.execute(
                     text(
                         "INSERT INTO webhook_deliveries (id, direction, source, event_type, "

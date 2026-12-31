@@ -183,7 +183,7 @@ async def test_the_inbox_failure_column_is_the_same_door() -> None:
         await session.execute(
             text(
                 "INSERT INTO webhook_inbox_events (id, provider, event_key, payload_hash, "
-                "status, created_at, updated_at) VALUES (:i, 'bolna', :k, 'sha256:x', "
+                "status, created_at, updated_at) VALUES (:i, 'pipecat', :k, 'sha256:x', "
                 "'processing', now(), now())"
             ),
             {"i": row_id, "k": f"evt-{uuid.uuid4().hex}"},

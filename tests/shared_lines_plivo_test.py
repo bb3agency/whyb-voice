@@ -556,14 +556,13 @@ async def test_two_dials_racing_for_the_last_line_place_one(
 async def test_a_switch_in_the_middle_strands_no_line_and_counts_none_twice(
     monkeypatch: pytest.MonkeyPatch, world: World
 ) -> None:
-    """Two calls are on our own loop when Bolna is selected. Its own lines are all free, the phone
-    lines stay counted, and a hang-up from the engine left still frees them."""
+    """Two calls are on our own loop when another engine is selected. Its own lines are all free,
+    the phone lines stay counted, and a hang-up from the engine left still frees them."""
     tenant = await _business(monkeypatch, people=2)
     only_these_clients(monkeypatch, {tenant: 0})
     await world.tick()
     assert world.plivo.on == 2
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
-    monkeypatch.setattr(get_settings(), "bolna_max_concurrent_calls", 10)
+    monkeypatch.setattr(get_settings(), "engine", "fake")
     async with untenanted_session() as session:
         pool = await line_pool.read_pool(session, outbound=9)
     assert (pool.calls_on, pool.phone_lines, pool.free) == (0, 2, 9)

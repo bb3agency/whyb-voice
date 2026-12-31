@@ -88,12 +88,7 @@ SCANNED_TREES: tuple[str, ...] = ("apps", "packages/shared/src", "scripts")
 #: client creation with an IntegrityError. D-104 derived that tuple from
 #: `SELECTABLE_ENGINES` and widened the constraint in migration `d7b1c48a2e93`, and the
 #: equality assertion below is what forced this entry's deletion in the same change.
-KNOWN_OPEN_COPIES: dict[str, str] = {
-    # Who HOLDS a phone number: every real engine, and a client's own Plivo connection. A
-    # request body is validated against it, so it has to be a Literal, which nothing can be
-    # derived into; `test_every_real_engine_can_hold_numbers` keeps it to the same names.
-    "packages/shared/src/whyb_shared/carrier.py": "the number holders' Literal (D-1097)",
-}
+KNOWN_OPEN_COPIES: dict[str, str] = {}
 
 
 def test_every_real_engine_can_hold_numbers() -> None:

@@ -467,11 +467,11 @@ async def test_a_platform_setting_live_agents_carry_queues_the_platform_run() ->
 
     admin_id = await _admin_id()
     async with untenanted_session() as session:
-        before = (await config_service.read_rows(session)).get("call_acknowledgements")
+        before = (await config_service.read_rows(session)).get("call_early_answers")
         written = await config_service.set_value(
             session,
-            key="call_acknowledgements",
-            value=not get_settings().call_acknowledgements,
+            key="call_early_answers",
+            value=not get_settings().call_early_answers,
             note="live apply test",
             actor_id=admin_id,
             expected_revision=before.revision if before else 0,
@@ -480,13 +480,13 @@ async def test_a_platform_setting_live_agents_carry_queues_the_platform_run() ->
         assert written.live_apply_run_id is not None
         run = await _run(written.live_apply_run_id)
         assert run.scope == "platform"
-        assert "call_acknowledgements" in run.reasons
+        assert "call_early_answers" in run.reasons
         assert await _outbox(APPLY_JOB, written.live_apply_run_id) == 1
     finally:
         async with untenanted_session() as session:
             await config_service.clear_value(
                 session,
-                key="call_acknowledgements",
+                key="call_early_answers",
                 actor_id=admin_id,
                 expected_revision=written.revision,
             )
@@ -778,16 +778,3 @@ def test_the_platform_prompt_revision_is_stable_and_short() -> None:
     first = live_apply.platform_prompt_revision()
     assert first == live_apply.platform_prompt_revision()
     assert len(first) == 16
-
-
-def test_a_new_call_behaviour_value_moves_the_platform_revision(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The filler delay, re-ask wait and greeting rule ship by deploy (D-835); the worker-start
-    republish keys on this revision, so changing one must move it."""
-    from apps.api.engine import hosted_platform
-
-    before = live_apply.platform_prompt_revision()
-    changed = {**hosted_platform.PLATFORM_AGENT_VALUES["bolna"], "bolna_voice_buffer": 0}
-    monkeypatch.setitem(hosted_platform.PLATFORM_AGENT_VALUES, "bolna", changed)
-    assert live_apply.platform_prompt_revision() != before

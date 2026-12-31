@@ -173,8 +173,7 @@ SpeechControl = Literal["ours", "engine"]
 #: ``control_plane`` — the engine holds an AGENT OBJECT we create and configure over its
 #: own API. `create_agent` POSTs a config, `update_agent` edits it, and the system prompt
 #: (with hard rule 5's `TRUTHFUL_ANSWER_DIRECTIVE` inside it) is AGENT-RECORD STATE that
-#: `get_agent` reads back. This is Bolna, and it is the only shape this contract used to
-#: admit.
+#: `get_agent` reads back. Our own call loop is this shape.
 #:
 #: ``external_deployment`` — the agent is a PROGRAM DEPLOYED OUTSIDE THIS SYSTEM and the
 #: engine's API can only observe it. There is no create endpoint, the agent record carries
@@ -185,9 +184,9 @@ SpeechControl = Literal["ours", "engine"]
 #: (VERIFIED-SDK, `docs/vendor/cartesia/agents-control-plane.md`).
 #:
 #: WHY THIS IS A CAPABILITY AND NOT A BRANCH IN THE PUBLISH PATH. TRD §10.5 opened by
-#: asking whether this contract is vendor-neutral or merely Bolna-shaped, and answered
-#: itself: *"those look identical while only one vendor exists"*. It is Bolna-shaped, and
-#: the shape is not a field name — it is the ASSUMPTION that an engine will host an agent
+#: asking whether this contract is vendor-neutral or merely shaped like one vendor, and answered
+#: itself: *"those look identical while only one vendor exists"*. The shape is not a field
+#: name — it is the ASSUMPTION that an engine will host an agent
 #: of ours at all. An assumption cannot be refused by name, cannot be declared by an
 #: adapter, and cannot be exercised by the conformance suite. A capability member can be
 #: all three, which is the same argument `SpeechControl` makes about a dictated voice.
@@ -222,7 +221,6 @@ EngineCapabilityName = Literal[
     "numbers",
     "caller_id",
     "inbound_binding",
-    "transfer",
     "in_call_handoff",
     "action_tools",
     "script_override",
@@ -237,15 +235,15 @@ class EngineCapabilities(BaseModel):
     """What ONE engine can actually do, declared by its adapter (D-93).
 
     WHY THIS EXISTS. "Switching engines is a config change" was true of the METHODS —
-    every adapter implements the same Protocol — and false of the ANSWERS. Bolna is BYOK
-    on all three speech legs, signs nothing, and fronts Indian telephony. An engine that
+    every adapter implements the same Protocol — and false of the ANSWERS. One engine runs
+    all three speech legs on our keys, signs nothing, and fronts Indian telephony. An engine that
     dictates its own TTS and signs its webhooks implements exactly the same Protocol and
     disagrees with almost every one of those. Until this type existed those differences
     were expressed as `raise` inside individual adapter methods — discoverable only by
     calling and failing, which means a screen could offer a control the engine will
     refuse, and did.
 
-    So each adapter DECLARES, and every site that used to hard-code Bolna's answer asks
+    So each adapter DECLARES, and every site that would hard-code one engine's answer asks
     instead. Two rules make the declaration worth trusting:
 
     * **An absent capability produces a named refusal, not a crash and not a silent
@@ -259,7 +257,7 @@ class EngineCapabilities(BaseModel):
 
     NO DEFAULTS, deliberately. Every field is required, so a new adapter must answer
     every question in writing rather than inherit today's engine's answers by omission —
-    which is exactly how a Bolna-shaped assumption got everywhere in the first place.
+    which is exactly how an assumption about one vendor got everywhere in the first place.
     Frozen because a capability that can be mutated at runtime is a capability two
     callers can disagree about.
     """
@@ -306,8 +304,7 @@ class EngineCapabilities(BaseModel):
     #: the conformance suite refuses it outright; see the clause for what has to land
     #: with the day it becomes True.
     campaigns: bool
-    #: The number classes this engine can PROVISION. Empty = it provisions none, which is
-    #: Bolna's answer today (numbers come from the telephony vendor directly). The
+    #: The number classes this engine can PROVISION. Empty = it provisions none. The
     #: 140/160 series are Indian DLT classes; an engine with no Indian telephony path
     #: cannot offer them even if it can sell a number somewhere else.
     number_series: frozenset[NumberSeries]
@@ -336,34 +333,13 @@ class EngineCapabilities(BaseModel):
     #: routing is a manual step in the vendor's console that our onboarding runbook owns
     #: rather than a screen in ours.
     #:
-    #: SEPARATE FROM `numbers`, which is about PROVISIONING — buying a number. Bolna
-    #: provisions none of ours (D-05: numbers come from the telephony vendor directly) and
-    #: still routes them, so one boolean for both would have made the engine that can do the
+    #: SEPARATE FROM `numbers`, which is about PROVISIONING — buying a number. An engine
+    #: may sell none (D-05: numbers come from the telephony vendor directly) and
+    #: still route them, so one boolean for both would have made the engine that can do the
     #: half we need look like the engine that can do neither.
     inbound_binding: bool
-    #: Does deleting an agent here also delete the records and recordings of its calls? Then an
-    #: agent is deleted only once we hold our own copy of every one of them
-    #: (`reliability/agent_calls`).
-    agent_delete_removes_calls: bool = False
-    #: Will `VoiceEngine.transfer` — a CONTROL-PLANE command issued from outside the call
-    #: — actually work? False ⇒ it must refuse by name.
-    #:
-    #: NOT "does this vendor have a transfer feature". The distinction is not pedantic: it
-    #: is the one this field was first got wrong on. An engine whose transfer is initiated
-    #: by the agent DURING the call has a real transfer feature and no answer to this
-    #: method, and a True on the strength of the feature would put an escalation control
-    #: on the console that refuses every time a caller needs a human.
-    transfer: bool
     #: Can the AGENT, mid-call, hand the caller to a human at a number WE NAME when the
     #: agent is published — `AgentConfig.handoff` (D-533)?
-    #:
-    #: **THE OTHER HALF OF `transfer`, AND THE DISTINCTION IS THE WHOLE POINT.** That
-    #: field asks whether a command from OUTSIDE a running call can move it, which is what
-    #: `VoiceEngine.transfer` is; this asks whether the agent can do it from INSIDE, on a
-    #: destination fixed at publish time. Bolna answers no to the first and yes to the
-    #: second, and until this field existed the descriptor had no way to say so — so the
-    #: one shape this engine actually supports read as "cannot transfer", and the product
-    #: had no escalation path at all.
     #:
     #: Under False, a publish carrying a `handoff` must REFUSE by name rather than drop
     #: it. Dropping is the dangerous direction: a client who configured a hunt list, saw it
@@ -375,10 +351,9 @@ class EngineCapabilities(BaseModel):
     #: The twin of `in_call_handoff`: a handoff destination dropped at the adapter is
     #: discovered by a caller asking for a person, and this is the same failure over a
     #: client's own integration. `AgentConfig.action_tools` is filled on EVERY publish by
-    #: `agents/service.publish_agent` (from `actions_service.declare`), and only the Bolna
-    #: adapter reads it (it renders `api_tools`) — so on an adapter that ignores the field a
-    #: client can build a during-call action, enable it, see the console say live and have a
-    #: tool that was never wired, with nothing anywhere saying so.
+    #: `agents/service.publish_agent` (from `actions_service.declare`), so on an adapter that
+    #: ignores the field a client can build a during-call action, enable it, see the console say
+    #: live and have a tool that was never wired, with nothing anywhere saying so.
     #:
     #: Under False a publish carrying a non-empty `action_tools` must REFUSE by name: an
     #: empty tool list on a live agent is indistinguishable from a client who configured
@@ -395,8 +370,7 @@ class EngineCapabilities(BaseModel):
     #: hear a sentence saying so rather than reaching an agent whose tools and database are
     #: about to move — and that is a change to WHAT THE AGENT SAYS, not to what it is. Doing
     #: it through the full-replacement write would mean sending a whole agent body twice per
-    #: window per agent, with the KB-preservation read that write needs
-    #: (`bolna.update_agent`), and would record the maintenance script as if it were the
+    #: window per agent, and would record the maintenance script as if it were the
     #: agent's configuration.
     #:
     #: Under False the window still runs and callers still reach a working agent; what they
@@ -465,8 +439,6 @@ class EngineCapabilities(BaseModel):
             return self.caller_id
         if name == "inbound_binding":
             return self.inbound_binding
-        if name == "transfer":
-            return self.transfer
         if name == "action_tools":
             return self.action_tools
         return self.in_call_handoff
@@ -505,10 +477,6 @@ WEBHOOK_AUTH_BY_ENGINE: dict[str, WebhookAuthMethod] = {
     # difference would stop the clause saying which one it measured. Never selectable as
     # `ENGINE=` (`config.EngineName` does not include it), so it can reach no deployment.
     "fake-deployed": "none",
-    # Bolna signs nothing. A delivery is proved by the secret in the address we gave them
-    # and their published sending addresses, and is only ever a hint to read the call back
-    # with our key (D-1097).
-    "bolna": "shared_secret",
     # Our own loop signs what it reports, so nothing arrives on this path for it.
     "pipecat": "hmac",
 }
@@ -587,7 +555,7 @@ SARVAM_TRANSLATING_STT: Final = frozenset({"saaras:v2.5"})
 #: fetched 20 Aug 2026).
 SARVAM_STT_PROVIDER: Final = "sarvam"
 #: Sarvam's voice as a backup provider names it (`CallBackupUsage.provider`): the stand-in behind a
-#: failed Studio voice on our own call loop, and a Bolna voice backup.
+#: failed Studio voice on our own call loop.
 SARVAM_VOICE_PROVIDER: Final = "sarvam"
 
 #: The model that writes down a recorded clip (`workers/speech_to_text`: a voice note, a spoken
@@ -3149,7 +3117,7 @@ _NEUTRAL_AMOUNTS: Final = "- Amounts in words as people say them, never ₹ or d
 _DEFAULT_AMOUNTS: Final = amounts_rule(DEFAULT_PRIMARY_LANGUAGE) or _NEUTRAL_AMOUNTS
 
 #: When to say what time it is now is not here but beside the time itself, where each engine gives
-#: it (`call_clock.CLOCK_RULE`; `apps/api/engine/bolna`). "Never say the time now" stood here for a
+#: it (`call_clock.CLOCK_RULE`). "Never say the time now" stood here for a
 #: platform whose added time was read out (D-739), and it made an agent asked the time say it could
 #: not tell (20 Dec 2026, D-1163).
 #: The HOW TO SPEAK bullets both forms carry (`VOICE_STYLE_GUIDANCE`, `EXAMPLE_LED_GUIDANCE`).
@@ -4354,7 +4322,7 @@ class ModelConfig(BaseModel):
     #:
     #: **WHY THE CONTRACT CARRIES THEM AT ALL, WHICH IS THE HARD-RULE-2 QUESTION.** A trap is
     #: a fact about a MODEL, not a payload shape: "this model rejects any temperature but 1"
-    #: is true of it on Bolna, on a direct client and on any future engine, and it is exactly
+    #: is true of it on our own loop, on a direct client and on any other engine, and it is exactly
     #: the class of normalized fact this contract exists to carry. WHICH JSON KEY expresses
     #: the mitigation is the adapter's business and stays inside `apps/api/engine/`.
     #:
@@ -4524,8 +4492,7 @@ class ActionToolSpec(BaseModel):
     #: condition.
     description: str
     #: What the agent SAYS while our endpoint runs, so the caller does not hear dead air
-    #: over the external round trip (Bolna `pre_call_message`; the latency mitigation the
-    #: vendor documents for tool calls, custom-function-calls.md).
+    #: over the external round trip .
     pre_call_message: str | None = None
     params: tuple[ActionToolParam, ...] = ()
 
@@ -4802,12 +4769,10 @@ class AgentConfig(BaseModel):
     opening_wait_ms: int | None = Field(
         default=None, ge=500, le=10_000, multiple_of=100, exclude=True
     )
-    #: How the engine decides the caller has finished, and whether it says a short "haan ji"
-    #: while they explain (D-849): the console's `call_acknowledgements`, or an operator's
-    #: per-agent `agents.turn_detection` (D-901).
+    #: How the engine decides the caller has finished: an operator's per-agent
+    #: `agents.turn_detection` (D-901).
     #: Excluded from every dump for `detect_machines`' reason.
     turn_detection: TurnDetection = Field(default="timer", exclude=True)
-    acknowledgements: bool = Field(default=False, exclude=True)
     #: Whether the engine starts a reply before the caller has finished (D-852): the
     #: console's `call_early_answers`. Excluded from every dump for `detect_machines`'
     #: reason.
@@ -5722,7 +5687,7 @@ class AgentSnapshot(BaseModel):
     #:
     #: WHY A SECOND PROMPT FIELD EXISTS AT ALL. `system_prompt` above is the ONE prompt
     #: our publish writes and the one every instrument scores, and that was sound only
-    #: while an engine ran exactly one. Bolna's `MultilingualConfig` keeps a
+    #: while an engine ran exactly one. A hosted platform's `MultilingualConfig` kept a
     #: `system_prompt` PER LANGUAGE and, in the vendor's own words, *"switches them, along
     #: with the active system prompt, during the call"* (VERIFIED-VENDOR-DOCS:
     #: `bolna-findings/mirror/pages/api-reference/agent/v2/get.md:589-660,1064-1120`,
@@ -5747,12 +5712,10 @@ class AgentSnapshot(BaseModel):
     #:
     #: Not a log target, for `system_prompt`'s reason.
     alternate_prompts: tuple[str, ...] = ()
-    #: The GREETING as the engine holds it — Bolna's `agent_welcome_message`, Cartesia's
-    #: `introduction`. Both adapters send the opening line here AS WELL AS prepending
-    #: it to the prompt, and the two are not interchangeable: only the greeting is the
-    #: deterministic FIRST utterance. A prompt-carried line is an instruction the model
-    #: may reorder, summarise or drop under a long conversation; the greeting field is
-    #: played.
+    #: The GREETING as the engine holds it. An adapter sends the opening line here AS WELL AS
+    #: prepending it to the prompt, and the two are not interchangeable: only the greeting is the
+    #: deterministic FIRST utterance. A prompt-carried line is an instruction the model may reorder,
+    #: summarise or drop under a long conversation; the greeting field is played.
     #:
     #: SINCE D-163 IT IS ALSO READ IN THE NEGATIVE. An agent whose notices are both
     #: switched off has an empty `AgentConfig.opening_line`, and the question then becomes
@@ -5929,7 +5892,7 @@ class AgentSnapshot(BaseModel):
 
 
 class CallContext(BaseModel):
-    """Per-call variables rendered into the prompt (Bolna: `user_data`). This is OUR
+    """Per-call variables rendered into the prompt . This is OUR
     mechanism for lead callbacks and the D-21 "call this lead" note."""
 
     lead_id: str | None = None
@@ -6098,9 +6061,8 @@ class NumberSpec(BaseModel):
     """WHICH number to buy — not "something like this" (D-537).
 
     **`e164` IS THE LOAD-BEARING FIELD, AND EVERY ADAPTER MUST REFUSE A SPEC WITHOUT ONE**
-    — the conformance suite has a clause for it. Bolna requires it (`buy.md:74-77`), and
-    an adapter that invented one would be this repository buying a number nobody chose,
-    with real money.
+    — the conformance suite has a clause for it. An adapter that invented one would be this
+    repository buying a number nobody chose, with real money.
 
     SO WHY IS IT OPTIONAL ON THE MODEL? Because the refusal has to be the ADAPTER's, in
     its own words, with a remediation a person can act on ("search first, then buy the one
@@ -6121,9 +6083,9 @@ class NumberSpec(BaseModel):
     region: str | None = None
     purpose: str | None = None
     #: The accepted application of the business an Indian number is rented for, as the engine
-    #: or phone company names it (`apps/api/engine/number_papers.py` for our carriers, Bolna's
-    #: own applications for Bolna). With none named, the account uses whichever application it
-    #: finds, which may be another client's. An engine without such applications ignores it.
+    #: or phone company names it (`apps/api/engine/number_papers.py`). With none named, the account
+    #: uses whichever application it finds, which may be another client's. An engine without such
+    #: applications ignores it.
     application_ref: str | None = None
     #: The phone company sub-account of the business the number is rented for, which that
     #: business's application was filed under (D-1126); None for the platform's own account.
@@ -6167,7 +6129,7 @@ class ProvisionedNumber(BaseModel):
     #: The RECURRING monthly rental the engine will charge, in USD. This is the figure
     #: that compounds silently if nothing meters it (`billing/number_rental.py`).
     monthly_rental_usd: Decimal | None = None
-    #: Does the ENGINE hold this number (Bolna's `bolna_owned` / `rented`), i.e. did we
+    #: Does the ENGINE hold this number, i.e. did we
     #: buy it through them? False/None means the number came from somewhere else and
     #: releasing it at the engine would release nothing.
     engine_owned: bool | None = None
@@ -6191,12 +6153,12 @@ class ProvisionedNumber(BaseModel):
 class CostBreakdown(BaseModel):
     """Money is NUMERIC INR, never floats (hard rule 7).
 
-    Vendors quote in their own currency (Bolna: USD cents); the ADAPTER converts at
+    Vendors quote in their own currency; the ADAPTER converts at
     capture and stamps the rate it used, so a ledger row can always be re-derived.
 
     `currency_stated` is what separates a fact from a house assumption, and it exists
     because the two were indistinguishable. `source_currency` was defaulted to `"USD"`
-    and Bolna's adapter set the same literal, so a reader — including pilot gate 7,
+    and an adapter set the same literal, so a reader — including pilot gate 7,
     whose whole job is to check the currency — could only ever read our own guess back
     and agree with it (OPERATIONS §2). Now `source_currency` still says which currency
     the conversion ASSUMED, and `currency_stated` says whether the vendor said so:
@@ -6248,10 +6210,9 @@ class RecallOutcome(StrEnum):
     compensated, never corrected.
 
     WHY THE CALLER CANNOT WORK IT OUT ITSELF, which is the whole argument for widening the
-    port rather than reading a status. Bolna's stop response says `status: stopped` and its
-    documentation says the route cancels "pending calls before they are executed" — a real
-    adjudication — but `_STATUS_MAP` folds `stopped` into our `failed`, alongside
-    `canceled`, `error`, `balance-low` and a genuine post-ring failure. So `calls.status`
+    port rather than reading a status. A vendor's stop answer may be a real
+    adjudication, but our `CallStatus` folds it into `failed`, alongside
+    an error and a genuine post-ring failure. So `calls.status`
     after a stop cannot distinguish "we caught it in the queue" from "it rang and failed",
     and `started_at IS NULL` is a nullable timestamp carrying a compliance claim. The
     vendor's own string COULD distinguish them, and it is a vendor payload shape: hard rule
@@ -6376,8 +6337,8 @@ class PlayedCall(BaseModel):
 class ExecutionSnapshot(BaseModel):
     """The authenticated fetch that is the TRUTH (D-31: webhooks are hints).
 
-    Bolna populates cost/recording/extracted data only at `completed`, roughly 2-3
-    min after disconnect — so `terminal` alone is not "ready", `billable_ready` is.
+    An engine may populate cost, recording and extracted data only minutes after
+    disconnect, so `terminal` alone is not "ready", `billable_ready` is.
     """
 
     engine_call_id: str
@@ -6409,11 +6370,10 @@ class ExecutionSnapshot(BaseModel):
     #: reaches `unit_cost_paid` (hard rule 7, `billing/engine_minutes.py`) and it excludes
     #: the wallet top-up fee. None when the engine has not settled the call or reports none.
     engine_charged_inr: Decimal | None = None
-    #: When the engine says the execution reached its billable-ready state. Bolna
-    #: populates cost, recording and extracted data only at `completed`, ~2-3 min after
-    #: disconnect, and NOTHING recorded that instant — so gate 7's time-to-`completed`
-    #: had no post-hoc route and the 2-minute lead SLO was un-auditable after the fact.
-    #: `now - ended_at` is deliberately not a substitute: it grows with how long the
+    #: When the engine says the execution reached its billable-ready state, which
+    #: may be minutes after disconnect. NOTHING recorded that instant — so gate 7's
+    #: time-to-`completed` had no post-hoc route and the 2-minute lead SLO was un-auditable after
+    #: the fact. `now - ended_at` is deliberately not a substitute: it grows with how long the
     #: operator took to look.
     billable_ready_at: datetime | None = None
     engine_extracted: dict[str, Any] = Field(default_factory=dict)
@@ -6538,7 +6498,7 @@ ListingIncompleteReason = Literal[
     # collected. The walk stopped making progress, so it is a vendor repeating content:
     # continuing would burn the page cap on identical pages and then report the wrong
     # reason. Named for the link era and kept, because the CONDITION is the same whether
-    # the next page is named by a cursor (Cartesia) or by a page number (Bolna).
+    # the next page is named by a cursor or by a page number.
     "next_link_no_progress",
 ]
 # NO MEMBER MAY SIT HERE THAT NO ADAPTER CAN EMIT (D-365). This Literal is the alphabet an
@@ -6623,125 +6583,6 @@ class WebhookVerdict(BaseModel):
     ok: bool
     method: WebhookAuthMethod
     reason: str | None = None
-
-
-class EngineVoice(BaseModel):
-    """ONE VOICE THE ENGINE WILL ACTUALLY ACCEPT, in our vocabulary (D-585).
-
-    **WHY THIS TYPE EXISTS AT ALL.** Our catalogue was compiled from SARVAM's own SDK
-    enum — 44 speaker names — but we publish through an ENGINE, whose Sarvam provider
-    offers a different subset. A live publish on 11 Sep 2026 proved the gap in the only
-    way it can be proved: `400 POST /v2/agent` — *"Provided voice: Anushka is not
-    available for the provider: sarvam"*. `anushka` is the first name in the vendor SDK's
-    enum and is absent from the engine's list. A catalogue compiled from the wrong vendor
-    is a picker that saves a row, publishes, and fails on a real client's phone line.
-
-    And a CLONED voice cannot be in a compiled list at all, by construction: the founder
-    clones a voice after this code ships, and its id exists only on the engine account.
-    So the catalogue has to be READ from the engine, which means this method and this type.
-
-    **HARD RULE 2 IS WHY IT IS A MODEL AND NOT A DICT.** The vendor's key names
-    (`voice_id`, `provider_id`, `is_native`, `source`, `use_case`, …) stay inside
-    `apps/api/engine/`; what crosses is this. Nothing here is vendor-shaped: `tts_model` is
-    the identifier OUR catalogue already spells (`agents/voices.TtsModel`), and the
-    PROVIDER is deliberately absent — it is derived from the model through the one registry
-    that maps model to provider (`model_lifecycle.TTS_MODEL_LIFECYCLE`), so an adapter
-    cannot introduce a second opinion about which tier a voice bills at (hard rule 7,
-    D-547 plan §2.3 invariant 7).
-
-    VERIFIED-VENDOR-DOCS for the fields this is translated from, read 11 Sep 2026 in the
-    hash-pinned mirror: `bolna-findings/mirror/pages/api-reference/voice/get_all.md` —
-    `voice_id` is "Provider-specific voice identifier (use this in agent config)" (:140),
-    `name` is the platform's own display name, and `source` is an enum `platform | custom`
-    where custom is "cloned/added by your account" (:172-179).
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    #: The identifier the engine wants in the agent's synthesizer block. Opaque to us: a
-    #: Sarvam persona name (`ashutosh`) or a cloned voice's generated id
-    #: (`sXlZ9Juk5Ji8sZiFjRUV`). Never parsed, never normalised.
-    voice_id: str
-    #: The platform's own NAME for this voice, and a WIRE value as well as a human one —
-    #: the engine's synthesizer block requires `voice` beside `voice_id`. It is carried
-    #: rather than derived because **a cloned voice's name has no derivable relationship to
-    #: its id**: their own example pairs `voice_id: sXlZ9Juk5Ji8sZiFjRUV` with
-    #: `name: my-custom-voice` (`get_all.md:102-112`). `speaker.capitalize()` is right for
-    #: every Sarvam persona and structurally impossible for a clone.
-    label: str
-    #: The TTS model this voice was enumerated under — `agents/voices.TtsModel`'s
-    #: vocabulary, which is also the vendor's `model_id`. The agent's voice PROVIDER and
-    #: therefore its billing tier are derived from this, never carried beside it.
-    tts_model: str
-    #: The BCP-47-ish language codes this voice was enumerated under, as the engine's own
-    #: language filter spells them. A tuple because a voice can be returned for more than
-    #: one of the languages we ask about, and the union is what the catalogue stores.
-    languages: tuple[str, ...] = ()
-    #: `source == "custom"` on the vendor's row: cloned or added by OUR engine account
-    #: rather than curated by the platform. Carried because an operator has to be able to
-    #: tell their own clone apart from a stock persona on a picker, and because a clone is
-    #: the one entry no compiled list could ever hold.
-    is_custom: bool = False
-
-
-class EngineVoiceListing(BaseModel):
-    """`list_voices`'s answer: the account's voices AND whether they are all of them.
-
-    `ExecutionListing`'s argument. A truncated page here does not read as an error — it
-    reads as a SHORTER CATALOGUE, and the caller is a cache refresh that would happily
-    delete every voice the missing page held. An operator would then find a client's
-    configured voice "no longer offered", with nothing anywhere saying that we simply
-    stopped reading half way.
-
-    So `complete` has no default: an adapter answers the question in writing, and
-    `agents/voice_sync.py` refuses to PRUNE on an incomplete listing (it still upserts what
-    it saw — a voice that is really there is not made less true by a page we missed).
-    """
-
-    voices: list[EngineVoice] = Field(default_factory=list)
-    complete: bool
-    incomplete_reason: ListingIncompleteReason | None = None
-
-
-class LlmCredentialPlacement(BaseModel):
-    """What the engine ACTUALLY did with an installed LLM credential (D-404).
-
-    `set_llm_credential` cannot be fire-and-forget, and the reason is a vendor semantic
-    nobody has read back: a credential store may REPLACE the entry under a name or it may
-    APPEND a second one. Under append semantics an install that reported success would
-    leave the engine holding both the new key and every superseded one before it, and
-    which of them a call authenticates with is the vendor's choice — so a leg could keep
-    working for hours after a rotation and then start failing on a credential nobody knew
-    was still installed, at a moment with no change to correlate it with. Under D-410's
-    static Azure key that is the WORSE failure rather than a smaller one: the old bearer
-    at least expired, while a superseded API key an operator believes they revoked can
-    authenticate our spend indefinitely.
-
-    So the adapter reports what it observed, in OUR terms, and the caller logs it. No
-    vendor id, name or payload crosses this boundary (hard rule 2) — two counts and a
-    verdict, which is the whole of what an operator can act on.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    #: True when the engine ended up holding exactly ONE credential under our name
-    #: without anything having to be deleted — replace-in-place semantics.
-    replaced_in_place: bool
-    #: How many SUPERSEDED copies this call removed. Non-zero proves append semantics,
-    #: which is a fact about the vendor worth having in the log the first time it happens.
-    superseded_removed: int = Field(default=0, ge=0)
-
-    @model_validator(mode="after")
-    def _verdict_and_count_agree(self) -> LlmCredentialPlacement:
-        """A replace-in-place install cannot also have had superseded copies to remove —
-        the two are the two arms of one observation, and an adapter reporting both has
-        not looked, it has guessed."""
-        if self.replaced_in_place and self.superseded_removed:
-            raise ValueError(
-                "replaced_in_place with superseded_removed>0 is contradictory: "
-                "the store either replaced the entry or it appended beside it"
-            )
-        return self
 
 
 @runtime_checkable
@@ -6908,12 +6749,11 @@ class VoiceEngine(Protocol):
         compensation path into a log line with extra steps, so the conformance suite
         observes the removal through `get_agent` rather than trusting the call.
 
-        WHAT IT COSTS AT THE VENDOR IS NOT THIS CONTRACT'S TO PROMISE. Bolna documents
-        that deleting an agent destroys all of its batches and executions; whether every
-        engine does is a fact about each engine and is recorded in each adapter. That is
-        why nothing in this repo calls it on an agent a human soft-deleted — the only
-        caller is the orphan compensator, whose subject is an agent created seconds ago
-        that has never taken a call.
+        WHAT IT COSTS AT THE VENDOR IS NOT THIS CONTRACT'S TO PROMISE. Whether
+        deleting an agent destroys its calls at the engine is a fact about each engine and is
+        recorded in each adapter. That is why nothing in this repo calls it on an agent a human
+        soft-deleted — the only caller is the orphan compensator, whose subject is an agent created
+        seconds ago that has never taken a call.
         """
         ...
 
@@ -6953,8 +6793,7 @@ class VoiceEngine(Protocol):
         composes the prompt and hands it over, but a guard in the caller is a guard one
         future caller can route around — and this method has three callers already. The
         conformance suite probes it from both sides (a floor-less context must be refused,
-        a floor-carrying one must be accepted or refused by name), which is the same
-        negative-probe shape `transfer` uses for the same reason: this method returns a
+        a floor-carrying one must be accepted or refused by name), because this method returns a
         handle, not a read-back, so "it sent our prompt" and "it dropped our prompt" are
         otherwise the same observation.
         """
@@ -6964,13 +6803,12 @@ class VoiceEngine(Protocol):
         """Stop a dial the engine is holding, from OUTSIDE it — and say what that achieved.
 
         **IT RETURNS A VERDICT, and it used to return `None`.** The name promises the
-        stronger thing and Bolna cannot deliver it: their route stops a call that has not
-        started ("cannot stop a call already in progress"), which is the queued case the
+        stronger thing and not every engine can deliver it: a route may stop only a call that
+        has not started, which is the queued case the
         campaign path needs and not a hang-up on a live caller. A caller that learns only
         "the vendor did not raise" therefore cannot tell a dial caught in the queue from
-        one that had already rung — and after the fact nothing can, because `_STATUS_MAP`
-        folds their `stopped` into our `failed` beside `canceled`, `error` and a real
-        post-ring failure. `RecallOutcome` is that missing answer, decided in the adapter
+        one that had already rung — and after the fact nothing can, because `CallStatus`
+        holds both as `failed`. `RecallOutcome` is that missing answer, decided in the adapter
         because the evidence for it is a vendor payload shape (hard rule 2).
 
         A caller that does not care may ignore it: the outbound halt does, and is
@@ -6984,7 +6822,7 @@ class VoiceEngine(Protocol):
         None — so the whole pipeline running offline (DEV-SETUP §3) reported a hang-up
         that never happened, and the conformance suite had no clause for `end_call` at all.
 
-        SYMMETRIC WITH `transfer`, DELIBERATELY NOT WITH `delete_agent`, and the test is
+        DELIBERATELY NOT SYMMETRIC WITH `delete_agent`, and the test is
         always what the CALLER does next. This method's caller is a control plane — an
         operator or a runaway-cost guard stopping a live call — and it has exactly one
         observable failure: reporting success for a call it did not stop. Silence there
@@ -6999,8 +6837,6 @@ class VoiceEngine(Protocol):
         undetermined rather than as a prevented call.
         """
         ...
-
-    async def transfer(self, call_id: str, to: E164, warm: bool) -> None: ...
 
     async def search_numbers(self, query: NumberSearch) -> Sequence[AvailableNumber]:
         """What could this engine sell us right now (D-537)?
@@ -7028,8 +6864,8 @@ class VoiceEngine(Protocol):
         """Buy `spec` from the engine, and return what it actually sold us.
 
         **THIS SPENDS REAL MONEY AT A VENDOR AND IS NOT IDEMPOTENT**, which is the one
-        thing about it a caller must design around: there is no client-supplied key on
-        Bolna's buy endpoint, so a retried call buys a SECOND number and charges a second
+        thing about it a caller must design around: a carrier's buy
+        request takes no key of ours, so a retried call buys a SECOND number and charges a second
         rental. `campaigns/number_supply.py` is the only caller and takes an advisory lock
         plus a pre-check for exactly that reason.
 
@@ -7091,9 +6927,8 @@ class VoiceEngine(Protocol):
         which is the opposite direction and cannot make a phone ring.
 
         **IT TAKES A `ProvisionedNumber`, NOT AN `E164`, AND THAT IS THE WHOLE INTERFACE
-        DECISION.** An engine addresses a number by ITS OWN handle — Bolna's
-        `POST /inbound/setup` takes `{agent_id, phone_number_id}`, where `phone_number_id`
-        is a row in their phone-number list, not a dialable string — and that handle is
+        DECISION.** An engine addresses a number by ITS OWN handle, which need not be a
+        dialable string, and that handle is
         `ProvisionedNumber.engine_number_ref`, the same field `provision_number` returns
         and `phone_numbers.engine_number_ref` stores. Passing the E.164 would have made
         every adapter guess at a lookup we have no route for. The E.164 travels too because
@@ -7124,94 +6959,12 @@ class VoiceEngine(Protocol):
         the client is offboarded, the agent is deleted or the number is released is a
         stranger reaching an AI that will collect their details — the same failure
         `engine_agent_route_withdrawn` alarms about, one layer earlier and with a phone
-        actually ringing. Bolna's is `POST /inbound/unlink {phone_number_id}`.
+        actually ringing.
 
         **ABSENT IS SUCCESS**, unlike `end_call` and like `delete_agent`: the caller's
         postcondition is "nothing of ours answers this number", and a number the engine
         does not hold already satisfies it. Raising there would make an offboarding path
         fail on a step that had nothing left to do.
-        """
-        ...
-
-    async def set_llm_credential(
-        self, secret: str, *, provider: LlmProvider
-    ) -> LlmCredentialPlacement:
-        """Install the secret ONE declared LLM leg authenticates with, replacing whatever
-        this engine was holding for that leg (D-404).
-
-        **`provider` IS REQUIRED AND KEYWORD-ONLY, AND THE ABSENCE OF A DEFAULT IS THE
-        POINT.** This method took one secret and no leg while the product had one leg; the
-        posture now declares three, an operator installs a key for each, and every engine's
-        credential store keys them separately. A default here would mean "the incumbent leg",
-        so a caller that forgot to say which key they were rotating would overwrite the Azure
-        one with an OpenAI secret — a leg taken down by a call that returned success. Making
-        it required turns that into a type error at every call site instead.
-
-        The leg is named in OUR vocabulary (`LlmProvider`); which entry name the engine's own
-        store keeps it under is the adapter's business and differs per engine and per leg —
-        Bolna alone wants four entries for Azure and one each for the other two.
-
-        **THE CREDENTIAL IS NOT AGENT CONFIG, AND NO OTHER METHOD ON THIS PROTOCOL COULD
-        CARRY IT.** `create_agent`/`update_agent` carry an agent's CONFIG; the key the LLM
-        leg authenticates with is a fact about the DEPLOYMENT, and pushing it through the
-        agent path would mean re-publishing every agent in the fleet to rotate one string
-        — a compliance-gated write (hard rule 5, the prompt is re-verified on every
-        publish) driven by something that has nothing to do with any agent.
-
-        **ITS CALLER IS NOW A PERSON, NOT A CLOCK (D-410), AND THE METHOD IS UNCHANGED BY
-        THAT.** It was minted for a bearer that expired in twelve hours and was replaced
-        every four by a cron of ours; Azure OpenAI takes a STATIC key, so that refresher,
-        its dead man and its runbook are deleted and what remains is an operator rotating
-        a key. The Protocol keeps the method because the OPERATION did not go away, only
-        its schedule — and because an engine whose credential can only be installed by
-        re-publishing the fleet is a fact this contract should still be able to state.
-
-        **ONLY MEANINGFUL WHERE `capabilities.is_ours("llm")` IS TRUE**, and that is the
-        same gate rather than a new capability flag on purpose: an engine that DICTATES
-        its LLM leg has no credential of ours to hold, so "can we install one" and "is the
-        LLM ours" are one question. Where the leg is dictated this must REFUSE BY NAME —
-        never no-op, because a silent success here is a refresher that reports green
-        forever while the leg it exists to keep alive is somebody else's.
-
-        WHAT `secret` IS deliberately unstated: a static API key for one engine, a
-        short-lived OAuth2 bearer for another. The Protocol's job is that the value
-        arrives and supersedes; how long it lives, and therefore whether anything has to
-        call this again, is the CALLER's problem and never this method's.
-
-        NOT IDEMPOTENT IN THE `delete_agent` SENSE, and the difference matters: calling
-        it twice with the same secret must leave the engine holding that secret once, but
-        each call is a real write — this is the operation whose whole purpose is to
-        replace a credential the engine is currently using.
-
-        Raises rather than returning a failure, because every caller's response to "the
-        credential did not land" is the same one — page, and leave the old key in place —
-        and a returned `False` is a thing a caller can forget to read.
-        """
-        ...
-
-    async def list_voices(self) -> EngineVoiceListing:
-        """Every TTS voice THIS ENGINE ACCOUNT will accept, for the models we offer.
-
-        **THE CATALOGUE IS THE ENGINE'S, NOT THE MODEL VENDOR'S, AND THAT DISTINCTION IS A
-        LIVE 400.** `agents/voices.py` compiled its speaker list from Sarvam's own SDK
-        enum; the engine's Sarvam provider offers a different subset, and publishing a
-        voice from the wider list fails at agent CREATE — *"Provided voice: Anushka is not
-        available for the provider: sarvam"* (live publish, 11 Sep 2026). Only the engine
-        can answer which strings it takes, so only the engine is asked.
-
-        It is also the ONLY way a CLONED voice can ever be offered. A voice the account
-        clones after this code ships exists nowhere in our source by construction; it
-        arrives here with `is_custom=True` and reaches the picker through the cache
-        (`agents/voice_sync.py`).
-
-        An adapter whose TTS leg is not ours refuses (`require_capability("tts")`): an
-        empty list is a POSITIVE claim that the account
-        offers no voices, and "that question does not apply on this engine — it supplies
-        its own" is a different answer the caller must be made to notice. That is the same
-        fact `EngineCapabilities.speech_control("tts")` publishes and `agents/voices
-        .voice_selection_capability()` already branches on.
-
-        `complete` is part of the answer, not a detail: see `EngineVoiceListing`.
         """
         ...
 
@@ -7247,8 +7000,8 @@ class VoiceEngine(Protocol):
 
         **`since` IS ANCHORED ON WHEN THE EXECUTION STARTED, NOT ON WHEN IT FINISHED**,
         and saying so is D-367. Every adapter in this tree already behaves that way —
-        Bolna sends `created_after`, Cartesia sends `start_time`, the in-memory engine
-        filters on `started_at` — because a creation anchor is the only one a vendor
+        a carrier filters on the start time and the in-memory engine
+        on `started_at` — because a creation anchor is the only one a vendor
         listing reliably offers. The contract was SILENT on it, which is how a caller
         comes to read the window as "executions that finished recently": under that
         reading a listing of width W would cover every call that ended in the last W,
@@ -7368,8 +7121,6 @@ __all__ = [
     "EngineAgentRef",
     "EngineCapabilities",
     "EngineCapabilityName",
-    "EngineVoice",
-    "EngineVoiceListing",
     "Evidence",
     "ExecutionListing",
     "ExecutionSnapshot",
@@ -7378,7 +7129,6 @@ __all__ = [
     "HandoffSpec",
     "HeldVoice",
     "ListingIncompleteReason",
-    "LlmCredentialPlacement",
     "LlmModelName",
     "LlmModelSpec",
     "LlmModelTrap",

@@ -103,8 +103,8 @@ def failure_domain(voice_id: str | None) -> str:
 
 def heard_voice(voice_id: str, tenant_id: UUID, language: str) -> str:
     """The voice whose sound failed: an agent on a Gnani or Koyal voice its account may not use, or
-    that does not speak the agent's language, is heard in the Sarvam stand-in, and on Bolna in a
-    Sarvam voice too, so that is the company to ask and to move away from."""
+    that does not speak the agent's language, is heard in the Sarvam stand-in, so that is the
+    company to ask and to move away from."""
     ref = parse_hosted_voice_id(voice_id)
     if ref is None or ref.source != "engine":
         return voice_id

@@ -719,8 +719,8 @@ async def joined_tenant_session(tenant_id: UUID) -> AsyncIterator[AsyncSession]:
     written engine record behind).
 
     REJECTED, AND WHY:
-      * *Thread the session through `VoiceEngine`* — the HTTP adapters (`bolna`, and
-        `fake` standing in for one) speak to a vendor and have no database at all; a session
+      * *Thread the session through `VoiceEngine`* — an adapter that reaches a
+        vendor (`fake` stands in for one) speaks to a vendor and have no database at all; a session
         parameter would put a storage concept into the one port whose purpose is that
         adapters are interchangeable.
       * *Release the `FOR UPDATE` before calling the adapter* — that lock is what

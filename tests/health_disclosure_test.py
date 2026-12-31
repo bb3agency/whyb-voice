@@ -4,7 +4,7 @@ TWO SURFACES, ONE PROPERTY: the status is public, the reasons are not.
 
 1. **`/healthz` and `/healthz/ready`.** Readiness published `fields[].field` — literally
    the readiness config probe, i.e. the NAMES of the credentials this deployment has
-   not installed (`BOLNA_API_KEY`, `CLERK_ADMIN_SECRET_KEY`, `AUDIT_CHAIN_SECRET`) —
+   not installed (`PLIVO_AUTH_TOKEN`, `CLERK_ADMIN_SECRET_KEY`, `AUDIT_CHAIN_SECRET`) —
    alongside queue depth, oldest-waiting age and which of DB/Redis is down. It is
    unauthenticated, exempt from the in-app rate limiter, and proxied from
    `api.whybvoice.com` (and `hooks.whybvoice.com`) by the nginx template. That is a

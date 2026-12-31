@@ -46,13 +46,18 @@ async def test_a_capture_that_is_not_an_object_credits_nothing() -> None:
 
 async def test_only_attested_rate_keys_may_be_sold(monkeypatch: pytest.MonkeyPatch) -> None:
     async def _prices(_session: Any, *, engine: str, at: datetime) -> dict[str, Any]:
-        assert engine == "bolna"
+        assert engine == "pipecat"
         return {"studio": object(), "carrier": object()}
 
+    async def _costs(_session: Any, *, at: datetime) -> dict[str, Any]:
+        del at
+        return {}
+
     monkeypatch.setattr(engine_minutes, "attested_minute_prices", _prices)
+    monkeypatch.setattr(engine_minutes, "attested_costs", _costs)
     keys = await engine_minutes.attested_rate_keys(
         None,  # type: ignore[arg-type]
-        engine="bolna",
+        engine="pipecat",
         at=datetime.now(UTC),
     )
     # The carrier's fee is a price, never a rate a route is sold on.

@@ -1,8 +1,7 @@
 """The voices an engine speaks, in our vocabulary (D-687).
 
-`VoiceEngine.list_voices` answers a different question: which voices of OUR catalogue the
-engine accepts. The reads and writes here are kept off that Protocol, so its contract is
-unchanged for every adapter.
+The reads and writes here are kept off the `VoiceEngine` protocol, because an engine need not
+host voices at all.
 
 Nothing vendor-shaped crosses: ids and labels are opaque data.
 

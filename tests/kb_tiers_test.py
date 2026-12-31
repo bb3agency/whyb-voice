@@ -309,8 +309,7 @@ def test_the_knowledge_gap_report_has_no_producer_and_cannot_yet() -> None:
        outcome: `CallEvent` (webhook) is call lifecycle, `ExecutionSnapshot` (the
        authenticated fetch that is the truth) is status, cost, recording, transcript and
        `engine_extracted`. There is no query, no tier, no score, no retrieval latency in
-       either. Whether Bolna can ever report one is pilot gate 8 — TRD §6 marks the
-       surrounding behaviour UNVERIFIED for the same reason.
+       either. TRD §6 marks the surrounding behaviour UNVERIFIED for the same reason.
     2. **The obvious substitute is worse than nothing.** Inferring "the agent said it
        didn't know" from post-call transcripts would fill `query` with raw caller
        utterances in a table that has no `text_redacted` counterpart and no redaction

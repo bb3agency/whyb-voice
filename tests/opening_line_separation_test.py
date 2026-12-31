@@ -10,6 +10,7 @@ line alone. The truthful answer to a caller who asks is untouched by any of it.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -21,24 +22,21 @@ from apps.api.agents.roster import agent_out
 from apps.api.agents.verification import judge
 from apps.api.compliance.disclosure import AI_DISCLOSURE_TEMPLATES
 from apps.api.core.errors import ProblemError
-from apps.api.engine.bolna import wire_text
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.hosted_platform import engine_greeting
+from apps.api.engine.voice_records import HeldAgent
+from apps.api.engine.voice_sessions import opening_words
 from tests.agent_config_fixtures import _cfg
-from tests.engine_subjects.bolna import BolnaDouble, over
-from tests.publish_fixtures import bolna_fake
-from tests.studio_voice_tuning_test import bolna_keys  # noqa: F401  (fixture)
+from tests.publish_fixtures import loop_fake
 from whyb_shared.call_script import CallScript, compile_call_script, opening_line_of
 from whyb_shared.engine import (
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
     AgentSnapshot,
-    CallContext,
     compose_engine_prompt,
     compose_first_utterance,
     join_first_words,
 )
-from whyb_shared.engine_scope import vendor_id
 from whyb_shared.spoken_guard import opens_with_greeting
 
 NOTICES = "Idi Sunrise Clinic AI assistant. Ee call record avutundi."
@@ -111,74 +109,51 @@ def test_the_notice_templates_carry_no_greeting_word() -> None:
         assert any(ai in template for ai in ("AI assistant", "ఏఐ అసిస్టెంట్", "एआई असिस्टेंट")), template
 
 
-# --- Bolna: one greeting field holds the whole first words ---------------------------
+# --- our loop speaks one field as the whole first words -------------------------------
 
 
-def _bolna_cfg(**kw: Any) -> AgentConfig:
-    return _cfg(
-        engine_voice_id="sarvam-v3-priya",
-        webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
-        **kw,
+def _first_words(cfg: AgentConfig, **values: str) -> str:
+    held = HeldAgent(
+        ref="pipecat:t:a",
+        config=cfg,
+        tools=(),
+        override=None,
+        forward=None,
+        updated_at=datetime.now(UTC),
     )
+    return opening_words(held, values)
 
 
-async def _created_greeting(cfg: AgentConfig) -> str:
-    vendor = BolnaDouble()
-    ref = await over(vendor).create_agent(cfg)
-    return wire_text(str(vendor.agents[vendor_id(ref)]["agent_welcome_message"]))
+def test_the_first_words_are_the_opening_line_then_the_notices() -> None:
+    cfg = _cfg(system_prompt=_script(), opening_line=NOTICES)
+    assert _first_words(cfg) == f"{GREETING} {NOTICES}"
 
 
-@pytest.mark.usefixtures("bolna_keys")
-async def test_the_engine_greeting_is_the_opening_line_then_the_notices() -> None:
-    cfg = _bolna_cfg(system_prompt=_script(), opening_line=NOTICES)
-    assert await _created_greeting(cfg) == f"{GREETING} {NOTICES}"
+def test_with_both_notices_off_the_call_still_opens_with_the_opening_line() -> None:
+    assert _first_words(_cfg(system_prompt=_script(), opening_line="")) == GREETING
 
 
-@pytest.mark.usefixtures("bolna_keys")
-async def test_with_both_notices_off_the_engine_still_greets_with_the_opening_line() -> None:
-    cfg = _bolna_cfg(system_prompt=_script(), opening_line="")
-    assert await _created_greeting(cfg) == GREETING
-
-
-@pytest.mark.usefixtures("bolna_keys")
-async def test_an_outbound_call_fills_the_opening_lines_variables() -> None:
+def test_a_call_fills_the_opening_lines_variables() -> None:
     held = "Namaskaram {{lead_name}}, Sunrise Clinic nundi call chestunnanu."
-
-    async def dial(ctx: CallContext) -> str:
-        vendor = BolnaDouble()
-        engine = over(vendor)
-        ref = await engine.create_agent(_bolna_cfg(system_prompt=_script(held), opening_line=""))
-        await engine.start_outbound_call(
-            ref,
-            "+919876543210",
-            ctx.model_copy(
-                update={
-                    "call_id": "0199a0b0-0000-7000-8000-0000000000aa",
-                    "from_e164": "+918035739222",
-                }
-            ),
-        )
-        (body,) = vendor.sent("POST", "/call")
-        return str(body["user_data"]["first_words"])
-
-    assert await dial(CallContext(lead_name="Asha")) == (
+    cfg = _cfg(system_prompt=_script(held), opening_line="")
+    assert _first_words(cfg, lead_name="Asha") == (
         "Namaskaram Asha, Sunrise Clinic nundi call chestunnanu."
     )
     # Unfilled: the braces are never spoken and the gap they leave is closed.
-    assert await dial(CallContext()) == "Namaskaram, Sunrise Clinic nundi call chestunnanu."
+    assert _first_words(cfg) == "Namaskaram, Sunrise Clinic nundi call chestunnanu."
 
 
 # --- the publish limits measure what the engine will speak ----------------------------
 
 
 def test_an_outbound_agent_with_notices_off_but_an_opening_line_publishes() -> None:
-    refuse_over_engine_limits(bolna_fake(), _config(notices="", direction="outbound"))
+    refuse_over_engine_limits(loop_fake(), _config(notices="", direction="outbound"))
 
 
 def test_the_refusal_asks_for_an_opening_line_not_for_a_notice() -> None:
     with pytest.raises(ProblemError) as caught:
         refuse_over_engine_limits(
-            bolna_fake(), _config(notices="", opening="", direction="outbound")
+            loop_fake(), _config(notices="", opening="", direction="outbound")
         )
     problem = caught.value
     assert problem.code == OPENING_REQUIRED
@@ -192,7 +167,7 @@ def test_an_engine_whose_model_greets_holds_the_notices_alone() -> None:
     cfg = _config()
     words = {"notices": cfg.opening_line, "first_words": compose_first_utterance(cfg)}
     assert engine_greeting(FakeEngine(), **words) == NOTICES
-    assert engine_greeting(bolna_fake(), **words) == f"{GREETING} {NOTICES}"
+    assert engine_greeting(loop_fake(), **words) == f"{GREETING} {NOTICES}"
 
 
 # --- the read-back compares against the same first words ------------------------------
@@ -210,14 +185,14 @@ def _snapshot(cfg: AgentConfig, greeting: str) -> AgentSnapshot:
 
 def test_an_engine_still_holding_only_the_notices_is_not_applied() -> None:
     cfg = _config()
-    engine = bolna_fake()
+    engine = loop_fake()
     assert judge(engine, cfg, _snapshot(cfg, f"{GREETING} {NOTICES}")).disclosure_applied is True
     assert judge(engine, cfg, _snapshot(cfg, NOTICES)).disclosure_applied is False
 
 
 def test_with_both_notices_off_the_engine_must_hold_the_opening_line() -> None:
     cfg = _config(notices="")
-    engine = bolna_fake()
+    engine = loop_fake()
     assert judge(engine, cfg, _snapshot(cfg, GREETING)).disclosure_applied is True
     assert judge(engine, cfg, _snapshot(cfg, "")).disclosure_applied is False
 

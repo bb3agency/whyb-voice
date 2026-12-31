@@ -196,4 +196,3 @@ def test_the_price_screen_leaves_hosting_out_of_our_loops_minute_and_says_which_
     old, new = row("pipecat", includes=True), row("pipecat", includes=False)
     assert old.includes_hosting and not new.includes_hosting and new.hosting_apart
     assert not any("Pipecat" in part.label for part in new.published_parts)
-    assert not row("bolna", includes=True).includes_hosting

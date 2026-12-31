@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -18,9 +17,7 @@ from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.core.redis import get_redis
-from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
-from apps.api.engine.bolna import BolnaEngine, _AgentVoice, _spoken
 from apps.api.engine.vendor_http import EngineRejectedError, vendor_audio_request
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -28,10 +25,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from tests.agent_config_fixtures import _cfg
 from tests.call_handling_test import _make_live, _operator, _runs, _tenant
-from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.hosted_voice_fakes import HostingEngine
+from tests.loop_session import session_for
 from whyb_shared.engine import AgentConfig, ByokVoiceTuning
-from whyb_shared.engine_scope import vendor_id
 
 VOICE = "cv-1"
 TUNED = ByokVoiceTuning(
@@ -39,63 +35,24 @@ TUNED = ByokVoiceTuning(
 )
 
 
-# --- what Bolna is sent ----------------------------------------------------------------
+# --- what our loop is sent ---------------------------------------------------------------
 
 
-@pytest.fixture
-def bolna_keys(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
-        monkeypatch.setattr(get_settings(), name, f"{name}-value")
-    monkeypatch.setattr(get_settings(), "engine_actions_base_url", "https://api.whyb.example")
-    yield
-
-
-def _bolna_studio(tuning: ByokVoiceTuning | None) -> AgentConfig:
-    # `cv-female` is a Cartesia voice `BolnaDouble` lists.
+def _loop_studio(tuning: ByokVoiceTuning | None) -> AgentConfig:
     return _cfg(
         engine_byok_voice_id="cv-female",
         engine_own_voice_key=True,
         engine_byok_voice_tuning=tuning,
-        webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
     )
 
 
-def _voice_configs(document: dict[str, Any]) -> list[dict[str, Any]]:
-    tools = document["tasks"][0]["tools_config"]
-    legs = [tools["synthesizer"]] + [
-        entry["synthesizer"]
-        for entry in tools.get("multilingual_config", {}).get("languages", {}).values()
-    ]
-    return [leg["provider_config"] for leg in legs]
-
-
-@pytest.mark.usefixtures("bolna_keys")
-async def test_a_studio_publish_carries_speed_and_dictionary_on_every_version() -> None:
-    vendor = BolnaDouble()
-    tuning = TUNED.model_copy(update={"dictionary_id": "pdict_1"})
-    ref = await over(vendor).create_agent(_bolna_studio(tuning))
-    raw = vendor_id(ref)
-    for document in (vendor.agents[raw], vendor.placed(raw)["body"]["agent_config"]):
-        for config in _voice_configs(document):
-            assert (config["speed"], config["pronunciation_dict_id"]) == (0.95, "pdict_1")
-
-
-def test_the_model_an_operator_picked_is_the_one_spoken() -> None:
-    cfg = _bolna_studio(ByokVoiceTuning(model="sonic-3.5"))
-    voice = _AgentVoice(spoken=_spoken(cfg), name="Asha")
-    assert BolnaEngine._synthesizer(cfg, voice, "te")["provider_config"]["model"] == "sonic-3.5"
-
-
-@pytest.mark.usefixtures("bolna_keys")
-async def test_a_speed_moved_on_bolna_is_voice_drift_and_is_put_back() -> None:
-    vendor = BolnaDouble()
-    engine, cfg = over(vendor), _bolna_studio(TUNED)
-    ref = await engine.create_agent(cfg)
-    raw = vendor_id(ref)
-    vendor.agents[raw]["tasks"][0]["tools_config"]["synthesizer"]["provider_config"]["speed"] = 1.2
-    assert await engine.settings_drift(ref, cfg) == ["voice"]
-    await engine.repair_settings(ref, cfg, ["voice"])
-    assert await engine.settings_drift(ref, cfg) == []
+def test_a_studio_call_carries_its_speed_dictionary_and_model() -> None:
+    speaking = session_for(
+        _loop_studio(TUNED.model_copy(update={"dictionary_id": "pdict_1"}))
+    ).speaking
+    assert (speaking.speed, speaking.dictionary_id) == (0.95, "pdict_1")
+    chosen = session_for(_loop_studio(ByokVoiceTuning(model="sonic-3.5"))).speaking
+    assert chosen.model == "sonic-3.5"
 
 
 async def test_a_samples_audio_request_refuses_a_vendor_error_like_any_other() -> None:

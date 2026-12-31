@@ -735,8 +735,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
             "until the task for this request records the platform's confirmation."
         ),
         # `apps/web/src/lib/legal/subprocessors.ts` is the client-facing copy this entry
-        # must agree with. Bolna's deletion: bolna-findings/snapshots/2026-12-02/pages/docs/
-        # api-reference/agent/v2/delete.md; its support address: getting-help.md:49.
+        # must agree with.
         authority=(
             "DPDP §8(7) storage limitation and §12(3) erasure, read against the voice "
             "platform's published API documentation, which offers no deletion of one call. "

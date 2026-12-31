@@ -72,7 +72,6 @@ class PublishView:
 #: The call settings a call runs on that the console does not list one by one. Without them in the
 #: digest, a saved change that never reached the agent read as already live.
 _BEHAVIOUR: Final = (
-    "acknowledgements",
     "ambience",
     "ambience_volume_pct",
     "call_is_recorded",

@@ -15,17 +15,27 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.campaigns.engine_number_purchase import (
+    purchase_readiness,
+    release_engine_number,
+)
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import VIEW_AS_WITHHELD_ACTS
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
-from tests.bolna_own_numbers_test import _apply, _buy, _client, _offered, vendor  # noqa: F401
-from tests.engine_subjects.bolna import BolnaDouble
 from tests.numbers_support import attested_price as _attested
 from tests.numbers_support import buy_headers
 from tests.numbers_support import client_headers as _client_headers
 from tests.numbers_support import http as _http
+from tests.plivo_chain_test import (  # noqa: F401 - the fixtures
+    Phones,
+    _buy,
+    _client,
+    _ready,
+    phones,
+    store,
+)
 
 pytestmark = [pytest.mark.rls]
 
@@ -33,7 +43,7 @@ NUMBERS = "/v1/campaigns/numbers"
 
 
 async def _operator_number(tenant_id: UUID) -> UUID:
-    """A number an operator gave the client from our Bolna account."""
+    """A number an operator gave the client from our phone company's account."""
     digits = f"9180{uuid.uuid4().int % 10**8:08d}"
     async with tenant_session(tenant_id) as session:
         return UUID(
@@ -43,10 +53,10 @@ async def _operator_number(tenant_id: UUID) -> UUID:
                         text(
                             "INSERT INTO phone_numbers (id, tenant_id, e164, series, provider, "
                             "direction, dlt_status, engine_number_ref, engine_owned, created_at, "
-                            "updated_at) VALUES (gen_random_uuid(), :t, :e, 'standard', 'bolna', "
+                            "updated_at) VALUES (gen_random_uuid(), :t, :e, 'standard', 'pipecat', "
                             "'both', 'pending', :ref, true, now(), now()) RETURNING id"
                         ),
-                        {"t": tenant_id, "e": f"+{digits}", "ref": f"bolna:{digits}"},
+                        {"t": tenant_id, "e": f"+{digits}", "ref": f"pipecat:plivo:{digits}"},
                     )
                 ).scalar_one()
             )
@@ -63,10 +73,10 @@ async def _answering(tenant_id: UUID, *, direction: str) -> UUID:
         ).scalar_one()
         await session.execute(
             text(
-                "UPDATE agents SET engine_agent_ref = :ref, engine = 'bolna', status = 'live', "
+                "UPDATE agents SET engine_agent_ref = :ref, engine = 'pipecat', status = 'live', "
                 "direction = :d WHERE id = :aid"
             ),
-            {"ref": f"bolna:ag_{uuid.uuid4().hex[:10]}", "d": direction, "aid": agent_id},
+            {"ref": f"pipecat:ag_{uuid.uuid4().hex[:10]}", "d": direction, "aid": agent_id},
         )
     return UUID(str(agent_id))
 
@@ -91,12 +101,12 @@ async def _listed(tenant_id: UUID) -> dict[str, dict[str, Any]]:
 
 
 async def test_only_a_number_the_client_bought_is_releasable(
-    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
 ) -> None:
     await _attested()
-    tenant_id = await _client()
-    _apply(vendor, "accepted")
-    bought = await _buy(tenant_id, _offered(vendor))
+    tenant_id = await _ready(phones, store)
+    bought = await _buy(tenant_id, phones.on_sale("BENGALURU"))
     given = await _operator_number(tenant_id)
 
     rows = await _listed(tenant_id)
@@ -106,7 +116,8 @@ async def test_only_a_number_the_client_bought_is_releasable(
 
 
 async def test_a_voice_platform_number_answers_from_its_recorded_agent(
-    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
 ) -> None:
     tenant_id = await _client()
     number = await _operator_number(tenant_id)
@@ -124,18 +135,98 @@ async def test_a_voice_platform_number_answers_from_its_recorded_agent(
     assert (await _listed(tenant_id))[str(number)]["answerable"] is False, "it answers nothing"
 
 
+# --- what a purchase refuses -----------------------------------------------------------------
+
+
+async def test_a_price_changed_since_the_screen_loaded_is_refused(
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
+) -> None:
+    price = await _attested()
+    tenant_id = await _ready(phones, store)
+    with pytest.raises(ProblemError) as changed:
+        await _buy(tenant_id, phones.on_sale("BENGALURU"), quoted_inr_per_month=price + 1)
+    assert changed.value.code == "number_price_changed"
+    assert phones.bought == []
+
+
+async def test_a_trial_account_buys_nothing(
+    phones: Phones,  # noqa: F811 - the fixture
+) -> None:
+    await _attested()
+    tenant_id = await _client(trial=True)
+    async with tenant_session(tenant_id) as session:
+        readiness = await purchase_readiness(session, tenant_id=tenant_id)
+    assert readiness.step == "add_credit"
+    with pytest.raises(ProblemError):
+        await _buy(tenant_id, phones.on_sale("BENGALURU"))
+    assert phones.bought == []
+
+
+async def test_a_number_our_own_rules_refuse_is_never_bought(
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
+) -> None:
+    await _attested()
+    tenant_id = await _ready(phones, store)
+    with pytest.raises(ProblemError) as refused:
+        await _buy(tenant_id, phones.sell("140", "BENGALURU")[:12])
+    assert refused.value.code in {"number_series_not_purchasable", "engine_number_unavailable"}
+    assert phones.bought == []
+
+
+async def test_releasing_a_number_twice_changes_nothing_the_second_time(
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
+) -> None:
+    await _attested()
+    tenant_id = await _ready(phones, store)
+    bought = await _buy(tenant_id, phones.on_sale("BENGALURU"))
+    outcomes = []
+    for _ in range(2):
+        async with tenant_session(tenant_id) as session:
+            outcomes.append(
+                await release_engine_number(
+                    session, tenant_id=tenant_id, number_id=bought.number_id
+                )
+            )
+    assert outcomes == [True, False]
+
+
+async def test_a_resumed_purchase_of_a_number_another_business_recorded_is_refused(
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
+) -> None:
+    """A press that never reached the phone company, resumed after another business bought the
+    number, is told it is gone rather than "press Buy again" for ever."""
+    await _attested()
+    first = await _ready(phones, store)
+    second = await _ready(phones, store)
+    offered, key = phones.on_sale("BENGALURU"), f"key-{uuid.uuid4().hex}"
+    phones.search_down = True
+    with pytest.raises(ProblemError) as unclear:
+        await _buy(second, offered, key=key)
+    assert unclear.value.code == "engine_number_purchase_unconfirmed"
+    phones.search_down = False
+    await _buy(first, offered)
+    with pytest.raises(ProblemError) as gone:
+        await _buy(second, offered, key=key)
+    assert gone.value.code == "engine_number_unavailable"
+    assert [one["number"] for one in phones.bought] == [offered]
+
+
 # --- purchase replay -------------------------------------------------------------------------
 
 
 async def test_a_replayed_purchase_says_so_in_first_period(
-    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
 ) -> None:
     price = await _attested()
-    tenant_id = await _client()
-    _apply(vendor, "accepted")
+    tenant_id = await _ready(phones, store)
     headers = await _client_headers(tenant_id)
     body = {
-        "number": _offered(vendor)[1:],
+        "number": phones.on_sale("BENGALURU"),
         "request_key": f"key-{uuid.uuid4().hex}",
         "inr_per_month": str(price),
     }

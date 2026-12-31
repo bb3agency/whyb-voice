@@ -698,7 +698,7 @@ class TestAnsweredAssumptions:
         Gate 7 is spelled `| 7 **H** *(was S — raised by D-261)* |` because D-261 raised
         its priority, and a pattern demanding a bare `H` drops that row silently. The
         roster then came back one gate short and eight live citations of gate 7 — in
-        `engine/bolna.py`, `runbooks/alarm-index.md` and three decision rows — were
+        the engine adapters, `runbooks/alarm-index.md` and three decision rows — were
         reported as citing a gate that does not exist. A roster that loses a row is this
         section's own failure mode, one level down.
         """

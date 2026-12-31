@@ -1,6 +1,5 @@
 """How agents know the caller has finished: the console's `own_loop_turn_detection` (D-849,
-D-940), an operator's per-agent mode over it, and the spoken acknowledgements switch
-`call_acknowledgements`, which Bolna takes as `backchanneling`."""
+D-940), and an operator's per-agent mode over it."""
 
 from __future__ import annotations
 
@@ -16,35 +15,22 @@ from apps.api.ops.config_catalog import CONTROL_HINTS
 from apps.api.ops.config_service import validated_value
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-from tests.bolna_published import bolna_cfg, bolna_keys, published, task_config
 from tests.call_handling_test import _tenant
 from tests.hosted_voice_fakes import HostingEngine
 
 
-@pytest.mark.parametrize("spoken", [True, False])
-async def test_bolna_is_sent_the_acknowledgements_switch(
-    monkeypatch: pytest.MonkeyPatch, spoken: bool
-) -> None:
-    bolna_keys(monkeypatch)
-    _vendor, _engine, _ref, document = await published(bolna_cfg(acknowledgements=spoken))
-    assert task_config(document)["backchanneling"] is spoken
-
-
 def test_the_console_takes_only_our_loops_modes_and_republishes_live_agents() -> None:
-    assert get_settings().call_acknowledgements is False
     assert validated_value("own_loop_turn_detection", "timer_v2") == "timer_v2"
     with pytest.raises(ProblemError):
         validated_value("own_loop_turn_detection", "fast")
     offered = {option.value for option in CONTROL_HINTS["own_loop_turn_detection"].options}
     assert offered == {"timer", "ear", "timer_v2"}
-    for key in ("own_loop_turn_detection", "call_acknowledgements"):
-        assert applies_rule(key).applies == LIVE_AGENTS
+    assert applies_rule("own_loop_turn_detection").applies == LIVE_AGENTS
 
 
 async def test_publish_reads_the_console(monkeypatch: pytest.MonkeyPatch) -> None:
     tenant_id, agent_id, _headers = await _tenant()
     monkeypatch.setattr(get_settings(), "own_loop_turn_detection", "timer")
-    monkeypatch.setattr(get_settings(), "call_acknowledgements", True)
     async with tenant_session(tenant_id) as session:
         await prompts.write_prompt_version(
             session,
@@ -57,7 +43,7 @@ async def test_publish_reads_the_console(monkeypatch: pytest.MonkeyPatch) -> Non
         cfg = _to_config(
             tenant_id, await _load_agent(session, tenant_id, agent_id), engine=HostingEngine()
         )
-    assert (cfg.turn_detection, cfg.acknowledgements) == ("timer", True)
+    assert cfg.turn_detection == "timer"
     assert "turn_detection" not in cfg.model_dump()
 
 

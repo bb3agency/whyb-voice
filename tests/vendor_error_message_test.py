@@ -2,7 +2,7 @@
 
 WHAT THIS FILE IS ABOUT, in one production line (10 Sep 2026 23:22:54):
 
-    {"logger": "apps.api.engine.vendor_http", "msg": "engine_error", "engine": "bolna",
+    {"logger": "apps.api.engine.vendor_http", "msg": "engine_error", "engine": "pipecat",
      "status": 400, "route": "/v2/agent", "vendor_error": null}
 
 An operator had pressed Publish. `400` is not `401`, so the key authenticated and the
@@ -54,14 +54,14 @@ _ROUTES = ("/call", "/v2/agent")
 
 def _client(response: httpx.Response) -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        base_url="https://api.bolna.ai",
+        base_url="https://api.vendor.example",
         transport=httpx.MockTransport(lambda _request: response),
     )
 
 
 async def _refuse(response: httpx.Response, *, route: str = "/v2/agent") -> EngineRejectedError:
     with pytest.raises(EngineRejectedError) as raised:
-        await vendor_request(_client(response), "POST", route, engine="bolna", route=route)
+        await vendor_request(_client(response), "POST", route, engine="pipecat", route=route)
     return raised.value
 
 

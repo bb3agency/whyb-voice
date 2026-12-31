@@ -2316,8 +2316,7 @@ async def provision_number(
     exactly as `set_tenant_status` and `record_commercial_terms` ask it.
 
     An engine-held provider is accepted only while that engine can be reached: the number is
-    looked up in what it really holds. It need not be the selected one, because a client is
-    given its number on the next engine BEFORE a switch to it (D-1097).
+    looked up in what it really holds.
     """
     step_up.require(x_confirm_action, provision_number_confirmation(tenant_id))
     holder = engine_holding(payload.provider)
@@ -2332,7 +2331,6 @@ async def provision_number(
             ),
             remediation="Add that platform's key in Settings, then record the number again.",
         )
-    moved = False
     async with tenant_session(tenant_id) as scoped:
         if not await service.tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
@@ -2347,7 +2345,7 @@ async def provision_number(
                 agent_id=payload.agent_id,
                 purpose=payload.purpose,
             )
-            number_id, moved = recorded.number_id, recorded.moved
+            number_id = recorded.number_id
         else:
             number_id = await agents_service.provision_number(
                 scoped,
@@ -2362,7 +2360,7 @@ async def provision_number(
             )
         await write_audit(
             scoped,
-            action="number.moved" if moved else "number.provisioned",
+            action="number.provisioned",
             actor=principal,
             tenant_id=tenant_id,
             object_type="phone_number",
@@ -2372,10 +2370,7 @@ async def provision_number(
             summary={"series": payload.series},
         )
     line: str | None = None
-    if moved:
-        # It stays on the line it was on.
-        line = await number_accounts.line_of(tenant_id, number_id)
-    elif holder is not None and payload.agent_id is None:
+    if holder is not None and payload.agent_id is None:
         line = await number_accounts.put_on_first_line(
             tenant_id=tenant_id, number_id=number_id, engine=holder, direction=payload.direction
         )

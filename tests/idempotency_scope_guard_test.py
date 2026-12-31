@@ -230,7 +230,7 @@ def test_the_other_replay_namespaces_refuse_the_peer_too(
     # `ast.parse` accepts a repeated keyword (the duplicate is rejected later, at compile
     # time), and the checker reads the first occurrence — so a naive template would have
     # produced a control that passed for a reason the test did not mean. It did, once.
-    keywords = {"provider": '"bolna"', "event_key": '"e"', "payload_hash": '"h"'}
+    keywords = {"provider": '"pipecat"', "event_key": '"e"', "payload_hash": '"h"'}
     if function == "enqueue_outbox_once":
         keywords = {"job": '"notify"', "payload": "{}", "dedupe_key": '"d"'}
     keywords[argument] = "request.client.host"

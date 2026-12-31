@@ -25,7 +25,7 @@ from whyb_shared.engine import ExecutionSnapshot
 
 def test_the_worker_reads_a_delivered_document() -> None:
     class _Reads:
-        name = "bolna"
+        name = "pipecat"
 
         def snapshot_from_delivery(self, payload: dict[str, Any]) -> ExecutionSnapshot:
             return ExecutionSnapshot(
@@ -35,7 +35,7 @@ def test_the_worker_reads_a_delivered_document() -> None:
                 raw_status="completed",
                 terminal=True,
                 billable_ready=True,
-                engine="bolna",
+                engine="pipecat",
             )
 
     document = json.dumps({"data": {"id": "out_1"}}).encode()
@@ -117,7 +117,7 @@ async def test_the_drift_sweep_alarms_on_a_withdrawn_voice(
         engine_agent_ref="ag_1",
         drift_checked_at=None,
     )
-    await engine_reconciliation._reconcile_one("bolna", candidate)
+    await engine_reconciliation._reconcile_one("pipecat", candidate)
     assert ("engine_agent_voice_withdrawn" in raised) is withdrawn
 
 
@@ -171,7 +171,7 @@ async def test_the_drift_sweep_puts_an_agents_own_voice_key_switch_back(
     engine = HostingEngine()
     engine.own_voice_key["ag_1"] = not expected
     with selected(engine):
-        await engine_reconciliation._reconcile_one("bolna", _candidate())
+        await engine_reconciliation._reconcile_one("pipecat", _candidate())
     assert engine.own_voice_key["ag_1"] is expected
     assert raised == ["engine_agent_voice_key_repaired"]
 
@@ -192,7 +192,7 @@ async def test_a_switch_repair_the_platform_refuses_is_left_to_the_next_tick(
     engine.own_voice_key["ag_1"] = True
     engine.refuse_switch.add("ag_1")
     with selected(engine):
-        await engine_reconciliation._reconcile_one("bolna", _candidate())
+        await engine_reconciliation._reconcile_one("pipecat", _candidate())
     assert engine.own_voice_key["ag_1"] is True and raised == []
 
 
@@ -210,7 +210,7 @@ async def test_a_judged_switch_mismatch_is_not_applied_and_names_the_expectation
         engine_own_voice_key=False,
     )
     engine = HostingEngine()
-    held = AgentSnapshot(engine_agent_ref="ag_1", engine_own_voice_key=True, engine="bolna")
+    held = AgentSnapshot(engine_agent_ref="ag_1", engine_own_voice_key=True, engine="pipecat")
     unread = held.model_copy(update={"engine_own_voice_key": None})
     assert judge(engine, cfg, held).own_voice_key_applied is False
     assert judge(engine, cfg, unread).own_voice_key_applied is None

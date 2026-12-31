@@ -194,12 +194,12 @@ async def test_the_engine_handle_stays_inside_the_engine_boundary() -> None:
         tenant_id,
         lead_id,
         event_type="call",
-        payload={"kind": "call", "engine_call_id": "bolna_exec_9f2c11"},
+        payload={"kind": "call", "engine_call_id": "engine_exec_9f2c11"},
     )
 
     async with _client() as http:
         response = await http.get(f"/v1/leads/{lead_id}/timeline", headers=_headers(slug, token))
-    assert "bolna_exec_9f2c11" not in response.text
+    assert "engine_exec_9f2c11" not in response.text
     item = response.json()["items"][0]
     assert item["title"] == "Call placed"
     assert item["call_id"] is None

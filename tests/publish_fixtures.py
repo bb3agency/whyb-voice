@@ -1,4 +1,4 @@
-"""An account with a written script, and a fake adapter answering to Bolna's name, for tests
+"""An account with a written script, and a fake adapter answering to our own loop's name, for tests
 of what a publish sends and refuses."""
 
 from __future__ import annotations
@@ -9,14 +9,14 @@ from typing import Any
 from apps.api.agents import prompts
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
-from apps.api.engine.bolna import BOLNA_CAPABILITIES
 from apps.api.engine.fake import FakeEngine
+from apps.api.engine.pipecat import PIPECAT_CAPABILITIES
 from tests.conftest import accept_agreements, create_org_with_receptionist
 
 
-def bolna_fake(**kw: Any) -> FakeEngine:
-    """A fake adapter answering to the engine name `hosted_agent_limits` keys Bolna's by."""
-    return FakeEngine(name="bolna", capabilities=BOLNA_CAPABILITIES, **kw)
+def loop_fake(**kw: Any) -> FakeEngine:
+    """A fake adapter answering to the engine name `hosted_agent_limits` keys our own loop's by."""
+    return FakeEngine(name="pipecat", capabilities=PIPECAT_CAPABILITIES, **kw)
 
 
 async def _agent_with_script(script: str) -> tuple[uuid.UUID, uuid.UUID]:
@@ -43,4 +43,4 @@ async def _agent_with_script(script: str) -> tuple[uuid.UUID, uuid.UUID]:
     return tenant_id, agent_id
 
 
-__all__ = ["_agent_with_script", "bolna_fake"]
+__all__ = ["_agent_with_script", "loop_fake"]

@@ -825,11 +825,11 @@ def test_a_backup_is_never_in_the_failed_voices_domain() -> None:
 async def test_a_voice_failure_a_finished_calls_record_names_opens_the_playbook_once(
     pages: list[str],
 ) -> None:
-    """Bolna and our own loop say it in the call's own record, which is read more than once."""
+    """Our own loop says it in the call's own record, which is read more than once."""
     from apps.workers.engine_signals import record_call_problem
 
     tenant_id, agent_id = await _agent("told")
-    call = f"bolna:{uuid.uuid4()}"
+    call = f"pipecat:{uuid.uuid4()}"
     for _ in range(2):
         await record_call_problem(
             tenant_id, agent_id, engine_call_id=call, kind="voice_failed", at=datetime.now(UTC)
@@ -874,15 +874,9 @@ async def test_silent_calls_count_as_heard_failures_and_dead_air_as_slow() -> No
 async def test_a_call_with_no_figures_is_not_one_the_caller_could_not_hear(
     pages: list[str], mover: _Mover
 ) -> None:
-    """Our own loop has nothing to time when a caller hears the opening and says nothing, and
-    Bolna's documented record carries no timings. Neither may move the agent's voice, count
-    against its score, or make a later call from that person a ring-back."""
-    from apps.api.engine.bolna import answered_turns, parse_quality
-    from whyb_shared.events import TranscriptTurn
-
-    opening_only = [TranscriptTurn(call_id="x", idx=0, speaker="agent", text="Hello")]
-    assert parse_quality({}, {}, answered=answered_turns(opening_only)) is None
-
+    """Our own loop has nothing to time when a caller hears the opening and says nothing. That may
+    not move the agent's voice, count against its score, or make a later call from that person a
+    ring-back."""
     tenant_id, agent_id = await _agent("nofigures", CLEAR)
     number = f"+9198{uuid.uuid4().int % 10**8:08d}"
     ago = timedelta(minutes=40)
@@ -1073,15 +1067,15 @@ async def test_a_call_that_began_before_a_switch_is_billed_on_the_voice_that_spo
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
                 "active, engine_rate_key, rate_key_changed_at, created_at, updated_at) VALUES "
-                "('bolna', :r, :t, :a, true, 'studio', now(), now() - interval '1 day', now())"
+                "('pipecat', :r, :t, :a, true, 'studio', now(), now() - interval '1 day', now())"
             ),
-            {"r": f"bolna:bill_{agent_id.hex}", "t": tenant_id, "a": agent_id},
+            {"r": f"pipecat:bill_{agent_id.hex}", "t": tenant_id, "a": agent_id},
         )
 
         async def _cost() -> Any:
             return await engine_minute_cost(
                 session,
-                engine="bolna",
+                engine="pipecat",
                 tenant_id=tenant_id,
                 call_id=call_id,
                 seconds=Decimal(60),
@@ -1115,7 +1109,7 @@ async def test_a_call_that_began_before_a_switch_is_billed_on_the_voice_that_spo
 
 async def test_only_a_new_rate_key_marks_the_route_as_moved() -> None:
     tenant_id, agent_id = await _agent("stamp", STUDIO)
-    ref = f"bolna:stamp_{agent_id.hex}"
+    ref = f"pipecat:stamp_{agent_id.hex}"
 
     async def _changed_at() -> Any:
         return (
@@ -1133,16 +1127,16 @@ async def test_only_a_new_rate_key_marks_the_route_as_moved() -> None:
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
                 "active, engine_rate_key, created_at, updated_at) VALUES "
-                "('bolna', :r, :t, :a, true, 'studio', now(), now())"
+                "('pipecat', :r, :t, :a, true, 'studio', now(), now())"
             ),
             {"r": ref, "t": tenant_id, "a": agent_id},
         )
         await record_engine_rate_key(
-            session, engine="bolna", engine_agent_ref=ref, rate_key="studio"
+            session, engine="pipecat", engine_agent_ref=ref, rate_key="studio"
         )
         assert await _changed_at() is None
         await record_engine_rate_key(
-            session, engine="bolna", engine_agent_ref=ref, rate_key="byok_llm_voice"
+            session, engine="pipecat", engine_agent_ref=ref, rate_key="byok_llm_voice"
         )
         assert await _changed_at() is not None
 

@@ -224,7 +224,7 @@ async def test_a_profile_change_over_a_staged_script_stages_with_it() -> None:
     number. So an operator updating a client's prices saw `prompt_version: 3` and the
     engine got v1.
 
-    The test engine keeps facts only in the prompt, as Bolna does, so the new facts go live on
+    The test engine keeps facts only in the prompt, so the new facts go live on
     the APPLIED script as a version of their own and the staged draft is put back on top.
     """
     token = await _admin()

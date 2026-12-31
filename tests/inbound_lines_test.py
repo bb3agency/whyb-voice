@@ -26,7 +26,6 @@ from apps.api.agents.lifecycle import update_agent
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
-from apps.api.engine.bolna import name_tag
 from apps.api.inbound import lines
 from apps.api.inbound.publish import put_line_live, route_numbers
 from apps.api.main import app
@@ -36,7 +35,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine, _move, _number, _tenant, _write_script
 from whyb_shared.call_script import CallScript
-from whyb_shared.engine import AgentConfig
 
 pytestmark = pytest.mark.rls
 
@@ -64,23 +62,6 @@ async def _line(tenant_id: UUID, agent_id: UUID, *, script: bool = True) -> UUID
 async def _attach(tenant_id: UUID, line_id: UUID, number_id: UUID) -> None:
     async with tenant_session(tenant_id) as session:
         await lines.assign_number(session, line_id, number_id)
-
-
-def test_the_name_tag_keys_on_the_holder_and_leaves_the_agents_own_unchanged() -> None:
-    cfg = AgentConfig(
-        tenant_id="t",
-        agent_id="a",
-        name="Asha",
-        direction="inbound",
-        system_prompt="x",
-        opening_line="",
-    )
-    own = name_tag(cfg)
-    line = name_tag(cfg.model_copy(update={"holder": "line-1"}))
-    other = name_tag(cfg.model_copy(update={"holder": "line-2"}))
-    assert len({own, line, other}) == 3
-    # The agent's own tag is what it always was, so no live agent is renamed.
-    assert own == name_tag(cfg.model_copy(update={"holder": None}))
 
 
 async def test_lines_and_their_sources_are_invisible_across_tenants() -> None:

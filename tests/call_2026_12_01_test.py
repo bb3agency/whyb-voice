@@ -225,6 +225,6 @@ def test_the_tool_offers_a_time_for_a_day_and_asks_for_no_other() -> None:
     assert "Never ask for a time again" in answer.say
     assert "once" in engine_actions._CALLBACK_DESCRIPTION
     name = engine_actions.ACTION_NAMES[engine_actions.CALLBACK]
-    callback = next(d for d in engine_actions.definitions("bolna", "agent") if d.name == name)
+    callback = next(d for d in engine_actions.definitions("pipecat", "agent") if d.name == name)
     time_param = next(p for p in callback.parameters if p.name == "callback_time")
     assert time_param.required is False

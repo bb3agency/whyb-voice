@@ -17,7 +17,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.fake import FakeEngine
 from sqlalchemy import text
 from tests.hosted_voice_fakes import selected
-from tests.publish_fixtures import _agent_with_script, bolna_fake
+from tests.publish_fixtures import _agent_with_script, loop_fake
 from whyb_shared.call_script import CallScript, ScriptStep
 from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
@@ -108,14 +108,13 @@ def test_the_report_carries_counts_and_never_text() -> None:
     assert CONFIDENTIALITY_RULE.splitlines()[1] not in report
 
 
-@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
-def test_our_call_rules_are_added_to_the_per_turn_figure(engine: str) -> None:
-    """Bolna and our own loop read our call rules beside the prompt on every turn
+def test_our_call_rules_are_added_to_the_per_turn_figure() -> None:
+    """Our own loop reads our call rules beside the prompt on every turn
     (`engine/own_stack.with_call_frame`), whatever the config says: the per-turn figure
     counts them for any config measured on such an engine, and the report names them by
     count, never by text."""
     cfg = _cfg(SCRIPT)
-    size = prompt_size.measure_config(cfg, FakeEngine(name=engine))
+    size = prompt_size.measure_config(cfg, FakeEngine(name="pipecat"))
     assert size.call_rules == len(call_instructions(cfg))
     assert size.per_turn == size.total + size.call_rules
     report = prompt_size.lines(size)
@@ -146,7 +145,7 @@ def _long_script(words: int) -> CallScript:
 
 async def test_the_meter_counts_what_a_publish_sends() -> None:
     tenant_id, agent_id = await _agent_with_script("Greet, then help.")
-    with selected(bolna_fake()):
+    with selected(loop_fake()):
         async with tenant_session(tenant_id) as session:
             preview = await script_builder.compiled_preview(session, agent_id, _long_script(10))
     # Everything the calling system receives, not only the client's text.
@@ -195,7 +194,7 @@ async def test_the_tool_prints_counts_for_one_agent_and_never_text(
     from scripts import prompt_size as tool
 
     tenant_id, agent_id = await _agent_with_script(f"[GOAL]\n{SECRET}\n" + "word " * 4_200)
-    with selected(bolna_fake()):
+    with selected(loop_fake()):
         code = await tool.one(agent_id)
     out = capsys.readouterr().out
     assert code == 0
@@ -212,7 +211,7 @@ async def test_the_tool_lists_live_agents_one_line_each(capsys: pytest.CaptureFi
         await session.execute(
             text("UPDATE agents SET status = 'live' WHERE id = :a"), {"a": agent_id}
         )
-    with selected(bolna_fake()):
+    with selected(loop_fake()):
         code = await tool.all_live()
     out = capsys.readouterr().out
     line = next(x for x in out.splitlines() if x.startswith(str(agent_id)))

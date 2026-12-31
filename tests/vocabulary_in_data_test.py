@@ -54,13 +54,11 @@ GUARDED = (
     "apps/workers/script_writer.py",
     "apps/workers/step_writer.py",
     "packages/shared/src/whyb_shared/spoken_guard.py",
-    # The engines of D-1097 and D-1098, the switch between them, and our own call loop.
+    # The engines of D-1097 and D-1098, and our own call loop.
     "apps/api/campaigns/new_number_papers.py",
     "apps/api/campaigns/new_number_routes.py",
     "apps/api/campaigns/new_numbers.py",
     "apps/api/engine/acting.py",
-    "apps/api/engine/bolna.py",
-    "apps/api/engine/bolna_actions.py",
     "apps/api/engine/carriers.py",
     "apps/api/engine/cartesia_voices.py",
     "apps/api/engine/hosted_platform.py",
@@ -84,7 +82,6 @@ GUARDED = (
     "apps/api/ops/engine_switch.py",
     "apps/api/ops/engine_switch_routes.py",
     "apps/api/ops/voice_lines_routes.py",
-    "apps/api/reliability/agent_calls.py",
     "apps/api/reliability/call_claims.py",
     "apps/api/worker/engine_actions.py",
     "apps/api/worker/in_call_knowledge.py",
@@ -151,7 +148,6 @@ ALLOWED: dict[str, tuple[int, str]] = {
         "one-time codes and payment addresses masked before a transcript is shown: an edit on "
         "the console must never unmask a caller's details (hard rule 5)",
     ),
-    "apps/api/engine/bolna.py": (2, "call states and language codes as Bolna's API writes them"),
     "apps/api/engine/hand_over_try.py": (1, "how the phone companies say a person was not reached"),
     "apps/api/agents/script_checks.py": (4, "field names and kinds of our own data, not words"),
     "packages/shared/src/whyb_shared/turn_checks.py": (
@@ -662,23 +658,6 @@ def test_each_number_is_a_console_setting_with_the_old_default(
         validated_value(key, outside)
     assert applies_rule(key).applies == LIVE
     assert key in FIELD_META
-
-
-@pytest.mark.parametrize(
-    ("key", "default"),
-    [
-        ("bolna_backup_stt_model", "gemini-3.5-transcribe-live"),
-        ("bolna_backup_llm_model", "sarvam-105b-conversations"),
-    ],
-)
-def test_the_backup_models_are_settings_that_republish(key: str, default: str) -> None:
-    from apps.api.core.platform_config import LIVE_AGENTS
-
-    assert getattr(get_settings(), key) == default
-    assert applies_rule(key).applies == LIVE_AGENTS
-    assert key in FIELD_META
-    with pytest.raises(ProblemError):
-        validated_value(key, "")
 
 
 def test_the_readers_follow_the_console(monkeypatch: pytest.MonkeyPatch) -> None:

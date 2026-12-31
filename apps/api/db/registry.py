@@ -847,7 +847,7 @@ RLS_EXEMPT_TENANT_COLUMNS = {
     ),
     "platform_secrets": (
         "platform-scoped, admin realm only (PLATFORM-CONFIG §5). Vendor credentials for "
-        "the whole deployment — one Bolna key, one Sarvam key — so there is no tenant "
+        "the whole deployment — one Plivo key, one Sarvam key — so there is no tenant "
         "whose row this could be and it carries no tenant_id. Reachable only behind "
         "`platform:secrets` in the admin realm, and NO route returns plaintext on any "
         "surface: a session gives write access, never read access. What stops PII "

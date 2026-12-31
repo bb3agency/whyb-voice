@@ -287,7 +287,6 @@ class PaperOut(Strict):
 class WantedPaperOut(Strict):
     name: str
     certificate: CertificateKind
-    must: bool
     on_file: bool
 
 
@@ -471,7 +470,6 @@ def _wanted_out(
         WantedPaperOut(
             name=one.name,
             certificate=one.certificate,
-            must=one.must,
             on_file=bool(held & one.kinds),
         )
         for one in wanted

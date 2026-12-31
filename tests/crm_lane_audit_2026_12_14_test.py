@@ -35,6 +35,7 @@ from apps.api.crm import service as crm
 from apps.api.crm.lens import CallFilters
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.engine.in_call_actions import SECRET_HEADER
 from apps.api.ingest import lead_policy
 from apps.api.integrations import egress_guard
 from apps.api.integrations import service as integrations_service
@@ -43,22 +44,28 @@ from apps.api.notifications import sources as bell
 from apps.api.tenancy.caller_words import CallerWords
 from apps.api.whatsapp import routes as whatsapp_routes
 from apps.api.whatsapp import signup
+from apps.api.worker.engine_actions import CALL_ID_HEADER
 from apps.workers import after_call_callbacks, client_actions, pipeline
 from arq import Retry
 from fastapi import Request
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from tests import after_call_actions_retry_test, bolna_in_call_test
+from tests import after_call_actions_retry_test
 from tests.api_security_test import _make_tenant
-from tests.bolna_in_call_test import _on_the_line, _post, _published
-from tests.engine_subjects.bolna import BolnaDouble
 from tests.lead_source_portals_test import _leads, _leadsquared, _push, _tenant_with_source
+from tests.own_call_loop_test import (  # noqa: F401  (fixtures)
+    SECRET,
+    Place,
+    carrier,
+    loop,
+    place,
+    rings,
+)
 from whyb_shared.engine import ExecutionSnapshot
 from whyb_shared.events import TranscriptTurn
 
 pytestmark = [pytest.mark.rls]
 
-vendor = bolna_in_call_test.vendor
 wired = after_call_actions_retry_test.wired
 _payload = after_call_actions_retry_test._payload
 
@@ -68,25 +75,30 @@ _payload = after_call_actions_retry_test._payload
 
 @pytest.mark.parametrize("shown", ["", "anonymous", "+266696687"])
 async def test_a_withheld_caller_still_has_the_agents_tools(
-    vendor: BolnaDouble, monkeypatch: pytest.MonkeyPatch, shown: str
+    place: Place,  # noqa: F811
+    loop: httpx.AsyncClient,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    shown: str,
 ) -> None:
     """The call is known by its own id. Without a number an opt-out is put to a person and a
     call-back asks for one, and the business's own action still runs."""
-    tenant_id, _agent, ref, secret = await _published(vendor)
-    call = _on_the_line(vendor, ref, shown)
+    call = (await rings(loop, place.e164, caller=shown))["engine_call_id"]
+
+    async def _post(tool: str, **said: str) -> httpx.Response:
+        return await loop.post(
+            f"/v1/worker/engine-actions/pipecat/{tool}",
+            params={"agent": place.ref},
+            json=said,
+            headers={SECRET_HEADER: SECRET, CALL_ID_HEADER: call},
+        )
 
     with alert_scope() as raised:
-        opted = await _post("opt-out", ref, secret, {"call_id": call, "reason": "stop"})
+        opted = await _post("opt-out", reason="stop")
     assert opted.json()["status"] == "not_recorded"
     assert "in_call_optout_unattributable" in raised
 
     day = (datetime.now(UTC) + timedelta(days=2)).date().isoformat()
-    booked = await _post(
-        "callback",
-        ref,
-        secret,
-        {"call_id": call, "callback_date": day, "callback_time": "16:00", "confirmed": "yes"},
-    )
+    booked = await _post("callback", callback_date=day, callback_time="16:00", confirmed="yes")
     assert booked.json()["status"] == "not_booked"
 
     seen: list[CallFacts] = []
@@ -96,21 +108,13 @@ async def test_a_withheld_caller_still_has_the_agents_tools(
         return in_call.InCallAnswer("checked", "ok")
 
     monkeypatch.setattr("apps.api.worker.engine_actions.run_in_call_action", _run)
-    answer = await _post("client/check_slots", ref, secret, {"call_id": call})
+    answer = await _post("client/check_slots")
     assert answer.json()["status"] == "checked"
     assert seen[0].caller_e164 is None and seen[0].call_id is not None
 
-    async with tenant_session(tenant_id) as session:
-        stored, waiting = (
-            await session.execute(
-                text(
-                    "SELECT (SELECT from_e164 FROM calls WHERE engine_call_id = :c), "
-                    "(SELECT count(*) FROM scheduled_callbacks)"
-                ),
-                {"c": f"bolna:{call}"},
-            )
-        ).one()
-    assert stored is None and waiting == 0
+    async with tenant_session(place.tenant) as session:
+        waiting = await session.scalar(text("SELECT count(*) FROM scheduled_callbacks"))
+    assert waiting == 0
 
 
 async def _finished_call(tenant_id: UUID, agent_id: UUID, shown: str | None) -> UUID:

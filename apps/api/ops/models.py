@@ -199,7 +199,7 @@ class PlatformEngineHealth(Base):
 
     __tablename__ = "platform_engine_health"
 
-    #: Our engine name (`bolna`, `pipecat`, `fake`), never the vendor's.
+    #: Our engine name (`pipecat`, `fake`), never a vendor's.
     engine: Mapped[str] = mapped_column(Text, primary_key=True)
     #: The minute this row counts, truncated with `date_trunc('minute', now())`.
     bucket_start: Mapped[datetime] = mapped_column(primary_key=True)
@@ -368,8 +368,8 @@ class PlatformTtsPrice(Base):
     """One OPERATOR-ATTESTED TTS price for one VOICE PROVIDER, effective-dated (D-547).
 
     `PlatformModelPrice`'s argument, one vendor further down the call, and it arrives for a
-    sharper reason. A BYOK synthesizer leg costs **₹0 from the engine** — Bolna charges
-    nothing for a component you bring your own key for — so `CostBreakdown.tts_inr`, the
+    sharper reason. A BYOK synthesizer leg costs **₹0 from the engine**, because we bring our
+    own key, so `CostBreakdown.tts_inr`, the
     figure `workers/pipeline.py` meters the Sarvam leg from, has nothing to report for a
     Cartesia call. And what Cartesia bills is a MONTHLY PLAN with a character allotment,
     not a per-call charge, so no payload could report it either. The cost of a Cartesia

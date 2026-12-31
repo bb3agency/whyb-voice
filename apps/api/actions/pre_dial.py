@@ -1,11 +1,10 @@
 """Know who we are calling BEFORE we dial (D-700, caller lookup on outbound calls).
 
 On an outbound call the lookup costs the caller nothing if it runs before the dial: the call
-carries variables the agent's prompt reads (Bolna's `user_data`, "inject variables into your
-agent's prompt and welcome message", `bolna-findings/snapshots/2026-12-02/pages/docs/
-api-reference/calls/make.md:32`). So `agents.service.dispatch_call` — the platform's one
-outbound entry point — asks the agent's live `caller_lookup` action here and passes what it
-found as the call's name and `caller_name` / `caller_details` variables.
+carries variables the agent's prompt reads (`CallContext.fields`). So
+`agents.service.dispatch_call`, the platform's one outbound entry point, asks the agent's live
+`caller_lookup` action here and passes what it found as the call's name and `caller_name` /
+`caller_details` variables.
 
 On an INBOUND call nothing runs before the answer, so the lookup there is the agent's first
 action, right after its opening line (`reliability/engine_actions` `client_definitions`).

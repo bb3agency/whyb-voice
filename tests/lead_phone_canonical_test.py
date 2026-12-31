@@ -6,8 +6,7 @@ DPDP erasure matches on (`workers/retention.execute_deletion_request`). Every OT
 producer of that column already goes through `ingest.normalize_phone` — the webhook path,
 `record_call_optout`, `subject_phone`, the DNC and consent routes — and the post-call
 pipeline was the one door that let an un-normalised vendor string in
-(`engine/bolna.py::_first_e164` returns whatever the vendor printed, from any of four
-documented spellings, and normalises none of them).
+(an adapter may return whatever the vendor printed, in any spelling).
 
 The three properties measured here are the three things that then break, none of which
 raises:

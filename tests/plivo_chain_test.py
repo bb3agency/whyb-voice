@@ -31,7 +31,7 @@ from apps.api.campaigns.engine_number_purchase import (
     release_engine_number,
     unfinished_purchase,
 )
-from apps.api.campaigns.new_numbers import read_journey, start, tell_client
+from apps.api.campaigns.new_numbers import read_journey, tell_client
 from apps.api.campaigns.number_catalog import NO_CREDIT_RULE
 from apps.api.compliance.kyc import read_kyc, record_kyc
 from apps.api.compliance.kyc_documents import (
@@ -67,7 +67,7 @@ pytestmark = [pytest.mark.rls, pytest.mark.asyncio]
 
 NAME = "Chain Traders"
 #: What no answer to a client may say (D-679).
-VENDOR_WORDS = ("plivo", "Plivo", "bolna", "compliance", "$", '"2.4')
+VENDOR_WORDS = ("plivo", "Plivo", "compliance", "$", '"2.4')
 
 
 class Phones(PlivoWithSubaccounts):
@@ -414,7 +414,13 @@ def _key() -> str:
     return f"key-{uuid.uuid4().hex}"
 
 
-async def _buy(tenant_id: UUID, number: str, *, key: str | None = None) -> PurchasedEngineNumber:
+async def _buy(
+    tenant_id: UUID,
+    number: str,
+    *,
+    key: str | None = None,
+    quoted_inr_per_month: Decimal | None = None,
+) -> PurchasedEngineNumber:
     return await purchase_engine_number(
         tenant_id=tenant_id,
         number=number,
@@ -422,6 +428,7 @@ async def _buy(tenant_id: UUID, number: str, *, key: str | None = None) -> Purch
         direction="both",
         idempotency_key=key or _key(),
         requested_by="client",
+        quoted_inr_per_month=quoted_inr_per_month,
     )
 
 
@@ -497,7 +504,6 @@ async def test_a_client_pays_is_verified_and_buys_its_own_number_with_nobody_in_
     async with http() as web:
         waiting = (await web.get("/v1/numbers/own/status", headers=headers)).json()
         assert (waiting["step"], waiting["business_status"]) == ("business_details", "submitted")
-        assert waiting["business_review_takes"] == "minutes"
 
         phones.decide("accepted")
         await _tell_decision(hooks, phones, tenant_id)
@@ -615,18 +621,6 @@ async def test_each_missing_condition_is_named_and_files_nothing(
     assert phones.filed == []
 
 
-async def test_a_client_planned_on_another_platform_is_left_to_its_operator(
-    phones: Phones, store: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(get_settings(), "bolna_api_key", "bn-test")
-    tenant_id = await _client()
-    await _filed(tenant_id, store)
-    async with tenant_session(tenant_id) as session:
-        await start(session, tenant_id=tenant_id, engine="bolna")
-    assert "send_number_papers=planned_elsewhere" in await _run_owed(tenant_id)
-    assert phones.filed == []
-
-
 # --- turned down, and put right ----------------------------------------------------------------
 
 
@@ -653,7 +647,7 @@ async def test_papers_turned_down_ask_the_client_and_only_a_new_certificate_goes
         asked = (await web.get("/v1/new-number", headers=headers)).json()
         assert (asked["step"], asked["certificate"]) == ("certificate", "registration")
         status = (await web.get("/v1/numbers/own/status", headers=headers)).json()
-        assert (status["business_status"], status["business_review_note"]) == ("rejected", None)
+        assert status["business_status"] == "rejected"
         _white_label(status)
 
         # The same papers never go again by themselves, whoever promises it.

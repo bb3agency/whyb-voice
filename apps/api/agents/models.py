@@ -1769,7 +1769,7 @@ class PlatformVoiceCatalogEntry(Base):
     subset — proved by a live `400 POST /v2/agent`, *"Provided voice: Anushka is not
     available for the provider: sarvam"* (11 Sep 2026) — and a voice the founder CLONES
     after this code ships cannot be in a compiled list at all, by construction. So the
-    catalogue is read from the engine (`VoiceEngine.list_voices`) and cached here.
+    catalogue is read from the engine (`engine/catalogue.HostsVoices`) and cached here.
 
     **WHY THERE IS NO `tenant_id`, AND WHY THAT IS NOT AN OMISSION (hard rule 1).** This is
     a property of OUR engine ACCOUNT, not of a client: one engine account serves every
@@ -1888,7 +1888,7 @@ class PlatformVoiceCatalogEntry(Base):
     #: The accent and description the engine's listing gives the voice.
     accent: Mapped[str | None] = mapped_column(Text, nullable=True)
     #: LEGACY, no longer written or read (D-797, D-1124): where the sealed recording behind
-    #: one of our clones on the engine before Bolna was kept; dropped in the next release
+    #: one of our clones on the engine D-1124 removed was kept; dropped in the next release
     #: (hard rule 8).
     sample_object_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -2174,8 +2174,8 @@ class OutboundSenderAttestation(PKMixin, Base):
 
 
 class EngineVoiceCloneCopy(PKMixin, TimestampMixin, Base):
-    """One of our cloned voices, as cloned again into a client workspace of the engine before
-    Bolna (D-693).
+    """One of our cloned voices, as cloned again into a client workspace of the engine D-1124
+    removed (D-693).
 
     LEGACY, no longer written or read (D-797, D-1124); the table goes in the next release
     (hard rule 8). `voice_id` is OUR catalogue id; the two vendor ids are the copy's in

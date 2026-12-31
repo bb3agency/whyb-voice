@@ -422,6 +422,6 @@ async def test_a_message_waiting_for_a_release_is_not_the_cause() -> None:
 
 async def test_only_the_engine_in_use_can_be_the_failing_one() -> None:
     in_use = get_settings().engine
-    other = "bolna" if in_use != "bolna" else "pipecat"
+    other = "fake" if in_use != "fake" else "pipecat"
     assert (await _platform(failing=other))["vendor"].status == "ok"
     assert (await _platform(failing=in_use))["vendor"].status == "problem"

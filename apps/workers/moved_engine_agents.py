@@ -3,10 +3,9 @@
 Owed through the outbox by every path that gives an engine agent back: a publish that recreated
 an agent, a campaign or draft line's test holder returned, an idle test copy, and an engine
 switch's agents left on the engine being left (`engine_switch.settle_left_engine_agents`,
-`left`), and an erased account (`account_erased`), whose rows still name its agents and whose
-calls are not kept. The job runs only after the owing transaction committed, so a live agent is
-never stranded, and it waits while the old agent still has a call connected and, where deleting an
-agent deletes its calls, until every one of them is charged and its recording is ours.
+`left`), and an erased account (`account_erased`), whose rows still name its agents. The job runs
+only after the owing transaction committed, so a live agent is never stranded, and it waits while
+the old agent still has a call connected. The agent's calls are ours and stay.
 
 One left on another engine is also kept while it answers a number that engine holds, and its
 failures raise no alarm: `engine_switch.settle_left_engine_agents` asks again every hour and the
@@ -21,7 +20,6 @@ Ids and counts in every log line and alarm (hard rule 6).
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
@@ -39,7 +37,6 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
 from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
-from apps.api.reliability.agent_calls import call_not_kept
 from apps.api.reliability.engine_actions import call_connected_on
 
 log = get_logger(__name__)
@@ -49,11 +46,6 @@ RETIRE_JOB: Final = "retire_moved_engine_agent"
 
 _RETRY_AFTER_S: Final = (60.0, 600.0)
 _LIVE_CALL_RETRY_S: Final = 300.0
-#: How long a deletion waits for our copies of the agent's calls before an operator is told:
-#: the time `recording_watch.COPY_GRACE` gives a recording to arrive.
-_CALLS_KEPT_WITHIN: Final = timedelta(hours=2)
-#: The first wait outlasts an ordinary settlement; the two together, `_CALLS_KEPT_WITHIN`.
-_CALLS_KEPT_RETRY_S: Final = (900.0, 6600.0)
 
 #: Something still naming the vendor agent this job was told to delete: a publish after the
 #: give-back made a holder again and the engine found this same agent by its name tag (D-1003,
@@ -175,31 +167,6 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
                 agent_id=str(agent_id),
             )
             return "left_live"
-        if engine.capabilities.agent_delete_removes_calls:
-            owed = await call_not_kept(
-                engine, tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=old_ref
-            )
-            if owed is not None:
-                if datetime.now(UTC) - owed.since < _CALLS_KEPT_WITHIN:
-                    if left:
-                        return "calls_not_kept"
-                    if attempt < WORKER_MAX_TRIES:
-                        raise Retry(defer=ladder_delay_s(_CALLS_KEPT_RETRY_S, attempt))
-                # An erased account's recordings are meant to go: the wait above was for the
-                # charge of a call only just over.
-                if not account_erased:
-                    alert(
-                        "WORKER_TERMINAL",
-                        "engine_agent_calls_not_kept",
-                        detail=(
-                            f"an agent on {engine.name} is not in use any more and was not "
-                            "deleted: deleting it there deletes its calls, and this call is not "
-                            "yet charged or its recording is not yet copied."
-                        ),
-                        agent_id=str(agent_id),
-                        call_id=str(owed.call_id),
-                    )
-                    return "calls_not_kept"
         await retire_in_call_actions(agent_id=agent_id, ref=old_ref)
         await engine.delete_agent(old_ref)
     except Retry:

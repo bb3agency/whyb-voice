@@ -241,9 +241,8 @@ def test_an_agent_with_none_follows_the_console(monkeypatch: pytest.MonkeyPatch)
     assert platform_turn_silence_ms() == 250, "one pause, counted from the last sound"
 
 
-def test_what_a_screen_may_offer_on_each_engine() -> None:
+def test_what_a_screen_may_offer() -> None:
     assert turn_detection_modes("pipecat") == ("timer", "ear", "timer_v2")
-    assert turn_detection_modes("bolna") == ()
 
 
 def test_a_call_is_stamped_with_what_it_really_ran_on() -> None:

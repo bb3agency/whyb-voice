@@ -1,6 +1,6 @@
 """An agent's voice and model on an engine that HOSTS its voices: check it, and price it.
 
-On an engine that speaks voices it hosts (`engine/catalogue.HostsVoices`: Bolna and our own
+On an engine that speaks voices it hosts (`engine/catalogue.HostsVoices`: our own
 call loop), an agent names one of the voices an operator offered (`agents.engine_voice_id`, our
 catalogue id, `agents/hosted_voices.py`) and may name one of our Google models
 (`agents.engine_model_id` as `byok:<model>`, `agents/own_model.py`). Both are checked here

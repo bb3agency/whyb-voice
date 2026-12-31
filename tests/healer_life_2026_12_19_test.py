@@ -7,7 +7,7 @@ waits for, to one open item per agent and mistake, and to one email for what sta
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here and every assertion is scoped to
 its own ids. A handle with no engine name belongs to a retired engine only where a real engine
-is selected, so those tests select Bolna; no vendor is asked anything.
+is selected, so those tests select our own loop; no vendor is asked anything.
 """
 
 from __future__ import annotations
@@ -81,9 +81,9 @@ async def _leave_nothing_due() -> AsyncIterator[None]:
 
 
 @pytest.fixture
-def on_bolna(monkeypatch: pytest.MonkeyPatch) -> None:
+def on_our_loop(monkeypatch: pytest.MonkeyPatch) -> None:
     """A real engine selected, so an unnamed handle is a retired engine's."""
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
 
 
 async def _open(
@@ -241,7 +241,7 @@ async def _client_states(tenant_id: UUID, incident_id: UUID) -> list[str]:
 
 
 async def test_a_line_held_over_a_retired_engines_calls_is_released_and_closed(
-    on_bolna: None,
+    on_our_loop: None,
 ) -> None:
     """FAILS IF: such a line is probed for ever, closes as repaired, stays silenced for the
     agent's first publish on the new engine, or its campaign starts calling by itself."""
@@ -268,16 +268,16 @@ async def test_a_line_held_over_a_retired_engines_calls_is_released_and_closed(
     ]
 
 
-async def test_a_line_with_calls_on_the_engine_in_use_is_not_closed(on_bolna: None) -> None:
+async def test_a_line_with_calls_on_the_engine_in_use_is_not_closed(on_our_loop: None) -> None:
     tenant_id, agent_id = await _agent("lifemixed")
     await _call(tenant_id, agent_id, "old_")
-    await _call(tenant_id, agent_id, "bolna:")
+    await _call(tenant_id, agent_id, "pipecat:")
     incident = await _open(tenant_id, agent_id, outcome="held:paused")
     assert not await healer._close_what_cannot_happen(incident)
     assert (await _read(incident.id)).state == "mitigated"
 
 
-async def test_a_held_line_with_no_live_copy_waits_and_is_not_probed(on_bolna: None) -> None:
+async def test_a_held_line_with_no_live_copy_waits_and_is_not_probed(on_our_loop: None) -> None:
     tenant_id, agent_id = await _agent("lifewait")
     incident = await _open(tenant_id, agent_id, outcome="held:paused")
     await _hold(tenant_id, agent_id, incident, ref="old_agent")
@@ -298,12 +298,12 @@ async def test_a_held_line_with_no_live_copy_waits_and_is_not_probed(on_bolna: N
 
 
 async def test_a_line_on_an_engine_with_no_keys_waits_for_them(
-    on_bolna: None, monkeypatch: pytest.MonkeyPatch
+    on_our_loop: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(get_settings(), "bolna_api_key", None)
+    monkeypatch.setattr(get_settings(), "plivo_auth_token", None)
     tenant_id, agent_id = await _agent("lifekeys")
     incident = await _open(tenant_id, agent_id, outcome="held:paused")
-    await _hold(tenant_id, agent_id, incident, ref="bolna:agent")
+    await _hold(tenant_id, agent_id, incident, ref="pipecat:agent")
     await healer._line_protection(incident)
     assert (await _read(incident.id)).waiting_for == "engine_keys"
 
@@ -342,7 +342,7 @@ async def test_the_first_publish_wakes_a_waiting_line_which_is_verified_and_give
     assert await _reason(tenant_id, agent_id) is None
 
 
-async def test_a_waiting_line_whose_agent_did_not_change_is_left_alone(on_bolna: None) -> None:
+async def test_a_waiting_line_whose_agent_did_not_change_is_left_alone(on_our_loop: None) -> None:
     tenant_id, agent_id = await _agent("lifesleep")
     incident = await _open(tenant_id, agent_id, outcome="held:paused")
     await healer._line_protection(incident)
@@ -531,16 +531,16 @@ async def _handed_over(
     return tenant_id, agent_id, line_id, fix.incident_id
 
 
-async def test_a_mistake_only_a_retired_engines_calls_showed_closes(on_bolna: None) -> None:
+async def test_a_mistake_only_a_retired_engines_calls_showed_closes(on_our_loop: None) -> None:
     """FAILS IF: one of the founder's thirteen stays handed to him."""
     tenant_id, agent_id, line_id, incident_id = await _handed_over(
-        "liferetired", "no_script_cause", ref="bolna:"
+        "liferetired", "no_script_cause", ref="pipecat:"
     )
     # A call of a removed engine opens nothing, so this one was made while its engine was in use.
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
-                "UPDATE calls SET engine_call_id = replace(engine_call_id, 'bolna:', 'old_') "
+                "UPDATE calls SET engine_call_id = replace(engine_call_id, 'pipecat:', 'old_') "
                 "WHERE agent_id = :a"
             ),
             {"a": agent_id},
@@ -811,7 +811,7 @@ def test_a_refusal_keeps_its_code_and_words_and_nothing_else_does() -> None:
 
 
 async def test_a_repair_step_that_changed_nothing_is_ledgered_once(
-    on_bolna: None, monkeypatch: pytest.MonkeyPatch
+    on_our_loop: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     tenant_id, agent_id = await _agent("lifespeech")
     payload = {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}

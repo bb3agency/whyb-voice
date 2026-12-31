@@ -8,9 +8,9 @@ own offset". `apps/workers/pipeline.py` had its own anyway —
 the one place in this repo where the answer decides which month a spend cap counts a call
 into. The two agree for a UTC-expressed instant and DISAGREE for any other, because
 `strftime` renders the value's own naive fields rather than converting: an `ended_at` a
-vendor stamped `+05:30` (both adapters preserve the offset they were sent — see
-`engine/bolna.py::_parse_dt`) was shifted twice, so a 23:00 IST call on the last of the
-month metered into the NEXT one while its own `usage_events` rows stayed in the right one.
+vendor stamped `+05:30` (an adapter preserves the offset it was sent) was shifted twice, so a 23:00
+IST call on the last of the month metered into the NEXT one while its own `usage_events` rows stayed
+in the right one.
 
 The doctrine existed in a docstring and was enforced by nothing, which is the shape
 D-102/D-103/D-105 each paid for: a fact with one home and several places to be missed.

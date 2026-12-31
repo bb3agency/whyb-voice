@@ -491,7 +491,7 @@ class Call(PKMixin, TimestampMixin, Base):
     # different question and stays where it is.
     crm_notified_at: Mapped[datetime | None]
     engine_payload_ref: Mapped[str | None] = mapped_column(Text)  # raw vendor payload (debug only)
-    #: What the engine before Bolna said it charged for this call, in rupees. Nothing writes
+    #: What the engine D-1124 removed said it charged for this call, in rupees. Nothing writes
     #: it any more (D-1124); it goes in the next release (hard rule 8). Never `unit_cost_paid`
     #: (hard rule 7).
     engine_charged_inr: Mapped[Decimal | None] = mapped_column(Numeric(14, 6))
@@ -584,7 +584,7 @@ class TranscriptTurn(PKMixin, TimestampMixin, Base):
     start_ms: Mapped[int | None] = mapped_column(Integer)
     end_ms: Mapped[int | None] = mapped_column(Integer)
     #: `start_ms` is a rough position, not a point in the audio (a stored line time of the
-    #: engine before Bolna is when the line was written down, `crm/turn_times`). e2b8c4d17a63.
+    #: engine D-1124 removed is when the line was written down, `crm/turn_times`). e2b8c4d17a63.
     start_approximate: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
 
 

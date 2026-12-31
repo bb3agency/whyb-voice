@@ -68,8 +68,8 @@ def test_a_published_engine_voice_carries_the_rung_its_route_is_metered_at(
 ) -> None:
     """The client panel prices the LIVE voice's rung, so the rung must come from the rate key
     the calls are metered at, not from the voice's provider (which an engine voice has none of)."""
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
-    published = {"status": "live", "engine_agent_ref": "bolna:ag_1"}
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
+    published = {"status": "live", "engine_agent_ref": "pipecat:ag_1"}
 
     clear = _voice_state(
         _row(**published, engine_voice_id="engine:sarvam-v3-anika", engine_rate_key=CLEAR_RATE_KEY)
@@ -85,7 +85,7 @@ def test_a_published_engine_voice_carries_the_rung_its_route_is_metered_at(
 def test_an_unpublished_engine_voice_carries_the_rung_publish_would_stamp(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
 
     clear = _voice_state(_row(engine_voice_id="engine:sarvam-v3-anika"))
     studio = _voice_state(_row(engine_voice_id="byok:priya"))

@@ -135,7 +135,7 @@ async def _resolved(incident_id: UUID) -> bool:
 
 
 async def test_the_failure_count_is_read_for_the_engine_asked_about() -> None:
-    engine = "bolna"
+    engine = "pipecat"
     async with untenanted_session() as session:
         await session.execute(
             text(
@@ -155,38 +155,38 @@ async def test_the_failure_count_is_read_for_the_engine_asked_about() -> None:
 async def test_an_outage_of_an_engine_not_selected_holds_only_the_agents_on_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    on_bolna, bolna_agent = await _answering("eo-b", f"bolna:{uuid.uuid4().hex}")
+    on_our_loop, loop_agent = await _answering("eo-b", f"pipecat:{uuid.uuid4().hex}")
     on_selected, selected_agent = await _answering("eo-s", f"agent_{uuid.uuid4().hex[:12]}")
-    holds = _Holds(monkeypatch, [on_bolna, on_selected])
-    _failures(monkeypatch, {"bolna": healer.OUTAGE_ENGINE_FAILURES})
+    holds = _Holds(monkeypatch, [on_our_loop, on_selected])
+    _failures(monkeypatch, {"pipecat": healer.OUTAGE_ENGINE_FAILURES})
     monkeypatch.setattr(healer, "alert", lambda *a, **k: None)
 
-    # Bolna is watched because it is failing; nothing here routes an agent to it.
-    await healer._detect_outage({"bolna": set()}, Counter())
+    # Our loop is watched because it is failing; nothing here routes an agent to it.
+    await healer._detect_outage({"pipecat": set()}, Counter())
     opened = await _open_outages()
-    assert set(opened) == {"bolna"}, "the selected engine is healthy; only bolna's is open"
-    assert opened["bolna"].dedupe_key == incidents.outage_key("bolna")
+    assert set(opened) == {"pipecat"}, "the selected engine is healthy; only pipecat's is open"
+    assert opened["pipecat"].dedupe_key == incidents.outage_key("pipecat")
 
-    assert await protection.outage_covers(on_bolna, bolna_agent)
+    assert await protection.outage_covers(on_our_loop, loop_agent)
     assert not await protection.outage_covers(on_selected, selected_agent)
 
-    await healer._engine_outage(opened["bolna"])
-    assert holds.held == [(bolna_agent, "bolna")], "held on its own engine, and nobody else"
+    await healer._engine_outage(opened["pipecat"])
+    assert holds.held == [(loop_agent, "pipecat")], "held on its own engine, and nobody else"
 
     # A second scoring finds it open and opens nothing more.
-    await healer._detect_outage({"bolna": set()}, Counter())
-    assert set(await _open_outages()) == {"bolna"}
+    await healer._detect_outage({"pipecat": set()}, Counter())
+    assert set(await _open_outages()) == {"pipecat"}
 
 
 async def test_the_lines_come_back_when_the_incidents_own_engine_is_quiet(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    on_bolna, bolna_agent = await _answering("eo-q", f"bolna:{uuid.uuid4().hex}")
-    holds = _Holds(monkeypatch, [on_bolna])
+    on_our_loop, loop_agent = await _answering("eo-q", f"pipecat:{uuid.uuid4().hex}")
+    holds = _Holds(monkeypatch, [on_our_loop])
     async with untenanted_session() as session:
         incident_id, _ = await incidents.open_incident(
             session,
-            key=incidents.outage_key("bolna"),
+            key=incidents.outage_key("pipecat"),
             playbook=incidents.OUTAGE_PLAYBOOK,
             trigger_code="engine_platform_outage",
             scope="platform",
@@ -194,29 +194,29 @@ async def test_the_lines_come_back_when_the_incidents_own_engine_is_quiet(
         opened = await incidents.read_incident(session, incident_id)
     assert opened is not None
     await healer._engine_outage(opened)
-    assert holds.held == [(bolna_agent, "bolna")]
+    assert holds.held == [(loop_agent, "pipecat")]
 
-    # The selected engine failing says nothing about bolna's lines: they come back.
+    # The selected engine failing says nothing about pipecat's lines: they come back.
     asked = _failures(monkeypatch, {healer.get_settings().engine: 50})
     async with untenanted_session() as session:
         held = await incidents.read_incident(session, incident_id)
     assert held is not None and held.last_outcome == "held"
     await healer._engine_outage(held)
-    assert set(asked) == {"bolna"}
-    assert holds.restored == [bolna_agent]
+    assert set(asked) == {"pipecat"}
+    assert holds.restored == [loop_agent]
     assert await _resolved(incident_id)
 
 
 async def test_lines_stay_held_while_the_incidents_own_engine_still_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    on_bolna, _agent = await _answering("eo-f", f"bolna:{uuid.uuid4().hex}")
-    holds = _Holds(monkeypatch, [on_bolna])
-    _failures(monkeypatch, {"bolna": 1})
+    on_our_loop, _agent = await _answering("eo-f", f"pipecat:{uuid.uuid4().hex}")
+    holds = _Holds(monkeypatch, [on_our_loop])
+    _failures(monkeypatch, {"pipecat": 1})
     async with untenanted_session() as session:
         incident_id, _ = await incidents.open_incident(
             session,
-            key=incidents.outage_key("bolna"),
+            key=incidents.outage_key("pipecat"),
             playbook=incidents.OUTAGE_PLAYBOOK,
             trigger_code="engine_platform_outage",
             scope="platform",
@@ -301,7 +301,7 @@ async def _held_outage() -> Incident:
     async with untenanted_session() as session:
         incident_id, _ = await incidents.open_incident(
             session,
-            key=incidents.outage_key("bolna"),
+            key=incidents.outage_key("pipecat"),
             playbook=incidents.OUTAGE_PLAYBOOK,
             trigger_code="engine_platform_outage",
             scope="platform",
@@ -336,26 +336,26 @@ async def _person_gave_back(incident: Incident, tenant_id: UUID, agent_id: UUID)
 async def test_a_line_its_owner_turned_back_on_is_not_held_again_by_the_same_outage(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    first, first_agent = await _answering("eo-o1", f"bolna:{uuid.uuid4().hex}")
-    second, second_agent = await _answering("eo-o2", f"bolna:{uuid.uuid4().hex}")
+    first, first_agent = await _answering("eo-o1", f"pipecat:{uuid.uuid4().hex}")
+    second, second_agent = await _answering("eo-o2", f"pipecat:{uuid.uuid4().hex}")
     holds = _Holds(monkeypatch, [first, second])
-    _failures(monkeypatch, {"bolna": 1})
+    _failures(monkeypatch, {"pipecat": 1})
     held = await _held_outage()
     assert sorted(a for a, _ in holds.held) == sorted([first_agent, second_agent])
 
     await _person_gave_back(held, first, first_agent)
     holds.held.clear()
     await healer._engine_outage(held)
-    assert holds.held == [(second_agent, "bolna")], "only the line nobody turned back on"
+    assert holds.held == [(second_agent, "pipecat")], "only the line nobody turned back on"
 
 
 async def test_lines_an_operator_gave_back_stay_back_when_others_could_not_be(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    first, _ = await _answering("eo-p1", f"bolna:{uuid.uuid4().hex}")
-    second, second_agent = await _answering("eo-p2", f"bolna:{uuid.uuid4().hex}")
+    first, _ = await _answering("eo-p1", f"pipecat:{uuid.uuid4().hex}")
+    second, second_agent = await _answering("eo-p2", f"pipecat:{uuid.uuid4().hex}")
     holds = _Holds(monkeypatch, [first, second])
-    _failures(monkeypatch, {"bolna": 1})
+    _failures(monkeypatch, {"pipecat": 1})
     held = await _held_outage()
     lift = protection.restore_agent
 
@@ -369,4 +369,4 @@ async def test_lines_an_operator_gave_back_stay_back_when_others_could_not_be(
         await healer.restore_by_person(held, actor_type="admin", actor_id=None)
     holds.held.clear()
     await healer._engine_outage(held)
-    assert holds.held == [(second_agent, "bolna")]
+    assert holds.held == [(second_agent, "pipecat")]

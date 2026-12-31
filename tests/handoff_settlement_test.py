@@ -1,9 +1,7 @@
 """How a handover ENDS, and what happens when nobody took the call (D-533).
 
 Decision 3 of the founder's brief was "try the next number, then a call-back". The first
-half is not available on this engine — it latches after one handover and answers every
-later attempt with "Call transfer already in progress" (VERIFIED-OSS:
-`bolna-ai/bolna@cd2e192`, `bolna/agent_manager/task_manager.py:3116-3126`) — so the hunt
+half is not available on an engine that rings one person, so the hunt
 list is honoured by CHOOSING before the call and the miss is caught after it, here. These
 tests are about the half that ships, and about the two ways it must not misfire:
 

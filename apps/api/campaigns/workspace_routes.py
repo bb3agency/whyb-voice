@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
@@ -17,7 +17,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import CallScript
-from whyb_shared.engine import VoiceEngine
 from whyb_shared.extraction import ExtractionField, RefusalReason
 from whyb_shared.lead_fields import core_fields
 
@@ -46,7 +45,6 @@ from apps.api.campaigns import (
 from apps.api.campaigns import notes as campaign_notes
 from apps.api.campaigns import settings as campaign_settings_rules
 from apps.api.campaigns.engine_agent import needs_its_own, put_campaign_live
-from apps.api.campaigns.engine_numbers import platform_lines
 from apps.api.campaigns.models import OPENING_B_MAX
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
@@ -59,8 +57,7 @@ from apps.api.core.schemas import TypedPhone
 from apps.api.core.upload_route import UploadRoute
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
-from apps.api.engine.hang_up import EndsSomeCalls, HangsUpCalls, can_end
-from apps.api.engine.number_shapes import brought_to_bolna_sql, digits
+from apps.api.engine.hang_up import HangsUpCalls, can_end
 from apps.api.ingest.service import normalize_phone
 from apps.api.kb import add_and_pick
 from apps.api.kb import uploads as kb_uploads
@@ -1558,35 +1555,8 @@ class CampaignTestCallItem(_Out):
 _LIVE_CALL_STATUSES: Final = ("queued", "ringing", "in_progress")
 
 
-#: Our side of a listed call (alias `k`): its caller id going out, the number rung coming in.
-_OUR_SIDE_SQL: Final = "CASE WHEN k.direction = 'inbound' THEN k.to_e164 ELSE k.from_e164 END"
-
-#: The two columns a test-call listing selects after the call's handle: what is recorded as
-#: holding our side when it is a number of the client's on our own carrier account (one recorded
-#: as brought rather than rented from the voice platform; NULL for none, and a live `e164` is one
-#: row, `uq_phone_numbers_e164_live`), and our side when that holder is the platform, which is
-#: how such a number is recorded (`agents.service.number_holder`), or when it is one of the
-#: platform lines (`:platform_lines`, their digits), which no client records. Bind
-#: `:platform_lines` with `platform_line_digits`.
-_BROUGHT_LINE_SQL: Final = (
-    "(SELECT n.provider FROM phone_numbers n WHERE n.released_at IS NULL "
-    f"AND {brought_to_bolna_sql('n')} AND n.e164 = {_OUR_SIDE_SQL})"
-)
-OWN_LINE_SQL: Final = (
-    f"{_BROUGHT_LINE_SQL}, "
-    f"CASE WHEN {_BROUGHT_LINE_SQL} = 'bolna' "
-    f"OR regexp_replace({_OUR_SIDE_SQL}, '[^0-9]', '', 'g') "
-    f"= ANY(CAST(:platform_lines AS text[])) THEN {_OUR_SIDE_SQL} END"
-)
-
-
-async def platform_line_digits(session: AsyncSession) -> list[str]:
-    return sorted(await platform_lines(session))
-
-
 def test_call_item(row: Any) -> CampaignTestCallItem:
-    """One listed test call, from (id, placed at, status, seconds, has recording, handle, the
-    carrier of our own line it rang on)."""
+    """One listed test call, from (id, placed at, status, seconds, has recording, handle)."""
     status = str(row[2])
     return CampaignTestCallItem(
         call_id=row[0],
@@ -1594,52 +1564,7 @@ def test_call_item(row: Any) -> CampaignTestCallItem:
         status=status,
         duration_s=row[3],
         has_recording=bool(row[4]),
-        can_end=can_end(
-            engine_for(str(row[5])), live=status in _LIVE_CALL_STATUSES, own_line=row[6]
-        ),
-    )
-
-
-async def test_call_items(rows: Iterable[Any]) -> list[CampaignTestCallItem]:
-    """The listed test calls, from rows ending in `OWN_LINE_SQL`'s two columns.
-
-    A call on a platform line, or on a client's number recorded under the voice platform, is on
-    our own line when that number is on our own carrier account, which only the engine holding it
-    knows: it is asked once per listing, and only for a live call on an engine that ends calls on
-    some lines alone.
-    """
-    on_own_account: dict[tuple[str, str], str | None] = {}
-    items: list[CampaignTestCallItem] = []
-    for row in rows:
-        own_line: str | None = row[6]
-        line = row[7]
-        if line is not None and str(row[2]) in _LIVE_CALL_STATUSES:
-            engine = engine_for(str(row[5]))
-            if engine is not None and isinstance(engine, EndsSomeCalls):
-                key = (engine.name, digits(str(line)))
-                if key not in on_own_account:
-                    on_own_account[key] = await _line_carrier(engine, str(line))
-                own_line = on_own_account[key]
-        items.append(test_call_item((*row[:6], own_line)))
-    return items
-
-
-async def _line_carrier(engine: VoiceEngine, e164: str) -> str | None:
-    """The carrier of a number the engine lists as on our own carrier account. Only an
-    explicit "not rented from the engine" counts: a number the engine does not describe, or a
-    list it does not answer, leaves the End control off."""
-    try:
-        held = await engine.list_engine_numbers()
-    except Exception as exc:
-        log.warning("platform_line_account_unread", extra={"error": exc.__class__.__name__})
-        return None
-    return next(
-        (
-            number.provider
-            for number in held
-            if digits(number.e164) == digits(e164) and number.engine_owned is False
-        ),
-        None,
+        can_end=can_end(engine_for(str(row[5])), live=status in _LIVE_CALL_STATUSES),
     )
 
 
@@ -1656,21 +1581,17 @@ async def campaign_test_calls(
     rows = await session.execute(
         text(
             "SELECT k.id, k.created_at, k.status, k.duration_s, k.recording_url IS NOT NULL, "
-            f"k.engine_call_id, {OWN_LINE_SQL}, k.played_s "
+            "k.engine_call_id, k.played_s "
             "FROM campaigns c JOIN calls k ON k.id = ANY (c.test_call_ids) "
             "WHERE c.id = :c ORDER BY k.created_at DESC, k.id DESC LIMIT :n"
         ),
-        {
-            "c": campaign_id,
-            "n": TEST_CALLS_SHOWN,
-            "platform_lines": await platform_line_digits(session),
-        },
+        {"c": campaign_id, "n": TEST_CALLS_SHOWN},
     )
-    listed = rows.all()
-    items = await test_call_items(row[:8] for row in listed)
     return [
-        item.model_copy(update={"played_seconds": None if row[8] is None else float(row[8])})
-        for item, row in zip(items, listed, strict=True)
+        test_call_item(row).model_copy(
+            update={"played_seconds": None if row[6] is None else float(row[6])}
+        )
+        for row in rows.all()
     ]
 
 

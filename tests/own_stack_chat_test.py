@@ -376,4 +376,4 @@ async def test_a_goodbye_gets_his_last_words_and_ends_the_chat_as_it_ends_a_call
 
 
 async def test_the_other_engine_says_the_model_as_it_wrote() -> None:
-    assert await own_stack_chat._on_our_loop("bolna", "bolna:a", "Answer.") is None
+    assert await own_stack_chat._on_our_loop("fake", "fake_a", "Answer.") is None

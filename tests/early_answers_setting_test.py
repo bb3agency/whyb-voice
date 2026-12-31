@@ -1,5 +1,5 @@
 """Early answers: the console's `call_early_answers` (D-852), on by default, stated on every
-agent our own call loop runs. Bolna has no such field, so its agents ignore it."""
+agent our own call loop runs."""
 
 from __future__ import annotations
 

@@ -1,8 +1,7 @@
 """Studio voices: our Cartesia key, installed where Studio calls run (D-687, D-1097).
 
-On Bolna and on our own call loop every call carries our keys, so holding the Cartesia key in
-the console and, on Bolna, installed in our Bolna account (`workers/bolna_keys`) is the whole
-set-up; the picker offers Studio once the voices have been listed and the key is held
+On our own call loop every call carries our keys, so holding the Cartesia key in the console is
+the whole set-up; the picker offers Studio once the voices have been listed and the key is held
 (`studio_open_to`).
 """
 

@@ -13,6 +13,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
+import httpx
 import pytest
 from apps.api.agents import own_stack_chat
 from apps.api.callbacks import service as callbacks
@@ -20,16 +21,23 @@ from apps.api.core.settings import get_settings
 from apps.api.crm import service as crm
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.engine.in_call_actions import SECRET_HEADER
 from apps.api.ingest.lead_policy import DEFAULT_PLAN
 from apps.api.reliability.engine_actions import ACTION_NAMES, CALLBACK, definitions
 from apps.api.worker import engine_actions, in_call_tools
+from apps.api.worker.engine_actions import CALL_ID_HEADER
 from apps.workers import extraction as extraction_module
 from apps.workers.after_call_callbacks import book_requested_callback, named_another_time
 from sqlalchemy import text
-from tests import bolna_in_call_test
 from tests.after_call_quality_test import SPEC, _Runner
-from tests.bolna_in_call_test import _on_the_line, _post, _published
-from tests.engine_subjects.bolna import BolnaDouble
+from tests.own_call_loop_test import (  # noqa: F401  (fixtures)
+    SECRET,
+    Place,
+    carrier,
+    loop,
+    place,
+    rings,
+)
 from tests.pipeline_audit_test import _completed_call, _run_pipeline
 from tests.pipeline_audit_test import _stub_storage as _stub_storage
 from whyb_shared import spoken_numbers, spoken_style, spoken_times
@@ -60,8 +68,6 @@ from whyb_shared.said_aloud import Wording, said_aloud
 from whyb_shared.spoken_numbers import spoken_clock, twelve_hour
 from whyb_shared.turn_checks import tells_the_time, turn_problems
 from whyb_shared.worker_api import CallbackBookIn
-
-vendor = bolna_in_call_test.vendor
 
 #: 1:56:31 PM, when the caller asked for ten minutes.
 ASKED = datetime(2026, 12, 20, 13, 56, 31, tzinfo=IST)
@@ -768,15 +774,20 @@ async def test_the_call_page_shows_the_corrected_time(monkeypatch: pytest.Monkey
     assert len(await _rows(tenant_id, call_id)) == 1
 
 
-async def test_a_correction_on_the_call_moves_the_same_booking(vendor: BolnaDouble) -> None:
-    """Both engines reach one route. Booked, corrected, agreed: one row, at the last time."""
-    tenant_id, _agent, ref, secret = await _published(vendor)
-    call = _on_the_line(vendor, ref, "+919812345670")
+async def test_a_correction_on_the_call_moves_the_same_booking(
+    place: Place,  # noqa: F811
+    loop: httpx.AsyncClient,  # noqa: F811
+) -> None:
+    """Booked, corrected, agreed: one row, at the last time."""
+    call = (await rings(loop, place.e164, caller="+919812345670"))["engine_call_id"]
     day = (datetime.now(IST) + timedelta(days=1)).date().isoformat()
 
     async def ask(**given: str) -> dict[str, Any]:
-        answer = await _post(
-            "callback", ref, secret, {"call_id": call, "callback_date": day, **given}
+        answer = await loop.post(
+            "/v1/worker/engine-actions/pipecat/callback",
+            params={"agent": place.ref},
+            json={"callback_date": day, **given},
+            headers={SECRET_HEADER: SECRET, CALL_ID_HEADER: call},
         )
         return dict(answer.json())
 
@@ -793,6 +804,6 @@ async def test_a_correction_on_the_call_moves_the_same_booking(vendor: BolnaDoub
     agreed = await ask(callback_time="5:00 PM", confirmed="yes", said_when="సరే 5:00 కి")
     back = await ask(callback_time="2:10 PM", confirmed="yes", said_when="వద్దు, 2:10")
     assert (agreed["status"], back["status"]) == ("booked", "booked")
-    async with tenant_session(tenant_id) as session:
+    async with tenant_session(place.tenant) as session:
         rows = (await session.execute(text("SELECT requested_at FROM scheduled_callbacks"))).all()
     assert [r[0].astimezone(IST).strftime("%H:%M") for r in rows] == ["14:10"]

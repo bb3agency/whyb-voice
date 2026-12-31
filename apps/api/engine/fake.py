@@ -34,12 +34,8 @@ from whyb_shared.engine import (
     CostBreakdown,
     EngineAgentRef,
     EngineCapabilities,
-    EngineVoice,
-    EngineVoiceListing,
     ExecutionListing,
     ExecutionSnapshot,
-    LlmCredentialPlacement,
-    LlmProvider,
     ModelConfig,
     NumberSearch,
     NumberSpec,
@@ -118,10 +114,6 @@ class _StoredCall(TypedDict):
     #: Written by `start_played_call` only: what the call played, nobody having spoken on it.
     played: NotRequired[dict[str, Any]]
     system_prompt: NotRequired[str | None]
-    #: Written by `transfer` only, and only after the capability check passed — the
-    #: read-back that lets a test prove the escalation reached the engine.
-    transferred_to: NotRequired[E164]
-    transfer_warm: NotRequired[bool]
 
 
 #: Raw status → ours. The fake IS its own vendor, so the map is the IDENTITY — and it is DERIVED
@@ -232,15 +224,13 @@ _COST_PER_MIN = {
 
 
 # What the fake engine claims by default: BYOK on every leg,
-# no campaign objects of its own, no number provisioning, no transfer, no signature.
+# no campaign objects of its own, no number provisioning, no signature.
 #
 # It is shaped like a HOSTED-AGENT engine: the rented engine D-31 chose, which D-639
 # removed. It was built to stand in for that engine (DEV-SETUP §3); it now keeps the
 # hosted-agent half of the port executable offline. Where it differed from the rented
 # engine it differed HONESTLY rather than aspirationally: `campaigns=False` because our
-# dispatch is ours (see the field's docstring), and `transfer=False` because the fake once
-# answered it with a cheerful success while the real adapter raised — two adapters
-# disagreeing about what the platform can do, with nothing able to detect it.
+# dispatch is ours (see the field's docstring).
 #
 # `number_series` is `{"standard"}` (D-537) so every local run and offline test exercises
 # the ACCEPT path of number provisioning. The three RESTRICTED profiles below stay empty on
@@ -260,7 +250,6 @@ DEFAULT_FAKE_CAPABILITIES = EngineCapabilities(
     # call, so the default fake is what exercises both halves of D-420 offline.
     caller_id=True,
     inbound_binding=True,
-    transfer=False,
     # Hosted-agent shape (D-533): the agent hands off from inside the call to
     # a number fixed at publish, so the default fake is what exercises the handoff seam
     # offline -- the publish carrying it, and the read-back proving the engine holds it.
@@ -316,16 +305,11 @@ DICTATED_SPEECH_CAPABILITIES = EngineCapabilities(
     # measured — the same argument the `agent_hosting` line above makes.
     caller_id=True,
     inbound_binding=True,
-    transfer=True,
-    # **THE EXACT MIRROR OF THE DEFAULT PROFILE, AND THE ONLY PLACE THE PAIR IS PROVED
-    # DISTINGUISHABLE** (D-533). The default has no out-of-band transfer command and DOES
-    # have an in-call handoff tool; this shape is the opposite, and one of the two had to
-    # exist or the two fields would be a distinction nothing exercises. It is also the only
-    # profile that both HOSTS agents and refuses the handoff, which is what makes the
-    # refusal branch of `require_capability("in_call_handoff")` reachable at all: on the
-    # externally-deployed shape `create_agent` refuses one step earlier, on `agent_hosting`,
-    # so a suite with only that profile would report the handoff clause green having never
-    # run it.
+    # THE MIRROR OF THE DEFAULT PROFILE (D-533): the only profile that both HOSTS agents and
+    # refuses the handoff, which is what makes the refusal branch of
+    # `require_capability("in_call_handoff")` reachable at all: on the externally-deployed shape
+    # `create_agent` refuses one step earlier, on `agent_hosting`, so a suite with only that
+    # profile would report the handoff clause green having never run it.
     in_call_handoff=False,
     # **THE PROFILE THAT MAKES THIS REFUSAL REACHABLE TOO** (D-615), and it is here for
     # `in_call_handoff`'s reason rather than as a second axis: the externally-deployed
@@ -391,7 +375,6 @@ EXTERNAL_DEPLOYMENT_CAPABILITIES = EngineCapabilities(
     # earlier, on the compliance floor, so its caller-id refusal is unreachable there.
     caller_id=False,
     inbound_binding=False,
-    transfer=False,
     # **AND THE ONE PROFILE THAT REFUSES THE HANDOFF** (D-533), forced by the same fact:
     # there is no agent object of ours on this shape to hang an in-call tool on. Without
     # it, `require_capability("in_call_handoff")`'s refusal branch would be contract no
@@ -414,53 +397,10 @@ FAKE_SIGNATURE_HEADER = "X-Whyb-Fake-Signature"
 FAKE_WEBHOOK_SECRET = "fake-engine-webhook-secret"
 
 
-#: THE FIXTURE ACCOUNT'S VOICE LIST (D-585) — deliberately NOT our seed catalogue.
-#:
-#: Three platform personas and one CLONE. The clone is the vendor's own documented example
-#: row (VERIFIED-VENDOR-DOCS, `bolna-findings/mirror/pages/api-reference/voice/
-#: get_all.md:102-112`: `voice_id: sXlZ9Juk5Ji8sZiFjRUV`, `name: my-custom-voice`,
-#: `source: custom`) and it is the row the conformance suite leans on: a cloned voice's
-#: label has no derivable relationship to its id, so a consumer that capitalises the id to
-#: get a label passes on an id that happens to be a word and fails here.
-#:
-#: The SPEAKER NAMES are fixture identity — dozens of assertions across the suite name
-#: `ashutosh` — and a fake engine's voice ids are not a claim about any vendor's catalogue.
-#: What matters is that the model string is one `TtsModel` carries, because `voice_sync`
-#: drops a row whose model this build does not offer and the fixture would otherwise
-#: enumerate nothing.
-#:
-#: The engine, not our source, is what says a voice exists, and the fixture has to be able
-#: to say it.
-FAKE_ENGINE_VOICES: Final[tuple[EngineVoice, ...]] = (
-    EngineVoice(
-        voice_id="ashutosh",
-        label="Ashutosh",
-        tts_model="sonic-3.5",
-        languages=("te-IN", "hi-IN", "en-IN"),
-    ),
-    EngineVoice(
-        voice_id="priya", label="Priya", tts_model="sonic-3.5", languages=("te-IN", "hi-IN")
-    ),
-    EngineVoice(
-        voice_id="sXlZ9Juk5Ji8sZiFjRUV",
-        label="my-custom-voice",
-        tts_model="sonic-3.5",
-        languages=("en-IN",),
-        is_custom=True,
-    ),
-    EngineVoice(
-        voice_id="fixture-sonic-voice",
-        label="Fixture Sonic Voice",
-        tts_model="sonic-3.5",
-        languages=("en-IN",),
-    ),
-)
-
-
 def _held_greeting(engine: FakeEngine, cfg: AgentConfig) -> str:
     """The greeting a real adapter of this engine's name would hold for `cfg`.
 
-    Imported here rather than at the top: `hosted_platform` imports the Bolna adapter, and
+    Imported here rather than at the top: `hosted_platform` reads the package's own modules, and
     this module is imported while `apps.api.engine` itself is still loading.
     """
     from apps.api.engine.hosted_platform import engine_greeting
@@ -528,7 +468,6 @@ class FakeEngine:
         #: HELD, not discarded, because the conformance clause has to be able to ask what
         #: the engine ENDED UP with — an adapter that accepted the write and kept nothing
         #: would pass a "did it raise" test while proving nothing about the rotation.
-        self._llm_credentials: dict[LlmProvider, str] = {}
 
     def holds_credentials(self) -> bool:
         """Always True: this adapter IS its own vendor, so there is nothing to configure.
@@ -694,8 +633,7 @@ class FakeEngine:
             name=cfg.name,
             system_prompt=compose_engine_prompt(cfg),
             system_prompt_readable=True,
-            # The greeting, held SEPARATELY from the prompt exactly as both real adapters
-            # send it — `agent_welcome_message` on Bolna, `introduction` on Cartesia. The
+            # The greeting, held SEPARATELY from the prompt exactly as a real adapter sends it. The
             # fake storing only the prompt is what would let a caller write a disclosure
             # check that passes here and proves nothing against a vendor, which is the
             # substitution finding P3.3 records. It follows the CURRENT config, so an
@@ -763,8 +701,7 @@ class FakeEngine:
 
         Storing it is not decoration. `start_outbound_call` returns a handle and nothing
         else, so "the adapter sent our prompt" and "the adapter dropped it" are otherwise
-        the same observation — the identical hole `transfer` has, and the reason that
-        clause probes a call the engine does not hold. Here the fake IS the vendor, so the
+        the same observation. Here the fake IS the vendor, so the
         round trip can be observed directly (`call_prompt`), and
         `tests/engine_capability_test.py` observes it.
         """
@@ -875,63 +812,6 @@ class FakeEngine:
         call["ended_at"] = datetime.now(UTC)
         return RecallOutcome.PREVENTED if caught_in_queue else RecallOutcome.ALREADY_RUNNING
 
-    async def transfer(self, call_id: str, to: E164, warm: bool) -> None:
-        # Used to succeed unconditionally while the Bolna adapter raised. Two adapters
-        # disagreeing about whether the platform can transfer a call, with no instrument
-        # that could see it — the descriptor is now that instrument.
-        require_capability("transfer", engine=self)
-        call = self._calls.get(call_id)
-        if call is None:
-            # Mirrors the vendor's 404. `transfer` returns
-            # nothing and has no read-back, so a transfer that quietly did not happen is
-            # a caller sitting in silence while every one of our screens reports an
-            # escalation — the ONE observable failure this method has is refusing a call
-            # it cannot act on, and an adapter that shrugs here has no way left to be
-            # caught claiming a transfer it cannot perform.
-            raise ProblemError(
-                kind="dependency",
-                code="engine_rejected",
-                title="Our phone service could not do that",
-                detail="The voice platform does not hold that call.",
-            )
-        call["transferred_to"] = to
-        call["transfer_warm"] = warm
-
-    async def set_llm_credential(
-        self, secret: str, *, provider: LlmProvider
-    ) -> LlmCredentialPlacement:
-        """Hold the in-call LLM bearer, replacing whatever was there (D-404).
-
-        REFUSES ON A DICTATED LLM LEG, and that arm is the reason this is not a one-liner.
-        `EXTERNAL_DEPLOYMENT_CAPABILITIES` declares `llm="engine"`, so the conformance
-        suite drives a real engine shape whose model is not ours to credential — and the
-        failure this catches is a refresher that reports success forever against an engine
-        that never wanted a credential, which is silent by construction.
-
-        The EMPTY-SECRET refusal is here rather than only in the caller for the reason
-        `require_speech_leg` gives about dropping a value: an adapter that accepted `""`
-        would let a minting bug install a blank bearer, and the leg would fail on the next
-        call with a vendor 401 that names nothing on our side.
-
-        **HELD PER LEG, WHICH IS WHAT MAKES THE FAKE WORTH ANYTHING HERE.** The posture
-        declares three legs and an operator installs a key for each; a fake that kept one
-        string would pass a conformance suite while modelling the exact bug the Protocol's
-        required `provider` argument exists to prevent — one leg's rotation silently
-        overwriting another's. A dict costs nothing and makes the separation checkable.
-        """
-        require_capability("llm", engine=self)
-        if not secret:
-            raise ProblemError(
-                kind="validation",
-                code="engine_credential_empty",
-                title="No credential to install",
-                detail="An empty credential was offered to the voice platform.",
-            )
-        self._llm_credentials[provider] = secret
-        # Always replace-in-place: a dict has no append semantics to model, which is the
-        # HAPPY vendor behaviour `set_llm_credential`'s three-call dance exists to detect.
-        return LlmCredentialPlacement(replaced_in_place=True)
-
     async def provision_number(self, spec: NumberSpec) -> ProvisionedNumber:
         # Per SERIES, not per capability: an engine may sell an ordinary number and have
         # no path to a 140-series DLT class at all, and the campaign launch gate matches
@@ -1041,14 +921,13 @@ class FakeEngine:
     # defect that clause exists to catch. `inbound_agent_for` is the read-back that makes
     # "the number now answers to this agent" observable — a test affordance, like
     # `call_prompt`, and deliberately not a Protocol method: no vendor publishes such a
-    # read (Bolna's inbound routes answer with a URL and the number's id, not a mapping we
-    # could re-read), so putting it on the port would mint a contract exactly one
+    # read, so putting it on the port would mint a contract exactly one
     # implementation could satisfy.
 
     def _number_key(self, number: ProvisionedNumber) -> str:
         """The engine's own handle, refusing a number it has never been told about.
 
-        THE SAME REFUSAL THE REAL ADAPTER MAKES, and it is here rather than left to Bolna
+        THE SAME REFUSAL THE REAL ADAPTER MAKES, and it is here
         because it is a property of the CONTRACT: `bind_inbound_number` addresses a number
         by `engine_number_ref`, so an engine handed None has nothing to bind. A fake that
         cheerfully bound on the E.164 would make the conformance suite prove a shape no
@@ -1088,26 +967,6 @@ class FakeEngine:
     def inbound_agent_for(self, engine_number_ref: str) -> EngineAgentRef | None:
         """Which agent this engine would hand an incoming call on that number to."""
         return self._inbound.get(engine_number_ref)
-
-    async def list_voices(self) -> EngineVoiceListing:
-        """The fixture account's voices. Complete by construction — there is no page to
-        miss in a tuple — so `complete` is True and that is a fact rather than the
-        optimistic default the type refuses.
-
-        **IT CARRIES A CLONE, AND THAT IS THE POINT OF THE FIXTURE.** `sXlZ9Juk5Ji8sZiFjRUV`
-        / `my-custom-voice` is the vendor's OWN documented example of a custom voice
-        (VERIFIED-VENDOR-DOCS, `bolna-findings/mirror/pages/api-reference/voice/
-        get_all.md:102-112`), and it is here because a cloned voice is the one entry whose
-        label cannot be derived from its id — so any consumer that recovers a label by
-        capitalising an id passes on the platform personas and fails here, which is exactly
-        when it should fail.
-
-        It is deliberately NOT built from our own catalogue: a fake that echoed our own list
-        could not show the difference between "what we compiled" and "what the engine
-        offers", which is the entire defect this method was added for (D-585).
-        """
-        require_capability("tts", engine=self)
-        return EngineVoiceListing(voices=list(FAKE_ENGINE_VOICES), complete=True)
 
     # --- reading the truth ---------------------------------------------------
 

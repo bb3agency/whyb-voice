@@ -73,10 +73,6 @@ class WritesActionsTogether(Protocol):
 
 def in_call_client(engine: EngineName) -> InCallClient:
     """`engine`'s client. Raises `KeyError` for an engine with no in-call tools."""
-    if engine == "bolna":
-        from apps.api.engine.bolna_actions import bolna_actions
-
-        return bolna_actions()
     if engine == "pipecat":
         from apps.api.engine.pipecat_actions import pipecat_actions
 

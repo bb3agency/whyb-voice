@@ -441,8 +441,8 @@ async def test_they_are_offered_once_switched_on_and_only_on_our_own_loop(
     monkeypatch.setattr(get_settings(), "koyal_test_tenant_ids", str(ours))
     assert await offered("pipecat", ours) and not await offered("pipecat", uuid.uuid4())
     monkeypatch.setattr(get_settings(), "koyal_voices_enabled", True)
-    assert await offered("pipecat") and not await offered("bolna")
-    assert speaks_here("pipecat", voice_id) and not speaks_here("bolna", voice_id)
+    assert await offered("pipecat")
+    assert speaks_here("pipecat", voice_id)
 
 
 async def test_the_switch_waits_for_the_account_the_price_the_minutes_a_voice_and_the_notice(
@@ -560,9 +560,6 @@ async def test_the_backup_engine_speaks_it_with_a_sarvam_voice_and_gives_it_back
                     language="te-IN",
                 )
 
-    moved = await settle("bolna")
-    assert moved is not None and moved.startswith("engine:sarvam-")
-    assert (await _held())[moved].gender == "male"
     assert await settle("pipecat") == man
 
 

@@ -81,7 +81,7 @@ def test_the_test_double_is_refused_by_name_and_the_screen_offers_the_real_ones(
     monkeypatch.setenv("ENGINE", "fake")
     apply_platform_overrides({})
     _refused()
-    assert set(switchable_engines()) == {"bolna", "pipecat"}
+    assert set(switchable_engines()) == {"pipecat"}
 
 
 def test_a_staging_server_may_run_on_it(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,7 +1,7 @@
 """The Cartesia synthesizer leg costs money the engine does not report (D-547, plan §D).
 
-Two facts collide on a BYOK voice: Bolna charges nothing for a component you bring your
-own key for (their pricing page, plan ADDENDUM 3 §3.5), and Cartesia bills a monthly PLAN
+Two facts collide on a BYOK voice: the engine charges nothing for a component on our
+own key, and Cartesia bills a monthly PLAN
 with a character allotment rather than a per-call charge. So the engine's `tts_inr` is ₹0
 and there is no vendor number to meter — the cost is the operator-attested plan rate times
 the characters OUR transcript says the agent spoke.
@@ -256,7 +256,7 @@ async def test_a_non_zero_engine_charge_on_a_studio_rung_call_is_metered_and_ala
 ) -> None:
     """OPERATIONS §2 GATE 51 IS UNKNOWN, AND THIS IS ITS ONLY MEASUREMENT.
 
-    Bolna's pricing page says a component you bring your own key for is not charged, and
+    A component on our own key is not charged by the engine, and
     this seam used to ACT on that reading: on a Cartesia call it ignored `engine_tts_inr`
     entirely. If the reading is wrong, a real vendor charge vanished with no row and no
     alarm — every Cartesia call throwing away the one observation that could settle the

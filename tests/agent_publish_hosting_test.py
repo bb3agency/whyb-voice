@@ -24,7 +24,7 @@ refusals are in `tests/engine_capability_test.py`):
    the agent genuinely is not on the platform — no new state, no migration, and no
    `verify_publish` call against an engine with no prompt to read back.
 5. **A `control_plane` engine is unaffected.** Asserted rather than assumed: a guard that
-   also refused Bolna would take the whole product down to protect a vendor we do not run.
+   also refused it would take the whole product down to protect a vendor we do not run.
 """
 
 from __future__ import annotations
@@ -206,7 +206,7 @@ async def test_the_dial_context_carries_the_floor_only_where_the_engine_needs_it
     what is missing is one vendor observation nobody here can make.
 
     So the contract is pinned where it lives. Both directions, because only the pair is
-    falsifiable: a writer that always composed would put a second authority on every Bolna
+    falsifiable: a writer that always composed would put a second authority on every such
     agent's script, and one that never composed would make every dial on the other shape
     refuse — the safe direction, and still a broken product.
     """

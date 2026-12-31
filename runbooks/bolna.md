@@ -78,11 +78,11 @@ back is the same button (section 6).
 
 | What you see | Look at | Do |
 |---|---|---|
-| Nothing is dialled; `engine_dial_setup_refused` | The reason in the alarm | `insufficient_balance`: add money in Bolna. `caller_id_rejected`: the number is not on this account. `account_suspended`: write to support@bolna.ai |
+| Nothing is dialled; `engine_dial_setup_refused` | The reason in the alarm | `insufficient_balance`: add money in Bolna. caller_id_rejected: the number is not on this account. `account_suspended`: write to support@bolna.ai |
 | `bolna_wallet_low` | The wallet on Bolna's Account page | Add money. With none, Bolna takes a dial and refuses it a moment later. Nobody on a campaign's list loses a try, and no call is placed, until there is money again |
-| `bolna_call_limit_lower` | Total concurrency on Bolna's Account page; with a SIP trunk, its channel count | Lower **Calls at once on Bolna** to that figure, or ask Bolna for more. A dial Bolna refused for this rang nobody: the person keeps the attempt and is tried again |
-| `engine_own_key_not_used` | **Our keys in Bolna** under Check now on the set-up page | A call ran on Bolna's own provider key and Bolna bills it. Save that provider's key in our console again |
-| `healer_carrier_forward_refused`, `healer_carrier_forward_not_restored`, `carrier_hold_record_lost` | The number in Plivo's console, and the `calevate-hold-` application | Line protection, below |
+| bolna_call_limit_lower | Total concurrency on Bolna's Account page; with a SIP trunk, its channel count | Lower **Calls at once on Bolna** to that figure, or ask Bolna for more. A dial Bolna refused for this rang nobody: the person keeps the attempt and is tried again |
+| engine_own_key_not_used | **Our keys in Bolna** under Check now on the set-up page | A call ran on Bolna's own provider key and Bolna bills it. Save that provider's key in our console again |
+| healer_carrier_forward_refused, healer_carrier_forward_not_restored, carrier_hold_record_lost | The number in Plivo's console, and the `calevate-hold-` application | Line protection, below |
 | `engine_erasure_request_unconfirmed`, `engine_erasure_request_not_sent` | `/admin/ops#vendor-deletions` | `processor-erasure.md` §3 |
 | `engine_agent_settings_repaired` | What it names | Somebody changed an agent on Bolna's screen. Ours was put back within half an hour. A shift beginning or ending is not one of these: the new person is sent to Bolna within five minutes and nothing is raised. If the same agent is named every half hour, Bolna returns a setting in a form we do not expect: tell a developer which |
 | Calls end early; `engine_own_key_failed` | Which provider it names | That provider's balance, limit and key. Save a new key in our console, then press Check now on the set-up page |
@@ -106,7 +106,7 @@ and runs on our keys; no client pays for it and none sees it.
 - Saving the switch or a test number puts it right within a minute; the hourly check does the same, and
   puts back a mapping changed in Bolna's console. Off, or with no test number held there, the agent is
   unmapped and deleted. Deleting it deletes its calls at Bolna too (`agent/v2/delete.md`).
-- `bolna_trial_line_failed`: Bolna refused one of those steps. Check the numbers and that agent in
+- bolna_trial_line_failed: Bolna refused one of those steps. Check the numbers and that agent in
   Bolna's console; the hourly check tries again.
 - Do not edit that agent in Bolna's console: the next check writes it back.
 - The Telugu and Hindi lines are drafts until the founder approves them, so callers hear English only.
@@ -161,7 +161,7 @@ When the healer holds a broken agent's line and the client has a backup phone:
   `calevate-hold-<the number's digits>`, whose answer rings the backup phone. The application's answer
   URL keeps, as `was`, the Plivo application the number answered through before; when the line is
   given back the number is pointed at that one again and the hold application is deleted. If it fails,
-  `healer_carrier_forward_not_restored` pages and the line stays held until it succeeds. By hand: point
+  healer_carrier_forward_not_restored pages and the line stays held until it succeeds. By hand: point
   the number at the `was` application in Plivo's console and delete the `calevate-hold-` application.
 - **The agent itself** is told to greet the caller, give the notices and hand over at once with Bolna's
   transfer tool. This covers numbers Bolna rents and Exotel numbers. It is best effort: a broken model

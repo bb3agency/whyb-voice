@@ -159,9 +159,9 @@ def test_the_cost_floors_add_the_model_half_at_the_basis_passed() -> None:
         gateway_fee=None,
     )
     for voice in ("clear", "studio"):
-        assumed = rates.cost_floor_inr_per_min(voice, engine="bolna", inputs=at)
+        assumed = rates.cost_floor_inr_per_min(voice, engine="pipecat", inputs=at)
         measured = rates.cost_floor_inr_per_min(
-            voice, engine="bolna", own_model_prompt_tokens=3_000, inputs=at
+            voice, engine="pipecat", own_model_prompt_tokens=3_000, inputs=at
         )
         # A 3,000-token prompt costs less than the assumed 20,000-token one.
         assert measured < assumed
@@ -182,13 +182,13 @@ async def test_a_refreshed_basis_is_what_the_routes_read(monkeypatch: pytest.Mon
     assert await omp.current_prompt_basis() == stored
     monkeypatch.setattr(get_settings(), "engine", "fake")
     assert await omp.floor_prompt_basis() is None  # not on our own keys: no model half
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
     assert omp.tokens_of(await omp.floor_prompt_basis()) == 6_150
     await get_redis().delete("whyb:own_model_prompt_basis")
     assert await omp.current_prompt_basis() == omp.assumed_basis()
 
 
-@pytest.mark.parametrize("engine", ["pipecat", "bolna"])
+@pytest.mark.parametrize("engine", ["pipecat"])
 async def test_the_hourly_job_keeps_the_basis_on_an_engine_of_our_keys(
     engine: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

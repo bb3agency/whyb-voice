@@ -309,8 +309,8 @@ CLIENT_BILLED_UNIT_TYPES = (
     # **THOUSANDS OF CHARACTERS, AND `kchars` RATHER THAN `chars` FOR `ktok`'s REASON
     # (D-547).** `tts_chars` is the row the ENGINE's synthesizer figure lands on: the
     # engine reports a leg cost with no character count, so that row carries `qty = 1` and
-    # the whole leg. A BYOK Cartesia call has no such figure — Bolna charges nothing for a
-    # component you bring your own key for (plan ADDENDUM 3 §3.5) — so its cost is the
+    # the whole leg. A BYOK Cartesia call has no such figure — the engine charges nothing
+    # for a component on our own key — so its cost is the
     # operator-attested plan rate (`ops/model_pricing.TtsPriceAttestation`) times the
     # characters OUR transcript says the agent spoke, which is a real count and belongs in
     # `qty`.

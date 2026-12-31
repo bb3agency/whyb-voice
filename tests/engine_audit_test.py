@@ -41,7 +41,7 @@ from apps.api.core.redis import get_redis
 from apps.api.db.session import get_engine as get_db_engine
 from apps.api.db.session import untenanted_session
 from apps.api.engine import vendor_http
-from apps.api.engine.bolna import BolnaEngine
+from apps.api.engine.carriers import PlivoCarrier
 from apps.api.engine.fake import (
     DEFAULT_FAKE_CAPABILITIES,
     EXTERNAL_DEPLOYMENT_CAPABILITIES,
@@ -52,8 +52,7 @@ from apps.api.reliability.service import body_hash
 from httpx import ASGITransport, AsyncClient
 from main import app as voice_app
 from sqlalchemy import event, text
-from tests.engine_subjects.bolna import completed_call
-from tests.engine_subjects.bolna import over as bolna_over
+from tests.engine_subjects.pipecat import CarrierRead, over_carrier, plivo_account
 from whyb_shared.engine import (
     AgentConfig,
     AgentSnapshot,
@@ -480,7 +479,7 @@ class _ProvisionsANumberItDenies(FakeEngine):
     """Declares it provisions no number class and hands one back regardless.
 
     Not hypothetical — this was the SHIPPED behaviour of the `fake` adapter while the
-    Bolna adapter raised, so the two adapters disagreed about whether the platform can
+    real adapter raised, so the two adapters disagreed about whether the platform can
     buy a number and nothing could see it. A number returned here is recorded as dialable
     and matched against a campaign's 140/160 classification by the launch gate.
     """
@@ -489,31 +488,6 @@ class _ProvisionsANumberItDenies(FakeEngine):
         return ProvisionedNumber(
             e164="+911140000000", provider="nobody", engine_number_ref="n_1", series=spec.series
         )
-
-
-class _ClaimsATransferItCannotPerform(FakeEngine):
-    """Advertises engine-side transfer and does nothing at all.
-
-    The hardest declaration to check and the one that found a hole in the clause meant to
-    check it. `transfer` returns None and the Protocol has no read-back, so "transferred"
-    and "did nothing" are the same observation from above — this saboteur passed a first
-    version of the transfer clause that only asserted no exception was raised. What
-    catches it is the one thing an adapter that can really transfer must still be able to
-    do: FAIL a transfer for a call the engine does not hold.
-
-    The stake: the escalation path is what a caller reaches when the agent cannot help
-    them, so a transfer that silently does nothing leaves a real person in silence while
-    the console reports an escalation that never happened.
-    """
-
-    def __init__(self, **kwargs: Any) -> None:
-        kwargs.setdefault(
-            "capabilities", DEFAULT_FAKE_CAPABILITIES.model_copy(update={"transfer": True})
-        )
-        super().__init__(**kwargs)
-
-    async def transfer(self, call_id: str, to: str, warm: bool) -> None:
-        return
 
 
 class _HostsAgentsItSaysItDoesNot(FakeEngine):
@@ -614,7 +588,6 @@ SABOTEURS: dict[str, Callable[[], VoiceEngine]] = {
     # dispatch does not use. Unfalsifiable by construction, which is why the suite
     # refuses the claim outright rather than pretending to test it.
     "claims-engine-side-campaigns": _with_capabilities(campaigns=True),
-    "claims-a-transfer-it-cannot-perform": _ClaimsATransferItCannotPerform,
     # Agent hosting (D-280). The first is the descriptor lie; the second keeps the
     # descriptor honest and drops hard rule 5's only vehicle on that shape.
     "hosts-agents-it-says-it-does-not": _HostsAgentsItSaysItDoesNot,
@@ -646,9 +619,9 @@ async def test_the_conformance_suite_rejects_a_deliberately_broken_adapter(
 LADDER_PARAM = "ladder"
 
 
-class _DriftedLadder(BolnaEngine):
-    """A real HTTP adapter whose transport ladder has drifted back to the pre-D-240 shape:
-    no 429 handling at all, and a 2xx whose body will not parse collapsed into `{}`.
+class _DriftedLadder(PlivoCarrier):
+    """Our phone company's adapter with a transport ladder that has drifted back to the pre-D-240
+    shape: no 429 handling at all, and a 2xx whose body will not parse collapsed into `{}`.
 
     It is kept as a saboteur because the transport clauses
     are the only thing standing between a future adapter and the same two answers, and a
@@ -667,7 +640,8 @@ class _DriftedLadder(BolnaEngine):
     ) -> dict[str, Any]:
         del route, extra_refused_statuses
         try:
-            response = await self._http().request(method, path, **kwargs)
+            assert self._client is not None
+            response = await self._client.request(method, path, **kwargs)
         except httpx.HTTPError as exc:
             raise ProblemError(
                 kind="dependency",
@@ -691,13 +665,8 @@ class _DriftedLadder(BolnaEngine):
         return payload if isinstance(payload, dict) else {"data": payload}
 
 
-def _drifted_ladder(handler: Callable[[httpx.Request], httpx.Response]) -> BolnaEngine:
-    return _DriftedLadder(
-        api_key="test-key",
-        client=httpx.AsyncClient(
-            base_url="https://api.bolna.test", transport=httpx.MockTransport(handler)
-        ),
-    )
+def _drifted_ladder(handler: Callable[[httpx.Request], httpx.Response]) -> CarrierRead:
+    return over_carrier(handler, line=_DriftedLadder)
 
 
 async def _transport_clause_failures(
@@ -938,7 +907,7 @@ async def test_the_fake_engine_hook_is_closed_when_the_deployment_runs_a_real_en
 ) -> None:
     """`verify_source` accepts the `fake` engine from ANY source IP — correct for local
     work, catastrophic in production. The route is mounted in every environment, so on
-    a prod box running ENGINE=bolna a stranger can still POST `/hooks/v1/engine/fake`
+    a prod box running ENGINE=pipecat a stranger can still POST `/hooks/v1/engine/fake`
     and get an inbox claim, a forensic row and an ARQ job for free.
 
     An unauthenticated queue-write is exactly the thing hard rule 3's verification step
@@ -949,7 +918,7 @@ async def test_the_fake_engine_hook_is_closed_when_the_deployment_runs_a_real_en
     monkeypatch.setattr(
         engine_intake,
         "get_settings",
-        lambda: real_settings.model_copy(update={"engine": "bolna"}),
+        lambda: real_settings.model_copy(update={"engine": "pipecat"}),
     )
 
     execution_id, _status, body = _event()
@@ -1505,7 +1474,7 @@ async def test_a_long_retry_after_fails_fast_instead_of_holding_the_request_open
 # Section 4 — hard rule 2 measured as DATA FLOW, not as imports
 #
 # The import-linter contract in `pyproject.toml` is a claim about IMPORTS. A vendor shape
-# does not need one: `payload["telephony_data"]` is a Bolna field name learned by a module
+# does not need one: `payload["HangupCauseName"]` is a Plivo field name learned by a module
 # that imports nothing from `apps/api/engine/`, and it arrives with no import for a
 # reviewer to notice. So the boundary is measured here by reading every module's dict-key
 # accesses out of its AST and comparing them against the vocabulary the adapters speak.
@@ -1522,66 +1491,53 @@ async def test_a_long_retry_after_fails_fast_instead_of_holding_the_request_open
 #: is a vendor shape escaping the adapter — hard rule 2 — even though no import moved.
 #:
 #: The test for membership is not "does an adapter read it" (that is both sets) but "would
-#: this word be a surprise in our own vocabulary". `telephony_data` and `outbound_calls`
+#: this word be a surprise in our own vocabulary". `HangupCauseName` and `monthly_rental_rate`
 #: are a vendor's nouns; `status` and `duration` are everybody's.
 _VENDOR_ONLY_KEYS = frozenset(
     {
-        # Bolna's agent document: its task tree, prompts, speech legs and their providers.
-        # Ours are `AgentConfig`, `ModelConfig` and `ActionToolSpec`.
-        "agent_config",
-        "agent_prompts",
-        "agent_welcome_message",
-        "api_tools",
-        "ingest_source_config",
-        "llm_agent",
-        "llm_config",
-        "llmModel",
-        "multilingual_config",
-        "pronunciation_dict_id",
-        "provider_config",
-        "provider_source",
-        "provider_value",
-        "synthesizer",
-        "synthesizer_provider",
-        "task_1",
-        "task_config",
-        "tools_config",
-        "tools_params",
-        "transcriber",
-        "version_name",
-        # Bolna's execution: its numbers, telephony block, hand-over leg and why it ended.
-        # Ours are `ExecutionSnapshot`, `from_e164`/`to_e164` and `transferred_to`.
-        "agent_number",
-        "answered_by_voice_mail",
-        "call_transfer_number",
-        "context_details",
-        "conversation_duration",
-        "hosted_telephony",
-        "provider_call_id",
-        "recipient_data",
-        "telephony_data",
-        "telephony_provider",
-        "termination_reason",
-        "transfer_call_data",
-        "user_number",
-        # Bolna's cost and usage breakdowns and per-turn latencies. Ours are `CostBreakdown`,
-        # `CallLlmUsage`, `ExecutionSnapshot.tts_characters` and `TurnTiming`.
-        "audio_s",
-        "cost_breakdown",
-        "interruption_stats",
-        "latency_data",
-        "llm_breakdown",
-        "llm_usage_breakdown",
-        "synthesizer_characters",
-        "time_to_first_token",
-        "total_interruptions",
-        "usage_breakdown",
-        # Bolna's own numbers and the papers they are bought on (D-1097). Ours are
-        # `ProvisionedNumber.engine_owned` and the number application rows.
-        "bolna_owned",
-        "compliance_application_id",
-        # Bolna's voice catalogue flag; ours is `HostedVoice.is_custom`.
-        "is_native",
+        # What Plivo and Exotel post about a call. Ours is `CarrierEvent`.
+        "AnswerTime",
+        "BillDuration",
+        "CallFrom",
+        "CallSid",
+        "CallStatus",
+        "CallTo",
+        "ConversationDuration",
+        "DialCallDuration",
+        "HangupCause",
+        "HangupCauseCode",
+        "HangupCauseName",
+        "Leg2Status",
+        "Legs",
+        "OnCallDuration",
+        "RequestUUID",
+        "TotalCost",
+        # Their call records, accounts, applications and numbers. Ours are `CarrierEvent`, the
+        # balance reading and `ProvisionedNumber`.
+        "account_type",
+        "answer_time",
+        "app_id",
+        "app_name",
+        "auth_token",
+        "auto_recharge",
+        "bill_duration",
+        "billed_amount",
+        "billed_duration",
+        "billing_mode",
+        "call_direction",
+        "call_duration",
+        "call_status",
+        "call_uuid",
+        "cash_credits",
+        "data_region",
+        "hangup_cause_code",
+        "hangup_cause_name",
+        "monthly_rental_rate",
+        "request_uuid",
+        "subaccount",
+        "total_amount",
+        "total_rate",
+        "voice_enabled",
     }
 )
 
@@ -1589,246 +1545,63 @@ _VENDOR_ONLY_KEYS = frozenset(
 #: payload — it is an admission that this word carries no evidence either way, so the
 #: repo-wide scan cannot use it. The places where a shared word still matters are covered
 #: by a POSITIVE allowlist instead: `_RECEIVER_PAYLOAD_KEYS` below.
-#:
-#: Four of these were in the ban list before this section existed — `transcript`,
-#: `recording_url`, `from_number`, `to_number` — and they worked there only because that
-#: check was scoped to two files. Repo-wide they name `ExecutionSnapshot.recording_url`,
-#: the golden-fixture `case["transcript"]` in `scripts/eval.py` and the columns
-#: `calls.from_e164`/`to_e164` are read beside. A guard that cries wolf on our own
-#: vocabulary is a guard somebody switches off.
 _SHARED_PAYLOAD_KEYS = frozenset(
     {
-        # Bolna's words that are ours too: fields on our own models (`accent`, `description`,
-        # `gender`, `language`, `summary`, `input`, `output`, `tools`, `usage`), the copilot's
-        # tool schema (`parameters`, `properties`, `required`), our request plumbing
-        # (`headers`, `method`, `key`, `format`) and our own nouns for a number, an account and
-        # a campaign (`e164`, `slug`, `company_name`, `gst_number`, `wallet`, `concurrency`).
-        # None proves where a payload came from.
-        "accent",
-        "agent_name",
-        "cached_tokens",
-        "call_type",
-        "characters",
-        "company_name",
-        "component",
-        "concurrency",
-        "conversation",
-        "description",
-        "e164",
-        "fallbacks",
-        "format",
-        "gender",
-        "gst_number",
-        "has_more",
-        "headers",
-        "initiated_at",
-        # What our own test engine keeps of a call that played a message (D-1335).
-        "played",
-        "input",
-        "input_tokens",
-        "is_deleted",
-        "is_supported",
-        "key",
-        "language",
-        "locality",
-        "max",
-        "method",
-        "model_id",
-        "output",
-        "output_tokens",
-        "param",
-        "parameters",
-        "preset",
-        "preview_url",
-        "properties",
-        "provider_name",
-        "rejection_reason",
-        "rented",
-        "required",
-        "slug",
-        "source_type",
-        "speed",
-        "summary",
-        "tasks",
-        "tools",
-        "usage",
-        "wallet",
-        # Our own reference, carried through Bolna's `user_data` and read back off the
-        # execution; the name is ours.
-        "whyb_call_id",
-        "calevate_call_id",
-        # THE VOICE-CONFIG LISTING'S FOUR SHARED WORDS (D-585). `items` is Bolna's
-        # pagination envelope, `providers` their top-level array and `models` the array on
-        # each provider row — and every one is a word this product already uses in its own
-        # right (`items` in 72 shipped places, `models` as `AgentConfig.models`,
-        # `providers` on `DashboardDataUseOut` and in `fx_pull`'s own query string). So
-        # none of them proves where a payload came from, which is the whole test this set
-        # exists to keep honest. `source` is the same and stronger: Bolna's
-        # `platform | custom` enum shares a spelling with our lead source, our FX rate
-        # source and `voices.catalogue_source`, across 144 shipped places.
-        "items",
-        "models",
-        "providers",
-        "source",
-        "agent",
+        # Our own models' fields, which the test double reads back.
         "agent_id",
         "agent_ref",
-        # OUR OWN VOCABULARY, WHICH IS THE STRONGEST CASE IN EITHER LIST. `azure_openai` is
-        # a member of `whyb_shared.engine.LlmProvider` — a closed `Literal` we define —
-        # and it appears in the adapter only as a KEY of `_WIRE_PROVIDER`, the table that
-        # maps our spelling onto the vendor's. THE VENDOR'S SPELLING IS THE HYPHENATED
-        # `azure-openai`, and that one IS banned above: the arrow's two ends are classified
-        # oppositely, which is exactly what hard rule 2 is about. Banning this one would
-        # fire on the portability contract that defines it.
-        "azure_openai",
-        "calls",
-        "completed_at",
-        # BOTH ARRIVED WITH D-494's MULTILINGUAL READ-BACK, and both are ours as much as
-        # theirs, which is the whole test for this list. `enabled` is a column we own
-        # (`flags/models.py`) and `languages` is a field we own (`agents/voices.py`), so
-        # banning either would fire on our own vocabulary. Only the block that contains
-        # them — `multilingual_config` — is a vendor noun, and that one IS banned above.
-        "enabled",
-        "languages",
-        "content",
-        "context_note",
-        # THE FORM FIELD A KNOWLEDGE BASE IS BUILT FROM WHEN IT IS A WEB PAGE (D-534). The
-        # adapter sends `url` as one half of the vendor's "provide either `file` or `url`"
-        # multipart route — and `url` is our word at least as much as theirs: it is a
-        # column on `outbound_webhooks`, a field on half the models in this repo, and the
-        # thing a client types into the Knowledge screen. Banning it outside the adapter
-        # would fire on the whole platform's own vocabulary, which is exactly what puts it
-        # in this list rather than the one above.
-        "url",
-        # OURS AS MUCH AS THEIRS — the whole test for this list rather than the one above.
-        # `cost` is read off the transfer leg, but it is also our own word in 102 shipped
-        # modules (`unit_cost_paid`, `CostBreakdown`, `billing/cost_unit.py`), so finding it
-        # outside the adapter proves NOTHING about a leaked vendor shape. Contrast
-        # `cost_breakdown`, `cost_currency` and `total_cost` in the block above: those are
-        # compound nouns only Bolna spells, and they stay banned.
-        "cost",
-        "created_at",
-        "currency",
-        # OURS AS MUCH AS THEIRS, and both halves of the TTS pair are the same case. The
-        # adapter WRITES `voice`/`voice_id` into the vendor's `synthesizer.provider_config`
-        # (D-358 — the model used to sit in the `voice` slot) and reads them back, so by
-        # the letter of the rule above they look like vendor nouns. They are not: `voice`
-        # is `VoiceEngine`, `agents.tts_voice`, `agents/voices.py` and `voice_routes.py`,
-        # and `voice_id` is OUR OWN API field name — `SetVoiceIn.voice_id` is what an
-        # operator PATCHes and `AgentVoice.voice_id` is what the pending read answers with.
-        # Banning either would fire forever on the two modules whose subject they are,
-        # which is the definition of a word that proves nothing about a leaked shape.
-        "voice",
-        "voice_id",
-        # ARRIVED WITH THE PER-LANGUAGE SPEECH CHECK (`_check_multilingual_speech`), which
-        # reads `provider` off a `MultilingualLanguageEntry`'s synthesizer and transcriber
-        # to name the speech vendor in the alert. It is our word as much as theirs and by
-        # a wide margin: `ModelConfig.tts_provider`/`stt_provider`/`llm_provider` are three
-        # fields of the portability contract itself, `LlmProvider` is our own closed
-        # `Literal`, and telephony, email and object storage each have a `provider` in this
-        # tree. Finding the bare word outside the adapter proves nothing about a leaked
-        # vendor shape; the compound nouns that would (`provider_config`, `telephony_
-        # provider`) are banned above.
-        "provider",
-        # A GENERIC SAMPLING PARAMETER, not a Bolna noun: every OpenAI-compatible provider
-        # and our own `TEMPERATURE_MUST_BE_ONE` trap name it, and `workers/extraction.py`
-        # sends one to Sarvam. Finding it outside the adapter proves nothing.
-        "temperature",
-        # ⚠ THE UNCOMFORTABLE ONE, AND IT IS CLASSIFIED HONESTLY RATHER THAN CONVENIENTLY.
-        # `reasoning_effort` really is a vendor field name and by the letter of the rule
-        # above it belongs in the ban list. It cannot go there, and the reason is worth
-        # stating because it bounds what this guard can promise: the TRAP CATALOGUE in
-        # `whyb_shared.engine` has to NAME the field to be evidence — a trap record that
-        # said "a certain request field" instead of `reasoning_effort` would be a citation
-        # nobody could check — and `config.py` names it explaining why an Azure deployment
-        # must be named after its model. So the word appears in our contract as the SUBJECT
-        # of documentation rather than as a payload key, and a ban would fire on the two
-        # files whose job is to document it. What still holds the line is narrower and is
-        # the part to rely on: the only place a `reasoning_effort` KEY is ever WRITTEN into
-        # a body is `bolna.py::_llm_trap_settings`, and `ModelConfig.llm_traps` carries our
-        # own closed vocabulary rather than the vendor's spelling across the seam.
-        "reasoning_effort",
-        # OURS OVERWHELMINGLY, AND THIS IS THE CLEAREST CASE IN EITHER LIST. `routes` is
-        # Bolna's name for an agent's semantic-match shortcuts, and it is also the word
-        # every FastAPI module in this tree uses for its own endpoints — 82 shipped files
-        # outside the adapter contain it. Banning it would fire on `apps/api/*/routes.py`
-        # forever, which is why the ban list is a list of words only ONE side uses. Note the
-        # contrast with `route_name` a few entries up: that spelling is Bolna's alone.
-        "routes",
-        "data",
         "direction",
-        "documents",
-        "duration",
         "duration_s",
         "ended_at",
-        "event",
         "execution_id",
         "from_e164",
         "from_number",
         "id",
-        "lead_id",
-        "lead_name",
         "llm",
-        "model",
-        "name",
         "network",
-        "next",
         "platform",
-        # OURS AS MUCH AS THE VENDOR'S. `pre_call_message` is Bolna's exec-param for a line
-        # spoken before a custom-function call, but it is ALSO our own field name for it —
-        # `ToolIn`/`ToolOut.pre_call_message`, `LoadedTool.pre_call_message`, the
-        # `action_tools` column and `ActionToolSpec` all carry it — so finding it outside the
-        # adapter proves nothing about a leaked vendor shape. The adapter reads it off OUR
-        # `tool.pre_call_message` and writes it under the matching key; contrast `api_tools`,
-        # the block noun only Bolna spells, banned above.
-        "pre_call_message",
+        "played",
         "recording_url",
-        "retry-after",
-        "role",
-        "speaker",
         "started_at",
         "status",
-        # A vendor envelope key — and also OURS: `apps/workers/retention.py`
-        # counts the call `summaries` it sweeps under exactly this name. Which is the
-        # whole point of this set: the word carries no evidence either way, so the
-        # repo-wide scan may not use it. Banning it turned a real retention counter into
-        # a hard-rule-2 violation, which is how a guard that cries wolf gets switched off.
-        "summaries",
         "stt",
         "system_prompt",
-        # OURS ENTIRELY: the per-turn keys of `call_engine_latency` (`crm.CallEngineLatency`),
-        # a table of ours that no vendor spells.
-        "llm_ttft_ms",
-        "region",
-        # THE NUMBER SEARCH'S TWO SHARED WORDS (D-537). `pattern` is the vendor's query
-        # parameter for a dialling prefix AND our own field name on `NumberSearch` — we
-        # pass their unit through deliberately rather than inventing a second vocabulary
-        # for a three-character prefix. `price` is a word this repository uses everywhere
-        # money is discussed (`LlmPrice`, `platform_model_prices`, the rate card), so
-        # seeing it outside the adapter proves nothing at all. `phone_number` is the same
-        # kind of word from a THIRD direction: Meta's lead-ads payloads carry it and
-        # `apps/api/ingest/` reads it, so banning it here would fail on a module that has
-        # nothing to do with the voice engine. (Our own noun for the value is still `e164`,
-        # and that is what every column and model field uses.)
-        "pattern",
-        "phone_number",
-        "price",
-        "stt_ms",
-        "text",
         "to_e164",
         "to_number",
-        "transcript",
-        "tts_ttfa_ms",
-        # A conversational TURN is our word as much as theirs — `TranscriptTurn`,
-        # `transcript_turns`, and the whole of `parse_transcript`. Finding
-        # either spelling outside the adapter proves nothing.
-        "turn",
-        "turns",
         "transfer_warm",
         "transferred_to",
         "tts",
-        "updated_at",
-        "webhook_url",
+        # Ordinary words our own payloads and email headers use too.
+        "Call",
+        "Details",
+        "Direction",
+        "Duration",
+        "From",
+        "Leg",
+        "Sid",
+        "Status",
+        "To",
+        "application",
+        "city",
+        "currency",
+        "data",
+        "end_time",
+        "from",
+        "meta",
+        "number",
+        "numbers",
+        "objects",
+        "page_size",
+        "pattern",
+        "phone_number",
+        "region",
+        "restriction",
+        "sid",
+        "to",
+        "total_count",
+        "type",
+        # The one id `workers/voice_calls` matches a carrier's word to our call by.
+        "CallUUID",
     }
 )
 
@@ -1837,7 +1610,7 @@ _SHARED_PAYLOAD_KEYS = frozenset(
 #: vendor one. Hard rule 3 gives it three payload fields: the execution id under any of
 #: its spellings (the dedupe key), the status (the other half of that key, D-40) and the
 #: agent ref (a routing hint the worker re-derives anyway). Reading a fourth is not a
-#: leak of Bolna's shape in particular — it is the receiver starting to interpret a
+#: leak of one vendor's shape in particular — it is the receiver starting to interpret a
 #: payload that is only ever a HINT (D-31).
 #:
 #: The two header names are here because an AST cannot tell `headers["content-length"]`
@@ -1849,7 +1622,7 @@ _RECEIVER_PAYLOAD_KEYS = frozenset(
 
 #: The modules the repo-wide scan holds to hard rule 2. Shipped code only: the conformance
 #: stub and the pilot fixtures BUILD vendor payloads on purpose (a stub of a vendor has to
-#: speak the vendor's shape, and `conftest._bolna_handler` says so at length), so scanning
+#: speak the vendor's shape), so scanning
 #: them would only teach the next person to add an exemption.
 _SHIPPED_ROOTS = ("apps", "packages/shared/src", "scripts")
 
@@ -1858,9 +1631,7 @@ _ADAPTER_PACKAGE = "apps/api/engine"
 
 _ADAPTER_SOURCES = (
     "apps/api/engine/fake.py",
-    "apps/api/engine/bolna.py",
-    "apps/api/engine/bolna_actions.py",
-    "apps/api/engine/bolna_line.py",
+    "apps/api/engine/carriers.py",
 )
 
 
@@ -1898,13 +1669,18 @@ def _string_constants(source: str) -> set[str]:
 
 
 def _shipped_modules() -> list[Path]:
-    """Every shipped `.py` outside the adapter package. Tests are not shipped and are
-    excluded by root, never by an exemption list."""
+    """Every shipped `.py` outside the adapter package. Tests are not shipped: ours
+    are outside these roots, and the call loop's stand inside one, building a phone company's
+    payloads on purpose."""
     found: list[Path] = []
     for root in _SHIPPED_ROOTS:
         for path in sorted((REPO_ROOT / root).rglob("*.py")):
             relative = path.relative_to(REPO_ROOT).as_posix()
-            if "__pycache__" in relative or relative.startswith(_ADAPTER_PACKAGE):
+            if (
+                "__pycache__" in relative
+                or "/voice_worker_tests/" in relative
+                or relative.startswith(_ADAPTER_PACKAGE)
+            ):
                 continue
             found.append(path)
     return found
@@ -1914,7 +1690,7 @@ def test_no_shipped_module_outside_the_adapters_reads_a_vendor_payload_key() -> 
     """HARD RULE 2, MEASURED OVER THE WHOLE TREE RATHER THAN ASSERTED ABOUT IMPORTS.
 
     This is the check the import-linter contract cannot be: that contract forbids naming
-    `apps.api.engine.bolna` in an import, and a vendor field name needs no import to
+    `apps.api.engine.pipecat` in an import, and a vendor field name needs no import to
     travel — it rides inside a `dict[str, Any]`, arrives in a worker, and gets read. The
     scan below is what turns "only the adapter sees vendor payload shapes" from a claim
     into a measurement, and it covers `apps/`, `packages/shared/src` and `scripts/`
@@ -1974,12 +1750,11 @@ def test_every_payload_key_an_adapter_reads_is_classified() -> None:
 def test_every_banned_key_is_still_a_word_some_adapter_speaks() -> None:
     """The other direction, and the reason it is worth a clause of its own.
 
-    A ban list that outlives its subject is a rule that cannot fail. If Bolna's
-    `telephony_data` is renamed and the adapter follows, the entry here goes on passing
+    A ban list that outlives its subject is a rule that cannot fail. If Plivo's
+    `hangup_cause_name` is renamed and the adapter follows, the entry here goes on passing
     forever while protecting nothing — and the NEW field name is unguarded, because
     nobody re-derived the list. Checked against every string constant in the adapters
-    (not just keys they read) so a field an adapter only WRITES — `recipient_phone_number`,
-    `user_data`, `from_number_id` — still counts as spoken.
+    (not just keys they read) so a field an adapter only WRITES still counts as spoken.
     """
     spoken: set[str] = set()
     for source in _ADAPTER_SOURCES:
@@ -1997,7 +1772,7 @@ def test_the_receiver_reads_only_the_keys_hard_rule_3_gives_it() -> None:
 
     Denying vendor nouns is the right check for the tree and the wrong one here. This
     module acks in under 500ms for an unsigned, at-most-once vendor (D-31), and the
-    payload is a HINT — so the danger is not specifically that it learns `telephony_data`,
+    payload is a HINT — so the danger is not specifically that it learns `HangupCauseName`,
     it is that it starts interpreting the payload at all. `duration_s` would be just as
     wrong and appears in no denylist, because it is our own word.
 
@@ -2017,40 +1792,39 @@ def test_the_receiver_reads_only_the_keys_hard_rule_3_gives_it() -> None:
 # =============================================================================
 # Section 5 — hard rule 6 on the adapter surface, measured rather than reviewed
 #
-# "Never log phone numbers, transcript text, or extraction payloads. Log ids." The
-# adapters are the one layer that HOLDS all three: they parse the vendor's execution
-# document, which carries the caller's number and every word both parties said. Every log
+# "Never log phone numbers, transcript text, or extraction payloads. Log ids." The adapters
+# hold a vendor's own record of a call, which carries the caller's number. Every log
 # call in `apps/api/engine/` was written to pass ids and counts, and reading them and
 # agreeing is not evidence — the leak that matters is the one that arrives by accident,
 # through an exception message, a route string or a field somebody added to an `extra`.
 #
-# So the adapters are DRIVEN, across the paths that log, against a payload whose number
-# and transcript are unique strings, and every record the run emits is searched for them.
+# So the adapter is DRIVEN, across the paths that log, against a payload whose number is a unique
+# string, and every record the run emits is searched for it.
 # =============================================================================
 
-#: A number and two utterances that appear nowhere else in this repository, so a hit is a
-#: leak and never a coincidence. The number is in the RFC 5737-equivalent space for Indian
+#: A number that appears nowhere else in this repository, so a hit is a leak and never a
+#: coincidence. It is in the RFC 5737-equivalent space for Indian
 #: E.164 that this suite already uses for fixtures: unroutable in practice, and prefixed
 #: `+915` like every other synthetic caller here.
 _PII_NUMBER = "+915000700071"
-_PII_TRANSCRIPT_TURN = "zzq-caller-said-this-out-loud"
-_PII_EXTRACTED_VALUE = "zzq-extracted-field-value"
 
 
-def _pii_execution(execution_id: str) -> dict[str, Any]:
-    """A finished call in Bolna's `GET /executions/{id}` shape (the same shape the conformance
-    double serves), carrying a caller's number, transcript text and a summary."""
-    return completed_call(
-        execution_id,
-        agent="agent_pii",
-        to=_PII_NUMBER,
-        frm=None,
-        transcript=f"assistant: Namaskaram.\nuser: {_PII_TRANSCRIPT_TURN}\n",
-        summary=f"caller {_PII_NUMBER} said {_PII_EXTRACTED_VALUE}",
-    )
+def _pii_call(call_id: str) -> dict[str, Any]:
+    """A finished call as our phone company records it (`voice_api_calls.md`)."""
+    return {
+        "call_uuid": call_id,
+        "call_direction": "inbound",
+        "from_number": _PII_NUMBER.lstrip("+"),
+        "to_number": "915000700099",
+        "call_duration": 41,
+        "answer_time": "2026-12-19 10:00:00+05:30",
+        "end_time": "2026-12-19 10:00:41+05:30",
+        "hangup_cause_name": "Normal Hangup",
+        "hangup_cause_code": 4000,
+    }
 
 
-async def test_no_adapter_logs_a_phone_number_a_transcript_or_an_extraction(
+async def test_no_adapter_logs_a_callers_number(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """HARD RULE 6, DRIVEN THROUGH THE PATHS THAT ACTUALLY LOG.
@@ -2058,8 +1832,7 @@ async def test_no_adapter_logs_a_phone_number_a_transcript_or_an_extraction(
     A quiet adapter proves nothing: every log site on the adapter surface sits on a failure
     branch, so a run that never fails never reaches one. This drives the branches on
     purpose — an exhausted throttle and a vendor rejection whose bodies carry a caller's
-    number — around a successful read of a payload that carries a number, a spoken line
-    and a summary.
+    number — around a successful read of a call that carries it.
 
     The captured record is searched WHOLE, attributes included, not just its message:
     `log.warning("x", extra={"payload": ...})` puts the leak in a field, which is exactly
@@ -2074,55 +1847,33 @@ async def test_no_adapter_logs_a_phone_number_a_transcript_or_an_extraction(
     look before the redactor runs. A leak the formatter happens to scrub is still an
     adapter bug: it is one redaction-pattern change away from being a live one.
     """
-    throttled = False
+    says = {"answer": "kept"}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        path = request.url.path
-        if path == "/v2/agent/all":
-            return httpx.Response(200, json={"agents": [{"id": "agent_pii"}]})
-        if path == "/v2/agent/agent_pii/executions":
-            if throttled:
-                # The second listing: throttled forever from its very first request, so the
-                # ladder logs `engine_throttled` and then `engine_throttle_exhausted` — both
-                # with a vendor body full of PII.
-                return httpx.Response(429, json={"message": f"slow down, {_PII_NUMBER}"})
-            return httpx.Response(
-                200,
-                json={"executions": [_pii_execution("exec_pii_listed")], "has_more": False},
-            )
-        if path.startswith("/executions/"):
-            return httpx.Response(200, json=_pii_execution("exec_pii_one"))
-        # Every other route refuses, so `engine_error` fires with a body that carries a
-        # caller's number. The vendor's message itself reaches the operator log, bounded and
-        # redacted (D-578, `vendor_http._vendor_error_message`), so the number is what a
-        # refusal body is checked for; the spoken words arrive in the successful reads.
+        if says["answer"] == "kept":
+            return httpx.Response(200, json=_pii_call("call_pii"))
+        if says["answer"] == "throttled":
+            return httpx.Response(429, json={"message": f"slow down, {_PII_NUMBER}"})
+        # The vendor's message itself reaches the operator log, bounded and redacted (D-578,
+        # `vendor_http._vendor_error_message`).
         return httpx.Response(400, json={"message": f"bad request for {_PII_NUMBER}"})
 
-    engine = bolna_over(handler)
+    line = over_carrier(handler).line
     monkeypatch.setattr(vendor_http, "throttle_delay_s", lambda *a, **k: 0.0)
 
-    with caplog.at_level("DEBUG"):
-        snapshot = await engine.get_execution("bolna:exec_pii_one")
-        await engine.list_executions(since=_LISTING_SINCE)
-        throttled = True
-        with pytest.raises(ProblemError):
-            await engine.list_executions(since=_LISTING_SINCE)
-        with pytest.raises(ProblemError):
-            await engine.read_agent("agent_refused")
-        engine.verify_webhook({}, b"{}", ATTACKER_IP)
+    with caplog.at_level("DEBUG"), plivo_account():
+        held = await line.call("call_pii")
+        for says["answer"] in ("throttled", "refused"):
+            with pytest.raises(ProblemError):
+                await line.call("call_pii")
 
     # The run really did reach the material: without this the test could pass on an
     # adapter that logged nothing because it parsed nothing.
-    assert any(_PII_TRANSCRIPT_TURN in turn.text for turn in snapshot.transcript)
+    assert held is not None and held.from_number == _PII_NUMBER
 
     emitted = "\n".join(
         f"{record.getMessage()} {sorted(vars(record).items(), key=str)}"
         for record in caplog.records
     )
     assert emitted.strip(), "nothing was logged at all, so this test measured nothing"
-    for secret, what in (
-        (_PII_NUMBER, "a caller's phone number"),
-        (_PII_TRANSCRIPT_TURN, "transcript text"),
-        (_PII_EXTRACTED_VALUE, "a summary of what the caller said"),
-    ):
-        assert secret not in emitted, f"an adapter logged {what} (hard rule 6)"
+    assert _PII_NUMBER.lstrip("+") not in emitted, "an adapter logged a caller's phone number"

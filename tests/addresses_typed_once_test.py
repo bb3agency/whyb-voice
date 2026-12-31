@@ -37,8 +37,6 @@ READY = f"{ACTIONS}ready.py"
 
 #: Each host and every file that may type it.
 HOSTS: dict[str, frozenset[str]] = {
-    # `ops` may not import the Bolna adapter (hard rule 2), so its key check types the host.
-    "api.bolna.ai": frozenset({"apps/api/engine/bolna.py", "apps/api/ops/secret_probes.py"}),
     "api.cartesia.ai": frozenset({"apps/api/engine/cartesia_voices.py"}),
     # The three below are held equal by `test_plivo_s_one_address`.
     "api.plivo.com": frozenset(
@@ -100,7 +98,6 @@ MODEL_FILES = frozenset(
         "apps/api/agents/voices.py",
         "apps/api/billing/own_stack_costs.py",
         "apps/api/billing/rates.py",
-        "apps/api/engine/bolna.py",
         "apps/api/engine/fake.py",
         "apps/api/engine/own_stack.py",
         "apps/api/ops/config_catalog.py",

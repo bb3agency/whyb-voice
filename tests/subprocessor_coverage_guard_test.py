@@ -156,10 +156,10 @@ class TestTheRegisterAndThePageAgree:
 class TestTheReverseDirection:
     def test_a_registered_vendor_with_nothing_behind_it_fails(self) -> None:
         failures = evaluate(
-            _found(bolna="Settings.bolna_api_key"),
-            [_row("Bolna", "voice-platform"), _row("Clerk", "voice-platform")],
+            _found(acme="Settings.acme_api_key"),
+            [_row("Acme", "voice-platform"), _row("Clerk", "voice-platform")],
             _page("voice-platform"),
-            vendor_of={"bolna": "Bolna"},
+            vendor_of={"acme": "Acme"},
             **_NO_EXEMPTIONS,
         )
         assert any("Clerk" in f and "reachable from nothing" in f for f in failures)
@@ -169,10 +169,10 @@ class TestTheReverseDirection:
         assert len(reason) >= MIN_EXEMPTION_REASON
         assert (
             evaluate(
-                _found(bolna="Settings.bolna_api_key"),
-                [_row("Bolna", "voice-platform"), _row("Cohere", "voice-platform")],
+                _found(acme="Settings.acme_api_key"),
+                [_row("Acme", "voice-platform"), _row("Cohere", "voice-platform")],
                 _page("voice-platform"),
-                vendor_of={"bolna": "Bolna"},
+                vendor_of={"acme": "Acme"},
                 not_a_subprocessor={},
                 register_only={"Cohere": reason},
             )
@@ -181,21 +181,21 @@ class TestTheReverseDirection:
 
     def test_a_register_only_entry_for_a_vendor_that_is_in_the_code_fails(self) -> None:
         failures = evaluate(
-            _found(bolna="Settings.bolna_api_key"),
-            [_row("Bolna", "voice-platform")],
+            _found(acme="Settings.acme_api_key"),
+            [_row("Acme", "voice-platform")],
             _page("voice-platform"),
-            vendor_of={"bolna": "Bolna"},
+            vendor_of={"acme": "Acme"},
             not_a_subprocessor={},
-            register_only={"Bolna": "A reason somebody wrote while the adapter already existed."},
+            register_only={"Acme": "A reason somebody wrote while the adapter already existed."},
         )
         assert any("the scan found" in failure for failure in failures)
 
     def test_a_stale_register_only_entry_fails(self) -> None:
         failures = evaluate(
-            _found(bolna="Settings.bolna_api_key"),
-            [_row("Bolna", "voice-platform")],
+            _found(acme="Settings.acme_api_key"),
+            [_row("Acme", "voice-platform")],
             _page("voice-platform"),
-            vendor_of={"bolna": "Bolna"},
+            vendor_of={"acme": "Acme"},
             not_a_subprocessor={},
             register_only={
                 "Departed": "A vendor whose row was taken off the register some time ago."
@@ -205,10 +205,10 @@ class TestTheReverseDirection:
 
     def test_a_stale_internal_entry_fails(self) -> None:
         failures = evaluate(
-            _found(bolna="Settings.bolna_api_key"),
-            [_row("Bolna", "voice-platform")],
+            _found(acme="Settings.acme_api_key"),
+            [_row("Acme", "voice-platform")],
             _page("voice-platform"),
-            vendor_of={"bolna": "Bolna"},
+            vendor_of={"acme": "Acme"},
             not_a_subprocessor={"gone": "A setting that no longer exists on this class at all."},
             register_only={},
         )
@@ -216,10 +216,10 @@ class TestTheReverseDirection:
 
     def test_a_thin_reason_fails(self) -> None:
         failures = evaluate(
-            _found(bolna="Settings.bolna_api_key"),
-            [_row("Bolna", "voice-platform"), _row("Cohere", "voice-platform")],
+            _found(acme="Settings.acme_api_key"),
+            [_row("Acme", "voice-platform"), _row("Cohere", "voice-platform")],
             _page("voice-platform"),
-            vendor_of={"bolna": "Bolna"},
+            vendor_of={"acme": "Acme"},
             not_a_subprocessor={},
             register_only={"Cohere": "n/a"},
         )
@@ -261,7 +261,7 @@ def test_the_white_label_vendors_are_registered_and_unnamed() -> None:
     """D-679's two halves, pinned on the live files: the telephony and voice vendors are in
     the internal register, and the register does not mark any of them printable."""
     rows = register_rows()
-    for vendor in ("Plivo", "Bolna", "Sarvam", "Cartesia"):
+    for vendor in ("Plivo", "Sarvam", "Cartesia"):
         mine = [row for row in rows if row.identity == vendor]
         assert mine, vendor
         assert not any(row.named_publicly for row in mine), vendor

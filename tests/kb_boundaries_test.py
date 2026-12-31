@@ -55,7 +55,7 @@ def test_the_kb_path_reaches_the_engine_only_through_the_protocol() -> None:
     file rather than a contract id: the only engine symbols this module may know are the
     factory and the Protocol's own types."""
     for filename, body in _kb_sources().items():
-        assert "engine.bolna" not in body, f"{filename} imports the vendor adapter"
+        assert "engine.pipecat" not in body, f"{filename} imports the vendor adapter"
         assert "engine.fake" not in body, f"{filename} imports an adapter directly"
 
 

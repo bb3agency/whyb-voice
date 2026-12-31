@@ -164,7 +164,7 @@ def test_alerting_does_not_pull_worker_code_into_the_voice_runtime_process() -> 
 import json, sys
 sys.path.insert(0, ".")
 from apps.api.core.alerting import alert
-alert("ROUTE_HANDLER", "webhook_unkeyable", engine="bolna")
+alert("ROUTE_HANDLER", "webhook_unkeyable", engine="pipecat")
 with open(sys.argv[1], "w") as handle:
     json.dump(sorted(m for m in sys.modules if m.startswith("apps.workers")), handle)
 """

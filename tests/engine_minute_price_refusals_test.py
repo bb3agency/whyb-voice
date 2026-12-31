@@ -25,7 +25,7 @@ from tests.call_fixtures import operator as _operator
 
 pytestmark = pytest.mark.asyncio
 
-ENGINE = "bolna"
+ENGINE = "pipecat"
 _NOTE = "engine minute refusal test"
 
 

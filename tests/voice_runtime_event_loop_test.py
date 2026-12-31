@@ -15,7 +15,7 @@ Both of those are fine, and neither is checked anywhere. Drop `[standard]` — a
 edit, since the extra also pulls `httptools`, `watchfiles` and `websockets` and this
 service wants none of them — and the process still boots, still passes every test, and
 answers slower than the table says it will. The failure surfaces as dropped calls under
-load, because Bolna's delivery is at-most-once with no retry (D-31), and the last place
+load, because an engine's delivery may be at-most-once with no retry (D-31), and the last place
 anybody would look is a dependency extra.
 
 This file is the check. It asserts the premise rather than the speed: a wall-clock

@@ -27,16 +27,12 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.voice_sessions import _speaking
 from sqlalchemy import Connection, create_engine, text
 from tests.call_handling_test import _make_live, _tenant
-from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.studio_voice_tuning_test import (
     VOICE,
-    _bolna_studio,
     _choose_voice,
-    _voice_configs,
-    bolna_keys,  # noqa: F401  (fixture)
+    _loop_studio,
 )
 from whyb_shared.config import setting_default
-from whyb_shared.engine_scope import vendor_id
 
 PINNED = "sonic-3.6-2026-08-27"
 DEFAULT = "sonic-3.6"
@@ -111,7 +107,6 @@ async def test_a_null_model_is_still_an_operators_choice(monkeypatch: pytest.Mon
     assert await _model(tenant_id, agent_id) is None
 
 
-@pytest.mark.usefixtures("bolna_keys")
 @pytest.mark.parametrize("console_model", [DEFAULT, "sonic-3.5"])
 async def test_the_console_s_model_reaches_every_studio_agent(
     monkeypatch: pytest.MonkeyPatch, console_model: str
@@ -125,13 +120,8 @@ async def test_the_console_s_model_reaches_every_studio_agent(
         row = await _load_agent(session, tenant_id, agent_id)
     tuning = voice_tuning.config_tuning(row["voice_tuning"], byok_voice_id=VOICE)
     assert tuning is None or tuning.model is None
-    speaking = _speaking(_bolna_studio(tuning), own_voice=True)
+    speaking = _speaking(_loop_studio(tuning), own_voice=True)
     assert speaking.model == console_model
-    if console_model != DEFAULT:
-        return  # `BolnaDouble` lists its Cartesia voices on the default model alone.
-    vendor = BolnaDouble()
-    raw = vendor_id(await over(vendor).create_agent(_bolna_studio(tuning)))
-    assert {c["model"] for c in _voice_configs(vendor.agents[raw])} == {DEFAULT}
 
 
 async def test_the_record_is_invisible_to_another_tenant() -> None:

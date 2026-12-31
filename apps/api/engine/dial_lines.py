@@ -77,12 +77,8 @@ def engine_concurrency_cap(settings: Settings | None = None) -> int | None:
     """The simultaneous-call ceiling of the account the acting engine runs calls on, or None
     when the engine has none we hold (the fake).
 
-    The phone carrier's account under our own loop counts inbound and outbound together.
-    Bolna's account limit is on outbound calls only: "Inbound calls: No concurrency limits"
-    (`bolna-findings/snapshots/2026-12-02/pages/docs/pricing/outbound-calling-concurrency.md`).
-    The inbound reserve is still taken on Bolna, because its calls can ride our Plivo or Exotel
-    account, whose limit on simultaneous calls we hold no source for. Each is the setting named
-    after its engine (`bolna_` and `pipecat_max_concurrent_calls`).
+    The phone carrier's account under our own loop counts inbound and outbound together. It is the
+    setting named after its engine (`pipecat_max_concurrent_calls`).
     """
     cfg = settings or get_settings()
     cap = getattr(cfg, f"{acting_engine_name()}_max_concurrent_calls", None)

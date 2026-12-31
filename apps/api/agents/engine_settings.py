@@ -3,11 +3,9 @@
 The drift sweep (`workers/engine_reconciliation.py`) reads the script back through
 `agents/publishing.engine_drift_for`, which reports and never repairs: a script edited in the
 vendor's console may be somebody's emergency fix. The settings here are different. Each is a
-value OUR row decides and nobody edits for a good reason — the voice and model chosen,
-recording, the call cap, caller memory, escalation, call-backs, collected fields, the call
-language, the built-in tools and the hand-over number — and several are compliance or money
-(a built-in tool that dials outside our dial gate, a hand-over to a number nobody chose). So
-they are put back, and the sweep alarms naming which ones moved.
+value OUR row decides and nobody edits for a good reason: the voice and model chosen, the call
+cap, the language and the client's own call settings. So they are put back, and the sweep alarms
+naming which ones moved.
 
 The config compared against is the one a publish RIGHT NOW would send, built by the same
 `service._to_config` and `handoff.spec_for` the publish uses, for `engine_drift_for`'s reason:
@@ -41,82 +39,41 @@ log = get_logger(__name__)
 AGENT_SETTING_LABELS: Final[frozenset[str]] = frozenset(
     {
         "voice",
+        # How a Studio voice sounds: speed, volume, emotion, model, pronunciation dictionary.
+        "voice_tuning",
+        # How fast the agent talks on a Clear voice (D-884).
+        "speaking_speed",
         "model",
         "language",
-        "call_language",
-        "record_calls",
         "max_call_seconds",
-        "caller_memory",
         "machine_detection",
         # The line is released when the agent ends the call (D-749), unless the client
         # switched it off (D-751).
         "end_call_on_finish",
-        # The opening waits for the person who picked up to speak (D-871).
+        # The opening waits for the person who picked up to speak (D-871), and how long it waits
+        # through silence (D-901).
         "opening_waits_for_caller",
-        # How long such an opening waits through silence (D-901), as Get Agent reports it:
-        # 4 s when we state none (D-903).
         "opening_wait",
-        # How fast the agent talks on a Clear voice (D-884).
-        "speaking_speed",
         # The silence that ends the caller's turn (D-751), and the turn mode that makes it so.
         "turn_silence",
         # Whether a reply may start before the caller has finished (D-852).
         "early_answers",
-        # The platform's own do-not-call tool, kept on beside our opt-out action.
-        "do_not_call_tool",
-        # How a Studio voice sounds: speed, volume, emotion, model, pronunciation dictionary.
-        "voice_tuning",
-        # Fixed at 30 seconds on every agent (D-716).
-        "ring_seconds",
-        "call_summaries",
-        "escalation",
-        "scheduled_callbacks",
-        "lead_capture",
-        "collected_fields",
-        "built_in_tools",
-        "hand_over",
-        # Whether the agent searches its knowledge on calls: on wherever its facts are held
-        # as knowledge (D-689).
-        "knowledge_on_calls",
-        # Nothing a caller said on another channel is used, and no identity is checked by a
-        # code sent on one (D-911).
-        "customer_recall",
-        # The business's name as the recogniser's custom vocabulary (D-911).
-        "vocabulary",
-        # How adventurous the wording is, held at the engine's own default (D-911).
+        # How a caller interrupts.
+        "interruptions",
+        # How adventurous the wording is (D-911).
         "temperature",
-        # Phone only: never the website call button or WhatsApp (founder decision F1,
-        # 12 Oct 2026, superseding D-720).
-        "surfaces",
+        # The longest reply, in tokens: the agent's own or the console's (D-769).
+        "reply_length",
         # The client's call settings (founder decisions F3, F9): the "are you still there?"
         # prompt, hanging up after silence, filler lines and the background office sound.
         "silence_prompt",
         "end_after_silence",
         "filler_lines",
-        "background_sound",
-        # Values the same on every agent (F3, F4, F10): filler timing, how a caller
-        # interrupts, and no end phrases.
         "filler_timing",
-        "interruptions",
-        "end_phrases",
+        "background_sound",
         # Asking an unanswered question again: the client's call setting (D-907), 5 s unless
         # changed (D-835).
         "reask_wait",
-        # The longest reply, in tokens: the agent's own or the console's (D-769).
-        "reply_length",
-        # Whether the engine's own lead and hand-over sentences are left out (D-847).
-        "own_rules",
-        # Our call rules in place of the engine's defaults, or the defaults (D-850).
-        "call_instructions",
-        # Where an engine without webhooks of its own sends what happens on a call, and whom it
-        # asks who is calling before the agent speaks.
-        "call_reports",
-        "caller_lookup",
-        # The phone company an engine that carries the call dials and answers through, its audio
-        # format, and who may ring the agent.
-        "phone_line",
-        # The version of the agent that placed calls run on, where that is its own document.
-        "placed_calls",
     }
 )
 
@@ -124,7 +81,7 @@ AGENT_SETTING_LABELS: Final[frozenset[str]] = frozenset(
 @runtime_checkable
 class ReconcilesAgentSettings(Protocol):
     """An adapter that can compare a live agent's call settings with a config and repair
-    them (`BolnaEngine`)."""
+    them (`PipecatEngine`)."""
 
     async def settings_drift(self, ref: EngineAgentRef, cfg: AgentConfig) -> list[str]:
         """The labels (`AGENT_SETTING_LABELS`) whose live value differs from `cfg`'s."""

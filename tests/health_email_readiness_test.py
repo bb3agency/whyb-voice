@@ -26,7 +26,11 @@ transport nobody can sign in to watch it do the job.
 from __future__ import annotations
 
 import pytest
-from apps.api.core.settings import _EMAIL_KEY_FOR_REASON, runtime_config_missing_keys
+from apps.api.core.settings import (
+    _EMAIL_KEY_FOR_REASON,
+    get_settings,
+    runtime_config_missing_keys,
+)
 from whyb_shared.config import (
     EMAIL_PROVIDER_NOT_IMPLEMENTED_REASON,
     NO_EMAIL_PROVIDER_REASON,
@@ -46,8 +50,11 @@ _OTHERWISE_COMPLETE = {
     "redis_url": "redis://localhost:6379/0",
     "object_store_endpoint": "https://example.invalid",
     "object_store_bucket": "b",
-    "engine": "bolna",
-    "bolna_api_key": "bn-test",
+    "engine": "pipecat",
+    "voice_worker_stream_url": "wss://calls.example.invalid",
+    "voice_worker_api_token": "t" * 40,
+    "plivo_auth_id": "MA1",
+    "plivo_auth_token": "p",
     "webhook_base_url": "https://hooks.example.invalid",
     "engine_actions_base_url": "https://api.example.invalid",
     "engine_intake_kek": "A" * 43 + "=",
@@ -68,6 +75,21 @@ def _object_store_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
     resolves its own), so they have to be set here or every case reports them too."""
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test")
+
+
+@pytest.fixture(autouse=True)
+def _our_loops_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Our loop's adapter reads its keys from the settings in force, not from the ones handed to
+    the probe."""
+    for name in (
+        "voice_worker_stream_url",
+        "voice_worker_api_token",
+        "plivo_auth_id",
+        "plivo_auth_token",
+        "sarvam_voice_api_key",
+        "gemini_api_key",
+    ):
+        monkeypatch.setattr(get_settings(), name, _OTHERWISE_COMPLETE[name])
 
 
 def _settings(**overrides: object) -> Settings:

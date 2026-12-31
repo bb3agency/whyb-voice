@@ -143,10 +143,7 @@ GROUP BY direction, status;
 
 ### 3a. Is the engine's `*_max_concurrent_calls` still the account's real number?
 
-It is OUR typed-in reading of the account's ceiling. On Bolna it is the total concurrency on
-Bolna's Account page (`runbooks/bolna.md`, Set it up, step 5); **Check now** on the set-up page
-shows how many calls Bolna runs at once, and `bolna_call_limit_lower` fires when the account
-runs fewer than the setting says. On our own loop it is the phone carrier account's limit.
+It is OUR typed-in reading of the account's ceiling: on our own loop, the phone carrier account's limit.
 Set too LOW, the platform idles lines the account allows. Set too HIGH, the surplus dial is
 refused or waits at the vendor.
 

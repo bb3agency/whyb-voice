@@ -1,5 +1,5 @@
 """The longest reply an agent may give (D-769): 100 to 800 tokens, ours 800 by default, sent
-to Bolna as the model's `max_tokens`.
+to the model as its `max_tokens`.
 """
 
 from __future__ import annotations
@@ -20,22 +20,17 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-from tests.bolna_published import bolna_cfg, bolna_keys, llm_config, published
 from tests.call_handling_test import _make_live, _operator, _tenant
 from tests.hosted_voice_fakes import HostingEngine
+from tests.loop_session import loop_cfg, session_for
 from whyb_shared.engine import AgentConfig
 
 # --- the wire ------------------------------------------------------------------------
 
 
-async def test_every_agent_write_states_the_ceiling_default_or_its_own(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    bolna_keys(monkeypatch)
-    for own, sent in ((None, 800), (650, 650)):
-        cfg = bolna_cfg() if own is None else bolna_cfg(max_reply_tokens=own)
-        _vendor, _engine, _ref, document = await published(cfg)
-        assert llm_config(document)["max_tokens"] == sent
+def test_every_call_states_the_ceiling_default_or_its_own() -> None:
+    for own, sent in (({}, 800), ({"max_reply_tokens": 650}, 650)):
+        assert session_for(loop_cfg(**own)).thinking.max_tokens == sent
 
 
 @pytest.mark.parametrize("tokens", [99, 801])
@@ -51,20 +46,6 @@ def test_a_ceiling_outside_the_platforms_range_cannot_be_configured(tokens: int)
             opening_line="o",
             max_reply_tokens=tokens,
         )
-
-
-async def test_the_sweep_finds_a_moved_ceiling_and_puts_it_back(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    bolna_keys(monkeypatch)
-    cfg = bolna_cfg(max_reply_tokens=650)
-    _vendor, engine, ref, document = await published(cfg)
-    assert "reply_length" not in await engine.settings_drift(ref, cfg)
-    llm_config(document)["max_tokens"] = 300
-    drifted = await engine.settings_drift(ref, cfg)
-    assert drifted == ["reply_length"]
-    await engine.repair_settings(ref, cfg, drifted)
-    assert await engine.settings_drift(ref, cfg) == []
 
 
 # --- the console setting ---------------------------------------------------------------

@@ -173,9 +173,8 @@ def test_a_dial_fills_the_line_whole_and_blank_when_they_never_spoke() -> None:
 
 
 def test_every_engine_that_takes_calls_is_told_our_earlier_calls() -> None:
-    for engine in ("bolna", "pipecat"):
-        assert hosted_agent_limits(engine).recalls_our_calls
-        assert remembers_callers(engine)
+    assert hosted_agent_limits("pipecat").recalls_our_calls
+    assert remembers_callers("pipecat")
     assert remembers_callers("fake")
 
 

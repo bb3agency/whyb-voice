@@ -125,10 +125,10 @@ async def test_the_engine_chosen_in_the_console_beats_the_one_in_the_environment
     await _drop_row("engine")
     await pc.refresh(force=True)
     assert reported() == ("pipecat", "env")
-    await _write_row("engine", '"bolna"')
+    await _write_row("engine", '"pipecat"')
     try:
         await pc.refresh(force=True)
-        assert reported() == ("bolna", "db")
+        assert reported() == ("pipecat", "db")
     finally:
         await _drop_row("engine")
 

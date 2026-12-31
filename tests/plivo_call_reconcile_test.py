@@ -420,12 +420,12 @@ async def test_a_leg_of_an_open_call_and_another_engines_call_are_left(
     plivo: Plivo, shop: Business
 ) -> None:
     await _call(shop, "c-open", sql="opened_at = now()")
-    bolna = await _business("bolna:{digits}")
+    theirs = await _business("bolna:{digits}")
     plivo.live_call("c-leg", shop.number, STAFF)
-    plivo.live_call("c-bolna", NOWHERE_A, bolna.number, direction="inbound")
+    plivo.live_call("c-theirs", NOWHERE_A, theirs.number, direction="inbound")
     plivo.live_call("c-ended", NOWHERE_A, NOWHERE_B)
     plivo.details.pop(("c-ended", "live"))
-    for call_id in ("c-leg", "c-bolna", "c-ended"):
+    for call_id in ("c-leg", "c-theirs", "c-ended"):
         await _seen(call_id, timedelta(days=1))
     with alert_scope() as raised:
         await recon.sweep_plivo_live_calls({})
@@ -672,9 +672,9 @@ async def test_a_queued_dial_is_found_by_its_request_id_or_its_numbers(
 async def test_a_queued_dial_nobody_of_ours_made_is_reported_and_left(
     plivo: Plivo, shop: Business, window_open: list[bool]
 ) -> None:
-    bolna = await _business("bolna:{digits}")
+    theirs = await _business("bolna:{digits}")
     plivo.queued_call("q-x", NOWHERE_A, NOWHERE_B)
-    plivo.queued_call("q-bolna", bolna.number, PERSON)
+    plivo.queued_call("q-theirs", theirs.number, PERSON)
     plivo.queued.append("q-gone")
     with alert_scope() as raised:
         assert "unmatched=1" in await recon.sweep_plivo_queued_calls({})
@@ -764,12 +764,12 @@ async def test_yesterdays_records_are_matched_and_every_mismatch_said(
     lost = await _call(shop, "c-lost", sql=answered)
     await _call(shop, None, sql=created)
     await _call(shop, "r-bare", facts=CallFacts(), sql=created)
-    bolna = await _business("bolna:{digits}")
+    theirs = await _business("bolna:{digits}")
     plivo.records = [
         _record("c-in", PERSON, shop.number, call_direction="inbound", answer_time="x"),
         _record("c-dialled", shop.number, STRANGER),
         _record("c-leg", shop.number, STAFF, parent_call_uuid="c-in"),
-        _record("c-bolna", bolna.number, PERSON),
+        _record("c-theirs", theirs.number, PERSON),
         _record("c-unrecorded", STAFF, shop.number, call_direction="inbound", call_duration=40),
         _record("c-nowhere", NOWHERE_A, NOWHERE_B),
         _record("c-bare", NOWHERE_A, NOWHERE_B, end_time="2026-12-10 10:00:00"),

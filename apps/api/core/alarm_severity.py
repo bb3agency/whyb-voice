@@ -254,8 +254,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # burst of them on old references is a signing-secret question.
     "kyc_webhook_expired_run": "attention",
     "engine_number_not_linked": "attention",
-    # The old engine has let the number go and the new one has not taken it.
-    "number_not_moved": "page",
     "engine_number_purchase_unusable": "attention",
     "engine_publish_not_applied": "attention",
     "number_provisioning_not_configured": "attention",
@@ -525,15 +523,10 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "number_holds_truncated": "attention",
     "number_hold_notice_undelivered": "attention",
     "engine_agent_retire_failed": "attention",
-    # Nothing is lost while the agent stands; its call has not reached us.
-    "engine_agent_calls_not_kept": "attention",
     # A cost of ours that stands until a bank decides (D-1220): to be seen, nothing to repair.
     "number_rent_paid_by_us": "attention",
     # Money taken back from an account that has paid: a human decision, made in the day.
     "paid_account_payment_reversed": "attention",
-    # An authenticated in-call action from an address the engine did not name (D-743): served,
-    # because the secret is the credential; an operator confirms the move or rotates.
-    "engine_action_source_unexpected": "attention",
     # A forwarded number that normally brings calls has had none for three days (D-746): one
     # client, and the client is told in the product too. Once per episode.
     "forwarded_line_quiet": "attention",
@@ -556,8 +549,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-690. A dial refused for our own set-up at the vendor (the agent, its number, the
     # phone provider): every such dial fails until an operator acts, nobody is rung.
     "engine_dial_setup_refused": "page",
-    # Our own provider keys run every call on Bolna and on our own loop (D-1097).
-    "engine_own_key_failed": "page",
+    # Our own loop's calls (D-1097).
     "carrier_not_configured": "page",
     "carrier_transfer_not_left": "attention",
     "voice_worker_not_configured": "page",
@@ -573,8 +565,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_server_disk": "attention",
     "voice_server_steal": "attention",
     "voice_server_certificate": "page",
-    # D-1097. An agent saved without its backup models still takes calls.
-    "engine_backups_refused": "attention",
     # The loop on Pipecat Cloud holds a secret our API no longer takes: every call is refused.
     "pipecat_cloud_secret_not_synced": "page",
     "pipecat_cloud_loop_not_restarted": "page",
@@ -587,9 +577,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "pipecat_cloud_secret_pending": "record",
     "pipecat_cloud_secret_failed": "record",
     "pipecat_cloud_api_address_missing": "record",
-    # The call still ran, on Bolna's account and its bill.
-    "engine_own_key_not_used": "attention",
-    "bolna_call_limit_lower": "attention",
     # Our Plivo balance (`workers/carrier_balance`). Low is a day's warning; critical pages
     # because at nothing every call of our own loop stops at once. Unread is two readings
     # blind: calls still run, and the next reading may close it.

@@ -173,7 +173,7 @@ async def test_the_first_payment_and_an_operator_conversion_owe_it_once(
 async def test_nothing_is_owed_where_numbers_are_not_rented_on_plivo(
     plivo: PlivoReseller, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    monkeypatch.setattr(get_settings(), "engine", "fake")
     tenant_id = await _org()
     async with tenant_session(tenant_id) as session:
         await on_payment_credited(
@@ -543,8 +543,8 @@ async def test_a_closed_accounts_sub_account_is_deleted_once_it_is_empty(
             yield t
 
     monkeypatch.setattr(carrier_jobs, "resumed_walk", only_these)
-    # Calls run on the backup engine meanwhile: a closed client's account is no less to be deleted.
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    # Another engine is selected meanwhile: a closed client's account is no less to be deleted.
+    monkeypatch.setattr(get_settings(), "engine", "fake")
     tally = await carrier_jobs.check_carrier_accounts({})
     assert '"closed": 1' in tally and '"fine": 1' in tally
     assert plivo.deleted_subaccounts == [(sub, "false")]

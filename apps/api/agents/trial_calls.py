@@ -1,7 +1,7 @@
 """Free-trial TEST CALLS: one outbound call to a number the client types (D-697).
 
 A trial account has no number of its own, so every test call rings from ONE shared WHYB Voice
-number (`Settings.trial_caller_number`), held in our one account on Bolna and our own loop,
+number (`Settings.trial_caller_number`), held in our one account at the phone company,
 where any agent may call out on it. The order:
 
 1. the dial gate, `compliance.service.check_dispatch(trial_call=True)`, which asks the trial's

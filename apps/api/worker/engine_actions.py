@@ -17,11 +17,8 @@ vendor agent (`?agent=`), which selects the secret; the header is compared in co
 time. Unknown agent, a retired route with no call named, no secret held and a wrong header all
 answer the same 401.
 
-WHICH CALL. The engine names it, never the caller:
-
-* Bolna fills the body's `call_id` and puts the running call's own id over whatever the model
-  wrote (`engine/bolna_actions`).
-* Our own loop sends the `X-Call-Id` header, the body's `call_id`, or both.
+WHICH CALL. The engine names it, never the caller: in the `X-Call-Id` header, the body's
+`call_id`, or both.
 
 So a call is identified when:
 
@@ -67,7 +64,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_clock import read_when
-from whyb_shared.config import EngineName, source_addresses
+from whyb_shared.config import EngineName
 from whyb_shared.worker_api import (
     MAX_IDENTIFIER,
     MAX_TOOL_TEXT,
@@ -83,11 +80,9 @@ from apps.api.actions.in_call import run_in_call_action
 from apps.api.appointments.in_call import answer as answer_booking
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.alerting import alert
-from apps.api.core.auth import client_request_ip
 from apps.api.core.envelope import envelope_from_row
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.settings import get_settings
 from apps.api.core.storable import storable
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
@@ -264,46 +259,6 @@ def _callback_request(args: dict[str, str], caller: CallerIdentityIn) -> Callbac
         language=_clip(args.get("language"), 8),
         caller=caller,
     )
-
-
-def _action_sources(engine: str) -> frozenset[str]:
-    """The addresses an engine says its action requests come from; empty when it names none.
-    Bolna's are the ones its webhooks come from (`tool-calling/custom-function-calls.md`,
-    "Source IP whitelist")."""
-    return source_addresses(get_settings(), engine)
-
-
-def note_action_source(request: Request, engine: str, route: ActionRoute) -> None:
-    """A SOFT check of where an authenticated action came from (D-743). The per-agent secret
-    is the credential, so another address is served anyway and raises one alarm per episode:
-    refusing it would let a vendor renumbering silently stop bookings. The address is the
-    edge's (`client_request_ip`, never a raw X-Forwarded-For); when none is vouched for,
-    nothing is compared."""
-    allowed = _action_sources(engine)
-    seen = client_request_ip(request)
-    if not allowed or seen is None or seen in allowed:
-        return
-    alert(
-        "ROUTE_HANDLER",
-        "engine_action_source_unexpected",
-        detail=(
-            f"an in-call action with a valid agent secret came from an address not on the "
-            f"list we hold for this platform (engine={engine}). It was served. If the "
-            "platform has moved, add the new address in the ops console; if not, rotate the "
-            "agent's secret by republishing it."
-        ),
-        episode=f"{engine}_action_source",
-        agent_id=str(route.agent_id),
-    )
-
-
-def _note_source_of_work(
-    request: Request, engine: str, route: ActionRoute, args: dict[str, str]
-) -> None:
-    """Not of an empty request, which does nothing: our own probe of an engine that has no test of
-    a tool is one, and comes from our own server (`bolna_actions.test`)."""
-    if args or request.headers.get(CALL_ID_HEADER):
-        note_action_source(request, engine, route)
 
 
 def named_call_id(header: str | None, body_call_id: str | None) -> str | None:
@@ -585,7 +540,6 @@ async def engine_action(
             title="The action's body could not be read",
             detail="The action body must be a JSON object of short text values.",
         )
-    _note_source_of_work(request, engine, route, args)
     ids = {"tenant_id": str(route.tenant_id), "agent_id": str(route.agent_id), "tool": tool}
     call_id = named_call_id(request.headers.get(CALL_ID_HEADER), args.get(CALL_ID_FIELD))
     if call_id is None and not route.active:
@@ -751,7 +705,6 @@ async def client_action(
             title="The action's body could not be read",
             detail="The action body must be a JSON object of short text values.",
         )
-    _note_source_of_work(request, engine, route, args)
     ids = {"tenant_id": str(route.tenant_id), "agent_id": str(route.agent_id), "tool": "client"}
     call_id = named_call_id(request.headers.get(CALL_ID_HEADER), args.pop(CALL_ID_FIELD, None))
     if call_id is None and not route.active:

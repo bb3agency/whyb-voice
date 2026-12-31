@@ -98,7 +98,7 @@ def test_with_nothing_attested_the_floor_stays_at_published_prices() -> None:
         ("pipecat", True, True, "2.749"),
         ("pipecat", False, True, "3.15"),
         ("pipecat", True, False, "3.15"),
-        ("bolna", True, True, "3.15"),
+        ("fake", True, True, "3.15"),
     ],
 )
 def test_the_minute_moves_to_who_hears_every_client(

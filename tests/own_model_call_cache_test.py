@@ -28,7 +28,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import pipeline
 from sqlalchemy import text
-from tests.publish_fixtures import _agent_with_script, bolna_fake
+from tests.publish_fixtures import _agent_with_script, loop_fake
 from whyb_shared.config import Settings
 from whyb_shared.engine import (
     GOOGLE_DIRECT_MODELS,
@@ -340,7 +340,7 @@ async def test_the_ledger_takes_the_cached_row_and_the_floor_samples_the_call_on
                     "m": meta,
                 },
             )
-        sample = await omp.sample_tenant(session, tenant_id=tenant_id, engine=bolna_fake())
+        sample = await omp.sample_tenant(session, tenant_id=tenant_id, engine=loop_fake())
         hit_rate = (
             await session.execute(
                 text(

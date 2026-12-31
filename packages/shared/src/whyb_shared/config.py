@@ -99,6 +99,16 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         "THINNEST_TEST_CHAT_CALL_MODE",
         "THINNEST_TIMER_TURN_SILENCE_MS",
         "THINNEST_TURN_DETECTION",
+        # Bolna's own switches and limits (D-1408); its key is in `RETIRED_ENV_KEYS`.
+        "BOLNA_BACKUP_LLM_MODEL",
+        "BOLNA_BACKUP_STT_MODEL",
+        "BOLNA_LOW_WALLET_USD",
+        "BOLNA_MAX_CONCURRENT_CALLS",
+        "BOLNA_TELEPHONY_PROVIDER",
+        "BOLNA_TRIAL_LINE_ANSWERS",
+        "BOLNA_WEBHOOK_SOURCE_IPS",
+        # A spoken "haan ji" while the caller explains, which our loop never says (D-1408).
+        "CALL_ACKNOWLEDGEMENTS",
         # The hand-over the person took with a key, never switched on (D-1380).
         "WARM_HAND_OVER_ACCEPT_KEY",
         "WARM_HAND_OVER_ACCEPT_SECONDS",
@@ -140,8 +150,7 @@ class _AppDotEnvSource(DotEnvSettingsSource):
 #: stops before the swap rather than crash-looping after it.
 RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
     {
-        # D-639 deleted the first Bolna adapter; D-1097 brought the engine back without
-        # these (`BOLNA_API_KEY` is a setting again).
+        # D-639 deleted the first Bolna adapter, whose names these were.
         "BOLNA_CALLER_DATA_TOKEN": "D-639",
         "BOLNA_LLM_CREDENTIAL_NAME": "D-639",
         "BOLNA_TTS_CREDENTIAL_NAME": "D-639",
@@ -173,6 +182,8 @@ RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
         "THINNEST_API_BASE_URL": "D-1124",
         "THINNEST_API_KEY": "D-1124",
         "THINNEST_DEVELOPER_WORKSPACE_ID": "D-1124",
+        # Bolna's key (D-1408): a vendor nothing calls.
+        "BOLNA_API_KEY": "D-1408",
     }
 )
 
@@ -250,18 +261,16 @@ class _RetiredEnvKeyGuard(PydanticBaseSettingsSource):
 
 
 Environment = Literal["local", "staging", "prod"]
-# `bolna` is Bolna's hosted agents and `pipecat` our own call loop (`apps/voice-worker`) on a
-# phone carrier (D-1097). An operator switches between them in the console; calls and agents
-# made on one engine keep answering to it (`engine_scope.engine_of_handle`); what a retired
-# engine left in our records is told apart by `engine_scope.is_retired_handle` (D-1124).
-# `pipecat` is the production engine (D-1125). `fake` runs the whole pipeline offline for local
-# work and tests, and production refuses it (`apps/api/core/settings.engine_not_chosen`).
+# `pipecat` is our own call loop (`apps/voice-worker`) on a phone carrier, and what production
+# runs (D-1125, D-1408). `fake` runs the whole pipeline offline for local work and tests, and
+# production refuses it (`apps/api/core/settings.engine_not_chosen`). What a retired engine left
+# in our records is told apart by `engine_scope.is_retired_handle` (D-1124).
 #
 # THE ONE DEFINITION OF WHAT `ENGINE=` MAY BE (D-103). It is a `Literal` because pydantic
 # validates the setting against it and mypy checks every comparison against it, and
 # neither can be done with a runtime set — so this is the one spelling of these names on
 # the selection axis, and `SELECTABLE_ENGINES` below is how every other module asks.
-EngineName = Literal["fake", "bolna", "pipecat"]
+EngineName = Literal["fake", "pipecat"]
 
 
 def _writes_the_caller_s_own_words(model: str) -> str:
@@ -280,7 +289,7 @@ HearingModel = Annotated[str, AfterValidator(_writes_the_caller_s_own_words)]
 
 #: Engines whose calls run on our own provider keys: Sarvam hears, our Gemini answers, Clear
 #: speaks on Sarvam and Studio on Cartesia (`apps/api/engine/own_stack.py`, D-1097).
-OwnKeyEngineName = Literal["bolna", "pipecat"]
+OwnKeyEngineName = Literal["pipecat"]
 OWN_KEY_ENGINES: Final[frozenset[str]] = frozenset(get_args(OwnKeyEngineName))
 
 #: The same set as a value, for the callers that need to CHECK membership rather than
@@ -315,7 +324,7 @@ SELECTABLE_ENGINES: frozenset[str] = frozenset(get_args(EngineName))
 FOLLOW_UP_DAYS_CEILING: Final = 400
 #: Calls one campaign may have at once, whatever the console says. The dispatcher further holds
 #: every campaign to the plan's ceiling, the outbound pool and the engine account's lines
-#: (`campaigns/service.effective_concurrency`, `bolna_max_concurrent_calls`).
+#: (`campaigns/service.effective_concurrency`, `pipecat_max_concurrent_calls`).
 CAMPAIGN_CONCURRENCY_CEILING: Final = 20
 #: Tries per person on a campaign. D-773 sets 5 as the default; past 10 unanswered calls a
 #: list is being chased, not reminded, whatever the console says.
@@ -529,8 +538,8 @@ class Settings(BaseSettings):
     #: Our Cartesia key: the Studio rung speaks on it (`engine/own_stack.py`).
     cartesia_api_key: str | None = None
     #: A Sarvam key for hearing and its voices (Bulbul), on which calls on our own keys run
-    #: (D-1097). Not `sarvam_api_key`: that key reads raw transcripts for extraction, and this
-    #: one is handed to Bolna to hold.
+    #: (D-1097). Not `sarvam_api_key`, which reads raw transcripts for extraction, so either can be
+    #: replaced or limited without the other.
     sarvam_voice_api_key: str | None = None
     #: A Gnani key (app.gnani.ai), for the Clear voices our own call loop speaks on it. Used only
     #: while `gnani_voices_enabled`, or by the accounts of `gnani_test_tenant_ids`.
@@ -583,32 +592,6 @@ class Settings(BaseSettings):
     mayna_failures_to_rest: int = Field(default=3, ge=1, le=100)
     mayna_failure_window_seconds: int = Field(default=120, ge=10, le=3600)
     mayna_rest_seconds: int = Field(default=60, ge=10, le=3600)
-    #: Bolna's API key (Settings -> Developers in their console). A sub-account key works the
-    #: same way. Absent means the Bolna engine reports itself unconfigured and cannot be
-    #: switched to.
-    bolna_api_key: str | None = Field(default=None, max_length=256)
-    #: The addresses Bolna sends webhooks and in-call tool requests from, comma separated
-    #: (VERIFIED-VENDOR-DOCS, `bolna-findings/snapshots/2026-12-02/pages/docs/post-call/
-    #: polling-call-status-webhooks.md`). Bolna does not sign a delivery, so these and the
-    #: secret in the webhook address are what prove one.
-    bolna_webhook_source_ips: str = Field(
-        default="13.203.39.153,13.126.9.249,13.202.133.53", max_length=512
-    )
-    #: The phone carrier Bolna runs our agents' audio on (`tools_config.input/output.provider`).
-    bolna_telephony_provider: Literal["plivo", "exotel", "trunk"] = "plivo"
-    #: Our account's simultaneous-call limit at Bolna (`GET /user/me`, `concurrency.max`;
-    #: `bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/limits.md`). The default
-    #: is the published paid-account starting figure.
-    bolna_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
-    #: Dollars left in our Bolna wallet under which an operator is told, hourly; 0 never tells.
-    #: An empty wallet places no call and answers none. The default is Bolna's smallest top-up.
-    bolna_low_wallet_usd: int = Field(default=10, ge=0, le=100_000)
-    #: Whether WHYB Voice's test lines (`trial_caller_number`, `forwarding_test_second_number`)
-    #: held in our Bolna account answer a caller with a short fixed message and hang up
-    #: (`apps/api/campaigns/platform_line_answer.py`). Off by default because every answered
-    #: call is billed by Bolna per minute and runs on our speech and model keys, and no client
-    #: pays for it.
-    bolna_trial_line_answers: bool = False
     #: The phone carrier our own call loop (`ENGINE=pipecat`) searches and rents NEW numbers on.
     #: A number already held stays on its own carrier, which its handle names, and everything
     #: done with it goes there (`apps/api/engine/carriers.py`).
@@ -835,22 +818,14 @@ class Settings(BaseSettings):
         max_length=255,
         pattern=r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
     )
-    #: The speech models our own keys run on Bolna and on our own loop. The voice itself is
-    #: chosen per agent: Clear speaks on Sarvam, Studio on Cartesia.
+    #: The speech models our own loop runs on our keys. The voice itself is chosen per agent: Clear
+    #: speaks on Sarvam, Studio on Cartesia.
     own_stack_stt_model: HearingModel = Field(default="saaras:v4", max_length=64)
     own_stack_clear_tts_model: str = Field(default="bulbul:v4-flash", max_length=64)
     #: The model of every Studio agent with none of its own (`agents.studio_voice_model`).
     #: `sonic-3.6`, which follows Cartesia's latest stable snapshot, rather than the dated
     #: `sonic-3.6-2026-08-27` (D-983, founder, 12 Nov 2026).
     own_stack_studio_tts_model: str = Field(default="sonic-3.6", max_length=64)
-    #: The models that take over on Bolna when the one that hears (Google's) or the one that
-    #: answers (Sarvam's) fails during a call, each on a key of ours.
-    bolna_backup_stt_model: str = Field(
-        default="gemini-3.5-transcribe-live", min_length=1, max_length=64
-    )
-    bolna_backup_llm_model: str = Field(
-        default="sarvam-105b-conversations", min_length=1, max_length=64
-    )
     #: What an agent's search of the business's knowledge hands back during a call, where the
     #: engine searches through us: the most passages, and the most letters of them. The model
     #: reads them between two turns, so more is slower.
@@ -1028,10 +1003,6 @@ class Settings(BaseSettings):
     #: whole tenths (D-835, D-907). The question is not put again (D-1166). "Never" stays a
     #: per-agent or account choice.
     call_reask_after_ms: int = Field(default=10_000, ge=1500, le=10_000, multiple_of=100)
-    #: Whether the agent says a short "haan ji" when a caller pauses mid-explanation (Bolna's
-    #: `backchanneling`). Off by the founder's decision of 25 Nov 2026: off, the agent waits
-    #: silently. Saving it republishes every live agent.
-    call_acknowledgements: bool = False
     #: Whether our own call loop starts the model on a turn before the caller has finished
     #: (D-852). On, replies start sooner, but a run discarded because the caller kept talking is
     #: billed to our Google key; off, a reply starts only once the caller has finished, a little
@@ -1246,9 +1217,8 @@ class Settings(BaseSettings):
         )
 
     #: How many days after a call the engine is taken to keep its recording, the deadline a
-    #: missing copy of ours is counted down to (`workers/recording_watch`). Bolna's
-    #: documentation states no retention (bolna-findings/snapshots/2026-12-02), so this is
-    #: an operator's figure, set from Bolna's written answer once there is one.
+    #: missing copy of ours is counted down to (`workers/recording_watch`): an
+    #: operator's figure, set from the company's written answer.
     engine_recording_keep_days: int = Field(default=30, ge=1, le=3650)
     #: The prompt size, in characters, an own-model cost floor is struck at before any live
     #: agent or measured call gives one (`billing/own_model_prompt`, source 3). Neither engine
@@ -2974,15 +2944,6 @@ def engine_is_closed(settings: Settings, engine: str) -> bool:
     return engine != settings.engine and engine in settings.closed_engines.split(",")
 
 
-def source_addresses(settings: Settings, engine: str) -> frozenset[str]:
-    """The addresses an engine that signs nothing sends from; empty when it publishes none."""
-    if engine != "bolna":
-        return frozenset()
-    return frozenset(
-        part.strip() for part in settings.bolna_webhook_source_ips.split(",") if part.strip()
-    )
-
-
 __all__ = [
     "EMAIL_PROVIDER_NOT_IMPLEMENTED_REASON",
     "EMAIL_PROVIDER_RESEND",
@@ -3007,5 +2968,4 @@ __all__ = [
     "retired_env_key_message",
     "retired_env_keys_in",
     "setting_default",
-    "source_addresses",
 ]

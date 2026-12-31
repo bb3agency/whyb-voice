@@ -167,7 +167,7 @@ async def test_the_migration_changes_nothing_an_existing_agent_does() -> None:
             return (
                 await jobs.declare(s, agent_id=agent, job=None),
                 await client_definitions(s, "pipecat", "pipecat:x", agent),
-                await client_definitions(s, "bolna", "bolna:x", agent),
+                await client_definitions(s, "pipecat", "pipecat:x", agent),
                 [r[0] for r in rows],
             )
 

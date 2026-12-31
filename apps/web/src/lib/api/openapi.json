@@ -12722,7 +12722,6 @@
               {
                 "enum": [
                   "plivo",
-                  "bolna",
                   "pipecat"
                 ],
                 "type": "string"
@@ -15591,7 +15590,7 @@
       },
       "CallMomentOut": {
         "additionalProperties": false,
-        "description": "One jump-to point in a call's recording.\n\n`label` follows the SAME redaction switch as the transcript on the model it hangs\noff: `get_call(raw=False)` fills it from the redacted text and `raw=True` from the\nraw, so a marker can never be the one field on this screen that leaks (hard rule 5).\nThere is no second `label_raw` on the wire \u2014 one field whose contents depend on the\nendpoint you called is the shape the transcript already established, and a second\nfield would be a second thing to forget to gate.\n\n`source` says how much to trust the TURN: a `derived` marker was found by matching a\ncaptured value or the opt-out detector, a `model` one is a suggestion from an unscored\nmodel (D-36). The screen does not show it: `label` is the owner's sentence for the\nmoment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).\n`precision` says how much to trust the\nTIME: `approximate` when the turn's time is the voice platform's rough position (a call\non the engine before Bolna), shown as \"~0:21\" and played from a couple of seconds earlier.",
+        "description": "One jump-to point in a call's recording.\n\n`label` follows the SAME redaction switch as the transcript on the model it hangs\noff: `get_call(raw=False)` fills it from the redacted text and `raw=True` from the\nraw, so a marker can never be the one field on this screen that leaks (hard rule 5).\nThere is no second `label_raw` on the wire \u2014 one field whose contents depend on the\nendpoint you called is the shape the transcript already established, and a second\nfield would be a second thing to forget to gate.\n\n`source` says how much to trust the TURN: a `derived` marker was found by matching a\ncaptured value or the opt-out detector, a `model` one is a suggestion from an unscored\nmodel (D-36). The screen does not show it: `label` is the owner's sentence for the\nmoment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).\n`precision` says how much to trust the\nTIME: `approximate` when the turn's time is the voice platform's rough position (a call\non the engine D-1124 removed), shown as \"~0:21\" and played from a couple of seconds earlier.",
         "properties": {
           "at_ms": {
             "anyOf": [
@@ -21825,10 +21824,7 @@
         "additionalProperties": false,
         "properties": {
           "engine": {
-            "enum": [
-              "bolna",
-              "pipecat"
-            ],
+            "const": "pipecat",
             "title": "Engine",
             "type": "string"
           }
@@ -36426,7 +36422,6 @@
           "to": {
             "enum": [
               "fake",
-              "bolna",
               "pipecat"
             ],
             "title": "To",
@@ -36463,7 +36458,6 @@
           "selected": {
             "enum": [
               "fake",
-              "bolna",
               "pipecat"
             ],
             "title": "Selected",
@@ -43859,11 +43853,6 @@
             ],
             "title": "Monthly Rental Usd"
           },
-          "moves": {
-            "default": false,
-            "title": "Moves",
-            "type": "boolean"
-          },
           "provider": {
             "anyOf": [
               {
@@ -47752,9 +47741,7 @@
               {
                 "enum": [
                   "plivo",
-                  "bolna",
-                  "exotel",
-                  "other"
+                  "exotel"
                 ],
                 "type": "string"
               },
@@ -47819,10 +47806,7 @@
           "engine": {
             "anyOf": [
               {
-                "enum": [
-                  "bolna",
-                  "pipecat"
-                ],
+                "const": "pipecat",
                 "type": "string"
               },
               {
@@ -57630,7 +57614,6 @@
           "engine": {
             "enum": [
               "plivo",
-              "bolna",
               "pipecat"
             ],
             "title": "Engine",
@@ -60536,32 +60519,6 @@
             ],
             "title": "Blocker"
           },
-          "business_review_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Business Review Note"
-          },
-          "business_review_takes": {
-            "anyOf": [
-              {
-                "enum": [
-                  "minutes",
-                  "a_day"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Business Review Takes"
-          },
           "business_status": {
             "anyOf": [
               {
@@ -60664,7 +60621,6 @@
           "blocker",
           "kyc_status",
           "business_status",
-          "business_review_note",
           "business_submitted_at",
           "inr_per_month"
         ],
@@ -64624,7 +64580,6 @@
           "engine": {
             "enum": [
               "fake",
-              "bolna",
               "pipecat"
             ],
             "title": "Engine",
@@ -67176,7 +67131,6 @@
           "provider": {
             "enum": [
               "plivo",
-              "bolna",
               "pipecat"
             ],
             "title": "Provider",
@@ -71639,10 +71593,7 @@
         "additionalProperties": false,
         "properties": {
           "engine": {
-            "enum": [
-              "bolna",
-              "pipecat"
-            ],
+            "const": "pipecat",
             "title": "Engine",
             "type": "string"
           },
@@ -77565,10 +77516,7 @@
         "additionalProperties": false,
         "properties": {
           "engine": {
-            "enum": [
-              "bolna",
-              "pipecat"
-            ],
+            "const": "pipecat",
             "title": "Engine",
             "type": "string"
           }
@@ -83668,7 +83616,6 @@
           "engine": {
             "enum": [
               "fake",
-              "bolna",
               "pipecat"
             ],
             "title": "Engine",
@@ -83815,7 +83762,6 @@
           "to": {
             "enum": [
               "fake",
-              "bolna",
               "pipecat"
             ],
             "title": "To",
@@ -83915,7 +83861,6 @@
           "from_engine": {
             "enum": [
               "fake",
-              "bolna",
               "pipecat"
             ],
             "title": "From Engine",
@@ -83947,7 +83892,6 @@
           "to_engine": {
             "enum": [
               "fake",
-              "bolna",
               "pipecat"
             ],
             "title": "To Engine",
@@ -84730,10 +84674,7 @@
           "engine": {
             "anyOf": [
               {
-                "enum": [
-                  "bolna",
-                  "pipecat"
-                ],
+                "const": "pipecat",
                 "type": "string"
               },
               {
@@ -95233,10 +95174,6 @@
             "title": "Certificate",
             "type": "string"
           },
-          "must": {
-            "title": "Must",
-            "type": "boolean"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -95249,7 +95186,6 @@
         "required": [
           "name",
           "certificate",
-          "must",
           "on_file"
         ],
         "title": "WantedPaperOut",
@@ -95459,7 +95395,6 @@
               "kyc",
               "plivo",
               "plivo_ucc",
-              "bolna",
               "lead_sources",
               "pipecat_cloud",
               "cloudflare",
@@ -102820,10 +102755,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "bolna",
-                    "pipecat"
-                  ],
+                  "const": "pipecat",
                   "type": "string"
                 },
                 {
@@ -102931,10 +102863,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "bolna",
-                    "pipecat"
-                  ],
+                  "const": "pipecat",
                   "type": "string"
                 },
                 {
@@ -103361,7 +103290,7 @@
     },
     "/v1/admin/numbers/accounts/{engine}/held": {
       "get": {
-        "description": "Read live from the platform. Leaves out every number recorded for a client and the ones WHYB Voice's own test calls ring from. With `tenant_id`, that client's numbers on our own carrier account that another platform answers are listed too, marked `moves`.",
+        "description": "Read live from the platform. Leaves out every number recorded for a client and the ones WHYB Voice's own test calls ring from.",
         "operationId": "read_held_numbers_v1_admin_numbers_accounts__engine__held_get",
         "parameters": [
           {
@@ -103371,7 +103300,6 @@
             "schema": {
               "enum": [
                 "plivo",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -103388,25 +103316,6 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
-            }
-          },
-          {
-            "description": "The client a number is wanted for.",
-            "in": "query",
-            "name": "tenant_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "The client a number is wanted for.",
-              "title": "Tenant Id"
             }
           }
         ],
@@ -103515,7 +103424,6 @@
                 {
                   "enum": [
                     "plivo",
-                    "bolna",
                     "pipecat"
                   ],
                   "type": "string"
@@ -144842,7 +144750,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -144885,7 +144792,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -144956,7 +144862,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -145017,7 +144922,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -145062,7 +144966,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -145107,7 +145010,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -145167,7 +145069,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -145211,7 +145112,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -145254,7 +145154,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -145308,7 +145207,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -145352,7 +145250,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "Engine",
@@ -145575,7 +145472,6 @@
             "schema": {
               "enum": [
                 "fake",
-                "bolna",
                 "pipecat"
               ],
               "title": "To",
@@ -150505,7 +150401,6 @@
                 "kyc",
                 "plivo",
                 "plivo_ucc",
-                "bolna",
                 "lead_sources",
                 "pipecat_cloud",
                 "cloudflare",
