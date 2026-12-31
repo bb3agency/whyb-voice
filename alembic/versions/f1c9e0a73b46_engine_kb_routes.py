@@ -14,7 +14,7 @@ We run ONE Bolna account for every tenant, and the vendor's knowledge base is an
 ACCOUNT-LEVEL object with no owner field of any kind: `POST /knowledgebase` takes no agent
 id, and a listing row carries exactly `rag_id`, `file_name`, `humanized_created_at`,
 `created_at`, `updated_at`, `vector_id`, `status`, `chunk_size`, `similarity_top_k` and
-`language_support` (`bolna-findings/mirror/pages/api-reference/knowledgebase/
+`language_support` (`bolna-findings@904a6d7c1/mirror/pages/api-reference/knowledgebase/
 get_knowledgebases.md:63-121`). So every client's documents are interleaved in one flat
 pool and the ONLY thing tying one of them to a tenant is what WE record.
 

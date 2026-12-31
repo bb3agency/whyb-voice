@@ -103,11 +103,9 @@ async def test_a_phone_number_in_the_vendors_message_is_masked_before_it_is_logg
 ) -> None:
     """THE GUARD THAT MATTERS: this goes red the day somebody logs the raw string.
 
-    The message is the vendor's own worked example for `POST /call`
-    (`bolna-findings/mirror/pages/api-reference/calls/make.md:62-63`) with the number it
-    complains about spelled out — i.e. the exact body the old docstring was written
-    against. Both directions are asserted: the number gone, AND the diagnosis kept, so
-    the test cannot pass by logging nothing.
+    The message is a refused dial's, with the number it complains about spelled out. Both
+    directions are asserted: the number gone, AND the diagnosis kept, so the test cannot pass
+    by logging nothing.
     """
     for route in _ROUTES:
         caplog.clear()

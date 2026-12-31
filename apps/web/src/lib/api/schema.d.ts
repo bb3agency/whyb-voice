@@ -24233,11 +24233,8 @@ export interface components {
          * BuyNumberIn
          * @description The exact number to buy, and the quote the operator accepted for it.
          *
-         *     `monthly_price_usd` IS ECHOED BACK FROM THE SEARCH RESULT rather than re-fetched, and
-         *     that is what makes the recurring cost real: the purchase response carries a one-off
-         *     price and a renewal boolean and no recurring figure at all
-         *     (`bolna-findings/mirror/pages/api-reference/phone-numbers/buy.md:78-135`). It is the
-         *     operator's acceptance of a quoted price, which is also what an audit row should say.
+         *     `monthly_price_usd` is echoed back from the search result rather than re-fetched: it is
+         *     the operator's acceptance of a quoted price, which is also what an audit row should say.
          */
         BuyNumberIn: {
             /** Agent Id */

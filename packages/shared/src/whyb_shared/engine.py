@@ -533,8 +533,9 @@ SARVAM_RETIRED_LLMS: Final = frozenset(
 #: own words reach us" is not a property any downstream check can recover once they have
 #: not.
 #:
-#: VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/providers/transcriber/sarvam.md`
-#: (fetched 20 Aug 2026) lists four supported Sarvam STT models and separates them on
+#: VERIFIED-VENDOR-DOCS: Bolna's page on Sarvam's transcribers (read 20 Aug 2026;
+#: `bolna-findings/mirror/pages/providers/transcriber/sarvam.md` at commit 904a6d7c1)
+#: lists four supported Sarvam STT models and separates them on
 #: exactly this axis — *"Saarika v2.5: Transcribes speech to text in the original spoken
 #: language"*, *"Saaras v2.5: Translates speech directly to English text with automatic
 #: language detection"*, *"Saaras v3: Configured for direct transcription in the original
@@ -549,10 +550,7 @@ SARVAM_RETIRED_LLMS: Final = frozenset(
 #: entry here.
 SARVAM_TRANSLATING_STT: Final = frozenset({"saaras:v2.5"})
 
-#: The vendor NAME the speech-to-text leg is looked up under on the engine's own provider
-#: table. `sarvam` is the string Bolna's transcriber page is written about
-#: (VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/providers/transcriber/sarvam.md`,
-#: fetched 20 Aug 2026).
+#: The vendor NAME of the speech-to-text leg.
 SARVAM_STT_PROVIDER: Final = "sarvam"
 #: Sarvam's voice as a backup provider names it (`CallBackupUsage.provider`): the stand-in behind a
 #: failed Studio voice on our own call loop.
@@ -576,32 +574,7 @@ SARVAM_KEYTERMS_STT: Final = "saaras:v4"
 #: `apps/web/src/lib/legal/dpa.ts` and the sub-processor list say it inside an executed
 #: agreement, and moving this constant does not move them.
 #:
-#: **GROUND 1: THE ROUND TRIP.**
-#: VERIFIED-VENDOR-DOCS, `bolna-findings/mirror/pages/concepts/security.md:29`: *"By
-#: default, Bolna processes calls on infrastructure in the US (AWS us-east-1)."* The engine
-#: is the thing that calls our Azure deployment, once per conversational turn, inside the
-#: TTFT budget (350ms when D-449 was taken; 150ms since the 500ms voice-to-voice target).
-#: So `southindia` did not put the model beside the caller; it put the
-#: model on the far side of a us-east-1 → India → us-east-1 hop from the orchestrator, on
-#: the audio path, on every turn. That cost was recorded (OPERATIONS §2 gate 4, and the
-#: `engine_turn_latency` table exists to settle it) and never paid for, because the pilot
-#: that would measure it needs a vendor account.
-#:
-#: THE REJECTED ALTERNATIVE, AND IT IS THE ONE A READER WILL REACH FOR: Bolna DOES offer
-#: Indian processing (`enterprise/data-residency.md:11-12`, `enterprise/
-#: indian-server-configuration.md`). It is unavailable to this product as designed, and not
-#: on price alone. Their own requirements page is explicit that connecting your own provider
-#: keys defeats it — *"If you connect your own API keys for any provider (transcriber,
-#: synthesizer, or LLM), calls will automatically route through US servers regardless of
-#: other configuration settings"* (`indian-server-configuration.md:68`). BYOK is D-31's
-#: architecture, not a preference: it is how this platform meters, prices and isolates
-#: tenants. Indian routing would also pin the telephony provider and forbid our own keys.
-#: So the honest statement is that Indian in-call residency is available to a DIFFERENT
-#: product than the one this repository builds, behind an enterprise commercial term nobody
-#: has signed — an external blocker with a real timeline, in CLAUDE.md's terms, and not an
-#: engineering task being deferred.
-#:
-#: **GROUND 2: THE ONLY PERMITTED DEPLOYMENT TYPE DOES NOT SERVE THE SHIPPED DEFAULT
+#: **THE GROUND: THE ONLY PERMITTED DEPLOYMENT TYPE DOES NOT SERVE THE SHIPPED DEFAULT
 #: THERE.** Microsoft's Standard (regional) availability matrix, read from the vendor's own
 #: docs repository at a named commit
 #: (`MicrosoftDocs/azure-ai-docs@19bbfea4b8 articles/foundry/openai/includes/model-matrix/
@@ -611,7 +584,7 @@ SARVAM_KEYTERMS_STT: Final = "saaras:v4"
 #: because it processes worldwide. So under the old posture the mandated SKU and the
 #: shipped default had no documented intersection: the region could not serve the model.
 #: `eastus2` serves both allow-listed models on the mandated SKU (`:23`, first nine
-#: columns all `✅`), which is the second half of why this is where the resource goes.
+#: columns all `✅`), which is why this is where the resource goes.
 #: ⚠ That matrix's own `ms.date` is 08/12/2025, so it is carried as a dated vendor claim
 #: rather than as today's fact — `scripts/check_model_lifecycle.py` says so on every run,
 #: and OPERATIONS §2 gate 20b is the portal reading that settles it.
@@ -736,7 +709,7 @@ class Evidence:
 
     `verified` is about the CLASS of the source, not about confidence: True means the
     vendor's own publication was read (their docs repository at a named commit, their own
-    generated type stub, or the hash-pinned mirror at `bolna-findings/`), False means
+    generated type stub, or a copy of their docs we keep), False means
     anything else — a search summary, a tracker, an inference. A False entry is printed as
     `[UNVERIFIED]` on every run of the checks that consume it rather than quietly averaged
     in with the rest, because D-31/D-32 exist because an unlabelled second-hand claim became
@@ -786,7 +759,8 @@ class LlmModelTrap:
     evidence: Evidence
 
 
-_BOLNA_MIRROR: Final = "bolna-findings/mirror/pages"
+#: Our copy of Bolna's docs, as the last commit that holds it has it.
+BOLNA_DOCS_COPY: Final = "bolna-findings/mirror/pages (at commit 904a6d7c1)"
 _TRAP_READ_ON: Final = date(2026, 8, 22)
 
 #: GPT-5-SERIES MODELS ACCEPT EXACTLY ONE TEMPERATURE.
@@ -803,8 +777,8 @@ TEMPERATURE_MUST_BE_ONE: Final = LlmModelTrap(
     ),
     evidence=Evidence(
         source=(
-            f"{_BOLNA_MIRROR}/api-reference/agent/v2/create.md:826-835, restated at "
-            f"{_BOLNA_MIRROR}/providers/llm-model/openai.md:29 and .../azure-openai.md:29"
+            f"{BOLNA_DOCS_COPY}/api-reference/agent/v2/create.md:826-835, restated at "
+            f"{BOLNA_DOCS_COPY}/providers/llm-model/openai.md:29 and .../azure-openai.md:29"
         ),
         read_on=_TRAP_READ_ON,
         verified=True,
@@ -869,7 +843,7 @@ MAX_TOKENS_BECOMES_MAX_COMPLETION_TOKENS: Final = LlmModelTrap(
         "spoken turn truncates the turn instead"
     ),
     evidence=Evidence(
-        source=f"{_BOLNA_MIRROR}/api-reference/agent/v2/create.md:817-825",
+        source=f"{BOLNA_DOCS_COPY}/api-reference/agent/v2/create.md:817-825",
         read_on=_TRAP_READ_ON,
         verified=True,
         note=(
@@ -958,19 +932,13 @@ THINKING_TOKENS_SHARE_THE_REPLY_BUDGET: Final = LlmModelTrap(
 #: model prices. A Google identifier in that setting would be meaningless, not merely
 #: misplaced, so widening this Literal to the whole catalogue would delete the one type that
 #: says so. `LLM_MODEL_NAMES` below is the catalogue-wide set.
-#: ⚠ **BOTH MEMBERS ARE CONFIRMED SELECTABLE ON THE ENGINE.** VERIFIED-VENDOR-DOCS,
-#: `bolna-findings/mirror/pages/providers/llm-model/azure-openai.md:44-47`: their Azure
-#: "Supported models" table lists `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o` AND `gpt-4o-mini`, each
-#: as *"Previous gen; still available / Stable if already deployed"*. The same page settles
-#: the mechanism too (`:69`, `:97-98`): the field is a DEPLOYMENT name chosen freely.
 #:
 #: **WHAT A NEW MEMBER COSTS.** An `LlmModelSpec` in `LLM_MODELS` (or nothing prices it), a
 #: `MODEL_LIFECYCLE` entry (or `check_model_lifecycle` refuses to score), and a deployment
 #: on the Azure resource (or nothing can address it). On a **GPT-5-class** model add both traps
-#: above and one more that only Azure can
-#: produce: the engine resolves GPT-5 handling by mapping the DEPLOYMENT NAME back to a
-#: model (`azure-openai.md:69`), so a deployment not named after its model silently gets
-#: GPT-4-era defaults.
+#: above and one more that only Azure can produce: the request carries a DEPLOYMENT NAME
+#: chosen freely, so whoever picks GPT-5 handling from it gets it wrong for a deployment not
+#: named after its model.
 AzureOpenAIModel = Literal["gpt-4o-mini", "gpt-4.1-mini"]
 
 #: THE MODELS this platform may configure into an **OpenAI direct** leg.
@@ -1352,9 +1320,7 @@ class LlmModelSpec:
     #: Refused where our code would run the call, permitted on calls that answer on our Google
     #: key through the hosting engine (D-764's own-model leg, D-817), where the engine runs the
     #: turn. The permission was granted when the engine then in use documented asking a
-    #: Gemini 3 model to think less on calls (D-817); the Bolna mirror documents no such
-    #: setting for a hosted Gemini model (`bolna-findings/snapshots/2026-12-02/pages/docs/
-    #: agent-setup/llm-tab.md`), so that premise is an open question for the founder.
+    #: Gemini 3 model to think less on calls (D-817).
     #: Clients still choose no model (D-750); an operator puts an agent on it or makes it the
     #: console default. Only meaningful on a Google model that is not `selectable`.
     own_model_call: bool = False
@@ -4357,10 +4323,7 @@ class ModelConfig(BaseModel):
     #:
     #: **WHY IT IS A FIELD AND NOT A `.capitalize()` IN THE ADAPTER.** A voice id and its
     #: display name need not share any spelling, and a voice CLONED on the platform has no
-    #: relationship between them at all: Bolna's own list-voices example carries
-    #: `voice_id: "sXlZ9Juk5Ji8sZiFjRUV"` against `name: "my-custom-voice"`
-    #: (VERIFIED-VENDOR-DOCS, `bolna-findings/mirror/pages/api-reference/voice/
-    #: get_all.md:102-112`, read 11 Sep 2026). No rule turns one into the other, so the name
+    #: relationship between them at all. No rule turns one into the other, so the name
     #: has to travel from wherever the voice was enumerated — which is the catalogue, not the
     #: adapter (hard rule 2: the adapter still owns WHICH KEY it lands in).
     #:
@@ -4505,22 +4468,9 @@ class HandoffSpec(BaseModel):
     **WHY ONE NUMBER AND NOT THE HUNT LIST THE PRODUCT ACTUALLY HAS.** The client
     configures an ORDERED ROSTER of people who can take a call
     (`apps/api/agents/handoff.py`); this field carries the ONE of them who is on duty at
-    the instant the agent was published. The list does not reach the engine, because on
-    the engine we rent it could not be honoured: the destination is fixed when the agent
-    is configured, and the vendor's own guidance for "multiple departments" is multiple
-    tools with multiple TRIGGERS — intents, not failover
-    (VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/tool-calling/transfer-calls.md`,
-    "Multiple departments? Add separate transfer functions for Sales, Support, Billing —
-    each with its own phone number and trigger description"). Worse, a second tool would
-    not fire even if we sent one: the engine latches the handoff after the first tool
-    call and answers every later one with "Call transfer already in progress"
-    (VERIFIED-OSS: `bolna-ai/bolna@cd2e192`,
-    `bolna/agent_manager/task_manager.py:3107-3126`, the `has_transfer` guard, read
-    4 Sep 2026). **In-call failover down a list is therefore not available on this
-    engine, and pretending otherwise by sending five tools would produce an agent that
-    silently tries exactly one of them.** What the roster buys instead is stated in
-    `apps/api/agents/handoff.py`: rotation between calls, hours enforced by NOT PUBLISHING
-    the tool at all outside them, and a callback booked from the leg that failed.
+    the instant the agent was published. Who is rung on a call is read from the roster when
+    the call needs a person (`apps/api/worker/voice_service.py`), so the list is never the
+    model's to choose from.
 
     **NOBODY IS SPOKEN TO BEFORE THE CALLER IS JOINED**, on any engine: whoever picks up has the
     caller at once (founder, D-1380). What the call is about reaches them in writing
@@ -5687,18 +5637,11 @@ class AgentSnapshot(BaseModel):
     #:
     #: WHY A SECOND PROMPT FIELD EXISTS AT ALL. `system_prompt` above is the ONE prompt
     #: our publish writes and the one every instrument scores, and that was sound only
-    #: while an engine ran exactly one. A hosted platform's `MultilingualConfig` kept a
-    #: `system_prompt` PER LANGUAGE and, in the vendor's own words, *"switches them, along
-    #: with the active system prompt, during the call"* (VERIFIED-VENDOR-DOCS:
-    #: `bolna-findings/mirror/pages/api-reference/agent/v2/get.md:589-660,1064-1120`,
-    #: `ToolsConfigV2.multilingual_config` → `MultilingualLanguageEntry.system_prompt`,
-    #: *"Prompt activated while the agent speaks this language"*). Their console ships it
-    #: as a one-click **+ Add Language** on the Agent Tab, each language getting its own
-    #: prompt editor (`bolna-findings/mirror/pages/agent-setup/agent-tab.md:5,41-70`).
+    #: while an engine ran exactly one. A hosted platform may keep a prompt PER LANGUAGE and
+    #: switch to it during the call.
     #:
-    #: So an operator clicking that button once puts a SECOND running prompt on a live
-    #: agent — one that carries none of `TRUTHFUL_ANSWER_DIRECTIVE`, because nothing in
-    #: this tree wrote it — while `system_prompt` still reads back perfect. Without this
+    #: Such a SECOND running prompt can carry none of `TRUTHFUL_ANSWER_DIRECTIVE`
+    #: while `system_prompt` still reads back perfect. Without this
     #: field the publish read-back and the half-hourly drift sweep both score
     #: `truthful_answer_applied=True` off a prompt that is not the one in use, and a
     #: caller who speaks the other language can be told the agent is a human. That is hard
@@ -5988,19 +5931,11 @@ class CallContext(BaseModel):
 class NumberSearch(BaseModel):
     """What a number SEARCH asks an engine, and why the port grew one at all (D-537).
 
-    **`NumberSpec` COULD NOT EXPRESS THE VENDOR'S REQUEST, AND THAT WAS THE FINDING.**
-    Our port modelled "provision me something matching this spec"; the engine we run
-    models "here is the exact E.164 I want". Bolna's `POST /phone-numbers/buy` requires
-    BOTH `country` (`US|IN`) and `phone_number` — an E.164 the caller must already know
-    (VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/api-reference/phone-numbers/
-    buy.md:54-77`). So the real flow is **search -> pick -> buy -> bind**, and the search
-    half had no method on this Protocol at all. Inventing the picked number inside an
-    adapter would have been this repository guessing at a vendor's inventory.
+    A number is bought by its exact E.164, so the flow is **search -> pick -> buy -> bind**.
+    Picking the number inside an adapter would be guessing at a vendor's inventory.
 
-    `country` is the vendor's own two-value enum, not a general ISO field, because that
-    is the whole of what their search and buy accept (`search.md:47-53`, `buy.md:56-61`).
-    An engine that sells numbers somewhere else declares its own answer by refusing a
-    country it does not serve, by name.
+    `country` holds the two countries we sell in, not a general ISO field. An engine
+    refuses a country it does not serve, by name.
 
     `most` is how many offers the caller will look at: an engine whose account lists by pages
     reads that many, and one that answers everything at once ignores it.
@@ -6235,11 +6170,8 @@ class RecallOutcome(StrEnum):
     UNKNOWN = "unknown"
 
 
-#: What became of the leg the engine placed to a human, in OUR vocabulary (D-533). The
-#: vendor's own set is `completed | call-disconnected | no-answer | busy | failed |
-#: in-progress | canceled | balance-low | queued | ringing | initiated`
-#: (VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/api-reference/agent/v2/
-#: get_agent_execution.md:270-300`, `TransferCallData.status`); the adapter maps it.
+#: What became of the leg the engine placed to a human, in OUR vocabulary (D-533); the
+#: adapter maps its own words onto it.
 #:
 #: `unreached` COLLAPSES busy, no-answer and failed DELIBERATELY, and the reason is what
 #: reads it: the caller was not put through to a person, and the only thing this product
@@ -6310,12 +6242,8 @@ class HandoffLeg(BaseModel):
     #: reached by the same erasure path. Withholding the handle would leave a recording of a
     #: caller's voice on a third party's disk that no erasure of ours can reach.
     #:
-    #: SAME CLASS AS `ExecutionSnapshot.recording_url` AND HANDLED THE SAME WAY: the
-    #: vendor serves both from one endpoint family keyed on the execution
-    #: (`/recordings/call/{id}` and `/recordings/transfer/{id}`), the resolved pre-signed
-    #: link expires after 24 hours and is never stored or cached, and what our column holds
-    #: afterwards is OUR object key (VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/
-    #: changelog/may-2026.md:87-119`, which names both fields in one list).
+    #: SAME CLASS AS `ExecutionSnapshot.recording_url` AND HANDLED THE SAME WAY: a vendor's
+    #: link is never stored or cached, and what our column holds afterwards is OUR object key.
     recording_url: str | None = None
     #: The vendor reported a cost for this leg SEPARATELY from the execution's own. Hard
     #: rule 7 meters what `CostBreakdown` carries; whether this figure is already inside

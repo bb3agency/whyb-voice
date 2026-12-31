@@ -71,7 +71,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Final, Literal, get_args
 
-from whyb_shared.engine import Evidence, LlmProvider
+from whyb_shared.engine import BOLNA_DOCS_COPY, Evidence, LlmProvider
 
 #: Azure's deployment types, in the vocabulary this repository uses for them.
 #:
@@ -483,11 +483,11 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
             ),
         ),
         availability=Evidence(
-            source="bolna-findings/mirror/pages/providers/llm-model/openai.md:38-51",
+            source=f"{BOLNA_DOCS_COPY}/providers/llm-model/openai.md:38-51",
             read_on=_READ_ON,
             verified=True,
             note=(
-                "VERIFIED-VENDOR-DOCS, hash-checked mirror: the engine's own supported-model "
+                "VERIFIED-VENDOR-DOCS, read in our copy: the engine's own supported-model "
                 "table lists it and marks it 'Recommended: fastest TTFT, lowest cost' (:46). "
                 "⚠ That recommendation has no measured number behind it — the vendor's own "
                 "latency page (concepts/latency.md:64-69) measures no GPT-5 model at all and "
@@ -526,7 +526,7 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
             ),
         ),
         availability=Evidence(
-            source="bolna-findings/mirror/pages/providers/llm-model/openai.md:38-51",
+            source=f"{BOLNA_DOCS_COPY}/providers/llm-model/openai.md:38-51",
             read_on=_READ_ON,
             verified=True,
             note=(
@@ -569,7 +569,7 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
             ),
         ),
         availability=Evidence(
-            source="bolna-findings/mirror/pages/providers/llm-model/gemini.md:34-43",
+            source=f"{BOLNA_DOCS_COPY}/providers/llm-model/gemini.md:34-43",
             read_on=_READ_ON,
             verified=True,
             note=(
@@ -612,7 +612,7 @@ MODEL_LIFECYCLE: Final[dict[str, ModelLifecycle]] = {
             ),
         ),
         availability=Evidence(
-            source="bolna-findings/mirror/pages/providers/llm-model/gemini.md:34-43",
+            source=f"{BOLNA_DOCS_COPY}/providers/llm-model/gemini.md:34-43",
             read_on=_READ_ON,
             verified=True,
             note=(
@@ -754,10 +754,7 @@ class TtsModelLifecycle:
         return None if self.retires_on is None else (self.retires_on - today).days
 
 
-#: When the pinned Bolna mirror was read for the Bolna-cited row below. The mirror
-#: is hash-pinned
-#: (`bolna-findings/mirror/MANIFEST.json`), so unlike the founder-relayed rows above this
-#: reading can be re-made by anyone with the tree.
+#: When Bolna's page on Cartesia's models was read for the row below.
 _TTS_READ_ON: Final = date(2026, 9, 7)
 
 #: THIS TABLE HOLDS EXACTLY `agents/voices.TtsModel`'s MEMBERS — `scripts/
@@ -790,16 +787,14 @@ TTS_MODEL_LIFECYCLE: Final[dict[str, TtsModelLifecycle]] = {
                 "`sonic-3-2025-10-27`), `sonic-2` and `sonic-turbo` all sunset 20 Oct 2026, "
                 "and `sonic`/`sonic-english`/`sonic-multilingual` sunset 1 Jun 2026. "
                 "⚠ CONTRADICTION, RECORDED AND NOT RESOLVED: Cartesia calls `sonic-3.6` "
-                "stable with no retirement, while the ENGINE calls its `sonic-preview` "
+                "stable with no retirement, while Bolna's docs call `sonic-preview` "
                 "'Sonic 3.6 (Beta)' whose output may change and says to use `sonic-3.5` in "
-                "production (VERIFIED-VENDOR-DOCS, hash-checked mirror, "
-                "`bolna-findings/mirror/pages/providers/voice/cartesia.md:57-67`). We send "
-                "the id BOLNA parses, so the catalogue stays on `sonic-3.5`; OPERATIONS §2 "
-                "gate 52 is where this is revisited. Re-read at the next rate-card review."
+                "production (`providers/voice/cartesia.md:57-67`). The "
+                "catalogue stays on `sonic-3.5`. Re-read at the next rate-card review."
             ),
         ),
         availability=Evidence(
-            source="bolna-findings/mirror/pages/providers/voice/cartesia.md:57-67",
+            source=f"{BOLNA_DOCS_COPY}/providers/voice/cartesia.md:57-67",
             read_on=_TTS_READ_ON,
             verified=True,
             note=(

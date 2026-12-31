@@ -13,7 +13,7 @@ they have cloned, by providing the facts.
 
 D-588 concluded the "add" half could not be built because **Bolna's voice API is read-only**
 (VERIFIED-VENDOR-DOCS, hash-pinned mirror,
-`bolna-findings/mirror/pages/api-reference/voice/overview.md:10-18` — two GET routes and no
+`bolna-findings@904a6d7c1/mirror/pages/api-reference/voice/overview.md:10-18` — two GET routes and no
 create anywhere in `pages/api-reference/`). That premise is still true and the conclusion
 was still wrong: adding a voice *to Bolna* is their Playground's job, but adding a voice *to
 this product's catalogue* is ours, and it needs nothing from them but a read. So an operator

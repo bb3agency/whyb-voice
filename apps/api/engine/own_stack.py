@@ -6,11 +6,11 @@ Studio is Cartesia. This module holds how a voice is named in our catalogue, the
 fills into the prompt, and which of the two voice keys is installed.
 
 A Clear voice's catalogue id carries its Bulbul generation (`sarvam-v4-kavitha_te_conversation`)
-because a v3 voice fails on v4 Flash and the reverse (`bolna-findings/snapshots/2026-12-02/
-pages/docs/sarvam-voice.md`), so the model is a fact about the voice and not a second choice
-that could disagree with it. A Gnani voice's names its model for the same reason
-(`gnani-v3-lakshmi`). A Koyal voice's carries its one language and its gender
-(`koyal-te-m-<Plivo's id>`), which a call has to know without asking for Plivo's list.
+because a v3 voice fails on v4 Flash and the reverse (Bolna's docs, `sarvam-voice.md`, read 2 Dec
+2026; our copy is `bolna-findings/snapshots/2026-12-02/` at commit 904a6d7c1), so the model is a
+fact about the voice and not a second choice that could disagree with it. A Gnani voice's names
+its model for the same reason (`gnani-v3-lakshmi`). A Koyal voice's carries its one language and
+its gender (`koyal-te-m-<Plivo's id>`), which a call has to know without asking for Plivo's list.
 """
 
 from __future__ import annotations

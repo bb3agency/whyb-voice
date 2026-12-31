@@ -13,7 +13,7 @@ after the code ships cannot be in a compiled Literal at all, by construction: it
 only on the engine account.
 
 So the catalogue is READ from the engine's own two-step voice-config API and cached here
-(VERIFIED-VENDOR-DOCS, `bolna-findings/mirror/pages/api-reference/voice/get_providers.md`
+(VERIFIED-VENDOR-DOCS, `bolna-findings@904a6d7c1/mirror/pages/api-reference/voice/get_providers.md`
 and `.../get_all.md`, read 11 Sep 2026 in the hash-pinned mirror).
 
 **WHY THERE IS NO `tenant_id`, AND NO RLS POLICY.** This is a property of OUR engine

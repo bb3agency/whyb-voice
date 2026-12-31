@@ -74,24 +74,10 @@ dashboard leg calls that one deployment. `_azure_deployment_serves()` below is t
 reader of the pair for this question.
 
 ON A DEPLOYMENT WITH NO AZURE CREDENTIALS AT ALL — local, CI, any staging without a
-resource — THE AZURE LEG IS NOT CONFIGURED, AND NO AZURE MODEL IS OFFERED. ⚠ **THIS
-PARAGRAPH SAID THE OPPOSITE UNTIL THE FOUNDER READ THEIR OWN SCREEN**: it said the model
-went to the engine verbatim, so "every Azure-catalogue model is addressable and the picker
-offers them all", and the picker duly presented `gpt-4o-mini` and `gpt-4.1-mini` under a
-heading reading AZURE OPENAI on a deployment holding no Azure resource, no Azure key and no
-Azure deployment. Two things are wrong with that, and only the second is about tidiness:
-
-* **IT IS A FALSE CLAIM ABOUT WHOSE MODEL ANSWERS THE CALL.** The engine's passthrough does
-  not reach Azure — it reaches the engine's own bundled tier, where those two identifiers
-  belong to OPENAI and the Azure spellings are different wire values entirely:
-  `gpt-4.1-mini`, `gpt-4o-mini` under **OpenAI** against `azure/gpt-4.1-mini`,
-  `azure/gpt-4o-mini` under **Azure OpenAI** (VERIFIED-VENDOR-DOCS,
-  `bolna-findings/mirror/pages/pricing/preferred-models.md:69-74`). So the row named a
-  vendor, a region and a DPA that the call would not be under, on the screen a client reads
-  to decide what their calls cost and where they run.
-* **IT PRICED A LEG WE ARE NOT ON.** Those bundled models are inside the engine's flat
-  per-minute rate (same page, :12), while the row quoted our Azure catalogue's per-token
-  figures. Hard rule 7 is that a price describes what actually happened.
+resource — THE AZURE LEG IS NOT CONFIGURED, AND NO AZURE MODEL IS OFFERED. Offering one would
+name a vendor, a region and a DPA the call would not be under, on the screen a client reads to
+decide what their calls cost and where they run, and would quote per-token figures for a leg
+that never ran (hard rule 7).
 
 All three legs answer the same question the same way: is a credential installed?
 

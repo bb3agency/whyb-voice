@@ -287,26 +287,17 @@ class CarrierFullError(ProblemError):
 #: Statuses on which the vendor REFUSED the request rather than PERFORMED it — so the
 #: caller knows nothing was started, and on the dial path knows no line was seized.
 #:
-#: VERIFIED-VENDOR-DOCS, `bolna-findings/mirror/pages/api-reference/errors.md:15-18`, one
-#: row each and every one of them a statement about the REQUEST:
-#:
-#:   | `400` | Bad Request  | Invalid or missing parameter — check `message` ... |
-#:   | `401` | Unauthorized | Missing or invalid API key ... |
-#:   | `403` | Forbidden    | Valid key but insufficient permissions |
-#:   | `404` | Not Found    | Resource ID doesn't exist or belongs to another account |
-#:
-#: and `POST /call` — the one route where being wrong about this dials a stranger —
-#: documents exactly two responses in its own OpenAPI block, `200` and `400`
-#: (`api-reference/calls/make.md:196-207`). An intermediary that answers one of these
-#: (a WAF 403, a proxy 404 on a route it does not know) has by construction not forwarded
-#: the request either, so the reading holds for the whole path and not just the origin.
+#: Each is a statement about the REQUEST: a bad parameter (400), a missing or wrong key (401), a
+#: key without the permission (403), an id that does not exist (404). An intermediary that answers
+#: one of these (a WAF 403, a proxy 404 on a route it does not know) has by construction not
+#: forwarded the request either, so the reading holds for the whole path and not just the origin.
 #:
 #: WHAT IS DELIBERATELY *NOT* IN THIS SET, because the cost asymmetry is one unsolicited
 #: call against one contact a human looks at: every 5xx (a proxy can answer 502 AFTER the
-#: vendor committed), and every 4xx the vendor does not document — 408, 409, 413, 422 and
-#: anything else that appears later. The default for an unknown status is "the phone may
-#: be ringing", and a status joins this set by being READ in their docs, never by looking
-#: safe. 429 never reaches here: it has its own rung above.
+#: vendor committed), and every other 4xx — 408, 409, 413, 422 and anything else that appears
+#: later. The default for an unknown status is "the phone may be ringing", and a status joins
+#: this set by being READ in a vendor's docs, never by looking safe. 429 never reaches here: it
+#: has its own rung above.
 REQUEST_REFUSED_STATUSES = frozenset({400, 401, 403, 404})
 
 #: The bound that lets the vendor's error code into a log line at all — see
@@ -473,14 +464,11 @@ def _error_envelope(response: httpx.Response) -> dict[str, Any] | None:
 def _vendor_error_code(envelope: dict[str, Any] | None) -> int | None:
     """The integer out of the vendor's error envelope.
 
-    Their 4xx/5xx body is `{"error": <int>, "message": "<human text>"}` — declared
-    `required: [error, message]` with `error` as `type: integer, format: int32`
-    (VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/api-reference/errors.md:26-33`,
-    schema at `api-reference/calls/make.md:229-239`).
+    The body it reads is `{"error": <int>, "message": "<human text>"}`.
 
     It is the vendor's own identifier for the refusal, so "every dial is failing" becomes
     a value to quote at their support desk rather than a shrug. It is admitted only when
-    it really is an `int` inside the int32 range the schema declares — a bound that
+    it really is an `int` inside the int32 range — a bound that
     structurally cannot hold an E.164 number, since `919876543210` is two orders of
     magnitude past int32's ceiling — so this field cannot quietly become a PII channel if
     the vendor widens it later. `bool` is excluded explicitly because in Python it *is*
@@ -517,32 +505,14 @@ def _vendor_error_name(envelope: dict[str, Any] | None) -> str | None:
 def _vendor_error_message(envelope: dict[str, Any] | None) -> str | None:
     """The human half of the envelope, bounded and redacted — never the raw string.
 
-    **THIS FUNCTION USED NOT TO EXIST, AND ITS DOCSTRING SAID `message` MUST NEVER LEAVE
-    THE PARSER.** The production line that changed the reading, 10 Sep 2026 23:22:54:
-    an operator pressed Publish, `POST /v2/agent` came back `400`, and the record was
-    `engine_error status=400 route=/v2/agent vendor_error=null` beside a client-facing
-    "The voice platform could not complete this operation." A 400 is not 401 — the key
-    authenticated and the vendor refused the PAYLOAD — and we had thrown away the only
-    sentence that says which field of it. There is no runbook page for that; there is
-    only a shell and a guess.
+    A 4xx means the vendor refused the PAYLOAD, and this is the only sentence that says which
+    field of it: without it an operator has a status code and a guess.
 
-    WHY THE OLD ARGUMENT WAS SOUND AND STILL TOO WIDE. It ran: the message is the vendor
-    quoting our request back at us, their own worked examples for `POST /call` are
-    `agent_id is required` and `recipient_phone_number is required`
-    (`bolna-findings/mirror/pages/api-reference/calls/make.md:62-63`), and the field being
-    complained about on that route IS a caller's phone number. All true — of `/call`. It
-    is not true of `/v2/agent`, whose payload is prompts, model config and voice ids. But
-    a PER-ROUTE ALLOWLIST is the wrong answer to that, and deliberately not what is built
-    here: the vendor writes the string, so a "safe" route is only safe until they echo
-    something else into it, and the person who adds route number six to the list a year
-    from now inherits a promise nobody can keep.
-
-    WHAT IS BUILT INSTEAD IS THE MECHANISM THIS REPO ALREADY HAS FOR EXACTLY THIS.
-    `core.logging`'s own docstring names the case — "`redact_text()` — a value-level
-    scrubber for the places where free text is unavoidable (an upstream error string that
-    may quote a payload)" — and it is what every log extra, every rendered message and
-    `alert()`'s body already pass through. So the message is admitted the way the integer
-    is: only in a form we bound.
+    IT IS BOUNDED RATHER THAN ALLOWED PER ROUTE. The vendor quotes our request back at us, and on
+    a dial the field it complains about is a caller's phone number. A list of "safe" routes is only
+    safe until a vendor echoes something else into one, so the message is admitted the way the
+    integer is: only in a form we bound, through the value-level scrubber every log extra and
+    `alert()`'s body already pass through (`core.logging.redact_text`).
 
     THREE BOUNDS, IN THIS ORDER, AND NONE OF THEM DEPENDS ON THE ROUTE.
 

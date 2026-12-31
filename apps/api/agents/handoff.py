@@ -5,38 +5,23 @@ is it handled, and to which number?" — with four decisions: one ordered hunt l
 than departments, a spoken whisper to the human before bridging, try the next number then
 fall back to a call-back, and never transfer outside business hours.
 
-**WHICH OF THOSE FOUR EACH ENGINE CAN KEEP.** The evidence is in
-`whyb_shared.engine.HandoffSpec` and `docs/evidence/handoff-warm-transfer.md`; the summary a
-reader of THIS file needs:
+**WHICH OF THOSE FOUR ARE KEPT, AND WHERE** (`docs/evidence/handoff-warm-transfer.md`):
 
 * **Nobody is spoken to before the caller is joined, on any engine.** Whoever picks up has the
   caller at once, with no words first and no key to press (founder, D-1380: "just picking up the
   call is enough"). What the call is about reaches them on WhatsApp while their phone rings
   (`handoff_messages`).
-* **Failover down the list during the call is our own loop's alone, on Plivo.** There
+* **Failover down the list during the call is on Plivo alone.** There
   `ordinary_takers` is rung one after another without the caller going back to the agent between
-  them, and `urgent_takers` all at once. On Exotel, and on Bolna, one person is rung. Bolna
-  latches after the first handover and answers every later attempt with "Call transfer already
-  in progress"
-  (VERIFIED-OSS: `bolna-ai/bolna@cd2e192`, `bolna/agent_manager/task_manager.py:3116-3126`,
-  read 4 Sep 2026), so publishing one tool per member would produce an agent that silently
-  tries exactly one of them. On our own loop a caller nobody picked up for comes back to the
-  agent, which may put them through again (`hand_over_tries`).
+  them, and `urgent_takers` all at once. On Exotel one person is rung. A caller nobody picked up
+  for comes back to the agent, which may put them through again (`hand_over_tries`), and a
+  handover that reaches nobody becomes a call-back in the queue that already exists
+  (`callbacks/service.py`).
 
-**SO ON BOLNA THE HUNT LIST IS RESOLVED BEFORE THE CALL RATHER THAN DURING IT**, and that is the
-one honest reading of "tried in turn" that engine supports: `on_duty` walks the roster in
-order and returns the FIRST member who is active and within their hours, that number is
-published as the agent's single handoff destination, and a handover that reaches nobody
-becomes a call-back in the queue that already exists (`callbacks/service.py`). The order is
-still the product — position 0 is who normally answers — it is just honoured by choosing
-rather than by ringing.
-
-**DECISION 4 IS ENFORCED BY ABSENCE, WHICH IS THE ONLY PLACE IT CAN BE ENFORCED.** The
-destination is fixed when the agent is published and no instruction reaches a running call,
-so "do not transfer after 9pm" written into a prompt is a request to a model. Outside every
-member's hours `on_duty` returns a verdict with no member, `publish_agent` sends
-`handoff=None`, the adapter emits no transfer tool at all, and the model has nothing to
-fire. Nobody's personal mobile can ring at 11pm because the agent does not know the number.
+**DECISION 4 IS ENFORCED BY ABSENCE, WHICH IS THE ONLY PLACE IT CAN BE ENFORCED.** "Do not
+transfer after 9pm" written into a prompt is a request to a model. The roster is read when a call
+needs a person, and outside every member's hours there is nobody to ring, whatever the model asks
+for. A publish without anybody on duty (`on_duty`) carries `handoff=None`.
 
 **UNKNOWN HOURS MEAN NOBODY IS ON DUTY, and that is deliberate.** `is_after_hours` is
 tri-valued and its third answer is "we do not know" — an agent with no `business_hours`
@@ -211,11 +196,9 @@ def redacted_brief(raw: object) -> str | None:
 
 #: WHEN the agent should hand over, when the client has written nothing of their own.
 #:
-#: The LLM reads this to decide, so it names the caller's own words rather than a category
-#: — the vendor's guidance is that a vague description is an unreliable trigger
-#: (VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/tool-calling/transfer-calls.md`,
-#: "Be Specific"). It deliberately does NOT say "transfer if you cannot answer": that turns
-#: every gap in the knowledge base into somebody's phone ringing.
+#: The LLM reads this to decide, so it names the caller's own words rather than a category:
+#: a vague description is an unreliable trigger. It deliberately does NOT say "transfer if you
+#: cannot answer": that turns every gap in the knowledge base into somebody's phone ringing.
 HANDOFF_TRIGGER_DEFAULT: Final = (
     "Hand the call to a person when the caller asks to speak to a human, a manager or the "
     "owner, when they are upset or say they have already tried to resolve this, or when "

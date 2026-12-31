@@ -1343,9 +1343,7 @@ async def test_the_vendors_own_error_code_and_its_bounded_message_reach_the_log(
 ) -> None:
     """An operator who cannot see the vendor's own reason cannot fix anything.
 
-    Their 4xx/5xx envelope is `{"error": <int32>, "message": "<human text>"}` — required
-    on both fields (`bolna-findings/mirror/pages/api-reference/errors.md:26-33`, schema at
-    `api-reference/calls/make.md:229-239`) — and the ladder used to parse past all of it.
+    The envelope is `{"error": <int32>, "message": "<human text>"}`.
     `engine_error status=400 route=/call` cannot distinguish a stale agent id from a
     revoked key, which is the difference between two entirely different pages of runbook.
 

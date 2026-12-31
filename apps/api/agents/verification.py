@@ -151,10 +151,8 @@ class PublishVerification:
     #:
     #: Every other property here asks "did our write take effect". This one also asks "is
     #: there something on the engine we did not write", because the failure it catches is
-    #: a number that rings. The vendor ships the transfer tool as a form in its own console
-    #: (`bolna-findings/mirror/pages/agent-setup/tools-tab.md`), so a client or an operator
-    #: with a login can point a published agent's escalation at anybody — and a containment
-    #: check would report that agent perfectly applied. The two directions of the equality
+    #: a number that rings — and a containment check would report an agent that also hands
+    #: callers to somebody else perfectly applied. The two directions of the equality
     #: are both real: a MISSING destination is an agent that will tell a caller it is
     #: putting them through to nobody, and an EXTRA one is a stranger receiving a
     #: customer's business.

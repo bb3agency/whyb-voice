@@ -39,8 +39,7 @@ measurement — a hit cannot cost more than the miss it replaced, and the Redis 
 cost more than the whole hit path that contains it.
 
 WHAT THIS IS NOT. It is not the in-call budget. TRD §6.2's 100ms is an END-TO-END quantity
-from the engine's orchestrator (US-hosted by default, `bolna-findings/mirror/pages/concepts/
-security.md:29`) to our endpoint and back, and no part of it can be produced here — it is
+from the engine to our endpoint and back, and no part of it can be produced here — it is
 pilot gate 8 and it has not been run. Folding a local server-side number into that budget
 would be "a different quantity wearing the same name", which is exactly what
 `scripts/pilot/latency.py` refuses to do.

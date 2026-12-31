@@ -46,8 +46,7 @@ from whyb_shared.engine import PIPECAT_REF_PREFIX
 # sync test is a pytest warning and, worse, reads as if it were doing something).
 asyncio_test = pytest.mark.asyncio
 
-# A real Bolna execution id, from the vendor's own worked example
-# (`bolna-findings/mirror/pages/api-reference/executions/get_execution.md:53`). It is the
+# An execution id in the shape a vendor's documentation prints one. It is the
 # regression fixture for the false positive the first version of the digit rule had:
 # "7140255" is a 7-digit run, and a rule that refused digit RUNS refused this.
 _REAL_EXECUTION_ID = "b7140255-af33-4608-8e97-04dd944b8e48"

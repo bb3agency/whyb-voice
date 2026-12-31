@@ -1582,23 +1582,11 @@ class Settings(BaseSettings):
     # THAT name, so it cannot be derived from `azure_openai_model` and must not be guessed
     # from it. `ModelConfig.llm_model` is where this value lands on the wire.
     #
-    # ⚠ **THE ENGINE READS THIS NAME AND INFERS THE MODEL FROM IT.** VERIFIED-VENDOR-DOCS,
-    # `bolna-findings/mirror/pages/providers/llm-model/azure-openai.md:69`: *"Azure
-    # deployment names are chosen freely, so `model` here is often not the model name.
-    # Keep the underlying model name inside the deployment name — `prod-gpt-5.4-mini`
-    # rather than `prod-voice-01`. Bolna resolves the deployment to the model it serves,
-    # and that resolution is what selects GPT-5 handling and the right default
-    # `reasoning_effort`. A name it cannot resolve is treated as a non-GPT-5 model and
-    # gets the wrong defaults."*
-    #
-    # HARMLESS FOR US TODAY AND A TRAP THE DAY IT IS NOT. `AzureOpenAIModel` is closed to
-    # two GPT-4-class models, and "treated as a non-GPT-5 model" is the CORRECT handling
-    # for both — so an opaque deployment id costs nothing right now. It stops being free
-    # the moment a GPT-5 model is added to that Literal: a deployment named `prod-voice-01`
-    # would then be served with GPT-4-era defaults on a GPT-5 model, silently, with no
-    # error anywhere. Naming deployments after the model they serve costs nothing and
-    # removes the failure in advance, so it is the instruction OPERATIONS §2's Azure gates
-    # carry. The other half of that trap is in `AzureOpenAIModel`'s own comment.
+    # NAME THE DEPLOYMENT AFTER THE MODEL IT SERVES (`prod-gpt-5.4-mini`, not
+    # `prod-voice-01`). A caller holding only this name cannot tell a GPT-5 model from a
+    # GPT-4 one, and the two take different parameters (`AzureOpenAIModel`). It costs
+    # nothing today, because that Literal holds two GPT-4-class models, and it is the
+    # instruction OPERATIONS §2's Azure gates carry.
     #
     # Bounded to the shape Azure accepts for a deployment id — letters, digits, hyphens
     # and underscores, up to 64 — so a value with a slash or a space cannot reach a URL.

@@ -12677,7 +12677,7 @@
       },
       "BuyNumberIn": {
         "additionalProperties": false,
-        "description": "The exact number to buy, and the quote the operator accepted for it.\n\n`monthly_price_usd` IS ECHOED BACK FROM THE SEARCH RESULT rather than re-fetched, and\nthat is what makes the recurring cost real: the purchase response carries a one-off\nprice and a renewal boolean and no recurring figure at all\n(`bolna-findings/mirror/pages/api-reference/phone-numbers/buy.md:78-135`). It is the\noperator's acceptance of a quoted price, which is also what an audit row should say.",
+        "description": "The exact number to buy, and the quote the operator accepted for it.\n\n`monthly_price_usd` is echoed back from the search result rather than re-fetched: it is\nthe operator's acceptance of a quoted price, which is also what an audit row should say.",
         "properties": {
           "agent_id": {
             "anyOf": [

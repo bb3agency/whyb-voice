@@ -1835,11 +1835,9 @@ async def test_number_provisioning_matches_the_declared_series(engine: VoiceEngi
 async def test_a_purchase_without_a_chosen_number_is_refused(engine: VoiceEngine) -> None:
     """search -> pick -> buy, and the middle step is not optional (D-537).
 
-    The vendor's own buy schema requires `phone_number` as well as `country`
-    (`bolna-findings/mirror/pages/api-reference/phone-numbers/buy.md:74-77`), so an
-    adapter handed a spec with no `e164` has exactly two honest options: refuse, or pick
-    a number for us. The second is this repository inventing a purchase nobody chose —
-    with real money — so the contract is that it refuses.
+    A number is bought by its exact E.164, so an adapter handed a spec with no `e164` has exactly
+    two honest options: refuse, or pick a number for us. The second is this repository inventing a
+    purchase nobody chose — with real money — so the contract is that it refuses.
 
     An adapter that provisions nothing refuses for its own reason and satisfies this
     clause the same way; what must not happen is a `ProvisionedNumber` coming back.

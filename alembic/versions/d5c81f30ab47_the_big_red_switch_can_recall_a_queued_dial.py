@@ -11,9 +11,9 @@ queued or scheduled call") was implemented, conformance-tested and called by not
 the tree. So `outbound_halted` stopped this platform PLACING dials and recalled none the
 vendor had already accepted — and the vendor accepts more than it runs: `POST /call`
 answers `status: queued` for every dial
-(`bolna-findings/mirror/pages/api-reference/calls/make.md:25`) and surplus over the
+(`bolna-findings@904a6d7c1/mirror/pages/api-reference/calls/make.md:25`) and surplus over the
 account's concurrency ceiling is QUEUED, not rejected
-(`bolna-findings/mirror/pages/pricing/outbound-calling-concurrency.md:41`), in a queue we
+(`bolna-findings@904a6d7c1/mirror/pages/pricing/outbound-calling-concurrency.md:41`), in a queue we
 cannot see, cancel or DNC-scrub. On a trial account that ceiling is 2 against an outbound
 pool of 6, so two thirds of a batch sits in it.
 

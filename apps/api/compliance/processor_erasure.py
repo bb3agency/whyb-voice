@@ -129,12 +129,13 @@ PROCESSORS: Final = ("voice_engine", "voice_engine_manual", "speech", "llm", "te
 
 #: Engines asked in writing. Bolna's API documents no deletion of one call: what it offers is
 #: the whole agent with "ALL agent data including all batches, all executions"
-#: (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/agent/v2/delete.md`), which
-#: would erase every other caller of that agent too.
+#: (`api-reference/agent/v2/delete.md`), which would erase every other caller of that agent too.
+#: Its docs were read on 2 Dec 2026; our copy is `bolna-findings/snapshots/2026-12-02/` at commit
+#: 904a6d7c1.
 MANUAL_ERASURE_ENGINES: Final = frozenset({"bolna"})
 #: Where each of them takes a written request. Bolna: "General Support | support@bolna.ai"
-#: (`bolna-findings/snapshots/2026-12-02/pages/docs/getting-help.md:49`); its retention is a
-#: matter for support (`concepts/security.md:19`).
+#: (`getting-help.md:49` of the same copy); its retention is a matter for support
+#: (`concepts/security.md:19`).
 MANUAL_ERASURE_ADDRESSES: Final[dict[str, str]] = {"bolna": "support@bolna.ai"}
 #: The letters: one person's calls, and every agent of a client that left.
 MANUAL_ERASURE_ASK_CALLS: Final = (

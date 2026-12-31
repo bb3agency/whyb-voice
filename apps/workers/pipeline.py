@@ -8136,12 +8136,8 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
     # A LISTING THAT MIGHT HAVE BEEN CUT SHORT IS AN INCIDENT, NOT A DETAIL. Everything
     # this job repairs is a call whose webhook was lost, so an execution missing from the
     # listing is a call that no other mechanism will ever mention: no lead, no usage
-    # event, no recording, and no error anywhere. The adapter cannot always know whether
-    # the vendor truncated — their pagination contract IS published now (`page_number` /
-    # `page_size` up to 50, and a `has_more` flag to loop on:
-    # `bolna-findings/mirror/pages/api-reference/pagination.md:13-14,50`, which this
-    # comment used to say did not exist), but a page that arrives WITHOUT the documented
-    # flag is exactly the shape that could be hiding rows — so it says
+    # event, no recording, and no error anywhere. An adapter that cannot tell whether its
+    # listing was cut short says
     # `complete=False` with a reason and the decision to be loud is taken HERE — this is
     # the only caller, and a signal nobody reads is not a signal. It does NOT abort the
     # tick: the executions we DID get are still worth repairing.
