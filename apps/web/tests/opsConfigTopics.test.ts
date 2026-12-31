@@ -131,7 +131,7 @@ describe("search and the filters", () => {
 });
 
 describe("search beyond the settings", () => {
-  const KEYS = ["sarvam_api_key", "cartesia_api_key", "bolna_api_key"];
+  const KEYS = ["sarvam_api_key", "cartesia_api_key", "gemini_api_key"];
   const MODELS = { model_pricing: ["gpt-4o-mini", "sarvam-105b", "Sarvam 105B"] };
   const find = (query: string, keys: string[] | null = KEYS) =>
     searchPage(list([field()]), { query, changedOnly: false }, keys, MODELS);

@@ -21,10 +21,10 @@ import {
   useOfferSetupVoice,
   useRefreshSetupVoices,
   useSetupVoices,
+  type EngineName,
   type SetupVoice,
   type SetupVoices as Voices,
 } from "@/lib/api/engineSetup";
-import type { EngineName } from "@/lib/api/engineSwitch";
 
 /**
  * The Clear voices clients may choose on this engine, one language at a time: the whole list

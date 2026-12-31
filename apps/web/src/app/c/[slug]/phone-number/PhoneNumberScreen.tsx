@@ -91,9 +91,8 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
   // a number when the business asks.
   const own = useOwnNumbersStatus(session);
   const ownNumbers = own.data?.available === true;
-  // A business moving to its new number does that one thing: the screen offers no other way to
-  // get one, and buying one where its calls are leaving would be money spent on nothing. Where it
-  // buys its own, choosing it is that one thing, so the buying screen stands in for the task.
+  // A business on the way to its number does that one thing: the screen offers no other way to get
+  // one. Where it buys its own, choosing it is that one thing, so the buying screen stands in for the task.
   const newNumber = useNewNumber(session);
   const callLines = useMyCallLines(session);
   const messages = useCallerMessages(session);
@@ -101,9 +100,6 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
     newNumber.data !== undefined && own.data?.available !== false && doneByBuying(newNumber.data);
   const moving =
     newNumber.data !== undefined && !buying && !["not_started", "done"].includes(newNumber.data.step);
-  // Its numbers are where calls no longer run, so the next one is its own new one, not one more.
-  const old = newNumber.data?.old_numbers ?? [];
-  const left = newNumber.data?.step === "not_started" && old.length > 0;
   // Getting a number comes first while there is none or the new one is on its way, and stays where
   // it is once it is bought: moved below the list it was drawn afresh, and "is yours", with what was
   // charged and the line to put live, was gone as it appeared.
@@ -111,10 +107,9 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
   const [gettingFirst, setGettingFirst] = useState(false);
   if (getsFirst && !gettingFirst) setGettingFirst(true);
   const getFirst = getsFirst || gettingFirst;
-  // Asked for with the page's button; open by itself where the ones it has no longer run
-  // calls, and while a purchase or a refusal waits on the owner.
+  // Asked for with the page's button; open by itself while a purchase or a refusal waits on the owner.
   const [adding, setAdding] = useState<boolean | null>(null);
-  const waits = left || (ownNumbers && (own.data?.unconfirmed_number != null || own.data?.business_status === "rejected"));
+  const waits = ownNumbers && (own.data?.unconfirmed_number != null || own.data?.business_status === "rejected");
   const getNumber = moving ? null : own.isLoading || newNumber.isLoading ? (
     <Panel>
       <Skeleton rows={3} label="Loading how to get a number" />
@@ -137,7 +132,7 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
       <TrialLockNotice lock="numbers" />
     </Panel>
   ) : (
-    none || left ? <AskForANumber /> : <AskForAnother />
+    none ? <AskForANumber /> : <AskForAnother />
   );
 
   const canAdd = getNumber !== null && !getFirst && rows !== undefined;
@@ -227,7 +222,6 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
               <NumberRow
                 key={number.id}
                 number={number}
-                old={!ownNumbers && old.includes(number.e164)}
                 anotherCalls={moving || buying || rows.some((other) => other.places_calls)}
                 agent={agents.data.find((agent) => agent.id === number.agent_id && agent.status !== "archived")}
                 waiting={waiting}
@@ -392,12 +386,10 @@ function useWaitingLines(rows: CampaignNumber[] | undefined): ReadonlySet<string
   return new Set(lines.data?.filter((line) => !line.live).map((line) => line.id));
 }
 
-/** A number's state in a word. `old`: calls no longer run where it is, so it waits for the new
- *  number and not for us. */
+/** A number's state in a word. */
 function numberState(
   number: CampaignNumber,
   agent: Agent | undefined,
-  old: boolean,
   waiting: ReadonlySet<string>,
 ): { text: string; tone: "ok" | "warn" | "stop" | "neutral" } {
   if (number.held) return { text: "Calls stopped", tone: "stop" };
@@ -409,7 +401,7 @@ function numberState(
   // until then it is still being set up, which is ours to finish, not the owner's.
   if (agent.status !== "live") return { text: `${agent.name} is off`, tone: "neutral" };
   if (agent.direction !== "outbound" && number.supplied_by_us && !number.answerable)
-    return { text: old ? "Old number" : "Setting up", tone: "neutral" };
+    return { text: "Setting up", tone: "neutral" };
   if (receivesOnlyOf(number)) return { text: "Receives calls only", tone: "warn" };
   return { text: "Ready", tone: "ok" };
 }
@@ -422,15 +414,12 @@ function receivesOnlyOf(number: CampaignNumber): boolean {
 /** One number on one line: what it does, how it stands, and what can be done with it. */
 function NumberRow({
   number,
-  old,
   anotherCalls,
   agent,
   waiting,
   releasable,
 }: {
   number: CampaignNumber;
-  /** Calls no longer run where this one is: it waits for the new number, not for us. */
-  old: boolean;
   /** One of this business's numbers can call out or is on its way, so nothing is needed when this
    *  one cannot. */
   anotherCalls: boolean;
@@ -447,7 +436,7 @@ function NumberRow({
   const [picking, setPicking] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const receivesOnly = receivesOnlyOf(number);
-  const status = numberState(number, agent, old, waiting);
+  const status = numberState(number, agent, waiting);
   const phone = formatPhone(number.e164);
   // A number on an Inbound line answers with the line, so naming its agent here would describe the
   // agent-centred model the line replaced.

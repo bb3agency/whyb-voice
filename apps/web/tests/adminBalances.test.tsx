@@ -144,12 +144,12 @@ describe("the balances page", () => {
   });
 
   it("keeps the services not in use, whole, under one row", async () => {
-    const setup = { steps: ["Open Bolna, then API keys."], credential: null, setting: null, webhook_url: null };
-    await renderAdminRoute(<BalancesPage />, routes(balances([service({}), service({ ...UNKNOWN, key: "bolna", name: "Bolna", in_use: false, setup })])));
+    const setup = { steps: ["Open Resend, then API keys."], credential: null, setting: null, webhook_url: null };
+    await renderAdminRoute(<BalancesPage />, routes(balances([service({}), service({ ...UNKNOWN, key: "resend", name: "Resend", in_use: false, setup })])));
     const row = await openRow("Not in use");
     expect(row.textContent).toContain("1 service");
-    fireEvent.click(within(row).getByRole("heading", { name: "Bolna: set it up" }));
-    expect(within(row).getByText("Open Bolna, then API keys.")).toBeTruthy();
+    fireEvent.click(within(row).getByRole("heading", { name: "Resend: set it up" }));
+    expect(within(row).getByText("Open Resend, then API keys.")).toBeTruthy();
   });
 
   it("records a top-up with its day from the drawer", async () => {

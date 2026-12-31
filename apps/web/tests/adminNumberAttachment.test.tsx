@@ -327,7 +327,7 @@ const OURS: NumberAccount = {
   answering_blocked: null,
   rent_currency: "USD",
 };
-const HELD_PATH = `${NUMBER_ACCOUNTS_PATH}/pipecat/held?tenant_id=${TENANT}`;
+const HELD_PATH = `${NUMBER_ACCOUNTS_PATH}/pipecat/held`;
 const HELD = { e164: "+918045678901", series: "standard", provider: "plivo", monthly_rental_usd: "5.00" };
 
 describe("a number from our own account", () => {
@@ -457,7 +457,7 @@ describe("a number from our own account", () => {
       [NUMBER_ACCOUNTS_PATH]: [
         { ...OURS, label: "our own call loop", rent_currency } satisfies NumberAccount,
       ],
-      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held?tenant_id=${TENANT}`]: [{ ...HELD, monthly_rental_usd, monthly_rental_inr }],
+      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held`]: [{ ...HELD, monthly_rental_usd, monthly_rental_inr }],
     });
     await openDrawer();
     expect(await screen.findByText(said)).toBeTruthy();
@@ -471,16 +471,15 @@ describe("a number from our own account", () => {
         {
           engine: "pipecat",
           label: "our own call loop",
-          in_use: false,
+          in_use: true,
           buying_blocked: "Buy the number in the Exotel dashboard. It then shows here.",
           answering_blocked: "Incoming calls need one answering flow made by hand in Exotel.",
         } satisfies NumberAccount,
       ],
-      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held?tenant_id=${TENANT}`]: [],
+      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held`]: [],
     });
     await openDrawer();
-    expect(await screen.findByText(/starts ringing when you switch/)).toBeTruthy();
-    expect(screen.getByText("Incoming calls are not ready")).toBeTruthy();
+    expect(await screen.findByText("Incoming calls are not ready")).toBeTruthy();
     expect(await screen.findByText("Buy the number in the Exotel dashboard. It then shows here.")).toBeTruthy();
     expect(screen.queryByText("Buy a new one")).toBeNull();
   });

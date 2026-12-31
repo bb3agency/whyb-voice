@@ -469,7 +469,7 @@ describe("buying a number", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     // As the shell round every screen has read it.
     client.setQueryData(walletKey("acme"), prepaidWallet({ trial }));
-    await renderClientPage(<PhoneNumberPage />, routes(status(), { "/v1/new-number": newNumber("not_started", { old_numbers: [] }) }), "acme", client);
+    await renderClientPage(<PhoneNumberPage />, routes(status(), { "/v1/new-number": newNumber("not_started") }), "acme", client);
     await search();
     fireEvent.click(screen.getByRole("button", { name: "Buy +91 80123 45671" }));
     expect((await screen.findByRole("dialog")).textContent).toContain(price);
@@ -884,7 +884,7 @@ describe("what stands under the numbers (D-1229)", () => {
       <PhoneNumberPage />,
       routes(status(), {
         "/v1/campaigns/numbers": [number],
-        "/v1/new-number": newNumber("not_started", { old_numbers: [] }),
+        "/v1/new-number": newNumber("not_started"),
         "/v1/call-lines": { call_lines: 5, guaranteed: 2, in_progress: 1, on_trial: false, max_lines: 10, self_serve_up_to: 5, request: null },
       }),
     );

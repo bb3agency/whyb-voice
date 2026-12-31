@@ -21820,21 +21820,6 @@
         "title": "ChainVerifyOut",
         "type": "object"
       },
-      "ChangeEngineIn": {
-        "additionalProperties": false,
-        "properties": {
-          "engine": {
-            "const": "pipecat",
-            "title": "Engine",
-            "type": "string"
-          }
-        },
-        "required": [
-          "engine"
-        ],
-        "title": "ChangeEngineIn",
-        "type": "object"
-      },
       "ChargeOut": {
         "additionalProperties": false,
         "properties": {
@@ -24034,26 +24019,6 @@
           "previews_left_today"
         ],
         "title": "ClientVoiceTuningOut",
-        "type": "object"
-      },
-      "ClientsToMoveOut": {
-        "additionalProperties": false,
-        "description": "Clients with a number this engine cannot use. The New numbers list says who and where.",
-        "properties": {
-          "clients": {
-            "title": "Clients",
-            "type": "integer"
-          },
-          "without": {
-            "title": "Without",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "clients",
-          "without"
-        ],
-        "title": "ClientsToMoveOut",
         "type": "object"
       },
       "ClientsToldOut": {
@@ -35994,30 +35959,6 @@
         "title": "EngineHealthOut",
         "type": "object"
       },
-      "EngineLeftOut": {
-        "additionalProperties": false,
-        "properties": {
-          "numbers": {
-            "title": "Numbers",
-            "type": "integer"
-          },
-          "routes": {
-            "title": "Routes",
-            "type": "integer"
-          },
-          "working": {
-            "title": "Working",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "working",
-          "routes",
-          "numbers"
-        ],
-        "title": "EngineLeftOut",
-        "type": "object"
-      },
       "EngineMinutePriceAttestIn": {
         "additionalProperties": false,
         "properties": {
@@ -36273,6 +36214,65 @@
         "title": "EngineRefOut",
         "type": "object"
       },
+      "EngineSetupOut": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/SetupStepOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "engine": {
+            "enum": [
+              "fake",
+              "pipecat"
+            ],
+            "title": "Engine",
+            "type": "string"
+          },
+          "held": {
+            "title": "Held",
+            "type": "boolean"
+          },
+          "held_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Since"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "selected": {
+            "title": "Selected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "engine",
+          "label",
+          "selected",
+          "ready",
+          "checks",
+          "held",
+          "held_since"
+        ],
+        "title": "EngineSetupOut",
+        "type": "object"
+      },
       "EngineStateOut": {
         "additionalProperties": false,
         "description": "The RECONCILIATION read: what the engine is running RIGHT NOW versus our row.\n\nDistinct from `VerificationOut` because it is asked at a different moment and costs a\nvendor round trip. It is the only instrument that can see the two divergences that\nappear with no code of ours running: an edit made in the vendor's own dashboard, and\na publish that failed on our side after the vendor had already committed.\n\n`state` adds `not_published` (there is nothing to compare) and `not_applied` (the\nengine is running something else) to the four `VerificationOut` values. A\n`not_applied` here is a finding, not a refusal \u2014 nothing is being written.",
@@ -36408,68 +36408,6 @@
           "detail"
         ],
         "title": "EngineStateOut",
-        "type": "object"
-      },
-      "EngineSwitchIn": {
-        "additionalProperties": false,
-        "properties": {
-          "reason": {
-            "maxLength": 300,
-            "minLength": 3,
-            "title": "Reason",
-            "type": "string"
-          },
-          "to": {
-            "enum": [
-              "fake",
-              "pipecat"
-            ],
-            "title": "To",
-            "type": "string"
-          }
-        },
-        "required": [
-          "to",
-          "reason"
-        ],
-        "title": "EngineSwitchIn",
-        "type": "object"
-      },
-      "EngineSwitchOut": {
-        "additionalProperties": false,
-        "properties": {
-          "engines": {
-            "items": {
-              "$ref": "#/components/schemas/SwitchEngineOut"
-            },
-            "title": "Engines",
-            "type": "array"
-          },
-          "run": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SwitchRunOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "selected": {
-            "enum": [
-              "fake",
-              "pipecat"
-            ],
-            "title": "Selected",
-            "type": "string"
-          }
-        },
-        "required": [
-          "selected",
-          "engines",
-          "run"
-        ],
-        "title": "EngineSwitchOut",
         "type": "object"
       },
       "EntryChangeIn": {
@@ -41264,32 +41202,6 @@
           "already_open"
         ],
         "title": "ForgetCallerOut",
-        "type": "object"
-      },
-      "ForwardedOut": {
-        "additionalProperties": false,
-        "description": "A number this business's callers already ring.",
-        "properties": {
-          "e164": {
-            "title": "E164",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "reaches_new": {
-            "title": "Reaches New",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "e164",
-          "reaches_new"
-        ],
-        "title": "ForwardedOut",
         "type": "object"
       },
       "ForwardingOut": {
@@ -47766,10 +47678,6 @@
               }
             ]
           },
-          "can_change_engine": {
-            "title": "Can Change Engine",
-            "type": "boolean"
-          },
           "can_send": {
             "title": "Can Send",
             "type": "boolean"
@@ -47842,13 +47750,6 @@
             ],
             "title": "Note"
           },
-          "old_numbers": {
-            "items": {
-              "$ref": "#/components/schemas/JourneyNumberOut"
-            },
-            "title": "Old Numbers",
-            "type": "array"
-          },
           "sends": {
             "title": "Sends",
             "type": "boolean"
@@ -47863,10 +47764,7 @@
               "fix",
               "number",
               "confirm",
-              "switch",
               "line",
-              "callers",
-              "release",
               "done"
             ],
             "title": "Step",
@@ -47914,12 +47812,10 @@
           "application",
           "in_own_name",
           "new_numbers",
-          "old_numbers",
           "certificate_wanted",
           "certificate_came",
           "note",
-          "told_at",
-          "can_change_engine"
+          "told_at"
         ],
         "title": "JourneyOut",
         "type": "object"
@@ -56641,41 +56537,6 @@
         "title": "ModelPricesOut",
         "type": "object"
       },
-      "MoveOneIn": {
-        "additionalProperties": false,
-        "properties": {
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "tenant_id": {
-            "format": "uuid",
-            "title": "Tenant Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tenant_id",
-          "agent_id"
-        ],
-        "title": "MoveOneIn",
-        "type": "object"
-      },
-      "MoveOneOut": {
-        "additionalProperties": false,
-        "properties": {
-          "moved": {
-            "title": "Moved",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "moved"
-        ],
-        "title": "MoveOneOut",
-        "type": "object"
-      },
       "MovePeopleIn": {
         "additionalProperties": false,
         "properties": {
@@ -56921,13 +56782,6 @@
             ],
             "title": "E164"
           },
-          "forwarded": {
-            "items": {
-              "$ref": "#/components/schemas/ForwardedOut"
-            },
-            "title": "Forwarded",
-            "type": "array"
-          },
           "inr_per_month": {
             "anyOf": [
               {
@@ -56950,13 +56804,6 @@
             ],
             "title": "Note"
           },
-          "old_numbers": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Old Numbers",
-            "type": "array"
-          },
           "step": {
             "enum": [
               "not_started",
@@ -56966,7 +56813,6 @@
               "choose",
               "confirm",
               "line",
-              "callers",
               "done"
             ],
             "title": "Step",
@@ -56976,10 +56822,8 @@
         "required": [
           "step",
           "e164",
-          "old_numbers",
           "note",
           "certificate",
-          "forwarded",
           "inr_per_month"
         ],
         "title": "NewNumberOut",
@@ -78381,54 +78225,6 @@
         "title": "Settings",
         "type": "object"
       },
-      "SetupAgentOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agent": {
-            "title": "Agent",
-            "type": "string"
-          },
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "client": {
-            "title": "Client",
-            "type": "string"
-          },
-          "tenant_id": {
-            "format": "uuid",
-            "title": "Tenant Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tenant_id",
-          "client",
-          "agent_id",
-          "agent"
-        ],
-        "title": "SetupAgentOut",
-        "type": "object"
-      },
-      "SetupAgentsOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agents": {
-            "items": {
-              "$ref": "#/components/schemas/SetupAgentOut"
-            },
-            "title": "Agents",
-            "type": "array"
-          }
-        },
-        "required": [
-          "agents"
-        ],
-        "title": "SetupAgentsOut",
-        "type": "object"
-      },
       "SetupCheckOut": {
         "additionalProperties": false,
         "properties": {
@@ -78736,6 +78532,111 @@
           "switched_off"
         ],
         "title": "SetupSavedOut",
+        "type": "object"
+      },
+      "SetupStepOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "engine_key",
+              "own_keys",
+              "speech_data_use",
+              "language_model",
+              "carrier",
+              "stream_address",
+              "callback_address",
+              "meaning_search",
+              "price",
+              "voices"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "credentials": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Credentials",
+            "type": "array"
+          },
+          "gives_address": {
+            "title": "Gives Address",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "optional": {
+            "title": "Optional",
+            "type": "boolean"
+          },
+          "panel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "data_use",
+                  "meaning_search",
+                  "model_price",
+                  "price",
+                  "voices"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panel"
+          },
+          "settings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Settings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "ok",
+          "missing",
+          "credentials",
+          "settings",
+          "panel",
+          "model",
+          "gives_address",
+          "optional"
+        ],
+        "title": "SetupStepOut",
         "type": "object"
       },
       "SetupTwinOut": {
@@ -83369,541 +83270,6 @@
           "hours"
         ],
         "title": "SupportContactOut",
-        "type": "object"
-      },
-      "SwitchAgentOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agent": {
-            "title": "Agent",
-            "type": "string"
-          },
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "blocked": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Blocked"
-          },
-          "campaigns": {
-            "title": "Campaigns",
-            "type": "integer"
-          },
-          "client": {
-            "title": "Client",
-            "type": "string"
-          },
-          "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          },
-          "lines": {
-            "title": "Lines",
-            "type": "integer"
-          },
-          "new_voice": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "New Voice"
-          },
-          "new_voice_language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "New Voice Language"
-          },
-          "tenant_id": {
-            "format": "uuid",
-            "title": "Tenant Id",
-            "type": "string"
-          },
-          "voice": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Voice"
-          }
-        },
-        "required": [
-          "tenant_id",
-          "client",
-          "agent_id",
-          "agent",
-          "lines",
-          "campaigns",
-          "voice",
-          "new_voice",
-          "new_voice_language",
-          "language",
-          "blocked"
-        ],
-        "title": "SwitchAgentOut",
-        "type": "object"
-      },
-      "SwitchCheckOut": {
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "enum": [
-              "engine_key",
-              "own_keys",
-              "speech_data_use",
-              "language_model",
-              "carrier",
-              "stream_address",
-              "callback_address",
-              "meaning_search",
-              "price",
-              "voices"
-            ],
-            "title": "Code",
-            "type": "string"
-          },
-          "credentials": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Credentials",
-            "type": "array"
-          },
-          "gives_address": {
-            "title": "Gives Address",
-            "type": "boolean"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "missing": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Missing"
-          },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
-          "ok": {
-            "title": "Ok",
-            "type": "boolean"
-          },
-          "optional": {
-            "title": "Optional",
-            "type": "boolean"
-          },
-          "panel": {
-            "anyOf": [
-              {
-                "enum": [
-                  "data_use",
-                  "meaning_search",
-                  "model_price",
-                  "price",
-                  "voices"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Panel"
-          },
-          "settings": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Settings",
-            "type": "array"
-          }
-        },
-        "required": [
-          "code",
-          "label",
-          "ok",
-          "missing",
-          "credentials",
-          "settings",
-          "panel",
-          "model",
-          "gives_address",
-          "optional"
-        ],
-        "title": "SwitchCheckOut",
-        "type": "object"
-      },
-      "SwitchEngineOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agents": {
-            "title": "Agents",
-            "type": "integer"
-          },
-          "checks": {
-            "items": {
-              "$ref": "#/components/schemas/SwitchCheckOut"
-            },
-            "title": "Checks",
-            "type": "array"
-          },
-          "engine": {
-            "enum": [
-              "fake",
-              "pipecat"
-            ],
-            "title": "Engine",
-            "type": "string"
-          },
-          "held": {
-            "title": "Held",
-            "type": "boolean"
-          },
-          "held_since": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Held Since"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "left_behind": {
-            "title": "Left Behind",
-            "type": "integer"
-          },
-          "ready": {
-            "title": "Ready",
-            "type": "boolean"
-          },
-          "selected": {
-            "title": "Selected",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "engine",
-          "label",
-          "selected",
-          "ready",
-          "checks",
-          "agents",
-          "left_behind",
-          "held",
-          "held_since"
-        ],
-        "title": "SwitchEngineOut",
-        "type": "object"
-      },
-      "SwitchFailureOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agent": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent"
-          },
-          "agent_id": {
-            "format": "uuid",
-            "title": "Agent Id",
-            "type": "string"
-          },
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "client": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client"
-          },
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "tenant_id": {
-            "format": "uuid",
-            "title": "Tenant Id",
-            "type": "string"
-          },
-          "trying": {
-            "title": "Trying",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "tenant_id",
-          "agent_id",
-          "agent",
-          "client",
-          "code",
-          "detail",
-          "at",
-          "trying"
-        ],
-        "title": "SwitchFailureOut",
-        "type": "object"
-      },
-      "SwitchPreviewOut": {
-        "additionalProperties": false,
-        "properties": {
-          "agents": {
-            "items": {
-              "$ref": "#/components/schemas/SwitchAgentOut"
-            },
-            "title": "Agents",
-            "type": "array"
-          },
-          "agents_total": {
-            "title": "Agents Total",
-            "type": "integer"
-          },
-          "calls_running": {
-            "title": "Calls Running",
-            "type": "integer"
-          },
-          "to": {
-            "enum": [
-              "fake",
-              "pipecat"
-            ],
-            "title": "To",
-            "type": "string"
-          },
-          "to_label": {
-            "title": "To Label",
-            "type": "string"
-          },
-          "to_move": {
-            "$ref": "#/components/schemas/ClientsToMoveOut"
-          },
-          "trial_number_left": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trial Number Left"
-          }
-        },
-        "required": [
-          "to",
-          "to_label",
-          "agents",
-          "agents_total",
-          "to_move",
-          "calls_running",
-          "trial_number_left"
-        ],
-        "title": "SwitchPreviewOut",
-        "type": "object"
-      },
-      "SwitchRetryIn": {
-        "additionalProperties": false,
-        "properties": {
-          "agent_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agent Id"
-          }
-        },
-        "title": "SwitchRetryIn",
-        "type": "object"
-      },
-      "SwitchRetryOut": {
-        "additionalProperties": false,
-        "properties": {
-          "queued": {
-            "title": "Queued",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "queued"
-        ],
-        "title": "SwitchRetryOut",
-        "type": "object"
-      },
-      "SwitchRunOut": {
-        "additionalProperties": false,
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "failures": {
-            "items": {
-              "$ref": "#/components/schemas/SwitchFailureOut"
-            },
-            "title": "Failures",
-            "type": "array"
-          },
-          "finished_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finished At"
-          },
-          "from_engine": {
-            "enum": [
-              "fake",
-              "pipecat"
-            ],
-            "title": "From Engine",
-            "type": "string"
-          },
-          "from_label": {
-            "title": "From Label",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "moved": {
-            "title": "Moved",
-            "type": "integer"
-          },
-          "status": {
-            "enum": [
-              "running",
-              "paused",
-              "done",
-              "cancelled"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "to_engine": {
-            "enum": [
-              "fake",
-              "pipecat"
-            ],
-            "title": "To Engine",
-            "type": "string"
-          },
-          "to_label": {
-            "title": "To Label",
-            "type": "string"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "from_engine",
-          "from_label",
-          "to_engine",
-          "to_label",
-          "status",
-          "total",
-          "moved",
-          "failures",
-          "created_at",
-          "updated_at",
-          "finished_at"
-        ],
-        "title": "SwitchRunOut",
         "type": "object"
       },
       "SwitchesIn": {
@@ -103032,124 +102398,6 @@
         "x-whyb-permission": "admin:tenants"
       }
     },
-    "/v1/admin/new-numbers/{tenant_id}/engine": {
-      "put": {
-        "description": "Refused with `new_number_already_under_way` once its documents were sent or it has a number. The client is told nothing: no message to it names a platform.",
-        "operationId": "change_number_engine_v1_admin_new_numbers__tenant_id__engine_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChangeEngineIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JourneyOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Plan this client's number on another platform, before anything was filed (audited)",
-        "tags": [
-          "admin"
-        ],
-        "x-whyb-permission": "admin:tenants"
-      }
-    },
-    "/v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": {
-      "post": {
-        "description": "Refused with `number_is_the_last_that_answers` until the new number answers and the client said its callers have it, as every release is. Its rent stops.",
-        "operationId": "release_old_number_v1_admin_new_numbers__tenant_id__numbers__number_id__release_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "number_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Number Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Confirm-Action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/JourneyOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Give the old number up, once the new one has taken over",
-        "tags": [
-          "admin"
-        ],
-        "x-whyb-permission": "admin:tenants"
-      }
-    },
     "/v1/admin/number-pricing": {
       "get": {
         "operationId": "current_price_v1_admin_number_pricing_get",
@@ -111076,7 +110324,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/numbers": {
       "post": {
-        "description": "Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected. One this client already has on our own carrier account, answered by another platform, is moved to this one instead: same record, line, price and renewal day. Refused with `number_agent_elsewhere` while its agent does not work there.",
+        "description": "Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected.",
         "operationId": "provision_number_v1_admin_tenants__tenant_id__numbers_post",
         "parameters": [
           {
@@ -141726,35 +140974,6 @@
         "x-whyb-permission": "org:read"
       }
     },
-    "/v1/new-number/callers-told": {
-      "post": {
-        "description": "Refused with `new_number_still_forwards` while an existing number of this business still forwards to the old one, or its forward to the new one has not been tested.",
-        "operationId": "callers_have_it_v1_new_number_callers_told_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NewNumberOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Say that callers have the new number, so the old one may go",
-        "tags": [
-          "campaigns"
-        ],
-        "x-whyb-permission": "org:manage"
-      }
-    },
     "/v1/new-number/start": {
       "post": {
         "operationId": "start_new_number_v1_new_number_start_post",
@@ -144666,9 +143885,9 @@
         "x-whyb-permission": "platform:config"
       }
     },
-    "/v1/ops/engine-setup/{engine}/agents": {
+    "/v1/ops/engine-setup/{engine}": {
       "get": {
-        "operationId": "agents_on_engine_v1_ops_engine_setup__engine__agents_get",
+        "operationId": "read_engine_setup_v1_ops_engine_setup__engine__get",
         "parameters": [
           {
             "in": "path",
@@ -144689,7 +143908,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SetupAgentsOut"
+                  "$ref": "#/components/schemas/EngineSetupOut"
                 }
               }
             },
@@ -144702,75 +143921,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The agents working on one engine now",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      },
-      "post": {
-        "description": "The agent is made and checked on this engine before its calls go there, and its calls in progress finish where they are. Requires `X-Confirm-Action: move_agent_to_engine:<engine>`.",
-        "operationId": "move_one_agent_v1_ops_engine_setup__engine__agents_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "engine",
-            "required": true,
-            "schema": {
-              "enum": [
-                "fake",
-                "pipecat"
-              ],
-              "title": "Engine",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MoveOneIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MoveOneOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Move one agent to this engine, every other left where it is (step-up, audited)",
+        "summary": "Each step of an engine's set-up, what is missing, and whether it is answering",
         "tags": [
           "ops"
         ],
@@ -144919,109 +144070,6 @@
           }
         },
         "summary": "Ask each account this engine runs on whether it answers now",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      }
-    },
-    "/v1/ops/engine-setup/{engine}/gone": {
-      "post": {
-        "description": "Retires what agents left there, the knowledge copies and the numbers, whose monthly charge stops. Nothing is asked of the engine, so a number it still rents us goes on being charged there. Cannot be undone. Refused for the engine in use and while any agent, line or campaign works there, and with `number_is_the_last_that_answers` while a client has no other number that answers, unless the confirmation is `engine_is_gone_leaving_clients:<engine>`. Answers with what was closed. Requires `X-Confirm-Action: engine_is_gone:<engine>`.",
-        "operationId": "engine_is_gone_v1_ops_engine_setup__engine__gone_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "engine",
-            "required": true,
-            "schema": {
-              "enum": [
-                "fake",
-                "pipecat"
-              ],
-              "title": "Engine",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EngineLeftOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "This engine is gone: close everything of it in our records (step-up, audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      }
-    },
-    "/v1/ops/engine-setup/{engine}/left": {
-      "get": {
-        "operationId": "left_on_engine_v1_ops_engine_setup__engine__left_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "engine",
-            "required": true,
-            "schema": {
-              "enum": [
-                "fake",
-                "pipecat"
-              ],
-              "title": "Engine",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EngineLeftOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "What our records still say is on one engine",
         "tags": [
           "ops"
         ],
@@ -145225,290 +144273,6 @@
           }
         },
         "summary": "Hear one line in a voice, spoken by its provider on our key",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      }
-    },
-    "/v1/ops/engine-switch": {
-      "get": {
-        "operationId": "read_engine_switch_v1_ops_engine_switch_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EngineSwitchOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Which voice engine runs, whether each other one is ready, and the switch under way",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      },
-      "post": {
-        "description": "New work goes to the chosen engine at once. Calls in progress finish where they are, and each agent is moved on its own, staying on its present engine until it is made and checked on the new one. Requires `X-Confirm-Action: switch_engine:<engine>`.",
-        "operationId": "start_engine_switch_v1_ops_engine_switch_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EngineSwitchIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EngineSwitchOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Switch the voice engine, or go back, and start moving every agent (step-up, audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      }
-    },
-    "/v1/ops/engine-switch/numbers": {
-      "get": {
-        "operationId": "read_clients_to_move_v1_ops_engine_switch_numbers_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClientsToMoveOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "How many clients still have a number the engine in use cannot use",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      }
-    },
-    "/v1/ops/engine-switch/pause": {
-      "post": {
-        "operationId": "pause_engine_switch_v1_ops_engine_switch_pause_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EngineSwitchOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Stop moving agents; every agent goes on working where it is (step-up, audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      }
-    },
-    "/v1/ops/engine-switch/preview": {
-      "get": {
-        "operationId": "preview_engine_switch_v1_ops_engine_switch_preview_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "to",
-            "required": true,
-            "schema": {
-              "enum": [
-                "fake",
-                "pipecat"
-              ],
-              "title": "To",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SwitchPreviewOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "What switching to this engine would move, and which numbers it cannot answer",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      }
-    },
-    "/v1/ops/engine-switch/resume": {
-      "post": {
-        "operationId": "resume_engine_switch_v1_ops_engine_switch_resume_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EngineSwitchOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Go on moving the agents that are left (step-up, audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      }
-    },
-    "/v1/ops/engine-switch/retry": {
-      "post": {
-        "operationId": "retry_engine_switch_v1_ops_engine_switch_retry_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SwitchRetryIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SwitchRetryOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Try again to move one agent, or every agent that could not be moved (audited)",
         "tags": [
           "ops"
         ],

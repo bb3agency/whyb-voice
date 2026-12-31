@@ -60,7 +60,7 @@ function agent(over: Partial<Agent> = {}): Agent {
     script_opening_line: LONG,
     first_words: LONG,
     truthful_answer_rule: RULE,
-    engine: "bolna",
+    engine: "pipecat",
     published: true,
     inbound_number_count: 1,
     extraction_fields: [],

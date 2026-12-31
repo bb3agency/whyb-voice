@@ -144,12 +144,12 @@ describe("the shared trial number is picked from what our account holds", () => 
       [TRIAL_PATH]: problem(502, {
         kind: "dependency",
         title: "Voice engine unavailable",
-        detail: "Bolna did not answer.",
+        detail: "Plivo did not answer.",
         retryable: true,
       }),
     });
 
-    await screen.findByText("Bolna did not answer.");
+    await screen.findByText("Plivo did not answer.");
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: /New value/ })).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
@@ -338,17 +338,17 @@ describe("the drawer checks what is typed", () => {
 
   it("types a comma separated list one to a line, and sends it as the platform stores it", async () => {
     const addresses = field({
-      key: "bolna_webhook_source_ips",
-      env_var: "BOLNA_WEBHOOK_SOURCE_IPS",
+      key: "plivo_known_applications",
+      env_var: "PLIVO_KNOWN_APPLICATIONS",
       kind: "string",
       value: "203.0.113.1,203.0.113.2",
       default: "",
       control: control("text", { help: "Comma separated.", max_length: 512 }),
-      ...placed("our-call-service", "Where Bolna's call events come from"),
+      ...placed("our-call-service", "Applications made by hand at Plivo"),
     });
     const { calls, onWritten } = renderForm(addresses, {
-      [`PUT ${OPS_CONFIG_PATH}/bolna_webhook_source_ips`]: {
-        key: "bolna_webhook_source_ips",
+      [`PUT ${OPS_CONFIG_PATH}/plivo_known_applications`]: {
+        key: "plivo_known_applications",
         previous: null,
         field: { ...addresses, source: "db" },
         config_version: 2,

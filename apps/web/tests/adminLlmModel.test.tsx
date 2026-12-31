@@ -360,8 +360,8 @@ describe("the per-client language-model screen", () => {
       routes,
     );
     expect(
-      (await screen.findByRole("link", { name: "Open Switch engine" })).getAttribute("href"),
-    ).toBe("/admin/ops/engine");
+      (await screen.findByRole("link", { name: "Open Call loop" })).getAttribute("href"),
+    ).toBe("/admin/ops/call-loop?step=language_model");
     expect(screen.queryByRole("radio")).toBeNull();
     const clear = screen.getByRole("button", { name: "Clear it" });
     routes[DEFAULTS_PATH] = { ...inheriting(), chosen_on: "engine" };

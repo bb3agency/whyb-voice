@@ -49,6 +49,8 @@ describe("addresses that moved", () => {
       "/ops/call-lines": "/ops/how-agents-speak#lines",
       "/ops/call-words": "/ops/how-agents-speak#listening",
       "/ops/spoken-style": "/ops/how-agents-speak#words",
+      "/ops/engine": "/ops/call-loop",
+      "/ops/engine/:engine": "/ops/call-loop",
     });
   });
 });

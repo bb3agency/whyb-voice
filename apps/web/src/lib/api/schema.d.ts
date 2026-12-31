@@ -1716,46 +1716,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/new-numbers/{tenant_id}/engine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Plan this client's number on another platform, before anything was filed (audited)
-         * @description Refused with `new_number_already_under_way` once its documents were sent or it has a number. The client is told nothing: no message to it names a platform.
-         */
-        put: operations["change_number_engine_v1_admin_new_numbers__tenant_id__engine_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Give the old number up, once the new one has taken over
-         * @description Refused with `number_is_the_last_that_answers` until the new number answers and the client said its callers have it, as every release is. Its rent stops.
-         */
-        post: operations["release_old_number_v1_admin_new_numbers__tenant_id__numbers__number_id__release_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/admin/number-pricing": {
         parameters: {
             query?: never;
@@ -4199,7 +4159,7 @@ export interface paths {
         put?: never;
         /**
          * Record a calling number for the client — the series is the compliance-bearing field
-         * @description Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected. One this client already has on our own carrier account, answered by another platform, is moved to this one instead: same record, line, price and renewal day. Refused with `number_agent_elsewhere` while its agent does not work there.
+         * @description Records a telephone number held for this client, so the campaign launch gate can match its series against a campaign's classification. The client opens no operator account and issues no credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A number held in an engine's account must be one that account holds and no other client has, and a rented one is priced from the attested monthly rate with its first month collected.
          */
         post: operations["provision_number_v1_admin_tenants__tenant_id__numbers_post"];
         delete?: never;
@@ -15886,26 +15846,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/new-number/callers-told": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Say that callers have the new number, so the old one may go
-         * @description Refused with `new_number_still_forwards` while an existing number of this business still forwards to the old one, or its forward to the new one has not been tested.
-         */
-        post: operations["callers_have_it_v1_new_number_callers_told_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/new-number/start": {
         parameters: {
             query?: never;
@@ -17071,21 +17011,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ops/engine-setup/{engine}/agents": {
+    "/v1/ops/engine-setup/{engine}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The agents working on one engine now */
-        get: operations["agents_on_engine_v1_ops_engine_setup__engine__agents_get"];
+        /** Each step of an engine's set-up, what is missing, and whether it is answering */
+        get: operations["read_engine_setup_v1_ops_engine_setup__engine__get"];
         put?: never;
-        /**
-         * Move one agent to this engine, every other left where it is (step-up, audited)
-         * @description The agent is made and checked on this engine before its calls go there, and its calls in progress finish where they are. Requires `X-Confirm-Action: move_agent_to_engine:<engine>`.
-         */
-        post: operations["move_one_agent_v1_ops_engine_setup__engine__agents_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17152,43 +17088,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ops/engine-setup/{engine}/gone": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * This engine is gone: close everything of it in our records (step-up, audited)
-         * @description Retires what agents left there, the knowledge copies and the numbers, whose monthly charge stops. Nothing is asked of the engine, so a number it still rents us goes on being charged there. Cannot be undone. Refused for the engine in use and while any agent, line or campaign works there, and with `number_is_the_last_that_answers` while a client has no other number that answers, unless the confirmation is `engine_is_gone_leaving_clients:<engine>`. Answers with what was closed. Requires `X-Confirm-Action: engine_is_gone:<engine>`.
-         */
-        post: operations["engine_is_gone_v1_ops_engine_setup__engine__gone_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ops/engine-setup/{engine}/left": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What our records still say is on one engine */
-        get: operations["left_on_engine_v1_ops_engine_setup__engine__left_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/ops/engine-setup/{engine}/voices": {
         parameters: {
             query?: never;
@@ -17238,112 +17137,6 @@ export interface paths {
         get: operations["setup_voice_sample_v1_ops_engine_setup__engine__voices_sample_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ops/engine-switch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Which voice engine runs, whether each other one is ready, and the switch under way */
-        get: operations["read_engine_switch_v1_ops_engine_switch_get"];
-        put?: never;
-        /**
-         * Switch the voice engine, or go back, and start moving every agent (step-up, audited)
-         * @description New work goes to the chosen engine at once. Calls in progress finish where they are, and each agent is moved on its own, staying on its present engine until it is made and checked on the new one. Requires `X-Confirm-Action: switch_engine:<engine>`.
-         */
-        post: operations["start_engine_switch_v1_ops_engine_switch_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ops/engine-switch/numbers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** How many clients still have a number the engine in use cannot use */
-        get: operations["read_clients_to_move_v1_ops_engine_switch_numbers_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ops/engine-switch/pause": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Stop moving agents; every agent goes on working where it is (step-up, audited) */
-        post: operations["pause_engine_switch_v1_ops_engine_switch_pause_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ops/engine-switch/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What switching to this engine would move, and which numbers it cannot answer */
-        get: operations["preview_engine_switch_v1_ops_engine_switch_preview_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ops/engine-switch/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Go on moving the agents that are left (step-up, audited) */
-        post: operations["resume_engine_switch_v1_ops_engine_switch_resume_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ops/engine-switch/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Try again to move one agent, or every agent that could not be moved (audited) */
-        post: operations["retry_engine_switch_v1_ops_engine_switch_retry_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -27302,14 +27095,6 @@ export interface components {
             /** Oldest Checked At */
             oldest_checked_at: string | null;
         };
-        /** ChangeEngineIn */
-        ChangeEngineIn: {
-            /**
-             * Engine
-             * @constant
-             */
-            engine: "pipecat";
-        };
         /** ChargeOut */
         ChargeOut: {
             /** Amount Inr */
@@ -28082,16 +27867,6 @@ export interface components {
             studio: boolean;
             /** Volume */
             volume: string | null;
-        };
-        /**
-         * ClientsToMoveOut
-         * @description Clients with a number this engine cannot use. The New numbers list says who and where.
-         */
-        ClientsToMoveOut: {
-            /** Clients */
-            clients: number;
-            /** Without */
-            without: number;
         };
         /** ClientsToldOut */
         ClientsToldOut: {
@@ -32468,15 +32243,6 @@ export interface components {
             /** Window Unreachable */
             window_unreachable: number;
         };
-        /** EngineLeftOut */
-        EngineLeftOut: {
-            /** Numbers */
-            numbers: number;
-            /** Routes */
-            routes: number;
-            /** Working */
-            working: number;
-        };
         /** EngineMinutePriceAttestIn */
         EngineMinutePriceAttestIn: {
             /** Effective From */
@@ -32558,6 +32324,26 @@ export interface components {
             /** Unsupported */
             unsupported: number;
         };
+        /** EngineSetupOut */
+        EngineSetupOut: {
+            /** Checks */
+            checks: components["schemas"]["SetupStepOut"][];
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "fake" | "pipecat";
+            /** Held */
+            held: boolean;
+            /** Held Since */
+            held_since: string | null;
+            /** Label */
+            label: string;
+            /** Ready */
+            ready: boolean;
+            /** Selected */
+            selected: boolean;
+        };
         /**
          * EngineStateOut
          * @description The RECONCILIATION read: what the engine is running RIGHT NOW versus our row.
@@ -32606,27 +32392,6 @@ export interface components {
             truthful_answer_applied: boolean | null;
             /** Voice Applied */
             voice_applied: boolean | null;
-        };
-        /** EngineSwitchIn */
-        EngineSwitchIn: {
-            /** Reason */
-            reason: string;
-            /**
-             * To
-             * @enum {string}
-             */
-            to: "fake" | "pipecat";
-        };
-        /** EngineSwitchOut */
-        EngineSwitchOut: {
-            /** Engines */
-            engines: components["schemas"]["SwitchEngineOut"][];
-            run: components["schemas"]["SwitchRunOut"] | null;
-            /**
-             * Selected
-             * @enum {string}
-             */
-            selected: "fake" | "pipecat";
         };
         /** EntryChangeIn */
         EntryChangeIn: {
@@ -34210,21 +33975,6 @@ export interface components {
             request_id: string;
             /** Status */
             status: string;
-        };
-        /**
-         * ForwardedOut
-         * @description A number this business's callers already ring.
-         */
-        ForwardedOut: {
-            /** E164 */
-            e164: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Reaches New */
-            reaches_new: boolean;
         };
         /** ForwardingOut */
         ForwardingOut: {
@@ -36502,8 +36252,6 @@ export interface components {
             /** Account Label */
             account_label: string | null;
             application: components["schemas"]["JourneyApplicationOut"] | null;
-            /** Can Change Engine */
-            can_change_engine: boolean;
             /** Can Send */
             can_send: boolean;
             /** Certificate Came */
@@ -36522,15 +36270,13 @@ export interface components {
             new_numbers: components["schemas"]["JourneyNumberOut"][];
             /** Note */
             note: string | null;
-            /** Old Numbers */
-            old_numbers: components["schemas"]["JourneyNumberOut"][];
             /** Sends */
             sends: boolean;
             /**
              * Step
              * @enum {string}
              */
-            step: "business" | "review" | "certificate" | "send" | "approval" | "fix" | "number" | "confirm" | "switch" | "line" | "callers" | "release" | "done";
+            step: "business" | "review" | "certificate" | "send" | "approval" | "fix" | "number" | "confirm" | "line" | "done";
             /**
              * Tenant Id
              * Format: uuid
@@ -39703,24 +39449,6 @@ export interface components {
             /** Tts Prices */
             tts_prices: components["schemas"]["TtsPriceOut"][];
         };
-        /** MoveOneIn */
-        MoveOneIn: {
-            /**
-             * Agent Id
-             * Format: uuid
-             */
-            agent_id: string;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-        };
-        /** MoveOneOut */
-        MoveOneOut: {
-            /** Moved */
-            moved: boolean;
-        };
         /** MovePeopleIn */
         MovePeopleIn: {
             /** Contact Ids */
@@ -39803,19 +39531,15 @@ export interface components {
             certificate: ("registration" | "gst") | null;
             /** E164 */
             e164: string | null;
-            /** Forwarded */
-            forwarded: components["schemas"]["ForwardedOut"][];
             /** Inr Per Month */
             inr_per_month: string | null;
             /** Note */
             note: string | null;
-            /** Old Numbers */
-            old_numbers: string[];
             /**
              * Step
              * @enum {string}
              */
-            step: "not_started" | "business" | "certificate" | "waiting" | "choose" | "confirm" | "line" | "callers" | "done";
+            step: "not_started" | "business" | "certificate" | "waiting" | "choose" | "confirm" | "line" | "done";
         };
         /** NewSpreadsheetIn */
         NewSpreadsheetIn: {
@@ -47253,28 +46977,6 @@ export interface components {
              */
             stop_on_won_lost: boolean;
         };
-        /** SetupAgentOut */
-        SetupAgentOut: {
-            /** Agent */
-            agent: string;
-            /**
-             * Agent Id
-             * Format: uuid
-             */
-            agent_id: string;
-            /** Client */
-            client: string;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-        };
-        /** SetupAgentsOut */
-        SetupAgentsOut: {
-            /** Agents */
-            agents: components["schemas"]["SetupAgentOut"][];
-        };
         /** SetupCheckOut */
         SetupCheckOut: {
             /** Results */
@@ -47383,6 +47085,32 @@ export interface components {
             twins: components["schemas"]["SetupTwinOut"][];
             /** Used By */
             used_by: components["schemas"]["AgentRef"][];
+        };
+        /** SetupStepOut */
+        SetupStepOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "engine_key" | "own_keys" | "speech_data_use" | "language_model" | "carrier" | "stream_address" | "callback_address" | "meaning_search" | "price" | "voices";
+            /** Credentials */
+            credentials: string[];
+            /** Gives Address */
+            gives_address: boolean;
+            /** Label */
+            label: string;
+            /** Missing */
+            missing: string | null;
+            /** Model */
+            model: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Optional */
+            optional: boolean;
+            /** Panel */
+            panel: ("data_use" | "meaning_search" | "model_price" | "price" | "voices") | null;
+            /** Settings */
+            settings: string[];
         };
         /**
          * SetupTwinOut
@@ -49093,189 +48821,6 @@ export interface components {
             hours: string | null;
             /** Phone */
             phone: string | null;
-        };
-        /** SwitchAgentOut */
-        SwitchAgentOut: {
-            /** Agent */
-            agent: string;
-            /**
-             * Agent Id
-             * Format: uuid
-             */
-            agent_id: string;
-            /** Blocked */
-            blocked: string | null;
-            /** Campaigns */
-            campaigns: number;
-            /** Client */
-            client: string;
-            /** Language */
-            language: string | null;
-            /** Lines */
-            lines: number;
-            /** New Voice */
-            new_voice: string | null;
-            /** New Voice Language */
-            new_voice_language: string | null;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-            /** Voice */
-            voice: string | null;
-        };
-        /** SwitchCheckOut */
-        SwitchCheckOut: {
-            /**
-             * Code
-             * @enum {string}
-             */
-            code: "engine_key" | "own_keys" | "speech_data_use" | "language_model" | "carrier" | "stream_address" | "callback_address" | "meaning_search" | "price" | "voices";
-            /** Credentials */
-            credentials: string[];
-            /** Gives Address */
-            gives_address: boolean;
-            /** Label */
-            label: string;
-            /** Missing */
-            missing: string | null;
-            /** Model */
-            model: string | null;
-            /** Ok */
-            ok: boolean;
-            /** Optional */
-            optional: boolean;
-            /** Panel */
-            panel: ("data_use" | "meaning_search" | "model_price" | "price" | "voices") | null;
-            /** Settings */
-            settings: string[];
-        };
-        /** SwitchEngineOut */
-        SwitchEngineOut: {
-            /** Agents */
-            agents: number;
-            /** Checks */
-            checks: components["schemas"]["SwitchCheckOut"][];
-            /**
-             * Engine
-             * @enum {string}
-             */
-            engine: "fake" | "pipecat";
-            /** Held */
-            held: boolean;
-            /** Held Since */
-            held_since: string | null;
-            /** Label */
-            label: string;
-            /** Left Behind */
-            left_behind: number;
-            /** Ready */
-            ready: boolean;
-            /** Selected */
-            selected: boolean;
-        };
-        /** SwitchFailureOut */
-        SwitchFailureOut: {
-            /** Agent */
-            agent: string | null;
-            /**
-             * Agent Id
-             * Format: uuid
-             */
-            agent_id: string;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** Client */
-            client: string | null;
-            /** Code */
-            code: string;
-            /** Detail */
-            detail: string | null;
-            /**
-             * Tenant Id
-             * Format: uuid
-             */
-            tenant_id: string;
-            /** Trying */
-            trying: boolean;
-        };
-        /** SwitchPreviewOut */
-        SwitchPreviewOut: {
-            /** Agents */
-            agents: components["schemas"]["SwitchAgentOut"][];
-            /** Agents Total */
-            agents_total: number;
-            /** Calls Running */
-            calls_running: number;
-            /**
-             * To
-             * @enum {string}
-             */
-            to: "fake" | "pipecat";
-            /** To Label */
-            to_label: string;
-            to_move: components["schemas"]["ClientsToMoveOut"];
-            /** Trial Number Left */
-            trial_number_left: string | null;
-        };
-        /** SwitchRetryIn */
-        SwitchRetryIn: {
-            /** Agent Id */
-            agent_id?: string | null;
-        };
-        /** SwitchRetryOut */
-        SwitchRetryOut: {
-            /** Queued */
-            queued: number;
-        };
-        /** SwitchRunOut */
-        SwitchRunOut: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Failures */
-            failures: components["schemas"]["SwitchFailureOut"][];
-            /** Finished At */
-            finished_at: string | null;
-            /**
-             * From Engine
-             * @enum {string}
-             */
-            from_engine: "fake" | "pipecat";
-            /** From Label */
-            from_label: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Moved */
-            moved: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "running" | "paused" | "done" | "cancelled";
-            /**
-             * To Engine
-             * @enum {string}
-             */
-            to_engine: "fake" | "pipecat";
-            /** To Label */
-            to_label: string;
-            /** Total */
-            total: number;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
         };
         /** SwitchesIn */
         SwitchesIn: {
@@ -57583,75 +57128,6 @@ export interface operations {
             header?: never;
             path: {
                 tenant_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JourneyOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    change_number_engine_v1_admin_new_numbers__tenant_id__engine_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeEngineIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JourneyOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    release_old_number_v1_admin_new_numbers__tenant_id__numbers__number_id__release_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Confirm-Action"?: string | null;
-            };
-            path: {
-                tenant_id: string;
-                number_id: string;
             };
             cookie?: never;
         };
@@ -84232,35 +83708,6 @@ export interface operations {
             };
         };
     };
-    callers_have_it_v1_new_number_callers_told_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NewNumberOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     start_new_number_v1_new_number_start_post: {
         parameters: {
             query?: never;
@@ -86399,7 +85846,7 @@ export interface operations {
             };
         };
     };
-    agents_on_engine_v1_ops_engine_setup__engine__agents_get: {
+    read_engine_setup_v1_ops_engine_setup__engine__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -86416,44 +85863,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SetupAgentsOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    move_one_agent_v1_ops_engine_setup__engine__agents_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-confirm-action"?: string | null;
-            };
-            path: {
-                engine: "fake" | "pipecat";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MoveOneIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MoveOneOut"];
+                    "application/json": components["schemas"]["EngineSetupOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -86549,70 +85959,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupCheckOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    engine_is_gone_v1_ops_engine_setup__engine__gone_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-confirm-action"?: string | null;
-            };
-            path: {
-                engine: "fake" | "pipecat";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EngineLeftOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    left_on_engine_v1_ops_engine_setup__engine__left_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                engine: "fake" | "pipecat";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EngineLeftOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -86744,225 +86090,6 @@ export interface operations {
                 };
                 content: {
                     "audio/mpeg": string;
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    read_engine_switch_v1_ops_engine_switch_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EngineSwitchOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    start_engine_switch_v1_ops_engine_switch_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-confirm-action"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EngineSwitchIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EngineSwitchOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    read_clients_to_move_v1_ops_engine_switch_numbers_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClientsToMoveOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    pause_engine_switch_v1_ops_engine_switch_pause_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-confirm-action"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EngineSwitchOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    preview_engine_switch_v1_ops_engine_switch_preview_get: {
-        parameters: {
-            query: {
-                to: "fake" | "pipecat";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SwitchPreviewOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    resume_engine_switch_v1_ops_engine_switch_resume_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-confirm-action"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EngineSwitchOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    retry_engine_switch_v1_ops_engine_switch_retry_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SwitchRetryIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SwitchRetryOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

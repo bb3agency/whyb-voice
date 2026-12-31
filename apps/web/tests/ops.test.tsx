@@ -278,7 +278,7 @@ function configRoutes(
     // The rate-card panel shares this screen too, and is stubbed for the same reason.
     [OPS_RATE_CARD_PATH]: OPS_RATE_CARD,
     // The voice-engine section mounts the engine minute-price panel.
-    [ENGINE_MINUTE_PRICES_PATH]: { prices: [], costs: [], engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
+    [ENGINE_MINUTE_PRICES_PATH]: { prices: [], costs: [], engine_in_use: "pipecat", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     [OPS_SECRETS_PATH]: secretsList(),
     [`${OPS_SECRETS_PATH}/kek`]: kekState(),
     ...extra,

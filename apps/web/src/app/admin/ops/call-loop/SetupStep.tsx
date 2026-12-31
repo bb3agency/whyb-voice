@@ -19,8 +19,9 @@ import {
   useAnswerAddress,
   useCarrierBalance,
   type CarrierBalance as Balance,
+  type EngineName,
+  type SetupCheckStep,
 } from "@/lib/api/engineSetup";
-import type { EngineName, SwitchCheck } from "@/lib/api/engineSwitch";
 import { formatINR } from "@/lib/numberDisplay";
 import { useOpsConfig, type ConfigField } from "@/lib/api/opsConfig";
 import { useSecrets } from "@/lib/api/opsSecrets";
@@ -49,7 +50,7 @@ export function SetupStep({
   secrets,
 }: {
   engine: EngineName;
-  check: SwitchCheck;
+  check: SetupCheckStep;
   settings: AdminAccess;
   secrets: AdminAccess;
 }) {
@@ -158,7 +159,7 @@ function SettingRows({ keys, access }: { keys: readonly string[]; access: AdminA
         fields.length > 0 && (
           <div className={STEP_ROWS}>
             {fields.map((field) => (
-              // It is for this engine by being on its page, so "only for…" is not said on each row.
+              // It is for our loop by being on its page, so "only for…" is not said on each row.
               <ConfigRow
                 key={field.key}
                 field={{ ...field, used_by_current_engine: true }}

@@ -16,10 +16,7 @@ const TURN: Record<JourneyStep, ClientJourney["turn"]> = {
   fix: "operator",
   number: "operator",
   confirm: "client",
-  switch: "operator",
   line: "client",
-  callers: "client",
-  release: "operator",
   done: "nobody",
 };
 
@@ -43,12 +40,10 @@ export function journey(
     application: null,
     in_own_name: false,
     new_numbers: [],
-    old_numbers: [{ id: `${id}-old`, e164: "+918035001234", held_by: "Exotel", answers: true }],
     certificate_wanted: null,
     certificate_came: false,
     note: null,
     told_at: null,
-    can_change_engine: false,
     ...over,
   };
 }
@@ -70,7 +65,7 @@ export const JOURNEYS: ClientJourney[] = [
   journey("t1", "Sri Clinic", "send"),
   journey("t2", "Asha Motors", "business"),
   journey("t4", "Vani Schools", "business"),
-  journey("t5", "Kiran Estates", "callers", {
+  journey("t5", "Kiran Estates", "line", {
     in_own_name: true,
     told_at: "2026-12-02T05:30:00Z",
     new_numbers: [{ id: "n5", e164: "+918047110001", held_by: "Our own call loop", answers: true }],
@@ -96,10 +91,8 @@ export function newNumber(step: NewNumber["step"], over: Partial<NewNumber> = {}
   return {
     step,
     e164: null,
-    old_numbers: ["+918035001234"],
     note: null,
     certificate: null,
-    forwarded: [],
     inr_per_month: "499.00",
     ...over,
   };

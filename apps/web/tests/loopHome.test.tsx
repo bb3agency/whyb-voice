@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { LoopHome } from "@/app/admin/ops/engine/[engine]/LoopHome";
+import { LoopHome } from "@/app/admin/ops/call-loop/LoopHome";
 import { LOOP_PLACE_PATH, moveLoopConfirmation, type LoopPlaces } from "@/lib/api/loopPlace";
 
 import { LOOP_PLACES, PASSED } from "./fixtures/loopPlaces";

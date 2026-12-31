@@ -175,7 +175,7 @@ describe("the landing page's claims", () => {
 
   /**
    * How many calls run at once is the voice platform's per-account line limit
-   * (`Settings.bolna_max_concurrent_calls`, inbound and outbound together),
+   * (`Settings.pipecat_max_concurrent_calls`, inbound and outbound together),
    * so no public page may promise a caller count or that nobody ever waits.
    */
   it("promises no number of simultaneous callers", () => {

@@ -10,26 +10,14 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { ConfirmDialog } from "@/components/confirmDialog";
 import { Section } from "@/components/console/section";
 import { FileDrop } from "@/components/fileDrop";
-import {
-  FIELD,
-  NoticeBox,
-  PRIMARY_BUTTON,
-  ProblemNotice,
-  RestrictionNote,
-  SECONDARY_BUTTON_SM,
-  Skeleton,
-  formatPhone,
-} from "@/components/ui";
+import { FIELD, NoticeBox, PRIMARY_BUTTON, ProblemNotice, RestrictionNote, formatPhone } from "@/components/ui";
 import { useCampaignNumbers } from "@/lib/api/campaigns";
-import { useForwarding, useChangeLine, type ForwardedLine } from "@/lib/api/forwarding";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import {
   useAskForNumber,
-  useCallersTold,
   type CertificateKind,
   type NewNumber,
 } from "@/lib/api/newNumbers";
@@ -41,23 +29,21 @@ import {
   fileProblem,
   useUploadKycDocument,
 } from "@/lib/api/verifyBusiness";
-import { EXISTING_SECTION } from "@/lib/phoneNumbersSection";
 
 import { useVoiceOff } from "../inbound/lineStatus";
 
 const FULL = "w-full justify-center sm:w-auto";
 
-/** Steps as the business counts them: its papers, the approval, the number, its callers. */
+/** Steps as the business counts them: its papers, the approval, the number. */
 const PLACE: Record<Exclude<NewNumber["step"], "not_started" | "done" | "waiting">, number> = {
   business: 1,
   certificate: 1,
   choose: 3,
   confirm: 3,
   line: 3,
-  callers: 4,
 };
 
-const PLACE_NAMES = ["your papers", "the approval", "your number", "your callers"];
+const PLACE_NAMES = ["your papers", "the approval", "your number"];
 
 export function NewNumberTask({ task }: { task: NewNumber }) {
   if (task.step === "not_started" || task.step === "done") return null;
@@ -65,7 +51,7 @@ export function NewNumberTask({ task }: { task: NewNumber }) {
   return (
     <Section panel title="Your new number">
       <div className="space-y-4">
-        <p className="text-meta tabular-nums text-ink-muted">Step {place} of 4: {PLACE_NAMES[place - 1]}</p>
+        <p className="text-meta tabular-nums text-ink-muted">Step {place} of 3: {PLACE_NAMES[place - 1]}</p>
         {/* First: it says why we ask, which the form below it does not. */}
         <FromUs note={task.note} tone={task.step === "waiting" ? "neutral" : "warn"} />
         <Body task={task} />
@@ -84,14 +70,9 @@ function FromUs({ note, tone = "neutral" }: { note: string | null; /** `warn` wh
   );
 }
 
-/** The task's words for the screen that does it itself: our note, and that the old number stays. */
+/** The task's words for the screen that does it itself: our note. */
 export function NewNumberWords({ task }: { task: NewNumber }) {
-  return (
-    <>
-      <KeepsWorking numbers={task.old_numbers} />
-      <FromUs note={task.note} />
-    </>
-  );
+  return <FromUs note={task.note} />;
 }
 
 /**
@@ -117,9 +98,7 @@ function Body({ task }: { task: NewNumber }) {
               Verify your business
             </Link>
           }
-        >
-          <KeepsWorking numbers={task.old_numbers} />
-        </Says>
+        />
       );
     case "certificate":
       return <Certificate wanted={task.certificate ?? "registration"} />;
@@ -133,29 +112,17 @@ function Body({ task }: { task: NewNumber }) {
               Confirm it
             </Link>
           }
-        >
-          <KeepsWorking numbers={task.old_numbers} />
-        </Says>
+        />
       );
     case "line":
       return (
         <NobodyAnswers number={task.e164} />
       );
-    case "callers":
-      return <Callers task={task} />;
     default:
       return task.e164 ? (
-        <Says number={task.e164} lead="It is yours. We will write when it starts answering.">
-          {task.old_numbers.length > 0 && (
-            <p className="text-body text-ink-muted">
-              Keep giving people {oldOnes(task.old_numbers, "your old numbers")} until then.
-            </p>
-          )}
-        </Says>
+        <Says number={task.e164} lead="It is yours. We will write when it starts answering." />
       ) : (
-        <Says lead="We are getting it for you. Nothing to do now.">
-          <KeepsWorking numbers={task.old_numbers} />
-        </Says>
+        <Says lead="We are getting it for you. Nothing to do now." />
       );
   }
 }
@@ -206,35 +173,17 @@ function Says({
   number,
   lead,
   action,
-  children,
 }: {
   number?: string | null;
   lead: string;
   action?: ReactNode;
-  children?: ReactNode;
 }) {
   return (
     <div className="space-y-3">
       {number && <p className="text-heading tabular-nums text-ink">{formatPhone(number)}</p>}
       <p className="max-w-prose text-body text-ink">{lead}</p>
-      {children}
       {action}
     </div>
-  );
-}
-
-/** One old number by itself, more than one by `several`: the list below names them. */
-function oldOnes(numbers: string[], several: string): string {
-  return numbers.length === 1 ? formatPhone(numbers[0]!) : several;
-}
-
-function KeepsWorking({ numbers }: { numbers: string[] }) {
-  if (numbers.length === 0) return null;
-  return (
-    <p className="text-body text-ink-muted">
-      {oldOnes(numbers, "Your old numbers")} {numbers.length === 1 ? "keeps" : "keep"} working until
-      the new one is ready.
-    </p>
   );
 }
 
@@ -295,116 +244,6 @@ function Certificate({ wanted }: { wanted: CertificateKind }) {
       />
       <ProblemNotice error={upload.error} />
     </div>
-  );
-}
-
-/** The new number answers: send callers to it, then say so. Only then does the old one go. */
-function Callers({ task }: { task: NewNumber }) {
-  const { session } = useClientRealm();
-  const told = useCallersTold(session);
-  const feedback = useActionFeedback(told, {
-    errorDisplay: "inline",
-    successToast: "Thank you. We will stop the old number.",
-  });
-  const write = useWriteAccess(session, "org:manage", "say your callers have it");
-  const forwarding = useForwarding(session);
-  const [asking, setAsking] = useState(false);
-  const still = task.forwarded.filter((line) => !line.reaches_new);
-  const newId = forwarding.data?.whyb_numbers.find((n) => n.e164 === task.e164)?.id;
-  return (
-    <div className="space-y-4">
-      <Says number={task.e164} lead="Your new number is answering. Send your callers to it." />
-      {still.length > 0 && forwarding.error != null && (
-        <ProblemNotice what="Your existing number did not load." error={forwarding.error} onRetry={() => void forwarding.refetch()} />
-      )}
-      {still.length > 0 && forwarding.isLoading && <Skeleton rows={1} label="Loading your existing number" />}
-      {still.length > 0 && newId && (
-        <ul className="divide-y divide-line">
-          {still.map((line) => {
-            const own = forwarding.data?.lines.find((one) => one.id === line.id);
-            return own ? <Forwarded key={line.id} line={own} newId={newId} canMove={write.allowed} /> : null;
-          })}
-        </ul>
-      )}
-      <p className="max-w-prose text-body text-ink-muted">
-        Change it on your website, Google and your cards too.
-      </p>
-      <RestrictionNote reason={write.reason} />
-      <ActionButton
-        className={FULL}
-        disabled={!write.allowed || still.length > 0}
-        waitingFor={still.length > 0 ? "Move your existing number first." : null}
-        onClick={() => {
-          told.reset();
-          setAsking(true);
-        }}
-      >
-        My callers have it
-      </ActionButton>
-      {asking && (
-        <ConfirmDialog
-          title="Do your callers have the new number?"
-          confirmLabel="Yes, they have it"
-          pendingLabel="Saving…"
-          status={feedback.status}
-          error={told.error}
-          onCancel={() => setAsking(false)}
-          onConfirm={() => told.mutate(undefined, { onSuccess: () => setAsking(false) })}
-        >
-          <p>
-            {oldOnes(task.old_numbers, "Your old numbers")} will stop soon after. People who still ring{" "}
-            {task.old_numbers.length === 1 ? "it" : "them"} will not reach you.
-          </p>
-        </ConfirmDialog>
-      )}
-    </div>
-  );
-}
-
-/** An existing number of this business that still rings the old one, or is not tested yet. */
-function Forwarded({ line, newId, canMove }: { line: ForwardedLine; newId: string; canMove: boolean }) {
-  const { session, href } = useClientRealm();
-  const change = useChangeLine(session, line.id);
-  const feedback = useActionFeedback(change, { errorDisplay: "inline" });
-  const moved = line.whyb_number_id === newId;
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0">
-        <p className="text-body text-ink">
-          Your number <span className="whitespace-nowrap tabular-nums">{formatPhone(line.e164)}</span>
-        </p>
-        <p className="text-meta text-ink-muted">
-          {moved ? "Dial the new code on that phone, then test it." : "Still goes to your old number."}
-        </p>
-      </div>
-      {moved ? (
-        <Link
-          href={href(`/c/${session.orgSlug}/phone-number?section=${EXISTING_SECTION}`)}
-          className={SECONDARY_BUTTON_SM}
-        >
-          Get the code and test
-        </Link>
-      ) : (
-        <ActionButton
-          variant="secondary-sm"
-          status={feedback.status}
-          pendingLabel="Changing…"
-          disabled={!canMove}
-          onClick={() =>
-            feedback.run({
-              line_kind: line.line_kind,
-              carrier: line.carrier,
-              mode: line.mode,
-              ring_seconds: line.ring_seconds,
-              whyb_number_id: newId,
-            })
-          }
-        >
-          Send it to the new number
-        </ActionButton>
-      )}
-      <ProblemNotice error={change.error} />
-    </li>
   );
 }
 
