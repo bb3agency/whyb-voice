@@ -27,7 +27,7 @@ from tests.follow_ups_runs_test import (
     _tick,
 )
 from tests.follow_ups_support import publish
-from whyb_shared.calling_window import ist_wall_clock
+from whyb_shared.calling_window import IST, ist_wall_clock
 from whyb_shared.engine import CallContext
 
 __all__ = ["_daytime"]
@@ -60,6 +60,10 @@ async def test_a_time_taken_on_a_call_is_not_rung_about_while_it_is_fresh(
     monkeypatch.setattr(rules, "within_window", lambda _: True)
     tenant_id, agent_id, _ = await clinic(reminder_minutes=120)
     now = datetime.now(UTC)
+    # Both times are later the same day: in the evening, a few hours ahead is tomorrow, whose
+    # reminder waits for calls to open.
+    morning = datetime(2026, 8, 11, 10, tzinfo=IST)
+    monkeypatch.setattr(rules, "ist_wall_clock", lambda at: morning + (at - now))
     fresh = await _taken_on_a_call(tenant_id, agent_id, now + timedelta(hours=3))
     assert (fresh.next_call_at, fresh.no_call_reason) == (None, "just_told")
     later = await _taken_on_a_call(
