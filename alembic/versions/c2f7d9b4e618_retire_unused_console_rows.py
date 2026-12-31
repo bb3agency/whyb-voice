@@ -31,6 +31,9 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 RETIRED_KEYS = (
+    "number_provider",
+    "pe_verification_max_age_days",
+    "public_quality_page_enabled",
     "retrieval_shadow_arm",
     "retrieval_shadow_tenant_ids",
     "supermemory_base_url",

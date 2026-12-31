@@ -5607,7 +5607,7 @@ const ADMIN_SCREENS: Screen[] = [
     },
   },
   {
-    // D-944: the fleet by language, this week measured, the public page off.
+    // D-944: the fleet by language, this week measured.
     file: "admin/ops/reply-speed/page.tsx",
     realm: "admin",
     element: () => <ReplySpeedPage />,
@@ -5620,7 +5620,6 @@ const ADMIN_SCREENS: Screen[] = [
         ...REPLY_SPEED_FIXTURE,
         clients: 3,
         complete: true,
-        public_page_enabled: false,
       },
     },
   },

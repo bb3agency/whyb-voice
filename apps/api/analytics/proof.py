@@ -117,9 +117,6 @@ class FleetReplySpeedOut(ReplySpeedOut):
     clients: int
     #: False when the window held more than `MAX_SPEED_CALLS` calls.
     complete: bool
-    #: The console flag for a public page (`public_quality_page_enabled`). Nothing public
-    #: serves these figures; the field says whether one may.
-    public_page_enabled: bool
 
 
 def language_key(tag: str | None) -> str:
@@ -278,7 +275,6 @@ async def fleet_reply_speed(
         current_week_partial=today != starts[-1] + timedelta(days=6),
         clients=len({r[6] for r in kept}),
         complete=complete,
-        public_page_enabled=get_settings().public_quality_page_enabled,
     )
 
 

@@ -1246,8 +1246,8 @@ async def read_reply_speed_by_language(
     weeks: int = Query(SPEED_DEFAULT_WEEKS, ge=1, le=SPEED_MAX_WEEKS),
     _: Principal = Depends(requires("ops:manage", realm="admin")),
 ) -> FleetReplySpeedOut:
-    """The figures a public quality page would use, which nothing public serves while
-    `public_quality_page_enabled` is off. No audit row, for `read_reply_times`' reason."""
+    """The figures a public quality page would use; nothing public serves them. No audit row,
+    for `read_reply_times`' reason."""
     return await fleet_reply_speed(session, weeks=weeks)
 
 

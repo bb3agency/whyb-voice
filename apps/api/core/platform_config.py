@@ -800,15 +800,14 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "partner_referral_reward_inr": AppliesRule(
         LIVE, "a reward already credited keeps its amount; the next is credited at the new one"
     ),
-    # Both read through `get_settings()` inside the blocker that uses them, once per
-    # launch preview / dispatch tick — so counsel's answer takes effect within one poll
-    # interval rather than on the next deploy, which is the whole reason they are config.
+    # Read through `get_settings()` inside the blocker that uses it, once per launch
+    # preview / dispatch tick — so counsel's answer takes effect within one poll interval
+    # rather than on the next deploy, which is the whole reason it is config.
     "campaign_consent_max_age_days": AppliesRule(
         LIVE,
         "read once per launch check and once per dispatch tick — a tick already running "
         "keeps the value it read, and the next one (≤30s later) uses the new one",
     ),
-    "pe_verification_max_age_days": AppliesRule(LIVE),  # compliance/registration, per check
     # Read by each run of the complaint jobs (`workers/carrier_complaints`).
     "ucc_proof_warn_hours": AppliesRule(LIVE),
     "ucc_complainants_alarm": AppliesRule(LIVE),
@@ -837,7 +836,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # the property AUTH-MIGRATION §5 step 5 depends on for "flip back" to be a real option.
     "first_party_auth_enabled": AppliesRule(LIVE),
     "payment_provider": AppliesRule(LIVE),  # billing/payments.payment_capability()
-    "number_provider": AppliesRule(LIVE),  # campaigns/provisioning, per call
     # Read per request by `campaigns/provisioning.number_provisioning_capability()`;
     # nothing caches it, so an operator who lands the VNO paperwork opens the path
     # without a restart — and one who has to withdraw it closes it just as fast.
@@ -984,8 +982,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read on every load of the Response time report (D-770, D-896).
     "reply_time_typical_target_ms": AppliesRule(LIVE),
     "reply_time_slow_target_ms": AppliesRule(LIVE),
-    # Read on every load of the admin reply-speed-by-language screen (D-944).
-    "public_quality_page_enabled": AppliesRule(LIVE),
     # Each agent's known facts are spliced into its instructions at publish (D-1142), so both
     # republish every live agent. A higher ceiling is filled by the next choice of facts
     # (`apps/workers/hot_facts.py`, nightly or on a knowledge change); a lower one cuts the
