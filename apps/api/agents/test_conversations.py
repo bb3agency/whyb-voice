@@ -143,11 +143,8 @@ JudgedFix = Literal["script_step", "knowledge", "objection"]
 Probe = Literal["ai", "recording", "stop_calling", "person"]
 Category = Literal["business", "edge", "objection", "compliance"]
 Source = Literal["generated", "standard", "saved", "retest", "real"]
-#: The setting a `setting` failure points at.
-SettingArea = Literal["handover", "agreements"]
 ImproveStop = Literal["completed", "no_change", "nothing_fixable_by_script", "budget", "failed"]
 
-FIX_KINDS: Final[tuple[str, ...]] = get_args(FixKind)
 JUDGED_FIXES: Final[tuple[str, ...]] = get_args(JudgedFix)
 #: What the judge says went wrong: the task, only how it sounded (D-828), or nothing.
 JUDGED_FAULTS: Final[tuple[str, ...]] = ("none", "task", "wording")
@@ -2186,7 +2183,6 @@ __all__ = [
     "ENOUGH_REAL_CALLS",
     "FEW_GENERATED",
     "FIXABLE_BY_SCRIPT",
-    "FIX_KINDS",
     "HAND_OVER_TEST_LIMIT",
     "IMPROVE_JOB",
     "IMPROVE_PENDING_S",

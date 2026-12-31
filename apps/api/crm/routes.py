@@ -720,10 +720,6 @@ async def retranslate_call(
 #     whole contact list with full phone numbers. A filter that silently did nothing is
 #     the one failure this route must never have, so the request fails instead — and the
 #     saved-view read is where a stale reference is pruned VISIBLY (`crm.saved_views`).
-_COLUMNS_Q = Query(
-    None,
-    description="Comma-separated column keys, in display order. Omit for every column.",
-)
 _FIELD_FILTER_Q = Query(
     default_factory=list,
     alias="f",
@@ -1174,7 +1170,7 @@ async def export_leads(
     audited, and a narrower request is not a cheaper permission.
 
     The COLUMN CHOOSER and the FACETS mean exactly what they mean on the list — see
-    `_COLUMNS_Q` for why an unknown column is dropped and an unknown facet is refused.
+    `_FIELD_FILTER_Q` for why an unknown column is dropped and an unknown facet is refused.
     That mirroring is a correctness requirement here rather than a nicety: the screen and
     the file must not disagree about which rows and which columns, because the file is the
     one carrying the whole contact list out of the building in a single click.
@@ -1331,7 +1327,7 @@ async def bulk_leads(
     session: Session,
     request: Request,
     # The FILTER scope's rows, in the SAME query parameters and with the same meanings
-    # as `POST /v1/leads/search` and `POST /v1/leads/export.csv` (`_COLUMNS_Q` above argues the
+    # as `POST /v1/leads/search` and `POST /v1/leads/export.csv` (`_FIELD_FILTER_Q` above argues the
     # asymmetry between an unknown column and an unknown filter; only filters apply
     # here, so an unknown one is refused). `columns` is deliberately absent: a bulk
     # action changes rows, and which COLUMNS you were looking at cannot narrow it.

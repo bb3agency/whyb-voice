@@ -52,10 +52,6 @@ log = get_logger(__name__)
 
 JOB_NAME: Final = WEAVE_JOB
 
-#: The job `alembic/versions/f2477c8d623d` queues for each account whose notice switch it
-#: turned back on (D-1021).
-REFRESH_JOB: Final = "refresh_account_notices"
-
 #: The wait before asking again when every line went unwritten because no writer answered.
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (60.0, 300.0)
 #: The refusal a later attempt may not meet: the model was asked and did not answer. Not a
@@ -434,7 +430,6 @@ async def refresh_account_notices(ctx: dict[str, Any], payload: dict[str, Any]) 
 
 __all__ = [
     "JOB_NAME",
-    "REFRESH_JOB",
     "put_holder_live",
     "refresh_account_notices",
     "weave_holder_opening_notices",

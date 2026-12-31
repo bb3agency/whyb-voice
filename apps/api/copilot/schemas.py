@@ -810,7 +810,7 @@ class CopilotDoneEvent(BaseModel):
     metered: bool = False
 
 
-#: How a person can rate one Pip answer (D-937; `models.VOTES`, `models.VOTE_REASONS`).
+#: How a person can rate one Pip answer (D-937).
 CopilotVote = Literal["up", "down"]
 CopilotVoteReason = Literal["wrong", "not_done", "too_slow", "misunderstood", "other"]
 

@@ -15,7 +15,7 @@ from apps.api.follow_ups import definition as d
 from apps.api.follow_ups.models import MAX_NAME_CHARS
 
 FollowUpStatus = Literal["draft", "live", "paused", "off"]
-#: Why a Follow-up is paused when no person paused it (`models.PAUSE_REASONS`).
+#: Why a Follow-up is paused when no person paused it.
 FollowUpPauseReason = Literal["account_reopened"]
 RunStatus = Literal["running", "waiting", "done", "stopped"]
 StarterKey = Literal[

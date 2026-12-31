@@ -56,7 +56,6 @@ from apps.api.agents.test_conversations import (
     AUTO_STOP_NOTES,
     ENOUGH_REAL_CALLS,
     FEW_GENERATED,
-    IMPROVE_JOB,
     MAX_GENERATED,
     MAX_SAVED,
     MAX_TURNS,
@@ -134,7 +133,6 @@ log = get_logger(__name__)
 
 #: The ARQ names; `agents/test_conversations` is the enqueue side's spelling.
 JOB_NAME: Final = RUN_JOB
-IMPROVE_JOB_NAME: Final = IMPROVE_JOB
 
 #: Seconds between messages, so one run's turns do not arrive at our model as a burst.
 PAUSE_S: Final = 4.0
@@ -1157,7 +1155,6 @@ __all__ = [
     "FROM_REAL_CALLS_NOTE",
     "IMPROVE_CRASHED_CODE",
     "IMPROVE_FAILED_NOTE",
-    "IMPROVE_JOB_NAME",
     "JOB_NAME",
     "NO_EDITS_NOTE",
     "NO_HOLDER_NOTE",

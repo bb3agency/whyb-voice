@@ -41,16 +41,12 @@ from typing import Final
 from urllib.parse import quote, urlencode
 from uuid import UUID
 
-from apps.api.actions import oauth
 from apps.api.actions.schema import PreparedRequest
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.crm.performance import IST_ZONE
 
 log = get_logger(__name__)
-
-#: Read availability, insert events — no full `calendar` scope, which could delete anything.
-CALENDAR_SCOPES = oauth.GOOGLE_CALENDAR_SCOPES
 
 #: Every caller of ours is in India; the calendar is asked and written in India time.
 CALENDAR_TIME_ZONE: Final = IST_ZONE
@@ -248,7 +244,6 @@ def build_stop(*, channel_id: str, resource_id: str, access_token: str) -> Prepa
 __all__ = [
     "BOOKED_ON_A_CALL",
     "BOOKING_MARK",
-    "CALENDAR_SCOPES",
     "CALENDAR_TIME_ZONE",
     "MARK",
     "SAID_MARK",

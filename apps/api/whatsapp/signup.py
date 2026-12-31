@@ -77,7 +77,6 @@ CONNECTED_ACTION: Final = "whatsapp.connected"
 #: The audit action of a Reconnect: not counted against Meta's weekly onboarding limit.
 RECONNECTED_ACTION: Final = "whatsapp.reconnected"
 SEED_TEMPLATES_JOB: Final = "seed_whatsapp_templates"
-ONBOARDING_WINDOW: Final = timedelta(days=7)
 #: Alarm when the week's count reaches this share of the limit.
 LIMIT_WARNING_SHARE: Final = 0.8
 

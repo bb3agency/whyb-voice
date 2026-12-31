@@ -133,11 +133,6 @@ class PromptSize:
     def over_target(self) -> bool:
         return self.script_chars > SCRIPT_TARGET_CHARS
 
-    def longest_script_parts(self, count: int = 3) -> tuple[SizePart, ...]:
-        """The owner's longest sections, the ones worth shortening first."""
-        parts = [p for p in self.script_parts if p.key not in {"fence", "separator"}]
-        return tuple(sorted(parts, key=lambda p: p.chars, reverse=True)[:count])
-
 
 def script_parts(script: str) -> tuple[SizePart, ...]:
     """The fenced client script as its sections. A section runs from a line starting with

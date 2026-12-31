@@ -74,8 +74,6 @@ SLUG: Final = "whyb"
 #: The name as a voice must be given it. A text-to-speech model reads "WHYB" as one word;
 #: the founder says it letter by letter (12 Dec 2026).
 SPOKEN_PRODUCT: Final = "W H Y B Voice"
-#: The one-line description under the name in an email footer.
-TAGLINE: Final = "We Help Your Business."
 #: The registrable domain, defined in `core/console_links` with the hosts under it.
 DOMAIN: Final = _DOMAIN
 #: What every email shows is served by the web app from `apps/web/public/brand/email/` and drawn by
@@ -113,7 +111,6 @@ __all__ = [
     "SPOKEN_PRODUCT",
     "SUCCESS",
     "SURFACE",
-    "TAGLINE",
     "TEXT",
     "TEXT_FAINT",
     "TEXT_MUTED",

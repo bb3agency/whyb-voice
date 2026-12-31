@@ -17,7 +17,7 @@ Phone numbers are returned to the operator (they must pick one) and never logged
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Annotated, Final
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
@@ -37,8 +37,6 @@ from apps.api.engine import get_engine
 from apps.api.engine.hosted_platform import engine_platform_label
 
 log = get_logger(__name__)
-
-TRIAL_NUMBER_KEY: Final = "trial_caller_number"
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,7 +251,6 @@ async def read_trial_number(principal: TrialNumberReader) -> TrialNumberOut:
 
 
 __all__ = [
-    "TRIAL_NUMBER_KEY",
     "TrialNumberCandidate",
     "assert_trial_number_selectable",
     "recorded_number_digits",

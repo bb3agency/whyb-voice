@@ -63,7 +63,6 @@ from whyb_shared.spoken_guard import (
 from apps.api.agents.call_rules import (
     ANSWERED_CALL_RULE,
     ANSWERED_OPENING_RULE,
-    OPENING_LINE_MAX_CHARS,
     PLACED_OPENING_RULE,
     PLACED_REASON_RULE,
     opening_asked,
@@ -74,7 +73,7 @@ from apps.api.agents.call_rules import (
 from apps.api.agents.script_lint import NAME_PLACEMENT_RULE, LintContext, spoken_line_problems
 from apps.api.core.logging import get_logger
 from apps.api.tenancy.business_copy import provider_problem
-from apps.workers.extraction import ASSIST_LADDER_LEGS, ASSIST_TIMEOUT_S, TenantModelLeg
+from apps.workers.extraction import TenantModelLeg
 from apps.workers.script_assist import JsonAnswer, ScriptBrief, UnusableAnswerError, ask_json
 
 log = get_logger(__name__)
@@ -82,11 +81,6 @@ log = get_logger(__name__)
 OPENING_PATH: Final = "opening_line"
 #: Where a "both" agent's opening on the calls it places is kept (D-920).
 PLACED_PATH: Final = "outbound_opening_line"
-OPENING_MAX_CHARS: Final = OPENING_LINE_MAX_CHARS
-
-#: The longest the writer can take: one assist ladder. A caller with a job deadline starts it
-#: only when this much is left.
-OPENING_WRITER_BUDGET_S: Final = ASSIST_LADDER_LEGS * ASSIST_TIMEOUT_S
 
 OPENING_WRITER_INSTRUCTION: Final = (
     f"You write the opening line of an AI phone agent for {BUSINESS_FRAME}: the words "
@@ -163,7 +157,7 @@ def opening_problems(
     business_name: str = "",
 ) -> list[str]:
     """Every rule an opening line breaks, each as the sentence a model is sent to repair it:
-    at most `OPENING_MAX_CHARS` (plus the room a notice said in it earns), ending on a
+    at most `OPENING_LINE_MAX_CHARS` (plus the room a notice said in it earns), ending on a
     question, no textbook word, every word in the language's own letters apart from `names`
     (D-861, D-864), and placed for what comes before it (D-865): after the agent's
     introduction (`introduced`) it neither greets nor says `names`; said first, it greets or
@@ -506,9 +500,7 @@ async def write_opening(
 
 __all__ = [
     "LINE_PLACED_TASK",
-    "OPENING_MAX_CHARS",
     "OPENING_PATH",
-    "OPENING_WRITER_BUDGET_S",
     "OPENING_WRITER_INSTRUCTION",
     "PLACED_TASK",
     "WrittenOpening",

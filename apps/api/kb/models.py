@@ -501,7 +501,7 @@ class KbUpload(PKMixin, TimestampMixin, Base):
     digest: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     digest_state: Mapped[str | None] = mapped_column(Text)
     #: Whether calls may use a source written for investors or staff, or marked private
-    #: (`digest.CallsUse`); None where there is nothing to ask.
+    #: (`asked`, `yes` or `no`); None where there is nothing to ask.
     calls_use: Mapped[str | None] = mapped_column(Text)
 
 

@@ -2301,8 +2301,6 @@ _EDIT_PARTS: Final = (
     "outbound_opening_line",
     "ending",
 )
-#: What an edit's place is called when it is every step at once.
-EVERY_STEP: Final = "every_step"
 
 EDIT_MAP_INSTRUCTION: Final = (
     "You decide WHERE an owner's change to an AI phone agent's call script goes. You are "

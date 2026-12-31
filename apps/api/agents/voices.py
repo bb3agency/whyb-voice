@@ -91,16 +91,6 @@ GENDER_TAGS: Final[tuple[GenderTag, ...]] = ("female", "male")
 #: screen every time the vendor's list is re-read.
 CurationState = Literal["enabled", "disabled", "archived"]
 
-#: The state a NEWLY SYNCED voice arrives in. Named once so the column default, the sync's
-#: reasoning and the console's empty state cannot come to disagree about it.
-#:
-#: DISABLED, and this is the whole of the founder's requirement in one constant: *only the
-#: voices they add there are selectable*. A voice defaulting to `enabled` would mean the
-#: vendor adding a persona to their platform silently puts it in front of every client of
-#: every tenant, with no operator in the loop — the failure direction that cannot be undone
-#: by noticing it later, because by then somebody's agent is speaking it.
-ARRIVAL_CURATION_STATE: Final[CurationState] = "disabled"
-
 #: WHY A CATALOGUE ROW EXISTS (D-590). `synced` — a sync read it off the voice platform's
 #: list; `operator` — somebody typed its facts and they were verified against that list.
 #:
@@ -110,10 +100,6 @@ ARRIVAL_CURATION_STATE: Final[CurationState] = "disabled"
 #: operator added rather than with the vendor's whole catalogue, and a sync that cannot
 #: reclassify a typed row as a cache line it may overwrite.
 VoiceOrigin = Literal["synced", "operator"]
-
-#: The provenance a row gets when nothing says otherwise — the column default, and what the
-#: sync produces. Named so the migration, the model and the sync cannot disagree.
-DEFAULT_VOICE_ORIGIN: Final[VoiceOrigin] = "synced"
 
 
 #: There is no default TTS model: an agent with no voice id speaks whatever the leg that runs
@@ -504,8 +490,6 @@ def voice_tier_of_provider(provider: VoiceProvider, *, voice_id: str | None = No
 
 
 __all__ = [
-    "ARRIVAL_CURATION_STATE",
-    "DEFAULT_VOICE_ORIGIN",
     "GENDER_TAGS",
     "TONE_TAGS",
     "VOICE_TIER_OF_PROVIDER",

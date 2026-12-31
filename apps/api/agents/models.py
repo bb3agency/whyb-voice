@@ -1831,10 +1831,10 @@ class PlatformVoiceCatalogEntry(Base):
     #: *only the voices they enable are selectable*, by a client for their own agent or by
     #: an admin for anyone's.
     #:
-    #: It defaults to `disabled` (`voices.ARRIVAL_CURATION_STATE`) so a voice the vendor
-    #: adds to their platform cannot reach a client before somebody decides. The sync
-    #: NEVER writes it — `sync_voice_catalogue`'s upsert lists every other column by name —
-    #: so re-reading the vendor's list can neither enable nor disable anything.
+    #: It defaults to `disabled` so a voice the vendor adds to their platform cannot reach a
+    #: client before somebody decides. The sync NEVER writes it (`sync_voice_catalogue`'s
+    #: upsert lists every other column by name), so re-reading the vendor's list can neither
+    #: enable nor disable anything.
     #:
     #: It is read by `agents/hosted_voices.py` as ground zero of the client offer and by
     #: nothing on the publish path: `voices.catalogue()` still resolves a disabled voice's

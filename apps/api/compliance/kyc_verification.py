@@ -100,13 +100,6 @@ VERIFICATION_UNAVAILABLE_REASON = (
     "account is blocked by this that was not already."
 )
 
-SIGNATORY_VERIFIED_REASON = (
-    "Thank you — we have confirmed your identity as the authorised signatory. Because "
-    "this account is registered as a company rather than a sole proprietorship, we also "
-    "need to check the business itself against its public registry entry, which our "
-    "operations team does. Nothing further is needed from you."
-)
-
 
 @dataclass(frozen=True, slots=True)
 class VerificationRequest:
@@ -419,7 +412,6 @@ async def _audit(
 __all__ = [
     "REQUEST_CREATED",
     "RUN_TTL",
-    "SIGNATORY_VERIFIED_REASON",
     "VERIFICATION_UNAVAILABLE_REASON",
     "OutcomeResult",
     "RunConsent",

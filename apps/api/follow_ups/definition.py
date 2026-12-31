@@ -259,9 +259,6 @@ Step = Annotated[
     | EndStep,
     Field(discriminator="kind"),
 ]
-StepKind = Literal[
-    "call", "decide", "wait", "whatsapp", "assign", "set_status", "tell_team", "action", "end"
-]
 
 
 class Settings(_Strict):

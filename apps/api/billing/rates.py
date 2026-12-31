@@ -1743,8 +1743,6 @@ CARTESIA_STARTUP_PLAN: Final[CartesiaPlan] = CartesiaPlan(
 #: (~$37/1M) corroborates it to rounding — but corroboration of a REPORTED number is not a
 #: vendor statement of it (hard rule 11), and Scale can only ever be the cheapest plan above
 #: ~2,315 Cartesia call-minutes a month, which is a volume this platform is nowhere near.
-#: The rate is kept so the day somebody learns the fee, the plan is one line.
-CARTESIA_SCALE_OVERAGE_USD_PER_MILLION_CREDITS: Final[Decimal] = Decimal("38")
 
 #: The plans we can actually be on, cheapest fee first. Iterated by every function below, so
 #: adding Scale (or a grant tier) is one entry and no other edit.
@@ -3039,7 +3037,6 @@ __all__ = [
     "CARTESIA_MARGINAL_TTS_INR_PER_10K_CHARS",
     "CARTESIA_PLANS",
     "CARTESIA_PRO_PLAN",
-    "CARTESIA_SCALE_OVERAGE_USD_PER_MILLION_CREDITS",
     "CARTESIA_STARTUP_PLAN",
     "CARTESIA_VENDOR_CREDITS_PER_AUDIO_MINUTE",
     "CARTESIA_VOLUME_LADDER_CALL_MINUTES",

@@ -43,9 +43,7 @@ _NEUTRAL: Final = "_neutral"
 QUESTION_SLOT: Final = "{question}"
 _NO_QUESTION: Final = "Can you tell me more about how that works?"
 
-#: A caller line that is the business's own name, filled per account by `scenario_of`.
-BUSINESS_SLOT: Final = "{business}."
-#: Said in its place when the account has no name on file.
+#: Said for `{business}` in a caller line when the account has no name on file.
 _NO_BUSINESS_NAME: Final = "Hello"
 #: A caller turn with no words: what a silent line gives the agent.
 SILENCE: Final = "..."
@@ -344,7 +342,6 @@ def specimen_scenarios(
 
 
 __all__ = [
-    "BUSINESS_SLOT",
     "CLASSES",
     "PER_RUN",
     "QUESTION_SLOT",

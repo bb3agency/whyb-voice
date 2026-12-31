@@ -114,9 +114,6 @@ PROBE_TRIES: Final = 5
 _PROBE_TIMEOUT_S: Final = 5.0
 _MAKE_LINE_TIMEOUT_S: Final = 20.0
 _BETWEEN_REQUESTS_S: Final = 1.1
-#: Model requests one turn can make: an early answer, the answer, and in `check` mode the question
-#: whether the caller had finished.
-_REQUESTS_PER_TURN: Final = 3
 #: What one turn adds to the conversation the next request carries, beyond the reply ceiling: the
 #: caller's words.
 _CALLER_TOKENS: Final = 100
