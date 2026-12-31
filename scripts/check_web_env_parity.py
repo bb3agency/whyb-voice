@@ -130,7 +130,7 @@ Research note (2026-08, before writing this), so the next reader inherits the ev
   lookups will not be inlined": `process.env[varName]` and destructuring/aliasing `process.env`
   are named explicitly as the forms that break. That is question 4, and it is the vendor's own
   documented limitation rather than our inference. (nextjs.org's environment-variables guide
-  is EGRESS-BLOCKED from this build environment, as Bolna's docs were for D-52, so this rests
+  is EGRESS-BLOCKED from this build environment, so this rests
   on search-surfaced quotations of it and on the observed behaviour of this repo's own build.)
 """
 

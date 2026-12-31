@@ -1672,8 +1672,7 @@ async def test_every_voice_tier_round_trips_or_is_refused_by_its_own_name(
             ("provider", provider, held.provider),
             ("model", model, held.model),
         ):
-            # ABSENT IS NOT WRONG: whether an engine echoes these two is an open vendor
-            # question (gate 3 for the Sarvam model key, gate 52 for the Cartesia block), and
+            # ABSENT IS NOT WRONG: an engine need not echo these two, and
             # `agents/verification.judge` skips a field that did not come back for exactly
             # this reason. What is never allowed is echoing a DIFFERENT one.
             assert got is None or got == sent, (

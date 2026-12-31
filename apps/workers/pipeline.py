@@ -1235,9 +1235,9 @@ async def _copy_recordings(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSn
     rule 7's `unit_cost_paid` is about. So this change does not introduce an unmetered cost
     class; it roughly DOUBLES an existing one, on escalated calls only. The ceiling is real
     and computable: one object is capped at `storage.MAX_RECORDING_BYTES`
-    (`CALL_CAP_MAX_S * 32_000`), so a handed-over call is bounded by twice that. The
-    vendor's OWN charge for the transferred leg is a different and still-open question —
-    `handoff_attempts.leg_cost_reported` and OPERATIONS §2 gate 46c.
+    (`CALL_CAP_MAX_S * 32_000`), so a handed-over call is bounded by twice that. Our
+    own loop reports no separate charge for the transferred leg
+    (`handoff_attempts.leg_cost_reported`).
     """
     # An engine that serves its own recording names the address and the rules for fetching
     # it; for that engine the snapshot's link is not used, because a call settled from the

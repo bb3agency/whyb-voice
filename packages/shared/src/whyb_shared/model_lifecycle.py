@@ -798,15 +798,8 @@ TTS_MODEL_LIFECYCLE: Final[dict[str, TtsModelLifecycle]] = {
             read_on=_TTS_READ_ON,
             verified=True,
             note=(
-                "The engine lists the identifier, and its OSS declares the request shape "
-                "(`CartesiaConfig`, VERIFIED-OSS `bolna-ai/bolna`@`ae03977f`), so this "
-                "model is publishable. ⚠ THE ENGINE'S OWN DEFAULT MODEL IS A SUNSET ID: "
-                '`CartesiaSynthesizer.__init__` defaults `model="sonic-english"`, which '
-                "Cartesia sunset 1 Jun 2026 (VERIFIED-OSS, `cartesia_synthesizer.py`"
-                "@`feac358e`) — so an omitted `model` key falls back to a dead model rather "
-                "than to a current one, and the rented engine's adapter (deleted by D-639) "
-                "refused rather than defaulted. Whether the HOSTED platform ran that commit "
-                "was UNKNOWN: OPERATIONS §2 gate 52."
+                "Bolna's page lists the identifier beside Cartesia's other models. Calls send "
+                "Cartesia the console's `own_stack_studio_tts_model`."
             ),
         ),
     ),

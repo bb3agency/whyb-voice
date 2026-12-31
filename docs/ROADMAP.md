@@ -20,7 +20,7 @@ Version 1.0. No calendar dates (by choice); order and gates are binding. Guiding
   `runbooks/new-engine-go-live.md`.
 - Vendor accounts, each key installed in the ops console and each price ATTESTED there before
   anything is sold on it (hard rule 7): Plivo (the carrier our own call loop places and answers
-  calls on, D-1125); Bolna (the backup engine, kept ready); Sarvam (hears every call, speaks Clear, and runs the first post-call
+  calls on, D-1125); Sarvam (hears every call, speaks Clear, and runs the first post-call
   extraction pass); Cartesia (our key, Studio); Google (our Gemini answers in the call); and the language legs of `multi-provider-byok` — an
   **Azure OpenAI resource in East US 2** with a **Regional Standard** (never Global)
   deployment (D-410/D-449; OPERATIONS §2 gates 20 / 20b / 20c), OpenAI direct, and Google for
@@ -46,7 +46,7 @@ Build ONLY what one client needs; admin can be CLI + SQL where UI would slow us:
 - DB core: organizations, users/memberships/invitations, agents(+prompt_versions,
   extraction_schemas), calls/transcript_turns/call_extractions, leads, usage_events,
   plans, consent_ledger, audit_log — with RLS from the first migration.
-- VoiceEngine adapter (Bolna) + webhook receiver (source-IP-verified, idempotent —
+- VoiceEngine adapter + webhook receiver (verified, idempotent —
   TRD §5) + reconciliation poller (the guarantee of record, D-31).
 - Post-call pipeline: recording copy → redaction → extraction → lead upsert → metering →
   hot-lead notification (email first; WhatsApp next).
@@ -315,8 +315,7 @@ Gate G3: retrieval T3 p95 ≤ 100ms measured; QA report shipped to every client 
 
 ## 5. Milestone 4 — Phase-2 Engine (own orchestration) [enter only on trigger]
 
-> Production runs on our own call loop (`ENGINE=pipecat`, D-1097) with Plivo, and Bolna is the
-> switchable backup (D-1125). The founder chose it without waiting for the trigger below, which
+> Every call runs on our own call loop (`ENGINE=pipecat`) with Plivo (D-1125, D-1408). The founder chose it without waiting for the trigger below, which
 > stays as the record of the earlier plan.
 
 Trigger (pre-committed in TRD §10): sustained > ~10–15k min/month across tenants OR a

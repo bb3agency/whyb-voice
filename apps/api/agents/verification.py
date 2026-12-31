@@ -228,9 +228,8 @@ def _voice_verdict(engine: VoiceEngine, cfg: AgentConfig, snapshot: AgentSnapsho
 
     * **A field we sent and the engine echoed DIFFERENTLY is a mismatch** — `False`, the
       publish is refused. This is the case D-547 adds: `cartesia` published, `sarvam` held.
-    * **A field we sent and the engine did not echo at all is not evidence** — skipped. It
-      is an unanswered vendor question (gate 3 for the Sarvam model key, gate 52 for the
-      whole Cartesia block), and convicting on it would fail every correct publish.
+    * **A field we sent and the engine did not echo at all is not evidence** — skipped. An
+      engine need not echo every field, and convicting on it would fail every correct publish.
     * **A field we did not send** is nothing we can be wrong about — skipped.
 
     `None` — "we could not tell" — is reserved for the two states that really are unreadable:

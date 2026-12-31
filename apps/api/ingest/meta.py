@@ -11,8 +11,8 @@ RESEARCHED, NOT RECALLED
 ------------------------
 `developers.facebook.com` is blocked by this sandbox's egress policy (403 at the
 proxy on every attempt), so every statement below is sourced from indexed copies of
-Meta's documentation and from independent implementations, and is marked the way TRD
-§5 marks the Bolna surface: verified-from-docs vs pilot gate. The single live
+Meta's documentation and from independent implementations, and is marked
+verified-from-docs or owed to a gate. The single live
 confirmation still owed is a real delivery from a real Meta app (OPERATIONS §2 gate).
 
 - **Signature.** Every POST carries `X-Hub-Signature-256: sha256=<hex>`, the
@@ -60,8 +60,8 @@ question is `lead_retrieval_capability(source_id=…)`, and it is asked per lead
 
 Still owed, and not pretended: **no live delivery from a real Meta app has ever been
 read.** `developers.facebook.com` and `graph.facebook.com` are both egress-blocked here,
-so the Graph half is documentation- and first-party-SDK-sourced throughout, in the same
-state TRD §5 puts an unverified Bolna surface in. OPERATIONS §2b is the gate.
+so the Graph half is documentation- and first-party-SDK-sourced throughout.
+OPERATIONS §2b is the gate.
 
 What was already right and is unchanged:
 

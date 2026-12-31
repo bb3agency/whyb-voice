@@ -38,7 +38,7 @@ failures above, which cannot send anything at all. One signal, one meaning: *abs
 --------------------------------------------------------------------------------
 VENDOR DECISION — hosted Healthchecks.io, and why the alternatives lost
 --------------------------------------------------------------------------------
-Their doc pages are egress-blocked from this environment (as Bolna's were for D-52), so
+Their doc pages are egress-blocked from this environment, so
 this rests on search-surfaced documentation text rather than a page fetch; the ping
 semantics below are re-checked by hand at the first drill (`runbooks/backup-restore-
 drill.md` §7.8), which is where they become a measured fact rather than a citation.

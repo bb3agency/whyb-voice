@@ -477,10 +477,8 @@ revision 26 (version L, D-1125); `docs/legal/DRAFT-engine-switch.md` is the foun
 record for that revision. Sarvam also runs the first post-call extraction pass and the disclosed dashboard
 fallback. The live marketing string,
 `apps/web/src/lib/marketing/compliance.ts::WHERE_IT_RUNS` (rendered by
-`components/marketing/home/trust.tsx` and `app/security/page.tsx`), says the call runs on a
-hosted voice platform that keeps data in India by its own account and may process the
-language-model step outside India. That sentence was written for ThinnestAI and is not true of our
-own loop; the public words are the founder's to change.
+`components/marketing/home/trust.tsx` and `app/security/page.tsx`), says every call is run by our own
+program on services we hold accounts with, and what each of them does with a caller's words.
 
 **⚠ AND THE NARROWED REPLACEMENT ON THE LANDING PAGE IS NOW WRONG TOO, IN TWO WAYS. Read
 this before quoting anything above as closed.** ⚠ **THE QUOTED TILE NO LONGER EXISTS**

@@ -163,7 +163,7 @@ REDACTED_MARK = "[erased]"
 # SEC-COMP §4 describes erasure as covering recordings; SEC-COMP §1 records the TRAI
 # 90-day retention floor. For a recording younger than 90 days those point opposite
 # ways. The doc says in terms that the decision is the founder's, that it needs the
-# Bolna erasure commitment (pilot gate 12(f)) in hand, and that until then nobody may
+# vendors' deletion terms (OPERATIONS §2 gate 12(f)) in hand, and that until then nobody may
 # "make the pointer-clear conditional on age". So this module does NOT resolve it and
 # does not gate on age: the pointer is cleared at any age, exactly as before, and
 # `compliance.deletion.ERASURE_LIMITATIONS` is what tells the data principal.

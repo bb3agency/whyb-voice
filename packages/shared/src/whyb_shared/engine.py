@@ -5578,9 +5578,8 @@ class HeldVoice:
     screen names a voice, and the caller hears whichever persona the engine defaulted to.
     Comparing the speaker id alone cannot see it.
 
-    EVERY FIELD IS OPTIONAL AND THAT IS NOT LAXITY. Which of the three an engine echoes is a
-    vendor fact this product has not finished measuring (OPERATIONS §2 gate 3 for the model
-    on the Sarvam leg, gate 52 for the whole Cartesia block), so a field the engine did not
+    EVERY FIELD IS OPTIONAL AND THAT IS NOT LAXITY. An engine need not echo
+    all three, so a field the engine did not
     return is ABSENT — never a mismatch. `agents/verification.judge` scores only the fields
     that came back, which is what keeps an unanswered vendor question from turning every
     publish in the product into a failed read-back.
@@ -5940,16 +5939,8 @@ class NumberSearch(BaseModel):
     `most` is how many offers the caller will look at: an engine whose account lists by pages
     reads that many, and one that answers everything at once ignores it.
 
-    `pattern` is THEIR unit: "3-character prefix for the phone number to search with"
-    (`search.md:56-61`). It is not a regex and not a locality, and it is passed through
-    rather than interpreted.
-
-    ⚠ **THE VENDOR'S OWN DOCUMENT SAYS `in: path` FOR ALL THREE PARAMETERS ON A ROUTE
-    THAT DECLARES NO PATH TEMPLATE** (`search.md:38-70`: `GET /phone-numbers/search`,
-    parameters `country`, `pattern`, `provider`, each `in: path`). A path parameter that
-    appears nowhere in the path is not expressible, so the adapter sends them as QUERY
-    parameters and says so at the call site. That reading is UNVERIFIED against a live
-    account — OPERATIONS §2 gate 25b.
+    `pattern` is the vendor's own unit. It is not a regex and not a
+    locality, and it is passed through rather than interpreted.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -6208,8 +6199,7 @@ class HandoffLeg(BaseModel):
     (hard rule 6), and the recording is the subject of an unanswered question rather than
     a field: `recording_present` says a second recording of this caller EXISTS on the
     vendor's side, which is what an erasure and a retention policy need to know, and the
-    URL is not carried because nothing here may copy audio that no notice covers
-    (OPERATIONS §2 gate 46b).
+    URL is not carried because nothing here may copy audio that no notice covers.
     """
 
     outcome: HandoffLegOutcome
@@ -6246,9 +6236,8 @@ class HandoffLeg(BaseModel):
     #: link is never stored or cached, and what our column holds afterwards is OUR object key.
     recording_url: str | None = None
     #: The vendor reported a cost for this leg SEPARATELY from the execution's own. Hard
-    #: rule 7 meters what `CostBreakdown` carries; whether this figure is already inside
-    #: `total_cost` or is a second charge is OPERATIONS §2 gate 46c, and until that is
-    #: answered a boolean is what can honestly be recorded.
+    #: rule 7 meters what `CostBreakdown` carries; nobody has established whether this figure is
+    #: already inside the call's own cost, so a boolean is what can honestly be recorded.
     cost_reported: bool = False
 
 

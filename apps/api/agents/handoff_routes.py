@@ -225,7 +225,7 @@ class HandoffAttemptOut(Strict):
     duration_s: int | None
     #: The voice platform recorded the transferred leg SEPARATELY and WHYB Voice does not
     #: hold that recording. Surfaced rather than hidden: a client answering a deletion
-    #: request needs to know it exists (OPERATIONS §2 gate 46b).
+    #: request needs to know it exists.
     second_recording_at_platform: bool
     #: The call-back booked because nobody took the call.
     callback_id: UUID | None
