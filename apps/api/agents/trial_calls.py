@@ -178,7 +178,7 @@ def own_number_ref(tenant_id: UUID, phone_e164: str) -> str:
 
 
 async def attest_own_number(
-    *, principal: Principal, number: str, ticked: bool, ip: str | None
+    *, principal: Principal, number: str, ticked: bool, ip: str | None = None
 ) -> None:
     """Record that the person placing a test call said the number is their own (founder,
     23 Oct 2026: a tick), once they have shown it by a code where one can be sent

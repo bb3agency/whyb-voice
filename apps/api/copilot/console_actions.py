@@ -3422,7 +3422,7 @@ async def _execute_test_call(
 
     parsed = parse_args(_TestCallSigned, args)
     phone, _name = await crm_service.lead_phone(session, parsed.lead_id)
-    await attest_own_number(principal=_principal_of(actor), number=phone, ticked=False, ip=None)
+    await attest_own_number(principal=_principal_of(actor), number=phone, ticked=False)
     result = await place_trial_call(
         session,
         principal=_principal_of(actor),
