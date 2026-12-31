@@ -241,7 +241,7 @@ def test_the_guards_agree_the_route_is_public_and_bounded() -> None:
     # smaller of the two, and it is the site's page views that the edge lets through (`browser`).
     assert profile_for(PATH, "GET").per_client >= profile_for("/v1/me", "GET").per_client
     zones = Path("infra/nginx/rate-zones.conf.template").read_text(encoding="utf-8")
-    edge = re.search(r"zone=browser:\w+ rate=(\d+)r/m;", zones)
+    edge = re.search(r"zone=browser_by_net:\w+ rate=(\d+)r/m;", zones)
     assert edge is not None and profile_for(PATH, "GET").per_client == int(edge[1])
 
 

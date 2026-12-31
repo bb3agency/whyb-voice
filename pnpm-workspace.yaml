@@ -68,7 +68,12 @@ overrides:
   # PINNED INSIDE MAJOR 4, for the reason the brace-expansion block above paid for: a
   # bare `>=4.3.2` lets pnpm satisfy a `^3` consumer with 5.x, and a security override
   # that silently crosses a major is a broken build wearing a patch's clothes.
-  "js-yaml@>=4 <4.3.2": "^4.3.2"
+  # Raised to 4.3.3 for GHSA-2xrw-5p2q-h55j (high).
+  "js-yaml@>=4 <4.3.3": "^4.3.3"
+  # GHSA-rfgr-cjwv-66j6 (moderate): a crafted version range takes for ever to read. Reached as
+  # `next > sharp > semver`, which reads only its own; the 6.x line is the linter's.
+  "semver@>=7 <7.8.6": "^7.8.6"
+  "semver@>=6 <6.3.2": "^6.3.2"
   # GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high),
   # published 28 Nov 2026: on Windows, arguments given to a batch file could run commands of
   # their own; all three are fixed in 7.1.1. Reached as `eslint > cross-spawn`. Kept inside

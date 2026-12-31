@@ -35,7 +35,7 @@ def _worker_location() -> Location:
 
 def test_the_worker_door_is_counted_in_its_own_zone() -> None:
     location = _worker_location()
-    assert location.limit_zone == "worker"
+    assert location.limit_zone == "worker_by_net"
     assert location.proxies
 
 
@@ -44,4 +44,4 @@ def test_the_edge_is_never_the_tighter_limit_on_the_worker_door() -> None:
     address can legitimately spend all of it. The edge rate must cover it."""
     profiles = [profile_for(path, "POST") for path in WORKER_PATHS]
     assert {profile.name for profile in profiles} == {"worker_api"}
-    assert _zone_rates_per_minute()["worker"] >= max(p.per_client for p in profiles)
+    assert _zone_rates_per_minute()["worker_by_net"] >= max(p.per_client for p in profiles)

@@ -60,40 +60,8 @@ def _doctored_many(
             assert old in source, f"the mutation no longer matches {rel} — update this test"
             source = source.replace(old, new, 1)
         module = guard.Module(path=original.path, rel=rel, tree=ast.parse(source, filename=rel))
-        _index(module)
         replaced[rel] = module
     return [replaced.get(m.rel, m) for m in modules]
-
-
-def _index(module: guard.Module) -> None:
-    """Repeat `load_modules`' per-module indexing for a module we parsed ourselves.
-
-    Deliberately calls the guardrail's own helpers rather than restating the rules: a test
-    that re-implemented the indexing would keep passing while the real one broke.
-    """
-    for stmt in module.tree.body:
-        guard._collect_assignments(stmt, module.assignments)
-    for node in ast.walk(module.tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            module.functions.setdefault(node.name, node)
-            for child in ast.walk(node):
-                module.owner.setdefault(id(child), node)
-        elif isinstance(node, ast.ImportFrom):
-            origin = guard._absolute_import(module.rel, node)
-            if origin is None:
-                continue
-            for alias in node.names:
-                local = alias.asname or alias.name
-                module.imported_from[local] = origin
-                module.imported_as[local] = alias.name
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                module.imported_from[alias.asname or alias.name] = alias.name
-                module.imported_as[alias.asname or alias.name] = ""
-    for node in ast.walk(module.tree):
-        if isinstance(node, ast.comprehension) and id(node) not in module.owner:
-            for name, value in guard._destructure_iteration(node.target, node.iter):
-                module.assignments.setdefault(name, []).append(value)
 
 
 def _sites(findings: list[guard.Finding]) -> set[str]:
@@ -338,3 +306,140 @@ def test_a_statement_passed_as_a_keyword_is_reported(modules: list[guard.Module]
     )
     reported = guard.disguised_sink_uses(doctored)
     assert any("text(text=" in line for line in reported), reported
+
+
+# --- the ways a runtime value could hide from it -------------------------------
+
+
+_HEAD = "from sqlalchemy import text\n"
+
+
+def _audit_of(tmp_path: Path, source: str, other: str = "") -> list[guard.Finding]:
+    """The verdict on a tree of two small modules, `apps/one.py` and `apps/two.py`."""
+    (tmp_path / "packages").mkdir()
+    (tmp_path / "apps").mkdir()
+    (tmp_path / "apps" / "one.py").write_text(_HEAD + source, encoding="utf-8")
+    (tmp_path / "apps" / "two.py").write_text(other, encoding="utf-8")
+    return guard.audit(guard.load_modules(root=tmp_path))
+
+
+#: Each splices `asked`, a value from outside, by a road a name-by-name reading loses.
+_HIDDEN: dict[str, tuple[str, str]] = {
+    "a parameter replaced on one branch only": (
+        "def f(asked=None):\n    if not asked:\n        asked = 'id'\n    text(f'{asked}')\n"
+        "def go(request):\n    f(request.order)\n",
+        "",
+    ),
+    "a parameter replaced by itself, reshaped": (
+        "def f(asked):\n    asked = asked.strip()\n    text(f'{asked}')\n"
+        "def go(request):\n    f(request.order)\n",
+        "",
+    ),
+    "a caller through a module alias": (
+        "def f(asked):\n    text(f'{asked}')\ndef go():\n    f('id')\n",
+        "from apps import one\ndef go(request):\n    one.f(request.order)\n",
+    ),
+    "a caller through another name": (
+        "def f(asked):\n    text(f'{asked}')\ndef go():\n    f('id')\n",
+        "from apps.one import f as g\ndef go(request):\n    g(request.order)\n",
+    ),
+    "a function handed about as a value": (
+        "def f(asked):\n    text(f'{asked}')\ndef go(run, request):\n    f('id')\n"
+        "    run(f, request.order)\n",
+        "",
+    ),
+    "a method's argument, counted past self": (
+        "class C:\n    def f(self, asked='id'):\n        text(f'{asked}')\n"
+        "def go(c, request):\n    c.f(request.order)\n",
+        "",
+    ),
+    "keywords the call does not spell out": (
+        "def f(*, asked='id'):\n    text(f'{asked}')\ndef go(given):\n    f(**given)\n",
+        "",
+    ),
+    "a nested function's parameter named like an outer variable": (
+        "def go(request):\n    asked = 'id'\n    def f(asked):\n        text(f'{asked}')\n"
+        "    f(request.order)\n    return asked\n",
+        "",
+    ),
+    "a dict's keys, joined": (
+        "def go(request):\n    d = {request.order: 'id'}\n    text(', '.join(d))\n",
+        "",
+    ),
+    "a key stored later": (
+        "def go(request):\n    d = {'id': 1}\n    d[request.order] = 2\n"
+        "    text(', '.join(sorted(d)))\n",
+        "",
+    ),
+    "a set added to": (
+        "def go(request):\n    s = {'id'}\n    s.add(request.order)\n    text(','.join(s))\n",
+        "",
+    ),
+    "a module's list added to from a function": (
+        "PARTS = ['id']\ndef add(request):\n    global PARTS\n    PARTS = [request.order]\n"
+        "def go():\n    text(','.join(PARTS))\n",
+        "",
+    ),
+    "a name bound inside a test": (
+        "def go(request):\n    asked = 'id'\n    if (asked := request.order):\n"
+        "        text(f'{asked}')\n",
+        "",
+    ),
+    "a width inside a format": (
+        "def go(request):\n    text(f'{1:{request.order}}')\n",
+        "",
+    ),
+    "a custom operator": (
+        "def go(column, request):\n    return column.op(request.order)(1)\n",
+        "",
+    ),
+    "a driver's statement passed as a parameter": (
+        "import psycopg\ndef run(cur, statement: str):\n    cur.execute(statement)\n"
+        "def go(cur, request):\n    run(cur, request.order)\n",
+        "",
+    ),
+}
+
+
+@pytest.mark.parametrize("shape", sorted(_HIDDEN))
+def test_a_runtime_value_is_found_however_it_arrives(tmp_path: Path, shape: str) -> None:
+    assert _audit_of(tmp_path, *_HIDDEN[shape]), shape
+
+
+#: The same roads carrying only text written here.
+_OURS: dict[str, tuple[str, str]] = {
+    "a literal through every kind of call": (
+        "def f(order=None):\n    if not order:\n        order = 'id'\n    text(f'{order}')\n"
+        "def go():\n    f('name')\n    f()\n",
+        "from apps import one\nfrom apps.one import f as g\n"
+        "def go():\n    one.f('id')\n    g(order='name')\n",
+    ),
+    "the text half of a returned pair": (
+        "def where(asked):\n    clauses = ['a = :a']\n    clauses.append('b = 1')\n"
+        "    params = {'a': 1}\n    params['a'] = asked\n"
+        "    return ' AND '.join(clauses), params\n"
+        "def go(asked):\n    sql, params = where(asked)\n    text(f'SELECT 1 WHERE {sql}')\n",
+        "",
+    ),
+    "a variable of a nested function that shares a name": (
+        "def go(request):\n    order = 'id'\n    def other():\n"
+        "        order = request.order\n        return order\n"
+        "    other()\n    text(f'{order}')\n",
+        "",
+    ),
+}
+
+
+@pytest.mark.parametrize("shape", sorted(_OURS))
+def test_our_own_text_passes_by_the_same_roads(tmp_path: Path, shape: str) -> None:
+    assert _audit_of(tmp_path, *_OURS[shape]) == [], shape
+
+
+@pytest.mark.parametrize("line", ["raw = text", "run(text, asked)"])
+def test_the_sink_handed_about_as_a_value_is_reported(tmp_path: Path, line: str) -> None:
+    (tmp_path / "packages").mkdir()
+    (tmp_path / "apps").mkdir()
+    (tmp_path / "apps" / "one.py").write_text(
+        f"{_HEAD}def go(run, asked):\n    {line}\n", encoding="utf-8"
+    )
+    assert guard.disguised_sink_uses(guard.load_modules(root=tmp_path))

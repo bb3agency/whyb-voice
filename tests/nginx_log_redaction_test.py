@@ -86,7 +86,7 @@ def test_a_callers_number_in_the_lookup_address_is_in_neither_log() -> None:
     block = VHOSTS[VHOSTS.index("server_name api.") :].split("\nserver {")[0]
     quiet = re.search(r"location = " + re.escape(LOOKUP_PATH) + r" \{(.*?)\n    \}", block, re.S)
     assert quiet and "error_log /var/log/nginx/error.log crit;" in quiet.group(1)
-    assert "limit_req zone=worker" in quiet.group(1)
+    assert "limit_req zone=worker_by_net" in quiet.group(1)
 
 
 @pytest.mark.parametrize(

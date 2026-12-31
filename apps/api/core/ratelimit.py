@@ -21,11 +21,9 @@ the edge structurally cannot do:
 
 The edge and the app both cap bodies: `infra/nginx/whyb.conf.template` sets
 `client_max_body_size` to 2m on the api vhost (20m on Pip's two upload paths only, D-781),
-25m on the console vhosts and 10m on `/hooks`, and `core/middleware.MAX_BODY_BYTES` is the
-app's 2 MiB. The app cap is the one that counts chunked bodies too — an earlier version of
-this paragraph claimed the edge alone applied it, and that belief was the reason nobody
-worried that `BodyLimitMiddleware` read `Content-Length` and therefore saw
-nothing at all of a `Transfer-Encoding: chunked` body (D-135).
+1k on the web vhosts, which take no body, and 10m on `/hooks`, and
+`core/middleware.MAX_BODY_BYTES` is the app's 2 MiB. The app cap is the one that counts
+a `Transfer-Encoding: chunked` body too, which declares no length (D-135).
 
 WHY FIXED WINDOW AND NOT A TOKEN BUCKET. A fixed window admits up to 2x the nominal rate
 across a boundary, which a sliding window or GCRA would not. It is kept because the
@@ -383,12 +381,19 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/inbound-lines/*/script", "costly", _m("PUT")),
     Rule("/v1/inbound-lines/*/numbers", "costly", _m("POST")),
     Rule("/v1/inbound-lines/*/proposal", "costly", _m("POST")),
+    # Puts a live line live again, as its script does; the campaign's own is below.
+    Rule("/v1/inbound-lines/*/notes", "costly", _m("PUT")),
     Rule("/v1/campaigns/*/script/proposal", "costly", _m("POST")),
     Rule("/v1/company-training/proposal", "costly", _m("POST")),
     # A campaign's own engine agent (D-1003): a change to its settings or notes republishes it
     # with its read-back (Start is weighted below). Schedule makes none (D-1010).
     Rule("/v1/campaigns/*/settings", "costly", _m("PUT")),
     Rule("/v1/campaigns/*/notes", "costly", _m("PUT")),
+    # Pip writes the outcomes again; a job's first draft of them is the same model call.
+    Rule("/v1/campaigns/*/script/step-outcomes/rewrite", "costly", _m("POST")),
+    Rule("/v1/call-outcomes/*/*/draft", "costly", _m("POST")),
+    # Read from Google while the owner waits.
+    Rule("/v1/campaigns/*/lists/google-sheet", "costly", _m("POST")),
     # A campaign's and a line's sources go into Knowledge: a link is resolved and fetched as
     # `/v1/kb/links` is, and a file is stored as `/v1/kb/uploads` is.
     Rule("/v1/campaigns/*/sources/link", "costly", _m("POST")),
@@ -490,6 +495,9 @@ RULES: tuple[Rule, ...] = (
     # Each link is resolved through the egress guard and queued
     # for a fetch of a host the client names.
     Rule("/v1/kb/links", "costly", _m("POST")),
+    # A whole website: each reads many pages of it, where a link is one.
+    Rule("/v1/kb/sites", "costly", _m("POST")),
+    Rule("/v1/kb/sites/*/read", "costly", _m("POST")),
     # A forced re-read fetches the client's link again or re-reads the PDF; a repeat while
     # one is reading queues nothing (`kb/reading.queue_read`), but each click after it
     # settles is a fetch and a read job.
@@ -532,6 +540,8 @@ RULES: tuple[Rule, ...] = (
     # The language review's two paid helps: a clip spoken on our voice key, a model call.
     Rule("/v1/ops/speaking/*/hear", "costly", _m("POST")),
     Rule("/v1/ops/speaking/*/suggest", "costly", _m("POST")),
+    # A line spoken on our voice key, to choose a voice by.
+    Rule("/v1/ops/voices/hosted/preview", "costly", _m("POST")),
     Rule("/v1/ops/secrets/kek/rewrap", "costly", _m("POST")),
 )
 

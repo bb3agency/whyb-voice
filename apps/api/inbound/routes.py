@@ -1209,10 +1209,12 @@ async def line_test_call(
         detail="Each test call rings a real phone, so every attempt names itself.",
     )
     line = await lines.read_line(session, line_id)
-    if payload.number_is_mine:
-        await attest_own_number(
-            principal=principal, number=payload.number, ip=client_request_ip(request)
-        )
+    await attest_own_number(
+        principal=principal,
+        number=payload.number,
+        ticked=payload.number_is_mine,
+        ip=client_request_ip(request),
+    )
     result = await place_trial_call(
         session,
         principal=principal,

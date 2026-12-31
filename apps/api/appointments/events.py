@@ -1,8 +1,8 @@
 """An event of Google's as one of our bookings, and one of our bookings as an event.
 
 Pure: no reads and no requests. The one place that says what in a calendar is a booking: our own
-event, or a timed one with a phone number written in it. Everything else in a client's calendar
-is read past and never kept.
+event, or a timed one with a phone number written in it that was made in that calendar.
+Everything else in a client's calendar is read past and never kept.
 """
 
 from __future__ import annotations
@@ -49,6 +49,17 @@ class Event:
     booking_id: UUID | None
     #: It lasts whole days, so nothing in it says at what time anybody comes.
     all_day: bool = False
+    #: An invitation from somebody else's calendar.
+    of_another: bool = False
+
+
+def _of_another(raw: dict[str, Any]) -> bool:
+    """Whether somebody else's calendar made this event and invited this one
+    (developers.google.com/workspace/calendar/api/v3/reference/events, `organizer.self`, read
+    31 Dec 2026). Judged by who made it and not by this guest's answer: whoever sends an invitation
+    may write the answer in it too."""
+    organizer = raw.get("organizer")
+    return isinstance(organizer, dict) and organizer.get("self") is not True
 
 
 def _moment(raw: Any) -> datetime | None:
@@ -134,12 +145,19 @@ def read(raw: Any) -> Event | None:
         phone_e164=phone,
         booking_id=booking,
         all_day=starts_at is None and _whole_days(raw.get("start")),
+        of_another=_of_another(raw),
     )
 
 
 def is_booking(event: Event) -> bool:
-    """Whether an event nobody here made is somebody's booking: it has a time and a number."""
-    return not event.cancelled and event.starts_at is not None and event.phone_e164 is not None
+    """Whether an event nobody here made is somebody's booking: it has a time and a number, and
+    it was made in this calendar. Anybody can send an invitation, and a booking rings the number."""
+    return (
+        not event.cancelled
+        and not event.of_another
+        and event.starts_at is not None
+        and event.phone_e164 is not None
+    )
 
 
 def id_for(row: Row, *, again: bool = False) -> str:

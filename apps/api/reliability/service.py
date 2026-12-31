@@ -1451,6 +1451,13 @@ InboxState = Literal["claimed", "duplicate"]
 class InboxClaim:
     state: InboxState
     row_id: UUID
+    #: Of a duplicate: claimed, and its work neither queued nor done yet. The holder may have died
+    #: with it, so the sender is asked to send it again rather than told it was taken.
+    in_hand: bool = False
+
+
+class InboxEventInHandError(Exception):
+    """A repeat of an event whose first delivery is still in hand (`InboxClaim.in_hand`)."""
 
 
 async def claim_inbox_event(
@@ -1538,13 +1545,14 @@ async def claim_inbox_event(
             "duplicate_count = e.duplicate_count + CASE WHEN old.reclaim THEN 0 ELSE 1 END, "
             "updated_at = CASE WHEN old.reclaim THEN now() "
             "WHEN e.status = 'processing' THEN e.updated_at ELSE now() END "
-            "FROM old WHERE e.id = old.id RETURNING old.reclaim"
+            "FROM old WHERE e.id = old.id RETURNING old.reclaim, e.status = 'processing'"
         ),
         {"id": found_id, "lease": CLAIM_LEASE, "enqueued_lease": ENQUEUED_LEASE},
     )
-    if outcome.scalar_one():
+    reclaimed, in_hand = outcome.one()
+    if reclaimed:
         return InboxClaim(state="claimed", row_id=found_id)
-    return InboxClaim(state="duplicate", row_id=found_id)
+    return InboxClaim(state="duplicate", row_id=found_id, in_hand=bool(in_hand))
 
 
 async def mark_inbox_enqueued(session: AsyncSession, *, row_id: UUID) -> None:

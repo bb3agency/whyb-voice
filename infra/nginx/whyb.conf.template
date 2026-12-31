@@ -59,9 +59,21 @@ proxy_next_upstream error;
 # Not a `snippets/` include: this file is rendered as one unit and an include that is
 # installed separately is one more thing that can be a version behind the config that
 # depends on it.
+# Read by `voice.conf.template` alone. The web app opens no WebSocket, so an `Upgrade` header never
+# reaches it: a proxy that passes one on becomes a plain tunnel to whatever answers 101.
 map $http_upgrade $connection_upgrade {
     default upgrade;
     ''      close;
+}
+
+# What the three web hosts do with a method. The web app only serves pages: it has no Server Action
+# and no route that takes a body, so nothing but a read is handed to it. A form sent before the
+# page's scripts have loaded is a POST of the page to itself, and opens the page again.
+map $request_method $whyb_web_does {
+    default refuse;
+    GET     read;
+    HEAD    read;
+    POST    reopen;
 }
 
 # --- Referrer-Policy: the edge default, WITHOUT overriding the app's narrower one -------
@@ -113,6 +125,9 @@ server {
     # include: no nginx version on the 301, and the same 10s header wall.
     server_tokens off;
     client_header_timeout 10s;
+
+    # A sender given the `http://` address carries the same secret in it.
+    access_log /var/log/nginx/access.log whyb_redacted;
 
     # certbot renews over HTTP-01 through this path. It must be served BEFORE the
     # redirect, and it must not be behind the Cloudflare origin lock — Let's Encrypt
@@ -176,9 +191,10 @@ server {
     proxy_send_timeout    60s;
     proxy_read_timeout    60s;
 
-    # Smaller than the consoles': nothing is uploaded to the marketing site, and a public
-    # unauthenticated hostname is the wrong place to accept 25 MB from a stranger.
-    client_max_body_size 1m;
+    # No page takes a body (`$whyb_web_does` above); every upload goes to the api's host.
+    client_max_body_size 1k;
+    if ($whyb_web_does = reopen) { return 303 https://$host$request_uri; }
+    if ($whyb_web_does = refuse) { return 405; }
 
     # Neither realm exists on the public hostname.
     # THE REALM REFUSALS RENDER OUR 404, not nginx's.
@@ -215,6 +231,8 @@ server {
     # nginx 1.24.0 against a stub upstream returning 404 for the handler URI.
     location = /_whyb_not_found {
         internal;
+        # Drawn by the web app like any page, and counted like one.
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_web/not-found;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -257,11 +275,9 @@ server {
         # burst=120, up from 30: see `rate-zones.conf.template` — an RSC prefetch fires per
         # sidebar link, so a burst that fits one page load is the requirement, not a
         # generosity.
-        limit_req zone=browser burst=120 nodelay;
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 }
 
@@ -386,9 +402,10 @@ server {
     proxy_send_timeout    60s;
     proxy_read_timeout    60s;
 
-    # Next.js serves its own static assets; 25m covers a KB document upload from the
-    # dashboard without letting the edge become an upload sink.
-    client_max_body_size 25m;
+    # No page takes a body (`$whyb_web_does` above); every upload goes to the api's host.
+    client_max_body_size 1k;
+    if ($whyb_web_does = reopen) { return 303 https://$host$request_uri; }
+    if ($whyb_web_does = refuse) { return 405; }
 
     # The ADMIN realm does not exist on the client hostname. Covers `/admin/sign-in` —
     # the operator door — and every operator screen under it.
@@ -441,6 +458,8 @@ server {
     # nginx 1.24.0 against a stub upstream returning 404 for the handler URI.
     location = /_whyb_not_found {
         internal;
+        # Drawn by the web app like any page, and counted like one.
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_web/not-found;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -490,40 +509,32 @@ server {
     # limited, and the redacted format above does not reach it. That the app is down shows on `/`.
     location ^~ /auth/ {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=browser burst=120 nodelay;
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 
     location ^~ /oauth/ {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=browser burst=120 nodelay;
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 
     location ^~ /invite {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=browser burst=120 nodelay;
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 
     location / {
         # burst=120, up from 30: see `rate-zones.conf.template` — an RSC prefetch fires per
         # sidebar link, so a burst that fits one page load is the requirement, not a
         # generosity.
-        limit_req zone=browser burst=120 nodelay;
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 }
 
@@ -557,7 +568,10 @@ server {
     proxy_send_timeout    60s;
     proxy_read_timeout    60s;
 
-    client_max_body_size 25m;
+    # No page takes a body (`$whyb_web_does` above); every upload goes to the api's host.
+    client_max_body_size 1k;
+    if ($whyb_web_does = reopen) { return 303 https://$host$request_uri; }
+    if ($whyb_web_does = refuse) { return 405; }
 
     # The CLIENT realm does not exist on the operator hostname. `/c/` is the client
     # dashboard's whole tree (`apps/web/src/app/c/<slug>/...`). An operator who needs to
@@ -612,6 +626,8 @@ server {
     # nginx 1.24.0 against a stub upstream returning 404 for the handler URI.
     location = /_whyb_not_found {
         internal;
+        # Drawn by the web app like any page, and counted like one.
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_web/not-found;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -640,22 +656,18 @@ server {
     # limited, and the redacted format above does not reach it. That the app is down shows on `/`.
     location ^~ /auth/ {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=browser burst=120 nodelay;
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 
     location / {
         # burst=120, up from 30: see `rate-zones.conf.template` — an RSC prefetch fires per
         # sidebar link, so a burst that fits one page load is the requirement, not a
         # generosity.
-        limit_req zone=browser burst=120 nodelay;
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 }
 
@@ -704,42 +716,42 @@ server {
     # page load the excess is already past a smaller burst, and nginx's 429 has no CORS header:
     # the GET of the same path (the Sources list) read as a network failure until it drained.
     location = /v1/kb/uploads {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 20544k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/compliance/kyc/documents {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 5184k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/kb/teach/upload {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 3136k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/first-run/recordings {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 3136k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/campaigns/contacts/from-excel {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 4160k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/appointments/list/read {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 4160k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
@@ -749,7 +761,7 @@ server {
     # path carries the id, so it needs a regex; the longest prefix here is the plain `/`, so nginx
     # tries it.
     location ~ ^/v1/campaigns/[^/]+/sources/upload$ {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 20544k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
@@ -757,7 +769,7 @@ server {
     }
     # A raw list of people added to a campaign: a file, or the photos of one register.
     location ~ ^/v1/campaigns/[^/]+/lists/files$ {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 20544k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
@@ -765,7 +777,7 @@ server {
     }
     # The recording a campaign plays instead of its agent talking.
     location ~ ^/v1/campaigns/[^/]+/message/recording$ {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 14400k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
@@ -774,7 +786,7 @@ server {
     # One of its lists, looked through as its people are below.
     location ~ ^/v1/campaigns/[^/]+/lists/[0-9a-f-]+$ {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -782,12 +794,12 @@ server {
     # quote whole. In every other way the plain `/` below.
     location ~ ^/v1/campaigns/[^/]+/contacts$ {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location ~ ^/v1/inbound-lines/[^/]+/sources/upload$ {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 20544k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
@@ -802,7 +814,7 @@ server {
     # timeouts apply unchanged: they bound the gap between two writes or two reads, and a
     # streaming upload keeps writing; `client_body_timeout` bounds a client that stalls.
     location = /v1/copilot/uploads {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 20m;
         client_body_timeout 60s;
         proxy_request_buffering off;
@@ -810,7 +822,7 @@ server {
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/admin/copilot/uploads {
-        limit_req zone=admin_api burst=240 nodelay;
+        limit_req zone=admin_api_by_net burst=240 nodelay;
         client_max_body_size 20m;
         client_body_timeout 60s;
         proxy_request_buffering off;
@@ -822,7 +834,7 @@ server {
     # a buffered body past 16 KB is written to a file here first, and the sound of a person's
     # voice is to be on no disk of ours. The app's own limit is this one.
     location = /v1/copilot/speech {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         client_max_body_size 1m;
         client_body_timeout 60s;
         proxy_request_buffering off;
@@ -830,7 +842,7 @@ server {
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/admin/copilot/speech {
-        limit_req zone=admin_api burst=240 nodelay;
+        limit_req zone=admin_api_by_net burst=240 nodelay;
         client_max_body_size 1m;
         client_body_timeout 60s;
         proxy_request_buffering off;
@@ -849,14 +861,14 @@ server {
     # this server block already, and what it admits is every Cloudflare edge range, i.e.
     # the whole internet on a proxied zone. A tighter `allow` list here would refuse the
     # authorised operator alongside the stranger, since both arrive from the same edge.
-    location = /healthz          { limit_req zone=health burst=5 nodelay; proxy_pass http://whyb_api; include /etc/nginx/snippets/whyb-proxy.conf; }
-    location ^~ /healthz/        { limit_req zone=health burst=5 nodelay; proxy_pass http://whyb_api; include /etc/nginx/snippets/whyb-proxy.conf; }
+    location = /healthz          { limit_req zone=health_by_net burst=5 nodelay; proxy_pass http://whyb_api; include /etc/nginx/snippets/whyb-proxy.conf; }
+    location ^~ /healthz/        { limit_req zone=health_by_net burst=5 nodelay; proxy_pass http://whyb_api; include /etc/nginx/snippets/whyb-proxy.conf; }
 
     # The public pages' "is this visitor signed in?" read, on every page load. Under the zone
     # below, a few people opening pages behind one address spent the sign-in allowance and were
     # then refused at sign-in. It takes no credential but the cookie, like any dashboard read.
     location = /v1/auth/client/session/status {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -865,29 +877,29 @@ server {
     # the zone below, a third tab opened in a few seconds was refused here, with no CORS header, and
     # the console said it could not check who was signed in.
     location = /v1/auth/client/session {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/auth/client/accounts {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/auth/client/sign-in-options {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/auth/admin/session {
-        limit_req zone=admin_api burst=240 nodelay;
+        limit_req zone=admin_api_by_net burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
 
     # Sessions and token exchange. The tightest zone in the set.
     location ^~ /v1/auth/ {
-        limit_req zone=auth burst=5 nodelay;
+        limit_req zone=auth_by_net burst=5 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -896,20 +908,20 @@ server {
     # campaign's people above.
     location = /v1/admin/tenants {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=admin_api burst=240 nodelay;
+        limit_req zone=admin_api_by_net burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
 
     location ^~ /v1/admin/ {
-        limit_req zone=admin_api burst=240 nodelay;
+        limit_req zone=admin_api_by_net burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
 
         # Dispute evidence: 5 files of 5 MiB plus multipart room. Nested, because `^~` on
         # the parent stops nginx from trying any top-level regex location for this path.
         location ~ ^/v1/admin/payments/disputes/[^/]+/contest$ {
-            limit_req zone=admin_api burst=240 nodelay;
+            limit_req zone=admin_api_by_net burst=240 nodelay;
             client_max_body_size 25664k;
             proxy_request_buffering off;
             proxy_pass http://whyb_api;
@@ -917,7 +929,7 @@ server {
         }
         # The proof a call complaint is answered with: one file of 10 MiB.
         location ~ ^/v1/admin/call-complaints/[^/]+/proof$ {
-            limit_req zone=admin_api burst=240 nodelay;
+            limit_req zone=admin_api_by_net burst=240 nodelay;
             client_max_body_size 10304k;
             proxy_request_buffering off;
             proxy_pass http://whyb_api;
@@ -925,7 +937,7 @@ server {
         }
     }
 
-    # The public self-serve rate card (D-545), on the `browser` zone rather than
+    # The public self-serve rate card (D-545), on the `browser_by_net` zone rather than
     # `client_api`'s — and the reason is WHO calls it. Its one caller is the marketing
     # site's own Next server, which renders `/`, `/pricing` and `/roi` per request and
     # reads this once for each render from ONE address. `client_api` is sized for one
@@ -934,7 +946,7 @@ server {
     # zone's own definition of its content. The app's `public_read` profile (600/min)
     # is the authoritative limit behind this.
     location ^~ /v1/public/ {
-        limit_req zone=browser burst=120 nodelay;
+        limit_req zone=browser_by_net burst=120 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -943,7 +955,7 @@ server {
     # quotes whole when a request is limited or the API is restarting.
     location = /v1/worker/engine-lookups/bolna {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=worker burst=200 nodelay;
+        limit_req zone=worker_by_net burst=200 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -953,25 +965,25 @@ server {
     # shared egress, so `client_api`'s ceiling for one office would be a fleet-wide one on
     # every live call. The burst covers the lookups of calls that ring together.
     location ^~ /v1/worker/ {
-        limit_req zone=worker burst=200 nodelay;
+        limit_req zone=worker_by_net burst=200 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
 
     # Senders that cannot add a header: a portal's lead push carries its lead source's secret in
     # the address on every delivery, and Meta's subscription checks carry theirs.
-    # The `webhooks` zone, not a person's `client_api`: Meta sends a campaign's message reports
+    # The `webhooks_by_net` zone, not a person's `client_api_by_net`: Meta sends a campaign's message reports
     # from a few addresses, and everything the old domain forwards arrives from one.
     location ^~ /hooks/v1/ {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=webhooks burst=200 nodelay;
+        limit_req zone=webhooks_by_net burst=200 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
 
         # The words of an hour's recording. Nested, because `^~` on the parent stops nginx from
         # trying any top-level regex location for this path; it takes the parent's error log.
         location ~ ^/hooks/v1/plivo/heard/[^/]+/[^/]+$ {
-            limit_req zone=webhooks burst=200 nodelay;
+            limit_req zone=webhooks_by_net burst=200 nodelay;
             client_max_body_size 8256k;
             proxy_request_buffering off;
             proxy_pass http://whyb_api;
@@ -982,7 +994,7 @@ server {
     # Meta's WhatsApp payloads reach 3 MB (`core/middleware.ROUTE_BODY_LIMITS`).
     location = /hooks/v1/meta/whatsapp {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=webhooks burst=200 nodelay;
+        limit_req zone=webhooks_by_net burst=200 nodelay;
         client_max_body_size 3136k;
         proxy_request_buffering off;
         proxy_pass http://whyb_api;
@@ -990,7 +1002,7 @@ server {
     }
 
     location / {
-        limit_req zone=client_api burst=240 nodelay;
+        limit_req zone=client_api_by_net burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -1065,7 +1077,7 @@ server {
         # traffic, the burst is 250 calls hanging up in the same second (D-32). Without
         # the burst allowance the steady-state rate alone would reject the exact shape of
         # traffic this endpoint exists for.
-        limit_req zone=webhooks burst=200 nodelay;
+        limit_req zone=webhooks_by_net burst=200 nodelay;
         proxy_pass http://whyb_hooks;
         include /etc/nginx/snippets/whyb-proxy.conf;
 
@@ -1083,7 +1095,7 @@ server {
     # could be asked is replaced: a request without Plivo's signature is still refused.
     location = /hooks/v1/carrier/plivo/answer-fallback {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=webhooks burst=200 nodelay;
+        limit_req zone=webhooks_by_net burst=200 nodelay;
         proxy_pass http://whyb_hooks;
         include /etc/nginx/snippets/whyb-proxy.conf;
         # Buffered, unlike its neighbours: a body half sent to a process that died would leave
@@ -1106,7 +1118,7 @@ server {
     # of every carrier callback, and of Bolna's caller lookup. The access log still has its status.
     location ~ ^/hooks/v1/(?:carrier/|engine/bolna$) {
         error_log /var/log/nginx/error.log crit;
-        limit_req zone=webhooks burst=200 nodelay;
+        limit_req zone=webhooks_by_net burst=200 nodelay;
         proxy_pass http://whyb_hooks;
         include /etc/nginx/snippets/whyb-proxy.conf;
         proxy_request_buffering off;

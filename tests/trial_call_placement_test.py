@@ -367,7 +367,9 @@ async def test_attesting_something_that_is_not_a_phone_number_is_refused() -> No
         realm="client", user_id=uuid.uuid4(), tenant_id=uuid.uuid4(), role="owner"
     )
     with pytest.raises(ProblemError):
-        await trial_calls.attest_own_number(principal=principal, number="not a number", ip=None)
+        await trial_calls.attest_own_number(
+            principal=principal, number="not a number", ticked=True, ip=None
+        )
 
 
 def _gate_allows(monkeypatch: pytest.MonkeyPatch) -> None:

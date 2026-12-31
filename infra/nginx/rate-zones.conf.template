@@ -18,13 +18,20 @@
 # the rates are decisions, not deployment parameters, and a per-host override would mean
 # staging and production enforcing different limits with the same doc claiming both.
 #
-# THE KEY IS `$binary_remote_addr`, WHICH IS ONLY CORRECT BECAUSE OF real-ip.conf.
+# THE KEY IS `$whyb_caller`, FROM THE CLIENT ADDRESS, WHICH IS ONLY CORRECT BECAUSE OF real-ip.conf.
 # Behind Cloudflare, `$remote_addr` is a Cloudflare edge address — a handful of them, so
 # every tenant in the world would share one bucket and the limits would fire on honest
 # traffic while doing nothing to an attacker. `real_ip_header CF-Connecting-IP` (see
 # `snippets/whyb-origin.conf`) rewrites it to the true client before this module sees it.
 # `$binary_remote_addr` rather than `$remote_addr`: 4 bytes instead of a string, which is
-# what makes 10m hold ~160k distinct addresses.
+# what makes 10m hold ~160k distinct addresses. An IPv6 address is counted as its /64, as
+# the app counts it (`apps/api/core/ratelimit.address_bucket`): that is the least a
+# subscriber is given, and one person may send from any address in it.
+#
+# A ZONE'S NAME SAYS WHAT IT COUNTS BY, AND A NEW KEY NEEDS NEW NAMES. A running nginx refuses a
+# reload that gives a zone it already holds another key, goes on with its old configuration, and
+# says so only in its error log: `nginx -t` passes and the reload command succeeds
+# (`ngx_http_limit_req_init_zone`, nginx 1.28). `_by_net` is `$whyb_caller`.
 #
 # nginx.org/en/docs/http/ngx_http_limit_req_module.html — `zone=name:size rate=Nr/s|Nr/m`,
 # leaky bucket, `burst=` queues and `nodelay` serves the burst immediately while still
@@ -34,14 +41,23 @@
 # enforced in the app and fail closed (DEPLOYMENT §7a). nginx protects the box from
 # volume; only the app can protect client #1 from tenant #47.
 
+# nginx writes an address in its short form, so a /64 whose own zeros were shortened has no four
+# groups to read; it is counted by what stands before the `::`. The `::` stays in the key, because
+# `limit_req` does not count a request whose key is empty.
+map $remote_addr $whyb_caller {
+    default                                             $binary_remote_addr;
+    "~^(?<whyb_net>(?:[0-9a-f]+:){3}[0-9a-f]+):"        $whyb_net;
+    "~^(?<whyb_short_net>[0-9a-f:]*?)::"                "$whyb_short_net::";
+}
+
 # Login and token exchange. 20/min per IP is ~10x a human's worst day and still slow
 # enough that credential stuffing is not worth attempting through this door.
-limit_req_zone $binary_remote_addr zone=auth:10m rate=20r/m;
+limit_req_zone $whyb_caller zone=auth_by_net:10m rate=20r/m;
 
 # Admin console. A page fans out to as many as 29 reads, and an office's operators share one
 # address. Above the app's own `admin_api` profile (600/min per caller,
 # `apps/api/core/ratelimit.py`) for the same reason as `client_api` below.
-limit_req_zone $binary_remote_addr zone=admin_api:10m rate=900r/m;
+limit_req_zone $whyb_caller zone=admin_api_by_net:10m rate=900r/m;
 
 # Client dashboards and public lead intake. The APP is the limit here (`client_api`,
 # 600/min per caller and 2500/min per account, `apps/api/core/ratelimit.py`), and this zone is
@@ -51,24 +67,24 @@ limit_req_zone $binary_remote_addr zone=admin_api:10m rate=900r/m;
 # and nginx refused them with its own 429. That reply carries no CORS header, so the browser
 # reports it as a network error and the page says no reply arrived (15 Oct 2026, origin
 # error log). Refused by the app instead, the client gets problem+json with Retry-After.
-limit_req_zone $binary_remote_addr zone=client_api:10m rate=3000r/m;
+limit_req_zone $whyb_caller zone=client_api_by_net:10m rate=3000r/m;
 
 # Engine webhooks. Sized for the SHAPE of the traffic, not its average: a campaign
 # finishing hangs up 250 calls at once (D-32's production concurrency) and every one of
 # them delivers. Set too low, this drops deliveries the reconciliation poller then has to
 # recover ten minutes later — the exact failure hard rule 3 exists to avoid. It is keyed
 # per source IP and the engine has one, so this is a ceiling on ONE sender.
-limit_req_zone $binary_remote_addr zone=webhooks:10m rate=600r/m;
+limit_req_zone $whyb_caller zone=webhooks_by_net:10m rate=600r/m;
 
 # The voice engine's door (`/v1/worker/` on api.): its in-call actions and caller lookups.
 # A zone of its own, apart from `client_api`: the engine calls from a handful of shared egress
 # addresses, so one IP here is the whole fleet. The edge must never be tighter than the app's own limits
 # (`apps/api/core/ratelimit.py`): a refused action is a caller told the wrong thing.
-limit_req_zone $binary_remote_addr zone=worker:10m rate=1200r/m;
+limit_req_zone $whyb_caller zone=worker_by_net:10m rate=1200r/m;
 
 # Health endpoints. Generous enough for an uptime monitor at any sane interval, bounded
 # so /healthz cannot be used as a free database-load generator.
-limit_req_zone $binary_remote_addr zone=health:5m rate=60r/m;
+limit_req_zone $whyb_caller zone=health_by_net:5m rate=60r/m;
 
 # THE BROWSER CONSOLES, and this zone is named for what uses it rather than for what it
 # used to be called. It is applied in exactly four places — the `location /` of the
@@ -100,7 +116,7 @@ limit_req_zone $binary_remote_addr zone=health:5m rate=60r/m;
 # this layer — these vhosts serve documents and cached assets, not database work; the
 # expensive surfaces (`auth` 20r/m, `client_api` 3000r/m, `admin_api` 900r/m) are on the
 # api vhost, are untouched by this, and are where a flood would actually hurt.
-limit_req_zone $binary_remote_addr zone=browser:10m rate=600r/m;
+limit_req_zone $whyb_caller zone=browser_by_net:10m rate=600r/m;
 
 # Refuse with 429, not nginx's default 503. 503 says "the server is broken"; 429 says
 # "you are going too fast", which is the true statement and the one a client's HTTP

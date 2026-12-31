@@ -111,6 +111,11 @@ event_key UNIQUE-with-provider, payload_hash, status PROCESSING|ENQUEUED|PROCESS
 FAILED, last_error)`. Claim on arrival (insert, or CAS FAILED→PROCESSING on retry);
 **same event_key + different payload_hash = 409** (spoof/corruption signal); Redis
 SETNX stays as the fast-path front door, the inbox row is the durable truth.
+A receiver that commits its claim before it queues the job answers a repeat of a claim still
+`PROCESSING` with a 503 (`InboxClaim.in_hand`), never "duplicate": its holder may have died, and
+the sender's next try is what brings the event back. A carrier's callback, which is sent for a
+minute at most, is kept instead: in Redis while Postgres is away (`reliability/held_events`), in
+the outbox while Redis is (`voice-runtime/webhook_routes._claim_and_enqueue`).
 
 ## 5. Concurrency doctrine (ADOPTED)
 

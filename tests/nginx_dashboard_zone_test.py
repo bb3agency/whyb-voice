@@ -42,8 +42,8 @@ def _api_location(modifier: str, path: str) -> Location:
 
 def test_the_client_edge_is_looser_than_the_app() -> None:
     location = _api_location("", "/")
-    assert location.limit_zone == "client_api"
-    assert _zone_rates_per_minute()["client_api"] > PROFILES["client_api"].per_client
+    assert location.limit_zone == "client_api_by_net"
+    assert _zone_rates_per_minute()["client_api_by_net"] > PROFILES["client_api"].per_client
     # Several tabs opened in one breath, each with its retries.
     assert location.limit_burst >= 2 * DASHBOARD_LOAD
 
@@ -63,11 +63,11 @@ def test_a_team_of_five_on_a_busy_day_is_not_too_many_requests() -> None:
     # One runaway tab meets its person's ceiling long before it uses up the team's.
     assert client.per_client * 4 <= client.per_tenant
     # nginx counts the address, which the whole team shares.
-    assert _zone_rates_per_minute()["client_api"] > client.per_tenant
+    assert _zone_rates_per_minute()["client_api_by_net"] > client.per_tenant
 
 
 def test_the_admin_edge_is_looser_than_the_app() -> None:
     location = _api_location("^~", "/v1/admin/")
-    assert location.limit_zone == "admin_api"
-    assert _zone_rates_per_minute()["admin_api"] > PROFILES["admin_api"].per_client
+    assert location.limit_zone == "admin_api_by_net"
+    assert _zone_rates_per_minute()["admin_api_by_net"] > PROFILES["admin_api"].per_client
     assert location.limit_burst >= 2 * DASHBOARD_LOAD

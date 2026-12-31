@@ -167,7 +167,7 @@ def test_opening_public_pages_does_not_spend_the_sign_in_allowance() -> None:
     status, sign_in = resolve_rule(PATH, "GET"), resolve_rule("/v1/auth/client/login", "POST")
     assert status is not None and status.profile == "public_read"
     assert sign_in is not None and sign_in.profile == "auth"
-    assert "zone=client_api" in _edge_block(PATH)
+    assert "zone=client_api_by_net" in _edge_block(PATH)
 
 
 def _edge_block(path: str) -> str:
@@ -192,4 +192,4 @@ def test_opening_console_pages_does_not_spend_the_sign_in_allowance(
     rule = resolve_rule(path, "GET")
     assert rule is not None and rule.profile == profile
     zone = "admin_api" if profile == "admin_api" else "client_api"
-    assert f"zone={zone}" in _edge_block(path)
+    assert f"zone={zone}_by_net" in _edge_block(path)

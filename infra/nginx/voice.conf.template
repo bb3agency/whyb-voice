@@ -65,7 +65,7 @@ server {
     proxy_next_upstream_tries 2;
 
     location ~ ^/ws/(?:plivo|exotel)$ {
-        limit_req zone=webhooks burst=200 nodelay;
+        limit_req zone=webhooks_by_net burst=200 nodelay;
         # The address holds the call's signed claim, and the error log quotes the address. It would
         # do so for most calls: trying the loop that is not running is an error to nginx. A loop
         # that is down shows on /healthz.
@@ -79,7 +79,7 @@ server {
     }
 
     location = /healthz {
-        limit_req zone=health burst=5 nodelay;
+        limit_req zone=health_by_net burst=5 nodelay;
         proxy_pass http://whyb_voice;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }

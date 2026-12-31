@@ -373,7 +373,7 @@ def test_the_razorpay_webhook_is_served_by_the_api_and_not_by_voice_runtime() ->
 # --- 5. the edge must never answer a request the app was going to explain ---------------
 
 
-@pytest.mark.parametrize("host", ["api", "app", "admin", "hooks"])
+@pytest.mark.parametrize("host", ["api", "hooks"])
 def test_edge_body_cap_is_never_smaller_than_the_app_cap(host: str) -> None:
     """`BodyLimitMiddleware` refuses an oversized body with a problem+json naming the
     limit; nginx refuses one with a bare HTML 413 and no correlation id. Which of the two
