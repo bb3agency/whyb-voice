@@ -66,6 +66,7 @@ export function noCallWords(reason: NoCall | null): string | null {
 const NO_CALL: Readonly<Record<string, string>> = {
   get off() { return say("Reminders are off"); },
   get too_late() { return say("Too close to the time to remind them"); },
+  just_told: "They had only just booked, so no reminder",
   get no_number() { return say("No phone number, so it cannot be called"); },
   get no_agent() { return say("No agent makes calls yet"); },
   get refused() { return say("We may not call this number"); },

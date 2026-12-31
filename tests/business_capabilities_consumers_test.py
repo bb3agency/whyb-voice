@@ -167,6 +167,9 @@ def test_reminders_exist_only_for_a_date_the_agents_capture() -> None:
         starters.DateField(key="emi_due", label="EMI due date"),
     )
     found = {s.key: s for s in starters.build(_account(date_fields=dates))}
+    kept = {s.key for s in starters.build(_account(date_fields=dates, bookings_remind=True))}
+    assert "appointment_reminder" not in kept, "bookings remind of themselves"
+    assert "payment_reminder" in kept
     visit, payment = found["appointment_reminder"], found["payment_reminder"]
     assert isinstance(visit.trigger, LeadDateTrigger)
     assert isinstance(payment.trigger, LeadDateTrigger)

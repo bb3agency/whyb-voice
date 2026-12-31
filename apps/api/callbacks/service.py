@@ -51,13 +51,13 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import RowMapping, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST, clock_words
+from whyb_shared.calling_window import IST, clock_words, ist_wall_clock
 from whyb_shared.spoken_style import CallWhy
 
 from apps.api.agents.models import CALL_CAP_MAX_S
@@ -365,9 +365,10 @@ async def why_we_ring(session: AsyncSession, callback: DueCallback) -> WhyWeRing
         started = await runner.what_started(session, step.run_id)
         call = await followed_call(session, started.call_id)
         why: CallWhy | None = "new_lead" if started.by_new_lead else call.why if call else None
-        return WhyWeRing(
-            why, " ".join(filter(None, (_OUR_OWN_CALL[why], call.told if call else "")))
-        )
+        told = call.told if call else ""
+        if started.date_of is not None:
+            told = await _of_their_date(session, *started.date_of)
+        return WhyWeRing(why, " ".join(filter(None, (_OUR_OWN_CALL[why], told))))
     call = await followed_call(session, callback.source_call_id)
     told = call.told if call is not None else ""
     if await _promised_by_us(session, callback.id):
@@ -376,6 +377,21 @@ async def why_we_ring(session: AsyncSession, callback: DueCallback) -> WhyWeRing
     asked = context_note(callback.requested_at, callback.note, source=source)
     asked = asked if asked[-1] in ".!?" else f"{asked}."
     return WhyWeRing("asked", " ".join(filter(None, (asked, told))))
+
+
+async def _of_their_date(session: AsyncSession, field: str, day: date) -> str:
+    """What a Follow-up timed by a date of theirs rings about, in the words the owner gave that
+    detail. Whoever picks up may not be the person, so it is told after asking for them."""
+    from apps.api.campaigns.notes import account_fields
+
+    label = next((f.label for f in await account_fields(session) if f.key == field), None)
+    away = (day - ist_wall_clock(datetime.now(UTC)).date()).days
+    said = {-1: "yesterday", 0: "today", 1: "tomorrow"}.get(away, f"on {day:%A} {day.day} {day:%B}")
+    name = redact(label or field.replace("_", " ")).text or "date"
+    return (
+        f"It is about their {name}, {said}. First make sure it is them; to anyone else say only "
+        "that you will call again."
+    )
 
 
 async def _promised_by_us(session: AsyncSession, callback_id: UUID) -> bool:

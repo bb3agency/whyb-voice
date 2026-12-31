@@ -43,12 +43,12 @@ async def test_somebody_who_has_just_booked_on_the_phone_is_not_rung_a_minute_la
     monkeypatch.setattr(rules, "within_window", lambda _: True)
     tenant_id, agent_id, _ = await clinic(reminder_minutes=120)
     near = await _booked_on_a_call(tenant_id, agent_id, datetime.now(UTC) + timedelta(minutes=90))
-    assert (near.next_call_at, near.no_call_reason) == (None, "too_late")
+    assert (near.next_call_at, near.no_call_reason) == (None, "just_told")
     async with tenant_session(tenant_id) as session:
         await service.replan_all(session, tenant_id=tenant_id, now=datetime.now(UTC))
     assert (await held(tenant_id, near.id)).next_call_at is None, "nor after a change of settings"
 
-    later = await _booked_on_a_call(tenant_id, agent_id, datetime.now(UTC) + timedelta(hours=5))
+    later = await _booked_on_a_call(tenant_id, agent_id, datetime.now(UTC) + timedelta(hours=6))
     assert later.next_call_at == later.starts_at - timedelta(hours=2)
     typed = await book(tenant_id, datetime.now(UTC) + timedelta(minutes=95))
     assert typed.next_call_at is not None, "one the desk typed is still told"

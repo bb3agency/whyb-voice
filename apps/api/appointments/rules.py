@@ -32,6 +32,7 @@ NAMED_BY_A_PERSON: Final[frozenset[Source]] = frozenset({"typed", "list"})
 NoCall = Literal[
     "off",
     "too_late",
+    "just_told",
     "no_number",
     "answered",
     "over",
@@ -70,6 +71,8 @@ class Figures:
     retry_minutes: int
     late_on: bool
     late_minutes: int
+    #: How long after they took a time on a call a reminder of it is still too soon.
+    after_talk_minutes: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,29 +105,27 @@ def own_minute(starts_at: datetime, figures: Figures) -> datetime:
     return _evening_before(starts_at, figures.evening_at)
 
 
-def reminder_at(starts_at: datetime, figures: Figures, *, now: datetime) -> datetime | None:
-    """When the reminder goes out, or None when it can no longer come before the time.
+def reminder_at(
+    starts_at: datetime, figures: Figures, *, now: datetime, talked_at: datetime | None = None
+) -> datetime | None:
+    """When the reminder goes out, or None when none helps any more.
 
     Its own minute first; the evening before when that minute is outside calling hours. One added
     after its minute has passed goes out at once, as long as the person is told in time to
     matter: with less than half the usual notice left, a "reminder" is only noise.
-    """
+
+    `talked_at`: when they took this time themselves on a call. Nobody is rung about a time they
+    chose a moment ago, so the reminder keeps `after_talk_minutes` from that talk: later the same
+    day, or as calls open on the day they come, while it still leaves half the usual notice."""
+    clear = now if talked_at is None else talked_at + timedelta(minutes=figures.after_talk_minutes)
     wanted = own_minute(starts_at, figures)
-    if wanted >= now:
+    if wanted >= max(now, clear):
         return wanted
-    soonest = _next_open(now)
+    soonest = _next_open(max(now, clear))
+    if clear > now and (day := ist_wall_clock(starts_at).date()) > ist_wall_clock(soonest).date():
+        soonest = datetime.combine(day, DEFAULT_WINDOW[0], IST)
     left = starts_at - soonest
     return soonest if left >= timedelta(minutes=figures.reminder_minutes) / 2 else None
-
-
-def as_good_as_reminded(starts_at: datetime, figures: Figures, *, talked_at: datetime) -> bool:
-    """Whether a talk in which they took the time was its reminder: the reminder's own minute had
-    passed, so one would go out as that call ends, or minutes later as calls open that morning.
-    What a reminder comes before the time by is how long such a talk stands for one."""
-    if own_minute(starts_at, figures) >= talked_at:
-        return False
-    at = reminder_at(starts_at, figures, now=talked_at)
-    return at is None or at - talked_at < timedelta(minutes=figures.reminder_minutes)
 
 
 def late_at(starts_at: datetime, figures: Figures, *, now: datetime) -> datetime | None:
@@ -148,12 +149,13 @@ def plan(
     reminded: bool,
     called_late: bool,
     closed: bool = False,
+    talked_at: datetime | None = None,
 ) -> Planned | NoCall:
     """The next call of an appointment as it stands now, or why there is none.
 
     `reminded`: this version's reminder has been made, however it ended; `called_late` the same
     of the late call; `closed`: its day is one the business is closed on, and the owner has not said
-    that it stands."""
+    that it stands; `talked_at`: when they took this time themselves on a call."""
     if state in OVER:
         return "over"
     if closed and state in AWAITED:
@@ -165,10 +167,11 @@ def plan(
         if not figures.reminder_on:
             why = "off"
         else:
-            at = reminder_at(starts_at, figures, now=now)
+            at = reminder_at(starts_at, figures, now=now, talked_at=talked_at)
             if at is not None:
                 return Planned("reminder", at)
-            why = "too_late"
+            alone = reminder_at(starts_at, figures, now=now)
+            why = "too_late" if alone is None else "just_told"
     if figures.late_on and state in AWAITED and not called_late:
         at = late_at(starts_at, figures, now=now)
         if at is not None:
@@ -208,7 +211,6 @@ __all__ = [
     "Figures",
     "NoCall",
     "Planned",
-    "as_good_as_reminded",
     "is_late",
     "late_at",
     "needs_owner",

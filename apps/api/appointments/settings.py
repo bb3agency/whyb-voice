@@ -112,6 +112,7 @@ async def resolve(session: AsyncSession, *, tenant_id: UUID) -> Resolved:
             retry_minutes=of("retry_minutes", platform.appointment_retry_minutes),
             late_on=of("late_on", platform.appointment_late_on),
             late_minutes=of("late_minutes", platform.appointment_late_minutes),
+            after_talk_minutes=platform.appointment_after_talk_minutes,
         ),
         duration_minutes=of("duration_minutes", platform.appointment_duration_minutes),
         shown=bool(shown),

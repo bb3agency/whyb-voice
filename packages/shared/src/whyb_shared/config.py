@@ -1152,6 +1152,8 @@ class Settings(BaseSettings):
     appointment_evening_hour: int = Field(default=19, ge=16, le=20)
     appointment_tries: int = Field(default=1, ge=0, le=3)
     appointment_retry_minutes: int = Field(default=20, ge=10, le=240)
+    #: A reminder keeps this far from the call on which they took the time (D-1382).
+    appointment_after_talk_minutes: int = Field(default=180, ge=30, le=1440)
     #: Bookings of one number no further apart than this are one call (D-1370).
     appointment_one_call_minutes: int = Field(default=60, ge=0, le=720)
     appointment_late_on: bool = False

@@ -22921,7 +22921,7 @@ export interface components {
             needs_you: boolean;
             next_call: components["schemas"]["NextCallOut"] | null;
             /** No Call Reason */
-            no_call_reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
+            no_call_reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
             /** Phone E164 */
             phone_e164: string | null;
             /**
@@ -23021,7 +23021,7 @@ export interface components {
             needs_you: boolean;
             next_call: components["schemas"]["NextCallOut"] | null;
             /** No Call Reason */
-            no_call_reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
+            no_call_reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
             /** Phone E164 */
             phone_e164: string | null;
             /**
@@ -39670,7 +39670,7 @@ export interface components {
             /** Kind */
             kind: ("reminder" | "late") | null;
             /** Reason */
-            reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
+            reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
         };
         /** NextOut */
         NextOut: {

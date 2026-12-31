@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from apps.api.appointments import calendar_sync, calls, lists, service
-from apps.api.appointments.rules import Figures, as_good_as_reminded
+from apps.api.appointments.rules import Figures, reminder_at
 from apps.api.campaigns.list_table import from_text
 from apps.api.crm import attention
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
@@ -122,12 +122,14 @@ def test_somebody_who_took_a_time_before_nine_is_not_rung_at_nine(
         retry_minutes=20,
         late_on=False,
         late_minutes=10,
+        after_talk_minutes=180,
     )
 
     def at(words: str) -> datetime:
         return datetime.strptime(f"2026-12-{words}", "%Y-%m-%d %H:%M").replace(tzinfo=IST)
 
-    assert as_good_as_reminded(at(starts), figures, talked_at=at(talked)) is told
+    goes = reminder_at(at(starts), figures, now=at(talked), talked_at=at(talked))
+    assert (goes is None) is told
 
 
 @pytest.mark.parametrize(

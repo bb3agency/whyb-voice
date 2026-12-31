@@ -75,6 +75,8 @@ class _Account:
     outcomes: tuple[BusinessOutcome, ...] = ()
     #: The date details the account's agents capture, in agent order.
     date_fields: tuple[DateField, ...] = ()
+    #: The account keeps bookings and reminds of them itself (`appointments`).
+    bookings_remind: bool = False
     #: What fills each blank of `template`, in order (`_template_values`).
     template_values: tuple[dict[str, str], ...] = ()
 
@@ -164,6 +166,7 @@ async def rename_call_new(session: AsyncSession, *, before: str, after: str) -> 
 
 async def _account(session: AsyncSession) -> _Account:
     from apps.api.agents.dial_through import direct_call_outcomes_sql, holder_resolves_sql
+    from apps.api.appointments import settings as booking_settings
 
     # The oldest calling agent a follow-up's call can be placed through (D-1019).
     agent = await _first(
@@ -183,6 +186,7 @@ async def _account(session: AsyncSession) -> _Account:
         )
     ).first()
     raw_outcomes, language, phone = agent_row if agent_row is not None else (None, None, None)
+    bookings = await booking_settings.resolve(session, tenant_id=await session_tenant(session))
     # The dates the account's campaigns and lines note (D-1028).
     date_fields = _date_fields(await account_fields(session))
     template = (await session.execute(text(_TEMPLATE_SQL), {"lang": language or ""})).first()
@@ -190,6 +194,7 @@ async def _account(session: AsyncSession) -> _Account:
         agent=agent,
         outcomes=tuple(outcomes_in_use(raw_outcomes)[0]),
         date_fields=date_fields,
+        bookings_remind=bookings.shown and bookings.figures.reminder_on,
         template=UUID(str(template[0])) if template is not None else None,
         template_values=(
             _template_values(list(template[1] or []), str(template[2]), date_fields, phone)
@@ -342,11 +347,12 @@ def _reminder(
 
 def _reminders(account: _Account) -> list[Starter]:
     """A reminder per kind of date the agents capture: a payment date gets the payment
-    reminder, any other date the reminder before it. None without a date detail."""
+    reminder, any other date the reminder before it. None without a date detail, and none but the
+    payment's where bookings remind of themselves: a second would ring them twice for one visit."""
     payment = _payment_field(account.date_fields)
     other = next((f for f in account.date_fields if f != payment), None)
     out: list[Starter] = []
-    if other is not None:
+    if other is not None and not account.bookings_remind:
         out.append(
             _reminder(
                 account,

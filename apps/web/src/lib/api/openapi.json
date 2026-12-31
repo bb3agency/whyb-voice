@@ -8306,6 +8306,7 @@
                 "enum": [
                   "off",
                   "too_late",
+                  "just_told",
                   "no_number",
                   "answered",
                   "over",
@@ -8687,6 +8688,7 @@
                 "enum": [
                   "off",
                   "too_late",
+                  "just_told",
                   "no_number",
                   "answered",
                   "over",
@@ -56447,6 +56449,7 @@
                 "enum": [
                   "off",
                   "too_late",
+                  "just_told",
                   "no_number",
                   "answered",
                   "over",

@@ -97,6 +97,7 @@ const RESULT_WORDS: Record<string, string> = {
   "skipped:no_lead": "Skipped: nobody saved yet",
   already_told: "Team already told",
   date_passed: "That date has passed",
+  booking_reminds: "Their booking has its own reminder",
   no_date: "No date on file",
   "failed:action_off": "The action is switched off",
   // An outside action that may have run before a restart is never repeated.

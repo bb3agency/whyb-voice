@@ -41,6 +41,7 @@ from whyb_shared.calling_window import IST
 from whyb_shared.lead_fields import NAME_KEY
 
 from apps.api.callbacks import on_call
+from apps.api.callbacks.service import LIVE_STATUSES
 from apps.api.callbacks.service import book as book_callback
 from apps.api.compliance.service import NO_CONSENT_RECORD_RULE
 from apps.api.core.logging import get_logger
@@ -315,6 +316,8 @@ class StartedBy:
 
     by_new_lead: bool = False
     call_id: UUID | None = None
+    #: The detail and the day a `lead_date` Follow-up started for.
+    date_of: tuple[str, date] | None = None
 
 
 async def what_started(session: AsyncSession, run_id: UUID) -> StartedBy:
@@ -333,6 +336,9 @@ async def what_started(session: AsyncSession, run_id: UUID) -> StartedBy:
     if kind == "new_lead":
         return StartedBy(by_new_lead=True)
     try:
+        if kind == "lead_date":
+            field, _, day = ref.partition(":")
+            return StartedBy(date_of=(field, date.fromisoformat(day)))
         return StartedBy(call_id=UUID(ref.removeprefix("call:")) if ref[:5] == "call:" else None)
     except ValueError:
         return StartedBy()
@@ -1351,6 +1357,13 @@ async def _book_call_step(
     session: AsyncSession, run: Run, step: d.CallStep, now: datetime
 ) -> StepResult:
     """Execute a call step from a worker: book its call-back through the tick."""
+    if await _booking_asks_them(session, run):
+        return StepResult.go("answered", "booking_reminds")
+    promised = await _promised_call(session, run, now)
+    if promised == "answered":
+        return StepResult.go("answered", "answered")
+    if promised is not None:
+        return StepResult.wait_until(promised)
     agent_id = await _calling_agent(session, step, run)
     if agent_id is None:
         await _tell_nobody_calls(session, run, now)
@@ -1416,6 +1429,70 @@ async def _book_call_step(
         attempt=run.attempt,
     )
     return StepResult.wait_for_call()
+
+
+async def _promised_call(
+    session: AsyncSession, run: Run, now: datetime
+) -> datetime | Literal["answered"] | None:
+    """The call back the person asked for on this run's last call is the next call they get: the
+    step waits for it, and a talk on it answers the step. None when there was none, or it reached
+    nobody."""
+    if run.last_call_id is None:
+        return None
+    row = (
+        await session.execute(
+            text(
+                "SELECT s.status, s.requested_at, k.id AS call_id, "
+                f"(k.status = 'completed' AND NOT {unserved_sql('k')} "
+                "AND k.outcome_tag IS DISTINCT FROM 'missed' "
+                f"AND (k.outcome_tag IS DISTINCT FROM 'hung_up_early' OR {said_no_sql('k')})) "
+                "AS spoke, "
+                f"{being_written_sql('k')} AS being_written "
+                "FROM scheduled_callbacks s LEFT JOIN calls k ON k.id = s.last_call_id "
+                "WHERE s.source_call_id = :cid "
+                "ORDER BY s.status = ANY(:live) DESC, s.requested_at DESC, s.id LIMIT 1"
+            ),
+            {"cid": run.last_call_id, "live": list(LIVE_STATUSES)},
+        )
+    ).first()
+    if row is None:
+        return None
+    if row.status in LIVE_STATUSES:
+        theirs: datetime = row.requested_at
+        return max(theirs, now) + NOT_RUNG_RETRY
+    if not row.spoke:
+        return None
+    if row.being_written:
+        return now + LINES_FULL_RETRY
+    await session.execute(
+        text("UPDATE follow_up_runs SET last_call_id = :cid WHERE id = :rid"),
+        {"cid": row.call_id, "rid": run.id},
+    )
+    return "answered"
+
+
+async def _booking_asks_them(session: AsyncSession, run: Run) -> bool:
+    """Does a booking of theirs for the very day this Follow-up reminds of place its own reminder,
+    or has it? Then this call would be a second one about one visit. The Follow-up's messages
+    still go."""
+    trigger = (await version(session, run.version_id)).trigger
+    if not isinstance(trigger, d.LeadDateTrigger) or trigger.offset_days > 0:
+        return False
+    day = await _lead_date(session, run.lead_id, trigger.field)
+    if day is None:
+        return False
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM appointments WHERE phone_e164 = :phone "
+                "AND CAST(starts_at AT TIME ZONE 'Asia/Kolkata' AS date) = :day "
+                "AND (state = 'coming' OR (state = 'booked' AND (asked_at IS NOT NULL "
+                "OR call_booked_at IS NOT NULL OR call_kind = 'reminder' "
+                "OR no_call_reason = 'just_told'))))"
+            ),
+            {"phone": run.phone_e164, "day": day},
+        )
+    )
 
 
 async def _past_its_day(

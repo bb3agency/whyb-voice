@@ -155,6 +155,11 @@ and `settings.max_days` (default 14, at most the console's `follow_up_max_days`,
   with `wait_minutes = 0`: speed-to-lead is the product, and that path's hardening (stale
   submissions, consent, uncertain dials, busy lines) is kept as it is. The run is created in the
   same transaction and `book_retry`'s job becomes the run's retry.
+  **One call about one thing** (D-1382). A call step whose run's last call ended in a call back they
+  asked for waits until that has been made; a talk on it answers the step. A call step of a
+  Follow-up that comes before (or on) a date stands aside (`booking_reminds`) when a booking of
+  theirs that day reminds of itself; its messages still go. A call timed by a date tells the agent
+  which date it is about.
 * **`decide`**: reads `calls.outcome` / the business outcome the pipeline stored for that call
   (and the outcome in `calls.insights` when an older call has one). An outcome not named goes `other`.
 * **`whatsapp`**: `crm.lead_message.send_lead_whatsapp` (gate, consent, idempotency key
@@ -206,7 +211,7 @@ account's **Lead sources & hours** and the campaign-free gate, and every WhatsAp
 | `call_new_leads` | new lead, any source | call (the account's calling agent, wait, retries from the old plan) |
 | `qualify_new_leads` | new lead | call → decide: interested → assign + tell team; call back → wait 1 day → call; not interested → set lost; not reached → WhatsApp "we tried to reach you" |
 | `missed_call_callback` | call ended, inbound, missed | wait 5 minutes → call → decide |
-| `appointment_reminder` | lead date `visit_date`, -1 day, 10:00 | WhatsApp reminder → wait 3 hours → call |
+| `appointment_reminder` (not offered where bookings remind of themselves) | lead date `visit_date`, -1 day, 10:00 | WhatsApp reminder → wait 3 hours → call |
 | `payment_reminder` | lead date `due_date`, -2 days, 11:00 | WhatsApp → wait 1 day → call |
 
 `win_back` (manual: call → decide → WhatsApp) was withdrawn on 4 Nov 2026: calling a list of

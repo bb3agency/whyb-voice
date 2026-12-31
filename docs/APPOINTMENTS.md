@@ -59,9 +59,12 @@ calendar_id, channel_id, token_hash, resource_id, expires_at, last_pulled_at, la
 
 1. **Reminder**: `starts_at - reminder_minutes`. Outside the hours calls may be placed, the
    evening before at `evening_at`; if that has passed, the next minute allowed before the start.
-   Added too close to the time for either, there is no reminder and the page says so. Nor is there
-   one for somebody who took the time themselves on a call, where it would go out as that call ends,
-   or minutes later as calls open that morning. One the gate holds until after the time, because they
+   Added too close to the time for either, there is no reminder and the page says so.
+   **Nobody is reminded of a time they have just taken** (D-1382). Where they took it themselves on
+   a call, the reminder keeps `appointment_after_talk_minutes` (a console setting, 180) from that
+   call: later the same day, or as calls open on the day they come, while that still leaves half the
+   usual notice; else there is none (`just_told`). One the desk typed, a list or a calendar brought
+   says nothing of when they last spoke to anybody, and is reminded as ever. One the gate holds until after the time, because they
    were rung as often as one person may be in a day, is stood down at once and the page says so.
 2. **Not reached**: `tries` more, `retry_minutes` apart, while the time has not come. Then
    `no_answer`, which needs the owner. A try that rang nobody (no credit, a refusal) is not one

@@ -20,6 +20,7 @@ FIGURES = Figures(
     retry_minutes=20,
     late_on=False,
     late_minutes=10,
+    after_talk_minutes=180,
 )
 
 
@@ -57,6 +58,44 @@ def test_a_reminder_goes_out_when_calls_may_be_placed(
     starts: datetime, now: datetime, goes: datetime
 ) -> None:
     assert _plan(starts, now) == Planned("reminder", goes)
+
+
+@pytest.mark.parametrize(
+    ("talked", "starts", "goes"),
+    [
+        # The founder's cases, 31 Dec 2026. In the morning for the afternoon: as ever.
+        (_at("11:00"), _at("16:30"), _at("14:30")),
+        # An hour, or an hour and a half, after they booked: not at all.
+        (_at("13:00"), _at("16:30"), None),
+        (_at("13:30"), _at("16:30"), None),
+        # In the evening for tomorrow at 9:30, with the evening's reminder an hour away.
+        (_at("18:00"), _at("9:30", 30), None),
+        # For a little later tomorrow there is time as calls open.
+        (_at("18:00"), _at("10:30", 30), _at("9:00", 30)),
+        (_at("17:55"), _at("10:00", 30), _at("9:00", 30)),
+        # The same evening is not used instead, however late it would still be allowed.
+        (_at("15:00"), _at("9:30", 30), _at("19:00")),
+        (_at("16:30"), _at("9:30", 30), None),
+        # Too soon at its own minute, and helpful a little later.
+        (_at("12:00"), _at("16:30"), _at("15:00")),
+        # Days ahead nothing changes.
+        (_at("18:00"), _at("9:30", 31), _at("19:00", 30)),
+    ],
+)
+def test_nobody_is_reminded_of_a_time_they_have_just_taken(
+    talked: datetime, starts: datetime, goes: datetime | None
+) -> None:
+    """FAILS IF: somebody books at 1:30 pm for 4:30 pm and is rung about it at 2:30 pm."""
+    planned = _plan(starts, talked, talked_at=talked)
+    assert planned == ("just_told" if goes is None else Planned("reminder", goes))
+    # Looked at again later, by a sweep or a changed setting, the answer is the same.
+    assert _plan(starts, talked + timedelta(minutes=20), talked_at=talked) == planned
+
+
+def test_how_long_is_too_soon_is_a_setting() -> None:
+    soon = replace(FIGURES, after_talk_minutes=60)
+    planned = _plan(_at("16:30"), _at("13:00"), talked_at=_at("13:00"), figures=soon)
+    assert planned == Planned("reminder", _at("14:30"))
 
 
 def test_one_added_minutes_before_is_not_reminded() -> None:

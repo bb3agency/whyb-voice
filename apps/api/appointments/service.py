@@ -279,10 +279,14 @@ async def _call_once(
         )
     ).all()
     figures = resolved.figures
+    talked = await _took_the_time(session, [row.id for row in rows])
     first: datetime | None = None
     at = now
     for appointment_id, starts_at, planned in rows:
-        alone = rules.reminder_at(starts_at, figures, now=now) or planned
+        alone = (
+            rules.reminder_at(starts_at, figures, now=now, talked_at=talked.get(appointment_id))
+            or planned
+        )
         if first is None or starts_at - first > resolved.one_call:
             first, at = starts_at, alone
         if planned != at:
@@ -379,9 +383,11 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
             reminded=reminded,
             called_late=any(kind.startswith("late_") for kind in ended),
             closed=closed,
+            talked_at=talked_at,
         )
 
     closed = await on_a_closed_day(session, row, resolved)
+    talked_at = (await _took_the_time(session, [row.id])).get(row.id)
 
     planned = plan(reminded=any(kind.startswith("reminder_") for kind in ended))
     if tried is not None and isinstance(planned, rules.Planned) and planned.kind == "reminder":
@@ -397,14 +403,6 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
             if again is None
             else rules.Planned("reminder", max(again.at, now), again.attempt)
         )
-    if (
-        tried is None
-        and isinstance(planned, rules.Planned)
-        and planned.kind == "reminder"
-        and await _just_told(session, row, resolved.figures)
-    ):
-        after = plan(reminded=True)
-        planned = after if isinstance(after, rules.Planned) else "too_late"
     if isinstance(planned, rules.Planned) and not resolved.shown:
         planned = "off"
     if isinstance(planned, rules.Planned) and resolved.agent_id is None:
@@ -472,20 +470,19 @@ async def keep(session: AsyncSession, row: Row, *, tenant_id: UUID, by: Actor) -
     return await get(session, row.id)
 
 
-async def _just_told(session: AsyncSession, row: Row, figures: rules.Figures) -> bool:
-    """Whether they took this time themselves on a call that was as good as its reminder."""
-    taken = (
-        await session.execute(
-            text(
-                "SELECT at, call_id FROM appointment_steps WHERE appointment_id = :id "
-                "AND kind IN ('booked', 'moved', 'new_number') ORDER BY at DESC, id DESC LIMIT 1"
-            ),
-            {"id": row.id},
-        )
-    ).first()
-    if taken is None or taken.call_id is None:
-        return False
-    return rules.as_good_as_reminded(row.starts_at, figures, talked_at=taken.at)
+async def _took_the_time(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, datetime]:
+    """When each of these was given its time by the person themselves, on a call. One the desk typed
+    or a list brought says nothing of when they last spoke to anybody."""
+    rows = await session.execute(
+        text(
+            "SELECT appointment_id, at FROM (SELECT DISTINCT ON (appointment_id) appointment_id, "
+            "at, call_id FROM appointment_steps WHERE appointment_id = ANY(:ids) "
+            "AND kind IN ('booked', 'moved', 'new_number') "
+            "ORDER BY appointment_id, at DESC, id DESC) AS last WHERE call_id IS NOT NULL"
+        ),
+        {"ids": list(ids)},
+    )
+    return {UUID(str(appointment_id)): at for appointment_id, at in rows.all()}
 
 
 async def _set_plan(
