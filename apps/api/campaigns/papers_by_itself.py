@@ -62,7 +62,7 @@ async def owe_papers(session: AsyncSession, *, tenant_id: UUID) -> None:
     """Promise this client's filing in the transaction that made one of its conditions true. The
     others are not asked here: a payment and a review committing together would each see the
     other undone, and neither would promise it."""
-    if files_itself("plivo"):
+    if files_itself():
         await enqueue_outbox(session, job=SEND_JOB, payload={"tenant_id": str(tenant_id)})
 
 
@@ -70,7 +70,7 @@ async def owe_missed_papers(session: AsyncSession, *, tenant_id: UUID) -> bool:
     """Promise the filing of a client that could be filed and is not: verified before this
     existed, or whose job was lost. At most once a day each, so papers that cannot get through
     are not tried all day."""
-    if not files_itself("plivo") or await session.scalar(text(_FILED_SQL), {"tid": tenant_id}):
+    if not files_itself() or await session.scalar(text(_FILED_SQL), {"tid": tenant_id}):
         return False
     if await read_verdict(session, tenant_id=tenant_id) != "send":
         return False
@@ -95,7 +95,7 @@ _PAID_SQL: Final = "SELECT first_paid_at IS NOT NULL FROM organizations WHERE id
 async def read_verdict(session: AsyncSession, *, tenant_id: UUID) -> Verdict:
     """May this client's papers go to the phone company now, and if not, why. Reads only our own
     records, in the client's session."""
-    if not files_itself("plivo"):
+    if not files_itself():
         return "switched_off"
     closure = await read_closure(session, tenant_id=tenant_id)
     if closure.is_closed or closure.is_erased:

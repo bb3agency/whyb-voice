@@ -1418,7 +1418,7 @@
        "key": "hand_over_tries",
        "label": "Times a caller is put through in one call",
        "description": "How many times the agent may try in one call when nobody picks up.",
-       "details": "The caller comes back to the agent in between. Each try rings everybody who takes calls, one after another, while the caller waits. Tries for an urgent caller are counted apart, up to the same number. On Exotel it is always one.",
+       "details": "The caller comes back to the agent in between. Each try rings everybody who takes calls, one after another, while the caller waits. Tries for an urgent caller are counted apart, up to the same number.",
        "used_when": "own_loop",
        "was": "Times a caller may be put through in one call"
       },
@@ -3380,16 +3380,6 @@
        "was": "Plivo calls started per second"
       },
       {
-       "key": "carrier",
-       "label": "Phone company for new numbers",
-       "description": "New numbers are looked for and rented here.",
-       "details": "Its account keys must be saved first. A number already rented stays with its own phone company: its calls, transfers and giving it up still go there. Keep that company's keys saved while it holds a number.",
-       "heading": "Numbers",
-       "used_when": "own_loop",
-       "was": "Phone carrier for new numbers",
-       "risk": "New numbers are looked for and rented at the company you choose. Numbers already rented keep working where they are."
-      },
-      {
        "key": "number_papers_auto_send",
        "label": "Send clients' documents by itself",
        "description": "On: sent to Plivo once a client has paid and is verified. Off: you send each one.",
@@ -4048,47 +4038,6 @@
        "description": "For searches on clients' pages; calls always search our own database.",
        "details": "Compiled facts only: no search store, only the facts prepared in advance. Postgres search: our own database.",
        "was": "Knowledge search store"
-      }
-     ]
-    },
-    {
-     "id": "exotel",
-     "label": "Exotel",
-     "line": "The second phone company",
-     "settings": [
-      {
-       "key": "exotel_account_sid",
-       "label": "Exotel account ID",
-       "description": "It tells Exotel which account our calls belong to.",
-       "details": "Exotel calls it Account SID. It is on its website, under API settings.",
-       "used_when": "own_loop",
-       "was": "Exotel account SID",
-       "example": "ourcompany1"
-      },
-      {
-       "key": "exotel_api_host",
-       "label": "Address of Exotel's system",
-       "description": "The one for our account's region.",
-       "details": "Mumbai is api.in.exotel.com.",
-       "used_when": "own_loop",
-       "was": "Exotel API address"
-      },
-      {
-       "key": "exotel_flow_id",
-       "label": "Exotel's steps for answering a call",
-       "description": "Exotel follows these steps to hand a call to us.",
-       "details": "Exotel calls it a flow. Digits only, from the flow's address on Exotel's website, where it is made once. It has one Voicebot step whose address is our Address for news about calls followed by /hooks/v1/carrier/exotel/answer (runbook: carriers).",
-       "used_when": "own_loop",
-       "was": "Exotel flow that answers calls",
-       "example": "123456"
-      },
-      {
-       "key": "exotel_flow_transfers",
-       "label": "Exotel's steps can put a caller through",
-       "description": "Turn it on only once the steps for it have been added on Exotel's website.",
-       "details": "They are the Connect step and the second Voicebot step. On without them, a caller who asks for a person is cut off (runbook: carriers). Off, a caller on an Exotel line is offered a call-back instead. After changing it, save again the agents that put callers through.",
-       "used_when": "own_loop",
-       "was": "The Exotel flow can put a caller through"
       }
      ]
     },

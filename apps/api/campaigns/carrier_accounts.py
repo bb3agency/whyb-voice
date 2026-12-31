@@ -85,14 +85,13 @@ class CarrierAccountRow:
 
 def on_plivo() -> bool:
     """Are numbers rented on our Plivo account now? Only then is a sub-account any use."""
-    cfg = get_settings()
-    return cfg.engine == "pipecat" and cfg.carrier == "plivo"
+    return get_settings().engine == "pipecat"
 
 
 def _plivo() -> PlivoSubaccounts:
     from apps.api.engine.carriers import PlivoCarrier, carrier
 
-    plivo = carrier("plivo")
+    plivo = carrier()
     if not isinstance(plivo, PlivoCarrier):
         raise TypeError("the Plivo carrier is not installed")
     return PlivoSubaccounts(plivo.request)

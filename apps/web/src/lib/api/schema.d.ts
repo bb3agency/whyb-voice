@@ -17068,26 +17068,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ops/engine-setup/{engine}/answer-address": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The address the phone carrier is given by hand (step-up, audited)
-         * @description It carries the secret that proves a call came through our carrier account, so it is shown only on request. Requires `X-Confirm-Action: show_answer_address:<engine>`.
-         */
-        post: operations["show_answer_address_v1_ops_engine_setup__engine__answer_address_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/ops/engine-setup/{engine}/carrier-balance": {
         parameters: {
             query?: never;
@@ -22467,13 +22447,6 @@ export interface components {
             target_tenant_id?: string | null;
             /** Tone */
             tone?: ("info" | "success" | "warning" | "critical") | null;
-        };
-        /** AnswerAddressOut */
-        AnswerAddressOut: {
-            /** Address */
-            address: string;
-            /** Hand Over Address */
-            hand_over_address: string;
         };
         /**
          * AnswerIn
@@ -36330,13 +36303,9 @@ export interface components {
         /** JourneyDetailOut */
         JourneyDetailOut: {
             carrier_account?: components["schemas"]["CarrierAccountOut"] | null;
-            /** Gstin */
-            gstin: string | null;
             journey: components["schemas"]["JourneyOut"];
             /** Legal Name */
             legal_name: string | null;
-            /** Owner Name */
-            owner_name: string | null;
             /** Papers */
             papers: components["schemas"]["PaperOut"][];
             /** Wanted */
@@ -36359,7 +36328,7 @@ export interface components {
         /** JourneyOut */
         JourneyOut: {
             /** Account */
-            account: ("plivo" | "exotel") | null;
+            account: "plivo" | null;
             /** Account Label */
             account_label: string | null;
             application: components["schemas"]["JourneyApplicationOut"] | null;
@@ -36381,8 +36350,6 @@ export interface components {
             new_numbers: components["schemas"]["JourneyNumberOut"][];
             /** Note */
             note: string | null;
-            /** Sends */
-            sends: boolean;
             /**
              * Step
              * @enum {string}
@@ -39870,8 +39837,6 @@ export interface components {
          * @description One account of ours a client can be given a number from.
          */
         NumberAccountOut: {
-            /** Answering Blocked */
-            answering_blocked: string | null;
             /** Buying Blocked */
             buying_blocked: string | null;
             /**
@@ -47206,8 +47171,6 @@ export interface components {
             code: "engine_key" | "own_keys" | "speech_data_use" | "language_model" | "carrier" | "stream_address" | "callback_address" | "meaning_search" | "price" | "voices";
             /** Credentials */
             credentials: string[];
-            /** Gives Address */
-            gives_address: boolean;
             /** Label */
             label: string;
             /** Missing */
@@ -86053,39 +86016,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineSetupOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    show_answer_address_v1_ops_engine_setup__engine__answer_address_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-confirm-action"?: string | null;
-            };
-            path: {
-                engine: "fake" | "pipecat";
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AnswerAddressOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

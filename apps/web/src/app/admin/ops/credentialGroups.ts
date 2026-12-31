@@ -9,8 +9,6 @@ const GROUPS: readonly { title: string; keys: readonly string[] }[] = [
       "plivo_auth_token",
       "voice_worker_api_token",
       "pipecat_cloud_private_key",
-      "exotel_api_key",
-      "exotel_api_token",
       "number_resale_authorization",
     ],
   },

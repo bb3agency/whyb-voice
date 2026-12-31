@@ -32,7 +32,7 @@ MEASURE_PATH: Final = f"{SESSIONS_PATH}/measure"
 #: field only one of them knows must not cost a call or its report.
 _STRICT = ConfigDict(extra="forbid")
 
-CarrierName = Literal["plivo", "exotel"]
+CarrierName = Literal["plivo"]
 #: `plivo` speaks with Koyal (`koyal_speech`).
 SpeechProvider = Literal["sarvam", "cartesia", "gnani", "plivo"]
 #: What a loop that does not say can speak with (`OpenSession.voices`).
@@ -63,12 +63,10 @@ class OpenSession(BaseModel):
 
     carrier: CarrierName
     carrier_call_id: _Ref
-    #: The claim our answer document put in the stream address, and its signature. Empty on a
-    #: carrier whose stream address is fixed in its console; the API then asks the carrier.
+    #: The claim our answer document put in the stream address, and its signature. Empty where the
+    #: address said nothing; the API then asks the carrier.
     claim: str = Field(default="", max_length=400)
     signature: str = Field(default="", max_length=128)
-    from_number: _Phone = ""
-    to_number: _Phone = ""
     #: This loop tells us before it closes a stream itself, so one that closes without a word has
     #: lost its caller. False from a build that never says so: all its streams close that way.
     announces: bool = False

@@ -292,12 +292,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
             OptionLabel("pipecat_cloud", "Pipecat Cloud", "Needs its private key under Keys."),
         )
     ),
-    "carrier": ControlHint(
-        options=(
-            OptionLabel("plivo", "Plivo"),
-            OptionLabel("exotel", "Exotel", "Needs steps made by hand on Exotel's website."),
-        )
-    ),
     "retrieval_provider": ControlHint(
         options=(
             OptionLabel("compiled-facts", "Business details only", "Nothing else is searched."),
@@ -742,8 +736,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "voice_server_certificate_days": ControlHint(unit="days"),
     "pipecat_cloud_env_set": ControlHint(placeholder="whyb-voice-worker-secrets"),
     "plivo_known_applications": ControlHint(help="Their IDs at Plivo, comma separated."),
-    "exotel_api_host": ControlHint(placeholder="api.in.exotel.com"),
-    "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),
     "tls_origin_address": ControlHint(
         placeholder=f"api.{DOMAIN}:443", help="The address, a colon, and the port."
     ),
@@ -798,7 +790,6 @@ _FIXED_WORDS: Final[dict[str, str]] = {
 _BRAND_SPELLINGS: Final[tuple[tuple[str, str], ...]] = (
     ("openai", "OpenAI"),
     ("plivo", "Plivo"),
-    ("exotel", "Exotel"),
     ("pipecat", "Pipecat"),
     ("cartesia", "Cartesia"),
     ("sarvam", "Sarvam"),

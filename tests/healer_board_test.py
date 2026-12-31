@@ -314,7 +314,6 @@ def test_the_one_button(
 def test_a_missing_key_opens_the_first_one_not_saved(monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = get_settings()
     held = _problem(state="mitigated")
-    monkeypatch.setattr(cfg, "carrier", "plivo")
     monkeypatch.setattr(cfg, "plivo_auth_token", None)
     action = board.main_action(held, Facts(), waits="carrier_keys")
     assert action is not None and action.target == "plivo_auth_token"
@@ -579,7 +578,6 @@ async def test_a_check_refused_for_a_missing_key_names_the_key(
 ) -> None:
     cfg = get_settings()
     monkeypatch.setattr(cfg, "engine", "pipecat")
-    monkeypatch.setattr(cfg, "carrier", "plivo")
     monkeypatch.setattr(cfg, "plivo_auth_id", None)
     monkeypatch.setattr(cfg, "plivo_auth_token", None)
     async with untenanted_session() as session:

@@ -48,10 +48,10 @@ from apps.api.db.holding import clients_holding
 from apps.api.db.session import enter_tenant, untenanted_session
 from apps.api.engine.number_papers import (
     CERTIFICATES,
+    PAPERS_ACCOUNT,
     CertificateKind,
     PapersAccount,
     PapersStatus,
-    papers_account,
 )
 from apps.api.reliability.service import enqueue_outbox
 
@@ -326,7 +326,7 @@ async def read_journey(
     ).one()
     task = await read_task(session, tenant_id=tenant_id)
     engine = next_engine(task.engine if task else None, prefer)
-    account = papers_account() if engine is not None else None
+    account = PAPERS_ACCOUNT if engine is not None else None
     application = (
         await read_application(session, tenant_id=tenant_id, account=account)
         if account is not None

@@ -34,7 +34,6 @@ export function journey(
     engine: "pipecat",
     account: "plivo",
     account_label: "Plivo",
-    sends: true,
     can_send: step === "send" || step === "fix",
     kyc_status: "verified",
     application: null,
@@ -76,8 +75,6 @@ export function detailOf(client: ClientJourney, over: Partial<JourneyDetail> = {
   return {
     journey: client,
     legal_name: `${client.client} Private Limited`,
-    owner_name: "Asha Rao",
-    gstin: "36ABCDE1234F1Z5",
     papers: [{ id: "d1", kind: "gst", filename: "gst.pdf", content_type: "application/pdf" }],
     wanted: [
       { name: "Registration Certificate", certificate: "registration", on_file: false },

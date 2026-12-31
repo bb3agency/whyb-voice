@@ -121,6 +121,14 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         # The engines an operator had said were gone. Every one of them is out of this release, so
         # its handles say it (`engine_scope.is_retired_handle`, D-1408).
         "CLOSED_ENGINES",
+        # Exotel, the second phone carrier, and the choice between the two (D-1409).
+        "CARRIER",
+        "EXOTEL_ACCOUNT_SID",
+        "EXOTEL_API_HOST",
+        "EXOTEL_API_KEY",
+        "EXOTEL_API_TOKEN",
+        "EXOTEL_FLOW_ID",
+        "EXOTEL_FLOW_TRANSFERS",
         # The hand-over the person took with a key, never switched on (D-1380).
         "WARM_HAND_OVER_ACCEPT_KEY",
         "WARM_HAND_OVER_ACCEPT_SECONDS",
@@ -598,10 +606,7 @@ class Settings(BaseSettings):
     mayna_failures_to_rest: int = Field(default=3, ge=1, le=100)
     mayna_failure_window_seconds: int = Field(default=120, ge=10, le=3600)
     mayna_rest_seconds: int = Field(default=60, ge=10, le=3600)
-    #: The phone carrier our own call loop (`ENGINE=pipecat`) searches and rents NEW numbers on.
-    #: A number already held stays on its own carrier, which its handle names, and everything
-    #: done with it goes there (`apps/api/engine/carriers.py`).
-    carrier: Literal["plivo", "exotel"] = "plivo"
+    #: The phone carrier of our own call loop (`apps/api/engine/carriers.py`).
     plivo_auth_id: str | None = Field(default=None, max_length=64)
     plivo_auth_token: str | None = Field(default=None, max_length=128)
     #: Calls a second our dials on Plivo are spaced to (`engine/dial_pace`): the account's plan
@@ -679,20 +684,6 @@ class Settings(BaseSettings):
     plivo_known_applications: str = Field(
         default="", max_length=1024, pattern=r"^([A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*)?$"
     )
-    exotel_account_sid: str | None = Field(default=None, max_length=64)
-    exotel_api_key: str | None = Field(default=None, max_length=128)
-    exotel_api_token: str | None = Field(default=None, max_length=128)
-    #: Exotel's API host for our account's region (`api.in.exotel.com` is Mumbai).
-    exotel_api_host: str = Field(
-        default="api.in.exotel.com", max_length=64, pattern=r"^[a-z0-9.-]+\.exotel\.com$"
-    )
-    #: The Exotel flow an answering number runs: one Voicebot step whose address is
-    #: `<webhook base>/hooks/v1/carrier/exotel/answer`. Made once by hand in Exotel's console,
-    #: because its API makes none.
-    exotel_flow_id: str | None = Field(default=None, max_length=32, pattern=r"^\d+$")
-    #: That flow has the steps that put a caller through to a person and bring them back
-    #: (`runbooks/carriers.md`). Off, a caller on an Exotel line is offered a call-back instead.
-    exotel_flow_transfers: bool = False
     #: Simultaneous calls the carrier account may run for our own loop, inbound and outbound.
     pipecat_max_concurrent_calls: int = Field(default=10, ge=1, le=5000)
     #: The most of those one business's callers, or its calls out, may have at once, as a share

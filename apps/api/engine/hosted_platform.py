@@ -16,7 +16,6 @@ from typing import Final, Literal
 from whyb_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
 from whyb_shared.engine import TurnDetection, VoiceEngine
 
-from apps.api.core.settings import get_settings
 from apps.api.engine.own_stack import takes_emotion
 
 
@@ -168,30 +167,6 @@ def engine_platform_label(engine: VoiceEngine) -> str:
     return _LABELS.get(engine.name, "the voice platform")
 
 
-def number_buying_place(engine: str) -> str | None:
-    """Where a new number is bought when our account there sells none through its API, as one
-    sentence for an operator; None where it can be bought from our console."""
-    cfg = get_settings()
-    if engine == "pipecat" and cfg.carrier == "exotel":
-        # Its search states a rent in no named currency
-        # (`own-loop-findings/2026-12-02/exotel/exophones_api-reference_available-numbers.md`),
-        # and a number without a known rent is never bought.
-        return "Buy the number in the Exotel dashboard. It then shows here."
-    return None
-
-
-def incoming_calls_blocked(engine: str) -> str | None:
-    """Why an incoming call would reach nobody on any number of this account, as one sentence
-    for an operator; None when it would be answered."""
-    cfg = get_settings()
-    if engine == "pipecat" and cfg.carrier == "exotel" and not (cfg.exotel_flow_id or "").strip():
-        return (
-            "Incoming calls need one answering flow made by hand in Exotel. Make it, then save "
-            "its id under Exotel in Platform configuration. Outgoing calls work without it."
-        )
-    return None
-
-
 __all__ = [
     "NO_HOSTED_LIMITS",
     "OWN_KEYS_LIMITS",
@@ -202,8 +177,6 @@ __all__ = [
     "engine_greeting",
     "engine_platform_label",
     "hosted_agent_limits",
-    "incoming_calls_blocked",
-    "number_buying_place",
     "settings_not_followed",
     "turn_detection_modes",
 ]

@@ -7478,25 +7478,6 @@
         "title": "AnnouncementUpdateIn",
         "type": "object"
       },
-      "AnswerAddressOut": {
-        "additionalProperties": false,
-        "properties": {
-          "address": {
-            "title": "Address",
-            "type": "string"
-          },
-          "hand_over_address": {
-            "title": "Hand Over Address",
-            "type": "string"
-          }
-        },
-        "required": [
-          "address",
-          "hand_over_address"
-        ],
-        "title": "AnswerAddressOut",
-        "type": "object"
-      },
       "AnswerIn": {
         "additionalProperties": false,
         "description": "One answer, in the field its question's kind uses: `choices` for `choices` and\n`single_choice` (exactly one), `text` for `text` and `address`, `services`, `hours`.",
@@ -47772,17 +47753,6 @@
               }
             ]
           },
-          "gstin": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gstin"
-          },
           "journey": {
             "$ref": "#/components/schemas/JourneyOut"
           },
@@ -47796,17 +47766,6 @@
               }
             ],
             "title": "Legal Name"
-          },
-          "owner_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Name"
           },
           "papers": {
             "items": {
@@ -47826,8 +47785,6 @@
         "required": [
           "journey",
           "legal_name",
-          "owner_name",
-          "gstin",
           "papers",
           "wanted"
         ],
@@ -47870,10 +47827,7 @@
           "account": {
             "anyOf": [
               {
-                "enum": [
-                  "plivo",
-                  "exotel"
-                ],
+                "const": "plivo",
                 "type": "string"
               },
               {
@@ -47975,10 +47929,6 @@
             ],
             "title": "Note"
           },
-          "sends": {
-            "title": "Sends",
-            "type": "boolean"
-          },
           "step": {
             "enum": [
               "business",
@@ -48031,7 +47981,6 @@
           "engine",
           "account",
           "account_label",
-          "sends",
           "can_send",
           "kyc_status",
           "application",
@@ -57652,17 +57601,6 @@
         "additionalProperties": false,
         "description": "One account of ours a client can be given a number from.",
         "properties": {
-          "answering_blocked": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Answering Blocked"
-          },
           "buying_blocked": {
             "anyOf": [
               {
@@ -57710,8 +57648,7 @@
           "engine",
           "label",
           "in_use",
-          "buying_blocked",
-          "answering_blocked"
+          "buying_blocked"
         ],
         "title": "NumberAccountOut",
         "type": "object"
@@ -78785,10 +78722,6 @@
             "title": "Credentials",
             "type": "array"
           },
-          "gives_address": {
-            "title": "Gives Address",
-            "type": "boolean"
-          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -78858,7 +78791,6 @@
           "settings",
           "panel",
           "model",
-          "gives_address",
           "optional"
         ],
         "title": "SetupStepOut",
@@ -144314,66 +144246,6 @@
           }
         },
         "summary": "Each step of an engine's set-up, what is missing, and whether it is answering",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "platform:config"
-      }
-    },
-    "/v1/ops/engine-setup/{engine}/answer-address": {
-      "post": {
-        "description": "It carries the secret that proves a call came through our carrier account, so it is shown only on request. Requires `X-Confirm-Action: show_answer_address:<engine>`.",
-        "operationId": "show_answer_address_v1_ops_engine_setup__engine__answer_address_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "engine",
-            "required": true,
-            "schema": {
-              "enum": [
-                "fake",
-                "pipecat"
-              ],
-              "title": "Engine",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-confirm-action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AnswerAddressOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "The address the phone carrier is given by hand (step-up, audited)",
         "tags": [
           "ops"
         ],

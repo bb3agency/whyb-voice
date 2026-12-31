@@ -1,6 +1,6 @@
 """Every Plivo request to voice-runtime carries Plivo's own signature as well as our key
 (`carrier_routes._signed_by_plivo`), checked with the token the workers keep for it
-(`reliability/carrier_signing`). Exotel signs nothing and is checked by its key alone."""
+(`reliability/carrier_signing`)."""
 
 from __future__ import annotations
 
@@ -42,7 +42,6 @@ PLIVO_ROUTES = [
     "plivo/answer",
     "plivo/stream-over",
     "plivo/hand-over",
-    "plivo/forward",
     "plivo/hand-over-after",
     "plivo/hangup",
     "plivo/hand-over-result",
@@ -119,7 +118,7 @@ async def test_a_request_plivo_signed_is_admitted_on_every_route(
     assert "webhook_source_rejected" not in raised
 
 
-async def test_the_record_of_a_delivery_says_that_plivo_signed_it_and_exotel_did_not(
+async def test_the_record_of_a_delivery_says_that_plivo_signed_it(
     hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
 ) -> None:
     await _keep()
@@ -127,15 +126,12 @@ async def test_the_record_of_a_delivery_says_that_plivo_signed_it_and_exotel_did
     path = _at("plivo/hangup")
     signed = plivo_headers(_as_written(path), params=told)
     assert (await _post(hooks, path, signed, told))[0].status_code == 202
-    other = {"CallSid": f"ex-{uuid.uuid4()}", "Status": f"said-{uuid.uuid4().hex[:12]}"}
-    assert (await hooks.post(_at("exotel/status"), data=other)).status_code == 200
     async with untenanted_session() as session:
-        for said, was_signed in ((told["CallStatus"], True), (other["Status"], False)):
-            kept = await session.scalar(
-                text("SELECT signature_valid FROM webhook_deliveries WHERE event_type = :t"),
-                {"t": f"over:{said}"},
-            )
-            assert kept is was_signed
+        kept = await session.scalar(
+            text("SELECT signature_valid FROM webhook_deliveries WHERE event_type = :t"),
+            {"t": f"over:{told['CallStatus']}"},
+        )
+    assert kept is True
 
 
 async def test_plivos_get_is_signed_over_the_address_with_its_fields_in_it(
@@ -324,17 +320,6 @@ async def test_a_silent_store_is_asked_by_one_caller_not_by_each(
     for _caller in range(5):
         assert await carrier_signing.plivo_tokens() == (TOKEN,)
     assert asked == 1
-
-
-async def test_exotel_is_checked_by_our_key_alone(
-    hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
-) -> None:
-    """A deployment with no Plivo account keeps no token, and Exotel's calls still come in."""
-    form = {"CallSid": f"ex-{uuid.uuid4()}", "Status": "completed"}
-    with alert_scope() as raised:
-        answered = await hooks.post(_at("exotel/status"), data=form)
-    assert answered.status_code == 200 and raised == []
-    assert [job["carrier"] for job in queued] == ["exotel"]
 
 
 # --- the workers' half ---------------------------------------------------------------------------

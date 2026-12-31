@@ -279,7 +279,7 @@ async def _carrier_signed(request: OpenSession) -> bool:
     address is for, this says the phone company is the one who used it. The address Plivo signs is
     the one `call_claims.stream_address` wrote, so it is rebuilt from the same setting."""
     signed = request.carrier_signature
-    if signed is None or request.carrier != "plivo":
+    if signed is None:
         return True
     cfg = get_settings()
     # Only a loop on our own server sees the carrier's request, wherever new calls go by now.
@@ -326,8 +326,7 @@ async def _open(request: OpenSession) -> VoiceSession:
 
 
 async def _claim(request: OpenSession) -> CallClaim:
-    """What the stream address said, or the phone company's own word where an address carries
-    nothing (a stream set up once in its console)."""
+    """What the stream address said, or the phone company's own word where it carries nothing."""
     if request.claim:
         claim = read_claim(request.claim, request.signature)
         # A hand-over claim rides an address the phone company fetches to dial the
@@ -343,7 +342,7 @@ async def _claim(request: OpenSession) -> CallClaim:
         return claim
     if not await _may_ask_the_phone_company():
         raise _RefusedError("claim_not_ours")
-    stated = await carrier(request.carrier).call(request.carrier_call_id)
+    stated = await carrier().call(request.carrier_call_id)
     if stated is None or stated.terminal:
         raise _RefusedError("call_unknown")
     return CallClaim(
@@ -658,7 +657,7 @@ async def _take(
             raise _RefusedError("call_over", **ids)
         if row.opened_at is None and not claim.fresh():
             raise _RefusedError("claim_expired", **ids)
-        if claim.again or _phone_not_answered(row, claim):
+        if claim.again:
             row = await _connected_again(session, row, claim, ids)
         elif _came_back(row, claim):
             if row.reported_at is None and not _waited_for_report(claim):
@@ -675,9 +674,9 @@ async def _take(
         ordinary: _Rung | None = None
         urgent: _Rung | None = None
         if route is not None:
-            if _may_transfer(row, facts, urgent=False):
+            if _may_transfer(facts, urgent=False):
                 ordinary = await _taker(session, route.agent_id, agent, facts)
-            if _may_transfer(row, facts, urgent=True):
+            if _may_transfer(facts, urgent=True):
                 urgent = await _urgent_taker(session, route.agent_id, row, agent, facts)
         if facts.no_credit:
             agent = _without_credit(agent)
@@ -689,8 +688,7 @@ async def _take(
                 "on_cloud": (request.place or get_settings().voice_worker_runs_on)
                 == "pipecat_cloud",
                 "may_return": request.announces
-                and facts.drops < get_settings().own_loop_reconnects
-                and carrier(row.carrier).returns_callers,
+                and facts.drops < get_settings().own_loop_reconnects,
             }
         )
         await records.save_facts(session, facts, row.id)
@@ -753,12 +751,7 @@ async def _take(
             Job.of(campaign_id=route.campaign_id, inbound_line_id=route.inbound_line_id),
         )
     log.info("voice_session_opened", extra={**ids, "direction": row.direction})
-    if (
-        agent.forward is not None
-        and row.direction == "inbound"
-        and row.opened_at is None
-        and not carrier(row.carrier).moves_on_close
-    ):
+    if agent.forward is not None and row.direction == "inbound" and row.opened_at is None:
         # Now and not when the agent gets to it: what is broken may be its ears or its voice.
         # Beside the session and not before it, so a slow phone company leaves no silence.
         moving = asyncio.create_task(_forward(row.ref))
@@ -861,11 +854,7 @@ async def _connected_again(
     facts = row.facts()
     if facts.again_at == claim.written_at:
         return row
-    if (
-        not (facts.may_return or facts.phoned_at)
-        or claim.written_at < facts.again_at
-        or row.handed_over_at is not None
-    ):
+    if not facts.may_return or claim.written_at < facts.again_at or row.handed_over_at is not None:
         raise _RefusedError("call_over", **ids)
     if not claim.fresh():
         raise _RefusedError("claim_expired", **ids)
@@ -888,17 +877,6 @@ async def _connected_again(
     return await records.take_back(session, row, again_at=claim.written_at)
 
 
-def _phone_not_answered(row: CallRow, claim: CallClaim) -> bool:
-    """In Exotel's flow the step after a phone nobody picked up opens a stream like the first one:
-    a caller our loop lost, whose own business did not answer either, is back with the agent."""
-    facts = row.facts()
-    if row.opened_at is None or claim.came_back:
-        return False
-    return claim.written_at == facts.again_at or (
-        facts.phoned_at is not None and claim.written_at >= int(facts.phoned_at.timestamp())
-    )
-
-
 def _came_back(row: CallRow, claim: CallClaim) -> bool:
     """Is this stream the caller returning from a transfer nobody picked up? The phone company
     was told where to send them after the transfer began, so the address is newer than it."""
@@ -906,28 +884,19 @@ def _came_back(row: CallRow, claim: CallClaim) -> bool:
         return False
     if claim.came_back:
         return True
-    # A claim's time is in whole seconds. Where one address serves both ends of a transfer the
-    # agent has spoken for longer than that before it began.
-    slack = 1 if carrier(row.carrier).moves_on_close else 0
-    return claim.written_at + slack > row.handed_over_at.timestamp()
+    return claim.written_at > row.handed_over_at.timestamp()
 
 
 def _waited_for_report(claim: CallClaim) -> bool:
     return datetime.now(UTC).timestamp() - claim.written_at >= PART_REPORT_WAIT_S
 
 
-def _may_transfer(row: CallRow, facts: CallFacts, *, urgent: bool) -> bool:
+def _may_transfer(facts: CallFacts, *, urgent: bool) -> bool:
     """Every try rings somebody for half a minute while the caller waits, so they are counted. An
     urgent caller's are counted apart: one who had asked for a person in vain, and then says that
     somebody is hurt, has used up none of them."""
-    line = carrier(row.carrier)
     made = facts.urgent_transfers if urgent else facts.transfers - facts.urgent_transfers
-    return (
-        line.hands_over
-        and facts.movable
-        and facts.transfers < line.most_transfers
-        and made < get_settings().hand_over_tries
-    )
+    return facts.transfers < carrier().most_transfers and made < get_settings().hand_over_tries
 
 
 async def _nobody_took_them(session: AsyncSession, row: CallRow) -> CallRow:
@@ -1636,7 +1605,8 @@ def _alarm_on(
 class HandOverAnswer:
     status: Literal["connecting", "unavailable"]
     say: str
-    #: The phone company moves the caller once the loop closes its stream, and not before.
+    #: Always false: the phone company moves the caller itself. Kept in the answer for a call loop
+    #: one release older or newer, which reads it.
     close: bool = False
 
 
@@ -1712,7 +1682,7 @@ async def hand_over(ref: str, *, reason: str = "", urgent: bool = False) -> Hand
         row = await records.read_call(ref)
         if row.handed_over_at is None:
             return _unavailable(help_number_of(None), team_told=True) if urgent else _UNAVAILABLE
-        return HandOverAnswer("connecting", "", close=carrier(row.carrier).moves_on_close)
+        return HandOverAnswer("connecting", "")
     facts = begun.row.facts()
     trying = begun.rung.trying
     line = await _account_of(begun.line, facts.ours)
@@ -1739,7 +1709,7 @@ async def hand_over(ref: str, *, reason: str = "", urgent: bool = False) -> Hand
     finally:
         await _clear_asking(call_id)
     await _tell_who_is_rung(tenant_id, call_id, reason)
-    return HandOverAnswer("connecting", begun.rung.spec.spoken_line, close=line.moves_on_close)
+    return HandOverAnswer("connecting", begun.rung.spec.spoken_line)
 
 
 def _unavailable(help_number: str, *, team_told: bool) -> HandOverAnswer:
@@ -1788,10 +1758,9 @@ async def _begin_hand_over(
         row = await records.load_call(session, call_id, lock=True)
         if row is None:
             raise records.absent()
-        line = carrier(row.carrier)
         route = await records.read_route(row.engine_agent_ref, session)
         facts = row.facts()
-        if row.over or row.opened_at is None or not line.hands_over or route is None:
+        if row.over or row.opened_at is None or route is None:
             return _UNAVAILABLE
         if row.handed_over_at is not None:
             return None
@@ -1799,7 +1768,7 @@ async def _begin_hand_over(
         if urgent:
             agent = await _urgent_as_it_stands(session, tenant_id, route.agent_id, agent)
         rung: _Rung | None = None
-        if _may_transfer(row, facts, urgent=urgent):
+        if _may_transfer(facts, urgent=urgent):
             rung = (
                 await _urgent_taker(session, route.agent_id, row, agent, facts)
                 if urgent
@@ -1810,10 +1779,6 @@ async def _begin_hand_over(
                 return _UNAVAILABLE
             return _unavailable(await _help_number(session, route.agent_id), team_told=False)
         trying = rung.trying
-        if not line.rings_several:
-            # Exotel: its one Connect step rings one person, so an urgent caller too is put through
-            # to the first of them alone.
-            trying = trying.model_copy(update={"people": trying.people[:1]})
         if rung.recorded:
             attempt = await handoff_attempts.begin(
                 session,
@@ -1844,7 +1809,7 @@ async def _begin_hand_over(
         number = await _help_number(session, route.agent_id)
     return _Asking(
         row=row,
-        line=line,
+        line=carrier(),
         rung=replace(rung, trying=trying),
         carrier_call_id=row.carrier_call_id,
         help_number=number,
@@ -1855,7 +1820,7 @@ def _refused(exc: ProblemError) -> bool:
     """The phone company never had the request, or said it would not do it."""
     if isinstance(exc, EngineRejectedError):
         return exc.request_refused or exc.object_absent
-    return request_never_sent(exc) or exc.code == "carrier_transfer_not_left"
+    return request_never_sent(exc)
 
 
 async def _moved(line: Carrier, carrier_call_id: str) -> bool:

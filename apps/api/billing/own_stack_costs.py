@@ -166,16 +166,12 @@ def warm_usd_per_day(min_agents: int, usd_per_warm_min: Decimal | None) -> Decim
     return usd_per_warm_min * RESERVED_MINUTES_PER_INSTANCE_DAY * max(min_agents, 0)
 
 
-def _line(carrier: str) -> MinutePart:
+def _line() -> MinutePart:
     return MinutePart(
         label="The phone line",
         published=f"₹{PLIVO_LINE_INR_PER_MIN} a minute on Plivo, in 30-second steps",
         inr_per_min=PLIVO_LINE_INR_PER_MIN,
         source=_PLIVO_PAGE,
-        note=None
-        if carrier == "plivo"
-        else "This account is not on Plivo and its carrier publishes no price. Read the rate "
-        "off the carrier's quote.",
     )
 
 
@@ -204,9 +200,7 @@ def _clear_voice(model: str, chars_per_call_minute: Decimal) -> MinutePart:
 def _line_of(engine: str) -> MinutePart:
     if engine not in OWN_KEY_ENGINES:
         raise ValueError(f"{engine!r} does not run on our own keys")
-    from apps.api.core.settings import get_settings
-
-    return _line(get_settings().carrier)
+    return _line()
 
 
 def carrier_parts(engine: str) -> tuple[MinutePart, ...]:

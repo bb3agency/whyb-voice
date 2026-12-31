@@ -93,7 +93,7 @@ async def check_carrier_accounts(ctx: dict[str, Any]) -> str:
     hold Plivo's keys, whichever engine and carrier new work goes to. While calls run on the backup
     engine a client's sub-account is still there, and one that closed is still to be deleted."""
     tally = {"fine": 0, "enabled_again": 0, "missing": 0, "closed": 0, "waiting": 0, "failed": 0}
-    if not carrier("plivo").ready():
+    if not carrier().ready():
         return json.dumps(tally)
     async with admin_session() as directory:
         rows = (await directory.execute(text(_DIRECTORY_SQL))).all()

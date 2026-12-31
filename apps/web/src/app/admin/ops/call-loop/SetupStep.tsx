@@ -115,7 +115,6 @@ export function SetupStep({
           {check.credentials.length > 0 && <KeyRows keys={check.credentials} access={secrets} />}
         </div>
       )}
-      {check.gives_address && <AnswerAddress engine={engine} />}
       {check.code === "carrier" && check.credentials.includes("plivo_auth_token") && (
         <CarrierBalance engine={engine} />
       )}
@@ -193,74 +192,6 @@ function KeyRows({ keys, access }: { keys: readonly string[]; access: AdminAcces
           </li>
         ))}
     </ul>
-  );
-}
-
-function PastedAddress({ step, value, label }: { step: string; value: string; label: string }) {
-  return (
-    <div className="space-y-1">
-      <p className="text-meta text-ink-muted">{step}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        {/* One line that fades out: the end is a secret nobody reads, and Copy takes all of it. */}
-        <code className="min-w-0 max-w-full flex-1 overflow-hidden whitespace-nowrap rounded-md bg-ink/[0.04] px-2.5 py-1.5 text-meta text-ink [mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)] max-sm:basis-full">
-          {value}
-        </code>
-        <CopyButton variant="text" value={value} label={label} />
-      </div>
-    </div>
-  );
-}
-
-/** What is pasted by hand. The addresses carry a secret, so they are asked for, not shown. */
-function AnswerAddress({ engine }: { engine: EngineName }) {
-  const ask = useAnswerAddress(engine);
-  const feedback = useActionFeedback(ask, { errorDisplay: "inline" });
-  // The addresses stand where the button was, so the reader goes on to the first Copy.
-  const shown = useRef<HTMLDivElement>(null);
-  const answered = ask.data !== undefined;
-  useEffect(() => {
-    if (answered) shown.current?.querySelector("button")?.focus();
-  }, [answered]);
-  return (
-    <div className="space-y-3">
-      <div>
-        <h3 className="text-body font-semibold text-ink">Answering calls</h3>
-        <p className="mt-0.5 max-w-prose text-body text-ink-muted">
-          In the carrier&apos;s console, make a flow that starts with a Voicebot step and paste our
-          address into it. Then save the flow&apos;s number above. To put callers through to a
-          person, add the Connect step too, then switch on that setting above.
-        </p>
-      </div>
-      {ask.data ? (
-        <div ref={shown} className="space-y-3">
-          <p className="text-meta text-ink-muted">
-            They hold a secret. Paste them into the flow and nowhere else.
-          </p>
-          <PastedAddress
-            step="Voicebot step, and the second one after “If nobody answers”"
-            value={ask.data.address}
-            label="Copy our answer address"
-          />
-          <PastedAddress
-            step="Connect step, as its URL"
-            value={ask.data.hand_over_address}
-            label="Copy our hand-over address"
-          />
-        </div>
-      ) : (
-        <>
-          {ask.error !== null && <ProblemNotice error={ask.error} what="The addresses did not load." />}
-          <ActionButton
-            variant="secondary"
-            status={feedback.status}
-            pendingLabel="Reading…"
-            onClick={() => feedback.run()}
-          >
-            Show our addresses
-          </ActionButton>
-        </>
-      )}
-    </div>
   );
 }
 

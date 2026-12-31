@@ -951,18 +951,15 @@ def own_key_engine_missing(cfg: Settings) -> list[str]:
         return []
     wanted = ["sarvam_voice_api_key", "gemini_api_key"]
     if cfg.engine == "pipecat":
-        wanted += ["voice_worker_stream_url", "voice_worker_api_token", *_CARRIER_KEYS[cfg.carrier]]
+        wanted += ["voice_worker_stream_url", "voice_worker_api_token", *_CARRIER_KEYS]
         if cfg.voice_worker_runs_on == "pipecat_cloud":
             wanted.append("voice_worker_service_host")
     return [name for name in wanted if not str(getattr(cfg, name) or "").strip()]
 
 
-#: What each phone carrier of our own loop needs before it can place or answer a call
+#: What the phone carrier of our own loop needs before it can place or answer a call
 #: (`engine/carriers.py`).
-_CARRIER_KEYS: dict[str, tuple[str, ...]] = {
-    "plivo": ("plivo_auth_id", "plivo_auth_token"),
-    "exotel": ("exotel_account_sid", "exotel_api_key", "exotel_api_token", "exotel_flow_id"),
-}
+_CARRIER_KEYS = ("plivo_auth_id", "plivo_auth_token")
 
 
 def _engine_intake_kek_unusable(cfg: Settings) -> bool:

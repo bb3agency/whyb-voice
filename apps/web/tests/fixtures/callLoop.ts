@@ -27,7 +27,6 @@ export const CALL_LOOP_TO_DO: EngineSetup = {
       ],
       panel: null,
       model: null,
-      gives_address: false,
       optional: false,
     },
     {
@@ -39,7 +38,6 @@ export const CALL_LOOP_TO_DO: EngineSetup = {
       settings: ["webhook_base_url", "engine_actions_base_url"],
       panel: null,
       model: null,
-      gives_address: false,
       optional: false,
     },
     {
@@ -51,7 +49,6 @@ export const CALL_LOOP_TO_DO: EngineSetup = {
       settings: [],
       panel: "voices",
       model: null,
-      gives_address: false,
       optional: false,
     },
   ],

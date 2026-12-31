@@ -73,7 +73,7 @@ class AccountApplication:
 
 
 def plivo() -> PlivoCarrier:
-    held = carrier("plivo")
+    held = carrier()
     if not isinstance(held, PlivoCarrier):
         raise TypeError("the Plivo carrier is not installed")
     return held

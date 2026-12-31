@@ -92,30 +92,11 @@ async def test_a_client_reaches_none_of_it() -> None:
     async with _client() as http:
         for method, path in (
             ("GET", "/pipecat/voices"),
-            ("POST", "/pipecat/answer-address"),
             ("POST", "/pipecat/check"),
             ("GET", "/pipecat"),
         ):
             answer = await http.request(method, f"{BASE}{path}", headers=headers)
             assert answer.status_code in {401, 403}, path
-
-
-async def test_the_answer_address_is_shown_only_when_confirmed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    headers = await _operator()
-    path = f"{BASE}/pipecat/answer-address"
-    confirmed = {**headers, "X-Confirm-Action": setup.answer_address_confirmation("pipecat")}
-    monkeypatch.setattr(get_settings(), "carrier", "exotel")
-    async with _client() as http:
-        assert (await http.post(path, headers=headers)).status_code >= 400
-        shown = await http.post(path, headers=confirmed)
-        assert shown.status_code == 200, shown.text
-        assert "/hooks/v1/carrier/exotel/answer?callback_key=" in shown.json()["address"]
-        connect = shown.json()["hand_over_address"]
-        assert "/hooks/v1/carrier/exotel/hand-over?callback_key=" in connect
-        monkeypatch.setattr(get_settings(), "carrier", "plivo")
-        assert (await http.post(path, headers=confirmed)).status_code >= 400
 
 
 async def test_the_page_reads_its_steps_and_since_when_calls_are_held(
@@ -149,17 +130,13 @@ async def test_the_page_reads_its_steps_and_since_when_calls_are_held(
     assert up["ready"] == all(check["ok"] or check["optional"] for check in up["checks"])
 
 
-async def test_every_step_names_what_fixes_it(monkeypatch: pytest.MonkeyPatch) -> None:
-    cfg = get_settings()
+async def test_every_step_names_what_fixes_it() -> None:
     async with untenanted_session() as session:
-        for chosen in ("plivo", "exotel"):
-            monkeypatch.setattr(cfg, "carrier", chosen)
-            ready = await engine_setup.readiness(session, "pipecat")
-            for check in ready.checks:
-                assert check.credentials or check.settings or check.panel, check.code
-                for name in (*check.credentials, *check.settings):
-                    assert name in type(cfg).model_fields, name
-            assert any(check.gives_address for check in ready.checks) == (chosen == "exotel")
+        ready = await engine_setup.readiness(session, "pipecat")
+    for check in ready.checks:
+        assert check.credentials or check.settings or check.panel, check.code
+        for name in (*check.credentials, *check.settings):
+            assert name in type(get_settings()).model_fields, name
 
 
 async def test_check_now_asks_every_account_a_call_runs_on(

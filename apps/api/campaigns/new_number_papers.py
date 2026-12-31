@@ -41,7 +41,7 @@ from apps.api.campaigns.new_numbers import (
     tell_client,
 )
 from apps.api.campaigns.number_accounts import clients_buy_on
-from apps.api.compliance.kyc import KycRecord, read_kyc
+from apps.api.compliance.kyc import read_kyc
 from apps.api.compliance.kyc_documents import open_document
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -52,7 +52,7 @@ from apps.api.engine import acting_on
 from apps.api.engine.carrier_refusals import ACCOUNT_MISSING, PAPERS_OTHER_ACCOUNT
 from apps.api.engine.number_papers import (
     ACCOUNT_NAMES,
-    TAKES_PAPERS,
+    PAPERS_ACCOUNT,
     BusinessPapers,
     CertificateKind,
     Paper,
@@ -61,7 +61,6 @@ from apps.api.engine.number_papers import (
     PapersStatus,
     application_not_accepted,
     number_papers,
-    papers_account,
 )
 from apps.api.engine.number_shapes import renting_carrier
 from apps.api.tenancy.lifecycle import assert_account_open
@@ -134,19 +133,8 @@ async def _papers(tenant_id: UUID) -> BusinessPapers:
         )
     return BusinessPapers(
         legal_name=kyc.legal_business_name,
-        owner_name=owner_name(kyc),
-        gstin=kyc.gstin if kyc.gst_registered else None,
         papers=tuple(papers),
     )
-
-
-def owner_name(kyc: KycRecord) -> str:
-    """The owner as the business named them, else as an operator's or a company's check did. A
-    name DigiLocker gave us stays here: its Terms (2 June 2025, s.18) keep its data in India,
-    and these papers go to the carrier."""
-    if kyc.signatory_name:
-        return kyc.signatory_name
-    return "" if kyc.verification_provider == "digilocker" else kyc.verified_name or ""
 
 
 async def _store(
@@ -238,20 +226,14 @@ async def send_papers(
         await start(session, tenant_id=tenant_id, engine=engine)
         journey = await read_journey(session, tenant_id=tenant_id)
         on, account = _sendable(journey)
-        desk = number_papers(account)
-        if desk is None:
-            raise ProblemError.business_rule(
-                "number_papers_by_hand",
-                f"{ACCOUNT_NAMES[account]} takes no documents from here.",
-                remediation="File them there yourself, then record the result.",
-            )
+        desk = number_papers()
         before = journey.application
         correcting = before.ref if before is not None and before.status == "rejected" else None
         attempt = 1 if before is None else before.attempt + (0 if correcting else 1)
         # A correction stays where it was filed: Plivo refuses to change an application's
         # sub-account.
         filed_for = before.account_ref if correcting and before is not None else own_account
-        if account == "plivo" and own_account is None:
+        if own_account is None:
             raise ProblemError.conflict(
                 "number_papers_not_sendable",
                 "Where this client's documents go changed while they were being sent.",
@@ -307,12 +289,12 @@ async def send_papers(
 
 
 async def _own_account(tenant_id: UUID, *, engine: EngineName | None) -> str | None:
-    """The client's sub-account its papers are filed for: made now, before its first filing,
-    where its numbers are rented on Plivo; None elsewhere. Read before the filing's own session,
-    which this must not be nested in (`ensure_carrier_account` holds its own)."""
+    """The client's sub-account its papers are filed for: made now, before its first filing; None
+    while no phone-number account is set up. Read before the filing's own session, which this must
+    not be nested in (`ensure_carrier_account` holds its own)."""
     async with tenant_session(tenant_id) as session:
         journey = await read_journey(session, tenant_id=tenant_id, prefer=engine)
-    if journey.account != "plivo":
+    if journey.account is None:
         return None
     return await ensure_carrier_account(tenant_id)
 
@@ -373,7 +355,7 @@ async def _say_what_is_next(
     told = journey.task.told_step if journey.task is not None else None
     if journey.step == "number" and journey.buys_for_itself and told != "number":
         await tell_client(session, tenant_id=tenant_id)
-    elif journey.step == "fix" and status == "rejected" and files_itself(account):
+    elif journey.step == "fix" and status == "rejected" and files_itself():
         rows = await certificates(session, tenant_id=tenant_id)
         kind: CertificateKind = "gst" if rows and rows[0].kind == "gst" else "registration"
         await tell_client(
@@ -400,7 +382,7 @@ async def tell_it_can_choose(session: AsyncSession, *, tenant_id: UUID) -> bool:
     on = clients_buy_on()
     if on is None or not await session.scalar(
         text(_NEVER_TOLD_SQL),
-        {"tid": tenant_id, "account": papers_account(), "from": ENGINE_NUMBER_PROVIDER[on]},
+        {"tid": tenant_id, "account": PAPERS_ACCOUNT, "from": ENGINE_NUMBER_PROVIDER[on]},
     ):
         return False
     if not (await read_journey(session, tenant_id=tenant_id)).buys_for_itself:
@@ -409,10 +391,10 @@ async def tell_it_can_choose(session: AsyncSession, *, tenant_id: UUID) -> bool:
     return True
 
 
-def files_itself(account: PapersAccount) -> bool:
-    """Are a client's documents sent to this account with nobody pressing? Only to the Plivo
-    account its numbers are rented on now, and while an operator has not switched it off."""
-    return account == "plivo" and on_plivo() and get_settings().number_papers_auto_send
+def files_itself() -> bool:
+    """Are a client's documents sent with nobody pressing? Only where its numbers are rented on our
+    Plivo account, and while an operator has not switched it off."""
+    return on_plivo() and get_settings().number_papers_auto_send
 
 
 async def record_by_hand(
@@ -431,7 +413,7 @@ async def record_by_hand(
             "The business is not verified, or no phone-number account is set up.",
             remediation="Read where this client stands again.",
         )
-    if state.status == "accepted" and not state.ref and journey.account in TAKES_PAPERS:
+    if state.status == "accepted" and not state.ref:
         raise ProblemError.business_rule(
             "number_papers_reference_needed",
             f"A number is rented on {ACCOUNT_NAMES[journey.account]} under the application's id.",
@@ -442,11 +424,7 @@ async def record_by_hand(
         state = replace(state, ref=before.ref)
     # One filed by hand is filed for the client's sub-account (runbook: carriers), so its numbers
     # are bought there; one filed elsewhere is refused by name when a number is bought under it.
-    own = (
-        await read_carrier_account(session, tenant_id=tenant_id)
-        if journey.account == "plivo"
-        else None
-    )
+    own = await read_carrier_account(session, tenant_id=tenant_id)
     filed_for = own.vendor_ref if own is not None and own.status == "active" else None
     if filed_for is None and before is not None:
         filed_for = before.account_ref
@@ -498,8 +476,7 @@ async def check_papers(
     tenant_id: UUID, *, account: PapersAccount, keep_suspension: bool = False
 ) -> PapersState | None:
     """Read this client's application where it was filed, and record it. None when nothing is
-    filed there, that account answers no request, or a filing under way says more than this
-    reading could.
+    filed there, or a filing under way says more than this reading could.
 
     `keep_suspension`: a recorded suspension stays recorded whatever the account now says, and
     the reading is returned unrecorded. A suspension holds the business's outbound calls
@@ -507,9 +484,9 @@ async def check_papers(
     answered; the poller asks with this set."""
     async with tenant_session(tenant_id) as session:
         application = await read_application(session, tenant_id=tenant_id, account=account)
-    desk = number_papers(account)
-    if desk is None or application is None:
+    if application is None:
         return None
+    desk = number_papers()
     if application.by_hand and application.ref is None:
         return None
     with acting_on(PAPERS_ENGINE):
@@ -600,7 +577,7 @@ async def _link_held(
     One outside the client's sub-account stays under our papers, and is recorded so: the move
     cannot be undone (founder, 26 Dec 2026), so only a person's press makes it
     (`put_in_own_name`)."""
-    if state.status != "accepted" or state.ref is None or account not in TAKES_PAPERS:
+    if state.status != "accepted" or state.ref is None:
         return
     held = (
         await session.execute(
@@ -612,9 +589,9 @@ async def _link_held(
         )
     ).all()
     here = [str(e164) for e164, handle in held if _held_by(account, handle)]
-    desk = number_papers(account) if here else None
-    if desk is None:
+    if not here:
         return
+    desk = number_papers()
     with acting_on(PAPERS_ENGINE):
         for e164 in here:
             linked = await desk.link(e164, state.ref, account_ref=account_ref)
@@ -628,32 +605,25 @@ async def _link_held(
 
 
 def _held_by(account: PapersAccount, handle: str | None) -> bool:
-    """Is this number on the account the application was filed with? A number stays on the carrier
-    that rents it whatever the carrier setting says now, and one
-    carrier cannot put another's number under an application."""
+    """Is this number on the account the application was filed with? One carrier cannot put
+    another's number under an application."""
     carrier = renting_carrier(handle)
     return carrier is None or carrier == account
 
 
-async def application_for(
-    session: AsyncSession, *, tenant_id: UUID, engine: EngineName
-) -> str | None:
+async def application_for(session: AsyncSession, *, tenant_id: UUID, engine: EngineName) -> str:
     """The accepted application a number on this platform's account is rented under, as
-    recorded. None where its phone company takes none by request; refused where this client's
-    is not accepted."""
-    account = papers_account()
-    application = await read_application(session, tenant_id=tenant_id, account=account)
+    recorded; refused where this client's is not accepted."""
+    application = await read_application(session, tenant_id=tenant_id, account=PAPERS_ACCOUNT)
     if application is not None and application.status == "accepted" and application.ref:
         return application.ref
-    if account not in TAKES_PAPERS:
-        return None
     raise application_not_accepted()
 
 
 async def account_for(session: AsyncSession, *, tenant_id: UUID, engine: EngineName) -> str | None:
     """The client's sub-account its accepted application was filed for, and so the one a
     number rented under it is bought into (D-1126). None for one filed on the account itself."""
-    application = await read_application(session, tenant_id=tenant_id, account=papers_account())
+    application = await read_application(session, tenant_id=tenant_id, account=PAPERS_ACCOUNT)
     if application is None or application.status != "accepted":
         return None
     return application.account_ref
@@ -665,16 +635,15 @@ async def put_in_own_name(
     """Put a number our account already holds under this client's accepted application. Nothing
     while it has none, or for a number another carrier holds: the operator's list says the number
     is not in its name."""
-    account = papers_account()
-    if not _held_by(account, handle):
+    if not _held_by(PAPERS_ACCOUNT, handle):
         return
-    application = await read_application(session, tenant_id=tenant_id, account=account)
+    application = await read_application(session, tenant_id=tenant_id, account=PAPERS_ACCOUNT)
     if application is None or application.status != "accepted" or application.ref is None:
         return
-    desk = number_papers(account)
-    if desk is not None:
-        with acting_on(engine):
-            await desk.link(e164, application.ref, account_ref=application.account_ref, move=True)
+    with acting_on(engine):
+        await number_papers().link(
+            e164, application.ref, account_ref=application.account_ref, move=True
+        )
 
 
 __all__ = [
@@ -685,7 +654,6 @@ __all__ = [
     "check_papers",
     "files_itself",
     "marked_tenant",
-    "owner_name",
     "put_in_own_name",
     "record_by_hand",
     "record_refusal",

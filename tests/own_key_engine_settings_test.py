@@ -32,16 +32,10 @@ def _cfg(**changes: object) -> Settings:
 # --- readiness ------------------------------------------------------------------------------
 
 
-def test_our_own_loop_names_the_chosen_carriers_keys() -> None:
+def test_our_own_loop_names_its_carriers_keys() -> None:
     assert own_key_engine_missing(_cfg(engine="pipecat")) == []
     assert own_key_engine_missing(_cfg(engine="pipecat", plivo_auth_token=None)) == [
         "plivo_auth_token"
-    ]
-    assert own_key_engine_missing(_cfg(engine="pipecat", carrier="exotel")) == [
-        "exotel_account_sid",
-        "exotel_api_key",
-        "exotel_api_token",
-        "exotel_flow_id",
     ]
 
 
@@ -102,16 +96,3 @@ async def test_plivos_token_is_tried_with_the_saved_id(
     assert (await probe_credential("plivo_auth_token", "candidate")).outcome == "accepted"
     assert str(asked[0].url) == "https://api.plivo.com/v1/Account/MA1/"
     assert asked[0].headers["authorization"] == _basic("MA1", "candidate")
-
-
-async def test_each_half_of_exotels_pair_is_tried_with_the_other(
-    asked: list[httpx.Request], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(get_settings(), "exotel_account_sid", "acct1")
-    monkeypatch.setattr(get_settings(), "exotel_api_key", "key1")
-    monkeypatch.setattr(get_settings(), "exotel_api_token", None)
-    assert (await probe_credential("exotel_api_key", "candidate")).outcome == "incomplete"
-    assert (await probe_credential("exotel_api_token", "candidate")).outcome == "accepted"
-    assert asked[0].url.host == "api.in.exotel.com"
-    assert asked[0].url.path == "/v2_beta/Accounts/acct1/IncomingPhoneNumbers"
-    assert asked[0].headers["authorization"] == _basic("key1", "candidate")

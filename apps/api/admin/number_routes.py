@@ -150,8 +150,6 @@ class NumberAccountOut(BaseModel):
     in_use: bool
     #: Why a new number cannot be bought from this screen, and what to do; null: it can.
     buying_blocked: str | None
-    #: Why an incoming call would reach nobody yet; null: it would be answered.
-    answering_blocked: str | None
     #: The currency its rents are in, whatever their field is called; null: not known.
     rent_currency: Currency | None = None
 
@@ -305,7 +303,6 @@ async def read_number_accounts(_: NumberOperator) -> list[NumberAccountOut]:
             label=account.label,
             in_use=account.in_use,
             buying_blocked=account.buying_blocked,
-            answering_blocked=account.answering_blocked,
             rent_currency=account.rent_currency,
         )
         for account in number_accounts.number_accounts()

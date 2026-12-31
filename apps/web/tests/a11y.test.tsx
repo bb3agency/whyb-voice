@@ -5190,7 +5190,6 @@ const ADMIN_SCREENS: Screen[] = [
           label: "our own call loop",
           in_use: false,
           buying_blocked: null,
-          answering_blocked: null,
         },
       ],
       "/v1/admin/new-numbers?engine=pipecat": { clients: JOURNEYS, total: JOURNEYS.length },

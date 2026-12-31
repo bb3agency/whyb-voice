@@ -163,10 +163,6 @@ def _address(probe: Probe) -> str:
     )
 
 
-_EXOTEL_NUMBERS = (
-    "https://{exotel_api_host}/v2_beta/Accounts/{exotel_account_sid}/IncomingPhoneNumbers"
-)
-
 #: The probes this build has. A key absent from here answers `no_probe`.
 #:
 #: Every endpoint and header shape below is READ FROM THIS REPO'S OWN CODE that calls the
@@ -213,25 +209,6 @@ PROBES: Mapping[str, Probe] = {
         headers=_bearer,
         source="Pipecat Cloud API (GET /v1/properties, Bearer private key), read 11 Dec 2026",
         verified=False,
-    ),
-    # Exotel checks the key and the token as a pair, so each is tried with the other as saved:
-    # the list of our own numbers (`own-loop-findings/2026-12-02/exotel/
-    # exophones_api-reference_list-numbers.md`).
-    "exotel_api_key": Probe(
-        method="GET",
-        url=_EXOTEL_NUMBERS,
-        headers=lambda value: _basic(value, str(get_settings().exotel_api_token)),
-        source="Exotel API (GET IncomingPhoneNumbers, Basic auth), read 2 Dec 2026",
-        verified=False,
-        needs=("exotel_api_token",),
-    ),
-    "exotel_api_token": Probe(
-        method="GET",
-        url=_EXOTEL_NUMBERS,
-        headers=lambda value: _basic(str(get_settings().exotel_api_key), value),
-        source="Exotel API (GET IncomingPhoneNumbers, Basic auth), read 2 Dec 2026",
-        verified=False,
-        needs=("exotel_api_key",),
     ),
     # The same Sarvam account read, for the key that hears and speaks on our own-key engines
     # (D-1097).

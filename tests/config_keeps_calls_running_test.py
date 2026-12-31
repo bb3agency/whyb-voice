@@ -89,7 +89,6 @@ async def _row(key: str, value: str) -> int:
     [
         ("webhook_base_url", "http://localhost:8100"),
         ("engine_actions_base_url", "https://localhost"),
-        ("carrier", "exotel"),
         ("voice_worker_runs_on", "pipecat_cloud"),
     ],
 )
@@ -124,6 +123,6 @@ async def test_a_deployment_already_missing_a_key_can_still_change_another() -> 
 
 async def test_the_refusal_names_only_what_would_be_missing() -> None:
     with pytest.raises(ProblemError) as caught:
-        config_service._refuse_breaking_calls("carrier", "exotel")
-    assert "Exotel" in str(caught.value.detail) and "Plivo" not in str(caught.value.detail)
-    assert "Gemini" not in str(caught.value.detail)
+        config_service._refuse_breaking_calls("voice_worker_runs_on", "pipecat_cloud")
+    said = str(caught.value.detail)
+    assert "Pipecat Cloud" in said and "Plivo" not in said and "Gemini" not in said

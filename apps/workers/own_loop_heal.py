@@ -54,7 +54,7 @@ WATCH_MINUTES: Final = set(range(4, 60, 5))
 _NOT_FOR_THE_TICK_S: Final = 7 * 24 * 60 * 60
 
 #: The keys a phone company gave us; every other needed key is the call service's own.
-_CARRIER_PREFIXES: Final = ("plivo_", "exotel_")
+_CARRIER_PREFIXES: Final = ("plivo_",)
 #: Our keys a failing call can be checked against, for nothing or under a paisa
 #: (`secret_probes.PROBES`).
 _GNANI_KEY: Final = "gnani_api_key"

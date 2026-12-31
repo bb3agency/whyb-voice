@@ -74,7 +74,7 @@ from whyb_shared.events import (
 from whyb_shared.line_quality import Fault, LineReport
 from whyb_shared.turn_checks import looks_something_up
 from whyb_shared.voice_lines import stand_in_voice
-from whyb_shared.voice_session import CallReport, CarrierName, EndReason, FirstWord
+from whyb_shared.voice_session import CallReport, EndReason, FirstWord
 from whyb_shared.voice_session import TurnTiming as ReportedTiming
 
 from apps.api.core.errors import ProblemError
@@ -82,7 +82,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import env_var_for, get_settings
 from apps.api.db.base import uuid7
-from apps.api.db.session import joined_tenant_session, tenant_session
+from apps.api.db.session import tenant_session
 from apps.api.engine import voice_records as records
 from apps.api.engine.business_places import has_room
 from apps.api.engine.capabilities import (
@@ -102,7 +102,6 @@ from apps.api.engine.carrier_refusals import (
 from apps.api.engine.carriers import (
     Carrier,
     carrier,
-    carriers_holding_numbers,
     line_of_number,
     lines_were_full,
     number_at,
@@ -191,10 +190,7 @@ PIPECAT_CAPABILITIES: Final = EngineCapabilities(
 )
 
 
-_CARRIER_KEYS: Final[dict[str, tuple[str, ...]]] = {
-    "plivo": ("plivo_auth_id", "plivo_auth_token"),
-    "exotel": ("exotel_account_sid", "exotel_api_key", "exotel_api_token"),
-}
+_CARRIER_KEYS: Final = ("plivo_auth_id", "plivo_auth_token")
 _LOOP_KEYS: Final = (
     "sarvam_voice_api_key",
     "gemini_api_key",
@@ -204,32 +200,19 @@ _LOOP_KEYS: Final = (
 
 
 def needed_keys() -> tuple[str, ...]:
-    """The settings a call on our own loop cannot run without, for the carrier new numbers are
-    bought on."""
+    """The settings a call on our own loop cannot run without."""
     cfg = get_settings()
     hosted = ("voice_worker_service_host",) if cfg.voice_worker_runs_on == "pipecat_cloud" else ()
-    return (*_LOOP_KEYS, *hosted, *_CARRIER_KEYS[cfg.carrier])
+    return (*_LOOP_KEYS, *hosted, *_CARRIER_KEYS)
 
 
 class _CredentialKeys:
     """Every key any deployment of this engine reads when asked of the class, and only the ones
-    THIS deployment needs when asked of an adapter: readiness names what to set, and naming the
-    other carrier's keys would send an operator after an account we do not use."""
+    THIS deployment needs when asked of an adapter: readiness names what to set."""
 
     def __get__(self, instance: object | None, owner: type | None = None) -> tuple[str, ...]:
-        every = (*_LOOP_KEYS, *(key for keys in _CARRIER_KEYS.values() for key in keys))
-        return tuple(env_var_for(key) for key in (every if instance is None else needed_keys()))
-
-
-class _Capabilities:
-    """On Exotel a caller can be put through only once its flow has the step for it, so until an
-    operator says so the hand-over is refused at publish instead of promised on a call. Read per
-    use, because the carrier and its flow are settings."""
-
-    def __get__(self, instance: object | None, owner: type | None = None) -> EngineCapabilities:
-        if instance is None or carrier().hands_over:
-            return PIPECAT_CAPABILITIES
-        return PIPECAT_CAPABILITIES.model_copy(update={"in_call_handoff": False})
+        keys = (*_LOOP_KEYS, *_CARRIER_KEYS) if instance is None else needed_keys()
+        return tuple(env_var_for(key) for key in keys)
 
 
 def _precondition(missing: str, *, detail: str, remediation: str) -> ProblemError:
@@ -279,8 +262,7 @@ async def _refuse_without_a_loop(ref: str = "", *, counted: bool = True) -> None
 async def caller_id_held(tenant_id: UUID, caller_id: E164) -> ProblemError | None:
     """Why no call goes out from this number while the phone company has stopped the business's
     papers, or None: what a dial asks, for a screen that says a campaign is calling nobody."""
-    line = await _line_of_caller_id(tenant_id, caller_id)
-    return await papers_hold(tenant_id, caller_id) if line.name == "plivo" else None
+    return await papers_hold(tenant_id, caller_id)
 
 
 #: From the dial to somebody picking up, with room for a dial waiting its turn.
@@ -934,35 +916,17 @@ def _snapshot(row: CallRow) -> ExecutionSnapshot:
 # --- the engine ---------------------------------------------------------------------------
 
 
-def _named_number(held: CarrierName, number: ProvisionedNumber) -> ProvisionedNumber:
+def _named_number(number: ProvisionedNumber) -> ProvisionedNumber:
     """A carrier's number as we hold it: its handle says which engine and which carrier."""
-    return number.model_copy(
-        update={"engine_number_ref": number_handle(held, str(number.engine_number_ref))}
-    )
+    ref = number_handle(carrier().name, str(number.engine_number_ref))
+    return number.model_copy(update={"engine_number_ref": ref})
 
 
-#: The handle of the number a dial presents. Under the tenant's RLS, so only its own.
-_CALLER_ID_HANDLE_SQL: Final = (
-    "SELECT engine_number_ref FROM phone_numbers WHERE e164 = :e AND released_at IS NULL "
-    "AND provider = :provider"
-)
-
-
-async def _line_of_caller_id(tenant_id: UUID, caller_id: E164) -> Carrier:
-    """The carrier that holds the number a dial presents: no other can present it. A number with
-    no record here (our own test lines) or none naming its carrier is on the one new numbers are
-    bought on."""
-    async with joined_tenant_session(tenant_id) as session:
-        handle = await session.scalar(
-            text(_CALLER_ID_HANDLE_SQL), {"e": caller_id, "provider": records.ENGINE}
-        )
-    held = number_at(str(handle) if handle else None)
-    return carrier(held[0]) if held else carrier()
-
-
-def _number_at(number: ProvisionedNumber) -> tuple[Carrier, str]:
-    """(the carrier that holds it, the carrier's own id for it)."""
-    if not number.engine_number_ref:
+def _number_ref(number: ProvisionedNumber) -> str:
+    """Our carrier's own id for it."""
+    handle = number.engine_number_ref
+    held = number_at(handle)
+    if not handle or (held is not None and held[0] != carrier().name):
         raise ProblemError(
             kind="dependency",
             code="engine_number_not_linked",
@@ -970,17 +934,14 @@ def _number_at(number: ProvisionedNumber) -> tuple[Carrier, str]:
             detail="Our phone company has no record of this number, so no agent can answer it.",
             remediation="Record the number from the list our phone company holds, then try again.",
         )
-    held = number_at(number.engine_number_ref)
-    if held is not None:
-        return carrier(held[0]), held[1]
-    return carrier(), number.engine_number_ref
+    return handle if held is None else held[1]
 
 
 class PipecatEngine:
     """`VoiceEngine` over our own rows and a phone carrier."""
 
     name: str = records.ENGINE
-    capabilities: EngineCapabilities = cast("EngineCapabilities", _Capabilities())
+    capabilities: EngineCapabilities = PIPECAT_CAPABILITIES
     credential_env_keys: tuple[str, ...] = cast("tuple[str, ...]", _CredentialKeys())
     listing_cap: int = LISTING_CAP
 
@@ -1112,7 +1073,7 @@ class PipecatEngine:
             if not (getattr(get_settings(), key) or "").strip()
         ]
         if not line.ready():
-            missing += _CARRIER_KEYS[line.name]
+            missing += _CARRIER_KEYS
         if missing:
             raise _precondition(
                 ", ".join(env_var_for(key) for key in dict.fromkeys(missing)),
@@ -1142,9 +1103,9 @@ class PipecatEngine:
                 remediation="Give the agent a number to call from.",
             )
         tenant_id = UUID(agent.config.tenant_id)
-        line = await _line_of_caller_id(tenant_id, ctx.from_e164)
+        line = carrier()
         self._ready_to_dial(agent.config, line)
-        if line.name == "plivo" and (held := await papers_hold(tenant_id, ctx.from_e164)):
+        if held := await papers_hold(tenant_id, ctx.from_e164):
             raise held
         line = await _account_to_dial_from(line, tenant_id, ctx.from_e164)
         opening = fill_spoken_line(
@@ -1161,20 +1122,13 @@ class PipecatEngine:
         call_id = UUID(ctx.call_id) if ctx.call_id else uuid7()
         limit = ctx.max_call_seconds or agent.config.max_call_duration_s
         line_limit = limit + TIME_LIMIT_MARGIN_S
-        movable = line.hands_over and await records.may_hand_over(ref)
-        if movable:
+        if await records.may_hand_over(ref):
             # The limit covers the person's conversation too. The loop still ends its own part
             # at `limit`, and `workers/voice_calls` hangs up a call whose loop has not.
             line_limit = min(
                 line_limit + get_settings().hand_over_max_minutes * 60, CARRIER_LIMIT_MAX_S
             )
-        facts = CallFacts(
-            person=to,
-            ours=ctx.from_e164,
-            opening=opening,
-            values=values,
-            movable=movable or not line.moves_on_close,
-        )
+        facts = CallFacts(person=to, ours=ctx.from_e164, opening=opening, values=values)
         await _refuse_without_a_loop(records.call_ref(tenant_id, call_id), counted=counted)
         return await self._place(
             line,
@@ -1183,12 +1137,10 @@ class PipecatEngine:
             facts=facts,
             limit_s=limit,
             line_limit_s=line_limit,
-            movable=movable,
         )
 
     def plays_messages(self) -> bool:
-        cfg = get_settings()
-        return cfg.carrier == "plivo" and bool(cfg.webhook_base_url) and carrier().ready()
+        return bool(get_settings().webhook_base_url) and carrier().ready()
 
     async def start_played_call(
         self, ref: EngineAgentRef, to: E164, ctx: CallContext, message: PlayedMessage
@@ -1202,8 +1154,8 @@ class PipecatEngine:
                 detail="There is no number to call from, so nobody was called.",
                 remediation="Get a number to call from.",
             )
-        line = await _line_of_caller_id(tenant_id, ctx.from_e164)
-        if line.name != "plivo" or not line.ready():
+        line = carrier()
+        if not line.ready():
             raise _precondition(
                 "phone company",
                 detail="A message cannot be played from this number, so nobody was called.",
@@ -1222,7 +1174,6 @@ class PipecatEngine:
             facts=CallFacts(
                 person=to,
                 ours=ctx.from_e164,
-                movable=False,
                 plays=PlayedFacts(
                     message_id=message.message_id,
                     seconds=message.seconds,
@@ -1232,7 +1183,6 @@ class PipecatEngine:
             ),
             limit_s=limit,
             line_limit_s=limit + TIME_LIMIT_MARGIN_S,
-            movable=False,
         )
 
     async def _place(
@@ -1244,7 +1194,6 @@ class PipecatEngine:
         facts: CallFacts,
         limit_s: int,
         line_limit_s: int,
-        movable: bool,
     ) -> CallHandle:
         """Write the call down, then ask the phone company to ring."""
         tenant_id = tenant_of_pipecat_ref(ref)
@@ -1280,7 +1229,6 @@ class PipecatEngine:
                 caller_id=facts.ours,
                 ref=handle,
                 time_limit_s=line_limit_s,
-                movable=movable,
                 answer="play" if facts.plays is not None else "answer",
             )
         except ProblemError as exc:
@@ -1312,26 +1260,25 @@ class PipecatEngine:
         if row.over or row.opened_at is not None or row.status == "in_progress":
             return RecallOutcome.ALREADY_RUNNING
         if row.carrier_call_id is not None:
-            line = await line_of_number(carrier(row.carrier), row.facts().ours)
+            line = await line_of_number(carrier(), row.facts().ours)
             await line.hang_up(row.carrier_call_id)
         return RecallOutcome.UNKNOWN
 
     async def can_end_call(self, call_id: str) -> bool:
-        """Ending a dial needs only the keys of the carrier it went out on (D-1112), not the
-        loop's nor those of the carrier new numbers are bought on."""
+        """Ending a dial needs only the carrier's keys (D-1112), not the loop's."""
         try:
-            row = await records.read_call(call_id)
+            await records.read_call(call_id)
         except ProblemError:
             # `end_call` meets the same and its failure is counted, never skipped.
             return True
-        return carrier(row.carrier).ready()
+        return carrier().ready()
 
     async def hang_up_call(self, handle: str) -> None:
         row = await records.read_call(handle)
         if row.over:
             return
         ended = row.carrier_call_id is not None and await (
-            await line_of_number(carrier(row.carrier), row.facts().ours)
+            await line_of_number(carrier(), row.facts().ours)
         ).hang_up(row.carrier_call_id)
         if not ended:
             log.warning("engine_call_not_hung_up", extra={"call_id": str(row.id)})
@@ -1467,33 +1414,24 @@ class PipecatEngine:
                 "A number must be chosen from the search results before it can be bought.",
                 remediation="Search for available numbers first, then buy the one you picked.",
             )
-        line = carrier()
-        return _named_number(line.name, await line.buy(spec))
+        return _named_number(await carrier().buy(spec))
 
     async def release_number(self, number: ProvisionedNumber) -> None:
-        held_by, ref = _number_at(number)
-        await held_by.release(number.e164, ref)
+        await carrier().release(number.e164, _number_ref(number))
 
     async def list_engine_numbers(self) -> Sequence[ProvisionedNumber]:
-        """Every carrier that can hold our numbers is read, so a number left on the carrier we
-        bought on before the setting changed is still listed."""
-        return [
-            _named_number(line.name, number)
-            for line in carriers_holding_numbers()
-            for number in await line.numbers()
-        ]
+        return [_named_number(number) for number in await carrier().numbers()]
 
     async def bind_inbound_number(self, ref: EngineAgentRef, number: ProvisionedNumber) -> None:
         """Have the number's calls come to us. WHICH agent answers is our own row's to say, read
         as each call arrives (`worker/voice_service`), so moving a number between agents here
         needs nothing of the phone company."""
-        held_by, number_ref = _number_at(number)
-        await held_by.answer_here(number.e164, number_ref, on=True)
+        await carrier().answer_here(number.e164, _number_ref(number), on=True)
 
     async def unbind_inbound_number(self, number: ProvisionedNumber) -> None:
-        held_by, number_ref = _number_at(number)
+        number_ref = _number_ref(number)
         try:
-            await held_by.answer_here(number.e164, number_ref, on=False)
+            await carrier().answer_here(number.e164, number_ref, on=False)
         except EngineRejectedError as exc:
             if not exc.object_absent:
                 raise

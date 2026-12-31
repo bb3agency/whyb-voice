@@ -88,7 +88,7 @@ def _carrier(answer: Answer, sent: list[httpx.Request]) -> PlivoCarrier:
 
 def _held(monkeypatch: pytest.MonkeyPatch, answer: Answer) -> list[httpx.Request]:
     sent: list[httpx.Request] = []
-    monkeypatch.setitem(carriers._CARRIERS, "plivo", _carrier(answer, sent))
+    monkeypatch.setattr(carriers, "_HELD", [_carrier(answer, sent)])
     return sent
 
 

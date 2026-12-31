@@ -29,7 +29,6 @@ from tests.api_security_test import _client, _make_tenant
 from tests.one_person_everywhere_walk_test import owner
 from tests.own_call_loop_test import (
     CALLER,
-    SESSIONS_PATH,
     STAFF,
     Place,
     _asks,
@@ -38,7 +37,6 @@ from tests.own_call_loop_test import (
     _document,
     _give_a_phone,
     _loop_is,
-    _signed,
     callback,
     carrier,
     dial,
@@ -170,23 +168,6 @@ async def test_a_call_already_going_on_is_left_alone(
     handle, call = opened["engine_call_id"], opened["_carrier_call_id"]
     over = {"CallUUID": call, "CallStatus": "completed", "Duration": "42"}
     assert await callback(handle, over) == "awaiting_report"
-
-
-async def test_exotel_rings_nobody_for_a_stopped_number(
-    place: Place, owner: httpx.AsyncClient, loop: httpx.AsyncClient, hooks: httpx.AsyncClient
-) -> None:
-    await _give_a_phone(place)
-    await _block(owner)
-    call = uuid.uuid4().hex
-    from apps.api.reliability.call_claims import inbound_claim
-
-    claim = inbound_claim(call, from_number=CALLER, to_number=place.e164)
-    body = {**_signed(claim, call), "carrier": "exotel"}
-    refused = await loop.post(f"{SESSIONS_PATH}/open", json=body)
-    assert refused.json()["reason"] == "number_blocked"
-    who = {"CallFrom": f"0{CALLER[3:]}", "CallTo": f"0{place.e164[3:]}", "Direction": "incoming"}
-    said = (await hooks.get(_asks("exotel/hand-over", CallSid=call, **who))).json()
-    assert said == {"destination": {"numbers": []}}
 
 
 async def test_the_business_may_still_call_a_number_it_does_not_answer(
