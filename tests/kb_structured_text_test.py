@@ -213,7 +213,7 @@ async def test_a_live_guide_read_the_old_way_is_read_again_as_a_new_version(s3: 
     upload_id, source_id = await _md_upload(tenant_id, GUIDE.encode())
     async with tenant_session(tenant_id) as session:
         # How the file was held before: raw Markdown, approved and live.
-        await kb_service.store_extracted_text(
+        await kb_service.store_document_text(
             session, tenant_id=tenant_id, source_id=source_id, body=GUIDE
         )
         await session.execute(

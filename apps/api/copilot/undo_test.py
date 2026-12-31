@@ -106,7 +106,7 @@ def test_every_immediate_tool_carries_an_inverse() -> None:
     for tool in write_tools.WRITE_TOOLS:
         # D-893 F4: a confirm action may carry an exact Undo too (`security_fixes_test`).
         assert tool.tier != "immediate" or tool.undo is not None, tool.name
-    assert "lead_set_status" in write_tools.immediate_tool_names()
+    assert write_tools.tier_of("lead_set_status") == "immediate"
     assert write_tools.tier_of("dnc_add") == "confirm"
 
 

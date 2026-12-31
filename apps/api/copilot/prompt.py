@@ -562,7 +562,7 @@ def function_tool(*, name: str, description: str, parameters: dict[str, Any]) ->
     in, spelled once.
 
     THREE MODULES WERE SPELLING IT SEPARATELY AFTER THE D-484 MERGE: this file's
-    `set_fields_tool` as a literal, `tools.read_tool_schemas` inline in a comprehension,
+    `set_fields_tool` as a literal, the read tools' inline in a comprehension,
     and `write_tools._tool_schema`. All three agreed, which is exactly the state in which a
     fourth one quietly does not — and the envelope is not cosmetic here: its KEY ORDER is
     part of the cacheable prompt prefix (module docstring, point 1), so a reordering in one

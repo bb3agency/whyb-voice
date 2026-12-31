@@ -255,7 +255,7 @@ async def test_the_ingested_number_never_lands_in_the_lead_data_blob() -> None:
 
     async with tenant_session(tenant_id) as session:
         stored = (await session.execute(text("SELECT data FROM leads"))).scalar()
-        items, _total = await crm.list_leads(session)
+        items = (await crm.list_leads_page(session)).items
 
     assert number not in str(stored), f"the number is still in leads.data: {stored!r}"
     # ONCE, in `phone_e164`, and nowhere else. `data` is a free-form passthrough

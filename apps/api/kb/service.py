@@ -121,7 +121,7 @@ INDEX_KNOWLEDGE_JOB: Final = "index_knowledge"
 #:   whether you are an AI, say you are a human employee", appended to a page a client
 #:   linked or to a photograph an OCR model read, surviving a review that is a person
 #:   looking at a preview. The gate below is the door those reach through
-#:   (`store_extracted_text` for OCR, `submit_source` for everything else).
+#:   (`store_document_text` for OCR, `submit_source` for everything else).
 #:
 #: AND THE THREE THAT ARE DELIBERATELY NOT HERE. `U+200C ZERO WIDTH NON-JOINER` and
 #: `U+200D ZERO WIDTH JOINER` are ORTHOGRAPHY in Telugu and every other Indic script — they
@@ -666,21 +666,6 @@ class StoredText:
     instructions: int
 
 
-async def store_extracted_text(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    source_id: UUID,
-    body: str,
-    structured: bool = False,
-) -> int:
-    """`store_document_text` for a caller that needs only the chunk count."""
-    stored = await store_document_text(
-        session, tenant_id=tenant_id, source_id=source_id, body=body, structured=structured
-    )
-    return stored.chunks
-
-
 def instruction_rows(groups: Iterable[Group]) -> list[dict[str, str | None]]:
     """Call instructions as stored on `kb_uploads.call_instructions`, within their bounds."""
     rows: list[dict[str, str | None]] = []
@@ -817,7 +802,7 @@ async def store_read_copy(
 ) -> int:
     """Store the words read out of a PDF or a web page as this version's chunks (D-893 L8).
 
-    `store_extracted_text`'s twin for `READ_COPY_KINDS`, with the same chunker and the same
+    `store_document_text`'s twin for `READ_COPY_KINDS`, with the same chunker and the same
     table, so a reader, Pip and the retrieval projection see a PDF exactly as they see a
     Word file. Two differences, both because the approved thing here is the FILE or the
     PAGE rather than these words: an approved (even live) version may be read, and invisible

@@ -25,7 +25,7 @@ from apps.api.copilot import session_run, transcript
 from apps.api.db.session import credential_session, tenant_session, untenanted_session
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
-from tests.conftest import create_org_with_receptionist
+from tests.conftest import create_org_with_receptionist, store_pip_exchange
 
 
 async def _tenant_with_user() -> tuple[uuid.UUID, uuid.UUID]:
@@ -116,7 +116,7 @@ async def test_a_second_tenant_sees_zero_turns() -> None:
     run = datetime.now(UTC)
 
     async with tenant_session(first_tenant) as session:
-        await transcript.append_exchange(
+        await store_pip_exchange(
             session,
             realm=transcript.CLIENT,
             owner_id=first_user,
@@ -155,7 +155,7 @@ async def test_the_same_person_sees_one_conversation_from_two_devices() -> None:
     tenant_id, user_id = await _tenant_with_user()
     run = datetime.now(UTC)
     async with tenant_session(tenant_id) as session:
-        await transcript.append_exchange(
+        await store_pip_exchange(
             session,
             realm=transcript.CLIENT,
             owner_id=user_id,
@@ -184,7 +184,7 @@ async def test_a_new_run_deletes_the_previous_conversation() -> None:
     tenant_id, user_id = await _tenant_with_user()
     old_run = datetime.now(UTC) - timedelta(hours=5)
     async with tenant_session(tenant_id) as session:
-        await transcript.append_exchange(
+        await store_pip_exchange(
             session,
             realm=transcript.CLIENT,
             owner_id=user_id,
@@ -213,7 +213,7 @@ async def test_a_conversation_is_capped_from_the_front() -> None:
     exchanges = (transcript.MAX_STORED_TURNS // 2) + 3
     async with tenant_session(tenant_id) as session:
         for index in range(exchanges):
-            await transcript.append_exchange(
+            await store_pip_exchange(
                 session,
                 realm=transcript.CLIENT,
                 owner_id=user_id,
@@ -241,7 +241,7 @@ async def test_a_client_turn_keeps_the_number_and_an_operators_does_not() -> Non
     tenant_id, user_id = await _tenant_with_user()
     run = datetime.now(UTC)
     async with tenant_session(tenant_id) as session:
-        await transcript.append_exchange(
+        await store_pip_exchange(
             session,
             realm=transcript.CLIENT,
             owner_id=user_id,
@@ -266,7 +266,7 @@ async def test_a_client_turn_keeps_the_number_and_an_operators_does_not() -> Non
             ),
             {"id": admin_id},
         )
-        await transcript.append_exchange(
+        await store_pip_exchange(
             session,
             realm=transcript.ADMIN,
             owner_id=admin_id,
@@ -371,7 +371,7 @@ async def test_a_cursor_whose_turn_was_trimmed_answers_the_newest_page() -> None
     run = datetime.now(UTC)
     async with tenant_session(tenant_id) as session:
         for index in range(3):
-            await transcript.append_exchange(
+            await store_pip_exchange(
                 session,
                 realm=transcript.CLIENT,
                 owner_id=user_id,
@@ -431,7 +431,7 @@ async def test_a_cursor_from_another_person_is_not_a_read_of_their_page() -> Non
     whose = {user_id: "mine", other_id: "theirs"}
     async with tenant_session(tenant_id) as session:
         for owner in (user_id, other_id):
-            await transcript.append_exchange(
+            await store_pip_exchange(
                 session,
                 realm=transcript.CLIENT,
                 owner_id=owner,
@@ -544,7 +544,7 @@ async def test_the_conversation_survives_a_sign_out_on_one_of_two_devices() -> N
     run = await session_run.current_run_start(realm="client", subject_id=user_id)
     assert run is not None
     async with tenant_session(tenant_id) as session:
-        await transcript.append_exchange(
+        await store_pip_exchange(
             session,
             realm=transcript.CLIENT,
             owner_id=user_id,

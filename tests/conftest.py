@@ -1499,6 +1499,45 @@ def tick_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("apps.api.agents.phone_proof.codes_can_go", cannot_go)
 
 
+async def store_pip_exchange(
+    session: AsyncSession,
+    *,
+    realm: Any,
+    owner_id: uuid.UUID,
+    tenant_id: uuid.UUID | None,
+    run_started_at: datetime,
+    screen_route: str,
+    question: str,
+    answer: str,
+) -> None:
+    """A question to Pip and its answer, stored as the ask routes store them."""
+    from apps.api.copilot.transcript import append_turn
+    from apps.api.db.base import uuid7
+
+    await append_turn(
+        session,
+        realm=realm,
+        turn_id=uuid7(),
+        owner_id=owner_id,
+        tenant_id=tenant_id,
+        run_started_at=run_started_at,
+        screen_route=screen_route,
+        role="user",
+        spoken=question,
+    )
+    await append_turn(
+        session,
+        realm=realm,
+        turn_id=uuid7(),
+        owner_id=owner_id,
+        tenant_id=tenant_id,
+        run_started_at=run_started_at,
+        screen_route=screen_route,
+        role="assistant",
+        spoken=answer,
+    )
+
+
 async def create_campaign_as_recorded(
     session: AsyncSession,
     *,
