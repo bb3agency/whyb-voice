@@ -111,8 +111,8 @@ const QUESTIONS: { q: string; a: string; more: { href: string; label: string } }
     a:
       "Your team, by the roles you choose. Transcripts hide numbers, IDs and card details, " +
       "and reading the full text takes a role and is recorded. WHYB Voice’s own staff can " +
-      "see your account to run and support the service, and Pip reads your data in full once " +
-      "your account owner turns it on.",
+      "see your account to run and support the service, and Pip reads your data in full to " +
+      "answer your team, until your account owner turns it off.",
     more: { href: "/security", label: "How we protect your data" },
   },
   {
