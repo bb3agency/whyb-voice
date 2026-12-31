@@ -50,6 +50,7 @@ from apps.api.agents.assist_leg import google_leg_for
 from apps.api.agents.business_fit import business_fit
 from apps.api.agents.turn_checks import content_words
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
+from apps.api.campaigns.people_read import fit_for_campaign
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.settings import get_settings
@@ -502,7 +503,10 @@ async def _agent(
             cfg = await agents_service.line_config(
                 session, tenant_id=tenant_id, line_id=holder_id, script=script
             )
-        fit = (await business_fit(session, tenant_id)).on_calls(placed=kind == "campaign")
+        fit = await business_fit(session, tenant_id)
+        if kind == "campaign":
+            fit = await fit_for_campaign(session, fit, holder_id)
+        fit = fit.on_calls(placed=kind == "campaign")
     agent = config_agent(f"{kind}:{holder_id}", cfg, script=script, outbound=kind == "campaign")
     return agent, fit.sensitive
 

@@ -39,6 +39,7 @@ from whyb_shared.call_script import CallScript
 from whyb_shared.spoken_guard import spoken_swapped
 
 from apps.api.agents import agent_pass
+from apps.api.agents.business_fit_rails import with_sensitive_rails
 from apps.api.agents.mistake_lints import formal_words_problems
 from apps.api.agents.script_heal import (
     CHECKS_VERSION,
@@ -274,6 +275,9 @@ async def _run(tenant_id: UUID, kind: HolderKind, holder_id: UUID, previous: str
     # What code can mend first (no model, so no gate): a way out stated only in words becomes a
     # branch, a textbook word its approved swap. The model is asked only about what is left.
     wired = everyday_lines(wired_ways_out(holder.script, lint), lint)
+    if context.brief.fit.rings_the_public and context.pip_owned:
+        # Written while every campaign of this account was taken for calls to businesses (D-1373).
+        wired = with_sensitive_rails(wired, context.brief.fit)
     findings = heal_findings(wired, lint)
     rewrite = await _rewrite_wanted(tenant_id, kind, holder_id)
     unopened = _unopened(wired)

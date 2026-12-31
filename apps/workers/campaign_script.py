@@ -242,6 +242,7 @@ async def _rails_put_right(session: AsyncSession, holder: _Holder) -> None:
     other businesses kept its step for the ill after every rewrite that ended in a warning."""
     from apps.api.agents.business_fit import business_fit
     from apps.api.campaigns.notes_live import queue_put_live
+    from apps.api.campaigns.people_read import fit_for_campaign
     from apps.api.inbound import lines
 
     on_line = holder.table == "inbound_lines"
@@ -260,7 +261,10 @@ async def _rails_put_right(session: AsyncSession, holder: _Holder) -> None:
     if script is None or not await script_history.pip_owns(session, kind, holder.holder_id):
         return
     kept = CallScript.model_validate(script)
-    fit = (await business_fit(session, holder.tenant_id)).on_calls(placed=not on_line)
+    fit = await business_fit(session, holder.tenant_id)
+    if not on_line:
+        fit = await fit_for_campaign(session, fit, holder.holder_id)
+    fit = fit.on_calls(placed=not on_line)
     mended = without_unfitting_rails(kept, fit)
     if mended == kept:
         return

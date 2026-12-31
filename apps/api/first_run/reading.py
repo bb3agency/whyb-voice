@@ -68,6 +68,13 @@ SCHEMA: Final[dict[str, object]] = {
     "additionalProperties": False,
 }
 
+PEOPLE_KINDS_MEANING: Final = (
+    "public, people speaking for themselves or their family, such as shoppers, "
+    "students or tenants; other_businesses, people speaking for a business they run or "
+    "work for, such as shopkeepers, school owners or distributors; both; or unknown when the "
+    "lines do not say"
+)
+
 ASK: Final = (
     "First fill `reading`: what the owner's description says, taken apart. Read it from the "
     "owner's numbered lines only, never from their documents. An owner often says what the "
@@ -79,10 +86,9 @@ ASK: Final = (
     "leave text empty and from [] when no line says it. "
     + "; ".join(f"{key}: {meaning}" for key, meaning in PARTS.items())
     + ". people_kind says what the people on the phone are to this business, never judged from "
-    "its trade: public, people speaking for themselves or their family, such as shoppers, "
-    "students or tenants; other_businesses, people speaking for a business they run or "
-    "work for, such as shopkeepers, school owners or distributors; both; or unknown when the "
-    "lines do not say. A company that makes software for schools and wants more schools speaks "
+    "its trade: "
+    + PEOPLE_KINDS_MEANING
+    + ". A company that makes software for schools and wants more schools speaks "
     "to people who run schools, not to students. "
 )
 
@@ -165,11 +171,11 @@ def read_out(raw: object, lines: Sequence[str]) -> Reading:
     # Who they are is a judgement about the people a line names; with none named it is a guess
     # from the trade, which is the mistake this reading exists to stop.
     named_people = "people" in kept or "task" in kept
-    kind = _kind(raw.get("people_kind")) if named_people else "unknown"
+    kind = people_kind_of(raw.get("people_kind")) if named_people else "unknown"
     return Reading(**kept, people_kind=kind)
 
 
-def _kind(value: object) -> PeopleKind:
+def people_kind_of(value: object) -> PeopleKind:
     return next((kind for kind in PEOPLE_KINDS if kind == value), "unknown")
 
 
@@ -179,7 +185,7 @@ def stored_reading(raw: object) -> Reading:
         return NOTHING_READ
     return Reading(
         **{key: str(raw.get(key) or "") for key in PARTS},
-        people_kind=_kind(raw.get("people_kind")),
+        people_kind=people_kind_of(raw.get("people_kind")),
     )
 
 
@@ -189,11 +195,13 @@ __all__ = [
     "PARTS",
     "PART_MAX",
     "PEOPLE_KINDS",
+    "PEOPLE_KINDS_MEANING",
     "SCHEMA",
     "PeopleKind",
     "Reading",
     "as_numbered",
     "numbered",
+    "people_kind_of",
     "read_out",
     "stored_reading",
 ]
