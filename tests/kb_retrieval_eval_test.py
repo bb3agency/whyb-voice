@@ -39,7 +39,6 @@ from apps.api.kb.gloss import GLOSS_READY, gloss_key
 from apps.api.retrieval import query_terms
 from apps.api.retrieval import service as retrieval_service
 from apps.api.retrieval.pgvector import PgVectorRetriever
-from apps.api.retrieval.shadow import SHADOW_OFF
 from apps.workers.kb_gloss import MAX_GLOSS_CHARS
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
@@ -101,7 +100,6 @@ def keyword_arm_only(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(engine, "capabilities", text_only)
     monkeypatch.setattr(PgVectorRetriever, "_question_vector", _no_question_vector)
     monkeypatch.setattr(get_settings(), "retrieval_provider", "pgvector")
-    monkeypatch.setattr(get_settings(), "retrieval_shadow_arm", SHADOW_OFF)
 
 
 async def _tenant(vertical: str) -> uuid.UUID:

@@ -44,7 +44,6 @@ from apps.api.retrieval.embedding import (
     ASSIST_FEATURE_KB_SEARCH,
     ASSIST_FEATURE_LEAD_SEARCH,
 )
-from apps.api.retrieval.supermemory_index import ASSIST_FEATURE_SUPERMEMORY_INGEST
 from sqlalchemy import text
 from tests.ai_quota_test import _tenant
 from whyb_shared.engine import AZURE_OPENAI_DEFAULT_MODEL
@@ -54,6 +53,8 @@ MODEL = AZURE_OPENAI_DEFAULT_MODEL
 #: Written by the knowledge-pack encoder until D-763 removed it. It stays in the lens so a
 #: month that holds its rows still counts them as knowledge spend.
 RETIRED_PACK_EMBED_FEATURE = "kb_pack_embed"
+#: The outside search index's, for the same reason (D-1406).
+RETIRED_OUTSIDE_INDEX_FEATURE = "supermemory_ingest"
 
 
 async def _meter(tenant_id: UUID, *, feature: str, tokens_in: int) -> Decimal:
@@ -83,7 +84,7 @@ def test_the_lens_names_exactly_the_features_that_are_bought_by_an_upload() -> N
         ASSIST_FEATURE_KB_OCR,
         ASSIST_FEATURE_KB_EMBED,
         RETIRED_PACK_EMBED_FEATURE,
-        ASSIST_FEATURE_SUPERMEMORY_INGEST,
+        RETIRED_OUTSIDE_INDEX_FEATURE,
         ASSIST_FEATURE_KNOWLEDGE_DIGEST,
     }
     # The three QUESTION-time features stay OUT. The line is who caused the spend: these are

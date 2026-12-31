@@ -36,7 +36,6 @@ _NO_PERSON_READS = frozenset(
         "copilot/routine_actions",
         "copilot/tools",
         "kb/patterns",
-        "retrieval/supermemory_index",
     )
 )
 #: Fewer words than this is a key or a label.

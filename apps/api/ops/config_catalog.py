@@ -244,9 +244,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- choices among things that exist elsewhere ----------------------------------
     "trial_caller_number": ControlHint(kind="entity_picker", source="trial_numbers"),
     "forwarding_test_second_number": ControlHint(kind="entity_picker", source="trial_numbers"),
-    "retrieval_shadow_tenant_ids": ControlHint(
-        kind="entity_picker", source="tenants", multiple=True
-    ),
     "urgent_hand_over_for": ControlHint(
         kind="entity_picker",
         source="tenants",
@@ -326,14 +323,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         options=(
             OptionLabel("compiled-facts", "Business details only", "Nothing else is searched."),
             OptionLabel("pgvector", "Our own database", "Searches everything a client gave us."),
-            OptionLabel("supermemory", "Supermemory", "A search program on our own server."),
-        )
-    ),
-    "retrieval_shadow_arm": ControlHint(
-        options=(
-            OptionLabel("off", "Off"),
-            OptionLabel("pgvector", "Our own database"),
-            OptionLabel("supermemory", "Supermemory"),
         )
     ),
     "razorpay_mode": ControlHint(

@@ -143,10 +143,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "The caller heard silence, then their business's phone or a sorry line. If every call "
         "does this, nobody on our own call service reaches an agent.",
     ),
-    "supermemory_index_purge_failed": _s(
-        "An account erasure is blocked",
-        "One client's erasure request: nothing was erased and no certificate was issued.",
-    ),
     "engine_inbound_binding_failed": _s(
         "A client's number may not reach its agent",
         "Callers to one client's number may reach the wrong agent, or nothing.",

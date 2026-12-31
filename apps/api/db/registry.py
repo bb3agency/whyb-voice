@@ -458,12 +458,8 @@ TENANT_TABLES = [
     # no natural key to get wrong: without the policy, forgetting the tenant predicate
     # returns a NEIGHBOUR'S nearest chunk and looks like a working search.
     "kb_chunks",
-    # WHAT THE EXTERNAL SEARCH INDEX HOLDS (migration `b5e83f21c4d7`, TRD §6.3): one row per
-    # chunk box 3 accepted, with the digest of what was sent.
-    # It holds no content — but RLS is load-bearing here for a reason the projection above
-    # does not have: this table is what decides which documents a DELETE sent to the vendor
-    # is allowed to name, and the vendor's own build is single-tenant with one API key
-    # (TRD §6.3), so a cross-tenant read here would become a cross-tenant erasure there.
+    # Ids and digests of chunks once sent to an outside search index (migration
+    # `b5e83f21c4d7`). Nothing writes it since D-1406; it is dropped in a later release.
     "kb_index_documents",
     # THE CALLER-DATA PROJECTION AND ITS SOURCE (D-503, migration c6b1f0d47e83).
     # `kb_chunks` one line up is the same shape over a client's own uploaded knowledge;
