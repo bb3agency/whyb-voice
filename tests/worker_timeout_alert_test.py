@@ -20,7 +20,9 @@ import logging
 from typing import Any
 
 import pytest
+from apps.api.core.redis import RedisNotAskedError
 from apps.workers import settings as worker_settings
+from redis.exceptions import TimeoutError as RedisSilent
 from tests.worker_terminal_alert_test import _installed_run_job_source
 
 
@@ -83,12 +85,19 @@ def test_the_cancellation_is_a_timeout_and_not_a_retryable_exception() -> None:
     )
 
 
+def _failed(logger: logging.Logger, ref: str, exc: Exception, *, after_s: float = 0.01) -> None:
+    """As `run_job` logs it, inside its own `except`."""
+    try:
+        raise exc
+    except Exception as met:
+        template = worker_settings.ARQ_JOB_FAILED_TEMPLATE
+        logger.exception(template, after_s, ref, type(met).__name__, met)
+
+
 def test_a_job_killed_at_its_timeout_reaches_an_operator(
     attached: logging.Logger, alerts: list[tuple[str, str, str | None]]
 ) -> None:
-    attached.warning(
-        worker_settings.ARQ_JOB_FAILED_TEMPLATE, 300.01, "apply_retention", "TimeoutError", ""
-    )
+    _failed(attached, "apply_retention", TimeoutError(), after_s=300.01)
     assert len(alerts) == 1, alerts
     stage, code, detail = alerts[0]
     assert (stage, code) == ("WORKER_TERMINAL", "job_killed_at_timeout")
@@ -102,13 +111,10 @@ def test_an_ordinary_job_exception_does_not_alert_on_this_path(
     retry ladder, its own last-attempt `alert()` and `job_retries_exhausted` behind it.
     Alerting here as well would page twice for every transient failure — which is how a
     handler gets muted, and then the timeout it exists for goes unread too."""
-    attached.warning(
-        worker_settings.ARQ_JOB_FAILED_TEMPLATE,
-        0.4,
-        "sweep_kb_uploads",
-        "OperationalError",
-        "deadlock detected",
-    )
+    _failed(attached, "sweep_kb_uploads", RuntimeError("deadlock detected"))
+    # The same class name, and nothing ran out of the job's time.
+    _failed(attached, "cron:run_late_crons", RedisNotAskedError("not asked"))
+    _failed(attached, "cron:run_late_crons", RedisSilent("no answer"))
     assert alerts == []
 
 
@@ -124,8 +130,6 @@ def test_a_malformed_record_on_that_template_is_ignored_rather_than_raising(
 def test_the_detail_is_bounded_like_its_neighbours(
     attached: logging.Logger, alerts: list[tuple[str, str, str | None]]
 ) -> None:
-    attached.warning(
-        worker_settings.ARQ_JOB_FAILED_TEMPLATE, 300.0, "j:" + "x" * 5_000, "TimeoutError", ""
-    )
+    _failed(attached, "j:" + "x" * 5_000, TimeoutError())
     detail = alerts[0][2] or ""
     assert len(detail) <= worker_settings._ARQ_DETAIL_CHARS

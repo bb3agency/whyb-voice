@@ -2749,7 +2749,7 @@ AT_AN_HOUR.update({job.name: job for job in CRON_JOBS if job.hour is not None})
 
 
 #: `ARQ_JOB_FAILED_TEMPLATE` (`core.logging`, which also withholds its message) is arq's
-#: template for a job that ended by RAISING. Arg 2 is the class name (`arq/worker.py:630`).
+#: template for a job that ended by RAISING, logged with the exception (`arq/worker.py:630`).
 #:
 #: NOT every exception: a job that raises anything else has its own retry ladder, its own
 #: `alert()` on the last attempt, and `job_retries_exhausted` above as the backstop —
@@ -2758,8 +2758,6 @@ AT_AN_HOUR.update({job.name: job for job in CRON_JOBS if job.hour is not None})
 #: means arq cancelled the coroutine that would have done the reporting. A job that raises
 #: `TimeoutError` from its OWN `wait_for` is caught here too; that is a terminal job
 #: failure with no owner either, so it is the right side to be wrong on.
-ARQ_TIMEOUT_EXCEPTION = "TimeoutError"
-
 #: The two ways arq itself ends a job WITHOUT the job's own code running, mapped to the
 #: alert code an operator would search for. Keyed by the LOGGING FORMAT STRING rather than
 #: by the rendered message, because the format string is a literal in arq's source: it
@@ -2853,8 +2851,8 @@ _CRON_PREFIX: Final = "cron:"
 
 
 def _retired_job(record: logging.LogRecord) -> str | None:
-    """The retired job a `function not found` record names, or None. Defensive for
-    `_exception_class`'s reason."""
+    """The retired job a `function not found` record names, or None. Defensive because
+    a handler that raises inside arq's own exception handling turns one failure into two."""
     args = record.args
     if not isinstance(args, tuple) or len(args) < 2:
         return None
@@ -2869,14 +2867,10 @@ def _retired_job(record: logging.LogRecord) -> str | None:
 _ARQ_DETAIL_CHARS = 200
 
 
-def _exception_class(record: logging.LogRecord) -> str | None:
-    """The exception class name arq interpolated, or None if this record is not shaped
-    like one. Defensive because a logging handler that raises inside arq's own exception
-    handling turns one failure into two."""
-    args = record.args
-    if isinstance(args, tuple) and len(args) >= 3:
-        return str(args[2])
-    return None
+def _ran_out_of_time(record: logging.LogRecord) -> bool:
+    """By the exception and not by the class name in the line: redis-py and SQLAlchemy each have a
+    `TimeoutError` of their own, which `job_failure` tries again or reports."""
+    return record.exc_info is not None and isinstance(record.exc_info[1], TimeoutError)
 
 
 class _ArqTerminalFailureAlerter(logging.Handler):
@@ -2894,7 +2888,7 @@ class _ArqTerminalFailureAlerter(logging.Handler):
         code = ARQ_TERMINAL_MESSAGES.get(str(record.msg))
         if code is None:
             return
-        if code == "job_killed_at_timeout" and _exception_class(record) != ARQ_TIMEOUT_EXCEPTION:
+        if code == "job_killed_at_timeout" and not _ran_out_of_time(record):
             # The same template carries every other unhandled exception — see
             # `ARQ_JOB_FAILED_TEMPLATE` for why only the timeout is alerted from it.
             return

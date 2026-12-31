@@ -27,6 +27,11 @@ from apps.api.core.settings import get_settings
 SILENT_FOR_S: Final = 2.0
 
 
+class RedisNotAskedError(RedisSilent):
+    """The command never left: no connection was opened for it, so nothing it was to do is half
+    done, and a job it ended may run again (`workers/job_failure`)."""
+
+
 class _Silence:
     """Whether Redis is taking connections and answering nothing.
 
@@ -63,9 +68,9 @@ class _Heard(Connection):
     async def connect(self) -> None:
         try:
             await super().connect()  # type: ignore[no-untyped-call]
-        except RedisSilent:
+        except RedisSilent as exc:
             _silence.noticed()
-            raise
+            raise RedisNotAskedError(str(exc)) from exc
 
     async def read_response(self, *args: Any, **kwargs: Any) -> Any:
         try:
@@ -89,7 +94,7 @@ class _Pool(ConnectionPool):
         self, command_name: Any = None, *keys: Any, **options: Any
     ) -> AbstractConnection:
         if not _silence.may_ask():
-            raise RedisSilent("Redis did not answer a moment ago")
+            raise RedisNotAskedError("Redis did not answer a moment ago")
         connection: AbstractConnection = self.get_available_connection()  # type: ignore[no-untyped-call]
         try:
             await self.ensure_connection(connection)
@@ -137,4 +142,4 @@ async def close_redis() -> None:
     _silence.answered()
 
 
-__all__ = ["close_redis", "get_redis", "release_lease"]
+__all__ = ["RedisNotAskedError", "close_redis", "get_redis", "release_lease"]
