@@ -449,7 +449,6 @@ export function useSetCallCap(
 export type ExperimentState = Schemas["ExperimentStateOut"];
 export type Experiment = Schemas["ExperimentOut"];
 export type ExperimentVariant = Schemas["VariantOut"];
-export type ExperimentRules = Schemas["ExperimentRulesOut"];
 /**
  * `experiment_id` is REQUIRED on this body, and that is the whole point of the type.
  *

@@ -554,8 +554,6 @@ export function useSavedViews(session: Session): UseQueryResult<SavedView[]> {
 
 /** What a Leads view stores: the whole lens (`crm.schemas.SavedViewFilters`). */
 export type SavedViewFilters = Schemas["SavedViewFilters"];
-/** A view's day range: fixed days, or `last_days` counted back from today. */
-export type ViewDays = Schemas["ViewDaysIn"];
 
 export interface SavedViewBody {
   name: string;
@@ -597,7 +595,6 @@ export function useDeleteView(session: Session) {
  * from it rather than from what the screen believed it sent. `unchanged` is a SUCCESS
  * bucket (already in the target state, D-65) and must never be rendered as failure.
  */
-export type LeadBulkFailure = Schemas["LeadBulkFailureOut"];
 export type LeadBulkResult = Schemas["LeadBulkOut"];
 export type LeadBulkBody = Schemas["LeadBulkIn"];
 export type LeadBulkAction = LeadBulkBody["action"];

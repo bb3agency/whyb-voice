@@ -32,11 +32,6 @@ export const OPS_SECRETS_PATH = "/v1/ops/secrets";
 export const OPS_SECRETS_QUERY_KEY = ["admin", "ops", "secrets"] as const;
 export const OPS_KEK_QUERY_KEY = ["admin", "ops", "kek"] as const;
 
-/** What `/test` concluded. `no_probe` and `unreachable` are NOT failures — they mean we
- *  could not check, which is a different sentence from "the vendor said no". Derived
- *  from the generated schema rather than restated, so the four cases cannot drift. */
-export type ProbeOutcome = Schemas["SecretTestOut"]["outcome"];
-
 /** One credential as the console may know it: identity, provenance and last-4 — never a value. */
 export type PlatformSecret = Schemas["SecretOut"];
 

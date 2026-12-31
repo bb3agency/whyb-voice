@@ -49,15 +49,13 @@ export type IngestActivity = Schemas["IngestActivityOut"];
 const activityKey = (session: Session) => ["ingest-activity", session.orgSlug];
 
 /**
- * One decision the real ingest path would have made, reported instead of acted on.
+ * The decisions the real ingest path would have made, reported instead of acted on.
  *
- * `step` is the server's closed set, so a screen can switch on it exhaustively. Nothing
+ * Each `step` is the server's closed set, so a screen can switch on it exhaustively. Nothing
  * here carries the sample's own values: `mapped_fields` is the client's configured field
  * NAMES, and the number the dry run normalized to answer the question never leaves the
  * server (apps/api/ingest/routes.py).
  */
-export type LeadSourceDryRunStep = Schemas["LeadSourceDryRunStepOut"];
-
 export type LeadSourceDryRun = Schemas["LeadSourceDryRunOut"];
 
 export function useIngestActivity(session: Session): UseQueryResult<IngestActivity> {

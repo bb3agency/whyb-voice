@@ -483,7 +483,3 @@ export function fixInScriptPrompt(
     "Change the line that causes it."
   );
 }
-
-export function callsLine(calls: number, windowDays: number): string {
-  return `${callsWord(calls)} in ${windowDays} ${windowDays === 1 ? "day" : "days"}`;
-}

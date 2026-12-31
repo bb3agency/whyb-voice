@@ -66,9 +66,6 @@ type Schemas = components["schemas"];
 export const OPS_RATE_CARD_PATH = "/v1/ops/rate-card";
 export const OPS_RATE_CARD_QUERY_KEY = ["admin", "ops", "rate-card"] as const;
 
-/** The machine tier, spelled as the vendor it names — the lot's own vocabulary. */
-export type VoiceTier = "clear" | "studio";
-
 /**
  * One cell: one pack rung on one voice — `RateCardCellOut`, generated.
  *

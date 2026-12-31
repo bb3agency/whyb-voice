@@ -13,8 +13,6 @@ import { typedPrice } from "@/lib/api/businessProfile";
 import type { FirstRunAnswer, FirstRunAnswers, FirstRunHeldAnswer, FirstRunQuestion } from "@/lib/api/firstRun";
 import { openTimes, secondOpeningProblem, typedOpenings } from "@/lib/clock";
 
-export type QuestionKind = FirstRunQuestion["kind"];
-
 export const DAYS = [
   { id: "mon", label: "Mon", name: "Monday" },
   { id: "tue", label: "Tue", name: "Tuesday" },

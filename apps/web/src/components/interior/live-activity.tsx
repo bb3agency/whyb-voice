@@ -89,8 +89,6 @@ export function useLiveActivity({ linger = 2000 }: UseLiveActivityOptions = {}) 
   return { activity, start, update, succeed, fail, dismiss };
 }
 
-export type UseLiveActivityReturn = ReturnType<typeof useLiveActivity>;
-
 export type LiveActivityProps = {
   activity: Activity | null;
   onDismiss?: () => void;

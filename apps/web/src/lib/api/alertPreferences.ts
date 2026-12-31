@@ -20,7 +20,6 @@ type Schemas = components["schemas"];
 export type AlertPreferences = Schemas["AlertPreferencesOut"];
 export type AlertPreferencesIn = Schemas["AlertPreferencesIn"];
 export type AlertKindRow = Schemas["AlertKindOut"];
-export type AlertCellState = AlertKindRow["cells"][string];
 export type SampleChannel = Schemas["SampleIn"]["channel"];
 
 export const ALERT_PREFERENCES_PATH = "/v1/notifications/preferences";

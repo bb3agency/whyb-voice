@@ -41,8 +41,6 @@ type Schemas = components["schemas"];
 // the one description on the server side; re-declaring would be a second one.
 export type Basis = Schemas["Measurement"]["basis"];
 export type Measurement = Schemas["Measurement"];
-export type ScenarioClassCount = Schemas["ScenarioClassCount"];
-export type FieldLimit = Schemas["FieldLimit"];
 export type QaReport = Schemas["QaReport"];
 
 export const QUALITY_REPORTS_PATH = "/v1/quality/reports";

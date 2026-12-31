@@ -19,8 +19,6 @@ import type { components } from "./schema";
 
 type Schemas = components["schemas"];
 
-export type PromoReport = Schemas["PromoReportOut"];
-export type PromoFinding = Schemas["FindingOut"];
 export type AgentPromoCheck = Schemas["AgentPromoCheckOut"];
 export type CampaignPurpose = Schemas["CampaignPurposeOut"];
 export type RightsDesk = Schemas["RightsDeskOut"];

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@/components/arc/toast";
-import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
+import { useSignOut } from "@/components/authn/sidebarSignOut";
 import { ApiProblem } from "@/lib/api/client";
 
 /**
@@ -25,13 +25,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function strip(signOut: () => Promise<number>, isCollapsed = false) {
+function Control({ signOut, asToast }: { signOut: () => Promise<number>; asToast: boolean }) {
+  const { refused, signOut: press } = useSignOut({ authn: { realm: "client", signOut }, signInPath: "/auth/sign-in", asToast });
+  return (
+    <>
+      <button type="button" onClick={press}>
+        Sign out
+      </button>
+      {refused && <p>Refused beside the button</p>}
+    </>
+  );
+}
+function strip(signOut: () => Promise<number>, asToast = true) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ToastProvider>
-        <SidebarSignOut authn={{ realm: "client", signOut }} signInPath="/auth/sign-in" isCollapsed={isCollapsed}>
-          Lakshmi
-        </SidebarSignOut>
+        <Control signOut={signOut} asToast={asToast} />
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -53,8 +62,7 @@ describe("signing out from the menu", () => {
     const signOut = vi.fn().mockRejectedValueOnce(refusal(0, "network")).mockResolvedValueOnce(1);
     strip(signOut);
     await press("Sign out");
-    const said = await screen.findByText("You may still be signed in");
-    expect(said.closest('[role="alert"]')).not.toBeNull();
+    expect(await screen.findByText("You may still be signed in")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/signed out/i);
     expect(assign).not.toHaveBeenCalled();
 
@@ -63,11 +71,11 @@ describe("signing out from the menu", () => {
     expect(signOut).toHaveBeenCalledTimes(2);
   });
 
-  it("says the same on the narrow menu, where there is no room beside the button", async () => {
-    strip(() => Promise.reject(refusal(503, "internal")), true);
+  it("leaves the words to a caller that has room for them beside its button", async () => {
+    strip(() => Promise.reject(refusal(503, "internal")), false);
     await press("Sign out");
-    expect(await screen.findByText("You may still be signed in")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(await screen.findByText("Refused beside the button")).toBeTruthy();
+    expect(screen.queryByText("You may still be signed in")).toBeNull();
     expect(assign).not.toHaveBeenCalled();
   });
 

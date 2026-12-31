@@ -180,8 +180,6 @@ export function useTabs({
   };
 }
 
-export type UseTabsReturn = ReturnType<typeof useTabs>;
-
 export type TabsProps = {
   items: TabItem[];
   value?: string;

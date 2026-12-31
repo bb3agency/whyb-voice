@@ -3,13 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  createContext,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
-  type MouseEvent,
   type ReactNode,
 } from "react";
 
@@ -37,27 +34,6 @@ export type SettingsSection = {
 export const SECTION_PARAM = "section";
 
 const NO_ALIASES: Readonly<Record<string, string>> = {};
-
-/**
- * A link to another section from outside the menu (the agent header's "Try it"), taking the
- * same unsaved-edits guard as the menu: while a form in the open section is dirty, following
- * it opens the "Leave without saving?" dialog instead of switching. Only a `header` passed to
- * the layout can reach it; anywhere else it is `null` and the caller keeps a plain link.
- */
-export type SectionLink = {
-  href: string;
-  /** For a link: lets it navigate, or holds it while there are unsaved edits. */
-  onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
-  /** For a menu item that is not a link: switches, or asks first. */
-  go: () => void;
-};
-
-const SectionLinks = createContext<((id: string) => SectionLink) | null>(null);
-
-export function useSectionLink(id: string): SectionLink | null {
-  const linkTo = useContext(SectionLinks);
-  return linkTo ? linkTo(id) : null;
-}
 
 /**
  * Which section is open: the URL's, when it names one of `sections` (directly or through
@@ -146,7 +122,7 @@ export function SettingsLayout({
    */
   menu?: "column" | "row" | "tabs";
   aliases?: Readonly<Record<string, string>>;
-  /** Drawn above the menu, where `useSectionLink` works. */
+  /** Drawn above the menu. */
   header?: ReactNode;
   /** `menu="tabs"`: a few quiet links at the far end of the tabs' row, above it where there is no room. */
   tabsAside?: ReactNode;
@@ -189,19 +165,11 @@ export function SettingsLayout({
     return `${pathname}?${next.toString()}`;
   };
   const current = sections.find((s) => s.id === active);
-  const linkTo = (id: string): SectionLink => ({
-    href: hrefFor(id),
-    onClick: (event) => {
-      if (id === active || drafts.current.size === 0) return;
-      event.preventDefault();
-      setPending(id);
-    },
-    go: () => {
-      if (id === active) return;
-      if (drafts.current.size > 0) setPending(id);
-      else openPage(hrefFor(id), { scroll: false });
-    },
-  });
+  const pick = (id: string) => {
+    if (id === active) return;
+    if (drafts.current.size > 0) setPending(id);
+    else openPage(hrefFor(id), { scroll: false });
+  };
 
   const confirm =
     pending !== null ? (
@@ -227,7 +195,7 @@ export function SettingsLayout({
 
   if (menu === "tabs") {
     return (
-      <SectionLinks.Provider value={linkTo}>
+      <>
         {header}
         <TabbedSections
           label={label}
@@ -235,17 +203,17 @@ export function SettingsLayout({
           active={active}
           className={className}
           aside={tabsAside}
-          onPick={(id) => linkTo(id).go()}
+          onPick={pick}
         >
           <UnsavedRegistry.Provider value={registry}>{renderSection(active)}</UnsavedRegistry.Provider>
           {confirm}
         </TabbedSections>
-      </SectionLinks.Provider>
+      </>
     );
   }
 
   return (
-    <SectionLinks.Provider value={linkTo}>
+    <>
       {header}
       <div className={`${row ? "" : "gap-8 lg:grid lg:grid-cols-[216px_minmax(0,1fr)]"} ${className}`}>
         {/* ONE list of links in both shapes — a scrolling row of pills on a phone, a sticky
@@ -332,7 +300,7 @@ export function SettingsLayout({
         </section>
         {confirm}
       </div>
-    </SectionLinks.Provider>
+    </>
   );
 }
 

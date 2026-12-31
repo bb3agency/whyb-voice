@@ -24,7 +24,6 @@ export type CallerMessages = Schemas["CallerMessagesOut"];
 export type CallerMessage = Schemas["CallerMessageOut"];
 export type CallerMessageName = CallerMessage["message"];
 export type CallerMessageState = CallerMessage["state"];
-export type CallerMessageKey = Schemas["CallerMessageKeyOut"];
 export type CallerMessageProviderInput = Schemas["CallerMessageProviderIn"];
 
 export const CALLER_MESSAGES_PATH = "/v1/whatsapp/caller-messages";

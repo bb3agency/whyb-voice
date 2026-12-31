@@ -93,8 +93,6 @@ export const MOBILE_NUMBER_INVALID =
 /** This browser's own code, not the server's: offline before the request and after it. */
 const OFFLINE = "authn_offline";
 
-export type AuthnCode = (typeof AUTHN_CODES)[keyof typeof AUTHN_CODES];
-
 /** The code on a refusal, or `""` for anything that is not an `ApiProblem`. */
 export function codeOf(error: unknown): string {
   return error instanceof ApiProblem ? error.code : "";
