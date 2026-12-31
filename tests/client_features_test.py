@@ -243,7 +243,6 @@ async def test_a_choice_of_whatsapp_stays_the_clients_when_its_whatsapp_goes(
 # --- what is planned already -----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("master", ["client_booking_reminder_on", "client_bookings_on"])
 async def test_a_starting_wait_always_leaves_time_for_the_call() -> None:
     """FAILS IF: the console's wait for a reply, set for a long notice, leaves a client with a short
     one no call after its WhatsApp."""
@@ -256,6 +255,7 @@ async def test_a_starting_wait_always_leaves_time_for_the_call() -> None:
         assert (await own.resolve(session, tenant_id=tenant_id)).figures.reply_wait_minutes == usual
 
 
+@pytest.mark.parametrize("master", ["client_booking_reminder_on", "client_bookings_on"])
 async def test_a_planned_reminder_is_not_made_and_is_planned_again(
     meta: Meta, switch: Any, monkeypatch: pytest.MonkeyPatch, master: str
 ) -> None:
