@@ -4,6 +4,9 @@ No second dial path. A due call becomes a `scheduled_callbacks` row keyed
 `appointment:<id>:<version>:<kind>:<attempt>`; `workers/callbacks` puts it through the gate and
 dials it, and asks `still_wanted` first. `settle` then reads what became of it off that row and
 its call.
+
+One call speaks of every booking of its number close to the one it is placed for (D-1370): each of
+those rows carries its `call_key`, is asked about on it, and is settled by it.
 """
 
 from __future__ import annotations
@@ -93,7 +96,7 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         await session.execute(
             text(
                 "SELECT id FROM appointments WHERE next_call_at <= :now AND call_booked_at IS NULL "
-                "ORDER BY next_call_at, id LIMIT :n FOR UPDATE SKIP LOCKED"
+                "ORDER BY next_call_at, starts_at, id LIMIT :n FOR UPDATE SKIP LOCKED"
             ),
             {"now": now, "n": BOOKED_PER_TICK},
         )
@@ -106,6 +109,9 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
     booked = 0
     for appointment_id in due:
         row = await service.get(session, appointment_id)
+        if row.call_booked_at is not None:
+            # Spoken of on the call just booked for another of this number's.
+            continue
         kind = row.call_kind
         assert kind is not None and row.phone_e164 is not None
         if kind == "late" and not (marks_arrivals or row.call_by_person):
@@ -127,11 +133,18 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         ):
             row = await service.next_version(session, row)
             await _booked(session, row, tenant_id=tenant_id, agent_id=resolved.agent_id, now=now)
+        others = await service.also_in_the_call(session, row, within=resolved.one_call, now=now)
         await session.execute(
             text(
-                "UPDATE appointments SET next_call_at = NULL, call_booked_at = :now WHERE id = :id"
+                "UPDATE appointments SET next_call_at = NULL, call_booked_at = :now, "
+                "call_kind = :kind, call_key = :key, no_call_reason = NULL WHERE id = ANY(:ids)"
             ),
-            {"id": appointment_id, "now": now},
+            {
+                "ids": [row.id, *others],
+                "now": now,
+                "kind": kind,
+                "key": key_of(CallRef(row.id, row.version, kind, row.call_attempt)),
+            },
         )
         booked += 1
     return booked
@@ -230,24 +243,38 @@ def link_if_wanted(
 async def what_for(
     session: AsyncSession, ref: CallRef, *, agent_id: UUID
 ) -> tuple[str, str | None]:
-    """What the agent is told this call is for: the day and time, and nothing of what the visit is
-    about, because whoever picks up may not be the person. And whom to ask for, where the desk
-    wrote it: one phone may hold bookings for a whole family."""
-    row = await service.get(session, ref.appointment_id)
+    """What the agent is told this call is for: the day and time of every booking it speaks of, and
+    nothing of what a visit is about, because whoever picks up may not be the person. And whom to
+    ask for, where the desk wrote it: one phone may hold bookings for a whole family."""
+    asked = [row for row in await service.of_call(session, key_of(ref)) if row.call_booked_at]
+    rows = asked or [await service.get(session, ref.appointment_id)]
+    row = rows[0]
     language = await agent_language(session, agent_id)
     now, tenant_id = datetime.now(UTC), await _tenant(session)
     line = await line_for(
         session, ref.kind, row.starts_at, tenant_id=tenant_id, language=language, now=now
     )
-    booking = (await words_for(session, tenant_id)).booking
-    name = row.name if await _named_by_a_person(session, row) else None
-    return brief(row, ref.kind, booking=booking, line=line, now=now), name
+    words = await words_for(session, tenant_id)
+    if len(rows) == 1:
+        name = await name_to_say(session, row)
+        return brief(row, ref.kind, booking=words.booking, line=line, now=now), name
+    each = [
+        _Told(
+            row=one,
+            name=await name_to_say(session, one),
+            said=said_when(one.starts_at, language, now=now) or _when(one.starts_at, now),
+        )
+        for one in rows
+    ]
+    told = brief_of_several(each, ref.kind, bookings=words.bookings, line=line, now=now)
+    return told, next((one.name for one in each if one.name), None)
 
 
-async def _named_by_a_person(session: AsyncSession, row: service.Row) -> bool:
-    """Not once its title was changed in the calendar, unless it was changed here after that."""
+async def name_to_say(session: AsyncSession, row: service.Row) -> str | None:
+    """The name a call may say, one a person typed as a name. Not once its title was changed in the
+    calendar, unless it was changed here after that."""
     if row.source not in rules.NAMED_BY_A_PERSON:
-        return False
+        return None
     last = await session.scalar(
         text(
             "SELECT by_kind FROM appointment_steps WHERE appointment_id = :id "
@@ -255,7 +282,7 @@ async def _named_by_a_person(session: AsyncSession, row: service.Row) -> bool:
         ),
         {"id": row.id},
     )
-    return bool(last != "calendar")
+    return row.name if last != "calendar" else None
 
 
 async def _tenant(session: AsyncSession) -> UUID:
@@ -313,6 +340,43 @@ def brief(row: service.Row, kind: CallKind, *, booking: str, line: str, now: dat
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _Told:
+    row: service.Row
+    name: str | None
+    #: Its day and time as this call's language says them.
+    said: str
+
+
+def brief_of_several(
+    each: list[_Told], kind: CallKind, *, bookings: str, line: str, now: datetime
+) -> str:
+    """One call about every booking of this number close together: all of them are said, and what
+    they answer is kept for the ones they mean."""
+    listed = "; ".join(
+        _when(one.row.starts_at, now)
+        + (f" for {one.name}" if one.name else "")
+        + (f" with {one.row.with_whom}" if one.row.with_whom else "")
+        for one in each
+    )
+    asks = (
+        f"They have {len(each)} {bookings} close together: {listed}. Tell them every one on this "
+        "call and ask only if they are coming to them all."
+        if kind == "reminder"
+        else f"They had {len(each)} {bookings} and have not come: {listed}. Ask only if they are "
+        "still coming or want another time."
+    )
+    others = ", ".join(f'"{one.said}"' for one in each[1:])
+    said = f' Say the first like this: "{line}" Then say the others: {others}.' if line else ""
+    return (
+        f"First make sure it is them, or whoever answers for them. {asks}{said} Record their "
+        "answer with answer_booking: a yes is for all of them. For one of them alone, and to "
+        "cancel or move, give which: its name or time as written here, or all. To anyone else say "
+        f"only that you will call again, and never what the {bookings} are for. Nothing else from "
+        "your script."
+    )
+
+
 # --- after it ------------------------------------------------------------------------------
 
 #: `unplaced`: no phone rang. `unsure`: one may have, so it is not tried again.
@@ -356,7 +420,8 @@ async def settle(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> in
         row = await service.get(session, appointment_id)
         assert row.call_kind is not None and row.call_booked_at is not None
         ref = CallRef(row.id, row.version, row.call_kind, row.call_attempt)
-        found = (await session.execute(_ENDED_SQL, {"key": key_of(ref)})).first()
+        key = row.call_key or key_of(ref)
+        found = (await session.execute(_ENDED_SQL, {"key": key})).first()
         if found is not None and found.status in callbacks.LIVE_STATUSES:
             continue
         call_id = UUID(str(found.call_id)) if found is not None and found.call_id else None
@@ -502,10 +567,12 @@ __all__ = [
     "CallRef",
     "book_due",
     "brief",
+    "brief_of_several",
     "comes_in_time",
     "key_of",
     "line_for",
     "link_if_wanted",
+    "name_to_say",
     "parse_key",
     "settle",
     "still_wanted",

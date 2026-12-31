@@ -7,6 +7,7 @@ the same questions of the calendar the client's bookings are kept in, for a book
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final
@@ -65,11 +66,11 @@ async def look(
     calendar: CalendarRef,
     starts_at: datetime,
     lasts: timedelta,
-    own: tuple[datetime, datetime] | None = None,
-    own_id: UUID | None = None,
+    own: Collection[tuple[datetime, datetime]] = (),
+    own_ids: Collection[UUID] = (),
 ) -> Openings | None:
-    """None when the calendar could not say. `own` and `own_id`: the slot of the booking being
-    moved, which is busy with itself."""
+    """None when the calendar could not say. `own` and `own_ids`: the slots of the bookings
+    being moved, which are busy with themselves."""
     config, closed = await _hours(session, calendar, lasts), await closed_on(session)
     try:
         cred = await resolve_credential(
@@ -86,7 +87,7 @@ async def look(
         calendar_id=calendar.calendar_id,
         start_at=starts_at,
         end_at=day_ends,
-        but=own_id,
+        but=own_ids,
     )
     try:
         async with (
@@ -105,7 +106,7 @@ async def look(
         return None
     if isinstance(busy, execution.ExecutionResult):
         return None
-    taken = [block for block in busy if block != own] + kept
+    taken = [block for block in busy if block not in own] + kept
     slots = execution.free_slots(
         window_start=starts_at,
         window_end=day_ends,

@@ -61,7 +61,7 @@ export function ListForm({
     successDescription: (done) =>
       [
         done.already_there > 0 ? sayCount(done.already_there, "1 was already there.", "{n} were already there.", { n: formatCount(done.already_there) }) : null,
-        // Its time came while the list was being read, or its number has that time for somebody else.
+        // Its time came while the list was being read.
         done.left_out > 0 ? sayCount(done.left_out, "1 is left out.", "{n} are left out.", { n: formatCount(done.left_out) }) : null,
       ]
         .filter(Boolean)

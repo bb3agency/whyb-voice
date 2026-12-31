@@ -335,12 +335,16 @@ async def _two_at_once(tenant_id: UUID) -> tuple[service.Row, service.Row]:
 )
 async def test_a_family_booked_for_one_time_answers_once(answer: str, state: str) -> None:
     """FAILS IF: a mother cancels her two children's visit, hears it is done, and is rung about
-    the second child."""
+    the second child. To cancel or move she says that she means both (D-1370)."""
     tenant_id, agent_id, _ = await clinic()
     first, second = await _two_at_once(tenant_id)
     more: dict[str, Any] = (
         {"day": f"{soon(3):%Y-%m-%d}", "time": "11:00 am"} if answer == "new_time" else {}
     )
+    if answer != "coming":
+        asked = await _says(tenant_id, agent_id, answer=answer, **more)
+        assert asked.status == "which_one"
+        more["which"] = "all"
     await _says(tenant_id, agent_id, answer=answer, **more)
     for row in (first, second):
         after = await held(tenant_id, row.id)
@@ -354,6 +358,7 @@ async def test_a_family_booked_for_one_time_is_moved_together(google: Calendar) 
         "day": f"{soon(3):%Y-%m-%d}",
         "time": "11:00 am",
         "confirmed": "yes",
+        "which": "both",
     }
     assert (await _says(tenant_id, agent_id, answer="new_time", **wants)).status == "moved"
     for row in (first, second):
@@ -380,21 +385,21 @@ async def test_a_family_booked_for_one_time_is_rung_once(
         assert (await held(tenant_id, row.id)).state == "coming"
 
 
-async def test_a_second_child_at_the_same_time_is_not_said_to_be_added() -> None:
-    """FAILS IF: Priya is typed in for the time her brother has under the same number, the desk
-    reads that he is down for it, and she is on no list."""
+async def test_a_second_child_at_the_same_time_is_down_beside_the_first() -> None:
+    """FAILS IF: Priya is typed in for the time her brother has under the same number, and she is on
+    no list. Until D-1371 the desk was told to give her another minute."""
     tenant_id, _, _ = await clinic()
     owner = await _owner(tenant_id)
     body = {"name": "Rahul Rao", "phone": RAVI, "starts_at": soon().isoformat()}
     async with _client() as http:
-        assert (await http.post(BASE, json=body, headers=owner)).status_code == 201
+        first = await http.post(BASE, json=body, headers=owner)
+        assert first.status_code == 201
         for same in ("Rahul Rao", "rahul", None):
             again = await http.post(BASE, json={**body, "name": same}, headers=owner)
-            assert again.status_code == 201, "one press more, or fewer names, is the same booking"
+            assert again.json()["id"] == first.json()["id"], "one press more is the same booking"
         other = await http.post(BASE, json={**body, "name": "Priya Rao"}, headers=owner)
-        assert (other.status_code, "Rahul Rao" in other.json()["detail"]) == (409, True)
-        later = {**body, "name": "Priya Rao", "starts_at": soon(clock="16:35").isoformat()}
-        assert (await http.post(BASE, json=later, headers=owner)).status_code == 201
+    assert (other.status_code, other.json()["name"]) == (201, "Priya Rao")
+    assert other.json()["id"] != first.json()["id"]
 
 
 async def test_call_now_says_when_a_number_may_not_be_called() -> None:

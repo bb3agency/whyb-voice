@@ -667,6 +667,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "appointment_evening_hour": AppliesRule(LIVE),
     "appointment_tries": AppliesRule(LIVE),
     "appointment_retry_minutes": AppliesRule(LIVE),
+    "appointment_one_call_minutes": AppliesRule(LIVE),
     "appointment_late_on": AppliesRule(LIVE),
     "appointment_late_minutes": AppliesRule(LIVE),
     "appointment_duration_minutes": AppliesRule(LIVE),

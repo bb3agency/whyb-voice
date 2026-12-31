@@ -643,7 +643,7 @@ async def add_list(
         except ProblemError:
             left += 1
             continue
-        row, new = await service.create(
+        _, new = await service.create(
             session,
             service.New(
                 name=one.name,
@@ -660,9 +660,6 @@ async def add_list(
         )
         if new:
             added += 1
-        elif service.of_another(row, one.name):
-            # Somebody else has that time under this number, so this person is on no list.
-            left += 1
         else:
             there += 1
     await _audit(session, request, principal, "list_added", summary={"added": added})
@@ -703,12 +700,6 @@ async def add_one(
     )
     if new:
         await _audit(session, request, principal, "added", object_id=row.id)
-    elif service.of_another(row, body.name):
-        raise ProblemError.conflict(
-            "appointment_number_taken",
-            f"This number is booked for that time already, for {row.name}.",
-            remediation="To add them too, choose a time a few minutes later.",
-        )
     return await _one(session, row)
 
 

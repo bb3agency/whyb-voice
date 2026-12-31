@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import time
+from datetime import time, timedelta
 from functools import cache
 from importlib import resources
 from typing import Any, Final
@@ -61,6 +61,8 @@ class Resolved:
     calendar: CalendarRef | None
     #: Events typed into Google are brought in: the client's switch and the platform's.
     take_new_events: bool
+    #: Bookings of one number no further apart than this are one call (D-1370).
+    one_call: timedelta
     own: frozenset[str]
 
 
@@ -114,6 +116,7 @@ async def resolve(session: AsyncSession, *, tenant_id: UUID) -> Resolved:
         calendar=calendar,
         take_new_events=platform.appointment_calendar_new_events
         and row["take_new_events"] is not False,
+        one_call=timedelta(minutes=platform.appointment_one_call_minutes),
         own=frozenset(column for column in COLUMNS if row[column] is not None),
     )
 

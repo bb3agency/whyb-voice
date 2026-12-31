@@ -42,8 +42,8 @@ _COLUMNS: Final = (
     "id, lead_id, name, phone_e164, starts_at, ends_at, with_whom, state, wanted_at, "
     "wanted_words, asked_at, answered_at, arrived_at, cancelled_at, source, agent_id, "
     "source_call_id, version, call_kind, call_attempt, next_call_at, call_booked_at, "
-    "call_by_person, no_call_reason, calls_made, credential_id, calendar_id, event_id, event_etag, "
-    "event_synced_version, calendar_problem, created_at, updated_at"
+    "call_by_person, call_key, no_call_reason, calls_made, credential_id, calendar_id, event_id, "
+    "event_etag, event_synced_version, calendar_problem, created_at, updated_at"
 )
 
 
@@ -72,6 +72,7 @@ class Row:
     next_call_at: datetime | None
     call_booked_at: datetime | None
     call_by_person: bool
+    call_key: str | None
     no_call_reason: str | None
     calls_made: int
     credential_id: UUID | None
@@ -190,8 +191,8 @@ async def per_day(session: AsyncSession, first: date, days: int) -> dict[date, t
     return {row[0]: (int(row[1]), int(row[2])) for row in rows}
 
 
-#: The most bookings of one number read out for somebody to say which they mean.
-_SAID_AT_MOST: Final = 4
+#: The most bookings of one number held for one question: past a family's, or a course of visits.
+_OF_ONE_PHONE: Final = 50
 
 
 async def ahead_for_phone(session: AsyncSession, phone_e164: str, *, now: datetime) -> list[Row]:
@@ -204,10 +205,81 @@ async def ahead_for_phone(session: AsyncSession, phone_e164: str, *, now: dateti
                 "AND starts_at > :since AND state NOT IN ('arrived', 'cancelled') "
                 "ORDER BY starts_at, id LIMIT :n FOR UPDATE"
             ),
-            {"phone": phone_e164, "since": now - timedelta(hours=1), "n": _SAID_AT_MOST},
+            {"phone": phone_e164, "since": now - timedelta(hours=1), "n": _OF_ONE_PHONE},
         )
     ).mappings()
     return [_row(row) for row in rows]
+
+
+async def of_call(session: AsyncSession, call_key: str, *, lock: bool = False) -> list[Row]:
+    """The bookings one call speaks of (D-1370), each as it stands now."""
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT {_COLUMNS} FROM appointments WHERE call_key = :key "
+                "ORDER BY starts_at, id" + (" FOR UPDATE" if lock else "")
+            ),
+            {"key": call_key},
+        )
+    ).mappings()
+    return [_row(row) for row in rows]
+
+
+async def also_in_the_call(
+    session: AsyncSession, row: Row, *, within: timedelta, now: datetime
+) -> list[UUID]:
+    """The other bookings of this number that the call about to go out for `row` speaks of too:
+    those no further than `within` from it whose question is still open. A late call asks only of
+    the ones whose time has come. One being changed at this instant is left to its own call."""
+    late = row.call_kind == "late"
+    found = await session.execute(
+        text(
+            "SELECT id FROM appointments WHERE phone_e164 = :phone AND id <> :id "
+            "AND call_booked_at IS NULL AND state = ANY(:states) "
+            "AND starts_at BETWEEN :first AND :last AND (starts_at <= :now) = :late "
+            "ORDER BY starts_at, id FOR UPDATE SKIP LOCKED"
+        ),
+        {
+            "phone": row.phone_e164,
+            "id": row.id,
+            "states": sorted(rules.AWAITED if late else rules.UNANSWERED),
+            "first": row.starts_at - within,
+            "last": row.starts_at + within,
+            "now": now,
+            "late": late,
+        },
+    )
+    return [UUID(str(one)) for one in found.scalars()]
+
+
+async def _call_once(
+    session: AsyncSession, phone_e164: str, resolved: own.Resolved, *, now: datetime
+) -> None:
+    """Reminders of one number that go out as one call show one minute, the first one's; one whose
+    company has moved away has its own again. A next try keeps the minute it was given."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT id, starts_at, next_call_at FROM appointments WHERE phone_e164 = :phone "
+                "AND state = 'booked' AND call_kind = 'reminder' AND next_call_at IS NOT NULL "
+                "AND call_booked_at IS NULL AND call_attempt = 0 AND NOT call_by_person "
+                "AND starts_at > :now ORDER BY starts_at, id FOR UPDATE SKIP LOCKED"
+            ),
+            {"phone": phone_e164, "now": now},
+        )
+    ).all()
+    figures = resolved.figures
+    first: datetime | None = None
+    at = now
+    for appointment_id, starts_at, planned in rows:
+        alone = rules.reminder_at(starts_at, figures, now=now) or planned
+        if first is None or starts_at - first > resolved.one_call:
+            first, at = starts_at, alone
+        if planned != at:
+            await session.execute(
+                text("UPDATE appointments SET next_call_at = :at WHERE id = :id"),
+                {"at": at, "id": appointment_id},
+            )
 
 
 async def on_do_not_call(session: AsyncSession, phones: Sequence[str]) -> set[str]:
@@ -325,6 +397,8 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
     if isinstance(planned, rules.Planned) and resolved.agent_id is None:
         planned = "no_agent"
     await _set_plan(session, row.id, planned)
+    if row.phone_e164 is not None:
+        await _call_once(session, row.phone_e164, resolved, now=now)
 
 
 async def _just_told(session: AsyncSession, row: Row, figures: rules.Figures) -> bool:
@@ -486,28 +560,29 @@ class New:
 
 
 async def _already(session: AsyncSession, new: New) -> Row | None:
-    """The same calendar event, or the same person at the same time, is one booking."""
+    """The same calendar event, or the same person at the same time, is one booking. Two people of
+    one family at one minute under their one number are two (D-1371)."""
     if new.event_id is not None and new.calendar is not None:
-        held = await _held_as(
-            session,
-            "calendar_id = :calendar AND event_id = :event",
-            {"calendar": new.calendar.calendar_id, "event": new.event_id},
-        )
+        held = await _of_event(session, new.calendar.calendar_id, new.event_id)
         if held is not None:
             return held
     if new.phone_e164 is None:
         return None
-    held = await _held_as(
-        session,
-        "phone_e164 = :phone AND starts_at = :at AND state <> 'cancelled'",
-        {"phone": new.phone_e164, "at": new.starts_at},
-    )
-    if held is None or new.event_id is None or new.calendar is None:
-        return held
-    if held.event_id is not None:
-        # Two children written into the calendar for one time under their mother's number: both
-        # stand there already, so both are here.
-        return None if of_another(held, new.name) else held
+    then = (
+        await session.execute(
+            text(
+                f"SELECT {_COLUMNS} FROM appointments WHERE phone_e164 = :phone "
+                "AND starts_at = :at AND state <> 'cancelled' ORDER BY id FOR UPDATE"
+            ),
+            {"phone": new.phone_e164, "at": new.starts_at},
+        )
+    ).mappings()
+    theirs = [row for each in then if not rules.two_people((row := _row(each)).name, new.name)]
+    if new.event_id is None or new.calendar is None:
+        return theirs[0] if theirs else None
+    held = next((row for row in theirs if row.event_id is None), None)
+    if held is None:
+        return theirs[0] if theirs else None
     # Written down in both places before either was told: the event there is this booking's.
     await session.execute(
         text(
@@ -524,15 +599,15 @@ async def _already(session: AsyncSession, new: New) -> Row | None:
     return await get(session, held.id)
 
 
-async def _held_as(session: AsyncSession, clause: str, params: dict[str, Any]) -> Row | None:
+async def _of_event(session: AsyncSession, calendar_id: str, event_id: str) -> Row | None:
     found = (
         (
             await session.execute(
                 text(
-                    f"SELECT {_COLUMNS} FROM appointments WHERE {clause} "
-                    "ORDER BY id LIMIT 1 FOR UPDATE"
+                    f"SELECT {_COLUMNS} FROM appointments WHERE calendar_id = :calendar "
+                    "AND event_id = :event ORDER BY id LIMIT 1 FOR UPDATE"
                 ),
-                params,
+                {"calendar": calendar_id, "event": event_id},
             )
         )
         .mappings()
@@ -611,13 +686,6 @@ async def create(
         await tell_calendar(session, row, tenant_id=tenant_id)
     await _move_lead(session, lead_id, "booked", tenant_id=tenant_id, by=by)
     return await get(session, appointment_id), True
-
-
-def of_another(held: Row, name: str | None) -> bool:
-    """Whether `name` is somebody else than the one this booking is for: a second child put down
-    at the same time under the family's one number. "Ravi" and "Ravi Kumar" are one person."""
-    one, other = (frozenset(said.casefold().split()) for said in (held.name or "", name or ""))
-    return bool(one and other) and not (one <= other or other <= one)
 
 
 async def _lead_for(
@@ -831,6 +899,8 @@ async def _changed(
     fresh = await get(session, row.id)
     if resolved is not None:
         await replan(session, fresh, resolved, now=now)
+        if renumbered and row.phone_e164 is not None:
+            await _call_once(session, row.phone_e164, resolved, now=now)
     if renumbered and fresh.state not in rules.OVER:
         await _move_lead(session, fresh.lead_id, "booked", tenant_id=tenant_id, by=by)
     if row.lead_id != fresh.lead_id and not await _has_a_booking(session, row.lead_id):
@@ -1157,6 +1227,7 @@ __all__ = [
     "New",
     "Row",
     "ahead_for_phone",
+    "also_in_the_call",
     "call_at",
     "calls_stopped",
     "cancel",
@@ -1172,7 +1243,7 @@ __all__ = [
     "next_version",
     "not_found",
     "note",
-    "of_another",
+    "of_call",
     "of_day",
     "on_do_not_call",
     "per_day",

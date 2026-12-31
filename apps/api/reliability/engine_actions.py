@@ -233,6 +233,12 @@ def booking_definition(engine: str, engine_agent_ref: str) -> ActionDefinition:
                 "One of: coming, new_time, cancel, ask (they want to know when it is).",
                 True,
             ),
+            ActionParam(
+                "which",
+                "Only when they have more than one: the one they mean, by its day and time or its "
+                "name exactly as you were given it, or all.",
+                False,
+            ),
             ActionParam("day", "For new_time: today, tomorrow, or YYYY-MM-DD.", False),
             ActionParam("time", "For new_time: the time in India, like 4:10 PM.", False),
             ActionParam("said_when", "Their own words for the time, exactly as said.", False),

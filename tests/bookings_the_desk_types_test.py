@@ -15,7 +15,7 @@ from apps.workers.pipeline import _advance_lead_status
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.appointments_support import RAVI, book, clinic, soon
-from whyb_shared.calling_window import IST, ist_wall_clock
+from whyb_shared.calling_window import ist_wall_clock
 
 PERSON = service.Actor("person")
 
