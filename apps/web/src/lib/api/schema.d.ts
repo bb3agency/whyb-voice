@@ -39335,7 +39335,7 @@ export interface components {
          */
         MessageButton: {
             /**
-             * Kind
+             * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "call" | "link";
@@ -45311,6 +45311,19 @@ export interface components {
             /** Replayed */
             replayed: number;
         };
+        /**
+         * ReplyButtons
+         * @description The answers a customer can tap, on a message WHYB Voice sends by itself.
+         */
+        ReplyButtons: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "replies";
+            /** Texts */
+            texts: string[];
+        };
         /** ReplyFlagOut */
         ReplyFlagOut: {
             /** In Script */
@@ -49506,7 +49519,8 @@ export interface components {
         TemplateEditIn: {
             /** Body */
             body: string;
-            button?: components["schemas"]["MessageButton"] | null;
+            /** Button */
+            button?: (components["schemas"]["MessageButton"] | components["schemas"]["ReplyButtons"]) | null;
             /** Details */
             details?: components["schemas"]["MessageDetail"][];
             /** Footer */
@@ -53908,7 +53922,8 @@ export interface components {
             account_id: string;
             /** Body */
             body: string;
-            button?: components["schemas"]["MessageButton"] | null;
+            /** Button */
+            button?: (components["schemas"]["MessageButton"] | components["schemas"]["ReplyButtons"]) | null;
             /**
              * Category
              * @enum {string}
@@ -53934,7 +53949,8 @@ export interface components {
             account_id: string;
             /** Body */
             body: string;
-            button: components["schemas"]["MessageButton"] | null;
+            /** Button */
+            button: (components["schemas"]["MessageButton"] | components["schemas"]["ReplyButtons"]) | null;
             /** Category */
             category: string;
             /** Category Changed To */
@@ -53986,7 +54002,8 @@ export interface components {
         WhatsAppTemplateWordsOut: {
             /** Body */
             body: string;
-            button?: components["schemas"]["MessageButton"] | null;
+            /** Button */
+            button?: (components["schemas"]["MessageButton"] | components["schemas"]["ReplyButtons"]) | null;
             /** Footer */
             footer?: string | null;
             /** Header */

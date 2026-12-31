@@ -827,7 +827,9 @@ def all_tailored(raw: dict[str, Any], *, owed: Owed, known: str) -> Words:
 
 
 async def tailor(tenant_id: UUID, owed: Owed) -> Tailored:
-    """The messages `owed` in this business's words; the ones left out keep the standard's."""
+    """The messages `owed` in this business's words; the ones left out keep the standard's, as does
+    one that is never reworded."""
+    owed = [(template, language) for template, language in owed if template.reworded]
     if not owed:
         return {}
     try:

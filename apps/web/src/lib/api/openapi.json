@@ -73073,6 +73073,34 @@
         "title": "ReplayOut",
         "type": "object"
       },
+      "ReplyButtons": {
+        "additionalProperties": false,
+        "description": "The answers a customer can tap, on a message WHYB Voice sends by itself.",
+        "properties": {
+          "kind": {
+            "const": "replies",
+            "title": "Kind",
+            "type": "string"
+          },
+          "texts": {
+            "items": {
+              "maxLength": 25,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "texts"
+        ],
+        "title": "ReplyButtons",
+        "type": "object"
+      },
       "ReplyFlagOut": {
         "additionalProperties": false,
         "properties": {
@@ -84441,12 +84469,28 @@
           "button": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MessageButton"
+                "discriminator": {
+                  "mapping": {
+                    "call": "#/components/schemas/MessageButton",
+                    "link": "#/components/schemas/MessageButton",
+                    "replies": "#/components/schemas/ReplyButtons"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MessageButton"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplyButtons"
+                  }
+                ]
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Button"
           },
           "details": {
             "items": {
@@ -96672,12 +96716,28 @@
           "button": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MessageButton"
+                "discriminator": {
+                  "mapping": {
+                    "call": "#/components/schemas/MessageButton",
+                    "link": "#/components/schemas/MessageButton",
+                    "replies": "#/components/schemas/ReplyButtons"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MessageButton"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplyButtons"
+                  }
+                ]
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Button"
           },
           "category": {
             "enum": [
@@ -96757,12 +96817,28 @@
           "button": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MessageButton"
+                "discriminator": {
+                  "mapping": {
+                    "call": "#/components/schemas/MessageButton",
+                    "link": "#/components/schemas/MessageButton",
+                    "replies": "#/components/schemas/ReplyButtons"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MessageButton"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplyButtons"
+                  }
+                ]
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Button"
           },
           "category": {
             "title": "Category",
@@ -96959,12 +97035,28 @@
           "button": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/MessageButton"
+                "discriminator": {
+                  "mapping": {
+                    "call": "#/components/schemas/MessageButton",
+                    "link": "#/components/schemas/MessageButton",
+                    "replies": "#/components/schemas/ReplyButtons"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MessageButton"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplyButtons"
+                  }
+                ]
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Button"
           },
           "footer": {
             "anyOf": [

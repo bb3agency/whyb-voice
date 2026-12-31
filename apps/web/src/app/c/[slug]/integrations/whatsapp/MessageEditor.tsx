@@ -28,6 +28,7 @@ import { MessagePreview } from "@/components/whatsapp/MessagePreview";
 import { useAgentLanguages } from "@/lib/api/agentLanguages";
 import type { Session } from "@/lib/api/client";
 import {
+  SENT_BY_ITSELF,
   TEMPLATE_REVIEW_HOURS,
   rejectionReason,
   templateLanguageLabel,
@@ -66,7 +67,7 @@ const EDITABLE = new Set(["approved", "rejected", "paused", "submit_failed"]);
 /** The detail a message is pointless without (`template_edit.NEEDED`). */
 const NEEDED: Record<string, string> = { payment_link: "Payment link" };
 /** Messages that go out by themselves with fixed values, so nothing could fill a new detail. */
-const FIXED = new Set(["payment_link", "missed_call", "save_number"]);
+const FIXED = new Set(["payment_link", ...SENT_BY_ITSELF]);
 
 const EMPTY: MessageDraft = { title: "", message: "", footer: "", button: null };
 
@@ -77,7 +78,8 @@ function sendable(draft: MessageDraft, known: readonly Detail[], keep: readonly 
   return (
     draft.message.trim().length > 0 &&
     problemOf(draft, { known, keep }) === null &&
-    (button === null || (Boolean(button.text.trim() && button.value.trim()) && !buttonProblem(button)))
+    buttonProblem(button) === null &&
+    (button === null || button.kind === "replies" || Boolean(button.text.trim() && button.value.trim()))
   );
 }
 

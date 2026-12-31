@@ -9,7 +9,7 @@
  * which words change for each customer.
  */
 
-import { ExternalLink, Phone } from "lucide-react";
+import { ExternalLink, Phone, Reply } from "lucide-react";
 
 import { mark, runsOf, type Detail, type MessageDraft } from "@/lib/whatsappMessage";
 
@@ -73,7 +73,17 @@ export function MessagePreview({
           )}
           {draft.footer.trim() && <p className="text-meta text-ink-muted">{draft.footer.trim()}</p>}
         </div>
-        {draft.button && (
+        {draft.button?.kind === "replies" &&
+          draft.button.texts.map((text, i) => (
+            <p
+              key={i}
+              className="flex items-center justify-center gap-2 border-t border-line px-3 py-2 text-body font-semibold text-brand-strong dark:text-brand-bright"
+            >
+              <Reply aria-hidden className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 truncate">{text.trim() || "Button"}</span>
+            </p>
+          ))}
+        {draft.button && draft.button.kind !== "replies" && (
           <p className="flex items-center justify-center gap-2 border-t border-line px-3 py-2 text-body font-semibold text-brand-strong dark:text-brand-bright">
             {draft.button.kind === "call" ? (
               <Phone aria-hidden className="h-4 w-4 shrink-0" />

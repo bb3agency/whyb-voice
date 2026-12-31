@@ -192,8 +192,9 @@ async def _ingredients(session: AsyncSession) -> list[str]:
         await session.execute(
             text(
                 "SELECT id, name, body FROM whatsapp_templates WHERE status = 'approved' "
-                "ORDER BY name LIMIT 50"
-            )
+                "AND coalesce(purpose, '') <> ALL(:by_us) ORDER BY name LIMIT 50"
+            ),
+            {"by_us": list(templates.SENT_BY_US)},
         )
     ).all()
     for message in messages:

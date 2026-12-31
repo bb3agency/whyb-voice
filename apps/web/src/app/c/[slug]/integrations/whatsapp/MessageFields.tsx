@@ -14,7 +14,7 @@ import { Bold, Italic, Plus, Sparkles } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { FieldMessage } from "@/components/formValidation";
-import { FIELD, FIELD_LABEL, NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { MessagePreview } from "@/components/whatsapp/MessagePreview";
 import type { Session } from "@/lib/api/client";
 import { useAskForWording, type WhatsAppAccount, type WordingRequest } from "@/lib/api/whatsapp";
@@ -22,6 +22,7 @@ import { lookup } from "@/lib/lookup";
 import {
   BODY_MAX,
   BUTTON_TEXT_MAX,
+  REPLY_TEXT_MAX,
   TITLE_MAX,
   buttonProblem,
   detailsIn,
@@ -202,6 +203,32 @@ function ButtonFields({
 }) {
   const id = useId();
   const problem = buttonProblem(value);
+  if (value?.kind === "replies") {
+    return (
+      <fieldset className="space-y-3">
+        <legend className={FIELD_LABEL}>Buttons your customer can tap</legend>
+        {value.texts.map((text, i) => (
+          <input
+            key={i}
+            className={FIELD}
+            value={text}
+            maxLength={REPLY_TEXT_MAX}
+            aria-label={`Button ${i + 1}`}
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? `${id}-problem` : undefined}
+            onChange={(e) =>
+              onChange({ ...value, texts: value.texts.map((was, k) => (k === i ? e.target.value : was)) })
+            }
+          />
+        ))}
+        {problem ? (
+          <FieldMessage id={`${id}-problem`}>{problem}</FieldMessage>
+        ) : (
+          <p className={FIELD_HINT}>Change the words only. Each button keeps its job.</p>
+        )}
+      </fieldset>
+    );
+  }
   const choose = (kind: string) => {
     if (kind === "call") onChange({ kind, text: "Call us", value: phone });
     else if (kind === "link") onChange({ kind, text: "Open our page", value: "" });

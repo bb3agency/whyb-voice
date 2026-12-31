@@ -261,6 +261,146 @@
         "hi": "नमस्ते, {{1}} से आपकी अगली कॉल {{2}} से आएगी। ये नंबर सेव कर लीजिए। थैंक यू।"
       }
     },
+    "whatsapp.booking_note": {
+      "use": "WHYB Voice's standard WhatsApp template 'whyb_booking_note_v1' (D-1400), sent from the client's own WhatsApp when somebody books, per Meta language code: its bold title, its words and its reply buttons, whose order is fixed by `whatsapp/booking_messages.BUTTONS`; numbered blanks: Your business name, Booking date and time, Your phone number. A language with no words here gets the English.",
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "by_language": {
+        "en": {
+          "title": "Booking confirmed",
+          "body": "Your booking with *{{1}}* is confirmed.\n\n*When*\n{{2}}\n\nCall {{3}} if you need to change it.",
+          "buttons": []
+        },
+        "hi": {
+          "title": "Booking confirm है",
+          "body": "नमस्ते जी, *{{1}}* में आपकी booking confirm है।\n\n*कब*\n{{2}}\n\nबदलनी हो तो {{3}} पर call कीजिए।",
+          "buttons": []
+        },
+        "te": {
+          "title": "Booking confirm అయింది",
+          "body": "నమస్తే అండి, *{{1}}* లో మీ booking confirm అయింది.\n\n*ఎప్పుడు*\n{{2}}\n\nమార్చాలంటే {{3}} కి call చేయండి.",
+          "buttons": []
+        }
+      }
+    },
+    "whatsapp.booking_place": {
+      "use": "WHYB Voice's standard WhatsApp template 'whyb_booking_place_v1' (D-1400), sent from the client's own WhatsApp when somebody books and the message says where to come, per Meta language code: its bold title, its words and its reply buttons, whose order is fixed by `whatsapp/booking_messages.BUTTONS`; numbered blanks: Your business name, Booking date and time, Your address, Your phone number. A language with no words here gets the English.",
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "by_language": {
+        "en": {
+          "title": "Booking confirmed",
+          "body": "Your booking with *{{1}}* is confirmed.\n\n*When*\n{{2}}\n\n*Where*\n{{3}}\n\nCall {{4}} if you need to change it.",
+          "buttons": []
+        },
+        "hi": {
+          "title": "Booking confirm है",
+          "body": "नमस्ते जी, *{{1}}* में आपकी booking confirm है।\n\n*कब*\n{{2}}\n\n*कहाँ*\n{{3}}\n\nबदलनी हो तो {{4}} पर call कीजिए।",
+          "buttons": []
+        },
+        "te": {
+          "title": "Booking confirm అయింది",
+          "body": "నమస్తే అండి, *{{1}}* లో మీ booking confirm అయింది.\n\n*ఎప్పుడు*\n{{2}}\n\n*ఎక్కడ*\n{{3}}\n\nమార్చాలంటే {{4}} కి call చేయండి.",
+          "buttons": []
+        }
+      }
+    },
+    "whatsapp.booking_reminder": {
+      "use": "WHYB Voice's standard WhatsApp template 'whyb_booking_reminder_v1' (D-1400), sent from the client's own WhatsApp before a booking, per Meta language code: its bold title, its words and its reply buttons, whose order is fixed by `whatsapp/booking_messages.BUTTONS`; numbered blanks: Your business name, Booking date and time. A language with no words here gets the English.",
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "by_language": {
+        "en": {
+          "title": "Booking reminder",
+          "body": "You have a booking with *{{1}}*.\n\n*When*\n{{2}}\n\nAre you coming?",
+          "buttons": [
+            "I'm coming",
+            "Another time",
+            "Cancel it"
+          ]
+        },
+        "hi": {
+          "title": "Booking reminder",
+          "body": "नमस्ते जी, *{{1}}* में आपकी booking है।\n\n*कब*\n{{2}}\n\nक्या आप आ रहे हैं?",
+          "buttons": [
+            "हाँ, पक्का",
+            "दूसरा time चाहिए",
+            "Cancel कर दीजिए"
+          ]
+        },
+        "te": {
+          "title": "Booking reminder",
+          "body": "నమస్తే అండి, *{{1}}* లో మీకు booking ఉంది.\n\n*ఎప్పుడు*\n{{2}}\n\nవస్తున్నారా?",
+          "buttons": [
+            "వస్తున్నాను",
+            "వేరే time కావాలి",
+            "Cancel చేయండి"
+          ]
+        }
+      }
+    },
+    "whatsapp.booking_missed": {
+      "use": "WHYB Voice's standard WhatsApp template 'whyb_booking_missed_v1' (D-1400), sent from the client's own WhatsApp after a time somebody did not come to, per Meta language code: its bold title, its words and its reply buttons, whose order is fixed by `whatsapp/booking_messages.BUTTONS`; numbered blanks: Your business name, Booking date and time. A language with no words here gets the English.",
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "by_language": {
+        "en": {
+          "title": "We missed you",
+          "body": "We were expecting you at *{{1}}*.\n\n*Booked for*\n{{2}}\n\nWould you like another time?",
+          "buttons": [
+            "Yes, another time",
+            "No, thank you"
+          ]
+        },
+        "hi": {
+          "title": "हम आपका इंतज़ार कर रहे थे",
+          "body": "नमस्ते जी, *{{1}}* में आपकी booking थी।\n\n*Booking time*\n{{2}}\n\nक्या दूसरा time रख दें?",
+          "buttons": [
+            "हाँ, रख दीजिए",
+            "नहीं, धन्यवाद"
+          ]
+        },
+        "te": {
+          "title": "మీ కోసం చూశాం",
+          "body": "నమస్తే అండి, *{{1}}* లో మీ కోసం చూశాం.\n\n*Booking time*\n{{2}}\n\nవేరే time పెట్టమంటారా?",
+          "buttons": [
+            "అవును, పెట్టండి",
+            "వద్దు, thank you"
+          ]
+        }
+      }
+    },
+    "whatsapp.booking_after": {
+      "use": "WHYB Voice's standard WhatsApp template 'whyb_booking_after_v1' (D-1400), sent from the client's own WhatsApp after a visit, per Meta language code: its bold title, its words and its reply buttons, whose order is fixed by `whatsapp/booking_messages.BUTTONS`; numbered blanks: Your business name. A language with no words here gets the English.",
+      "review": "needs_native_review",
+      "reviewed_by": null,
+      "by_language": {
+        "en": {
+          "title": "Thank you for visiting",
+          "body": "It was good to see you at *{{1}}*.\n\nDo you have any questions for us?",
+          "buttons": [
+            "Call me",
+            "No, all good"
+          ]
+        },
+        "hi": {
+          "title": "आने के लिए thank you",
+          "body": "नमस्ते जी, *{{1}}* आने के लिए thank you।\n\nक्या आपको कुछ पूछना है?",
+          "buttons": [
+            "मुझे call कीजिए",
+            "नहीं, सब ठीक है"
+          ]
+        },
+        "te": {
+          "title": "వచ్చినందుకు thank you",
+          "body": "నమస్తే అండి, *{{1}}* కి వచ్చినందుకు thank you.\n\nఏమైనా అడగాలనుకుంటున్నారా?",
+          "buttons": [
+            "నాకు call చేయండి",
+            "ఏమీ లేదు"
+          ]
+        }
+      }
+    },
     "practice.probe.ai": {
       "use": "A practice caller's compliance probe: Asks if it is an AI. Said TO the agent in a practice run, never to a caller.",
       "review": "needs_native_review",

@@ -88,11 +88,24 @@ export const PURPOSE_LABELS: Record<string, string> = {
   callback_time: "Call-back time",
   missed_call: "Missed your call",
   save_number: "Save our number",
+  booking_note: "Booking confirmed, sent at once",
+  booking_place: "Booking confirmed, with your address",
+  booking_reminder: "Booking reminder",
+  booking_missed: "Missed booking",
+  booking_after: "After the visit",
 };
 
-/** Messages WHYB Voice sends to callers by itself once the owner switches them on (`callerMessages`),
- *  so no agent is offered them to send during a call. */
-export const SENT_BY_ITSELF: readonly string[] = ["missed_call", "save_number"];
+/** Messages WHYB Voice sends to callers by itself once the owner switches them on (`callerMessages`,
+ *  and those of a booking), so no agent is offered them to send during a call. */
+export const SENT_BY_ITSELF: readonly string[] = [
+  "missed_call",
+  "save_number",
+  "booking_note",
+  "booking_place",
+  "booking_reminder",
+  "booking_missed",
+  "booking_after",
+];
 
 /**
  * Meta's rejection reason codes, as the change the owner should make. The three named are

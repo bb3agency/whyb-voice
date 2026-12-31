@@ -22,7 +22,7 @@ _NOT_THERE: Final = frozenset({"draft", "submit_failed", "deleted"})
 # The newest copy of each, and none the account holds under its new connection already.
 _LEFT = (
     "SELECT DISTINCT ON (t.name, t.language) t.id, t.name, t.language, t.status, "
-    "t.meta_template_id, t.body FROM whatsapp_templates t "
+    "t.meta_template_id, t.body, t.button FROM whatsapp_templates t "
     "JOIN whatsapp_accounts a ON a.id = t.account_id "
     "WHERE a.waba_id = :waba AND a.status = 'disconnected' AND NOT EXISTS ("
     "SELECT 1 FROM whatsapp_templates n WHERE n.account_id = :aid AND n.name = t.name "
@@ -68,11 +68,12 @@ async def _as_meta_has_it(
             meta_status=None,
         )
         return
-    ours = templates.blanks(template_users.closed_up(str(row.body)))
+    ours = graph.MessageParts(template_users.closed_up(str(row.body)), button=row.button)
     if held is None:
         await _mark(session, template_id, "deleted")
-    elif held.parts is None or set(templates.blanks(held.parts.body)) != set(ours):
-        # Its details were changed in WhatsApp Manager, and nothing says what the new ones are.
+    elif not templates.can_stand_for(held, ours):
+        # Its details or buttons were changed in WhatsApp Manager, and nothing says what the new
+        # ones are.
         await _mark(session, template_id, "submit_failed")
     else:
         await templates.adopt(

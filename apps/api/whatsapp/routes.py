@@ -236,7 +236,7 @@ class WhatsAppTemplateWordsOut(Strict):
     header: str | None = None
     body: str
     footer: str | None = None
-    button: template_edit.MessageButton | None = None
+    button: template_edit.AnyButton | None = None
     variables: list[template_edit.MessageDetail] = Field(default_factory=list)
 
 
@@ -249,7 +249,7 @@ class WhatsAppTemplateOut(Strict):
     header: str | None
     body: str
     footer: str | None
-    button: template_edit.MessageButton | None
+    button: template_edit.AnyButton | None
     variables: list[dict[str, str]]
     origin: str
     purpose: str | None
