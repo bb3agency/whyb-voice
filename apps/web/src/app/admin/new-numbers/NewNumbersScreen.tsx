@@ -97,7 +97,7 @@ export function NewNumbersScreen() {
   const [picked, setPicked] = useState<NumberEngine | null>(null);
   const places = (accounts.data ?? []).filter(
     (one): one is typeof one & { engine: NumberEngine } =>
-      one.engine === "bolna" || one.engine === "pipecat",
+      one.engine === "pipecat",
   );
   const engine = picked ?? places[0]?.engine ?? null;
   const board = useJourneys(engine);

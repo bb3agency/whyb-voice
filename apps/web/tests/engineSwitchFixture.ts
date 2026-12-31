@@ -7,11 +7,11 @@ const AGENT = "22222222-2222-4222-8222-222222222222";
 /** The engine in use down, a paused switch from our own loop with one agent not moved, and
  *  our own loop not ready to go back to (`PIPECAT_READY` is the same with it ready). */
 export const ENGINE_SWITCH: EngineSwitch = {
-  selected: "bolna",
+  selected: "fake",
   engines: [
     {
-      engine: "bolna",
-      label: "Bolna",
+      engine: "fake",
+      label: "Other engine",
       selected: true,
       ready: true,
       checks: [],
@@ -84,8 +84,8 @@ export const ENGINE_SWITCH: EngineSwitch = {
     id: "33333333-3333-4333-8333-333333333333",
     from_engine: "pipecat",
     from_label: "Our own call loop",
-    to_engine: "bolna",
-    to_label: "Bolna",
+    to_engine: "fake",
+    to_label: "Other engine",
     status: "paused",
     total: 4,
     moved: 3,

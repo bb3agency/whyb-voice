@@ -122,8 +122,8 @@ const MODEL_STEP = {
 describe("the engine set-up page", () => {
   it("builds the confirmations the API expects", () => {
     expect(answerAddressConfirmation("pipecat")).toBe("show_answer_address:pipecat");
-    expect(moveOneConfirmation("bolna")).toBe("move_agent_to_engine:bolna");
-    expect(engineGoneConfirmation("bolna")).toBe("engine_is_gone:bolna");
+    expect(moveOneConfirmation("fake")).toBe("move_agent_to_engine:fake");
+    expect(engineGoneConfirmation("fake")).toBe("engine_is_gone:fake");
   });
 
   it("shows the Plivo balance in rupees beside Plivo's own figure", async () => {
@@ -378,12 +378,12 @@ describe("the engine set-up page", () => {
       "/v1/ops/engine-switch/preview?to=pipecat": SWITCH_PREVIEW,
       [`${BASE}/voices`]: SETUP_VOICES,
       [`${BASE}/agents`]: SETUP_AGENTS,
-      "POST /v1/ops/engine-setup/bolna/agents": { moved: true },
+      "POST /v1/ops/engine-setup/fake/agents": { moved: true },
     });
     const here = await screen.findByRole("list", { name: "Agents on our own call loop" });
-    fireEvent.click(within(here).getByRole("button", { name: "Move Front desk back to Bolna" }));
+    fireEvent.click(within(here).getByRole("button", { name: "Move Front desk back to Other engine" }));
     await waitFor(() => {
-      const sent = calls.find((r) => r.method === "POST" && r.path.endsWith("/bolna/agents"));
+      const sent = calls.find((r) => r.method === "POST" && r.path.endsWith("/fake/agents"));
       const agent = SETUP_AGENTS.agents[0];
       expect(JSON.parse(sent?.body ?? "null")).toEqual({
         tenant_id: agent?.tenant_id,

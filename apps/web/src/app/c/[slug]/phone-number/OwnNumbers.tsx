@@ -189,19 +189,12 @@ const KYC_COPY: Record<string, string> = {
 };
 
 /**
- * The business-details application, which is sent for the owner. `submitted` is completed with how
- * long the check usually takes (`REVIEW_TAKES`).
+ * The business-details application, which is sent for the owner.
  */
 const DETAILS_COPY: Record<string, string> = {
   none: "We send them for approval. Nothing for you to do.",
   submitted: "Being checked.",
-  needs_gst: "Needs your GST registration.",
   unknown: "Status unclear. We keep checking.",
-};
-
-const REVIEW_TAKES: Record<NonNullable<OwnNumbersStatus["business_review_takes"]>, string> = {
-  minutes: "Usually a few minutes.",
-  a_day: "Usually within a day.",
 };
 
 /** The business-details sentence, from the server's `business_status`. */
@@ -209,10 +202,7 @@ export function detailsSentence(status: OwnNumbersStatus): string {
   const sent = status.business_status ?? "none";
   // They go once the account has paid, whatever else is done.
   if (sent === "none" && !status.paid) return "We send them once you add credit.";
-  const sentence = lookup(DETAILS_COPY, sent) ?? DETAILS_COPY.unknown;
-  return sent === "submitted" && status.business_review_takes
-    ? `${sentence} ${REVIEW_TAKES[status.business_review_takes]}`
-    : sentence;
+  return lookup(DETAILS_COPY, sent) ?? DETAILS_COPY.unknown;
 }
 
 /**
@@ -305,9 +295,8 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
   const ready = status.step === "ready";
   const [hasBought, setHasBought] = useState(false);
   // The details are sent for the owner, so the owner has something to do only when the review needs
-  // a correction or a GST registration from them; otherwise the step waits on us.
-  const ownerActsOnDetails =
-    status.step === "business_details" && (detailsStatus === "rejected" || detailsStatus === "needs_gst");
+  // a correction; otherwise the step waits on us.
+  const ownerActsOnDetails = status.step === "business_details" && detailsStatus === "rejected";
 
   return (
     <Section panel title="Get a phone number in your business's name">
@@ -340,19 +329,11 @@ function Journey({ status, children }: { status: OwnNumbersStatus; children?: Re
                 {status.business_submitted_at && detailsStatus === "submitted" && (
                   <p className={FIELD_HINT}>Sent {formatIST(status.business_submitted_at)}.</p>
                 )}
-                {status.business_review_note && detailsStatus === "rejected" && (
-                  <p className="max-w-prose text-ink">{status.business_review_note}</p>
-                )}
                 {/* The details sent are the verified ones, which Verify your business no
                     longer lets the owner change, so a correction goes through us. */}
                 {detailsStatus === "rejected" && (
                   <AskUs session={session} kind="business_details" look="button">
                     Ask us to correct them
-                  </AskUs>
-                )}
-                {detailsStatus === "needs_gst" && (
-                  <AskUs session={session} kind="gst_details" look="button">
-                    Send us your GSTIN
                   </AskUs>
                 )}
               </>

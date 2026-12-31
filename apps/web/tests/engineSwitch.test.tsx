@@ -36,7 +36,7 @@ async function openRow(name: string): Promise<HTMLElement> {
 
 describe("the engine switch screen", () => {
   it("builds the confirmations the API expects", () => {
-    expect(switchConfirmation("bolna")).toBe("switch_engine:bolna");
+    expect(switchConfirmation("fake")).toBe("switch_engine:fake");
     expect([PAUSE_CONFIRMATION, RESUME_CONFIRMATION]).toEqual([
       "pause_engine_switch",
       "resume_engine_switch",
@@ -59,7 +59,7 @@ describe("the engine switch screen", () => {
 
   it("says the engine in use is down and what the other one still needs", async () => {
     renderAdminPage(<EngineSwitchPage />, { [PATH]: ENGINE_SWITCH, ...NUMBERS });
-    expect(await screen.findByText(/Bolna is not answering since/)).toBeTruthy();
+    expect(await screen.findByText(/Other engine is not answering since/)).toBeTruthy();
     const others = await openRow("Our own call loop");
     // Only the next thing to do, and the page where every step is done.
     expect(within(others).getByText(/steps done. Next: Phone carrier. Missing the Plivo token/)).toBeTruthy();
@@ -168,11 +168,11 @@ describe("the engine switch screen", () => {
     const go = within(dialog).getByRole("button", { name: "Switch to our own call loop" });
     expect(go).toHaveProperty("disabled", true);
     expect(within(dialog).getByText("Say why.")).toBeTruthy();
-    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Bolna is down" } });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Other engine is down" } });
     fireEvent.click(go);
     await waitFor(() => {
       const sent = calls.find((r) => r.method === "POST" && r.path === PATH);
-      expect(JSON.parse(sent?.body ?? "null")).toEqual({ to: "pipecat", reason: "Bolna is down" });
+      expect(JSON.parse(sent?.body ?? "null")).toEqual({ to: "pipecat", reason: "Other engine is down" });
       expect(sent?.headers["X-Confirm-Action"] ?? sent?.headers["x-confirm-action"]).toBe(
         "switch_engine:pipecat",
       );
@@ -195,7 +195,7 @@ describe("the engine switch screen", () => {
     const dialog = await screen.findByRole("dialog", { name: "Switch to our own call loop" });
     expect(await within(dialog).findByText("What would move did not load.")).toBeTruthy();
     expect(within(dialog).getByText(/You can switch without it/)).toBeTruthy();
-    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Bolna is down" } });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Other engine is down" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch to our own call loop" }));
     await waitFor(() => expect(calls.some((r) => r.method === "POST" && r.path === PATH)).toBe(true));
   });
@@ -208,7 +208,7 @@ describe("the engine switch screen", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Go back to our own call loop" }));
     const dialog = await screen.findByRole("dialog", { name: "Switch to our own call loop" });
-    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Bolna is down" } });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Other engine is down" } });
     const go = within(dialog).getByRole("button", { name: "Switch to our own call loop" });
     expect(go).toHaveProperty("disabled", true);
     await waitFor(() => expect(go).toHaveProperty("disabled", false), { timeout: 12_000 });
@@ -226,10 +226,10 @@ describe("the engine switch screen", () => {
     const dialog = await screen.findByRole("dialog", { name: "Switch to our own call loop" });
     await within(dialog).findByText("2 clients with a number our own call loop cannot use");
     const why = within(dialog).getByRole("textbox");
-    fireEvent.change(why, { target: { value: "Bolna is down" } });
+    fireEvent.change(why, { target: { value: "Other engine is down" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch to our own call loop" }));
     expect(await within(dialog).findByText("Nothing was switched")).toBeTruthy();
-    expect(why).toHaveProperty("value", "Bolna is down");
+    expect(why).toHaveProperty("value", "Other engine is down");
     // Cancel is an explicit choice; Escape and the cross ask before the reason is lost.
     fireEvent.keyDown(why, { key: "Escape" });
     expect(why.isConnected).toBe(true);
@@ -253,7 +253,7 @@ describe("the engine switch screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Go back to our own call loop" }));
     const dialog = await screen.findByRole("dialog", { name: "Switch to our own call loop" });
     await within(dialog).findByText("2 clients with a number our own call loop cannot use");
-    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Bolna is down" } });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Other engine is down" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Switch to our own call loop" }));
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
   });

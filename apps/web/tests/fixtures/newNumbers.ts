@@ -85,8 +85,8 @@ export function detailOf(client: ClientJourney, over: Partial<JourneyDetail> = {
     gstin: "36ABCDE1234F1Z5",
     papers: [{ id: "d1", kind: "gst", filename: "gst.pdf", content_type: "application/pdf" }],
     wanted: [
-      { name: "Registration Certificate", certificate: "registration", must: false, on_file: false },
-      { name: "GST Certificate", certificate: "gst", must: false, on_file: true },
+      { name: "Registration Certificate", certificate: "registration", on_file: false },
+      { name: "GST Certificate", certificate: "gst", on_file: true },
     ],
     ...over,
   };

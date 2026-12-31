@@ -770,7 +770,6 @@ export const OWN_NUMBERS_OFF = {
   blocker: null,
   kyc_status: null,
   business_status: null,
-  business_review_note: null,
   business_submitted_at: null,
   inr_per_month: null,
 } satisfies OwnNumbersStatus;

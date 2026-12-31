@@ -110,7 +110,6 @@ function Papers({
   const to = client.account_label ?? "the phone company";
   const open = client.can_send;
   const missing = detail.wanted.filter((paper) => !paper.on_file);
-  const blocked = missing.some((paper) => paper.must);
   const send = useSendPapers(client.tenant_id);
   const feedback = useActionFeedback(send, {
     errorDisplay: "inline",
@@ -160,7 +159,7 @@ function Papers({
             status={feedback.status}
             pendingLabel="Sending…"
             successLabel="Sent"
-            disabled={!write.allowed || blocked || detail.papers.length === 0}
+            disabled={!write.allowed || detail.papers.length === 0}
             onClick={() => send.mutate(engine, { onSuccess: onClose })}
           >
             Send to {to}

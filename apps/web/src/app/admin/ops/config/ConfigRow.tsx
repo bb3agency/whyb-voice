@@ -346,7 +346,7 @@ function ResetDialog({
 }
 
 
-/** A value in the form the store holds it: `0.3` for 30%, `bolna` for Bolna. */
+/** A value in the form the store holds it: `0.3` for 30%, `pipecat` for our own call loop. */
 function storedForm(value: ConfigValue): string {
   return typeof value === "string" ? value : String(value);
 }

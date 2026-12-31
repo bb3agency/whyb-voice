@@ -57,7 +57,6 @@ function status(over: Partial<OwnNumbersStatus> = {}): OwnNumbersStatus {
     blocker: null,
     kyc_status: "verified",
     business_status: "accepted",
-    business_review_note: null,
     business_submitted_at: "2026-10-08T09:41:12Z",
     inr_per_month: "499.00",
     ...over,
@@ -246,16 +245,12 @@ describe("the three steps, as the server names them", () => {
     expect(screen.queryByText("Next step")).toBeNull();
   });
 
-  it.each([
-    ["minutes", "Being checked. Usually a few minutes."],
-    ["a_day", "Being checked. Usually within a day."],
-    [null, "Being checked."],
-  ] as const)("says how long the check of the details takes (%s)", async (business_review_takes, said) => {
+  it("says the details are being checked", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "submitted", business_review_takes })),
+      routes(status({ step: "business_details", business_status: "submitted" })),
     );
-    expect(await screen.findByText(said)).toBeTruthy();
+    expect(await screen.findByText("Being checked.")).toBeTruthy();
   });
 
   it("tells a business that has not paid that its details go once it does", async () => {
@@ -266,29 +261,18 @@ describe("the three steps, as the server names them", () => {
     expect(await screen.findByText("We send them once you add credit.")).toBeTruthy();
   });
 
-  it("takes the GST registration of a business that has none on file", async () => {
-    await renderClientPage(
-      <PhoneNumberPage />,
-      routes(status({ step: "business_details", business_status: "needs_gst" })),
-    );
-    expect(await screen.findByText(/Needs your GST registration/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Send us your GSTIN" })).toBeTruthy();
-  });
-
-  it("shows a rejection's review note and a way to have it corrected", async () => {
+  it("gives a rejection a way to have it corrected", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
       routes(
         status({
           step: "business_details",
           business_status: "rejected",
-          business_review_note: "The name on the certificate does not match.",
         }),
       ),
     );
-    expect(await screen.findByText("The name on the certificate does not match.")).toBeTruthy();
     // The details sent are the verified ones, which the owner can no longer edit.
-    expect(screen.getByRole("button", { name: "Ask us to correct them" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Ask us to correct them" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Verify your business" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
   });
@@ -985,7 +969,7 @@ describe("white label", () => {
 
   it("names no vendor in any refusal or step state", async () => {
     for (const own of [
-      status({ step: "business_details", business_status: "rejected", business_review_note: "Fix it." }),
+      status({ step: "business_details", business_status: "rejected" }),
       status({ step: "price", inr_per_month: null }),
     ]) {
       const { unmount } = await renderClientPage(<PhoneNumberPage />, routes(own));
@@ -1010,11 +994,10 @@ describe("accessibility", () => {
         status({
           step: "business_details",
           business_status: "rejected",
-          business_review_note: "The name does not match.",
         }),
       ),
     );
-    await screen.findByText("The name does not match.");
+    await screen.findByRole("button", { name: "Ask us to correct them" });
     await expectNoA11yViolations(container, "phone-number: business details rejected");
   });
 });

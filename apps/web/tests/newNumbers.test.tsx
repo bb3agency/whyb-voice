@@ -71,25 +71,6 @@ describe("the operator's list of new numbers", () => {
     expect(within(kiran).getByText(/^Told \d+ \w+/)).toBeTruthy();
   });
 
-  it("offers the backup beside the engine in use, and says which it is behind the (i)", async () => {
-    renderAdminPage(
-      <NewNumbersPage />,
-      board(JOURNEYS, {
-        "/v1/admin/numbers/accounts": [{ ...account("pipecat", "our own call loop"), in_use: true }, account("bolna", "Bolna")],
-        [`${NEW_NUMBERS_PATH}?engine=bolna`]: { clients: [], total: 0 },
-      }),
-    );
-    const choice = await screen.findByRole("radiogroup", { name: "Get new numbers on" });
-    // Beside the tabs only from 1536 px: at 1280 it lay over the last of the six.
-    expect(choice.closest('[class*="absolute"]')?.className).toMatch(/(^|\s)2xl:absolute/);
-    expect(choice.closest('[class*="absolute"]')?.className).not.toMatch(/(^|\s)(sm|md|lg|xl):absolute/);
-    expect(within(choice).getByRole("radio", { name: "Our own call loop" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "About new numbers" }));
-    expect(await screen.findByText(/The backup is Bolna\./)).toBeTruthy();
-    fireEvent.click(within(choice).getByRole("radio", { name: "Backup" }));
-    expect(await screen.findByText("No client has a number to replace.")).toBeTruthy();
-  });
-
   it("writes to the clients not told yet, by their ids, after a confirmation", async () => {
     const { calls } = renderAdminPage(
       <NewNumbersPage />,
@@ -105,23 +86,6 @@ describe("the operator's list of new numbers", () => {
         tenant_ids: ["t2", "t4"],
         engine: "pipecat",
       });
-    });
-  });
-
-  it("moves a client planned on the other platform to this one, while nothing is filed", async () => {
-    const elsewhere = journey("t9", "Om Foods", "business", {
-      engine: "bolna",
-      can_change_engine: true,
-    });
-    const { calls } = renderAdminPage(
-      <NewNumbersPage />,
-      board([elsewhere], { [`PUT ${NEW_NUMBERS_PATH}/t9/engine`]: elsewhere }),
-    );
-    expect(await screen.findByText(/Planned for Bolna/)).toBeTruthy();
-    fireEvent.click(await ready("Plan it here instead: Om Foods"));
-    await waitFor(() => {
-      const sent = calls.find((call) => call.path.endsWith("/t9/engine"));
-      expect(JSON.parse(sent?.body ?? "null")).toEqual({ engine: "pipecat" });
     });
   });
 
@@ -240,23 +204,6 @@ describe("the operator's list of new numbers", () => {
     expect(await screen.findByText(says)).toBeTruthy();
   });
 
-  it("holds the send where the account must have a certificate we lack", async () => {
-    const client = journey("t1", "Sri Clinic", "send", { account: "bolna", account_label: "Bolna" });
-    renderAdminPage(
-      <NewNumbersPage />,
-      board([client], {
-        [`${NEW_NUMBERS_PATH}/t1?engine=pipecat`]: detailOf(client, {
-          wanted: [
-            { name: "Certificate of Incorporation", certificate: "registration", must: true, on_file: false },
-          ],
-        }),
-      }),
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Send documents: Sri Clinic" }));
-    const send = await screen.findByRole("button", { name: "Send to Bolna" });
-    expect(send.matches(":disabled")).toBe(true);
-  });
-
   it("gives the values to type and records the result where nothing is sent from here", async () => {
     const client = journey("t1", "Sri Clinic", "send", {
       account: "exotel",
@@ -309,7 +256,6 @@ const NOT_SOLD_HERE = {
   blocker: null,
   kyc_status: null,
   business_status: null,
-  business_review_note: null,
   business_submitted_at: null,
   inr_per_month: null,
 };
@@ -336,7 +282,6 @@ const SOLD_HERE = {
   kyc_status: "verified",
   business_status: "submitted",
   business_submitted_at: "2026-12-19T05:30:00Z",
-  business_review_takes: "minutes",
   inr_per_month: "499.00",
 };
 
@@ -346,7 +291,7 @@ describe("a business that buys its own number", () => {
       <PhoneNumberPage />,
       phone(newNumber("waiting"), { "/v1/numbers/own/status": SOLD_HERE }),
     );
-    expect(await screen.findByText("Being checked. Usually a few minutes.")).toBeTruthy();
+    expect(await screen.findByText("Being checked.")).toBeTruthy();
     expect(screen.getByText(/keeps working until the new one is ready/)).toBeTruthy();
     expect(screen.queryByText("Your new number")).toBeNull();
     expect(container.textContent).not.toMatch(/Plivo|Exotel|Bolna/);
