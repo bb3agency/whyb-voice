@@ -1302,6 +1302,22 @@ async def bank_transfer_standing_inr(
     return sum((Decimal(str(row[1])) for row in rows), Decimal(str(taken)))
 
 
+async def payment_ref_of_entry(
+    session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
+) -> str | None:
+    """The payment this entry is part of, or that it corrects; None for any other entry."""
+    found = await session.scalar(
+        text(
+            f"SELECT {PAYMENT_REF_SQL} FROM credit_ledger WHERE tenant_id = :tid "
+            "AND reason = 'topup' AND CAST(id AS text) IN (:id_text, ("
+            "SELECT meta->>'corrects_entry_id' FROM credit_ledger "
+            "WHERE tenant_id = :tid AND id = :id))"
+        ),
+        {"tid": tenant_id, "id": entry_id, "id_text": str(entry_id)},
+    )
+    return None if found is None else str(found)
+
+
 async def charge_for_call(
     session: AsyncSession,
     *,
@@ -4734,6 +4750,7 @@ __all__ = [
     "margin_pct",
     "month_charges_inr",
     "overage_rungs",
+    "payment_ref_of_entry",
     "payments_kept_inr",
     "payments_left_inr",
     "plan_tier_of",

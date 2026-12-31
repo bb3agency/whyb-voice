@@ -72,7 +72,7 @@ from apps.api.billing.razorpay_api import (
     ProviderPayment,
     razorpay_api,
 )
-from apps.api.billing.service import get_balance, to_paise
+from apps.api.billing.service import RecordedPayment, get_balance, to_paise
 from apps.api.billing.topup_band import topup_max_inr, topup_min_inr
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
@@ -792,6 +792,37 @@ async def owe_payment_received_notice(
             ).isoformat(),
             "paid_on": None if paid_on is None else paid_on.isoformat(),
         },
+    )
+
+
+async def owe_payment_corrected_notice(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    entry_id: UUID,
+    payment: RecordedPayment,
+    was_inr: Decimal | None,
+    now_inr: Decimal | None,
+) -> None:
+    """The client email that a payment we recorded has been corrected, naming both amounts
+    (D-1375): once for each correcting entry, in the transaction that wrote it. The figures are
+    what stands of the payment (`service.bank_transfer_standing_inr`), which is None for one the
+    payment provider took: its amount is the provider's, and no correction of ours changes it."""
+    if was_inr is None or now_inr is None or was_inr == now_inr:
+        return
+    await enqueue_outbox_once(
+        session,
+        job=PAYMENT_NOTICE_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "kind": "payment_corrected",
+            "amount_inr": str(to_paise(now_inr)),
+            "was_inr": str(to_paise(was_inr)),
+            "reason": None,
+            "recorded_at": payment.first_at.isoformat(),
+            "paid_on": None if payment.paid_on is None else payment.paid_on.isoformat(),
+        },
+        dedupe_key=f"payment-corrected:{entry_id}",
     )
 
 
@@ -1571,6 +1602,7 @@ __all__ = [
     "note_mandate_payment",
     "owe_dispute_opened_notice",
     "owe_dispute_outcome_notice",
+    "owe_payment_corrected_notice",
     "owe_payment_received_notice",
     "owe_spend_limit_notice",
     "owe_statement_notice",

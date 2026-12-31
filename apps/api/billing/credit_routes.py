@@ -225,7 +225,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin.service import tenant_exists
-from apps.api.billing.auto_recharge import owe_payment_received_notice
+from apps.api.billing.auto_recharge import (
+    owe_payment_corrected_notice,
+    owe_payment_received_notice,
+)
 from apps.api.billing.comp_notices import owe_comp_notices
 from apps.api.billing.display import exact_inr
 from apps.api.billing.first_payment import on_payment_credited
@@ -245,6 +248,7 @@ from apps.api.billing.service import (
     CorrectableEntry,
     adjustment_ref,
     apply_credit_to_lots,
+    bank_transfer_standing_inr,
     credit_totals,
     find_entry_by_ref,
     find_topup,
@@ -252,6 +256,7 @@ from apps.api.billing.service import (
     grant_ref,
     lock_tenant_credits,
     low_balance_line,
+    payment_ref_of_entry,
     payments_left_inr,
     purchase_lot_of_entry,
     rate_card_at,
@@ -1333,6 +1338,17 @@ async def record_adjustment(
         #   distinction the `corrects_entry_id` on the row already carries.
         overdraft = _ZERO
         given_back = _ZERO
+        # What the client was told stands of this payment, where the entry belongs to one.
+        payment_ref = await payment_ref_of_entry(
+            scoped, tenant_id=tenant_id, entry_id=target.entry_id
+        )
+        standing = (
+            None
+            if payment_ref is None
+            else await bank_transfer_standing_inr(
+                scoped, tenant_id=tenant_id, payment_ref=payment_ref
+            )
+        )
         if delta < 0:
             returned = await remove_credit_from_lots(
                 scoped,
@@ -1404,6 +1420,21 @@ async def record_adjustment(
                 "reason": payload.reason,
             },
         )
+        if payment_ref is not None:
+            payment = await _read_recorded_payment(
+                scoped, tenant_id=tenant_id, payment_ref=payment_ref
+            )
+            assert payment is not None, "the entry named this payment"
+            await owe_payment_corrected_notice(
+                scoped,
+                tenant_id=tenant_id,
+                entry_id=written.entry_id,
+                payment=payment,
+                was_inr=standing,
+                now_inr=await bank_transfer_standing_inr(
+                    scoped, tenant_id=tenant_id, payment_ref=payment_ref
+                ),
+            )
         # The DIAL GATE's own predicate, asked inside this transaction so it sees the
         # balance this write just produced. Not re-derived from `balance.amount_inr`:
         # whether an empty wallet stops calling depends on the tenant's plan tier, and a
@@ -1565,6 +1596,7 @@ async def record_restatement(
             )
 
         added = corrected - payment.credited_inr
+        standing = await bank_transfer_standing_inr(scoped, tenant_id=tenant_id, payment_ref=ref)
         meta: dict[str, Any] = {
             "kind": RESTATEMENT_META_KIND,
             # The link back to the bank transfer. `payments_by_ref` groups on it, which is
@@ -1664,7 +1696,16 @@ async def record_restatement(
                 "reason": payload.reason,
             },
         )
-        await owe_payment_received_notice(scoped, tenant_id=tenant_id, amount_inr=added)
+        # The same transfer stated correctly, so the client is told of a correction, not of a
+        # second payment of the difference.
+        await owe_payment_corrected_notice(
+            scoped,
+            tenant_id=tenant_id,
+            entry_id=written.entry_id,
+            payment=payment,
+            was_inr=standing,
+            now_inr=await bank_transfer_standing_inr(scoped, tenant_id=tenant_id, payment_ref=ref),
+        )
 
     log.info(
         "credit_restatement",

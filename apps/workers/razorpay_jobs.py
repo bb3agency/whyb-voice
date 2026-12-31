@@ -264,6 +264,7 @@ _TOP_UP_KINDS: Final = frozenset(
         "mandate_ended",
         "recharge_limit_reached",
         "payment_received",
+        "payment_corrected",
         "statement_ready",
     }
 )
@@ -463,6 +464,27 @@ async def _reached_limit(session: AsyncSession, *, tenant_id: UUID) -> ReachedLi
     return ReachedLimit(limit=exact_inr(spend), own=own, until=until)
 
 
+_NEXT_STEPS: Final = "Next: verify your business, get your phone number and switch your agent on."
+
+
+def _still_to_pay_words(still_to_pay: str) -> str:
+    return (
+        f"Add {display_inr(still_to_pay)} more to open calling, your own phone number and "
+        "campaigns."
+    )
+
+
+def _when(
+    *, paid_at: datetime | None, paid_on: date | None, recorded_at: datetime | None
+) -> list[tuple[str, str]]:
+    """When a payment was made, and when we wrote it down where that is not the same thing."""
+    return [
+        *([("Paid on", ist_day(paid_on))] if paid_on is not None else []),
+        *([("Paid on", ist_moment(paid_at))] if paid_at is not None else []),
+        *([("Recorded on", ist_moment(recorded_at))] if recorded_at is not None else []),
+    ]
+
+
 def compose(
     kind: str,
     *,
@@ -478,6 +500,7 @@ def compose(
     paid_at: datetime | None = None,
     paid_on: date | None = None,
     recorded_at: datetime | None = None,
+    was_inr: str | None = None,
 ) -> Email:
     """The email for one payment or automatic top-up notice, in the client's words. `going_live`:
     the steps of the go-live guide its first payment opened are not done yet. `still_to_pay`: its
@@ -516,17 +539,9 @@ def compose(
         cta = "See the receipt"
         figure = (known, "Added") if known else None
         facts = [("Balance now", display_inr(balance_inr))] if balance_inr else []
-        if paid_on is not None:
-            facts.append(("Paid on", ist_day(paid_on)))
-        if paid_at is not None:
-            facts.append(("Paid on", ist_moment(paid_at)))
-        if recorded_at is not None:
-            facts.append(("Recorded on", ist_moment(recorded_at)))
+        facts += _when(paid_at=paid_at, paid_on=paid_on, recorded_at=recorded_at)
         if still_to_pay is not None:
-            lines.append(
-                f"Add {display_inr(still_to_pay)} more to open calling, your own phone number and "
-                "campaigns."
-            )
+            lines.append(_still_to_pay_words(still_to_pay))
             cta = "Add credit"
         elif out_of_credit:
             lines.append(
@@ -535,9 +550,7 @@ def compose(
             )
             cta = "Add credit"
         elif going_live:
-            lines.append(
-                "Next: verify your business, get your phone number and switch your agent on."
-            )
+            lines.append(_NEXT_STEPS)
             cta, path = "See what is next", "/go-live"
         if closed:
             # Nobody can sign in to spend it, or to open a page of the console.
@@ -550,6 +563,30 @@ def compose(
             ]
             cta = None
             figure, facts = (known, None) if known else None, []
+    elif kind == "payment_corrected":
+        was, now = exact_inr(Decimal(was_inr or 0)), exact_inr(Decimal(amount_inr or 0))
+        subject = f"Payment corrected: {was} to {now}"
+        heading = "We corrected a payment"
+        look, figure = "statement", (now, f"Was {was}")
+        lines = [
+            f"We had recorded a payment from you as {was}. It is now {now}, and your calling "
+            "credit has changed to match."
+        ]
+        facts = [("Balance now", display_inr(balance_inr))] if balance_inr else []
+        facts += _when(paid_at=None, paid_on=paid_on, recorded_at=recorded_at)
+        cta = "See your credit"
+        if closed:
+            cta = None  # Nobody can sign in, so nothing more is asked of them.
+        elif still_to_pay is not None:
+            lines.append(_still_to_pay_words(still_to_pay))
+            cta = "Add credit"
+        elif out_of_credit:
+            lines.append("Your credit has run out, so your calls are stopped until you add more.")
+            cta = "Add credit"
+        elif going_live:
+            lines.append(_NEXT_STEPS)
+            cta, path = "See what is next", "/go-live"
+        lines.append("If this does not look right, reply to this email.")
     elif kind == "statement_ready":
         subject = heading = f"Your statement for {month_words(reason or 'last month')} is ready"
         lines = [
@@ -689,10 +726,11 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         out_of_credit = await credits_exhausted(session, tenant_id=tenant_id)
         balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
         closed = (await read_closure(session, tenant_id=tenant_id)).is_closed
-        going_live = kind == "payment_received" and await _going_live(session, tenant_id=tenant_id)
+        about_a_payment = kind in ("payment_received", "payment_corrected")
+        going_live = about_a_payment and await _going_live(session, tenant_id=tenant_id)
         short = (
             await still_to_pay_inr(session, tenant_id=tenant_id)
-            if kind == "payment_received"
+            if about_a_payment
             else Decimal("0")
         )
     if row is None:
@@ -721,6 +759,7 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         paid_at=_instant(payload, "paid_at"),
         paid_on=_paid_on(payload),
         recorded_at=_instant(payload, "recorded_at"),
+        was_inr=payload.get("was_inr"),
     )
     transport = get_transport(EmailPurpose.BILLING)
     delivered = await asyncio.to_thread(

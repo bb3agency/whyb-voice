@@ -271,7 +271,8 @@ export function RestatementForm({
           }
         >
           <p>
-            The difference is added as a second entry. They can spend it on their next call.
+            The difference is added as a second entry. They can spend it on their next call, and
+            they are emailed both amounts.
           </p>
           <p className="mt-1">
             <span className="font-semibold">This cannot be undone.</span> Type the total, not

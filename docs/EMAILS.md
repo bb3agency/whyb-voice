@@ -108,6 +108,7 @@ company's support desk.
 | B5 | Mandate approved / ended | the card or UPI mandate is confirmed or ends | billing address | `workers/razorpay_jobs.py` |
 | B6 | Complimentary credit / made a paid account | a super admin grants credit or converts a trial | billing address | `workers/comp_notices.py` |
 | B7 | Calling rates changing | the rate card changes for this client | billing address | `workers/rate_card_notice.py` |
+| B4e | Payment corrected (D-1375) | one of us corrects a bank transfer we recorded, down or up; once for each correction | billing address | `workers/razorpay_jobs.py` |
 | B8 | Dispute decided (won / lost / closed) | the first won, lost or closed outcome of a payment dispute (D-932) | billing address + active owners | `workers/razorpay_jobs.py` |
 | B10 | Offer for a committed amount / commitment ended (D-1326) | an operator makes an offer, or ends a commitment | the account's alert address | `workers/commitments.py` |
 
@@ -270,10 +271,11 @@ Footer reason lines:
 | B2b | Your calling credit has run out | Your credit has run out | Tag: Calls stopped. Agents neither answer nor call; what callers hear; calls start again with credit. | Add credit |
 | B3 | Some of your credit lapses on {date} | Some of your credit lapses soon | The amount large, date, not refunded, oldest credit is used first. No amount in the subject (lock screens). | See your credit |
 | B4a | Topping up your balance: {amount} | Top-up in progress | Why, the bank's notice before money is taken, one to two days, how to stop it. | Open billing |
-| B4b | Payment received: {amount} | Payment received | The amount large, "Added"; the balance now and when it was paid; what comes next, if anything. On a closed account: the money arrived, reply to have it returned, and no button. | See the receipt |
+| B4b | Payment received: {amount} | Payment received | The amount large, "Added"; the balance now and when it was paid, or for a bank transfer when we recorded it and the day it was paid if we know it; what comes next, if anything. On a closed account: the money arrived, reply to have it returned, and no button. | See the receipt |
 | B9 | Your statement for {month} is ready | same | What it lists; it can be printed or saved as a PDF. | Open the statement |
 | B4c | Your automatic top-up didn't go through | Your top-up did not go through | The balance has not changed; add credit or check the payment method. | Add credit |
 | B4d | Auto top-up is off | same | The reason, and how to turn it on again. | Open billing |
+| B4e | Payment corrected: {was} to {now} | We corrected a payment | The right amount large, with what it was; the balance; the day it was paid or recorded; what comes next, if anything. | See your credit |
 | B5a | Automatic top-ups approved | Your payment method is approved | Approval does not switch auto-recharge on; the owner turns it on and chooses amounts. | Open billing |
 | B5b | Your automatic top-up approval has ended | Automatic top-ups are off | The reason; approve again to keep the balance topped up. | Open billing |
 | B6a | {amount} of credit added to your account | Credit added | A gift: no payment was taken and nothing is owed. Amount and balance. | Open your dashboard |
