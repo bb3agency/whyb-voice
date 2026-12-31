@@ -1276,12 +1276,14 @@ async def test_a_trial_whose_studio_minutes_are_used_gets_clear(
     async def open_to(_session: Any, *, tenant_id: uuid.UUID | None) -> bool:
         return True
 
-    async def used_all(_session: Any, *, tenant_id: uuid.UUID, trial: Any) -> int:
-        return 10_000
+    async def used_all(
+        _session: Any, *, tenant_id: uuid.UUID, trial: Any, studio: bool = False
+    ) -> int:
+        return 10_000 if studio else 0
 
     monkeypatch.setattr(voice_pick, "studio_open_to", open_to)
     assert await voice_pick.studio_hindrance(tenant_id) is None
-    monkeypatch.setattr(voice_pick, "trial_studio_seconds_used", used_all)
+    monkeypatch.setattr(voice_pick, "trial_seconds_used", used_all)
     assert await voice_pick.studio_hindrance(tenant_id) == "studio_minutes_used"
 
     async def closed(_session: Any, *, tenant_id: uuid.UUID | None) -> bool:

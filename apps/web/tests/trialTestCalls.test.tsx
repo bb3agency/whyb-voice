@@ -380,6 +380,12 @@ describe("what is left of the trial, on its card", () => {
     expect(screen.getByRole("heading", { name: "1 free minute left" })).toBeTruthy();
   });
 
+  it("says half a minute, as the bill counts it", async () => {
+    const page = await shown({ free_minutes: 15, minutes_left: 11.5, minutes_used: 3.5 });
+    expect(screen.getByRole("heading", { name: "11.5 free minutes left" })).toBeTruthy();
+    expect(page.meter()?.getAttribute("aria-valuetext")).toBe("11.5 of 15 minutes left");
+  });
+
   it.each([
     // 10:58 pm in India on the 10th is when it ends.
     ["2026-10-10T13:00:00Z", "today"],

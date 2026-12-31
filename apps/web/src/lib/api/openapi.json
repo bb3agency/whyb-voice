@@ -88569,7 +88569,7 @@
           "minutes_left": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "number"
               },
               {
                 "type": "null"
@@ -88580,7 +88580,7 @@
           "minutes_used": {
             "default": 0,
             "title": "Minutes Used",
-            "type": "integer"
+            "type": "number"
           },
           "needs_number": {
             "default": false,
@@ -88852,7 +88852,7 @@
           },
           "minutes_used": {
             "title": "Minutes Used",
-            "type": "integer"
+            "type": "number"
           },
           "started_at": {
             "format": "date-time",
@@ -94128,7 +94128,7 @@
           "minutes_left": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "number"
               },
               {
                 "type": "null"

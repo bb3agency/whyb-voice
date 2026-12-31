@@ -298,9 +298,10 @@ class WalletTrialOut(Strict):
     #: True while this account is on a free trial it has not yet paid for (D-697): it may
     #: place test calls and build agents, and everything else opens on the first payment.
     test_calls_only: bool = False
-    #: The free test-call minutes, and how many are left; null on a trial with no cap.
+    #: The free test-call minutes, and how many are left in the bill's 30-second steps; null on
+    #: a trial with no cap.
     free_minutes: int | None = None
-    minutes_left: int | None = None
+    minutes_left: float | None = None
     #: This login's free trial went to another business (D-1295), so this one began without.
     used_before: bool = False
 

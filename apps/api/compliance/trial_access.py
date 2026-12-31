@@ -27,7 +27,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.engine_minutes import OWN_VOICE_RATE_KEYS
 from apps.api.billing.first_payment import has_paid
 from apps.api.billing.plans import IST
-from apps.api.billing.rates import PREMIUM_VOICE_TIER
 from apps.api.billing.trials import (
     TRIAL_ACTIVE,
     TRIAL_CONVERTED,
@@ -216,18 +215,18 @@ class TrialAccess:
         return None if minutes is None else minutes * 60
 
     @property
-    def minutes_used(self) -> int:
+    def minutes_used(self) -> float:
         return minutes_of(self.seconds_used)
 
     @property
-    def minutes_left(self) -> int | None:
-        """Whole free minutes a test call may still use. None are once the trial is over, however
-        many were unspent; until then there is always one, the 60-second floor of `call_seconds`,
-        so "used up" is never said while a call can still be placed."""
+    def minutes_left(self) -> float | None:
+        """Free minutes a test call may still use, in the same 30-second steps they are used in,
+        so used and left add up to what was given. None are once the trial is over, however many
+        were unspent; until then there is always half a minute or more."""
         free = self.free_seconds
         if free is None:
             return None
-        return 0 if self.ended is not None else max(1, (free - self.seconds_used) // 60)
+        return 0 if self.ended is not None else minutes_of(free - self.seconds_used)
 
     @property
     def ended(self) -> tuple[str, str] | None:
@@ -298,40 +297,6 @@ _AGENT_ON_STUDIO_SQL: Final = (
     "AND engine_rate_key = ANY(:studio_keys))"
 )
 
-#: The trial's Studio seconds: metered test-call minutes on the Studio rung, plus the
-#: recorded length of any test call not metered yet whose agent is on a Studio voice, so a
-#: call that ended a moment ago counts before the post-call pipeline has run.
-_TRIAL_STUDIO_SECONDS_SQL: Final = (
-    "SELECT COALESCE((SELECT SUM(u.qty) * 60 FROM usage_events u JOIN calls c "
-    "ON c.id = u.call_id AND c.tenant_id = u.tenant_id WHERE u.tenant_id = :tid "
-    "AND u.unit_type = 'platform_min' AND u.meta->>'voice_tier' = :studio_tier "
-    "AND c.trial_call AND c.created_at >= :since), 0) "
-    "+ COALESCE((SELECT SUM(COALESCE(c.duration_s, 0)) FROM calls c WHERE c.tenant_id = :tid "
-    "AND c.trial_call AND c.created_at >= :since AND NOT EXISTS (SELECT 1 FROM usage_events u "
-    "WHERE u.tenant_id = c.tenant_id AND u.call_id = c.id AND u.unit_type = 'platform_min') "
-    "AND EXISTS (SELECT 1 FROM engine_agent_routes r WHERE r.agent_id = c.agent_id "
-    "AND (r.engine_agent_ref = c.engine_agent_ref OR (c.engine_agent_ref IS NULL AND r.active)) "
-    "AND r.engine_rate_key = ANY(:studio_keys))), 0)"
-)
-
-
-async def trial_studio_seconds_used(
-    session: AsyncSession, *, tenant_id: UUID, trial: TrialState
-) -> int:
-    """Seconds of Studio test calls this trial has used (`_TRIAL_STUDIO_SECONDS_SQL`)."""
-    value = (
-        await session.execute(
-            text(_TRIAL_STUDIO_SECONDS_SQL),
-            {
-                "tid": tenant_id,
-                "since": trial.started_at,
-                "studio_tier": PREMIUM_VOICE_TIER,
-                "studio_keys": sorted(OWN_VOICE_RATE_KEYS),
-            },
-        )
-    ).scalar()
-    return int(value or 0)
-
 
 async def refuse_trial_studio_over_cap(
     session: AsyncSession,
@@ -367,7 +332,7 @@ async def refuse_trial_studio_over_cap(
     if not on_studio:
         return None
     allowance = settings.trial_studio_minutes
-    used = await trial_studio_seconds_used(session, tenant_id=tenant_id, trial=trial)
+    used = await trial_seconds_used(session, tenant_id=tenant_id, trial=trial, studio=True)
     if used < allowance * 60:
         return allowance * 60 - used
     raise ProblemError(
@@ -431,5 +396,4 @@ __all__ = [
     "restricting_trial",
     "trial_blocker",
     "trial_line_horizon",
-    "trial_studio_seconds_used",
 ]

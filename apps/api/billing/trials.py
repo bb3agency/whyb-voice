@@ -157,7 +157,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.caps import lock_tenant_spend_state, recompute_capped
+from apps.api.billing.engine_minutes import OWN_VOICE_RATE_KEYS
 from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
+from apps.api.billing.rates import CLIENT_BILLED_SECONDS_SQL, PREMIUM_VOICE_TIER
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -1083,9 +1085,23 @@ async def mark_erasure_filed(
     )
 
 
+#: The test calls of one trial with the seconds the bill counts for each: the meter's own
+#: `telephony_s` figure (nought for a caller nobody served) once the call is metered, its
+#: recorded length until then, in whole 30-second steps either way (`CLIENT_BILLED_SECONDS_SQL`,
+#: the rule every bill applies). With `:studio`, only the calls spoken in a Studio voice: by the
+#: rung stamped on the metered row, else by the voice of the engine agent the call rang.
 _TRIAL_SECONDS_SQL: Final = (
-    "SELECT COALESCE(SUM(COALESCE(duration_s, 0)), 0) FROM calls "
-    "WHERE tenant_id = :tid AND trial_call AND created_at >= :since"
+    f"SELECT COALESCE(SUM({CLIENT_BILLED_SECONDS_SQL}), 0) FROM ("
+    "SELECT COALESCE(u.qty, c.duration_s, 0) AS qty, "
+    "COALESCE(u.occurred_at, c.ended_at, c.created_at) AS occurred_at "
+    "FROM calls c LEFT JOIN usage_events u ON u.tenant_id = c.tenant_id "
+    "AND u.call_id = c.id AND u.unit_type = 'telephony_s' "
+    "WHERE c.tenant_id = :tid AND c.trial_call AND c.created_at >= :since "
+    "AND (NOT CAST(:studio AS boolean) OR CASE WHEN u.id IS NOT NULL "
+    "THEN u.meta->>'voice_tier' = :studio_tier "
+    "ELSE EXISTS (SELECT 1 FROM engine_agent_routes r WHERE r.agent_id = c.agent_id "
+    "AND (r.engine_agent_ref = c.engine_agent_ref OR (c.engine_agent_ref IS NULL AND r.active)) "
+    "AND r.engine_rate_key = ANY(:studio_keys)) END)) AS spoken"
 )
 #: A dial that rang nobody (`not_placed_reason`: refused for full lines, lost, never placed by
 #: the engine) is not a test call the daily cap counts, as `paid_test_calls.PLACED_TODAY_SQL`
@@ -1096,12 +1112,23 @@ _TRIAL_CALLS_SQL: Final = (
 )
 
 
-async def trial_seconds_used(session: AsyncSession, *, tenant_id: UUID, trial: TrialState) -> int:
-    """Seconds of test calls this trial has used (D-697): every `trial_call` row since it
-    started. A call still running counts as nothing until its length is recorded, which the
-    one-call-at-a-time line and the per-call cut-off bound to one call's worth."""
+async def trial_seconds_used(
+    session: AsyncSession, *, tenant_id: UUID, trial: TrialState, studio: bool = False
+) -> int:
+    """Seconds of test calls this trial has used (D-697), each call in the bill's 30-second
+    steps (D-1374), or only those spoken in a Studio voice. THE count: the card, the dial gate,
+    the end of the trial and its email, and the admin console all read this one. A call still
+    running counts as nothing until its length is recorded, which the one-call-at-a-time line
+    and the per-call cut-off bound to one call's worth."""
     row = await session.execute(
-        text(_TRIAL_SECONDS_SQL), {"tid": tenant_id, "since": trial.started_at}
+        text(_TRIAL_SECONDS_SQL),
+        {
+            "tid": tenant_id,
+            "since": trial.started_at,
+            "studio": studio,
+            "studio_tier": PREMIUM_VOICE_TIER,
+            "studio_keys": sorted(OWN_VOICE_RATE_KEYS),
+        },
     )
     return int(row.scalar() or 0)
 
@@ -1112,9 +1139,10 @@ async def trial_calls_since(session: AsyncSession, *, tenant_id: UUID, since: da
     return int(row.scalar() or 0)
 
 
-def minutes_of(seconds: int) -> int:
-    """Whole minutes, rounded UP: a client who has used 61 seconds has used 2 minutes."""
-    return -(-seconds // 60)
+def minutes_of(seconds: int) -> float:
+    """Seconds as the minutes a screen says: 3.5 for seven 30-second steps, the bill's figure.
+    A float because it is a length of time, and halves are exact in one."""
+    return round(seconds / 60, 2)
 
 
 __all__ = [

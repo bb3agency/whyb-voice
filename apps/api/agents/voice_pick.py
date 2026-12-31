@@ -62,7 +62,8 @@ from apps.api.agents.hosted_voices import (
 from apps.api.agents.studio_voices import studio_open_to
 from apps.api.agents.voice_offer import tts_price_is_billable
 from apps.api.billing.engine_minutes import attested_rate_keys
-from apps.api.compliance.trial_access import restricting_trial, trial_studio_seconds_used
+from apps.api.billing.trials import trial_seconds_used
+from apps.api.compliance.trial_access import restricting_trial
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
@@ -179,7 +180,7 @@ async def studio_hindrance(tenant_id: UUID) -> StudioFallback | None:
         trial = await restricting_trial(session, tenant_id=tenant_id)
         if trial is None:
             return None
-        used = await trial_studio_seconds_used(session, tenant_id=tenant_id, trial=trial)
+        used = await trial_seconds_used(session, tenant_id=tenant_id, trial=trial, studio=True)
     if used >= get_settings().trial_studio_minutes * 60:
         return "studio_minutes_used"
     return None

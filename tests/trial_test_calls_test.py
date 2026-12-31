@@ -14,10 +14,11 @@ from apps.api.agents import lifecycle as agent_lifecycle
 from apps.api.agents import prompts
 from apps.api.agents import service as agents_service
 from apps.api.agents.service import TrialDial, publish_agent
+from apps.api.agents.trial_panel import read_trial_panel
 from apps.api.billing.engine_minutes import BYOK_LLM_VOICE_RATE_KEY, CLEAR_RATE_KEY
 from apps.api.billing.first_payment import has_paid, on_payment_credited
-from apps.api.billing.service import record_entry
-from apps.api.billing.trials import read_trial, start_trial
+from apps.api.billing.service import record_entry, usage_summary
+from apps.api.billing.trials import read_trial, start_trial, trial_seconds_used
 from apps.api.campaigns.engine_number_purchase import purchase_readiness
 from apps.api.compliance import service as compliance_service
 from apps.api.compliance.kyc_routes import _kyc_writer
@@ -36,8 +37,11 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import trials as trial_sweep
+from apps.workers.pipeline import _meter
 from sqlalchemy import text
 from tests.conftest import _owner_of, accept_agreements, create_org_with_receptionist, fund_wallet
+from tests.spend_attribution_test import _client, _make_admin, _make_member
+from tests.spend_caps_test import _snapshot
 from whyb_shared.engine import CallContext
 from whyb_shared.invisible_text import plain_joins
 
@@ -105,7 +109,8 @@ def open_hours(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def _trial_call_row(
     tenant_id: uuid.UUID, agent_id: uuid.UUID, *, status: str, seconds: int | None = None
-) -> None:
+) -> uuid.UUID:
+    call_id = uuid7()
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
@@ -114,7 +119,7 @@ async def _trial_call_row(
                 ":aid, :ecid, 'outbound', '+919876543210', true, :status, :secs, now(), now())"
             ),
             {
-                "id": uuid7(),
+                "id": call_id,
                 "tid": tenant_id,
                 "aid": agent_id,
                 "ecid": f"out_{uuid.uuid4().hex}",
@@ -122,6 +127,7 @@ async def _trial_call_row(
                 "secs": seconds,
             },
         )
+    return call_id
 
 
 # --- who is a trial account --------------------------------------------------------
@@ -278,7 +284,57 @@ async def test_used_minutes_end_the_trial_calls(open_hours: None) -> None:
         )
         access = await read_trial_access(session, tenant_id=tenant_id)
     assert decision.rule == "trial_minutes_used"
-    assert access is not None and access.minutes_used == 3 and access.minutes_left == 0
+    assert access is not None and access.minutes_used == 2.5 and access.minutes_left == 0
+
+
+async def test_a_trials_minutes_are_the_bills_on_every_page(open_hours: None) -> None:
+    """D-1374: 61 and 100 seconds are 1.5 and 2 minutes on the bill, so 3.5 on the card, the
+    wallet, the console and Pip, where the seconds added up first and rounded read 3."""
+    tenant_id, agent_id = await _trial_tenant(minutes=10)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE tenant_trials SET started_at = started_at - interval '10 minutes'")
+        )
+    for seconds in (61, 100):
+        call_id = await _trial_call_row(tenant_id, agent_id, status="completed", seconds=seconds)
+        await _meter(
+            tenant_id, call_id, _snapshot(seconds=seconds, spend="1.00", ended=datetime.now(UTC))
+        )
+    # A call nobody was served on: 40 seconds of ours, none of the client's on either page.
+    unserved = await _trial_call_row(tenant_id, agent_id, status="completed", seconds=40)
+    await _meter(
+        tenant_id,
+        unserved,
+        _snapshot(seconds=40, spend="1.00", ended=datetime.now(UTC)).model_copy(
+            update={"turned_away": True}
+        ),
+    )
+    async with tenant_session(tenant_id) as session:
+        bill = (await usage_summary(session, tenant_id=tenant_id))["minutes_used"]
+        panel = await read_trial_panel(session, tenant_id=tenant_id)
+    assert bill == Decimal("3.50")
+    assert (panel.minutes_used, panel.minutes_left) == (3.5, 6.5)
+
+    owner = {"Authorization": f"Bearer {await _make_member(tenant_id)}"}
+    operator = {"Authorization": f"Bearer {await _make_admin()}"}
+    async with _client() as http:
+        wallet = (await http.get("/v1/billing/wallet", headers=owner)).json()
+        console = (await http.get(f"/v1/admin/tenants/{tenant_id}/trial", headers=operator)).json()
+    assert wallet["trial"]["minutes_left"] == 6.5
+    assert console["minutes_used"] == 3.5
+
+
+async def test_a_trial_ends_on_the_step_that_uses_its_last_minute(open_hours: None) -> None:
+    """Two calls of 31 seconds are two minutes, as the bill has them: a two-minute trial is over,
+    for the dial gate and for the sweep that writes the email."""
+    tenant_id, agent_id = await _trial_tenant(minutes=2)
+    for _ in range(2):
+        await _trial_call_row(tenant_id, agent_id, status="completed", seconds=31)
+    async with tenant_session(tenant_id) as session:
+        access = await read_trial_access(session, tenant_id=tenant_id)
+    assert access is not None and access.blocker is not None
+    assert access.blocker[0] == "trial_minutes_used"
+    assert await trial_sweep.close_if_minutes_used(tenant_id, now=datetime.now(UTC))
 
 
 async def test_free_minutes_are_left_exactly_while_a_test_call_can_use_them(
@@ -290,7 +346,7 @@ async def test_free_minutes_are_left_exactly_while_a_test_call_can_use_them(
     async with tenant_session(tenant_id) as session:
         access = await read_trial_access(session, tenant_id=tenant_id)
         assert access is not None
-        assert (access.ended, access.call_seconds, access.minutes_left) == (None, 60, 1)
+        assert (access.ended, access.call_seconds, access.minutes_left) == (None, 60, 0.5)
         later = await read_trial_access(session, tenant_id=tenant_id, at=access.trial.ends_at)
     assert later is not None and later.ended is not None and later.ended[0] == "trial_ended"
     assert later.minutes_left == 0
@@ -732,7 +788,6 @@ async def test_a_clear_test_call_is_not_counted_against_studio_by_another_route_
     from apps.api.compliance.trial_access import (
         refuse_trial_studio_over_cap,
         restricting_trial,
-        trial_studio_seconds_used,
     )
 
     monkeypatch.setattr(get_settings(), "trial_studio_minutes", 1)
@@ -774,7 +829,7 @@ async def test_a_clear_test_call_is_not_counted_against_studio_by_another_route_
     async with tenant_session(tenant_id) as session:
         trial = await restricting_trial(session, tenant_id=tenant_id)
         assert trial is not None
-        assert await trial_studio_seconds_used(session, tenant_id=tenant_id, trial=trial) == 0
+        assert await trial_seconds_used(session, tenant_id=tenant_id, trial=trial, studio=True) == 0
         assert (
             await refuse_trial_studio_over_cap(
                 session, tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=main_ref
@@ -1001,7 +1056,7 @@ async def test_metered_studio_minutes_count_after_the_agent_moves_to_clear(
             text(
                 "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
                 "unit_cost_paid, occurred_at, meta, created_at) VALUES (:id, :tid, :cid, "
-                "'platform_min', 1.5, 1.6500, now(), CAST(:meta AS jsonb), now())"
+                "'telephony_s', 90, 1.6500, now(), CAST(:meta AS jsonb), now())"
             ),
             {
                 "id": uuid7(),
