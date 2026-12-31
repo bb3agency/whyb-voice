@@ -39027,7 +39027,7 @@
       },
       "FleetSpendOut": {
         "additionalProperties": false,
-        "description": "GET /v1/admin/spend \u2014 every live client's month, worst margin first.\n\nThe totals are sums of the rows, computed here rather than queried: `usage_events` is\nFORCE RLS'd and an untenanted session sees zero rows by design, so a cross-tenant\n`SUM` is unaskable in app code and reaching for the admin DB role to get one would\nbreak hard rule 1. `billing/models.PlatformAiSpend` records the same constraint and\nthe same answer one ledger over. Each client's numbers are read INSIDE that client's\nown `tenant_session`, so no query here sees two tenants at once.",
+        "description": "GET /v1/admin/spend \u2014 the month of every live client and of each that closed in it or\nsince, worst margin first.\n\nThe totals are sums of the rows, computed here rather than queried: `usage_events` is\nFORCE RLS'd and an untenanted session sees zero rows by design, so a cross-tenant\n`SUM` is unaskable in app code and reaching for the admin DB role to get one would\nbreak hard rule 1. `billing/models.PlatformAiSpend` records the same constraint and\nthe same answer one ledger over. Each client's numbers are read INSIDE that client's\nown `tenant_session`, so no query here sees two tenants at once.",
         "properties": {
           "absorbed_other_inr": {
             "title": "Absorbed Other Inr",
@@ -39168,6 +39168,21 @@
           "cost_inr": {
             "title": "Cost Inr",
             "type": "string"
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "enum": [
+                  "closed",
+                  "erased"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended"
           },
           "margin_inr": {
             "title": "Margin Inr",
@@ -104377,7 +104392,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Every live client's month \u2014 revenue, our cost, margin \u2014 worst margin first",
+        "summary": "Each client's month \u2014 revenue, our cost, margin \u2014 worst margin first",
         "tags": [
           "admin"
         ],

@@ -6,7 +6,7 @@ WHO SEES WHICH HALF:
 
     GET /v1/billing/spend                     client  — what THEY were charged, itemised
     GET /v1/admin/tenants/{tenant_id}/spend   admin   — the same, plus what WE paid
-    GET /v1/admin/spend                       admin   — one row per live client
+    GET /v1/admin/spend                       admin   — one row per client of the month
 
 **THE SPLIT IS TWO SEPARATE MODELS, NOT ONE MODEL AND A FLAG.** `unit_cost_paid` is our
 supplier pricing (`admin/routes.py::tenant_margin` and `crm/schemas.UsagePanelOut` both
@@ -119,6 +119,16 @@ _ENDED_STATUSES = ("churned", "suspended")
 _DIRECTORY = (
     "SELECT id, name, slug, plan_tier FROM organizations "
     " WHERE deleted_at IS NULL AND status <> ALL(:ended) ORDER BY name"
+)
+#: The money board's clients for one month: the live ones, and those that closed in it or since
+#: (D-1374), whose calls and payments of that month are ours to count whatever became of them. An
+#: erased account keeps its row and its money ledgers, so it is still here. The archive stays out:
+#: a client that had closed before the month began costs the walk nothing.
+_MONTH_DIRECTORY = (
+    "SELECT id, name, slug, plan_tier, CASE WHEN deleted_at IS NOT NULL THEN 'erased' "
+    " WHEN status = 'churned' THEN 'closed' END FROM organizations "
+    " WHERE (deleted_at IS NULL AND status <> ALL(:ended)) "
+    " OR (COALESCE(closed_at, deleted_at) >= :start AND created_at < :next) ORDER BY name"
 )
 
 #: ONE TENANT's share of the BYOK synthesizer leg for an IST month.
@@ -477,6 +487,9 @@ class FleetTenantOut(Strict):
     absorbed_other_inr: str
     #: `TenantSpendOut.unpriced_rows` for this client (D-840).
     unpriced_rows: int = 0
+    #: The account has closed since the month began, or was erased too, which leaves no pages of
+    #: its own to open. Null on a live client.
+    ended: Literal["closed", "erased"] | None = None
 
 
 class FleetUndecidableOut(Strict):
@@ -582,7 +595,8 @@ class KoyalUsageOut(Strict):
 
 
 class FleetSpendOut(Strict):
-    """GET /v1/admin/spend — every live client's month, worst margin first.
+    """GET /v1/admin/spend — the month of every live client and of each that closed in it or
+    since, worst margin first.
 
     The totals are sums of the rows, computed here rather than queried: `usage_events` is
     FORCE RLS'd and an untenanted session sees zero rows by design, so a cross-tenant
@@ -1125,6 +1139,20 @@ class _FleetRow:
     absorbed_other_inr: Decimal
     trial_cost_inr: Decimal
     trial_in_month: bool
+    ended: Literal["closed", "erased"] | None
+
+    def holds_nothing(self) -> bool:
+        """No call, no rupee charged, paid out or absorbed: the month of an account that signed
+        up, did nothing and closed."""
+        return (
+            self.margin["calls"] == 0
+            and _dec(self.margin["revenue_inr"]) == 0
+            and _dec(self.margin["cost_inr"]) == 0
+            and self.margin["legs_unpriced"] == 0
+            and self.ai.requests == 0
+            and self.ai.used_inr == 0
+            and self.absorbed_other_inr == 0
+        )
 
     def paid(self) -> PaidMargin:
         return paid_margin(
@@ -1138,7 +1166,7 @@ class _FleetRow:
     "/spend",
     response_model=FleetSpendOut,
     openapi_extra=permission_meta("billing:read"),
-    summary="Every live client's month — revenue, our cost, margin — worst margin first",
+    summary="Each client's month — revenue, our cost, margin — worst margin first",
 )
 async def fleet_spend(
     directory: AdminSession,
@@ -1165,11 +1193,17 @@ async def fleet_spend(
     programming error is not about one client and must not be published as sixty of them.
     """
     started = perf_counter()
-    rows = (await directory.execute(text(_DIRECTORY), {"ended": list(_ENDED_STATUSES)})).all()
     # ONE month for the whole walk. `margin_for_tenant` resolves `None` to "now" per call,
     # and a walk that straddles midnight IST on the 1st would otherwise put some clients
     # in August and the rest in September on one board.
     period = month or billing.current_billing_month()
+    window_start, window_next = ist_month_window(period)
+    rows = (
+        await directory.execute(
+            text(_MONTH_DIRECTORY),
+            {"ended": list(_ENDED_STATUSES), "start": window_start, "next": window_next},
+        )
+    ).all()
     # The voice vendors' side of the month, read ONCE before the walk: both are PLATFORM
     # tables with no tenancy, and reading them inside the per-tenant loop would be a query
     # per client for an answer that does not vary by client (`fleet_tts_speaking_rate`
@@ -1180,7 +1214,6 @@ async def fleet_spend(
     # would make every attestation about a closed month invisible. The PRICE resolves at
     # the month's own pricing instant, because that is when the characters were metered —
     # a closed month must report the rate it was struck at, not today's.
-    window_start, window_next = ist_month_window(period)
     fees = await attested_tts_plan_fees(directory, month=period, at=datetime.now(UTC))
     tts_prices = await attested_tts_prices(directory, at=month_pricing_instant(period))
     readings = await readings_between(
@@ -1249,19 +1282,20 @@ async def fleet_spend(
                 )
                 continue
             attributed = attributed.plus(_dec(tts[0]), _dec(tts[1]) * _CHARS_PER_KCHAR, int(tts[2]))
-            walked.append(
-                _FleetRow(
-                    tenant_id=tenant_id,
-                    name=str(org[1]),
-                    slug=str(org[2]),
-                    plan_tier=str(org[3]),
-                    margin=margin,
-                    ai=absorbed.ai,
-                    absorbed_other_inr=absorbed.absorbed_other_inr,
-                    trial_cost_inr=trial_cost,
-                    trial_in_month=trial_in_month or trial_cost > 0,
-                )
+            row = _FleetRow(
+                tenant_id=tenant_id,
+                name=str(org[1]),
+                slug=str(org[2]),
+                plan_tier=str(org[3]),
+                margin=margin,
+                ai=absorbed.ai,
+                absorbed_other_inr=absorbed.absorbed_other_inr,
+                trial_cost_inr=trial_cost,
+                trial_in_month=trial_in_month or trial_cost > 0,
+                ended=org[4],
             )
+            if row.ended is None or not row.holds_nothing():
+                walked.append(row)
 
     elapsed = perf_counter() - started
     if elapsed > FLEET_BUDGET_S:
@@ -1325,6 +1359,7 @@ async def fleet_spend(
                 ai_requests=r.ai.requests,
                 absorbed_other_inr=str(to_paise(r.absorbed_other_inr)),
                 unpriced_rows=int(str(r.margin["legs_unpriced"])),
+                ended=r.ended,
             )
             # Worst PAID margin first: the client we are losing the most on is the one an
             # operator opened this page for, and a trial's cost is an acquisition cost

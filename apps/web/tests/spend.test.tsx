@@ -975,7 +975,7 @@ describe("the operator's half", () => {
     await screen.findByText("Vasavi Dental");
     // Worst margin first is the SERVER's order and is rendered as sent — a second sort
     // here would be a second opinion about priority.
-    const rows = within(screen.getByRole("list", { name: "Every live client's month" })).getAllByRole("listitem");
+    const rows = within(screen.getByRole("list", { name: "Every client's month" })).getAllByRole("listitem");
     expect(within(rows[0]!).getByText("Vasavi Dental")).toBeTruthy();
     // Colour is the one signal the a11y sweep cannot check and a colour-blind operator may
     // not have.
@@ -983,6 +983,24 @@ describe("the operator's half", () => {
     // Every figure stands beside its own name.
     expect(rows[0]!.textContent).toMatch(/Revenue₹.*Cost₹.*Margin/);
     expect(container.querySelector("tbody")).toBeNull();
+  });
+
+  it("says which clients have closed, and links only to one that still has pages", async () => {
+    const [first, second] = FLEET.tenants;
+    await renderAdminRoute(<FleetSpendPage />, {
+      [FLEET_ROUTE]: { ...FLEET, tenants: [{ ...first!, ended: "closed" }, { ...second!, name: "Gone Motors", ended: "erased" }] },
+      [TTS_ROUTE]: TTS_MEASURED,
+    });
+    await screen.findByText("Vasavi Dental");
+    const check = (rows: HTMLElement[]) => {
+      expect(within(rows[0]!).getByText("Closed")).toBeTruthy();
+      expect(within(rows[0]!).getByRole("link", { name: "Vasavi Dental" })).toBeTruthy();
+      expect(within(rows[1]!).getByText("Closed, erased")).toBeTruthy();
+      expect(within(rows[1]!).queryByRole("link")).toBeNull();
+    };
+    check(within(screen.getByRole("list", { name: "Every client's month" })).getAllByRole("listitem"));
+    fireEvent.click(screen.getByRole("button", { name: "Every column" }));
+    check(within(screen.getByRole("table")).getAllByRole("row").slice(1));
   });
 
   it("keeps a trial client off the losing list and shows the trial cost on its own", async () => {
@@ -1106,7 +1124,7 @@ describe("the operator's half", () => {
     // operator to reconcile a fleet revenue that is quietly short.
     expect(text).toContain("not in the totals above");
     // The other clients are still on the board. That is the whole point.
-    expect(within(screen.getByRole("list", { name: "Every live client's month" })).getAllByRole("listitem")).toHaveLength(
+    expect(within(screen.getByRole("list", { name: "Every client's month" })).getAllByRole("listitem")).toHaveLength(
       FLEET.tenants.length,
     );
     // Folded, the row still says how many and asks to be opened.
@@ -1173,7 +1191,7 @@ describe("the operator's half", () => {
     });
     await screen.findByText("Try a smaller month.");
     expect(container.textContent).not.toContain("₹0.00");
-    expect(container.textContent).not.toContain("No live clients this month");
+    expect(container.textContent).not.toContain("No clients this month");
   });
 
   it("publishes the measured TTS speaking rate with the band it replaced", async () => {

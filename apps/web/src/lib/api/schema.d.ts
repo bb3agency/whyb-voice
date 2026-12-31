@@ -2390,7 +2390,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every live client's month — revenue, our cost, margin — worst margin first
+         * Each client's month — revenue, our cost, margin — worst margin first
          * @description The board that answers "which client is costing us money", one row per client.
          *
          *     ONE directory query, then ONE `tenant_session` per client, exactly as
@@ -33575,7 +33575,8 @@ export interface components {
         };
         /**
          * FleetSpendOut
-         * @description GET /v1/admin/spend — every live client's month, worst margin first.
+         * @description GET /v1/admin/spend — the month of every live client and of each that closed in it or
+         *     since, worst margin first.
          *
          *     The totals are sums of the rows, computed here rather than queried: `usage_events` is
          *     FORCE RLS'd and an untenanted session sees zero rows by design, so a cross-tenant
@@ -33638,6 +33639,8 @@ export interface components {
             calls: number;
             /** Cost Inr */
             cost_inr: string;
+            /** Ended */
+            ended?: ("closed" | "erased") | null;
             /** Margin Inr */
             margin_inr: string;
             /** Margin Pct */

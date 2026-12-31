@@ -42,12 +42,12 @@ import { noFill } from "@/lib/copilot/types";
 import { VoiceCostModel } from "./VoiceCostModel";
 
 /**
- * THE MONEY BOARD — every live client's month, worst margin first. It answers one question:
+ * THE MONEY BOARD — each client's month, worst margin first: the live ones, and those that closed in it or since. It answers one question:
  * **which client is costing us money?** The margin is the margin on PAID calling: a free
  * trial's calls charge nothing by design, so their cost is its own column and total ("Trial
  * cost we cover"), an acquisition cost, and a trial client never reads as losing money.
  *
- * NOTHING TRUNCATES. The server walks every live client one `tenant_session` at a time
+ * NOTHING TRUNCATES. The server walks every client one `tenant_session` at a time
  * (`usage_events` is FORCE RLS'd, so a cross-tenant `SUM` is unaskable in app code), so it is
  * the slowest read in this console and is not polled — and it hides nobody. The server's
  * order is kept: re-sorting here would be a second opinion about triage.
@@ -77,13 +77,13 @@ export function FleetSpendScreen() {
         type: "text",
         value: month,
         writable: false,
-        help: "IST billing month as YYYY-MM. Changing it walks every live client again.",
+        help: "IST billing month as YYYY-MM. Changing it walks every client again.",
       },
     ],
     facts: data
       ? [
           { key: "month", label: "Month shown", value: data.month },
-          { key: "clients", label: "Live clients counted", value: String(data.clients) },
+          { key: "clients", label: "Clients counted", value: String(data.clients) },
           { key: "revenue_inr", label: "Fleet revenue (₹)", value: data.revenue_inr },
           { key: "cost_inr", label: "What the fleet cost us (₹)", value: data.cost_inr },
           { key: "paid_cost_inr", label: "What the fleet's paid calls cost us (₹)", value: data.paid_cost_inr },
@@ -270,7 +270,7 @@ function Clients({ data }: { data: FleetSpend }) {
   if (data.tenants.length === 0) {
     return (
       <Panel>
-        <EmptyState message="No live clients this month." />
+        <EmptyState message="No clients this month." />
       </Panel>
     );
   }
@@ -280,7 +280,7 @@ function Clients({ data }: { data: FleetSpend }) {
         {every ? (
           <EveryColumn data={data} />
         ) : (
-          <ul aria-label="Every live client's month" className="-mx-(--panel-x) -my-(--panel-y) divide-y divide-line">
+          <ul aria-label="Every client's month" className="-mx-(--panel-x) -my-(--panel-y) divide-y divide-line">
             {data.tenants.map((tenant) => (
               <ClientLine
                 key={tenant.tenant_id}
@@ -294,9 +294,9 @@ function Clients({ data }: { data: FleetSpend }) {
       </Panel>
       <div className="flex items-center justify-between gap-3 pl-0.5">
         <p className="text-meta text-ink-muted">
-          {formatCountOf(data.clients, "live client")}, worst margin first.
+          {formatCountOf(data.clients, "client")}, worst margin first.
           <InfoTip label="who is on this board" align="start" afterWords>
-            Suspended and closed accounts are not included.
+            A client that closed is in every month up to the one it closed in. Suspended accounts are not included.
           </InfoTip>
         </p>
         <button type="button" className={`${SECONDARY_BUTTON_SM} shrink-0`} onClick={() => setEvery((was) => !was)}>
@@ -305,6 +305,20 @@ function Clients({ data }: { data: FleetSpend }) {
       </div>
     </div>
   );
+}
+
+/** The client's name, and the way to its month: an erased account has no pages left to open. */
+function ClientName({ tenant, month, className }: { tenant: FleetTenant; month: string; className: string }) {
+  if (tenant.ended === "erased") return <span className="font-semibold text-ink [overflow-wrap:anywhere]">{tenant.name}</span>;
+  return (
+    <Link href={withMonth(`/admin/tenants/${tenant.tenant_id}/spend`, month)} className={className}>
+      {tenant.name}
+    </Link>
+  );
+}
+
+function EndedPill({ ended }: { ended: NonNullable<FleetTenant["ended"]> }) {
+  return <StatusPill tone="neutral">{ended === "erased" ? "Closed, erased" : "Closed"}</StatusPill>;
 }
 
 function ClientLine({ tenant, month, sameName }: { tenant: FleetTenant; month: string; sameName: boolean }) {
@@ -318,14 +332,14 @@ function ClientLine({ tenant, month, sameName }: { tenant: FleetTenant; month: s
     <li className="relative flex flex-wrap items-center gap-x-4 gap-y-1 px-(--panel-x) py-3 text-body lg:flex-nowrap">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 max-lg:basis-[60%]">
         <span className="min-w-0">
-          <Link
-            href={withMonth(`/admin/tenants/${tenant.tenant_id}/spend`, month)}
+          <ClientName
+            tenant={tenant}
+            month={month}
             className="font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 after:transition-colors after:duration-(--duration-fast) hover:after:bg-ink/[0.03] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
-          >
-            {tenant.name}
-          </Link>
-          {sameName ? <span className="block text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{tenant.slug}</span> : null}
+          />
+          {sameName && tenant.ended !== "erased" ? <span className="block text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{tenant.slug}</span> : null}
         </span>
+        {tenant.ended ? <EndedPill ended={tenant.ended} /> : null}
         {negative && <StatusPill tone="stop">Losing money</StatusPill>}
         {/* D-840: usage rows with no cost, shown rather than silently counted as free. */}
         {tenant.unpriced_rows > 0 && <StatusPill tone="warn">{formatCount(tenant.unpriced_rows)} not priced</StatusPill>}
@@ -361,13 +375,19 @@ function EveryColumn({ data }: { data: FleetSpend }) {
       header: "Client",
       cell: (tenant) => (
         <div className="min-w-0 sm:min-w-48">
-          <Link
-            href={withMonth(`/admin/tenants/${tenant.tenant_id}/spend`, data.month)}
+          <ClientName
+            tenant={tenant}
+            month={data.month}
             className="rounded-sm font-semibold text-ink underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-          >
-            {tenant.name}
-          </Link>
-          <span className="block text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{tenant.slug}</span>
+          />
+          {tenant.ended === "erased" ? null : (
+            <span className="block text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{tenant.slug}</span>
+          )}
+          {tenant.ended ? (
+            <span className="mt-1 block">
+              <EndedPill ended={tenant.ended} />
+            </span>
+          ) : null}
           {losing(tenant.paid_margin_inr) && (
             <span className="mt-1 block">
               <StatusPill tone="stop">Losing money</StatusPill>
@@ -457,7 +477,7 @@ function EveryColumn({ data }: { data: FleetSpend }) {
       rows={data.tenants}
       columns={shown}
       getRowId={(tenant) => tenant.tenant_id}
-      label="Every live client's month"
+      label="Every client's month"
     />
   );
 }
