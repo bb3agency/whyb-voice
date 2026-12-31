@@ -276,6 +276,8 @@ async def test_none_is_measured_where_our_loop_does_not_speak(
     hosted_rows: CatalogueRows,
 ) -> None:
     await hosted_rows.add("byok", vendor_id="lv-elsewhere")
-    with selected(HostingEngine()) as engine:
+    engine = HostingEngine()
+    engine.name = "fake"
+    with selected(engine):
         assert await voice_levels.measure_voice_levels({}) == 0
         assert engine.previews == []
