@@ -25,6 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
+from apps.api.appointments.agents import asking_follows
 from apps.api.campaigns.engine_numbers import live_tenants
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.consent import read_messaging_consent, record_messaging_consent
@@ -250,9 +251,10 @@ async def _apply(
                 new_category=event.code if event.kind == "template_category" else None,
                 at=at,
             )
-            status = await templates.apply_status_update(
-                session, account_id=account_id, update=update
-            )
+            async with asking_follows(session, tenant_id=tenant_id):
+                status = await templates.apply_status_update(
+                    session, account_id=account_id, update=update
+                )
             if status in ("rejected", "paused", "disabled"):
                 alert("WORKER_DELIVERY", "whatsapp_template_not_usable", status=status or "", **ids)
             if status == "paused":
@@ -399,6 +401,8 @@ async def _apply(
                         extra={**ids, "stop": event.detail.get("stop") == "yes"},
                     )
             stopped = await stop_for_reply(session, phone_e164=sender, at=at) if sender else 0
+            if sender and not tap:
+                await booking.wrote(session, phone_e164=sender, at=at)
             if sender and event.detail.get("stop"):
                 await _withdraw_messages(session, tenant_id, phone_e164=sender, at=at)
             return f"reply_stopped_{stopped}"
@@ -644,7 +648,10 @@ async def check_whatsapp_template(ctx: dict[str, Any], payload: dict[str, Any]) 
     status: str | None = waiting
     # Still paused is no news: recorded, it would move the pause's own start.
     if word is not None and not (paused_at and templates.map_meta_status(word) == "paused"):
-        async with tenant_session(tenant_id) as session:
+        async with (
+            tenant_session(tenant_id) as session,
+            asking_follows(session, tenant_id=tenant_id),
+        ):
             status = await templates.apply_status_update(
                 session,
                 account_id=account_id,

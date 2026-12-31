@@ -345,6 +345,7 @@ async def test_somebody_who_did_not_come_is_asked_for_another_time(meta: Meta) -
             by=service.Actor("person"),
         )
     await _has_passed(tenant_id, row.id)
+    await _has_passed(tenant_id, here.id, minutes=130)
     await _marked(tenant_id, here.id, minutes_ago=120)
     waits = await _reminded(tenant_id, row)
     assert meta.sent == [], "the desk marked somebody only before this one's time"
@@ -430,6 +431,7 @@ async def test_the_choices_are_the_client_s(meta: Meta) -> None:
     tenant_id, _, _ = await clinic(reminder_by="both", after_on=True, after_days=2)
     async with tenant_session(tenant_id) as session:
         resolved = await own.resolve(session, tenant_id=tenant_id)
+        meta.connected = False
         assert await messages.uses_whatsapp(session, resolved) is False, "no Meta account of ours"
     assert (resolved.figures.reminder_by, resolved.figures.after_days) == ("both", 2)
     assert messages.wants_whatsapp(resolved)
@@ -442,8 +444,8 @@ async def test_the_choices_are_the_client_s(meta: Meta) -> None:
     ("agreed", "words", "sent"),
     [
         ("yes", "avunu pampandi", "sent"),
-        # A no is kept, and they are not asked again soon.
-        ("no", "vaddu", "refused whatsapp_consent_reask_locked"),
+        # A no is kept for this booking, and nothing about it is written to them.
+        ("no", "vaddu", None),
         ("yes", "", "refused whatsapp_recipient_not_opted_in"),
     ],
 )
@@ -453,7 +455,7 @@ async def test_a_yes_on_the_call_they_book_on_lets_the_message_go(
     monkeypatch: pytest.MonkeyPatch,
     agreed: str,
     words: str,
-    sent: str,
+    sent: str | None,
 ) -> None:
     """FAILS IF: they say yes to a WhatsApp while booking and never get one, or a yes the agent
     cannot quote counts as one."""
@@ -496,7 +498,7 @@ async def test_a_yes_on_the_call_they_book_on_lets_the_message_go(
         job=None,
     )
     assert done.status == "booked", "booked whatever they answer"
-    assert await _sends(tenant_id) == [sent]
+    assert await _sends(tenant_id) == ([sent] if sent else [])
 
 
 async def test_whatsapp_is_chosen_only_where_one_can_be_sent(

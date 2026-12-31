@@ -300,6 +300,9 @@ class AppointmentSettingsOut(Strict):
     after_at: time
     #: How long after booking on a call nobody is reminded of it.
     after_talk_minutes: int
+    #: The share of `reminder_minutes` that must be left for a reminder, and so for the call after a
+    #: WhatsApp nobody answered.
+    least_notice_percent: int
     whatsapp: BookingWhatsAppOut
     messages: list[BookingMessageOut]
     #: The agent that calls: the one chosen, else the account's own. Null when none can.

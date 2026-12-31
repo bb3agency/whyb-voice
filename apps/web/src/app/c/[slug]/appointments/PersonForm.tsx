@@ -282,8 +282,10 @@ function aheadWords(next: NextCall, at: string, booked: ISODate, today: ISODate)
   const day = dayOf(at);
   const time = timeOf(at);
   if (next.by === "whatsapp") {
-    if (next.kind === "late") return `They get a WhatsApp at ${time} if they are not here`;
-    return `They get a WhatsApp ${day === booked ? "" : `${dayInside(day, today)} `}at ${time}`;
+    // Whether they have is known only once the message is due.
+    const agreed = "if they agreed to WhatsApp";
+    if (next.kind === "late") return `WhatsApp at ${time} if they are not here, ${agreed}`;
+    return `WhatsApp ${day === booked ? "" : `${dayInside(day, today)} `}at ${time}, ${agreed}`;
   }
   const who = next.agent_name ?? say("Your agent");
   if (next.kind === "late") return say("{who} will call at {time} if they are not here", { who, time });

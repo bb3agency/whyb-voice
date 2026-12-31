@@ -156,6 +156,22 @@ describe("how each reaches them", () => {
     expect((await card("Before the time")).getByText("No reminder within 2 hours of the call they booked on.")).toBeTruthy();
   });
 
+  it("offers with both only a wait that leaves time for the call", async () => {
+    const { calls } = await show({ reminder_by: "both", reminder_minutes: 120, reply_wait_minutes: 45 }, { [`PUT ${ROOT}/settings`]: BOOKINGS_SETTINGS });
+    const before = await card("Before the time");
+    fireEvent.change(before.getByLabelText("Send it before"), { target: { value: "60" } });
+    const waits = within(before.getByLabelText("Then call after")).getAllByRole("option") as HTMLOptionElement[];
+    expect(waits.map((one) => Number(one.value)).every((wait) => wait <= 30)).toBe(true);
+    await press("Save changes");
+    expect(puts(calls)).toEqual([{ reminder_minutes: 60, reply_wait_minutes: 30 }]);
+  });
+
+  it("says the agent books another time only where a calendar holds them", async () => {
+    const none = { ...BOOKINGS_SETTINGS.calendar, credential_id: null, calendar_id: null, state: null };
+    await show({ late_on: true, late_by: "whatsapp", calendar: none });
+    expect((await card("If they do not come")).getByText(/You give it to them/)).toBeTruthy();
+  });
+
   it("gives the address, or the way to add one", async () => {
     const { unmount } = await show();
     const booked = await card("When they book");
@@ -179,7 +195,7 @@ describe("a WhatsApp that cannot send", () => {
     choose(before, /^WhatsApp\s*Not connected$/);
     expect(before.getByText("WhatsApp cannot send now, so nobody is reminded.")).toBeTruthy();
     expect(before.getByRole("link", { name: "Connect WhatsApp" })).toBeTruthy();
-    choose(before, "Both");
+    choose(before, /^Both\s*Not connected$/);
     expect(before.getByText("WhatsApp cannot send now, so they are only called.")).toBeTruthy();
     const booked = await card("When they book");
     await flip(booked);
@@ -291,6 +307,13 @@ describe("one booking", () => {
     expect(plain(messageLine(wrote(), "2026-12-30", DAY))).toBe("WhatsApp sent today at 2:30 pm");
   });
 
+  it("says what they answered, and who asked for a call nobody took", () => {
+    expect(note({ last_message: wrote({ answer: "wrote" }) })).toEqual(["Replied on WhatsApp", null]);
+    expect(stepLines([], DAY, wrote({ kind: "after", answer: "no" }))[0]!.line).toBe("They said no, thank you");
+    expect(note({ state: "arrived", no_call_reason: "not_reached" })).toEqual(["Needs you", "They asked for a call and did not pick up"]);
+    expect(note({ no_call_reason: "not_agreed" })).toEqual(["Not asked yet", "They have not agreed to WhatsApp"]);
+  });
+
   it("puts the WhatsApp and what they tapped among what happened, in order", () => {
     const steps = [
       step({ kind: "coming", at: at("14:40"), by: "caller", by_name: null }),
@@ -355,6 +378,6 @@ describe("one booking", () => {
     expect((drawer.getByRole("checkbox", { name: /They booked just now/ }) as HTMLInputElement).checked).toBe(true);
     fireEvent.change(drawer.getByLabelText("Phone number"), { target: { value: "98000 00310" } });
     fireEvent.change(drawer.getByLabelText("Time"), { target: { value: "8:30 pm" } });
-    expect(await drawer.findByText("They get a WhatsApp at 7:15 pm")).toBeTruthy();
+    expect(await drawer.findByText("WhatsApp at 7:15 pm, if they agreed to WhatsApp")).toBeTruthy();
   });
 });

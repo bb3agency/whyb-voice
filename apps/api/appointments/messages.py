@@ -21,6 +21,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import ist_wall_clock
 from whyb_shared.written_days import written_when
 
 from apps.api.appointments import rules
@@ -32,6 +33,7 @@ from apps.api.appointments.models import (
     MessageKind,
     ReachBy,
 )
+from apps.api.compliance.consent import read_messaging_consent
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox
@@ -45,8 +47,16 @@ GIVES_A_TIME: Final = "('booked', 'moved', 'new_number')"
 #: A message whose job never came back is closed as unanswered: it may be on their phone.
 LOST_AFTER: Final = timedelta(minutes=10)
 UNANSWERED: Final = "whatsapp_unanswered"
-#: Why one was not sent although nothing refused it: the booking had changed meanwhile.
+#: Why one was not sent although nothing refused it: the booking had changed meanwhile, the
+#: business had switched it off, it had waited too long, or they said no while they booked.
 STALE: Final = "booking_changed"
+SWITCHED_OFF: Final = "switched_off"
+TOO_LATE: Final = "too_late"
+DECLINED: Final = "whatsapp_caller_declined"
+_SAME_DAY: Final = (
+    "(a.starts_at AT TIME ZONE 'Asia/Kolkata')::date = (t.starts_at AT TIME ZONE "
+    "'Asia/Kolkata')::date"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,17 +127,46 @@ async def about_now(session: AsyncSession, appointment_id: UUID) -> dict[Message
     return {(one := _sent(row)).kind: one for row in rows}
 
 
-def goes_by(kind: CallKind | None, figures: rules.Figures, last: Sent | None) -> ReachBy | None:
-    """How the next word of this kind reaches them. After a reminder's WhatsApp comes its call."""
+def still_on(kind: MessageKind, resolved: own.Resolved) -> bool:
+    """Whether the business still sends this one."""
+    figures = resolved.figures
+    return (
+        resolved.shown
+        and {
+            "booked": resolved.booked_message_on,
+            "reminder": figures.reminder_on and figures.reminder_by != "call",
+            "late": figures.late_on and figures.late_by == "whatsapp",
+            "after": figures.after_on and figures.after_by == "whatsapp",
+        }[kind]
+    )
+
+
+async def agreed(session: AsyncSession, phones: Sequence[str], *, tenant_id: UUID) -> set[str]:
+    """Those of `phones` who have agreed to WhatsApp, as the sender will ask."""
+    return {
+        phone
+        for phone in dict.fromkeys(phones)
+        if (await read_messaging_consent(session, tenant_id=tenant_id, raw_phone=phone)).messageable
+    }
+
+
+def goes_by(
+    kind: CallKind | None, figures: rules.Figures, last: Sent | None, *, writes: bool = True
+) -> ReachBy | None:
+    """How the next word of this kind reaches them. After a reminder's WhatsApp comes its call.
+    `writes`: they may be written to; where they may not, a reminder by both is its call, and what
+    only goes as a WhatsApp does not reach them (None)."""
+    by: ReachBy | None = "call"
     if kind is None:
         return None
     if kind == "reminder":
-        if figures.reminder_by == "both":
-            return "call" if last is not None and last.kind == "reminder" else "whatsapp"
-        return figures.reminder_by
-    if kind == "late":
-        return figures.late_by
-    return figures.after_by if kind == "after" else "call"
+        first: ReachBy = "call" if last is not None and last.kind == "reminder" else "whatsapp"
+        by = (first if writes else "call") if figures.reminder_by == "both" else figures.reminder_by
+    elif kind == "late":
+        by = figures.late_by
+    elif kind == "after":
+        by = figures.after_by
+    return None if by == "whatsapp" and not writes else by
 
 
 # --- what the screen shows ------------------------------------------------------------------
@@ -219,7 +258,7 @@ async def shown(
     soon = (now + timedelta(hours=2)).replace(minute=30, second=0, microsecond=0)
     out: list[dict[str, Any]] = []
     for kind in MESSAGE_KINDS:
-        written = wa.language_for(kind, agent_language=language)
+        written = await wa.language_sent(session, kind, agent_language=language)
         details = await details_for(
             session,
             tenant_id=tenant_id,
@@ -230,7 +269,7 @@ async def shown(
             with_address=kind == "booked" and resolved.booked_message_address,
         )
         template = template_of(kind, details)
-        seen = wa.preview(template, language=written, details=details)
+        seen = await wa.sent_as(session, template, language=written, details=details)
         out.append(
             {
                 "kind": kind,
@@ -255,11 +294,11 @@ def wants_whatsapp(resolved: own.Resolved) -> bool:
 
 
 async def uses_whatsapp(session: AsyncSession, resolved: own.Resolved) -> bool:
-    """Whether a booking of this account sends a WhatsApp, so that its agent asks on the call
-    whether they want one."""
-    if not (resolved.shown and wants_whatsapp(resolved)):
-        return False
-    return (await wa.readiness(session, "reminder")).account is not None
+    """Whether a booking made now sends them a WhatsApp, so that the agent asks on the call whether
+    they want one: something before their visit is switched on, and Meta lets it go."""
+    before: tuple[MessageKind, ...] = ("booked", "reminder")
+    asks = [kind for kind in before if still_on(kind, resolved)]
+    return any([bool((await wa.readiness(session, kind)).routes) for kind in asks])
 
 
 # --- sending --------------------------------------------------------------------------------
@@ -269,25 +308,100 @@ async def queue(
     session: AsyncSession, appointment_id: UUID, kind: MessageKind, *, tenant_id: UUID
 ) -> bool:
     """Write one down and hand it to its worker, in the caller's transaction. False when this
-    message about this time has been before."""
-    message_id = await session.scalar(
-        text(
-            "INSERT INTO appointment_messages (id, tenant_id, appointment_id, step_id, kind) "
-            "SELECT :id, :tid, CAST(:aid AS uuid), s.id, :kind FROM appointment_steps s "
-            f"WHERE s.appointment_id = CAST(:aid AS uuid) AND s.kind IN {GIVES_A_TIME} "
-            "ORDER BY s.at DESC, s.id DESC LIMIT 1 "
-            "ON CONFLICT (appointment_id, kind, step_id) DO NOTHING RETURNING id"
-        ),
-        {"id": uuid7(), "tid": tenant_id, "aid": appointment_id, "kind": kind},
-    )
-    if message_id is None:
+    message about this time has been before.
+
+    A number that holds several bookings at one minute, a mother's two children, is told once: the
+    others' rows say which message speaks for them (`told_by`) and follow what becomes of it. The
+    word after a visit names no time, so one speaks for the whole day."""
+    same_time = "a.starts_at = t.starts_at" if kind != "after" else _SAME_DAY
+    made = (
+        await session.execute(
+            text(
+                "INSERT INTO appointment_messages (id, tenant_id, appointment_id, step_id, kind, "
+                "told_by, status, sent_at, updated_at) "
+                "SELECT :id, :tid, t.id, s.id, :kind, lead.id, "
+                "coalesce(lead.status, 'queued'), lead.sent_at, coalesce(lead.updated_at, now()) "
+                "FROM appointments t "
+                "JOIN LATERAL (SELECT id FROM appointment_steps WHERE appointment_id = t.id "
+                f"AND kind IN {GIVES_A_TIME} ORDER BY at DESC, id DESC LIMIT 1) s ON true "
+                "LEFT JOIN LATERAL (SELECT m.id, m.status, m.sent_at, m.updated_at "
+                "FROM appointment_messages m JOIN appointments a ON a.id = m.appointment_id "
+                f"WHERE a.phone_e164 = t.phone_e164 AND a.id <> t.id AND {same_time} "
+                "AND m.kind = :kind AND m.told_by IS NULL "
+                f"AND m.status IN ('queued', 'sending', 'sent') AND {ABOUT_NOW} "
+                "ORDER BY m.created_at, m.id LIMIT 1) lead ON true "
+                "WHERE t.id = :aid AND NOT t.no_whatsapp "
+                "ON CONFLICT (appointment_id, kind, step_id) DO NOTHING RETURNING id, told_by"
+            ),
+            {"id": uuid7(), "tid": tenant_id, "aid": appointment_id, "kind": kind},
+        )
+    ).first()
+    if made is None:
         return False
+    if made.told_by is None:
+        await _hand_over(session, made.id, tenant_id=tenant_id)
+    return True
+
+
+async def _hand_over(session: AsyncSession, message_id: UUID, *, tenant_id: UUID) -> None:
     await enqueue_outbox(
         session,
         job=SEND_JOB,
         payload={"tenant_id": str(tenant_id), "message_id": str(message_id)},
     )
-    return True
+
+
+async def pass_on(session: AsyncSession, message_id: UUID, *, tenant_id: UUID) -> None:
+    """The booking this message was asked for no longer wants it. Another it speaks for still may,
+    so the first of those takes its place and is asked about as it stands."""
+    following = await session.scalar(
+        text(
+            "SELECT id FROM appointment_messages WHERE told_by = :id "
+            "ORDER BY created_at, id LIMIT 1"
+        ),
+        {"id": message_id},
+    )
+    if following is None:
+        return
+    await session.execute(
+        text("UPDATE appointment_messages SET told_by = :next WHERE told_by = :id AND id <> :next"),
+        {"id": message_id, "next": following},
+    )
+    await session.execute(
+        text(
+            "UPDATE appointment_messages SET told_by = NULL, status = 'queued', updated_at = now() "
+            "WHERE id = :next"
+        ),
+        {"next": following},
+    )
+    await _hand_over(session, UUID(str(following)), tenant_id=tenant_id)
+
+
+async def answered_on_call(
+    session: AsyncSession, appointment_id: UUID, *, wants: bool, tenant_id: UUID
+) -> None:
+    """Whether they want WhatsApp about this booking, as they said on the call they made it on. A
+    no is of this booking alone: a yes they gave the business before still stands."""
+    changed = await session.scalar(
+        text(
+            "UPDATE appointments SET no_whatsapp = :no WHERE id = :id AND no_whatsapp <> :no "
+            "RETURNING id"
+        ),
+        {"id": appointment_id, "no": not wants},
+    )
+    if changed is None or wants:
+        return
+    waiting = await session.execute(
+        text(
+            "SELECT id FROM appointment_messages WHERE appointment_id = :id AND status = 'queued' "
+            "ORDER BY id FOR UPDATE"
+        ),
+        {"id": appointment_id},
+    )
+    for message_id in [UUID(str(one)) for one in waiting.scalars()]:
+        await pass_on(session, message_id, tenant_id=tenant_id)
+        await write(session, message_id, status="refused", reason=DECLINED)
+    await plan_again(session, appointment_id)
 
 
 async def write(
@@ -299,15 +413,17 @@ async def write(
     language: str | None = None,
     account_id: UUID | None = None,
     ref: str | None = None,
-) -> None:
-    await session.execute(
+) -> list[UUID]:
+    """What became of it, for the bookings it speaks for too. Those bookings."""
+    rows = await session.execute(
         text(
             "UPDATE appointment_messages SET status = :status, refusal_code = :reason, "
             "language = coalesce(:language, language), "
             "account_id = coalesce(:account, account_id), "
-            "message_ref = coalesce(:ref, message_ref), "
+            # A tap names one message: only the one that was sent holds its reference.
+            "message_ref = CASE WHEN id = :id THEN coalesce(:ref, message_ref) END, "
             "sent_at = CASE WHEN :status = 'sent' THEN now() ELSE sent_at END, updated_at = now() "
-            "WHERE id = :id"
+            "WHERE id = :id OR told_by = :id RETURNING appointment_id"
         ),
         {
             "id": message_id,
@@ -318,6 +434,21 @@ async def write(
             "ref": ref,
         },
     )
+    return [UUID(str(one)) for one in rows.scalars()]
+
+
+async def confirmed_at(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, datetime]:
+    """When the WhatsApp with the time these hold went, or goes: one put off to the morning is
+    told then."""
+    rows = await session.execute(
+        text(
+            "SELECT m.appointment_id, coalesce(m.sent_at, m.updated_at) "
+            "FROM appointment_messages m WHERE m.appointment_id = ANY(:ids) AND m.kind = 'booked' "
+            f"AND m.status IN ('queued', 'sending', 'sent') AND {ABOUT_NOW}"
+        ),
+        {"ids": list(ids)},
+    )
+    return {UUID(str(appointment_id)): at for appointment_id, at in rows.all()}
 
 
 async def close_lost(session: AsyncSession) -> list[UUID]:
@@ -336,25 +467,27 @@ async def close_lost(session: AsyncSession) -> list[UUID]:
 async def not_delivered(session: AsyncSession, *, ref: str) -> bool:
     """Meta took it and could not deliver it. Whether one of ours was."""
     found = await session.scalar(
-        text(
-            "UPDATE appointment_messages SET status = 'not_delivered', "
-            "refusal_code = 'whatsapp_not_delivered', updated_at = now() "
-            "WHERE message_ref = :ref AND status = 'sent' RETURNING appointment_id"
-        ),
+        text("SELECT id FROM appointment_messages WHERE message_ref = :ref AND status = 'sent'"),
         {"ref": ref},
     )
     if found is None:
         return False
-    await plan_again(session, UUID(str(found)))
+    for appointment_id in await write(
+        session, UUID(str(found)), status="not_delivered", reason="whatsapp_not_delivered"
+    ):
+        await plan_again(session, appointment_id)
     return True
 
 
 async def sent_to(session: AsyncSession, *, ref: str) -> str | None:
-    """Whose phone the message with this reference went to."""
+    """Whose phone the message with this reference went to; None once the booking has another
+    number, whose owner never had it."""
     found = await session.scalar(
         text(
             "SELECT a.phone_e164 FROM appointment_messages m JOIN appointments a "
-            "ON a.id = m.appointment_id WHERE m.message_ref = :ref LIMIT 1"
+            "ON a.id = m.appointment_id WHERE m.message_ref = :ref AND NOT EXISTS ("
+            "SELECT 1 FROM appointment_steps s WHERE s.appointment_id = m.appointment_id "
+            "AND s.kind = 'new_number' AND s.id <> m.step_id AND s.at > m.created_at) LIMIT 1"
         ),
         {"ref": ref},
     )
@@ -367,12 +500,15 @@ async def plan_again(session: AsyncSession, appointment_id: UUID) -> None:
 
     tenant_id = await session_tenant(session)
     row = await service.get(session, appointment_id, lock=True)
+    if row.call_by_person and row.next_call_at is not None:
+        # Somebody asked for this call: nothing that became of a message takes it away.
+        return
     await service.replan(
         session, row, await own.resolve(session, tenant_id=tenant_id), now=datetime.now(UTC)
     )
 
 
-# --- a tap ----------------------------------------------------------------------------------
+# --- a tap, or words -------------------------------------------------------------------------
 
 
 async def tapped(
@@ -382,78 +518,149 @@ async def tapped(
 
     The last tap stands: somebody who says they are coming and then cancels has cancelled. A tap on
     a message about a time since moved, or on a booking that is over, is kept and changes nothing.
+    It answers for every booking the message spoke for.
     """
     from apps.api.appointments import service
 
     found = (
         await session.execute(
             text(
-                f"SELECT m.id, m.appointment_id, m.kind, m.answered_at, {ABOUT_NOW} AS current "
-                "FROM appointment_messages m WHERE m.message_ref = :ref FOR UPDATE OF m"
+                "SELECT m.id, m.appointment_id, m.kind, m.answered_at, m.created_at, "
+                f"{ABOUT_NOW} AS current FROM appointment_messages m WHERE m.id IN ("
+                "SELECT id FROM appointment_messages WHERE message_ref = :ref UNION ALL "
+                "SELECT f.id FROM appointment_messages f JOIN appointment_messages l "
+                "ON l.id = f.told_by WHERE l.message_ref = :ref) "
+                "ORDER BY m.told_by NULLS FIRST, m.id FOR UPDATE OF m"
             ),
             {"ref": ref},
         )
-    ).first()
-    if found is None:
+    ).all()
+    if not found:
         return False
-    if found.answered_at is not None and found.answered_at >= at:
+    if found[0].answered_at is not None and found[0].answered_at >= at:
         return True
+    await _answered(session, [one.id for one in found], answer=answer, at=at)
+    called = False
+    for one in found:
+        row = await service.get(session, UUID(str(one.appointment_id)), lock=True)
+        if not one.current or row.phone_e164 is None:
+            # About a time since changed, or a person whose details are erased.
+            continue
+        called |= await _follow(session, row, answer, tenant_id=tenant_id, called=called)
+        log.info(
+            "booking_message_tapped",
+            extra={"appointment_id": str(row.id), "kind": str(one.kind), "answer": answer},
+        )
+    return True
+
+
+async def _answered(
+    session: AsyncSession, ids: Sequence[UUID], *, answer: MessageAnswer, at: datetime
+) -> None:
     await session.execute(
         text(
             "UPDATE appointment_messages SET answer = :answer, answered_at = :at, "
-            "updated_at = now() WHERE id = :id"
+            "updated_at = now() WHERE id = ANY(:ids)"
         ),
-        {"id": found.id, "answer": answer, "at": at},
+        {"ids": list(ids), "answer": answer, "at": at},
     )
-    row = await service.get(session, UUID(str(found.appointment_id)), lock=True)
-    if not found.current:
-        return True
-    by = service.Actor("caller")
+
+
+async def _follow(
+    session: AsyncSession,
+    row: Any,
+    answer: MessageAnswer,
+    *,
+    tenant_id: UUID,
+    called: bool,
+) -> bool:
+    """Do what one tap asks for this booking. True when it has the agent call them, which one call
+    does for all of them."""
+    from apps.api.appointments import service
+
+    by, now = service.Actor("caller"), datetime.now(UTC)
     if answer == "call_me":
-        await service.call_them(session, row, "after")
-    elif row.state in rules.OVER:
-        pass
-    elif answer == "coming":
+        if not called:
+            await service.call_them(session, row, "after")
+        return True
+    if row.state in rules.OVER:
+        return False
+    if answer == "new_time":
+        waiting = row.state == "wants_time" and row.call_kind == "new_time"
+        if not waiting or not (row.call_booked_at or row.next_call_at):
+            row = await service.wants_time(
+                session, row, wanted_at=None, words=None, tenant_id=tenant_id, by=by
+            )
+            if not called:
+                await service.call_them(session, row, "new_time")
+        return True
+    # Once their time has passed, "coming" is news only that day, and there is nothing to cancel.
+    passed = row.starts_at <= now
+    same_day = ist_wall_clock(row.starts_at).date() == ist_wall_clock(now).date()
+    if answer == "coming" and (not passed or same_day):
         await service.said_coming(session, row, tenant_id=tenant_id, by=by)
-    elif answer == "cancel":
+    elif answer == "cancel" and not passed:
         await service.cancel(session, row, tenant_id=tenant_id, by=by)
-    elif answer == "new_time":
-        asked = await service.wants_time(
-            session, row, wanted_at=None, words=None, tenant_id=tenant_id, by=by
-        )
-        await service.call_them(session, asked, "new_time")
-    log.info(
-        "booking_message_tapped",
-        extra={"appointment_id": str(row.id), "kind": str(found.kind), "answer": answer},
+    return False
+
+
+async def wrote(session: AsyncSession, *, phone_e164: str, at: datetime) -> int:
+    """They wrote to the business instead of pressing a button. We never read what, so nothing
+    about the booking changes; but they did reply, and the call that follows a silent reminder does
+    not go. How many reminders that was an answer to."""
+    rows = await session.execute(
+        text(
+            "SELECT m.id, m.appointment_id FROM appointment_messages m "
+            "JOIN appointments a ON a.id = m.appointment_id WHERE a.phone_e164 = :phone "
+            "AND m.kind = 'reminder' AND m.status = 'sent' AND m.answer IS NULL "
+            "AND m.sent_at < CAST(:at AS timestamptz) + interval '1 second' "
+            f"AND a.starts_at > now() AND a.state = 'booked' AND {ABOUT_NOW} FOR UPDATE OF m"
+        ),
+        {"phone": phone_e164, "at": at},
     )
-    return True
+    found = rows.all()
+    if not found:
+        return 0
+    await _answered(session, [one.id for one in found], answer="wrote", at=at)
+    for one in found:
+        await plan_again(session, UUID(str(one.appointment_id)))
+    return len(found)
 
 
 __all__ = [
     "ABOUT_NOW",
+    "DECLINED",
     "GIVES_A_TIME",
     "LOST_AFTER",
     "SEND_JOB",
     "STALE",
+    "SWITCHED_OFF",
+    "TOO_LATE",
     "UNANSWERED",
     "Sent",
     "about_now",
     "address",
+    "agreed",
+    "answered_on_call",
     "close_lost",
+    "confirmed_at",
     "connection",
     "details_for",
     "goes_by",
     "in_language",
     "latest",
     "not_delivered",
+    "pass_on",
     "plan_again",
     "queue",
     "sent_to",
     "shown",
+    "still_on",
     "tapped",
     "template_of",
     "uses_whatsapp",
     "wants_whatsapp",
     "with_phone",
     "write",
+    "wrote",
 ]

@@ -20,6 +20,22 @@ export function withChange(read: AppointmentSettings, { calendar, ...values }: S
   return now;
 }
 
+/** How long a reply may be waited for with time left for the call after it. */
+export const longestWait = ({ reminder_minutes: minutes, least_notice_percent: left }: AppointmentSettings): number =>
+  Math.floor((minutes * (100 - left)) / 100);
+
+/** The waits offered with a reminder this long before. */
+export const waitsThatFit = (now: AppointmentSettings): number[] => now.choices.reply_wait_minutes.filter((wait) => wait <= longestWait(now));
+
+/** A reminder change with, where both are used, the wait brought to one that still leaves time. */
+export function withWait(now: AppointmentSettings, change: SettingsChange): SettingsChange {
+  const next = withChange(now, change);
+  const fits = waitsThatFit(next);
+  const longest = fits.at(-1);
+  if (next.reminder_by !== "both" || longest === undefined || fits.includes(next.reply_wait_minutes)) return change;
+  return { ...change, reply_wait_minutes: longest };
+}
+
 export type WhatsAppState = AppointmentSettings["whatsapp"]["state"];
 
 /** The WhatsApp of the business carries nothing at all; any other state is one message's own. After

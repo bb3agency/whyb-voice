@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
 from apps.api.appointments import calendar_sync, calls, lists, service
-from apps.api.appointments.rules import Figures, reminder_at
+from apps.api.appointments.rules import reminder_at
 from apps.api.campaigns.list_table import from_text
 from apps.api.crm import attention
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL
@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.appointments_calendar_test import _channel
 from tests.appointments_calls_test import _ring
 from tests.appointments_routes_test import BASE
+from tests.appointments_rules_test import FIGURES
 from tests.appointments_support import RAVI, Calendar, book, clinic, google, held, soon, times
 from tests.business_profile_test import _owner
 from tests.callback_dispatch_test import _daytime
@@ -114,16 +115,7 @@ def test_somebody_who_took_a_time_before_nine_is_not_rung_at_nine(
     talked: str, starts: str, told: bool
 ) -> None:
     """FAILS IF: somebody books at 8:50 for 10:15 and their phone rings at 9 to remind them."""
-    figures = Figures(
-        reminder_on=True,
-        reminder_minutes=120,
-        evening_at=time(19),
-        tries=1,
-        retry_minutes=20,
-        late_on=False,
-        late_minutes=10,
-        after_talk_minutes=180,
-    )
+    figures = FIGURES
 
     def at(words: str) -> datetime:
         return datetime.strptime(f"2026-12-{words}", "%Y-%m-%d %H:%M").replace(tzinfo=IST)

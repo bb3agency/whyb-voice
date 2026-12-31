@@ -28,9 +28,9 @@ _IN_FORCE = text(
 )
 
 
-def _revision() -> Any:
-    path = next((Path(__file__).parents[1] / "alembic" / "versions").glob("e1b8d5a3c720_*.py"))
-    spec = importlib.util.spec_from_file_location("new_people_three_times", path)
+def _revision(number: str = "e1b8d5a3c720") -> Any:
+    path = next((Path(__file__).parents[1] / "alembic" / "versions").glob(f"{number}_*.py"))
+    spec = importlib.util.spec_from_file_location(f"revision_{number}", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -95,6 +95,35 @@ async def test_an_account_that_never_chose_gets_the_two_more_and_one_that_did_ke
                     for table in ("follow_ups", "follow_up_versions"):
                         connection.execute(text(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY"))
                     assert held(never) == before
+            finally:
+                transaction.rollback()
+    finally:
+        sync.dispose()
+
+
+async def test_naming_the_agent_is_no_choice_of_one_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    """FAILS IF: setting up an agent, which names it here, leaves its new people called once."""
+    monkeypatch.setattr(get_settings(), "new_lead_retries", 0)
+    named, agent_id = await _dialable_tenant()
+    waits, other = await _dialable_tenant()
+    await set_new_lead_call(named, agent_id=agent_id)
+    await set_new_lead_call(waits, agent_id=other, wait_minutes=10)
+    url = (get_settings().alembic_database_url or get_settings().database_url).replace(
+        "+asyncpg", "+psycopg"
+    )
+    sync, revision = create_engine(url), _revision("a9c3e7f5b148")
+    try:
+        with sync.connect() as connection:
+            transaction = connection.begin()
+            try:
+                connection.execute(text("SELECT set_config('app.tenant_id', '', true)"))
+                for table in ("follow_ups", "follow_up_versions"):
+                    connection.execute(text(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY"))
+                connection.execute(text(revision._ADD))
+                connection.execute(text(revision._IN_FORCE))
+                after = tuple(connection.execute(_IN_FORCE, {"t": named}).one())
+                assert after[1:] == ("2", "60", str(agent_id))
+                assert connection.execute(_IN_FORCE, {"t": waits}).one()[1] == "0"
             finally:
                 transaction.rollback()
     finally:

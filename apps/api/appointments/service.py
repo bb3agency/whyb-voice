@@ -27,8 +27,10 @@ from apps.api.appointments import settings as own
 from apps.api.appointments.models import By, CallKind, Source, State
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.crm.lead_definition import DESK_ACTOR, lead_source_of_call
 from apps.api.crm.one_call import make_lead
+from apps.api.crm.outcomes import unserved_sql
 from apps.api.crm.service import count_goal_on_call, emit_lead_updated, set_lead_status
 from apps.api.db.base import uuid7
 from apps.api.db.session import session_tenant
@@ -44,8 +46,9 @@ _COLUMNS: Final = (
     "id, lead_id, name, phone_e164, starts_at, ends_at, with_whom, state, wanted_at, "
     "wanted_words, asked_at, answered_at, arrived_at, cancelled_at, source, agent_id, "
     "source_call_id, version, call_kind, call_attempt, next_call_at, call_booked_at, "
-    "call_by_person, call_key, no_call_reason, calls_made, credential_id, calendar_id, event_id, "
-    "event_etag, event_synced_version, calendar_problem, created_at, updated_at"
+    "call_by_person, call_key, no_call_reason, no_whatsapp, calls_made, credential_id, "
+    "calendar_id, event_id, event_etag, event_synced_version, calendar_problem, created_at, "
+    "updated_at"
 )
 
 
@@ -76,6 +79,7 @@ class Row:
     call_by_person: bool
     call_key: str | None
     no_call_reason: str | None
+    no_whatsapp: bool
     calls_made: int
     credential_id: UUID | None
     calendar_id: str | None
@@ -141,7 +145,8 @@ DAY_LIMIT: Final = 500
 
 #: The bookings the owner has to do something about. Bind `:needs` to `rules.NEEDS_OWNER`.
 _NEEDS_OWNER_SQL: Final = (
-    "(state = ANY(:needs) OR no_call_reason IS NOT DISTINCT FROM 'closed_day')"
+    "(state = ANY(:needs) OR coalesce(no_call_reason IN "
+    f"{tuple(sorted(rules.OWNER_REASONS))}, false))"
 )
 
 
@@ -207,7 +212,8 @@ _OF_ONE_PHONE: Final = 50
 
 async def ahead_for_phone(session: AsyncSession, phone_e164: str, *, now: datetime) -> list[Row]:
     """The bookings somebody on the phone may mean, held for the change they ask for: those ahead,
-    and one whose time passed within the hour, for a person ringing to say they are late."""
+    and one whose time passed a little while ago, for a person ringing to say they are late."""
+    after = timedelta(minutes=get_settings().appointment_change_after_minutes)
     rows = (
         await session.execute(
             text(
@@ -215,7 +221,7 @@ async def ahead_for_phone(session: AsyncSession, phone_e164: str, *, now: dateti
                 "AND starts_at > :since AND state NOT IN ('arrived', 'cancelled') "
                 "ORDER BY starts_at, id LIMIT :n FOR UPDATE"
             ),
-            {"phone": phone_e164, "since": now - timedelta(hours=1), "n": _OF_ONE_PHONE},
+            {"phone": phone_e164, "since": now - after, "n": _OF_ONE_PHONE},
         )
     ).mappings()
     return [_row(row) for row in rows]
@@ -259,6 +265,22 @@ async def also_in_the_call(
             "now": now,
             "late": late,
         },
+    )
+    return [UUID(str(one)) for one in found.scalars()]
+
+
+async def also_after(session: AsyncSession, row: Row) -> list[UUID]:
+    """The other visits of that day under this number whose own word after them is planned: one
+    call asks how all of them went."""
+    start, end = day_bounds(ist_wall_clock(row.starts_at).date())
+    found = await session.execute(
+        text(
+            "SELECT id FROM appointments WHERE phone_e164 = :phone AND id <> :id "
+            "AND state = 'arrived' AND call_kind = 'after' AND next_call_at IS NOT NULL "
+            "AND call_booked_at IS NULL AND starts_at >= :start AND starts_at < :end "
+            "ORDER BY starts_at, id FOR UPDATE SKIP LOCKED"
+        ),
+        {"phone": row.phone_e164, "id": row.id, "start": start, "end": end},
     )
     return [UUID(str(one)) for one in found.scalars()]
 
@@ -398,6 +420,7 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
             closed=closed,
             talked_at=talked_at,
             arrived_at=row.arrived_at,
+            answered_at=row.answered_at,
             after_done="after" in messages or any(kind.startswith("after_") for kind in ended),
         )
 
@@ -415,11 +438,18 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
         and not closed
         and row.phone_e164 is not None
     ):
-        planned = _after_its_whatsapp(row, asked_in_writing, figures, now=now) or plan(
-            reminded=True
-        )
-        if planned == "answered" and not asked_in_writing.may_be_there:
-            planned = "no_whatsapp"
+        if asked_in_writing.may_be_there:
+            planned = _after_its_whatsapp(row, asked_in_writing, figures, now=now) or plan(
+                reminded=True
+            )
+        elif figures.reminder_by == "whatsapp":
+            planned = plan(reminded=True)
+            planned = "no_whatsapp" if planned == "answered" else planned
+        else:
+            # Its minute came and no WhatsApp could go, so the call goes in its place.
+            at = rules.next_open(now)
+            if row.starts_at - at >= figures.least_notice:
+                planned = rules.Planned("reminder", at)
     if tried is not None and isinstance(planned, rules.Planned) and planned.kind == "reminder":
         # Rung already and not reached: the wait and the count go on from there.
         again = rules.next_try(
@@ -433,6 +463,14 @@ async def replan(session: AsyncSession, row: Row, resolved: own.Resolved, *, now
             if again is None
             else rules.Planned("reminder", max(again.at, now), again.attempt)
         )
+    if row.no_whatsapp and isinstance(planned, rules.Planned):
+        last = asked_in_writing if planned.kind == "reminder" else None
+        by = booking_messages.goes_by(planned.kind, figures, last, writes=False)
+        if by is None and planned.kind == "reminder":
+            planned = plan(reminded=True)
+            planned = "not_agreed" if planned == "answered" else planned
+        elif by is None:
+            planned = "not_agreed"
     if isinstance(planned, rules.Planned) and not resolved.shown:
         planned = "off"
     if isinstance(planned, rules.Planned) and resolved.agent_id is None:
@@ -450,15 +488,10 @@ def _after_its_whatsapp(
     row: Row, asked: booking_messages.Sent, figures: rules.Figures, *, now: datetime
 ) -> rules.Planned | None:
     """The call that follows a reminder sent as a WhatsApp, where both are used: once they have had
-    time to answer it, or at once when it never reached them."""
-    if figures.reminder_by != "both" or asked.answer is not None or row.starts_at <= now:
+    time to answer it. Not once they have answered, by a button or in words."""
+    if figures.reminder_by != "both" or asked.answer is not None:
         return None
-    if not asked.may_be_there:
-        at = rules.called_after(
-            now - timedelta(minutes=figures.reply_wait_minutes), row.starts_at, figures
-        )
-    else:
-        at = rules.called_after(asked.at, row.starts_at, figures)
+    at = rules.called_after(asked.at, row.starts_at, figures)
     return None if at is None else rules.Planned("reminder", max(at, now))
 
 
@@ -497,9 +530,10 @@ async def follow_closed_days(session: AsyncSession, *, tenant_id: UUID, now: dat
     ).mappings()
     changed = 0
     for row in [_row(each) for each in rows]:
-        if (row.no_call_reason == rules.CLOSED_DAY) != await on_a_closed_day(
-            session, row, resolved
-        ):
+        shut = await on_a_closed_day(session, row, resolved)
+        if (row.no_call_reason == rules.CLOSED_DAY) != shut:
+            if not shut and row.source in _ONE_AT_A_TIME:
+                await _in_writing(session, row, resolved, tenant_id=tenant_id, now=now)
             await replan(session, row, resolved, now=now)
             changed += 1
     return changed
@@ -512,13 +546,17 @@ async def keep(session: AsyncSession, row: Row, *, tenant_id: UUID, by: Actor) -
     await session.execute(
         text("UPDATE appointments SET updated_at = now() WHERE id = :id"), {"id": row.id}
     )
-    await replan(session, row, await own.resolve(session, tenant_id=tenant_id), now=now)
+    resolved = await own.resolve(session, tenant_id=tenant_id)
+    if row.source in _ONE_AT_A_TIME:
+        await _in_writing(session, row, resolved, tenant_id=tenant_id, now=now)
+    await replan(session, row, resolved, now=now)
     return await get(session, row.id)
 
 
 async def _took_the_time(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, datetime]:
-    """When each of these was given its time by the person themselves, on a call. One the desk typed
-    or a list brought says nothing of when they last spoke to anybody."""
+    """When each of these was last told of its time: on the call they took it on, or by the WhatsApp
+    that gave it in writing, at the minute it goes. One the desk typed or a list brought says
+    nothing of when they last spoke to anybody."""
     rows = await session.execute(
         text(
             "SELECT appointment_id, at FROM (SELECT DISTINCT ON (appointment_id) appointment_id, "
@@ -528,7 +566,10 @@ async def _took_the_time(session: AsyncSession, ids: Sequence[UUID]) -> dict[UUI
         ),
         {"ids": list(ids)},
     )
-    return {UUID(str(appointment_id)): at for appointment_id, at in rows.all()}
+    told = {UUID(str(appointment_id)): at for appointment_id, at in rows.all()}
+    for appointment_id, at in (await booking_messages.confirmed_at(session, ids)).items():
+        told[appointment_id] = max(at, told.get(appointment_id, at))
+    return told
 
 
 async def _set_plan(
@@ -805,7 +846,7 @@ async def create(
         talked=new.just_booked,
     )
     row = await get(session, appointment_id)
-    if new.source in ("call", "typed"):
+    if new.source in _ONE_AT_A_TIME:
         await _in_writing(session, row, settings, tenant_id=tenant_id, now=moment)
     await replan(session, row, settings, now=moment)
     if not in_step:
@@ -814,17 +855,23 @@ async def create(
     return await get(session, appointment_id), True
 
 
+#: Bookings whose people hear of them from us as they are made.
+_ONE_AT_A_TIME: Final[frozenset[Source]] = frozenset({"call", "typed"})
+
+
 async def _in_writing(
     session: AsyncSession, row: Row, resolved: own.Resolved, *, tenant_id: UUID, now: datetime
 ) -> None:
     """Send them the time they have now, where the business does. A list or a calendar brought in
-    says nothing new to the people on it, so only a booking made or changed one at a time does."""
+    says nothing new to the people on it, so only a booking made or changed one at a time does. Nor
+    is one confirmed that stands on a closed day until the owner says that it holds."""
     if (
         resolved.shown
         and resolved.booked_message_on
         and row.phone_e164 is not None
         and row.state not in rules.OVER
         and row.starts_at > now
+        and not await on_a_closed_day(session, row, resolved)
     ):
         await booking_messages.queue(session, row.id, "booked", tenant_id=tenant_id)
 
@@ -1296,8 +1343,42 @@ async def call_at(session: AsyncSession, row: Row, *, now: datetime) -> Row:
     return await get(session, row.id)
 
 
+async def no_late_word(session: AsyncSession, row: Row) -> bool:
+    """Whether "we missed you" or "where are you?" would be untrue or unwanted: they have told us
+    something since their time, spoken with the business since, came for another booking of that
+    day under the same number, or hold a newer one ahead."""
+    day_start, day_end = day_bounds(ist_wall_clock(row.starts_at).date())
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT (CAST(:answered AS timestamptz) >= CAST(:starts AS timestamptz)) IS TRUE "
+                "OR EXISTS (SELECT 1 FROM appointments b WHERE b.phone_e164 = :phone "
+                "AND b.id <> :id AND ((b.state = 'arrived' AND b.starts_at >= :day_start "
+                "AND b.starts_at < :day_end) OR (b.state <> 'cancelled' AND b.starts_at > :starts "
+                "AND b.created_at > :created AND b.starts_at > now()))) "
+                "OR EXISTS (SELECT 1 FROM calls k WHERE (k.from_e164 = :phone OR k.to_e164 = "
+                ":phone) AND k.created_at >= :starts AND k.played_s IS NULL "
+                "AND (k.status = 'in_progress' OR (k.status = 'completed' "
+                f"AND k.outcome_tag IS DISTINCT FROM 'missed' AND NOT {unserved_sql('k')})))"
+            ),
+            {
+                "id": row.id,
+                "phone": row.phone_e164,
+                "answered": row.answered_at,
+                "starts": row.starts_at,
+                "created": row.created_at,
+                "day_start": day_start,
+                "day_end": day_end,
+            },
+        )
+    )
+
+
 async def call_them(session: AsyncSession, row: Row, kind: CallKind) -> Row:
-    """A call they asked for themselves, by a tap on a WhatsApp: placed as calls open."""
+    """A call they asked for themselves, by a tap on a WhatsApp: placed as calls open. Asked for
+    twice, it is the one that is on its way already."""
+    if row.call_kind == kind and (row.call_booked_at or row.next_call_at) and row.call_by_person:
+        return row
     at = rules.next_open(datetime.now(UTC))
     await session.execute(
         text(
@@ -1386,6 +1467,7 @@ __all__ = [
     "New",
     "Row",
     "ahead_for_phone",
+    "also_after",
     "also_in_the_call",
     "call_at",
     "call_them",
@@ -1403,6 +1485,7 @@ __all__ = [
     "names_with",
     "never_rung",
     "next_version",
+    "no_late_word",
     "not_found",
     "note",
     "of_call",

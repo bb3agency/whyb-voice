@@ -181,7 +181,7 @@ export function ReachChoice<By extends ReachBy>({
             </span>
             <span className="text-meta leading-4.5 font-semibold">
               {REACH[by]}
-              {by === "whatsapp" && short ? <span className="block font-normal text-warn">{short}</span> : null}
+              {by !== "call" && short ? <span className="block font-normal text-warn">{short}</span> : null}
             </span>
           </label>
         ))}

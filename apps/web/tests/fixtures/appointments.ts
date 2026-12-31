@@ -30,6 +30,7 @@ export const BOOKINGS_SETTINGS: AppointmentSettings = {
   after_days: 1,
   after_at: "11:00:00",
   after_talk_minutes: 180,
+  least_notice_percent: 50,
   whatsapp: { state: "ready", number: "+91 90000 00020" },
   messages: [
     {

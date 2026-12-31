@@ -290,7 +290,7 @@ function Steps({
           line={say("{day} at {time}", { day: dayFirst(dayOf(next.at), today), time: timeOf(next.at) })}
         />
       ) : none ? (
-        <Step dot="border-[1.5px] border-ink-faint" title={item.no_call_reason === "no_whatsapp" ? NO_REMINDER : say("No call planned")} line={none} />
+        <Step dot="border-[1.5px] border-ink-faint" title={item.no_call_reason === "no_whatsapp" || item.no_call_reason === "not_agreed" ? NO_REMINDER : say("No call planned")} line={none} />
       ) : null}
       {stepLines(steps, today, item.last_message).map((step) => (
         <Step key={step.key} dot={DOT[step.tone]} title={step.title} line={step.line} />

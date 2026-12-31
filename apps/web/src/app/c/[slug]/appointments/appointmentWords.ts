@@ -94,11 +94,20 @@ export function nextTitle({ kind, by }: Next): string {
  *  message after a call. */
 function notGone(reason: string): string {
   if (reason === "booking_changed") return "The booking changed before it went.";
+  if (reason === "switched_off") return "You had turned it off.";
   return reason === "too_late" ? "It was too late to send it." : notSentWords(reason);
 }
 
-/** "WhatsApp sent at 2:30 pm", or why it did not go. */
-export function messageLine({ at, sent, reason }: Message, listed: ISODate, today: ISODate): string {
+/** Answers that change nothing on the booking itself, so no step of it says them. */
+const ANSWERED: Readonly<Record<string, string>> = {
+  wrote: "They replied on WhatsApp",
+  no: "They said no, thank you",
+};
+
+/** "WhatsApp sent at 2:30 pm", what they answered to it, or why it did not go. */
+export function messageLine({ at, sent, reason, answer }: Message, listed: ISODate, today: ISODate): string {
+  const answered = answer && lookup(ANSWERED, answer);
+  if (answered) return answered;
   if (!sent) return reason === null ? "WhatsApp is on its way" : `WhatsApp did not go. ${notGone(reason)}`;
   const day = dayOf(at);
   return `WhatsApp sent ${day === listed ? "" : `${dayInside(day, today)} `}at ${timeOf(at)}`;
@@ -121,6 +130,8 @@ const NO_CALL: Readonly<Record<string, string>> = {
   get refused() { return say("We may not call this number"); },
   get closed_day() { return closedThatDay(); },
   no_whatsapp: "WhatsApp could not go",
+  not_agreed: "They have not agreed to WhatsApp",
+  not_reached: "They asked for a call and did not pick up",
   get account() { return say("Calls are stopped on your account"); },
 };
 
@@ -140,6 +151,7 @@ export function standingOf(item: Appointment, listed: ISODate, today: ISODate): 
     return { tone: "warn", chip: item.state === "coming" ? say("Coming") : say("Needs you"), note: closedThatDay() };
   switch (item.state) {
     case "arrived":
+      if (item.no_call_reason === "not_reached") return { tone: "warn", chip: say("Needs you"), note: noCall };
       return { tone: "ok", chip: say("Arrived"), note: item.arrived_at && dayOf(item.arrived_at) === listed ? timeOf(item.arrived_at) : null };
     case "cancelled":
       return { tone: "neutral", chip: say("Cancelled"), note: null };
@@ -160,6 +172,8 @@ export function standingOf(item: Appointment, listed: ISODate, today: ISODate): 
   }
   if (item.phone_e164 === null) return { tone: "neutral", chip: say("Cannot be called"), note: say("No phone number") };
   if (item.last_call?.reached) return { tone: "warn", chip: say("No clear answer"), note: next };
+  // We do not read what they wrote, so somebody of the business does.
+  if (asked && message?.answer === "wrote") return { tone: "neutral", chip: "Replied on WhatsApp", note: next };
   if (item.last_call || (asked && message?.sent)) return { tone: "neutral", chip: say("No answer yet"), note: ahead ?? uncalled };
   return { tone: "neutral", chip: say("Not asked yet"), note: ahead ?? uncalled ?? wrote };
 }
@@ -208,7 +222,10 @@ function titled(what: string, at: string, today: ISODate): string {
 }
 
 function messageStep(message: Message, today: ISODate): Omit<StepLine, "key"> {
-  if (message.sent) return { title: titled("WhatsApp sent", message.at, today), line: WHY_WRITTEN[message.kind], tone: "ok" };
+  if (message.sent) {
+    const answered = message.answer && lookup(ANSWERED, message.answer);
+    return { title: titled("WhatsApp sent", message.at, today), line: answered || WHY_WRITTEN[message.kind], tone: "ok" };
+  }
   if (message.reason === null) return { title: "WhatsApp is on its way", line: WHY_WRITTEN[message.kind], tone: "neutral" };
   return { title: titled("WhatsApp did not go", message.at, today), line: notGone(message.reason), tone: "warn" };
 }

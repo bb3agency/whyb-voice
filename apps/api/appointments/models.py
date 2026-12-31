@@ -23,7 +23,8 @@ ReachBy = Literal["call", "whatsapp"]
 #: A WhatsApp about a booking, how it went, and what they tapped on it.
 MessageKind = Literal["booked", "reminder", "late", "after"]
 MessageStatus = Literal["queued", "sending", "sent", "refused", "failed", "not_delivered"]
-MessageAnswer = Literal["coming", "new_time", "cancel", "no", "call_me"]
+#: `wrote`: they answered in words, which we never read, instead of pressing a button.
+MessageAnswer = Literal["coming", "new_time", "cancel", "no", "call_me", "wrote"]
 By = Literal["person", "agent", "caller", "calendar", "system"]
 
 STATES: Final[tuple[str, ...]] = get_args(State)
@@ -125,6 +126,8 @@ class Appointment(PKMixin, TimestampMixin, Base):
     call_key: Mapped[str | None] = mapped_column(Text)
     #: Why no call is planned, as a code (`rules.NoCall`).
     no_call_reason: Mapped[str | None] = mapped_column(Text)
+    #: They said no to a WhatsApp about this booking on the call they made it on.
+    no_whatsapp: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
     calls_made: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     credential_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("integration_credentials.id", ondelete="SET NULL")
@@ -186,6 +189,11 @@ class AppointmentMessage(PKMixin, TimestampMixin, Base):
             "message_ref",
             postgresql_where=text("message_ref IS NOT NULL"),
         ),
+        Index(
+            "ix_appointment_messages_told_by",
+            "told_by",
+            postgresql_where=text("told_by IS NOT NULL"),
+        ),
     )
 
     tenant_id: Mapped[UUID] = _tenant()
@@ -195,6 +203,10 @@ class AppointmentMessage(PKMixin, TimestampMixin, Base):
     #: The step that gave them the time it speaks of (booked, moved or a new number).
     step_id: Mapped[UUID] = mapped_column(nullable=False)
     kind: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The message that speaks for this booking too: one goes to a number holding several at a time.
+    told_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("appointment_messages.id", ondelete="SET NULL")
+    )
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
     refusal_code: Mapped[str | None] = mapped_column(Text)
     language: Mapped[str | None] = mapped_column(Text)

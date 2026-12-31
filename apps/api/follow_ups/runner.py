@@ -962,6 +962,9 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
     ).first()
     if row is None or row[0] != "waiting" or row[1] != ref.step_id or row[2] != "live":
         return "stale"
+    if await _booked_since_they_enquired(session, ref.run_id):
+        await call_answered_elsewhere(session, ref)
+        return "stale"
     if ref.attempt > 0:
         return "dial"
     talked = (
@@ -1072,6 +1075,23 @@ async def _spoken_since_they_enquired(session: AsyncSession, run_id: UUID) -> bo
         {"rid": run_id, "missed": MISSED},
     )
     return talked
+
+
+async def _booked_since_they_enquired(session: AsyncSession, run_id: UUID) -> bool:
+    """Has a new person been given a booking since their enquiry, by whoever took it? Then the
+    call that asks what they came for has nothing left to ask."""
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM follow_up_runs r "
+                "JOIN follow_up_versions v ON v.id = r.version_id "
+                "JOIN appointments a ON a.phone_e164 = r.phone_e164 "
+                "AND a.created_at >= r.started_at AND a.state <> 'cancelled' "
+                "WHERE r.id = :rid AND v.trigger->>'kind' = 'new_lead')"
+            ),
+            {"rid": run_id},
+        )
+    )
 
 
 async def _spoken_since_missed(session: AsyncSession, run_id: UUID) -> bool | None:
@@ -1478,6 +1498,9 @@ async def _booking_asks_them(session: AsyncSession, run: Run) -> bool:
     """Does a booking of theirs for the very day this Follow-up reminds of place its own reminder,
     or has it? Then this call would be a second one about one visit. The Follow-up's messages
     still go."""
+    # Imported here: bookings reach this module.
+    from apps.api.appointments.messages import ABOUT_NOW
+
     trigger = (await version(session, run.version_id)).trigger
     if not isinstance(trigger, d.LeadDateTrigger) or trigger.offset_days > 0:
         return False
@@ -1491,7 +1514,9 @@ async def _booking_asks_them(session: AsyncSession, run: Run) -> bool:
                 "AND CAST(starts_at AT TIME ZONE 'Asia/Kolkata' AS date) = :day "
                 "AND (state = 'coming' OR (state = 'booked' AND (asked_at IS NOT NULL "
                 "OR call_booked_at IS NOT NULL OR call_kind = 'reminder' "
-                "OR no_call_reason = 'just_told'))))"
+                "OR no_call_reason = 'just_told' OR EXISTS (SELECT 1 FROM appointment_messages m "
+                "WHERE m.appointment_id = appointments.id AND m.kind = 'reminder' "
+                f"AND m.status IN ('queued', 'sending', 'sent') AND {ABOUT_NOW})))))"
             ),
             {"phone": run.phone_e164, "day": day},
         )

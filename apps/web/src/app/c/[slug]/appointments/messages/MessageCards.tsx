@@ -18,7 +18,7 @@ import { TickMark } from "../../agents/[agentId]/transfer/parts";
 import { calendarProblem, minutesWords } from "../appointmentWords";
 import { NOT_REACHED, STANDING, WORDS } from "./messageWords";
 import { AddAddress, Aside, ChatPreview, FigureField, LABEL, MomentCard, PAIR, PlainCard, ReachChoice, SelectField, Spoken, Trouble } from "./parts";
-import { messageOf, whatsAppIsDown, type Draft } from "./settingsDraft";
+import { messageOf, waitsThatFit, whatsAppIsDown, withWait, type Draft } from "./settingsDraft";
 
 /** "19:00" of "19:00:00". */
 const hourMinute = (value: string) => value.slice(0, 5);
@@ -134,7 +134,7 @@ export function BeforeTheTime({ draft, onChangeWords }: { draft: Draft; onChange
           values={["call", "whatsapp", "both"]}
           whatsapp={now.whatsapp.state}
           disabled={locked}
-          onChange={(next) => set({ reminder_by: next })}
+          onChange={(next) => set(withWait(now, { reminder_by: next }))}
         />
         {by === "both" ? <p className="mt-1.5 text-meta leading-5 text-ink-muted">{WORDS.bothLine}</p> : null}
       </div>
@@ -146,13 +146,13 @@ export function BeforeTheTime({ draft, onChangeWords }: { draft: Draft; onChange
           values={choices.reminder_minutes}
           words={minutesWords}
           disabled={locked}
-          onChange={(value) => set({ reminder_minutes: value })}
+          onChange={(value) => set(withWait(now, { reminder_minutes: value }))}
         />
         {by === "both" ? (
           <FigureField
             label={WORDS.thenCallAfter}
             value={now.reply_wait_minutes}
-            values={choices.reply_wait_minutes}
+            values={waitsThatFit(now)}
             words={minutesWords}
             disabled={locked}
             onChange={(value) => set({ reply_wait_minutes: value })}
@@ -221,7 +221,7 @@ export function IfTheyDoNotCome({ draft, onChangeWords }: { draft: Draft; onChan
         disabled={locked}
         onChange={(value) => set({ late_minutes: value })}
       />
-      {by === "whatsapp" ? <Aside icon={Phone}>{WORDS.anotherTime}</Aside> : null}
+      {by === "whatsapp" ? <Aside icon={Phone}>{now.calendar.credential_id ? WORDS.anotherTime : WORDS.anotherTimeAsked}</Aside> : null}
     </MomentCard>
   );
 }

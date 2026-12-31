@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.actions.schema import PreparedRequest
@@ -89,10 +90,17 @@ def preview(message: BookingMessage, *, language: str, details: Details) -> Prev
     """The message in WHYB Voice's words. A detail nobody knows yet stands as its name."""
     standard = _standard(PURPOSES[message])
     code = language if language in standard.bodies else templates.FALLBACK_LANGUAGE
-    body = standard.bodies[code]
+    return Preview(
+        title=standard.titles[code],
+        body=_filled(standard.bodies[code], standard, details),
+        buttons=standard.replies[code],
+    )
+
+
+def _filled(body: str, standard: templates.StandardTemplate, details: Details) -> str:
     for place, value in enumerate(_values(standard, details), start=1):
         body = body.replace("{{" + str(place) + "}}", value or f"[{standard.variables[place - 1]}]")
-    return Preview(title=standard.titles[code], body=body, buttons=standard.replies[code])
+    return body
 
 
 async def readiness(session: AsyncSession, message: BookingMessage) -> cm.Readiness:
@@ -108,6 +116,51 @@ async def readiness(session: AsyncSession, message: BookingMessage) -> cm.Readin
         if plain is not None and plain.routes:
             return plain
     return ready
+
+
+async def _goes_as(
+    session: AsyncSession, message: BookingMessage, *, agent_language: str | None
+) -> cm.Route | None:
+    ready = await readiness(session, message)
+    return cm.choose(ready, call_language=None, agent_language=agent_language)
+
+
+async def language_sent(
+    session: AsyncSession, message: BookingMessage, *, agent_language: str | None
+) -> str:
+    """The language it goes in now to a caller of this agent; before Meta lets it go, the one it
+    will."""
+    route = await _goes_as(session, message, agent_language=agent_language)
+    return route.language if route else language_for(message, agent_language=agent_language)
+
+
+async def sent_as(
+    session: AsyncSession, message: BookingMessage, *, language: str, details: Details
+) -> Preview:
+    """The message as it goes now, in the words the owner may have given it and through the
+    template that carries it; before Meta lets it go, in ours."""
+    route = await _goes_as(session, message, agent_language=language)
+    ours = preview(message, language=language, details=details)
+    if route is None or route.purpose is None:
+        return ours
+    held = (
+        await session.execute(
+            text(
+                "SELECT header, body, button FROM whatsapp_templates "
+                "WHERE account_id = :a AND name = :n AND language = :l"
+            ),
+            {"a": route.account_id, "n": route.template, "l": route.language},
+        )
+    ).first()
+    if held is None:
+        return ours
+    standard = _standard(route.purpose)
+    texts = (held.button or {}).get("texts")
+    return Preview(
+        title=str(held.header or ""),
+        body=_filled(str(held.body), standard, details),
+        buttons=tuple(str(one) for one in texts) if texts else ours.buttons,
+    )
 
 
 async def ensure_submitted(session: AsyncSession, *, tenant_id: UUID) -> bool:
@@ -153,7 +206,9 @@ __all__ = [
     "Tap",
     "ensure_submitted",
     "language_for",
+    "language_sent",
     "prepare",
     "preview",
     "readiness",
+    "sent_as",
 ]

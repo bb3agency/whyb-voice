@@ -125,6 +125,8 @@ async def resolve(session: AsyncSession, *, tenant_id: UUID) -> Resolved:
             late_on=of("late_on", platform.appointment_late_on),
             late_minutes=of("late_minutes", platform.appointment_late_minutes),
             after_talk_minutes=platform.appointment_after_talk_minutes,
+            least_notice_percent=platform.appointment_least_notice_percent,
+            late_lasts_minutes=platform.appointment_late_lasts_minutes,
             reminder_by=of("reminder_by", platform.appointment_reminder_by),
             reply_wait_minutes=of("reply_wait_minutes", platform.appointment_reply_wait_minutes),
             late_by=of("late_by", platform.appointment_late_by),

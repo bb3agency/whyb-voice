@@ -47,6 +47,7 @@ export const WORDS = {
   sendAfter: "Send it after the time",
   callAfter: "Call them after the time",
   anotherTime: "If they want another time, your agent calls and books it.",
+  anotherTimeAsked: "If they want another time, your agent calls and asks which one. You give it to them.",
 
   after: "After the visit",
   afterLine: "For people marked as arrived",

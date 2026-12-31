@@ -23,6 +23,7 @@ from apps.api.actions.execution import agent_language
 from apps.api.appointments import calendar_sync, calls, lists, messages, rules, service
 from apps.api.appointments import schemas as s
 from apps.api.appointments import settings as own
+from apps.api.appointments.agents import agents_follow
 from apps.api.appointments.models import CallKind, ReachBy, State
 from apps.api.compliance import dnc
 from apps.api.compliance.audit import write_audit
@@ -38,7 +39,6 @@ from apps.api.crm.lead_dial import calling_hours_reason
 from apps.api.crm.one_call import normalised_phone
 from apps.api.db.session import session_tenant, tenant_session
 from apps.api.ingest.service import PUBLISHED_AGENT
-from apps.api.reliability.engine_actions import sync_client_actions_now
 from apps.api.teach.routes import read_bounded_upload
 from apps.api.tenancy.own_words import words_for
 from apps.api.whatsapp import booking_messages
@@ -113,14 +113,28 @@ async def _shaped(
     last = {UUID(str(r[0])): (str(r[1]), r[2]) for r in found}
     never = await service.never_rung(session, rows)
     sent = await messages.latest(session, [row.id for row in rows])
-    figures = (await own.resolve(session, tenant_id=await session_tenant(session))).figures
+    tenant_id = await session_tenant(session)
+    figures = (await own.resolve(session, tenant_id=tenant_id)).figures
+    by_whatsapp = [
+        row.phone_e164
+        for row in rows
+        if row.phone_e164 is not None
+        and row.next_call_at is not None
+        and messages.goes_by(row.call_kind, figures, sent.get(row.id)) == "whatsapp"
+    ]
+    agreed = await messages.agreed(session, by_whatsapp, tenant_id=tenant_id)
     return [
         _out(
             row,
             last.get(row.id),
             now,
             never=row.id in never,
-            by=messages.goes_by(row.call_kind, figures, sent.get(row.id)),
+            by=messages.goes_by(
+                row.call_kind,
+                figures,
+                sent.get(row.id),
+                writes=not row.no_whatsapp and row.phone_e164 in agreed,
+            ),
             message=sent.get(row.id),
         )
         for row in rows
@@ -146,6 +160,9 @@ def _out(
         calendar = "problem"
     else:
         calendar = "in_step" if row.event_synced_version == row.version else "waiting"
+    planned = row.call_kind is not None and row.next_call_at is not None
+    # Only a WhatsApp was to go, and they have not agreed to any.
+    unreached = planned and by is None
     return s.AppointmentOut(
         id=row.id,
         starts_at=row.starts_at,
@@ -159,10 +176,17 @@ def _out(
         late=rules.is_late(row.state, row.starts_at, now=now),
         wanted_at=row.wanted_at,
         wanted_words=row.wanted_words,
-        next_call=s.NextCallOut(kind=row.call_kind, at=row.next_call_at, by=by or "call")
-        if row.call_kind is not None and row.next_call_at is not None and not never
+        next_call=s.NextCallOut(kind=row.call_kind, at=row.next_call_at, by=by)
+        if row.call_kind is not None
+        and row.next_call_at is not None
+        and by is not None
+        and not never
         else None,
-        no_call_reason="refused" if never else cast(Any, row.no_call_reason),
+        no_call_reason="refused"
+        if never
+        else "not_agreed"
+        if unreached
+        else cast(Any, row.no_call_reason),
         last_call=called,
         last_message=None
         if message is None
@@ -412,6 +436,7 @@ async def _settings(session: AsyncSession, tenant_id: UUID) -> s.AppointmentSett
         after_days=figures.after_days,
         after_at=figures.after_at,
         after_talk_minutes=figures.after_talk_minutes,
+        least_notice_percent=figures.least_notice_percent,
         whatsapp=s.BookingWhatsAppOut(**await messages.connection(session)),
         messages=[
             s.BookingMessageOut(**one)
@@ -540,6 +565,8 @@ async def save_settings(
     before = (was.shown, await messages.uses_whatsapp(session, was))
     await own.save(session, tenant_id=tenant_id, changes=changes)
     await _whatsapp_can_go(session, changes, tenant_id=tenant_id)
+    if changes.keys() & {"reminder_on", "reminder_by", "reminder_minutes", "reply_wait_minutes"}:
+        _the_call_still_fits((await own.resolve(session, tenant_id=tenant_id)).figures)
     await service.replan_all(session, tenant_id=tenant_id, now=datetime.now(UTC))
     await calendar_sync.ensure_rows(session, tenant_id=tenant_id)
     await _audit(
@@ -547,7 +574,7 @@ async def save_settings(
     )
     now_is = await own.resolve(session, tenant_id=tenant_id)
     if (now_is.shown, await messages.uses_whatsapp(session, now_is)) != before:
-        await _agents_follow(session)
+        await agents_follow(session)
     return await _settings(session, tenant_id)
 
 
@@ -583,13 +610,16 @@ async def _whatsapp_can_go(
     await booking_messages.ensure_submitted(session, tenant_id=tenant_id)
 
 
-async def _agents_follow(session: AsyncSession) -> None:
-    """The agents hold `answer_booking` only while the account keeps bookings here."""
-    rows = await session.execute(
-        text(f"SELECT id FROM agents WHERE {PUBLISHED_AGENT} ORDER BY id LIMIT 100")
-    )
-    for agent_id in rows.scalars().all():
-        await sync_client_actions_now(session, agent_id=UUID(str(agent_id)))
+def _the_call_still_fits(figures: rules.Figures) -> None:
+    """With both chosen, the wait for a reply has to leave time for the call after it."""
+    if not figures.reminder_on or figures.reminder_by != "both":
+        return
+    if figures.reply_wait_minutes > figures.longest_wait:
+        raise ProblemError.business_rule(
+            "appointment_reply_wait_too_long",
+            "That leaves no time for the call after the WhatsApp.",
+            remediation="Remind them earlier, or wait less for their reply.",
+        )
 
 
 # --- a list ---------------------------------------------------------------------------------

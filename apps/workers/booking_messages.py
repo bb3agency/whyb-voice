@@ -21,6 +21,7 @@ from arq import Retry
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.calling_window import ist_wall_clock
 
 from apps.api.actions import whatsapp as gate
 from apps.api.actions.schema import PreparedRequest
@@ -61,14 +62,49 @@ class _Later:
     reason: str
 
 
-def _still_wanted(row: service.Row, kind: MessageKind, now: datetime) -> bool:
+#: A reminder due to the minute is claimed a moment later.
+A_MOMENT: Final = timedelta(minutes=2)
+
+
+async def _why_not(
+    session: AsyncSession,
+    row: service.Row,
+    kind: MessageKind,
+    resolved: own.Resolved,
+    *,
+    now: datetime,
+) -> str | None:
+    """Why this message no longer fits the booking as it stands, or None: it is asked for minutes
+    before it goes, and one the night held is hours old."""
+    if not messages.still_on(kind, resolved):
+        return messages.SWITCHED_OFF
     if kind == "after":
-        return row.state == "arrived"
+        return None if row.state == "arrived" else messages.STALE
     if kind == "late":
-        return row.state in rules.AWAITED and row.starts_at <= now
+        if row.state not in rules.AWAITED or row.starts_at > now:
+            return messages.STALE
+        if ist_wall_clock(row.starts_at).date() != ist_wall_clock(now).date():
+            return messages.TOO_LATE
+        return messages.STALE if await service.no_late_word(session, row) else None
+    if row.state in rules.OVER or row.starts_at <= now:
+        return messages.STALE
+    if await service.on_a_closed_day(session, row, resolved):
+        return messages.STALE
     if kind == "reminder":
-        return row.state == "booked" and row.starts_at > now
-    return row.state not in rules.OVER and row.starts_at > now
+        if row.state != "booked":
+            return messages.STALE
+        if row.starts_at - now < resolved.figures.least_notice - A_MOMENT:
+            return messages.TOO_LATE
+    return None
+
+
+def _may_wait(row: service.Row, kind: MessageKind, due: datetime) -> bool:
+    """Whether a message the clock holds until `due` is still worth sending then."""
+    if kind == "after":
+        return True
+    if kind == "late":
+        return ist_wall_clock(due).date() == ist_wall_clock(row.starts_at).date()
+    return due < row.starts_at
 
 
 async def _claim(
@@ -95,17 +131,23 @@ async def _claim(
     resolved = await own.resolve(session, tenant_id=tenant_id)
 
     async def refuse(reason: str, *, account_id: UUID | None = None) -> str:
-        await messages.write(
+        if reason == messages.STALE:
+            await messages.pass_on(session, message_id, tenant_id=tenant_id)
+        for one in await messages.write(
             session, message_id, status="refused", reason=reason, account_id=account_id
-        )
-        fresh = await service.get(session, appointment_id)
-        if fresh.next_call_at is None or not fresh.call_by_person:
-            await service.replan(session, fresh, resolved, now=now)
+        ):
+            await messages.plan_again(session, one)
         log.info("booking_message_refused", extra={"message_id": str(message_id), "reason": reason})
         return f"refused {reason}"
 
-    if not found.current or row.phone_e164 is None or not _still_wanted(row, kind, now):
+    if row.no_whatsapp:
+        await messages.pass_on(session, message_id, tenant_id=tenant_id)
+        return await refuse(messages.DECLINED)
+    if not found.current or row.phone_e164 is None:
         return await refuse(messages.STALE)
+    why_not = await _why_not(session, row, kind, resolved, now=now)
+    if why_not is not None:
+        return await refuse(why_not)
     agent_id = row.agent_id or resolved.agent_id
     if agent_id is None:
         return await refuse(NO_AGENT)
@@ -115,8 +157,10 @@ async def _claim(
         )
     except gate.WhatsAppBlockedError as blocked:
         due = gate.goes_later_at(blocked.code, now)
-        if due is not None and (kind == "after" or due < row.starts_at or kind == "late"):
+        if due is not None and _may_wait(row, kind, due):
             await _put_off(session, message_id, due)
+            # A reminder keeps its distance from a confirmation that goes in the morning.
+            await messages.plan_again(session, appointment_id)
             return _Later(due, blocked.code)
         return await refuse(blocked.code)
     except gate.WhatsAppNotOptedInError as refused:
@@ -169,7 +213,7 @@ async def _put_off(session: AsyncSession, message_id: UUID, due: datetime) -> No
     """Left `queued`; `updated_at` holds when it goes, so the sweep knows one that has lost its
     job."""
     await session.execute(
-        text("UPDATE appointment_messages SET updated_at = :due WHERE id = :id"),
+        text("UPDATE appointment_messages SET updated_at = :due WHERE id = :id OR told_by = :id"),
         {"id": message_id, "due": due},
     )
 
@@ -208,14 +252,14 @@ async def send_booking_message(ctx: dict[str, Any], payload: dict[str, Any]) -> 
             await messages.write(session, message_id, status="queued")
         else:
             status = "sent" if answer.outcome == "sent" else "failed"
-            await messages.write(
+            for one in await messages.write(
                 session,
                 message_id,
                 status=status,
                 reason=None if status == "sent" else answer.reason,
                 ref=answer.ref,
-            )
-            await messages.plan_again(session, claimed.appointment_id)
+            ):
+                await messages.plan_again(session, one)
     try:
         async with tenant_session(tenant_id) as session:
             await cm.note(session, route=claimed.route, answer=answer)
@@ -249,7 +293,7 @@ async def close_lost_messages(session: AsyncSession, *, tenant_id: UUID, now: da
         await session.execute(
             text(
                 "UPDATE appointment_messages SET updated_at = now() WHERE status = 'queued' "
-                "AND updated_at < :late RETURNING id"
+                "AND told_by IS NULL AND updated_at < :late RETURNING id"
             ),
             {"late": now - OVERDUE},
         )

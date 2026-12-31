@@ -22922,7 +22922,7 @@ export interface components {
             needs_you: boolean;
             next_call: components["schemas"]["NextCallOut"] | null;
             /** No Call Reason */
-            no_call_reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day" | "no_whatsapp") | null;
+            no_call_reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day" | "no_whatsapp" | "not_agreed" | "not_reached") | null;
             /** Phone E164 */
             phone_e164: string | null;
             /**
@@ -23028,7 +23028,7 @@ export interface components {
             needs_you: boolean;
             next_call: components["schemas"]["NextCallOut"] | null;
             /** No Call Reason */
-            no_call_reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day" | "no_whatsapp") | null;
+            no_call_reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day" | "no_whatsapp" | "not_agreed" | "not_reached") | null;
             /** Phone E164 */
             phone_e164: string | null;
             /**
@@ -23155,6 +23155,8 @@ export interface components {
             late_minutes: number;
             /** Late On */
             late_on: boolean;
+            /** Least Notice Percent */
+            least_notice_percent: number;
             /** Messages */
             messages: components["schemas"]["BookingMessageOut"][];
             /** Own */
@@ -23846,7 +23848,7 @@ export interface components {
          */
         BookingMessageSentOut: {
             /** Answer */
-            answer: ("coming" | "new_time" | "cancel" | "no" | "call_me") | null;
+            answer: ("coming" | "new_time" | "cancel" | "no" | "call_me" | "wrote") | null;
             /**
              * At
              * Format: date-time
@@ -39803,7 +39805,7 @@ export interface components {
             /** Kind */
             kind: ("reminder" | "late" | "after" | "new_time") | null;
             /** Reason */
-            reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day" | "no_whatsapp") | null;
+            reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day" | "no_whatsapp" | "not_agreed" | "not_reached") | null;
         };
         /** NextOut */
         NextOut: {

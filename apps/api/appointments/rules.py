@@ -41,10 +41,16 @@ NoCall = Literal[
     "account",
     "closed_day",
     "no_whatsapp",
+    "not_agreed",
+    "not_reached",
 ]
 #: The business is closed that day, so nobody is asked to come until the owner says what becomes of
 #: the booking (D-1370).
 CLOSED_DAY: Final[NoCall] = "closed_day"
+#: They asked us to call and never picked up, so somebody of the business has to.
+NOT_REACHED: Final[NoCall] = "not_reached"
+#: Reasons only the owner can settle.
+OWNER_REASONS: Final[frozenset[str]] = frozenset({CLOSED_DAY, NOT_REACHED})
 
 
 def _name_words(name: str | None) -> frozenset[str]:
@@ -75,13 +81,27 @@ class Figures:
     #: How long after they took a time on a call a reminder of it is still too soon.
     after_talk_minutes: int
     #: How each of these reaches them, and how long a WhatsApp waits for its reply (D-1400).
-    reminder_by: ReminderBy = "call"
-    reply_wait_minutes: int = 30
-    late_by: ReachBy = "call"
-    after_on: bool = False
-    after_by: ReachBy = "whatsapp"
-    after_days: int = 1
-    after_at: time = time(11)
+    reminder_by: ReminderBy
+    reply_wait_minutes: int
+    late_by: ReachBy
+    after_on: bool
+    after_by: ReachBy
+    after_days: int
+    after_at: time
+    #: The share of the usual notice that must be left for a reminder to help.
+    least_notice_percent: int
+    #: How long after its own minute a late call is still worth making.
+    late_lasts_minutes: int
+
+    @property
+    def least_notice(self) -> timedelta:
+        return timedelta(minutes=self.reminder_minutes) * self.least_notice_percent / 100
+
+    @property
+    def longest_wait(self) -> int:
+        """The longest a WhatsApp reminder may wait for its reply with time left for the call."""
+        left = timedelta(minutes=self.reminder_minutes) - self.least_notice
+        return int(left.total_seconds() // 60)
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,11 +141,11 @@ def reminder_at(
 
     Its own minute first; the evening before when that minute is outside calling hours. One added
     after its minute has passed goes out at once, as long as the person is told in time to
-    matter: with less than half the usual notice left, a "reminder" is only noise.
+    matter: with little of the usual notice left (`least_notice`), a "reminder" is only noise.
 
     `talked_at`: when they took this time themselves on a call. Nobody is rung about a time they
     chose a moment ago, so the reminder keeps `after_talk_minutes` from that talk: later the same
-    day, or as calls open on the day they come, while it still leaves half the usual notice."""
+    day, or as calls open on the day they come, while it still leaves the least notice."""
     clear = now if talked_at is None else talked_at + timedelta(minutes=figures.after_talk_minutes)
     wanted = own_minute(starts_at, figures)
     if wanted >= max(now, clear):
@@ -134,7 +154,7 @@ def reminder_at(
     if clear > now and (day := ist_wall_clock(starts_at).date()) > ist_wall_clock(soonest).date():
         soonest = datetime.combine(day, DEFAULT_WINDOW[0], IST)
     left = starts_at - soonest
-    return soonest if left >= timedelta(minutes=figures.reminder_minutes) / 2 else None
+    return soonest if left >= figures.least_notice else None
 
 
 def late_at(starts_at: datetime, figures: Figures, *, now: datetime) -> datetime | None:
@@ -144,7 +164,7 @@ def late_at(starts_at: datetime, figures: Figures, *, now: datetime) -> datetime
         return None
     if wanted >= now:
         return wanted
-    grace = timedelta(minutes=figures.late_minutes)
+    grace = timedelta(minutes=figures.late_lasts_minutes)
     return now if now - wanted <= grace and within_window(ist_wall_clock(now)) else None
 
 
@@ -159,7 +179,7 @@ def called_after(sent_at: datetime, starts_at: datetime, figures: Figures) -> da
     """When somebody who has not answered a reminder's WhatsApp is called about it, or None when
     that would no longer come before their time."""
     at = next_open(sent_at + timedelta(minutes=figures.reply_wait_minutes))
-    return at if at < starts_at else None
+    return at if starts_at - at >= figures.least_notice else None
 
 
 def plan(
@@ -174,6 +194,7 @@ def plan(
     closed: bool = False,
     talked_at: datetime | None = None,
     arrived_at: datetime | None = None,
+    answered_at: datetime | None = None,
     after_done: bool = False,
 ) -> Planned | NoCall:
     """The next call of an appointment as it stands now, or why there is none.
@@ -201,7 +222,9 @@ def plan(
                 return Planned("reminder", at)
             alone = reminder_at(starts_at, figures, now=now)
             why = "too_late" if alone is None else "just_told"
-    if figures.late_on and state in AWAITED and not called_late:
+    # Somebody who has told us since their time that they are coming is not asked where they are.
+    heard = answered_at is not None and answered_at >= starts_at
+    if figures.late_on and state in AWAITED and not called_late and not heard:
         at = late_at(starts_at, figures, now=now)
         if at is not None:
             return Planned("late", at)
@@ -209,12 +232,24 @@ def plan(
 
 
 def next_try(
-    planned: Planned, *, starts_at: datetime, figures: Figures, now: datetime
+    planned: Planned,
+    *,
+    starts_at: datetime,
+    figures: Figures,
+    now: datetime,
+    asked_for: bool = False,
 ) -> Planned | None:
     """The try after one nobody answered, or None when they are used up or the time is near.
 
-    Only a reminder is tried again: a second late call rings somebody who is not coming."""
-    if planned.kind != "reminder" or planned.attempt >= figures.tries:
+    Only a reminder and a call they asked for are tried again: a second late call rings somebody who
+    is not coming."""
+    if planned.attempt >= figures.tries:
+        return None
+    if asked_for and planned.kind in ("after", "new_time"):
+        # They asked us to call, so it is tried again whatever their time was.
+        at = next_open(now + timedelta(minutes=figures.retry_minutes))
+        return Planned(planned.kind, at, planned.attempt + 1)
+    if planned.kind != "reminder":
         return None
     at = now + timedelta(minutes=figures.retry_minutes)
     if at >= starts_at or not within_window(ist_wall_clock(at)):
@@ -223,7 +258,7 @@ def next_try(
 
 
 def needs_owner(state: State, no_call_reason: str | None) -> bool:
-    return state in NEEDS_OWNER or no_call_reason == CLOSED_DAY
+    return state in NEEDS_OWNER or no_call_reason in OWNER_REASONS
 
 
 def is_late(state: State, starts_at: datetime, *, now: datetime) -> bool:
@@ -235,7 +270,9 @@ __all__ = [
     "CLOSED_DAY",
     "NAMED_BY_A_PERSON",
     "NEEDS_OWNER",
+    "NOT_REACHED",
     "OVER",
+    "OWNER_REASONS",
     "UNANSWERED",
     "Figures",
     "NoCall",

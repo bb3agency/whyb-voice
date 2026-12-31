@@ -45,9 +45,6 @@ BOOKED_PER_TICK: Final = 50
 STALE_REASON: Final = "The booking changed, so this call was not needed."
 #: And on a reminder nobody may place before the time it reminds of.
 NO_TIME_LEFT_REASON: Final = "They could not be called before their time."
-#: A late call booked but not dialled within this long of its moment is no longer worth placing:
-#: they have come, or are not coming.
-LATE_CALL_LASTS: Final = timedelta(minutes=30)
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,14 +75,15 @@ def parse_key(key: str | None) -> CallRef | None:
 
 
 async def _somebody_arrived(session: AsyncSession, now: datetime) -> bool:
-    """Has anybody been marked as arrived today? A desk that marks nobody would have everyone in
-    its waiting room rung to ask where they are."""
+    """Has anybody booked for today been marked as arrived today? A desk that marks nobody would
+    have everyone in its waiting room rung to ask where they are, and one that ticks yesterday's
+    this morning is not marking today's."""
     start, end = service.day_bounds(ist_wall_clock(now).date())
     return bool(
         await session.scalar(
             text(
                 "SELECT EXISTS (SELECT 1 FROM appointments WHERE arrived_at >= :start "
-                "AND arrived_at < :end)"
+                "AND arrived_at < :end AND starts_at >= :start AND starts_at < :end)"
             ),
             {"start": start, "end": end},
         )
@@ -96,14 +94,14 @@ async def _marked_since(session: AsyncSession, row: service.Row) -> bool:
     """Has anybody been marked as arrived since this booking's time? Then its desk was marking when
     this person should have come, and theirs was not. One marked in the morning says nothing of the
     afternoon, and "we missed you" to somebody who came is worse than no message."""
-    _, end = service.day_bounds(ist_wall_clock(row.starts_at).date())
+    start, end = service.day_bounds(ist_wall_clock(row.starts_at).date())
     return bool(
         await session.scalar(
             text(
                 "SELECT EXISTS (SELECT 1 FROM appointments WHERE arrived_at >= :since "
-                "AND arrived_at < :end)"
+                "AND arrived_at < :end AND starts_at >= :start AND starts_at < :end)"
             ),
-            {"since": row.starts_at, "end": end},
+            {"since": row.starts_at, "start": start, "end": end},
         )
     )
 
@@ -130,9 +128,16 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
             # Spoken of on the call just booked for another of this number's.
             continue
         kind = row.call_kind
-        assert kind is not None and row.phone_e164 is not None
+        assert kind is not None
+        if row.phone_e164 is None:
+            # Erased, or its number taken away, since the call was planned.
+            await _no_call(session, appointment_id, "no_number")
+            continue
         if kind == "late" and not (marks_arrivals or row.call_by_person):
             # Not "off": the business has its late calls on, and the page would say otherwise.
+            await _no_call(session, appointment_id, "answered")
+            continue
+        if kind == "late" and not row.call_by_person and await service.no_late_word(session, row):
             await _no_call(session, appointment_id, "answered")
             continue
         if not row.call_by_person and await service.on_a_closed_day(session, row, resolved):
@@ -140,7 +145,9 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
             await service.replan(session, row, resolved, now=now)
             continue
         assert row.next_call_at is not None
-        if kind == "late" and now - row.next_call_at > LATE_CALL_LASTS:
+        if kind == "late" and now - row.next_call_at > timedelta(
+            minutes=resolved.figures.late_lasts_minutes
+        ):
             await _no_call(session, appointment_id, "answered")
             continue
         if not (row.call_by_person or _switched_on(resolved, kind)):
@@ -169,6 +176,8 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         others = (
             await service.also_in_the_call(session, row, within=resolved.one_call, now=now)
             if kind in ("reminder", "late")
+            else await service.also_after(session, row)
+            if kind == "after"
             else []
         )
         await session.execute(
@@ -217,7 +226,11 @@ async def _goes_in_writing(
     if kind not in MESSAGE_KINDS:
         return False
     sent = (await messages.about_now(session, row.id)).get(kind)
-    if messages.goes_by(kind, resolved.figures, sent) != "whatsapp":
+    by = messages.goes_by(kind, resolved.figures, sent, writes=not row.no_whatsapp)
+    if by is None:
+        await _no_call(session, row.id, "not_agreed")
+        return True
+    if by == "call":
         return False
     await messages.queue(session, row.id, kind, tenant_id=tenant_id)
     await service.replan(session, row, resolved, now=now)
@@ -294,7 +307,14 @@ async def still_wanted(session: AsyncSession, ref: CallRef, *, now: datetime | N
         return row.state == "wants_time"
     if ref.kind == "after":
         return True
-    return row.state != "wants_time" and moment - row.call_booked_at <= LATE_CALL_LASTS
+    lasts = timedelta(minutes=(await _figures(session)).late_lasts_minutes)
+    if row.state == "wants_time" or moment - row.call_booked_at > lasts:
+        return False
+    return row.call_by_person or not await service.no_late_word(session, row)
+
+
+async def _figures(session: AsyncSession) -> rules.Figures:
+    return (await own.resolve(session, tenant_id=await session_tenant(session))).figures
 
 
 async def comes_in_time(session: AsyncSession, ref: CallRef, *, at: datetime) -> bool:
@@ -621,20 +641,30 @@ async def _record(
         )
     if ended in ("missed", "unplaced"):
         planned = rules.Planned(ref.kind, row.call_booked_at or now, ref.attempt)
-        again = rules.next_try(planned, starts_at=row.starts_at, figures=resolved.figures, now=now)
-        if again is not None and row.state == "booked":
+        again = rules.next_try(
+            planned,
+            starts_at=row.starts_at,
+            figures=resolved.figures,
+            now=now,
+            asked_for=row.call_by_person,
+        )
+        still = {"after": "arrived", "new_time": "wants_time"}.get(ref.kind, "booked")
+        if again is not None and row.state == still:
             if rang:
                 await service.note(session, row.id, f"{ref.kind}_tried", by, tenant_id=tenant_id)
             await session.execute(
                 text(
                     "UPDATE appointments SET call_kind = :kind, call_attempt = :attempt, "
-                    "next_call_at = :at, no_call_reason = NULL WHERE id = :id"
+                    "call_by_person = :person, next_call_at = :at, "
+                    "no_call_reason = NULL WHERE id = :id"
                 ),
                 {
                     "id": row.id,
                     "kind": again.kind,
                     "attempt": again.attempt,
                     "at": again.at,
+                    # What they asked for is a call each time it is tried.
+                    "person": row.call_by_person and again.kind != "reminder",
                 },
             )
             return
@@ -649,7 +679,13 @@ async def _record(
     await service.replan(session, fresh, resolved, now=now)
     if kind == "refused":
         why: rules.NoCall = "refused" if rule in PERSON_LEVEL_REFUSALS else "account"
+        if ended == "unplaced" and fresh.starts_at - now < resolved.figures.least_notice:
+            # Not made in time. With time left it waits as the account's own stop does, for
+            # `service.replan_stopped` to plan it again.
+            why = "too_late"
         await _no_call(session, row.id, why)
+    elif ref.kind == "after" and kind == "missed" and row.call_by_person:
+        await _no_call(session, row.id, rules.NOT_REACHED)
     log.info(
         "appointment_call_ended",
         extra={"appointment_id": str(row.id), "kind": ref.kind, "ended": ended},

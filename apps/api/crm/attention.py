@@ -1735,10 +1735,11 @@ async def rights_requests_due(
 
 _BOOKINGS_WAITING_SQL: Final = (
     "SELECT id, name, state, starts_at, wanted_at, updated_at, count(*) OVER () AS matching "
-    "FROM appointments WHERE state = ANY(:needs) "
+    "FROM appointments WHERE (state = ANY(:needs) OR no_call_reason = :not_reached) "
     "AND no_call_reason IS DISTINCT FROM 'closed_day' AND (starts_at > now() "
     # Asked for on the late call, once their own time had passed: waited for until the new one.
-    "OR (state = 'wants_time' AND coalesce(wanted_at, starts_at + interval '1 day') > now())) "
+    "OR (state = 'wants_time' AND coalesce(wanted_at, starts_at + interval '1 day') > now()) "
+    "OR (no_call_reason = :not_reached AND updated_at > now() - interval '2 days')) "
     "ORDER BY starts_at, id LIMIT :limit"
 )
 
@@ -1788,11 +1789,12 @@ async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT)
     """Bookings only the owner can settle while there is time to: somebody asked for another time
     that has not passed, did not pick up before their own (a LIVE state, D-1332), or is booked on a
     day the business is closed. Named as `hot_leads` is, never by the number."""
-    from apps.api.appointments.rules import NEEDS_OWNER
+    from apps.api.appointments.rules import NEEDS_OWNER, NOT_REACHED
 
     rows = (
         await session.execute(
-            text(_BOOKINGS_WAITING_SQL), {"needs": sorted(NEEDS_OWNER), "limit": limit}
+            text(_BOOKINGS_WAITING_SQL),
+            {"needs": sorted(NEEDS_OWNER), "not_reached": NOT_REACHED, "limit": limit},
         )
     ).all()
     words = await caller_words_for(session, await session_tenant(session)) if rows else None
@@ -1809,7 +1811,9 @@ async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT)
                 id=str(row[0]),
                 title=f"{who} wants another time"
                 if row[2] == "wants_time"
-                else f"{who} did not answer the reminder",
+                else f"{who} did not answer the reminder"
+                if row[2] == "no_answer"
+                else f"{who} asked for a call and did not pick up",
                 detail=booked,
                 rule=None,
                 occurred_at=row[5],

@@ -21,6 +21,15 @@ FIGURES = Figures(
     late_on=False,
     late_minutes=10,
     after_talk_minutes=180,
+    reminder_by="call",
+    reply_wait_minutes=30,
+    late_by="call",
+    after_on=False,
+    after_by="whatsapp",
+    after_days=1,
+    after_at=time(11),
+    least_notice_percent=50,
+    late_lasts_minutes=30,
 )
 
 

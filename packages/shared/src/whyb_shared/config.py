@@ -1158,6 +1158,12 @@ class Settings(BaseSettings):
     appointment_retry_minutes: int = Field(default=20, ge=10, le=240)
     #: A reminder keeps this far from the call on which they took the time (D-1382).
     appointment_after_talk_minutes: int = Field(default=180, ge=30, le=1440)
+    #: The share of the usual notice that must be left for a reminder to be worth sending, how long
+    #: after its own minute a late call still is, and how long after their time somebody may still
+    #: change a booking by phone.
+    appointment_least_notice_percent: int = Field(default=50, ge=10, le=100)
+    appointment_late_lasts_minutes: int = Field(default=30, ge=5, le=240)
+    appointment_change_after_minutes: int = Field(default=60, ge=0, le=720)
     #: Bookings of one number no further apart than this are one call (D-1370).
     appointment_one_call_minutes: int = Field(default=60, ge=0, le=720)
     appointment_late_on: bool = False

@@ -200,12 +200,28 @@ for each message, so all of it starts off. Every business that takes bookings ha
 
 **How each reaches them** is the client's: `reminder_by` is `call`, `whatsapp` or `both`; `late_by`
 and `after_by` are `call` or `whatsapp`. With `both`, the call follows the WhatsApp after
-`reply_wait_minutes` unless they answered, and at once when no WhatsApp could go.
+`reply_wait_minutes` unless they answered, by a button or in words we do not read, and at once when
+no WhatsApp could go. A wait that leaves no time for the call is refused: `least_notice_percent` of
+the usual notice must be left, as for every reminder.
 
 **Consent.** Nobody is messaged who has not agreed to it themselves (`compliance/consent`): a yes on
 a call, a form, or a message of theirs. While a booking would send one, the booking action asks for
 that yes on the call. The desk cannot say it for somebody. Without it a reminder is a call where
-`both` is chosen, and none (`no_whatsapp`) where only WhatsApp is.
+`both` is chosen, and none (`no_whatsapp`) where only WhatsApp is. A no on the call they book on
+stands for that booking (`appointments.no_whatsapp`) over an older yes. The page promises a WhatsApp
+only to somebody who has agreed (`not_agreed` otherwise), and the agent asks only while Meta lets
+one go (`appointments/agents.asking_follows`).
+
+**Who is left alone (D-1402).** Asked again at the last moment, by the message and by the call:
+
+- switched off since, on a closed day, or too late to help (a late word goes the same day only);
+- nobody is told they were missed who has said since that they are coming, has spoken with the
+  business since, came for another booking of that day, or has booked a newer one;
+- the desk's marks count only for bookings of that day: ticking yesterday's says nothing of today;
+- a reminder keeps `appointment_after_talk_minutes` from the confirmation too;
+- several bookings of one number at one minute are one message (`told_by`), and one call after the
+  visit; a tap answers for all of them;
+- a new person who has been given a booking since is not rung as a new enquiry.
 
 **Once.** `appointment_messages` is unique on the booking, the kind and the step that gave the time;
 a moved booking is a new time. The worker (`workers/booking_messages`) claims a row before it sends,
@@ -215,3 +231,5 @@ taken to be on their phone.
 **A tap** names the message by Meta's `context.id` and carries our own payload. Coming and cancel are
 the same as on a call. Another time leaves the booking waiting for the owner and has the agent call
 them to choose one (`call_kind = new_time`). Call me has the agent call them now.
+Either call is placed once however often they tap, tried again by the client's own figures, and then
+told to the owner (`not_reached`). A cancel after the time changes nothing.

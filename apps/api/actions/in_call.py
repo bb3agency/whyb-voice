@@ -488,7 +488,9 @@ async def _run_in_call_action(
                 # Deferred: bookings reach this module through the actions their agents carry.
                 from apps.api.appointments.from_call import keep as keep_booking
 
-                await keep_booking(session, tool=tool, payload=result.payload, args=args, call=call)
+                kept = await keep_booking(
+                    session, tool=tool, payload=result.payload, args=args, call=call
+                )
                 if books and spoken is not None and call.caller_e164:
                     await keep_spoken(
                         session,
@@ -496,6 +498,12 @@ async def _run_in_call_action(
                         recipient_e164=call.caller_e164,
                         spoken=spoken,
                     )
+                    if kept is not None and spoken.answer != "unknown":
+                        from apps.api.appointments.messages import answered_on_call
+
+                        await answered_on_call(
+                            session, kept, wants=spoken.answer == "yes", tenant_id=tenant_id
+                        )
     if not result.ok and result.status in NOTHING_SENT:
         await _give_back_limit(tool, call)
     if result.status in CONNECTION_BROKEN:
