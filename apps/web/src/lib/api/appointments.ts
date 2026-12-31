@@ -212,6 +212,15 @@ export function useTakeWantedTime(session: Session): UseMutationResult<Appointme
   });
 }
 
+/** They are to come although the business is closed that day, and are reminded as ever. */
+export function useKeepAppointment(session: Session): UseMutationResult<Appointment, Error, string> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => apiRequest<Appointment>(session, `${one(id)}/keep`, { method: "POST" }),
+    onSettled: (saved) => settle(client, session.orgSlug, saved),
+  });
+}
+
 export function useCallNow(session: Session): UseMutationResult<Appointment, Error, string> {
   const client = useQueryClient();
   return useMutation({

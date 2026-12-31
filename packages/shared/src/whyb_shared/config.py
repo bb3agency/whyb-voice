@@ -1152,6 +1152,8 @@ class Settings(BaseSettings):
     appointment_evening_hour: int = Field(default=19, ge=16, le=20)
     appointment_tries: int = Field(default=1, ge=0, le=3)
     appointment_retry_minutes: int = Field(default=20, ge=10, le=240)
+    #: Bookings of one number no further apart than this are one call (D-1370).
+    appointment_one_call_minutes: int = Field(default=60, ge=0, le=720)
     appointment_late_on: bool = False
     appointment_late_minutes: int = Field(default=10, ge=5, le=120)
     #: How long a booking lasts when nobody says.

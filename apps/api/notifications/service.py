@@ -84,6 +84,7 @@ _ATTENTION_TONE: Final[dict[str, Tone]] = {
     "whatsapp_stopped": "warning",
     "papers_refused": "warning",
     "booking_needs_you": "warning",
+    "booking_cancelled": "warning",
 }
 
 #: A "needs you" call where the caller asked to be called back says so (W4.3). The others keep

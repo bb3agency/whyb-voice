@@ -1867,6 +1867,8 @@ AttentionKind = Literal[
     "papers_refused",
     # D-1332: a booking whose person wants another time or did not answer (a LIVE state).
     "booking_needs_you",
+    # D-1370: a booking somebody cancelled on a call, while its time can still be given away.
+    "booking_cancelled",
 ]
 
 

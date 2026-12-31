@@ -120,11 +120,12 @@ async def test_one_long_name_does_not_refuse_the_whole_list() -> None:
     assert (added.status_code, added.json().get("added")) == (200, 1)
 
 
-async def test_a_second_child_at_one_time_is_left_out_and_not_called_already_there() -> None:
+async def test_a_second_child_at_one_time_is_added_beside_the_first() -> None:
+    """Until D-1371 one number held one booking a minute, and the second child was left out."""
     tenant_id, _, _ = await clinic()
     await book(tenant_id, soon(), name="Anu")
     owner = await _owner(tenant_id)
     rows = [{"name": n, "phone": RAVI, "starts_at": soon().isoformat()} for n in ("Anu", "Bala")]
     async with _client() as client:
         done = await client.post(f"{BASE}/list", json={"rows": rows}, headers=owner)
-    assert done.json() == {"added": 0, "already_there": 1, "left_out": 1}
+    assert done.json() == {"added": 1, "already_there": 1, "left_out": 0}

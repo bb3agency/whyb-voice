@@ -288,8 +288,8 @@ Footer reason lines:
 
 | # | Subject | Heading | Says | Button |
 |---|---|---|---|---|
-| L1 | {the call's outcome}: a call your AI agent flagged · A call your AI agent flagged for you (prefixed "Test call: " for the business's own test calls) | Someone is waiting for you (Your test call was flagged) | The person: name and whole number (D-1364). The redacted summary; the stage by the business's own name; why. | Open the lead |
-| L2 | A caller needs your team: {agent} | A caller needs your team | The person: name and full number. Which agent asks; the redacted summary; time, reasons, what the agent noted. | Open the call |
+| L1 | {the call's outcome}: a call your AI agent flagged · A call your AI agent flagged for you (prefixed "Test call: " for the business's own test calls) | Someone is waiting for you (Your test call was flagged; {Booking} cancelled on a call, which is the subject too, when that is all the call came to, D-1370) | The person: name and whole number (D-1364). The redacted summary; the stage by the business's own name; why. | Open the lead |
+| L2 | A caller needs your team: {agent} (Cancelled on a call: {agent}) | A caller needs your team (Cancelled on a call) | The person: name and full number. Which agent asks; the redacted summary; time, reasons, what the agent noted. | Open the call |
 
 Both carry the person's whole number, written as the screens write it, so whoever reads the mail
 can ring them, and a redacted summary (`redact()`): a number said on the call stays hidden. The

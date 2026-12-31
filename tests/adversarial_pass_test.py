@@ -1615,6 +1615,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ),
     ("POST", "/v1/appointments/{appointment_id}/arrived", {"arrived": True}, {}),
     ("POST", "/v1/appointments/{appointment_id}/take-wanted-time", {}, {}),
+    ("POST", "/v1/appointments/{appointment_id}/keep", {}, {}),
     ("POST", "/v1/appointments/{appointment_id}/call-now", {}, {}),
     ("POST", "/v1/appointments/{appointment_id}/cancel", {}, {}),
     ("GET", "/v1/follow-ups/{follow_up_id}", {}, {}),

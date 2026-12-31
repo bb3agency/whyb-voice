@@ -19,6 +19,7 @@ from typing import Final, Literal
 
 from whyb_shared.calling_window import IST, ist_wall_clock, parse_clock
 
+from apps.api.appointments.rules import two_people
 from apps.api.campaigns.list_numbers import whole_numbers
 from apps.api.campaigns.list_table import PeopleTable, guess_roles
 from apps.api.crm.import_columns import fold
@@ -287,7 +288,7 @@ def read(
     today = ist_wall_clock(now).date()
     bookings: list[Booking] = []
     left: list[Skipped] = []
-    seen: set[tuple[str, datetime]] = set()
+    seen: dict[tuple[str, datetime], list[str | None]] = {}
 
     def cell(row: Sequence[str], part: Part) -> str:
         index = where.get(part)
@@ -339,18 +340,20 @@ def read(
         if starts_at <= now:
             left.append(Skipped(number, "past", said))
             continue
-        if (phone, starts_at) in seen:
+        # "10 am, 98765 43210, Ravi": what stands before the number is not always who it is.
+        found = _name_alone(cell(row, "name"))
+        if not found and cell(row, "name"):
+            found = _name_alone(others)
+        name = found[:_NAME_MAX].strip() or None
+        already = seen.setdefault((phone, starts_at), [])
+        if any(not two_people(one, name) for one in already):
             left.append(Skipped(number, "twice", said))
             continue
-        seen.add((phone, starts_at))
-        # "10 am, 98765 43210, Ravi": what stands before the number is not always who it is.
-        name = _name_alone(cell(row, "name"))
-        if not name and cell(row, "name"):
-            name = _name_alone(others)
+        already.append(name)
         bookings.append(
             Booking(
                 number,
-                name[:_NAME_MAX].strip() or None,
+                name,
                 phone,
                 starts_at,
                 cell(row, "with_whom")[:_NAME_MAX].strip() or None,

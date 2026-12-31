@@ -14,6 +14,7 @@ import {
   useAppointment,
   useCallNow,
   useCancelAppointment,
+  useKeepAppointment,
   useTakeWantedTime,
   type Appointment,
   type AppointmentStep,
@@ -22,7 +23,7 @@ import type { OwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { say, sayWith } from "@/lib/words/say";
 
-import { bookedLine, dayFirst, dayInside, dayOf, noCallWords, stepLines, timeOf, whoOf, type StepLine } from "./appointmentWords";
+import { CLOSED_THAT_DAY, bookedLine, dayFirst, dayInside, dayOf, noCallWords, stepLines, timeOf, whoOf, type StepLine } from "./appointmentWords";
 import { PersonForm, typedOf } from "./PersonForm";
 
 type Editing = "time" | "all" | "again" | null;
@@ -34,6 +35,7 @@ export function PersonDrawer({
   words,
   refusal,
   mayWrite,
+  mayMark,
   onArrived,
   onMoved,
   onClose,
@@ -42,7 +44,9 @@ export function PersonDrawer({
   today: ISODate;
   words: OwnWords;
   mayWrite: boolean;
-  /** Why they may not, or null while that is not known. */
+  /** Whether they may mark who came and put somebody down again, as staff do. */
+  mayMark: boolean;
+  /** Why they may not change it, or null while that is not known. */
   refusal: string | null;
   onArrived: (item: Appointment, arrived: boolean) => void;
   /** It now stands on this day. */
@@ -67,7 +71,7 @@ export function PersonDrawer({
           }}
         />
       ) : (
-        <Person {...{ item, today, words, refusal, mayWrite, onArrived, onMoved, onClose }} onEdit={setEditing} />
+        <Person {...{ item, today, words, refusal, mayWrite, mayMark, onArrived, onMoved, onClose }} onEdit={setEditing} />
       )}
     </FootedDrawer>
   );
@@ -79,6 +83,7 @@ function Person({
   words,
   refusal,
   mayWrite,
+  mayMark,
   onArrived,
   onMoved,
   onClose,
@@ -125,6 +130,7 @@ function Person({
       </div>
 
       {item.state === "wants_time" ? <WantedTime item={item} today={today} mayWrite={mayWrite} onEdit={onEdit} onMoved={onMoved} /> : null}
+      {item.no_call_reason === "closed_day" ? <ClosedDay item={item} mayWrite={mayWrite} onEdit={onEdit} /> : null}
       {item.calendar === "problem" ? (
         <p className="text-body text-warn">
           {sayWith("Google Calendar does not have this. {link}", {
@@ -139,9 +145,10 @@ function Person({
 
       <Steps item={item} steps={read.data?.steps} today={today} error={read.data ? null : read.error} onRetry={() => void read.refetch()} />
 
-      {mayWrite ? (
+      {mayWrite || mayMark ? (
         <Buttons
           item={item}
+          mayWrite={mayWrite}
           words={words}
           due={due}
           today={today}
@@ -151,9 +158,8 @@ function Person({
           }}
           onEdit={onEdit}
         />
-      ) : refusal ? (
-        <p className="text-meta text-ink-muted">{refusal}</p>
       ) : null}
+      {!mayWrite && refusal ? <p className="text-meta text-ink-muted">{refusal}</p> : null}
     </div>
   );
 }
@@ -215,6 +221,41 @@ function WantedTime({
   );
 }
 
+/** Booked on a day the business has since closed (D-1370): nobody reminds them until this is answered. */
+function ClosedDay({ item, mayWrite, onEdit }: { item: Appointment; mayWrite: boolean; onEdit: (what: "time") => void }) {
+  const { session } = useClientRealm();
+  const keep = useKeepAppointment(session);
+  const keeping = useActionFeedback(keep, { errorDisplay: "inline", successToast: say("Saved") });
+  return (
+    <div data-place="festival" className="rounded-[0.875rem] bg-(--place-tint) p-3.5">
+      <p className="text-heading text-(--place)">{CLOSED_THAT_DAY}</p>
+      <p className="text-body text-ink">No reminder goes out until it is kept, moved or cancelled.</p>
+      {mayWrite ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <ActionButton
+            variant="primary-sm"
+            className="flex-auto"
+            status={keeping.status}
+            retryable={keeping.retryable}
+            pendingLabel={say("Saving…")}
+            onClick={() => keeping.run(item.id)}
+          >
+            {say("Keep it")}
+          </ActionButton>
+          <ActionButton variant="secondary-sm" disabled={keep.isPending} onClick={() => onEdit("time")}>
+            {say("Another time")}
+          </ActionButton>
+        </div>
+      ) : null}
+      {keep.error ? (
+        <div className="mt-3">
+          <ProblemNotice error={keep.error} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 const DOT: Record<StepLine["tone"], string> = {
   ok: "bg-brand",
   warn: "bg-chart-warn",
@@ -238,7 +279,8 @@ function Steps({
   if (error) return <ProblemNotice what={say("What happened so far did not load.")} error={error} onRetry={onRetry} />;
   if (!steps) return <Skeleton rows={2} label={say("Loading what happened so far")} />;
   const next = item.next_call;
-  const none = next || item.phone_e164 === null ? null : noCallWords(item.no_call_reason);
+  // A closed day is said over this, with what to do about it.
+  const none = next || item.phone_e164 === null || item.no_call_reason === "closed_day" ? null : noCallWords(item.no_call_reason);
   return (
     <ol aria-label={say("What happened so far")} className="space-y-3.5">
       {next ? (
@@ -271,6 +313,7 @@ function Step({ dot, title, line }: { dot: string; title: string; line: string |
 
 function Buttons({
   item,
+  mayWrite,
   words,
   due,
   today,
@@ -278,6 +321,7 @@ function Buttons({
   onEdit,
 }: {
   item: Appointment;
+  mayWrite: boolean;
   words: OwnWords;
   /** Its day has come, so they can have arrived. */
   due: boolean;
@@ -308,6 +352,7 @@ function Buttons({
         {say("They have not arrived")}
       </ActionButton>
     );
+  if (!mayWrite && !due) return null;
   return (
     <div className="flex flex-wrap gap-2">
       {call.error ? (
@@ -315,7 +360,7 @@ function Buttons({
           <ProblemNotice what={say("The call did not go out")} error={call.error} />
         </div>
       ) : null}
-      {item.phone_e164 ? (
+      {mayWrite && item.phone_e164 ? (
         <ActionButton
           variant="secondary-sm"
           className="flex-auto"
@@ -335,9 +380,11 @@ function Buttons({
           {say("Arrived")}
         </ActionButton>
       ) : null}
-      <ActionButton variant="secondary-sm" className="text-danger!" onClick={() => setAsking(true)}>
-        {say("Cancel it")}
-      </ActionButton>
+      {mayWrite ? (
+        <ActionButton variant="secondary-sm" className="text-danger!" onClick={() => setAsking(true)}>
+          {say("Cancel it")}
+        </ActionButton>
+      ) : null}
       {asking ? (
         <ConfirmDialog
           title={say("Cancel this {booking}?", { booking: words.booking })}

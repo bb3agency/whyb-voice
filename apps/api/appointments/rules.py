@@ -16,7 +16,9 @@ from apps.api.appointments.models import CallKind, Source, State
 
 #: States in which a reminder still has a question to ask, and a late call somebody to ask about.
 _ASKABLE: Final[frozenset[State]] = frozenset({"booked"})
-_AWAITED: Final[frozenset[State]] = frozenset({"booked", "coming", "no_answer"})
+AWAITED: Final[frozenset[State]] = frozenset({"booked", "coming", "no_answer"})
+#: States of somebody who has not said yet whether they are coming.
+UNANSWERED: Final[frozenset[State]] = frozenset({"booked", "no_answer"})
 #: States the owner has to do something about.
 NEEDS_OWNER: Final[frozenset[State]] = frozenset({"wants_time", "no_answer"})
 #: States that end an appointment.
@@ -28,8 +30,33 @@ NAMED_BY_A_PERSON: Final[frozenset[Source]] = frozenset({"typed", "list"})
 
 #: Why no call is planned: a code, worded on the page.
 NoCall = Literal[
-    "off", "too_late", "no_number", "answered", "over", "no_agent", "refused", "account"
+    "off",
+    "too_late",
+    "no_number",
+    "answered",
+    "over",
+    "no_agent",
+    "refused",
+    "account",
+    "closed_day",
 ]
+#: The business is closed that day, so nobody is asked to come until the owner says what becomes of
+#: the booking (D-1370).
+CLOSED_DAY: Final[NoCall] = "closed_day"
+
+
+def _name_words(name: str | None) -> frozenset[str]:
+    return frozenset(
+        filter(None, (part.strip(".,;:()-") for part in (name or "").casefold().split()))
+    )
+
+
+def two_people(one: str | None, other: str | None) -> bool:
+    """Whether these names, booked for one time under one number, are of two people: a mother's two
+    children. "Ravi" and "Ravi Kumar" are one person, and so is somebody with no name beside
+    anybody: the same booking put down twice is far commoner."""
+    first, second = _name_words(one), _name_words(other)
+    return bool(first and second) and not (first <= second or second <= first)
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,13 +147,17 @@ def plan(
     has_number: bool,
     reminded: bool,
     called_late: bool,
+    closed: bool = False,
 ) -> Planned | NoCall:
     """The next call of an appointment as it stands now, or why there is none.
 
     `reminded`: this version's reminder has been made, however it ended; `called_late` the same
-    of the late call."""
+    of the late call; `closed`: its day is one the business is closed on, and the owner has not said
+    that it stands."""
     if state in OVER:
         return "over"
+    if closed and state in AWAITED:
+        return CLOSED_DAY
     if not has_number:
         return "no_number"
     why: NoCall = "answered"
@@ -138,7 +169,7 @@ def plan(
             if at is not None:
                 return Planned("reminder", at)
             why = "too_late"
-    if figures.late_on and state in _AWAITED and not called_late:
+    if figures.late_on and state in AWAITED and not called_late:
         at = late_at(starts_at, figures, now=now)
         if at is not None:
             return Planned("late", at)
@@ -159,21 +190,30 @@ def next_try(
     return Planned("reminder", at, planned.attempt + 1)
 
 
+def needs_owner(state: State, no_call_reason: str | None) -> bool:
+    return state in NEEDS_OWNER or no_call_reason == CLOSED_DAY
+
+
 def is_late(state: State, starts_at: datetime, *, now: datetime) -> bool:
     return state not in OVER and now >= starts_at
 
 
 __all__ = [
+    "AWAITED",
+    "CLOSED_DAY",
     "NAMED_BY_A_PERSON",
     "NEEDS_OWNER",
     "OVER",
+    "UNANSWERED",
     "Figures",
     "NoCall",
     "Planned",
     "as_good_as_reminded",
     "is_late",
     "late_at",
+    "needs_owner",
     "next_try",
     "plan",
     "reminder_at",
+    "two_people",
 ]

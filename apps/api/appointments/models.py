@@ -63,6 +63,12 @@ class Appointment(PKMixin, TimestampMixin, Base):
             postgresql_where=text("next_call_at IS NOT NULL OR call_booked_at IS NOT NULL"),
         ),
         Index(
+            "ix_appointments_call_key",
+            "tenant_id",
+            "call_key",
+            postgresql_where=text("call_key IS NOT NULL"),
+        ),
+        Index(
             "uq_appointments_event",
             "tenant_id",
             "calendar_id",
@@ -102,6 +108,9 @@ class Appointment(PKMixin, TimestampMixin, Base):
     call_booked_at: Mapped[datetime | None] = mapped_column()
     #: A person pressed Call now, so it goes out whoever has been marked as arrived today.
     call_by_person: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
+    #: The call-back that speaks of this booking (`scheduled_callbacks.source_execution_id`): its
+    #: own, or that of another booking of the same number close to it (D-1370).
+    call_key: Mapped[str | None] = mapped_column(Text)
     #: Why no call is planned, as a code (`rules.NoCall`).
     no_call_reason: Mapped[str | None] = mapped_column(Text)
     calls_made: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
@@ -126,6 +135,12 @@ class AppointmentStep(PKMixin, Base):
         CheckConstraint("char_length(kind) <= 32", name="kind_length"),
         CheckConstraint(f"by_kind IN {BY_KINDS}", name="by_kind_enum"),
         Index("ix_appointment_steps_of", "appointment_id", "at"),
+        Index(
+            "ix_appointment_steps_call",
+            "tenant_id",
+            "call_id",
+            postgresql_where=text("call_id IS NOT NULL"),
+        ),
     )
 
     tenant_id: Mapped[UUID] = _tenant()

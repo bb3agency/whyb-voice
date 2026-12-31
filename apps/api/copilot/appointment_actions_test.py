@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -19,6 +20,7 @@ from apps.api.copilot.appointment_actions import (
     APPOINTMENTS_LIST,
 )
 from apps.api.db.session import tenant_session
+from apps.api.ingest import lead_policy
 
 
 async def _keeps() -> UUID:
@@ -67,6 +69,37 @@ async def test_pip_adds_moves_and_marks_one() -> None:
     for what, state in (("arrived", "arrived"), ("not_arrived", "booked"), ("cancel", "cancelled")):
         await _does(tenant_id, APPOINTMENT_CHANGE, **change, change=what)
         assert (await held(tenant_id, row_id)).state == state
+
+
+async def test_pip_keeps_one_on_a_day_the_business_is_closed() -> None:
+    """FAILS IF: Pip says a reminder is coming on a holiday, or cannot let it go out."""
+    tenant_id = await _keeps()
+    row = await book(tenant_id, soon())
+    kept = {"appointment_id": str(row.id), "change": "keep", "at": None}
+    with pytest.raises(WriteRefusedError):
+        await _does(tenant_id, APPOINTMENT_CHANGE, **kept)
+    async with tenant_session(tenant_id) as session:
+        plan = await lead_policy.load_plan(session)
+        await lead_policy.save_and_apply(
+            session,
+            tenant_id=tenant_id,
+            plan=replace(plan, holidays=(soon().date(),)),
+            user_id=None,
+            tell_callers=True,
+        )
+        listed = await APPOINTMENTS_LIST.run(
+            session,
+            tools.ToolContext(tenant_id=tenant_id, role="owner", user_id=uuid4()),
+            {"day": f"{soon():%Y-%m-%d}"},
+        )
+    assert "1 waiting on the owner" in listed and "closed that day" in listed
+    done = await _does(tenant_id, APPOINTMENT_CHANGE, **kept)
+    assert done.applied and (await held(tenant_id, row.id)).no_call_reason != "closed_day"
+    async with tenant_session(tenant_id) as session:
+        twice = await APPOINTMENT_CHANGE.execute(
+            session, ToolActor(tenant_id, uuid4(), "owner", False), kept
+        )
+    assert not twice.applied
 
 
 async def test_pip_asks_again_for_what_cannot_be() -> None:

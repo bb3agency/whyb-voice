@@ -73,7 +73,7 @@ from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.core.settings import get_settings
 from apps.api.core.shares import percent_tenths, rounded_seconds
 from apps.api.crm.export_words import CALL_STATUS_WORDS, OUTCOME_WORDS, lead_source
-from apps.api.crm.lead_definition import GOAL_BAND, stage_name
+from apps.api.crm.lead_definition import stage_name
 
 #: The most groups one source answers with. Past it the busiest are kept and the answer says so.
 MAX_GROUPS: Final = 2000
@@ -203,7 +203,6 @@ async def _read(
             "test": False,
             "detail_key": scope.query.detail or "",
             "optout": OPTOUT_PURPOSE,
-            "goal_band": list(GOAL_BAND),
             "ai_kind": OVERAGE_META_KIND,
             "cap": MAX_GROUPS + 1,
         }

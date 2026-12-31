@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import time
+from datetime import date, time, timedelta
 from functools import cache
 from importlib import resources
 from typing import Any, Final
@@ -23,6 +23,7 @@ from apps.api.appointments.rules import Figures
 from apps.api.core.settings import get_settings
 from apps.api.ingest.service import PUBLISHED_AGENT, account_calling_agent
 from apps.api.tenancy.business_copy import capabilities_for
+from apps.api.tenancy.closed_days import closed_on
 
 #: The columns a client may set, which are also the names the API uses.
 COLUMNS: Final = (
@@ -61,6 +62,10 @@ class Resolved:
     calendar: CalendarRef | None
     #: Events typed into Google are brought in: the client's switch and the platform's.
     take_new_events: bool
+    #: Bookings of one number no further apart than this are one call (D-1370).
+    one_call: timedelta
+    #: The days the business is closed besides its weekly hours, as callers are told.
+    closed: frozenset[date]
     own: frozenset[str]
 
 
@@ -114,6 +119,8 @@ async def resolve(session: AsyncSession, *, tenant_id: UUID) -> Resolved:
         calendar=calendar,
         take_new_events=platform.appointment_calendar_new_events
         and row["take_new_events"] is not False,
+        one_call=timedelta(minutes=platform.appointment_one_call_minutes),
+        closed=await closed_on(session) if shown else frozenset(),
         own=frozenset(column for column in COLUMNS if row[column] is not None),
     )
 

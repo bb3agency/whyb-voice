@@ -161,6 +161,7 @@ KIND_BY_KEY: Final[dict[str, AlertKind]] = {k.key: k for k in KINDS}
 #: kind not listed here is not switchable: it is shown on every bell.
 ATTENTION_KIND: Final[dict[str, str]] = {
     "lead_hot": "hot_lead",
+    "booking_cancelled": "hot_lead",
     "credit_low": "credit_low",
     "inbound_stopped": "inbound_stopped",
     "call_failed": "call_failed",

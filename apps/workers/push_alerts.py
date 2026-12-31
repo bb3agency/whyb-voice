@@ -132,6 +132,7 @@ async def candidates(
 ) -> list[AttentionItem]:
     sources = [
         await attention.hot_leads(session, limit=SOURCE_LIMIT),
+        await attention.bookings_cancelled(session, limit=SOURCE_LIMIT),
         await attention.failed_calls(session, limit=SOURCE_LIMIT),
         await attention.inbound_stopped(session, limit=SOURCE_LIMIT),
         await attention.low_credit(session),

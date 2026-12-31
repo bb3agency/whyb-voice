@@ -41,6 +41,8 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
   // D-1332: they want another time, or did not pick up the reminder. Named by the business's own
   // word for a booking (`kindLabel`), so it is told apart from a call.
   booking_needs_you: { get label() { return say("Needs you"); }, tone: "warn", get action() { return say("See it"); }, rank: 2 },
+  // D-1370: somebody cancelled on a call, and the time can still be given away.
+  booking_cancelled: { get label() { return say("Cancelled"); }, tone: "warn", get action() { return say("See it"); }, rank: 3 },
   // D-1149: a campaign call we cut short. The row has its own buttons (`CutShortRow`).
   call_cut_short: { get label() { return say("Cut short by us"); }, tone: "warn", get action() { return say("Call again"); }, rank: 3 },
   call_failed: { get label() { return say("Call failed"); }, tone: "stop", get action() { return say("Open the call"); }, rank: 4 },

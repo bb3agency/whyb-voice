@@ -143,7 +143,8 @@ async def test_what_is_refused_and_why() -> None:
         ring = await http.post(f"{BASE}/{made['id']}/call-now", headers=t.headers)
         assert ring.status_code == 409
         payload = {"name": "Ravi", "phone": RAVI, "starts_at": soon().isoformat()}
-        assert (await http.post(BASE, json=payload, headers=reader.headers)).status_code == 403
+        # Staff add (D-1371); how the calls go is the owner's.
+        assert (await http.post(BASE, json=payload, headers=reader.headers)).status_code == 201
         asked = await http.put(
             f"{BASE}/settings", json={"reminder_on": False}, headers=reader.headers
         )

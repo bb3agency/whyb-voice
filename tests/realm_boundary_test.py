@@ -372,6 +372,7 @@ def test_the_view_as_ruling_is_exactly_these_permissions() -> None:
                 "leads:write",
                 "calls:place",
                 "leads:dispatch",
+                "bookings:desk",
                 "org:manage",
                 "kb:write",
                 "copilot:admin",

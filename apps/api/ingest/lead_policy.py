@@ -454,6 +454,10 @@ async def save_and_apply(
         tell=tell_callers,
         user_id=user_id,
     )
+    # Imported here: the bookings' settings read this package.
+    from apps.api.appointments.service import follow_closed_days
+
+    await follow_closed_days(session, tenant_id=tenant_id, now=datetime.now(UTC))
     if not machine_changed:
         return stored, 0
     updating = int(

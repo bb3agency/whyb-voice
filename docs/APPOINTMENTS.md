@@ -24,7 +24,7 @@ Appointments, Site visits, Demo classes, Table bookings. In code and in the API 
 `appointments` (tenant, FORCEd RLS): `id, tenant_id, lead_id, name, phone_e164 (NULL: a calendar
 event with no number, never called), starts_at, ends_at, with_whom, state, wanted_at, wanted_words,
 asked_at, answered_at, arrived_at, cancelled_at, source, agent_id, source_call_id, created_by,
-version, call_kind, call_attempt, next_call_at, calls_made, credential_id, calendar_id, event_id,
+version, call_kind, call_attempt, next_call_at, call_key, calls_made, credential_id, calendar_id, event_id,
 event_etag, event_synced_version, calendar_problem, created_at, updated_at`.
 
 * `state`: `booked` (nobody has answered yet), `coming`, `wants_time`, `no_answer`, `arrived`,
@@ -34,6 +34,13 @@ event_etag, event_synced_version, calendar_problem, created_at, updated_at`.
   stood down before it is dialled. A change of the name, whom it is with or how long it takes keeps
   the version, so nobody is rung again for it; `event_synced_version` is emptied to send it.
 * `source`: `call`, `typed`, `list`, `calendar`.
+* `call_key`: the call that speaks of this booking, its own or that of another of its number (§3).
+* One number may hold two bookings at one minute (D-1371), a mother's two children: two names of
+  which neither is part of the other are two people, on the page, on a list, from Pip and in the
+  calendar. The same name again, or none, is the same booking.
+* Somebody the desk puts down (typed, on a list, in its calendar) moves to the booked stage, and is
+  counted neither as interested nor as having reached the goal, also not when they arrive (D-1370,
+  `crm/lead_definition`). A booking made on a call counts.
 
 `appointment_steps` (INSERT-only): `appointment_id, kind, at, by_kind (person, agent, caller,
 calendar, system), by_user, call_id, from_at, to_at`. Ids, codes and times; no names or words.
@@ -63,6 +70,23 @@ calendar_id, channel_id, token_hash, resource_id, expires_at, last_pulled_at, la
    arrived or cancelled, and only on a day somebody has marked at least one arrival: a desk
    that marks nobody would have everyone in its waiting room rung.
 
+**One call for bookings close together** (D-1370). When a call goes out for a booking, it speaks of
+every other booking of that number no further than `appointment_one_call_minutes` from it (a console
+setting, 60) that nobody has answered yet; a late call only of those whose time has come. All of
+them carry the call's key, are tried again together, and are settled by it. The page shows the minute
+of the first for all. One moved, cancelled or renumbered before the dial is not spoken of, and one
+left alone is called by its own time again.
+
+**A day the business is closed** (D-1370): one of its holidays, where callers are told that it is shut
+on them. A booking on it that is not over is held (`no_call_reason = closed_day`, step `closed_day`):
+no reminder and no late call goes out, and Needs attention has one line for the day. Each is held
+until somebody keeps it (step `kept`), moves it or cancels it, or the day is opened again; Call now
+rings all the same. A holiday saved is followed at once, one changed among the business's details
+within ten minutes, and the tick and the dial ask once more.
+
+**Cancelled on a call** (D-1370): the business is told the ways it is told of a booking made on one
+(`appointments/cancelled`, `crm/attention.bookings_cancelled`).
+
 A booking made while no agent could call, or while calls were off, is planned within ten minutes of
 that changing (`bookings_catch_up`). So is one nobody was rung about because the account's calls were
 stopped, such as for want of credit.
@@ -84,9 +108,14 @@ if they are coming, and answers with the in-call tool `answer_appointment`
 A new time is taken on the spot when the client's calendar is connected, the time is inside its
 booking hours (else the business's own week), on no holiday callers are told it is shut, and free, counting bookings Google has not been given
 yet; otherwise it is kept as `wanted_at` and the owner decides. The same tool
-serves a caller who rings in about their booking, found by the number they ring from. A number with
-several bookings ahead, a family's or a course of visits, is told their times and asked which one
-before any is changed. Two at the very same time are one visit: what is said is taken for both.
+serves a caller who rings in about their booking, found by the number they ring from.
+
+A number may hold several. **A yes is for all of them close together, unless they name one; to cancel
+or move, they are asked first which one, or all** (D-1370), and every answer tells the agent which
+bookings it changed and which still stand. One is named by its day and time, or by its name where two
+share a minute. Several moved together keep the minutes between them. A name is told to the agent
+only where a person typed it as one: a calendar's title may say what the visit is for, so then the
+caller is asked whose they mean.
 
 Booking hours are copied from the opening hours when bookings are set up. When the owner changes
 the opening hours, a copy that was still the same follows them; hours chosen apart stay
@@ -94,7 +123,8 @@ the opening hours, a copy that was still the same follows them; hours chosen apa
 
 ## 5. HTTP (`/v1/appointments`, client realm)
 
-Reads `leads:read`; writes `leads:dispatch`; settings `org:manage`. View-as may read.
+Reads `leads:read`; adding one or a list and `/arrived`, `bookings:desk`, which staff hold (D-1371);
+every other write `leads:dispatch`; settings `org:manage`. View-as may do what its operator may.
 
 | | |
 | - | - |
@@ -105,7 +135,7 @@ Reads `leads:read`; writes `leads:dispatch`; settings `org:manage`. View-as may 
 | `GET /v1/appointments/next-call?starts_at=` | `{at \| null, kind, agent_name \| null, reason \| null}`: what the form says before it is saved |
 | `PATCH /v1/appointments/{id}` | `{expected_updated_at, name?, phone?, starts_at?, duration_minutes?, with_whom?}` |
 | `POST /v1/appointments/{id}/arrived` | `{arrived: bool}` |
-| `POST /v1/appointments/{id}/cancel` · `/take-wanted-time` · `/call-now` | → `Appointment` |
+| `POST /v1/appointments/{id}/cancel` · `/take-wanted-time` · `/keep` · `/call-now` | → `Appointment` |
 | `POST /v1/appointments/list/read` | a file or pasted text → `{rows: [{row, name, phone, starts_at, with_whom}], left_out: [{row, why, said}], columns: {name, phone, day, time, with_whom}, headers: []}`, each column by its place in `headers`; sent again with `columns` when the owner corrects one |
 | `POST /v1/appointments/list` | `{rows: [{name?, phone, starts_at, with_whom?}]}` → `{added, already_there, left_out}` |
 | `GET` · `PUT /v1/appointments/settings` | the values in force, which of them are the client's own, the choices each may take, the agents that can call, the calendars to choose from, `says: {reminder, late}` and `calendar: {state, problem}` |
@@ -139,8 +169,7 @@ cancelled: another account was signed in to, and it is written there. Unless the
 turns it off (`take_new_events`) or an operator does for everyone
 (`appointment_calendar_new_events`), the whole window is read instead and events with a phone number
 in them are brought in as well (founder, 29 Dec 2026); the rest are read past and never stored. A
-number in the text of an invitation to a video call dials into the meeting, and is nobody's. Two
-events at one time under one number and of two names are two bookings: a mother's two children.
+number in the text of an invitation to a video call dials into the meeting, and is nobody's.
 
 **Which side wins.** The later change. Our own write comes back with the `etag` we stored and is
 ignored, and so is a list read before that write. Before a patch the event is read, its `updated`

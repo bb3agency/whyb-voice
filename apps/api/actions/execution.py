@@ -1464,24 +1464,24 @@ async def kept_here(
     calendar_id: str,
     start_at: datetime,
     end_at: datetime,
-    but: UUID | None = None,
+    but: Collection[UUID] = (),
 ) -> list[tuple[datetime, datetime]]:
     """The bookings of this calendar that Google does not hold as they stand here: added or moved
     a moment ago, or refused by it. Read BEFORE the calendar is asked, so one sent in between is
-    in one of the two. `but`: the booking being moved."""
+    in one of the two. `but`: the bookings being moved."""
     rows = await session.execute(
         text(
             "SELECT starts_at, ends_at FROM appointments WHERE credential_id = :cred "
             "AND calendar_id = :cal AND event_synced_version IS DISTINCT FROM version "
             "AND state NOT IN ('arrived', 'cancelled') AND starts_at < :end AND ends_at > :start "
-            "AND id IS DISTINCT FROM CAST(:but AS uuid) ORDER BY starts_at LIMIT 500"
+            "AND NOT (id = ANY(CAST(:but AS uuid[]))) ORDER BY starts_at LIMIT 500"
         ),
         {
             "cred": credential_id,
             "cal": calendar_id,
             "start": start_at,
             "end": end_at,
-            "but": but,
+            "but": list(but),
         },
     )
     return [(row[0], row[1]) for row in rows]

@@ -465,6 +465,7 @@ def _answer(status: str, say: str, **extra: str | None) -> JSONResponse:
     return JSONResponse(_body(status, say, **extra))
 
 
+_A_MOMENT: Final = ("day", "time")
 #: The arguments that make two calls of one platform tool on one call different requests.
 #: The wording of a reason or a note is not one of them: a backup model re-running the turn
 #: writes it again in its own words. A call-back for another time is another request, and so is
@@ -482,7 +483,7 @@ MEANINGFUL_ARGUMENTS: Final[dict[str, tuple[str, ...]]] = {
     ),
     CALLBACK_CANCEL: (),
     HANDOFF: (),
-    BOOKING: ("answer", "day", "time", "confirmed"),
+    BOOKING: ("answer", "which", "confirmed", *_A_MOMENT),
 }
 
 #: A backup model runs a turn again within seconds; a caller who repeats a wait does so later.

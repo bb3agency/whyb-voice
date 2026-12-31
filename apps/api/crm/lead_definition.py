@@ -27,6 +27,13 @@ came before it, because a person chose it. A move written before moves named the
 counts once the lead has had a real call at or before it; that rule let a test call to a
 number that had once had a real call move it to Goal reached.
 
+THE DESK'S OWN BOOKINGS MAKE NOBODY A LEAD (D-1370). Somebody the business itself puts on its
+Appointments page, by typing them, on a list or in its calendar, moves to the booked stage and,
+where coming is the aim, to won when they arrive. That keeps their page true and is the business's
+own diary, not interest our calls won: a clinic's whole day of patients read as "5 interested, goal
+reached". Such a move (`_BY_THE_DESK`) neither makes a lead nor reaches a goal (`reached_goal`); one
+made by booking on a call does.
+
 A MOVE TAKEN BACK NEVER HAPPENED. The mark and its undo both carry `undone`
 (`crm/service.set_lead_status`), and neither makes or dates a lead.
 """
@@ -63,8 +70,15 @@ STAGE_LABEL_MAX_CHARS: Final = 30
 #: is text it cannot vouch for.
 _BAND_SQL: Final = "(" + ", ".join(f"'{status}'" for status in LEAD_BAND) + ")"
 
+_GOAL_SQL: Final = "(" + ", ".join(f"'{status}'" for status in GOAL_BAND) + ")"
+
+#: Who a move is written by when the business's own diary made it (`appointments/service`).
+DESK_ACTOR: Final = "appointments"
+#: One that names what made it is a call's, written before calls' had an actor of their own.
+_BY_THE_DESK: Final = f"(e.actor = '{DESK_ACTOR}' AND e.payload ->> 'by' IS NULL) IS TRUE"
+
 #: Every lead of the session's account, one row each: `id`, `agent_id`, `first_call_id`,
-#: `status`, `became_lead_at`. A derived table: `FROM {BECAME_LEADS_SQL} AS bl WHERE
+#: `status`, `became_lead_at`, `reached_goal`. A derived table: `FROM {BECAME_LEADS_SQL} AS bl WHERE
 #: bl.became_lead_at >= :start AND bl.became_lead_at < :end`. RLS on `leads` and
 #: `lead_events` scopes it; the timeline read is one grouped pass over the account's
 #: status moves (`ix_lead_events_status_moves`), joined by hash rather than probed per lead.
@@ -87,6 +101,7 @@ _TEST_CALLS = (
 #: join's index condition. Only a move the after-call rules made names a call to look at.
 _MOVES = (
     "(SELECT e.lead_id, e.created_at, e.payload ->> 'by' = 'after_call_rules' AS after_call, "
+    f"{_BY_THE_DESK} AS by_desk, e.payload ->> 'status' IN {_GOAL_SQL} AS to_goal, "
     "CASE WHEN e.payload ->> 'by' = 'after_call_rules' "
     "THEN CAST(e.payload ->> 'call_id' AS uuid) END AS call_id "
     "FROM lead_events e WHERE e.type = 'status_change' AND {band} "
@@ -94,12 +109,12 @@ _MOVES = (
     f"LEFT JOIN {_TEST_CALLS} tc ON tc.id = m.call_id"
 )
 
-#: A move a test call did not make: a person's own, or the after-call rules' for a real call.
-#: One from before moves named their call asks for a real call at or before it.
+#: A move neither a test call nor the desk's diary made: a person's own, or the after-call rules'
+#: for a real call. One from before moves named their call asks for a real call at or before it.
 _REAL_MOVE = (
-    "(m.after_call IS NOT TRUE OR (m.call_id IS NOT NULL AND tc.id IS NULL) "
+    "(NOT m.by_desk AND (m.after_call IS NOT TRUE OR (m.call_id IS NOT NULL AND tc.id IS NULL) "
     "OR (m.call_id IS NULL AND EXISTS (SELECT 1 FROM calls c WHERE c.lead_id = m.lead_id "
-    f"AND c.created_at <= m.created_at AND {REAL_CALL_SQL})))"
+    f"AND c.created_at <= m.created_at AND {REAL_CALL_SQL}))))"
 )
 
 #: When the account first reached its goal, the owner's own test calls left out. Bind
@@ -120,11 +135,22 @@ BOOKED_BY_THE_BUSINESS_SQL: Final = (
     "AND ap.updated_at >= COALESCE(l.status_set_at, l.updated_at))"
 )
 
+#: For a lead `l`: only the business's own diary put them at the goal so far.
+ONLY_THE_DESK_SQL: Final = (
+    "(SELECT count(*) > 0 AND bool_and("
+    + _BY_THE_DESK
+    + ") FROM lead_events e WHERE e.lead_id = l.id AND e.type = 'status_change' "
+    f"AND e.payload ->> 'status' IN {_GOAL_SQL} AND e.payload ->> 'undone' IS NULL)"
+)
+
 BECAME_LEADS_SQL: Final = (
     "(SELECT l.id, l.agent_id, l.first_call_id, l.status, "
-    "COALESCE(r.reached_at, l.status_set_at, l.created_at) AS became_lead_at "
+    "COALESCE(r.reached_at, l.status_set_at, l.created_at) AS became_lead_at, "
+    f"l.status IN {_GOAL_SQL} AND r.only_desk_to_goal IS NOT TRUE AS reached_goal "
     "FROM leads l LEFT JOIN ("
-    f"SELECT m.lead_id, min(m.created_at) FILTER (WHERE {_REAL_MOVE}) AS reached_at FROM "
+    f"SELECT m.lead_id, min(m.created_at) FILTER (WHERE {_REAL_MOVE}) AS reached_at, "
+    f"bool_or(m.by_desk AND m.to_goal) AND NOT bool_or(m.to_goal AND {_REAL_MOVE}) "
+    "AS only_desk_to_goal FROM "
     + _MOVES.format(band=f"e.payload ->> 'status' IN {_BAND_SQL}")
     + " GROUP BY m.lead_id) r ON r.lead_id = l.id "
     # A row standing in the band with no timeline move into it (written before the timeline
@@ -157,10 +183,12 @@ def lead_source_of_call(*, direction: str, trial: bool, campaign: bool) -> str:
 __all__ = [
     "BECAME_LEADS_SQL",
     "BOOKED_BY_THE_BUSINESS_SQL",
+    "DESK_ACTOR",
     "FIRST_GOAL_SQL",
     "GOAL_BAND",
     "GOAL_STAGE_NAME",
     "LEAD_BAND",
+    "ONLY_THE_DESK_SQL",
     "REAL_CALL_SQL",
     "STAGE_KEYS",
     "STAGE_LABEL_MAX_CHARS",

@@ -1,7 +1,7 @@
 """an alarm email could not carry says so, and a complaint's number can be deleted
 
 Revision ID: c4dab6c8f135
-Revises: b7e2c5f8d1a3
+Revises: c1a7e3f5b902
 Create Date: 2026-12-31 15:00:00.000000
 
 D-1376 (founder, 31 Dec 2026): while our email service is away, urgent alarms go to the admins'
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c4dab6c8f135"
-down_revision: str | None = "b7e2c5f8d1a3"
+down_revision: str | None = "c1a7e3f5b902"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

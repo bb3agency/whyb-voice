@@ -1941,6 +1941,13 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Between reminder tries",
         "How long to wait before calling again.",
     ),
+    "appointment_one_call_minutes": _m(
+        "calling-limits",
+        "appointments",
+        "One call for bookings this close",
+        "Bookings of one phone number no more minutes apart than this are one call.",
+        details="A mother with two children is called once. At 0, only for the same minute.",
+    ),
     "appointment_late_on": _m(
         "calling-limits",
         "appointments",
@@ -3960,6 +3967,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         kind="duration", unit="seconds", help="3 to 30."
     ),
     "appointment_reminder_minutes": ControlHint(unit="minutes", help="15 to 2880 (2 days)."),
+    "appointment_one_call_minutes": ControlHint(unit="minutes", help="0 to 720 (12 hours)."),
     "appointment_evening_hour": ControlHint(
         unit="o'clock, 24-hour", help="16 (4 pm) to 20 (8 pm)."
     ),

@@ -230,7 +230,7 @@ _COLUMNS: Final[dict[Measure, str]] = {
         "count(duration_s) FILTER (WHERE status = 'completed' AND played_s IS NULL) AS averaged"
     ),
     "leads": "",
-    "reached_goal": ", count(*) FILTER (WHERE status = ANY(:goal_band)) AS reached_goal",
+    "reached_goal": ", count(*) FILTER (WHERE at_goal) AS reached_goal",
     "conversion_rate": (
         ", count(DISTINCT lead_id) FILTER (WHERE connected) AS reached, "
         "count(DISTINCT lead_id) FILTER (WHERE connected AND became) AS interested"
@@ -439,7 +439,8 @@ def statement(
         )
     elif source == "leads":
         rows = (
-            f"counted AS (SELECT bl.status, {k1} AS k1, {k2} AS k2 FROM {BECAME_LEADS_SQL} AS bl "
+            f"counted AS (SELECT bl.reached_goal AS at_goal, {k1} AS k1, {k2} AS k2 "
+            f"FROM {BECAME_LEADS_SQL} AS bl "
             f"LEFT JOIN calls c ON c.id = bl.first_call_id{joins} "
             f"WHERE bl.became_lead_at >= :start AND bl.became_lead_at < :end AND {where})"
         )

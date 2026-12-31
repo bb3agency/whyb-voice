@@ -165,6 +165,12 @@ def _this_year() -> int:
     return ist_wall_clock(datetime.now(UTC)).year
 
 
+def moment_words(at: datetime) -> str:
+    """ "Fri 1 Jan 2027, 11:00 AM": a moment in India as a sentence, an email or Pip says it."""
+    local = ist_wall_clock(at)
+    return f"{local:%a} {day_words(local)}, {clock_words(local)}"
+
+
 def day_words(day: date, *, now: datetime | None = None) -> str:
     """ "30 Dec" as a person reads a day, and "30 Dec 2026" where that is not this year in India.
 
@@ -460,6 +466,7 @@ __all__ = [
     "clock_words",
     "day_words",
     "ist_wall_clock",
+    "moment_words",
     "next_day_at",
     "next_window_opening",
     "offer_in_part",

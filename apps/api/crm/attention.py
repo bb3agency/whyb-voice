@@ -26,14 +26,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final, NamedTuple
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import clock_words, day_words
+from whyb_shared.calling_window import day_words, moment_words
 from whyb_shared.extraction import owner_step
 
 from apps.api.agents.call_outcomes import CALL_OUTCOMES_SQL, outcome_lead_move
@@ -106,7 +106,7 @@ from apps.api.ingest.service import (
 from apps.api.integrations.service import DELIVERY_TIMEOUT_S, EVENT_WORDS
 from apps.api.legal.service import AGREEMENTS_REASON, AGREEMENTS_RULE
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
-from apps.api.tenancy.own_words import capitalised, with_article
+from apps.api.tenancy.own_words import OwnWords, capitalised, with_article, words_for
 from apps.workers.redaction import redact
 
 log = get_logger(__name__)
@@ -1721,17 +1721,55 @@ async def rights_requests_due(
 
 _BOOKINGS_WAITING_SQL: Final = (
     "SELECT id, name, state, starts_at, wanted_at, updated_at, count(*) OVER () AS matching "
-    "FROM appointments WHERE state = ANY(:needs) AND (starts_at > now() "
+    "FROM appointments WHERE state = ANY(:needs) "
+    "AND no_call_reason IS DISTINCT FROM 'closed_day' AND (starts_at > now() "
     # Asked for on the late call, once their own time had passed: waited for until the new one.
     "OR (state = 'wants_time' AND coalesce(wanted_at, starts_at + interval '1 day') > now())) "
     "ORDER BY starts_at, id LIMIT :limit"
 )
 
 
+#: One line for each day the business is closed and people are booked on: a clinic's holiday added
+#: late is one thing to settle, not forty.
+_BOOKED_ON_CLOSED_DAYS_SQL: Final = (
+    "SELECT CAST(a.starts_at AT TIME ZONE 'Asia/Kolkata' AS date) AS day, count(*) AS people, "
+    "min(a.name) AS name, coalesce(max(s.at), now()) AS since, count(*) OVER () AS matching "
+    "FROM appointments a LEFT JOIN LATERAL (SELECT max(at) AS at FROM appointment_steps "
+    "WHERE appointment_id = a.id AND kind = 'closed_day') s ON true "
+    "WHERE a.no_call_reason = 'closed_day' AND a.starts_at > now() "
+    "GROUP BY 1 ORDER BY 1 LIMIT :limit"
+)
+
+
+async def _booked_on_closed_days(session: AsyncSession, *, limit: int) -> AttentionSource:
+    """People booked on a day the business has since said it is closed (D-1370). Nobody reminds them
+    to come to a shut door, and the owner says of each whether it stands."""
+    rows = (await session.execute(text(_BOOKED_ON_CLOSED_DAYS_SQL), {"limit": limit})).all()
+    words = await caller_words_for(session, await session_tenant(session)) if rows else None
+    own = await words_for(session, await session_tenant(session)) if rows else OwnWords()
+    items = []
+    for row in rows:
+        one = row.people == 1
+        who = _who(row.name, words) if one else own.person_count(row.people)
+        items.append(
+            AttentionItem(
+                kind="booking_needs_you",
+                id=f"closed:{row.day.isoformat()}",
+                title=f"{who} {'is' if one else 'are'} booked on a day you are closed",
+                detail=f"{row.day:%a} {day_words(row.day)}. No reminder goes out until you move, "
+                f"cancel or keep {'it' if one else 'each one'}.",
+                rule=None,
+                occurred_at=row.since,
+                href=f"/appointments?day={row.day.isoformat()}",
+            )
+        )
+    return AttentionSource(kind="booking_needs_you", items=items, total=_matching(rows))
+
+
 async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> AttentionSource:
     """Bookings only the owner can settle while there is time to: somebody asked for another time
-    that has not passed, or did not pick up before their own (a LIVE state, D-1332). Named as
-    `hot_leads` is, never by the number."""
+    that has not passed, did not pick up before their own (a LIVE state, D-1332), or is booked on a
+    day the business is closed. Named as `hot_leads` is, never by the number."""
     from apps.api.appointments.rules import NEEDS_OWNER
 
     rows = (
@@ -1740,11 +1778,12 @@ async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT)
         )
     ).all()
     words = await caller_words_for(session, await session_tenant(session)) if rows else None
-    items = []
+    closed = await _booked_on_closed_days(session, limit=limit)
+    items = list(closed.items)
     for row in rows:
         who = _who(row[1], words)
-        booked = f"Booked for {_day_and_time(row[3])}."
-        wanted = f" They asked for {_day_and_time(row[4])}." if row[4] is not None else ""
+        booked = f"Booked for {moment_words(row[3])}."
+        wanted = f" They asked for {moment_words(row[4])}." if row[4] is not None else ""
         items.append(
             AttentionItem(
                 kind="booking_needs_you",
@@ -1758,12 +1797,57 @@ async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT)
                 href="/appointments",
             )
         )
-    return AttentionSource(kind="booking_needs_you", items=items, total=_matching(rows))
+    return AttentionSource(
+        kind="booking_needs_you", items=items[:limit], total=closed.total + _matching(rows)
+    )
 
 
-def _day_and_time(at: datetime) -> str:
-    local = at.astimezone(IST)
-    return f"{local:%a} {day_words(local)}, {clock_words(local)}"
+#: How long a cancelled booking stays on the list. It is news and nothing to settle: it goes sooner
+#: once its time has come, or the person has booked again.
+_CANCELLED_IS_NEWS_FOR: Final = timedelta(days=2)
+_CANCELLED_ON_A_CALL_SQL: Final = (
+    "SELECT a.id, a.name, a.starts_at, max(s.at) AS at, count(*) OVER () AS matching "
+    "FROM appointments a JOIN appointment_steps s ON s.appointment_id = a.id "
+    "AND s.kind = 'cancelled' AND s.by_kind = 'caller' AND s.at > :since "
+    "WHERE a.state = 'cancelled' AND a.starts_at > now() "
+    "AND coalesce(a.phone_e164, a.name) IS NOT NULL "
+    f"AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.id = s.call_id AND NOT ({REAL_CALL_SQL})) "
+    "AND NOT EXISTS (SELECT 1 FROM appointments b WHERE b.phone_e164 = a.phone_e164 "
+    "AND b.state <> 'cancelled' AND b.created_at > s.at) "
+    "GROUP BY a.id, a.name, a.starts_at ORDER BY max(s.at) DESC, a.id LIMIT :limit"
+)
+
+
+async def bookings_cancelled(
+    session: AsyncSession, *, limit: int = DEFAULT_LIMIT
+) -> AttentionSource:
+    """Bookings somebody cancelled on a call with the agent (D-1370): the time is free again while
+    there is time to give it to another. One cancelled by the desk or in the calendar is no news."""
+    rows = (
+        await session.execute(
+            text(_CANCELLED_ON_A_CALL_SQL),
+            {"since": datetime.now(UTC) - _CANCELLED_IS_NEWS_FOR, "limit": limit},
+        )
+    ).all()
+    tenant_id = await session_tenant(session)
+    words = await caller_words_for(session, tenant_id) if rows else None
+    booking = (await words_for(session, tenant_id)).booking if rows else ""
+    return AttentionSource(
+        kind="booking_cancelled",
+        items=[
+            AttentionItem(
+                kind="booking_cancelled",
+                id=str(row.id),
+                title=f"{_who(row.name, words)} cancelled their {booking}",
+                detail=f"{moment_words(row.starts_at)} is free again.",
+                rule=None,
+                occurred_at=row.at,
+                href=f"/appointments?day={row.starts_at.astimezone(IST).date().isoformat()}",
+            )
+            for row in rows
+        ],
+        total=_matching(rows),
+    )
 
 
 async def save_number_message(session: AsyncSession) -> AttentionSource:
@@ -1967,6 +2051,7 @@ async def attention_queue(
         await broken_actions(session, limit=limit),
         await hot_leads(session, limit=limit),
         await bookings_waiting(session, limit=limit),
+        await bookings_cancelled(session, limit=limit),
         await calls_needing_you(session, limit=limit),
         await calls_cut_short(session, limit=limit),
         await failed_calls(session, limit=limit),
