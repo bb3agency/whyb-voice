@@ -133,14 +133,6 @@ def test_nobody_is_put_through_while_the_shop_is_shut_in_the_afternoon() -> None
     assert reason(_at(11)) is None and reason(_at(18)) is None
     assert reason(_at(15)) == "outside_hours"
 
-    # An agent that holds one number is given the change at one and again at five.
-    def changed(at: datetime) -> bool:
-        return handoff.shift_changed(
-            [person], enabled=True, agent_hours=WEEK, at=at, within=timedelta(minutes=15)
-        )
-
-    assert changed(_at(13, 5)) and changed(_at(17, 5)) and not changed(_at(15, 5))
-
 
 # -------------------------------------------------------------------------- the save
 

@@ -211,11 +211,6 @@ TAG_SPELLING_ALLOWED: dict[str, str] = {
         "the `Literal` Pydantic turns into the OpenAPI enum, which cannot be computed — "
         "pinned to `offered_language_tags()` by the first test in this file"
     ),
-    "apps/api/engine/fake.py": (
-        "the fake engine's stand-in for a VENDOR's voice listing. Those strings belong to "
-        "the simulated vendor payload (hard rule 2), not to our offer — a fake that read "
-        "our declaration could not model a vendor whose list disagrees with it"
-    ),
     "apps/api/tenancy/models.py": (
         "the languages OUR SCREENS are written in, which are the ones somebody has written the "
         "words of (`te.json`): an agent speaking a language more does not put the app in it"

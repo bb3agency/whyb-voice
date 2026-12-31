@@ -132,10 +132,10 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         title="Plivo account check",
         triggers=(),
         action="Point each client number whose agent answers back at our own answering "
-        "application on Plivo where something moved it; label it; delete hold applications no "
-        "number uses. Never deletes an application we did not make.",
+        "application on Plivo where something moved it; label it. Never deletes an application "
+        "we did not make.",
         verify="The next daily read of the account finds the number on our application.",
-        undo="None needed: a number the healer holds for a client is left on its hold.",
+        undo="None needed.",
         max_attempts=1,
         cooldown_s=24 * 60 * 60,
         blast_radius="tenant",

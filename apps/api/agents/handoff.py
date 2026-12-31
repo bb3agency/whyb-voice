@@ -37,7 +37,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
 
@@ -454,26 +454,6 @@ async def urgent_takers(
             return []
     return _each_phone_once(
         [m for m in await roster(session, agent_id=agent_id) if m.active and m.takes_urgent]
-    )
-
-
-def shift_changed(
-    members: list[RosterMember],
-    *,
-    enabled: bool,
-    agent_hours: dict[str, Any] | None,
-    at: datetime,
-    within: timedelta,
-) -> bool:
-    """Did who takes the calls change by the clock alone in the `within` before `at`? Asked
-    minute by minute, the smallest step opening hours are written in."""
-    now = resolve_on_duty(members, enabled=enabled, agent_hours=agent_hours, at=at).member
-    return any(
-        resolve_on_duty(
-            members, enabled=enabled, agent_hours=agent_hours, at=at - timedelta(minutes=back)
-        ).member
-        != now
-        for back in range(1, int(within.total_seconds() // 60) + 1)
     )
 
 
@@ -914,7 +894,6 @@ __all__ = [
     "replace_handoff",
     "resolve_on_duty",
     "roster",
-    "shift_changed",
     "spec_for",
     "spoken_line_for",
     "stored_choices",

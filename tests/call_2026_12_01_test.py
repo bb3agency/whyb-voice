@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +26,7 @@ from whyb_shared.call_script import (
     CallScript,
     compile_call_script,
 )
-from whyb_shared.calling_window import IST, Slot, offer_on_day
+from whyb_shared.calling_window import IST, Slot, ist_wall_clock, offer_on_day
 from whyb_shared.engine import (
     ADDRESS_RULE,
     CALL_BACK_TIME_RULE,
@@ -220,7 +220,8 @@ def test_a_day_alone_called_late_is_offered_the_windows_opening() -> None:
 
 
 def test_the_tool_offers_a_time_for_a_day_and_asks_for_no_other() -> None:
-    answer = in_call_tools._offer_for_day("2026-12-31")
+    tomorrow = ist_wall_clock(datetime.now(UTC)).date() + timedelta(days=1)
+    answer = in_call_tools._offer_for_day(tomorrow.isoformat())
     assert answer.status == "needs_confirmation" and answer.booked_for
     assert "Never ask for a time again" in answer.say
     assert "once" in engine_actions._CALLBACK_DESCRIPTION
