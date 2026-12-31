@@ -6,8 +6,7 @@
  * `appointment_reminder`, `payment_reminder`, `apps/api/follow_ups/starters.py`) and the
  * first run's jobs (`answer_calls`), so one job has one name across the screens. The line
  * on a card is this business's own words where the account's written copy has them
- * (`/v1/business-copy`, D-827) and a plain one otherwise. English only: Telugu wording is
- * the founder's to write.
+ * (`/v1/business-copy`, D-827) and a plain one otherwise.
  *
  * Where a card leads depends on the account: with no agent yet it starts the first agent
  * with the job picked (`firstAgent.holdCardPick`); afterwards it opens the screen that sets
@@ -19,6 +18,7 @@ import { CalendarClock, HandCoins, PackageCheck, PhoneIncoming, RotateCcw, Zap }
 
 import { UNKNOWN_CAPABILITIES, callersWord, type BusinessCapabilities } from "@/lib/businessCapabilities";
 import type { FirstWorkJob } from "@/lib/firstAgent";
+import { say } from "@/lib/words/say";
 
 export type JobStarterKey =
   | "call_new_leads"
@@ -48,7 +48,7 @@ const BASE: readonly JobStarter[] = [
   {
     key: "call_new_leads",
     title: "Call new enquiries",
-    line: "Rings each new enquiry within minutes.",
+    get line() { return say("Rings each new enquiry within minutes."); },
     icon: Zap,
     firstJob: "call_leads",
     path: "/lead-sources",
@@ -56,7 +56,7 @@ const BASE: readonly JobStarter[] = [
   {
     key: "appointment_reminder",
     title: "Remind bookings",
-    line: "Calls to remind people of what they booked.",
+    get line() { return say("Calls to remind people of what they booked."); },
     icon: CalendarClock,
     firstJob: "call_leads",
     path: "/follow-ups",
@@ -64,7 +64,7 @@ const BASE: readonly JobStarter[] = [
   {
     key: "payment_reminder",
     title: "Collect payments",
-    line: "Reminds people of what is due.",
+    get line() { return say("Reminds people of what is due."); },
     icon: HandCoins,
     firstJob: "call_leads",
     path: "/follow-ups",
@@ -72,7 +72,7 @@ const BASE: readonly JobStarter[] = [
   {
     key: "win_back",
     title: "Win back old customers",
-    line: "Calls people you have not heard from in a while.",
+    get line() { return say("Calls people you have not heard from in a while."); },
     icon: RotateCcw,
     firstJob: "call_leads",
     path: "/campaigns/new",
@@ -80,7 +80,7 @@ const BASE: readonly JobStarter[] = [
   {
     key: "confirm_orders",
     title: "Confirm orders",
-    line: "Checks each order before it goes out.",
+    get line() { return say("Checks each order before it goes out."); },
     icon: PackageCheck,
     firstJob: "call_leads",
     path: "/campaigns/new",
@@ -88,7 +88,7 @@ const BASE: readonly JobStarter[] = [
   {
     key: "answer_calls",
     title: "Answer my calls",
-    line: "Picks up when people ring, day or night.",
+    get line() { return say("Picks up when people ring, day or night."); },
     icon: PhoneIncoming,
     firstJob: "answer_calls",
     path: "/inbound",

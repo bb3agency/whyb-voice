@@ -14,6 +14,7 @@ import { partnerLinkUrl, useMakePartnerLink, usePartnerLink } from "@/lib/api/pa
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
+import { say } from "@/lib/words/say";
 
 /**
  * THE PARTNER LINK (D-1055). A business that signs up through it is recorded as referred by
@@ -31,15 +32,15 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
   return (
     <FoldSection
       id="partner-link"
-      title="Partner link"
+      title={say("Partner link")}
       tone="settings"
       icon={Handshake}
       /* Nothing is claimed before the answer is in: a link may exist. */
-      value={<RowValue>{link.error && !link.data ? NOT_LOADED() : "Refer a business, earn calling credit"}</RowValue>}
+      value={<RowValue>{link.error && !link.data ? NOT_LOADED() : say("Refer a business, earn calling credit")}</RowValue>}
       done={code !== null}
     >
       <RowCards>
-        <SentenceCard title="Partner link">
+        <SentenceCard title={say("Partner link")}>
           <SentenceRow
             icon={Handshake}
             place="green"
@@ -47,7 +48,7 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
             endBelow
             end={
               code ? (
-                <CopyButton value={partnerLinkUrl(code)} label="Copy link" variant="text" />
+                <CopyButton value={partnerLinkUrl(code)} label={say("Copy link")} variant="text" />
               ) : link.data ? (
                 <ActionButton
                   variant="secondary-sm"
@@ -58,7 +59,7 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
                   successLabel="Made"
                   onClick={() => feedback.run(undefined)}
                 >
-                  Make my link
+                  {say("Make my link")}
                 </ActionButton>
               ) : null
             }

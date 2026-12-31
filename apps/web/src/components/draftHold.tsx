@@ -41,7 +41,7 @@ export function useDraftHold(): {
     question:
       waiting === null ? null : (
         <ConfirmDialog
-          title="Leave without saving?"
+          title={say("Leave without saving?")}
           confirmLabel={say("Discard changes")}
           pendingLabel="Discarding…"
           cancelLabel={say("Keep editing")}

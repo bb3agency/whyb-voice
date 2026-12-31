@@ -2,6 +2,7 @@ import type { TaskStep, TaskStepHold } from "@/components/interior/task-steps";
 import { formatCount, formatIST } from "@/components/ui";
 import type { CampaignProgress } from "@/lib/api/campaigns";
 import { serverNow } from "@/lib/serverClock";
+import { say } from "@/lib/words/say";
 import { whenWords } from "./callingWindow";
 
 /**
@@ -160,8 +161,9 @@ export function runSentence(progress: CampaignProgress, run: CampaignRun): strin
         : "Stopped.";
     case "paused":
       // Stopping lets the calls that are on finish.
+      if (run.onCallNow === 1) return "Paused. 1 call is still on.";
       return run.onCallNow > 0
-        ? `Paused. ${formatCount(run.onCallNow)} ${run.onCallNow === 1 ? "call is" : "calls are"} still on.`
+        ? say("Paused. {n} calls are still on.", { n: formatCount(run.onCallNow) })
         : "Paused. Nobody is being called.";
     default:
       if (progress.not_calling.length > 0) return "Not calling anyone right now.";

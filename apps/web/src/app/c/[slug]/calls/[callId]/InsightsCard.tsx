@@ -82,11 +82,11 @@ export function insightWords(caps: BusinessCapabilities): {
   const sells = caps.sells !== false;
   const visits = caps.hasPremises !== false || caps.takesBookings !== false;
   return {
-    outcome: { ...OUTCOME_WORDS, ...(sells ? {} : { promise_to_pay: "Promised to follow up" }) },
+    outcome: { ...OUTCOME_WORDS, ...(sells ? {} : { promise_to_pay: say("Promised to follow up") }) },
     step: {
       ...STEP_WORDS,
-      ...(sells ? {} : { promise_to_pay: "Promise made" }),
-      ...(visits ? {} : { visit: "Meet in person" }),
+      ...(sells ? {} : { promise_to_pay: say("Promise made") }),
+      ...(visits ? {} : { visit: say("Meet in person") }),
     },
   };
 }

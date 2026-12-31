@@ -31,6 +31,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
 import { GOAL_WORDS } from "@/lib/callReview";
+import { sayGiven } from "@/lib/words/say";
 
 import { OUTCOME_ORDER, personOutcomeWords } from "./CampaignResults";
 import { ChosenPeople } from "./ChosenPeople";
@@ -440,7 +441,7 @@ function PersonOutcome({
           tried has that time in the line above. */}
       {row.waiting_reason ? (
         <p className="max-w-prose text-meta text-ink-muted [text-wrap:pretty]">
-          {row.waiting_reason}
+          {sayGiven(row.waiting_reason)}
           {row.waiting_until && !row.will_retry ? ` Next try ${nextTry(row.waiting_until)}.` : null}
         </p>
       ) : null}

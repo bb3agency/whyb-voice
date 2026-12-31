@@ -214,8 +214,9 @@ _AS_WE_WORK_TODAY: Final = (
 _WHAT_IS_ADDED: Final = (
     "What you tell us about your business, and the files, web pages and websites you add, are also "
     "read by the language model provider, to say them in short and to write your agents' training "
-    "and scripts. Phone numbers and email addresses in that text are masked first; a photo or "
-    "scanned page is read as it is."
+    "and scripts. Phone numbers and email addresses in that text are masked first, except in what "
+    "you type for the assistant to learn and in a campaign's own instructions; a photo or scanned "
+    "page is read as it is."
 )
 _LIST_PHOTOS: Final = (
     "If you add a photo or a scanned page of a list of people to a campaign, our language model "
@@ -232,6 +233,19 @@ _CALLER_TOLD_TO_TEAM: Final = (
     "When you switch it on, WHYB Voice also sends the people you choose to take calls a WhatsApp "
     "message from its own number, through Meta, about a caller being put through to them: the "
     "caller's name, number and the reason for the call."
+)
+
+_WHAT_IS_TRUE_TODAY: Final = (
+    "We corrected what these pages say. Our staff can look at your screens and, to support you, "
+    "make changes, each recorded under their own name. When a person's data is erased, the notes "
+    "the in-app assistant keeps are searched for their number too. The copy of their data you can "
+    "give a person also has their bookings and the notes your team wrote about them. The list of "
+    "data we handle for you names bookings and calendar entries. Phone numbers are not masked in "
+    "what you type for the assistant to learn or in a campaign's own instructions."
+)
+_MESSAGE_CALL_PRICE: Final = (
+    "A call that plays a recorded message is charged for each started 30 seconds, at the price on "
+    "our pricing page."
 )
 
 _CALENDAR_BOTH_WAYS: Final = (
@@ -707,6 +721,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 31),
                 summary=_CALLER_TOLD_TO_TEAM,
             ),
+            Revision(
+                "45",
+                True,
+                "D-1378: sections 4.3 and 10 say that our staff can make changes when they view "
+                "a client's screens; section 12.3 names bookings and team notes in a person's "
+                "copy; section 12.4 says that an erasure searches the assistant's notes by "
+                "number; section 13 no longer says that a date is at the top. MATERIAL: what the "
+                "client is assured of about our staff is narrower.",
+                notified_on=date(2026, 12, 31),
+                summary=_WHAT_IS_TRUE_TODAY,
+            ),
         ),
         effective_date="2026-12-31",
     ),
@@ -980,8 +1005,16 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 summary=_ASSISTANT_ON,
                 instructs_assistant=True,
             ),
+            Revision(
+                "32",
+                True,
+                "D-1378: clause 6.1 says how a call that plays a recorded message is charged. "
+                "MATERIAL: it changes how those calls are said to be charged.",
+                notified_on=date(2026, 12, 31),
+                summary=_MESSAGE_CALL_PRICE,
+            ),
         ),
-        effective_date="2026-12-30",
+        effective_date="2026-12-31",
     ),
     LegalDocumentSpec(
         slug="acceptable-use",
@@ -1355,8 +1388,18 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 summary=_ASSISTANT_ON,
                 instructs_assistant=True,
             ),
+            Revision(
+                "29",
+                True,
+                "D-1378: clause 3 and Annex B say that our staff can make changes when they view "
+                "the client's screens; Annex A names bookings and calendar entries, and what is "
+                "not masked before the language model provider reads it. MATERIAL: what the "
+                "client is assured of is narrower, and an existing company receives more.",
+                notified_on=date(2026, 12, 31),
+                summary=_WHAT_IS_TRUE_TODAY,
+            ),
         ),
-        effective_date="2026-12-30",
+        effective_date="2026-12-31",
     ),
     LegalDocumentSpec(
         slug="subprocessors",
@@ -1730,6 +1773,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "being put through to them. MATERIAL: an existing company receives more.",
                 notified_on=date(2026, 12, 31),
                 summary=_CALLER_TOLD_TO_TEAM,
+            ),
+            Revision(
+                "39",
+                True,
+                "D-1378: the language-models row says which of a client's own words are not "
+                "masked first. MATERIAL: an existing company receives more.",
+                notified_on=date(2026, 12, 31),
+                summary=_WHAT_IS_TRUE_TODAY,
             ),
         ),
         effective_date="2026-12-31",

@@ -735,8 +735,9 @@ export const PRIVACY_POLICY: LegalDocument = {
             {
               kind: "para",
               text:
-                "Viewing a client's own screens works the same way for every one of us: " +
-                "it is read-only, needs a short-lived signed grant issued for that one " +
+                "Viewing a client's own screens works the same way for all our staff: it " +
+                "lets them look and, to support you, make changes, each recorded under their " +
+                "own name. It needs a short-lived signed grant issued for that one " +
                 "person and that one client, and writes two audit entries — one when the " +
                 "grant is issued, one when data is actually read — so the record " +
                 'distinguishes "permission was granted" from "data was looked at".',
@@ -1309,7 +1310,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "permission asserted when the service starts, so a route cannot ship " +
                   "without a declared lock behind it.",
                 "Our staff can see all of a client's data (section 4.3). Viewing a " +
-                  "client's own screens is read-only, requires a short-lived signed grant " +
+                  "client's own screens lets them look and, to support you, make changes, " +
+                  "each recorded under their own name. It requires a short-lived signed grant " +
                   "naming that person and that client, and is audited twice.",
                 "The audit record and the consent, billing and usage ledgers are " +
                   "insert-only, enforced by database triggers rather than by convention. " +
@@ -1481,7 +1483,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "A subject access export, keyed to your phone number, containing the call " +
                   "records, the redacted transcripts, the lead record, the consent " +
                   "entries, any do-not-call entry, the calling lists your number is on, " +
-                  "call-backs promised to you, the notes an agent wrote when it passed " +
+                  "call-backs promised to you, your bookings, the notes a team wrote about you, " +
+                  "the notes an agent wrote when it passed " +
                   "your call to a person, anything an agent remembers about you " +
                   "between calls, the details each call captured and the objections you " +
                   "raised on it, and the automated follow-ups your number is in. Recordings are " +
@@ -1522,9 +1525,7 @@ export const PRIVACY_POLICY: LegalDocument = {
             {
               kind: "para",
               text:
-                "Every certificate we issue states these limits, with the single " +
-                "exception marked below, which is new and is being added to the " +
-                "certificate. They are listed here so " +
+                "Every certificate we issue states these limits. They are listed here so " +
                 "that nobody has to file a request to find out.",
             },
             {
@@ -1571,13 +1572,9 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "A client's conversations with the in-app assistant are searched for " +
                   "the number, and every stored question or answer that contains it is " +
                   "deleted. The notes the assistant distils from those conversations are " +
-                  "not searched, and that is not yet on the certificate: identifiers are " +
-                  "stripped from those notes before they are written, but the pass that " +
-                  "strips them recognises phone numbers and document numbers, not names, " +
-                  "so a first name typed into a question can survive in one. They are " +
-                  "deleted at 180 days whether or not anybody asks, and entirely when the " +
-                  "account closes. We would rather tell you that the erasure does not " +
-                  "reach them than let the list imply it does.",
+                  "searched for the number too, and every note that contains it is deleted. " +
+                  "A note that holds only a first name is not found this way; notes are " +
+                  "deleted at 180 days, and entirely when the account closes.",
               ],
             },
           ],
@@ -1593,8 +1590,7 @@ export const PRIVACY_POLICY: LegalDocument = {
           text:
             "We will update this notice when what the product does changes. Material " +
             "changes affecting clients are notified by email to the account owner before " +
-            "they take effect. The version in force is always the one published here, and " +
-            "the date it took effect is shown at the top.",
+            "they take effect. The version in force is always the one published here.",
         },
       ],
     },

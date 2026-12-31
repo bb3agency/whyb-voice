@@ -1,6 +1,7 @@
 import type { NoticeTone } from "@/components/ui";
 import { type CampaignSummary, type LaunchCheck, type PauseReason } from "@/lib/api/campaigns";
 import { lookup } from "@/lib/lookup";
+import { say } from "@/lib/words/say";
 
 /**
  * WHAT THE GATE REFUSED, IN THE CLIENT'S WORDS, and where each refusal is fixed.
@@ -381,7 +382,7 @@ export const PAUSE_COPY: Record<PauseReason, { title: string; text?: string }> =
     text: "Planned work. It resumes by itself.",
   },
   healer: {
-    title: "Paused while we fix a problem",
+    get title() { return say("Paused while we fix a problem"); },
     text: "It resumes by itself once fixed.",
   },
   complaint_spike: {

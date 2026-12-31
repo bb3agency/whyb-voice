@@ -45,6 +45,7 @@ import { useFromHere } from "@/lib/useWayBack";
 import { pageMemory } from "@/lib/pageMemory";
 import { normalizePhone } from "@/lib/phoneNumber";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { say, sayGiven } from "@/lib/words/say";
 
 import { AnswersOnlyNotice } from "../CallingOutNotice";
 import { fixDestination } from "../campaigns/blockerCopy";
@@ -347,7 +348,7 @@ export function MakeCallScreen({
                           <span data-word aria-hidden>
                             and greets them as
                           </span>
-                          <Field label="Name (optional)" hideLabel className="max-sm:basis-full sm:w-56">
+                          <Field label={say("Name (optional)")} hideLabel className="max-sm:basis-full sm:w-56">
                             {(control) => (
                               <input
                                 {...control}
@@ -416,7 +417,7 @@ export function MakeCallScreen({
                       eligibility.isLoading ? (
                         <Skeleton rows={1} label="Checking what they will hear" />
                       ) : eligibility.data ? (
-                        <p className="text-body text-ink-muted">{plays ? HEARS_IT_AGAIN : "Your agent picks up where the last call stopped."}</p>
+                        <p className="text-body text-ink-muted">{plays ? HEARS_IT_AGAIN() : "Your agent picks up where the last call stopped."}</p>
                       ) : null
                     ) : more ? (
                       <Field label="Anything else your agent should know? (optional)">
@@ -452,7 +453,7 @@ export function MakeCallScreen({
 
                     {cantCallBack && eligibility.data?.reason ? (
                       <NoticeBox tone="warn" role="status">
-                        {eligibility.data.reason}
+                        {sayGiven(eligibility.data.reason)}
                       </NoticeBox>
                     ) : null}
 

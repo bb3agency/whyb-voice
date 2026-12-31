@@ -45,6 +45,7 @@ import { noFill } from "@/lib/copilot/types";
 import { UnsavedRegistry, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
 
 import { EVEN_ROWS, RowValue } from "@/components/console/rowValue";
+import { say } from "@/lib/words/say";
 import { FoldGroup, FoldSection, type FoldTone } from "../../campaigns/FoldSection";
 import { SetupChecklist } from "../../SetupChecklist";
 import { BusinessCopySection } from "./BusinessCopySection";
@@ -121,10 +122,10 @@ export function BusinessProfileScreen() {
       </UnsavedRegistry.Provider>
       {pending !== null ? (
         <ConfirmDialog
-          title="Leave without saving?"
-          confirmLabel="Discard changes"
+          title={say("Leave without saving?")}
+          confirmLabel={say("Discard changes")}
           pendingLabel="Discarding…"
-          cancelLabel="Keep editing"
+          cancelLabel={say("Keep editing")}
           pending={false}
           error={null}
           onCancel={() => setPending(null)}

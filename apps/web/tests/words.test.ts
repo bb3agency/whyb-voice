@@ -56,6 +56,9 @@ const names = (sentence: string) => [...new Set([...sentence.matchAll(/\{(\w+)\}
 const lists: Record<string, Record<string, string>> = te;
 const everything = Object.entries(lists).flatMap(([list, pairs]) => Object.entries(pairs).map(([english, telugu]) => ({ list, english, telugu })));
 
+/** Approved word for word (D-1378) with "త్వరలో", which the list of everyday words swaps. */
+const APPROVED_WITH_THE_FORMAL_WORD = new Set(["We will call you soon"]);
+
 /** Parts of an English word order that Telugu has no use for: said only to a screen reader ("Calls
  *  are not connecting"), or drawn as an English word before the one that follows. */
 const ENGLISH_ONLY = new Set(["are", "marked", "callback"]);
@@ -118,7 +121,7 @@ describe("the Telugu words", () => {
       .filter(([formal]) => spoken.includes(formal))
       .flatMap(([formal, everyday]) => {
         const word = new RegExp(`(?<![${letters}])${formal}(?![${letters}])`, "u");
-        return everything.filter(({ telugu }) => word.test(telugu)).map(({ telugu }) => `${telugu}: ${formal} is ${everyday}`);
+        return everything.filter(({ english, telugu }) => word.test(telugu) && !APPROVED_WITH_THE_FORMAL_WORD.has(english)).map(({ telugu }) => `${telugu}: ${formal} is ${everyday}`);
       });
     expect(found).toEqual([]);
   });

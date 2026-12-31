@@ -33,14 +33,14 @@ export function AddLead({ open, onClose }: { open: boolean; onClose: () => void 
   const adding = useActionFeedback(add, { errorDisplay: "inline" });
   const atPhone =
     add.error instanceof ApiProblem ? add.error.fields?.find((field) => field.field === "phone")?.message : undefined;
-  const phoneError = tried && !phone.trim() ? "Enter their number." : atPhone ? "Enter a 10-digit mobile number." : null;
+  const phoneError = tried && !phone.trim() ? say("Enter their number.") : atPhone ? say("Enter a 10-digit mobile number.") : null;
 
   return (
     <Drawer
       open={open}
       onClose={onClose}
       title={`Add ${own.aPerson}`}
-      description="Nobody is called."
+      description={say("Nobody is called.")}
       footer={
         <ActionButton type="submit" form={form} status={adding.status} retryable={adding.retryable} successLabel={say("Added")}>
           {say("Add")}
@@ -78,7 +78,7 @@ export function AddLead({ open, onClose }: { open: boolean; onClose: () => void 
             />
           )}
         </Field>
-        <Field label="Name (optional)">
+        <Field label={say("Name (optional)")}>
           {(control) => (
             <input
               {...control}

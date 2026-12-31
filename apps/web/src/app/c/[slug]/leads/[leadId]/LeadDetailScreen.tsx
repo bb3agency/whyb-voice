@@ -40,6 +40,7 @@ import { asText } from "@/lib/copilot/types";
 import { stageResult } from "@/lib/resultTone";
 import { calledTimes, leadNextStep, leadTitle, sourceLabel, stageSetBy } from "@/lib/leadLabels";
 import { unanswered, useHold } from "@/lib/useHold";
+import { say } from "@/lib/words/say";
 
 import { RecordLoading } from "../../ClientPageTop";
 import { AssigneeSelect } from "../AssigneeSelect";
@@ -402,7 +403,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
         ) : null}
         {members.error != null && (
           <ProblemNotice
-            what="Your team did not load."
+            what={say("Your team did not load.")}
             error={members.error}
             onRetry={() => void members.refetch()}
           />

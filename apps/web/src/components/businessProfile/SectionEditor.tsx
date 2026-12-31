@@ -18,6 +18,7 @@ import {
   type SectionId,
 } from "@/lib/api/businessProfile";
 import { LANGUAGE_NAMES } from "@/lib/languageNames";
+import { say } from "@/lib/words/say";
 
 import { Field, LineField, PhoneField, RowList } from "./fields";
 import { HoursEditor, ONE_TIME, hoursProblems } from "./HoursEditor";
@@ -233,7 +234,7 @@ export function SectionEditor({
               <Field
                 id={profileFieldId(`contacts.${i}.phone_e164`)}
                 label="Mobile"
-                error={inOurWords(errorAt(`contacts.${i}.phone_e164`), row.phone_e164, "Enter a 10-digit mobile number.")}
+                error={inOurWords(errorAt(`contacts.${i}.phone_e164`), row.phone_e164, say("Enter a 10-digit mobile number."))}
               >
                 {(props) => (
                   <PhoneField

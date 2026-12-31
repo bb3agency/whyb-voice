@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BrandWordmark } from "@/components/brand";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/controls";
 import type { HeldPage } from "@/lib/authn/useRealmSession";
+import { say } from "@/lib/words/say";
 
 const ASK_EVERY_MS = 4_000;
 
@@ -85,10 +86,10 @@ export function SessionHold({ held, signInHref }: { held: HeldPage; signInHref: 
       <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-4">
         <BrandWordmark height={36} />
         <h2 id={titleId} className="text-heading text-ink">
-          Sign in again to go on
+          {say("Sign in again to go on")}
         </h2>
         <div id={bodyId} className="space-y-1 text-body text-ink-muted">
-          <p>You were signed out. What you typed is kept.</p>
+          <p>{say("You were signed out. What you typed is kept.")}</p>
           <p>Sign in in the new tab, then come back to this one.</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -114,11 +115,11 @@ export function SessionHold({ held, signInHref }: { held: HeldPage; signInHref: 
               className={SECONDARY_BUTTON}
               onClick={() => void held.ask().then((back) => setNotYet(!back))}
             >
-              I have signed in
+              {say("I have signed in")}
             </button>
           )}
           <button type="button" className={SECONDARY_BUTTON} onClick={held.leave}>
-            Leave this page
+            {say("Leave this page")}
           </button>
         </div>
         <p role="status" className="text-meta text-ink-muted">

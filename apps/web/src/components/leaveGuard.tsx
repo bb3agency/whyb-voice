@@ -16,7 +16,9 @@ export const OFFLINE_MOVE = {
   get title() {
     return sayGiven("You are offline");
   },
-  description: "That page opens once you are connected.",
+  get description() {
+    return say("That page opens once you are connected.");
+  },
 } as const;
 
 type Push = ReturnType<typeof useRouter>["push"];
@@ -156,7 +158,7 @@ export function LeaveGuard() {
   if (to === null && steps === null) return null;
   return (
     <ConfirmDialog
-      title="Leave without saving?"
+      title={say("Leave without saving?")}
       confirmLabel={say("Discard changes")}
       pendingLabel="Discarding…"
       cancelLabel={say("Keep editing")}
@@ -176,7 +178,7 @@ export function LeaveGuard() {
         window.history.go(steps ?? -1);
       }}
     >
-      <p>Your changes on this page have not been saved.</p>
+      <p>{say("Your changes on this page have not been saved.")}</p>
     </ConfirmDialog>
   );
 }

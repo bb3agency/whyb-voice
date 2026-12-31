@@ -35,6 +35,7 @@ import {
 import { useCampaignPurpose } from "@/lib/api/compliancePack";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { say } from "@/lib/words/say";
 
 import { CALLING_HOURS_ANCHOR } from "../lead-sources/callingHours";
 import { AtOnceHint } from "./CampaignSettings";
@@ -320,7 +321,7 @@ export function OtherCallSettings({
           {!numberEditable && (
             <p className="mt-1 text-meta text-ink-faint">
               {progress.status === "scheduled"
-                ? "Cancel the planned start to change this."
+                ? say("Cancel the planned start to change this.")
                 : "Set before it started; the checks passed on this number."}
             </p>
           )}

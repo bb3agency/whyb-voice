@@ -19,6 +19,7 @@ import { useOpenPage } from "@/components/leaveGuard";
 import { ScrollRegion } from "@/components/ui";
 import { useOpenInView } from "@/lib/useOpenInView";
 import { UnsavedRegistry, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
+import { say } from "@/lib/words/say";
 
 export type SettingsSection = {
   /** URL value: `?section=<id>`. Lowercase, stable — people bookmark and share these. */
@@ -205,10 +206,10 @@ export function SettingsLayout({
   const confirm =
     pending !== null ? (
       <ConfirmDialog
-        title="Leave without saving?"
-        confirmLabel="Discard changes"
+        title={say("Leave without saving?")}
+        confirmLabel={say("Discard changes")}
         pendingLabel="Discarding…"
-        cancelLabel="Keep editing"
+        cancelLabel={say("Keep editing")}
         pending={false}
         error={null}
         onCancel={() => setPending(null)}

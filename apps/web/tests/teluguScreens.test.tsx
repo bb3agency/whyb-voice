@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountWords } from "@/app/c/[slug]/AccountWords";
+import { IncomingCalls } from "@/app/c/[slug]/IncomingCalls";
 import { errorSentence } from "@/app/c/[slug]/leads/RowFailure";
 import { Calendar } from "@/components/arc/calendar";
 import { NotificationCenter } from "@/components/arc/notification-center";
@@ -11,7 +12,8 @@ import { liveRatePhrase } from "@/lib/api/liveRate";
 import { walletEntryLabel } from "@/lib/api/wallet";
 import { ApiProblem } from "@/lib/api/client";
 import { UnsavedRegistry, useUnsavedGuard } from "@/lib/useUnsavedGuard";
-import { putWords, say } from "@/lib/words/say";
+import { jobStarters } from "@/lib/jobStarters";
+import { putWords, say, sayGiven } from "@/lib/words/say";
 import { loadTelugu } from "@/lib/words/telugu";
 
 import { renderBillingHub, hubUsageIdle } from "./billingHub";
@@ -119,7 +121,41 @@ describe("in Telugu", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Keep editing" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Discard changes" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Save చెయ్యకుండా వెళ్ళిపోవాలా?" })).toBeTruthy();
     expect(OFFLINE_MOVE.title).not.toBe("You are offline");
+    expect(OFFLINE_MOVE.description).toBe("Internet వచ్చాక ఆ page open అవుతుంది.");
+  });
+
+  it("with no credit, what callers hear is one sentence with the way to add credit inside it", async () => {
+    await renderClientPage(<IncomingCalls slug="acme" noCredit />, {
+      "/v1/forwarding": {
+        whyb_numbers: [{ id: "n1", e164: "+918000000010", answering: true }],
+        lines: [],
+        max_lines: 5,
+        concurrency_testable: false,
+        testing_available: true,
+      },
+      "/v1/inbound-lines": { lines: [] },
+      "/v1/inbound-lines/today": { day: "2026-12-26", lines: [] },
+    });
+    const link = await screen.findByRole("link", { name: "Credit add చేస్తే" });
+    expect(link.parentElement?.textContent).toBe(
+      "మీరు ఇప్పుడు call ఎత్తలేరని callers కి వినిపిస్తుంది. Credit add చేస్తే మీ agent వెంటనే మళ్ళీ ఎత్తుతుంది.",
+    );
+    expect(screen.getByText("ఆగింది: credit లేదు")).toBeTruthy();
+  });
+
+  it("each job on the home page says what it does, and a business's own line stays as it is", () => {
+    expect(jobStarters(null).filter((job) => !/[\u0c00-\u0c7f]/.test(job.line))).toEqual([]);
+    const own = jobStarters({ outbound_purpose: "Call farmers who asked about seeds." });
+    expect(own.find((job) => job.key === "call_new_leads")?.line).toBe("Call farmers who asked about seeds.");
+  });
+
+  it("a booking's time is not taken to go on into the next sentence", () => {
+    expect(sayGiven("Booked for Fri 2 Jan, 5:30 PM.")).toBe("Fri 2 Jan, 5:30 PM కి book అయింది.");
+    const both = "Booked for Fri 2 Jan, 5:30 PM. They asked for Sat 3 Jan, 6:00 PM.";
+    expect(sayGiven(both)).toBe(both);
+    expect(sayGiven("Dr. Rao wants another time")).toBe("Dr. Rao వేరే టైమ్ అడిగారు");
   });
 
   it("the monthly fee is a row like the others on Billing", async () => {

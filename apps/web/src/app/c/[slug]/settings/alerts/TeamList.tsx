@@ -30,6 +30,7 @@ import {
   type TeamContacts,
 } from "@/lib/api/teamAlerts";
 import { templateBlanks, templateLanguageLabel, useWhatsAppTemplates } from "@/lib/api/whatsapp";
+import { say } from "@/lib/words/say";
 
 /** What fills a WhatsApp message's blanks, in order, by how many it has. */
 const FILLS: Record<number, { slots: ("name" | "phone" | "why" | "link")[]; said: string }> = {
@@ -61,7 +62,7 @@ export function TeamList({ canWrite, reason }: { canWrite: boolean; reason: stri
       <li className="py-4">
         <ProblemNotice
           error={contacts.error ?? new Error("Your team could not be read just now.")}
-          what="Your team did not load."
+          what={say("Your team did not load.")}
           onRetry={() => void contacts.refetch()}
         />
       </li>

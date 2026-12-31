@@ -40,6 +40,7 @@ import { isPhoto } from "@/lib/shrinkPhoto";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useOwnWords } from "@/lib/api/ownWords";
 import { counted } from "@/lib/ownWords";
+import { say } from "@/lib/words/say";
 
 import { STATUSES } from "../leads/StatusSelect";
 
@@ -293,7 +294,7 @@ function OnePerson({ campaignId }: { campaignId: string }) {
           <input className={FIELD} type="tel" inputMode="tel" autoComplete="off" value={phone} placeholder="98765 43210" onChange={(event) => setPhone(event.target.value)} />
         </label>
         <label className="block min-w-0 flex-1 basis-40">
-          <span className={FIELD_LABEL}>Name (optional)</span>
+          <span className={FIELD_LABEL}>{say("Name (optional)")}</span>
           <input className={FIELD} autoComplete="off" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
         </label>
         <ActionButton type="submit" variant="secondary" disabled={phone.trim() === ""} status={feedback.status} pendingLabel="Adding" successLabel="Added">

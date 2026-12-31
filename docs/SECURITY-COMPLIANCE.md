@@ -467,8 +467,8 @@ the sender. Every client-facing sentence about the switch says that in both posi
 Read on `org:read` and written on `org:manage` through
 `GET`/`PUT /v1/compliance/call-consent/policy`, audited as
 `organization.outbound_consent_policy_set` with the value and whether it moved. `org:manage`
-is in `MUTATING_PERMISSIONS`, so an impersonating operator (D-22) cannot widen an account's
-calling posture under the owner's name. Nothing turns it on for a new account and no plan
+is writable in a view-as session (D-587), so one of our people may switch it, recorded under
+their own name and never the owner's. Nothing turns it on for a new account and no plan
 implies it: it is one switch an owner finds.
 
 **Where one person's yes is recorded.** On their lead's page, with `leads:dispatch` and the
@@ -1127,8 +1127,8 @@ Identity & access
     - `kb:write` for a staff member is a PER-ACCOUNT answer, not a role fact:
       `organizations.staff_may_curate_knowledge`, `NOT NULL DEFAULT false`, written only by
       the account's own owner (`PUT /v1/kb/staff-curation`, `org:manage`, audited
-      `organization.staff_kb_curation_set`, refused to an impersonating admin because
-      flipping a permission switch is itself a mutation). `ROLE_PERMISSIONS["staff"]` does
+      `organization.staff_kb_curation_set`) or by one of our people in a view-as session,
+      recorded under their own name (D-587). `ROLE_PERMISSIONS["staff"]` does
       not contain `kb:write` and must not: the grant is applied by
       `kb/curation.requires_kb_curation()`, which runs the ordinary permission ladder first
       and only then consults the switch, on three routes and no others. A staff member may
@@ -1249,7 +1249,7 @@ Identity & access
     leaves — a DPDP erasure to verify, a final invoice to explain, a complaint to answer
     — are not answerable from outside the tenant. `suspended` locks out nobody; a
     SOFT-DELETED tenant is refused to both. Nothing about the departed-client entry is
-    quieter: same permission, same grant, same two ledger rows, same read-only rule.
+    quieter: same permission, same grant, same ledger rows, same withheld acts (D-587).
 - Invitations: 72h single-use signed tokens, hash-at-rest, burned on use. **"Account
   creation only via invitation" is no longer true of the client realm** — D-34/D-39 put
   self-serve in scope and `POST /v1/auth/signup` ships (SURFACES §2c): a caller holding a

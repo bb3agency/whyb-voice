@@ -211,6 +211,30 @@ def test_the_days_told_before_the_weekly_email_stand() -> None:
     assert catalogue.announced_on(date(2026, 12, 30)) == date(2027, 1, 5)
 
 
+def test_the_corrected_sentences_go_in_the_email_already_planned() -> None:
+    """D-1378's four revisions join those of 30 December, and the email says each thing once."""
+    day = date(2026, 12, 31)
+    new = {"privacy": "45", "terms": "32", "dpa": "29", "subprocessors": "39"}
+    changed = []
+    for slug, revision in new.items():
+        spec = _spec(slug)
+        rev = next(rev for rev in spec.revisions if rev.revision == revision)
+        assert rev.material and rev.notified_on == day
+        assert catalogue.announced_on(day) == date(2027, 1, 5)
+        changed.append(
+            (spec, [r for r in spec.revisions if r.notified_on in (date(2026, 12, 30), day)])
+        )
+    mail = terms_notice.compose(changed, by=date(2027, 2, 4), business="Sunrise", slug="sunrise")
+    text = " ".join(mail.text.split())
+    for said in (
+        "make changes, each recorded under their own name.",
+        "charged for each started 30 seconds, at the price on our pricing page.",
+        "are masked first, except in what you type for the assistant to learn and in a campaign's",
+        "about a caller being put through to them",
+    ):
+        assert text.count(said) == 1, said
+
+
 async def _emailed(tenant_id: UUID, object_id: str) -> None:
     async with untenanted_session() as session:
         await write_audit(

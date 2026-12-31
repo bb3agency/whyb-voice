@@ -18,6 +18,7 @@ import {
   momentClock,
   momentLinkQuery,
 } from "@/lib/callMoments";
+import { sayGiven } from "@/lib/words/say";
 
 import { NoteBody, NoteComposer } from "../LeadNotes";
 
@@ -189,8 +190,8 @@ function TimelineRow({
     <TimelineItem
       icon={style.icon}
       markerClassName={style.medallion}
-      title={event.title}
-      detail={event.detail || undefined}
+      title={sayGiven(event.title)}
+      detail={sayGiven(event.detail) || undefined}
       meta={
         <>
           {formatIST(event.occurred_at)}
