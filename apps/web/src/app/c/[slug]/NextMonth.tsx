@@ -10,7 +10,7 @@ import { say } from "@/lib/words/say";
 import { metricLabel } from "./analyticsFigures";
 
 /**
- * What the next month comes to if it goes on as the last whole weeks did (`/v1/analytics/forecast`),
+ * What the next month comes to if it goes on the way the last whole weeks were going (`/v1/analytics/forecast`),
  * as a span and never one figure. A line the server would not stand behind is left out, and without
  * the calls there is no box: too new an account, or weeks too uneven to plan by.
  */
@@ -32,7 +32,7 @@ export function NextMonth({ forecast }: { forecast: Forecast | undefined }) {
       info={
         <>
           <p>{say("Worked out from your own calls of the last {weeks} whole weeks. Your test calls are not counted.", { weeks: forecast.weeks })}</p>
-          <p>{say("If the coming weeks are like these, about {sure} months in 100 end between the two figures. If your calls keep growing or falling, it will be more or less.", { sure: forecast.sure_pct })}</p>
+          <p>{say("If your calls keep going the way they are, about {sure} months in 100 end between the two figures.", { sure: forecast.sure_pct })}</p>
           {spent ? <p>{say("Credit is everything taken from it: calls, number rent and AI help.")}</p> : null}
         </>
       }

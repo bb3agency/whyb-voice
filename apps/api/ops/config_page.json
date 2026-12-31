@@ -2167,7 +2167,7 @@
        "key": "forecast_weeks_back",
        "label": "Weeks the estimate looks back",
        "description": "Next month's calls and credit are worked out from this many past weeks.",
-       "details": "Whole weeks from Monday to Sunday, of that client's own calls; weeks before its first call are left out. Fewer weeks follow a growing business sooner, more weeks make a steadier estimate.",
+       "details": "Whole weeks from Monday to Sunday, of that client's own calls; weeks before its first call are left out. The estimate follows the way those weeks were going, up or down. Fewer weeks notice a change sooner, more weeks bring the two figures closer together.",
        "heading": "Next month's estimate on the dashboard",
        "fine": true
       },
@@ -2183,7 +2183,7 @@
        "key": "forecast_sure_pct",
        "label": "How sure the estimate should be",
        "description": "Out of 100 months, how many should end between its two figures.",
-       "details": "Higher makes the two figures lie further apart. It holds for a business whose weeks go on much as before; one that grows or shrinks fast comes out above or below them more often.",
+       "details": "Higher makes the two figures lie further apart. It holds for a business that is steady or grows by a few percent a week; one that grows much faster comes out above them more often.",
        "heading": "Next month's estimate on the dashboard",
        "fine": true
       },

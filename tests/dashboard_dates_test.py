@@ -200,7 +200,12 @@ async def test_the_estimate_is_worked_out_from_the_accounts_own_whole_weeks() ->
 
     body = await _get("/v1/analytics/forecast", token, slug)
     month, days = f.next_month(today)
-    known, _ = f.estimate([Decimal(n) for n in counts], days=days, rules=f.rules_in_force())
+    known, _ = f.estimate(
+        [Decimal(n) for n in counts],
+        ahead=(month - monday).days,
+        days=days,
+        rules=f.rules_in_force(),
+    )
     assert known is not None
     assert body["month"] == str(month) and body["weeks"] == len(counts)
     assert body["window"]["from_date"] == str(monday - timedelta(weeks=8))
@@ -215,17 +220,17 @@ async def test_the_estimate_is_worked_out_from_the_accounts_own_whole_weeks() ->
 
 async def test_the_estimate_follows_the_console(monkeypatch: pytest.MonkeyPatch) -> None:
     tenant_id, slug, token = await _make_tenant()
-    await _weeks_of_calls(tenant_id, _today_ist(), [30, 28, 32, 29, 31])
+    await _weeks_of_calls(tenant_id, _today_ist(), [30, 28, 32, 29, 31, 30, 29])
     settings = get_settings()
     body = await _get("/v1/analytics/forecast", token, slug)
     assert body["calls"] is None and body["calls_withheld"] == "too_few_weeks"
-    monkeypatch.setattr(settings, "forecast_fewest_weeks", 4)
+    monkeypatch.setattr(settings, "forecast_fewest_weeks", 6)
     wide = (await _get("/v1/analytics/forecast", token, slug))["calls"]
     monkeypatch.setattr(settings, "forecast_sure_pct", 50)
     narrow = (await _get("/v1/analytics/forecast", token, slug))["calls"]
     assert wide["low"] < narrow["low"] < narrow["high"] < wide["high"]
-    monkeypatch.setattr(settings, "forecast_weeks_back", 4)
-    assert (await _get("/v1/analytics/forecast", token, slug))["weeks"] == 4
+    monkeypatch.setattr(settings, "forecast_weeks_back", 6)
+    assert (await _get("/v1/analytics/forecast", token, slug))["weeks"] == 6
     monkeypatch.setattr(settings, "forecast_widest_span", Decimal("1.01"))
     body = await _get("/v1/analytics/forecast", token, slug)
     assert body["calls"] is None and body["calls_withheld"] == "too_wide"
@@ -242,7 +247,7 @@ async def test_an_account_with_no_calls_has_no_estimate() -> None:
 
 async def test_staff_are_told_the_calls_and_not_the_money() -> None:
     tenant_id, slug, token = await _make_tenant(role="staff")
-    await _weeks_of_calls(tenant_id, _today_ist(), [20] * 7)
+    await _weeks_of_calls(tenant_id, _today_ist(), [20] * 8)
     body = await _get("/v1/analytics/forecast", token, slug)
     assert body["calls"] is not None
     assert body["spent_inr"] is None and body["spend_withheld"] == "no_billing_access"

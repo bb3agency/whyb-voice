@@ -1784,10 +1784,10 @@ class Settings(BaseSettings):
     # Next month's estimate on the client dashboard (`analytics/forecast`, D-1407): how many
     # whole weeks it looks back, how many it needs, how often in 100 months its span should
     # hold the real figure, and how many times its low end the high end may be. A year of
-    # weeks is what the analytics reads cover; below 4 weeks or above 95% the t it uses is
-    # no longer close to the tables.
-    forecast_weeks_back: int = Field(default=8, ge=4, le=52)
-    forecast_fewest_weeks: int = Field(default=6, ge=4, le=52)
+    # weeks is what the analytics reads cover; below 6 weeks a direction
+    # cannot be told from chance, and above 95% the t it uses is no longer close to the tables.
+    forecast_weeks_back: int = Field(default=12, ge=6, le=52)
+    forecast_fewest_weeks: int = Field(default=8, ge=6, le=52)
     forecast_sure_pct: int = Field(default=80, ge=50, le=95)
     forecast_widest_span: Decimal = Field(default=Decimal("2.5"), gt=1, le=10)
     # `COHERE_API_KEY` WAS HERE AND IS GONE, for the reason the paragraph below gives
