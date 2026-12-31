@@ -10,6 +10,9 @@ import pytest
 from apps.api.core import queue, redis
 from apps.api.core.settings import get_settings
 from apps.api.ops import outbox_view
+from apps.workers import job_failure
+from apps.workers.late_crons import run_late_crons
+from arq import Retry
 from redis.exceptions import TimeoutError as RedisSilent
 
 PEOPLE, QUESTIONS = 6, 4
@@ -52,20 +55,21 @@ async def silent() -> AsyncIterator[_Server]:
     listening.close()
 
 
-async def _a_page() -> list[type[BaseException]]:
-    met: list[type[BaseException]] = []
+async def _a_page() -> int:
+    """How many of its questions had no answer."""
+    unanswered = 0
     for _question in range(QUESTIONS):
         try:
             await redis.get_redis().get("x")
-        except Exception as exc:
-            met.append(type(exc))
-    return met
+        except RedisSilent:
+            unanswered += 1
+    return unanswered
 
 
 async def test_people_wait_for_a_silent_store_together_and_once(silent: _Server) -> None:
     """Six people, four questions each, two seconds a question: it was 48 seconds, in one queue."""
     pages = await asyncio.wait_for(asyncio.gather(*(_a_page() for _ in range(PEOPLE))), 15)
-    assert pages == [[RedisSilent] * QUESTIONS] * PEOPLE
+    assert pages == [QUESTIONS] * PEOPLE
 
     silent.answers = True
     async with asyncio.timeout(30):
@@ -87,6 +91,25 @@ async def test_a_job_is_refused_in_time_and_as_an_outage(silent: _Server) -> Non
         asked.cancel()
         pytest.fail("still waiting")
     assert isinstance(asked.exception(), OSError)
+
+
+async def test_a_job_that_could_not_ask_is_tried_again_without_an_alarm(
+    silent: _Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """31 Dec 2026: a release's first look for missed daily jobs was refused in 0.01 s, was not run
+    again, and was mailed as a job killed at its time limit."""
+    alarms: list[str] = []
+    monkeypatch.setattr(job_failure, "alert", lambda _stage, code, **_kw: alarms.append(code))
+    look = job_failure.alert_unreported_failure(run_late_crons)
+    # The first finds the silence out, the second is refused because of it.
+    for _ in range(2):
+        with pytest.raises(Retry) as again:
+            await look({"job_try": 1})
+        assert again.value.defer_score
+    assert alarms == []
+    with pytest.raises(redis.RedisNotAskedError):
+        await look({"job_try": queue.WORKER_MAX_TRIES})
+    assert alarms == [job_failure.ALARM_CODE]
 
 
 async def test_the_page_with_the_halt_switch_opens_all_the_same(silent: _Server) -> None:
