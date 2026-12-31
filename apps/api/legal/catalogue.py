@@ -732,6 +732,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 notified_on=date(2026, 12, 31),
                 summary=_WHAT_IS_TRUE_TODAY,
             ),
+            Revision(
+                "46",
+                False,
+                "D-1381: section 3.2 also says Google's Limited Use sentence in Google's words. "
+                "NOT MATERIAL: the promise beside it already said the same.",
+            ),
         ),
         effective_date="2026-12-31",
     ),
@@ -1781,6 +1787,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "masked first. MATERIAL: an existing company receives more.",
                 notified_on=date(2026, 12, 31),
                 summary=_WHAT_IS_TRUE_TODAY,
+            ),
+            Revision(
+                "40",
+                False,
+                "D-1381: the integrations row no longer says that Google Calendar waits for "
+                "Google's approval. NOT MATERIAL: the calendar already works.",
             ),
         ),
         effective_date="2026-12-31",

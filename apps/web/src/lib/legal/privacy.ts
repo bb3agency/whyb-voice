@@ -366,7 +366,11 @@ export const PRIVACY_POLICY: LegalDocument = {
                     "people here read it only with your permission, for security, or where " +
                     "the law requires. WHYB Voice's use and transfer of information received " +
                     "from Google APIs adheres to the Google API Services User Data Policy, " +
-                    "including the Limited Use requirements. The service providers that run your " +
+                    "including the Limited Use requirements. " +
+                    // Google's own example of the sentence its reviewers look for, word for word.
+                    "The use of raw or derived user data received from Workspace APIs will adhere " +
+                    "to the Google User Data Policy, including the Limited Use requirements. " +
+                    "The service providers that run your " +
                     "calls process this information for us, only to run your calls and bookings, " +
                     "and may not train AI on it. It is encrypted. We delete your Google " +
                     "connection when you disconnect, and anything else when you ask us. You can " +

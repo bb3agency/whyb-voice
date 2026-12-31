@@ -515,6 +515,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:8f5268ccb729cc9bf5225393111ed377e9b50a6347ec2905d257cd7f94098fbc",
       },
+      // D-1381: section 3.2 also says Google's Limited Use sentence in Google's words. NOT MATERIAL:
+      // the promise beside it already said the same.
+      {
+        revision: "46",
+        material: false,
+        contentHash: "sha256:f15065a746f518ad4a10536ab5ddd73a220af71535aaea557421e6e1ce540b6d",
+      },
     ],
     effectiveDate: "2026-12-31",
   },
@@ -1480,6 +1487,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "39",
         material: true,
         contentHash: "sha256:a393f4e780cd495b986942773fef27fa0d41beb6d1b4a594f11ec77f09acdefb",
+      },
+      // D-1381: the integrations row no longer says that Google Calendar waits for Google's approval.
+      // NOT MATERIAL: the calendar already works, and the row above it says what we read.
+      {
+        revision: "40",
+        material: false,
+        contentHash: "sha256:3e32c712d74ce79caf6e2dadf52ffc78bd01ee5dd3779e02e6a6bded4874eaec",
       },
     ],
     effectiveDate: "2026-12-31",
