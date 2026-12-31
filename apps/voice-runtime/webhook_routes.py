@@ -24,7 +24,8 @@ The contract this file must satisfy, in order:
    domain row.
 4. **No DB writes beyond the minimal event row** — the inbox claim (dedupe) and the
    forensic delivery row. Both are infra tables, neither is tenant-scoped, and the
-   tenant is not even resolved here.
+   tenant is not even resolved here. With the queue away, a carrier's event also leaves
+   its job in the outbox.
 5. **Answer every request deliberately.** Unsigned means anyone who learns the URL can
    POST: malformed JSON, 200MB of it, ten thousand nested arrays, an engine name we
    never deployed, a body that dribbles, a connection that hangs up half way. Each of
@@ -66,12 +67,14 @@ from apps.api.reliability.held_events import hold
 from apps.api.reliability.service import (
     body_hash,
     claim_inbox_event,
+    enqueue_outbox,
     inbox_fast_path_key,
     mark_inbox_enqueued,
 )
 from engine_intake import engine_label, extract, verify_source
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from starlette.requests import ClientDisconnect
@@ -172,6 +175,10 @@ _ACK_BUDGET_MS = 500.0
 # never written (it is only written past the commit), the key stays claimable, and the
 # poller — the guarantee of record (D-31) — still recovers the execution.
 _DURABLE_DEADLINE_S = 2.0
+
+# How long the queue may take before an event with no poller behind it goes to the outbox
+# instead: the rest of `_DURABLE_DEADLINE_S` is what that write and the commit have left.
+_QUEUE_DEADLINE_S = 1.0
 
 # The largest body we will hold in memory for an UNAUTHENTICATED caller. An execution
 # payload is a status line plus a transcript; a megabyte is already an implausibly long
@@ -966,11 +973,22 @@ async def _claim_and_enqueue(work: InboxWork, *, signed: bool) -> tuple[bool, st
 
                 # Keyed by the natural key, so a duplicate delivery and a poller
                 # rediscovery collapse into one job before any worker runs.
-                job_id = await enqueue(
-                    work.job,
-                    {**work.job_payload, "inbox_row_id": str(claim.row_id)},
-                    job_id=work.job_id,
-                )
+                payload = {**work.job_payload, "inbox_row_id": str(claim.row_id)}
+                try:
+                    async with asyncio.timeout(_QUEUE_DEADLINE_S):
+                        job_id = await enqueue(work.job, payload, job_id=work.job_id)
+                except (RedisError, OSError) as exc:
+                    if work.job == INGEST_JOB:
+                        raise
+                    # `_held`'s case with the other store away: a phone company gives up within
+                    # a minute and no poller asks for this event. The outbox publishes it once
+                    # Redis answers.
+                    log.warning(
+                        "webhook_queue_away",
+                        extra={"engine": work.provider, "error": type(exc).__name__},
+                    )
+                    await enqueue_outbox(session, job=work.job, payload=payload)
+                    job_id = work.job_id
                 await mark_inbox_enqueued(session, row_id=claim.row_id)
         # Outside the session, inside the span: set after the `async with` so the value
         # describes a transaction that actually committed.

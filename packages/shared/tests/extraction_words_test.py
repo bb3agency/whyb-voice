@@ -15,6 +15,7 @@ from whyb_shared.document_ingest import serialise_row
 from whyb_shared.extraction import (
     ExtractionField,
     ExtractionSchemaSpec,
+    _cited_line,
     build_extraction_prompt,
     coerce_value,
     spell_business_name,
@@ -112,3 +113,13 @@ def test_a_whole_number_is_kept_as_one() -> None:
     budget = ExtractionField(key="budget", label="Budget", type="number")
     assert repr(coerce_value(budget, 2500000.0)[0]) == "2500000"
     assert coerce_value(budget, 2.5) == (2.5, None)
+
+
+@pytest.mark.parametrize(
+    ("raw", "line"),
+    [("4", 4), (" [ 4 ] ", 4), ("[4", 4), ("4 5", None), (" " * 100_000 + "x", None)],
+)
+def test_a_cited_line_is_read_at_once_whatever_the_model_wrote(raw: str, line: int | None) -> None:
+    began = time.perf_counter()
+    assert _cited_line(raw) == line
+    assert time.perf_counter() - began < 1

@@ -237,7 +237,10 @@ below**, jq, `systemd-timesyncd`
 > plus a stock `apt install nginx` produced a host that could never serve the site. A
 > stock VPS therefore needs the nginx.org mainline/stable repository, and that is now the
 > first thing §9 step 5 checks. `scripts/vps-deploy.sh::preflight_plan` refuses below
-> `NGINX_MIN_VERSION` before anything is built, migrated or swapped. **The template is
+> `NGINX_MIN_VERSION` before anything is built, migrated or swapped, and warns below
+> `NGINX_PATCHED_STABLE` / `NGINX_PATCHED_MAINLINE`, the releases that carry nginx's published
+> security fixes: nginx comes from its makers' archive, which unattended-upgrades leaves alone, so
+> a person updates it. **The template is
 > right and must not be "fixed" backwards** to `listen 443 ssl http2` — that spelling is
 > deprecated and warns on every reload, including the ones logrotate and certbot trigger.
 
@@ -1230,6 +1233,8 @@ templated config), `000-default.conf` with Cloudflare Origin CA cert on
 WHYB Voice adaptations:
 1. **Four server names**: admin./app. → :3000; api. → :8000; hooks. → :8100. A server that runs our
    own call loop has a fifth, `voice.` → :8200 and :8201, in a file of its own (§4e).
+   The web hosts take reads only: nginx answers anything but a GET or HEAD itself, and no `Upgrade`
+   header reaches Next. A form sent before its page has loaded opens the page again.
 2. **hooks.whybvoice.com policy**: never maintenance-gated, never behind auth_request,
    generous webhook rate zone, `client_max_body_size` sized for transcript payloads.
    Same doctrine as their payments-webhook location: provider callbacks must land
@@ -1242,7 +1247,8 @@ WHYB Voice adaptations:
    `webhooks` 600r/m (engine events burst on campaign completion) · `worker` 1200r/m (the api
    vhost's `/v1/worker/` location: Bolna's in-call actions and caller lookups, which
    arrive from a handful of published sending addresses) · `health` 60r/m · `browser`
-   600r/m. App-layer limits stay authoritative; nginx is edge defense.
+   600r/m. App-layer limits stay authoritative; nginx is edge defense. An IPv6 address is
+   counted as its /64, as the app counts it.
 
    `browser` was `default` at 90r/m, and it was refusing honest traffic: the origin's
    error log shows one operator loading one console screen filling the burst and queueing
@@ -1612,7 +1618,7 @@ external is marked **[edge]** and is a Cloudflare dashboard change, not a code c
   rather than a header a stranger typed), the spend cap checked pre-dispatch
   (`spend_state`, fail-closed) and the concurrency cap. Edge limits protect the box; only
   app-level caps protect *client #1 from tenant #47*, and the edge structurally cannot do
-  per-tenant at all because it keys on `$binary_remote_addr` and one SMB behind one NAT
+  per-tenant at all because it keys on the caller's address and one SMB behind one NAT
   is the ordinary case.
 - **A noisy-neighbour budget**: workers already run in Compose, so cap the ARQ worker
   concurrency rather than letting a bulk campaign saturate the host and starve the

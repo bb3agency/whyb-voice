@@ -190,6 +190,9 @@ const MOVED_ADMIN: Record<string, string> = {
 };
 
 const nextConfig: NextConfig = {
+  // Every picture here is a plain `<img>`. This makes `/_next/image` answer 404 (next 15.5.31,
+  // `dist/server/next-server.js`); left on, it draws pictures again for anybody who asks.
+  images: { unoptimized: true },
   // No `X-Powered-By: Next.js` on any response (OWASP ASVS 4.0.3 14.3.3).
   poweredByHeader: false,
   // Every page's title, description, canonical and share tags stand in its `<head>` for every

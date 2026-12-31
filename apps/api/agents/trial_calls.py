@@ -177,11 +177,17 @@ def own_number_ref(tenant_id: UUID, phone_e164: str) -> str:
     return hmac.new(material, message, hashlib.sha256).hexdigest()
 
 
-async def attest_own_number(*, principal: Principal, number: str, ip: str | None) -> None:
+async def attest_own_number(
+    *, principal: Principal, number: str, ticked: bool, ip: str | None = None
+) -> None:
     """Record that the person placing a test call said the number is their own (founder,
     23 Oct 2026: a tick), once they have shown it by a code where one can be sent
     (`phone_proof`, D-1304). In the hash-chained audit log, by
     keyed reference only.
+
+    Every client door calls this, `ticked` or not. A call without the tick records nothing and
+    still needs the code: the declaration gate's own-number rule refuses such a call too, but
+    only from a date an operator sets (`a2p_declaration_enforced_from`).
 
     In its own transaction, committed before the dial, never on the request's. An audit
     write holds the chain's advisory lock until its transaction ends
@@ -204,6 +210,8 @@ async def attest_own_number(*, principal: Principal, number: str, ip: str | None
         )
     if unproved:
         raise phone_proof.not_proved()
+    if not ticked:
+        return
     async with tenant_session(tenant_id) as attest_session:
         await write_audit(
             attest_session,

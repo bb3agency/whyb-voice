@@ -107,3 +107,15 @@ def test_a_suite_split_over_machines_leaves_no_part_out(job: str) -> None:
     [tests] = [step for step in split["steps"] if step.get("name") == "Tests"]
     assert tests["env"]["PART"] == f"${{{{ matrix.part }}}}/{len(parts)}"
     assert '"$PART"' in tests["run"] and "if" not in tests
+
+
+def test_the_advisory_the_audit_passes_over_is_about_code_nothing_here_calls() -> None:
+    audit = next(str(s["run"]) for _, s in _all_steps() if "pip-audit==" in str(s.get("run")))
+    assert audit.count("--ignore-vuln") == 1 and "--ignore-vuln CVE-2026-137940" in audit
+    calls = [
+        str(path.relative_to(REPO_ROOT))
+        for root in ("apps", "packages", "scripts")
+        for path in (REPO_ROOT / root).rglob("*.py")
+        if "node_modules" not in path.parts and "ImageMath" in path.read_text(encoding="utf-8")
+    ]
+    assert calls == []

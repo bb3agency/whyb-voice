@@ -139,6 +139,12 @@ async def test_a_trial_test_call(monkeypatch: pytest.MonkeyPatch) -> None:
     calls, place = _recorder(SimpleNamespace(status="queued"))
     monkeypatch.setattr(trial_calls, "trial_calling_ready", lambda: True)
     monkeypatch.setattr(trial_calls, "place_trial_call", place)
+    asked: list[bool] = []
+
+    async def whose_phone(*, ticked: bool, **_named: object) -> None:
+        asked.append(ticked)
+
+    monkeypatch.setattr(trial_calls, "attest_own_number", whose_phone)
     agent_id = (await _one(tenant_id, "SELECT id FROM agents LIMIT 1"))[0]
     lead_id, phone = await _lead(tenant_id)
     await _through_the_inbox(
@@ -150,6 +156,8 @@ async def test_a_trial_test_call(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     _one_key(calls)
     assert calls[-1]["number"] == phone
+    # Nobody ticked anything on Pip's card, so the phone's own code is what decides.
+    assert asked and not any(asked)
 
 
 async def test_sending_a_whatsapp(monkeypatch: pytest.MonkeyPatch) -> None:

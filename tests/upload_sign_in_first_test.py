@@ -7,6 +7,7 @@ import uuid
 
 import pytest
 from apps.api.core import upload_route
+from apps.api.core.middleware import ROUTE_BODY_LIMITS, ROUTE_BODY_PATTERN_LIMITS
 from apps.api.core.rbac import iter_api_routes
 from apps.api.core.upload_route import UploadRoute, takes_a_form
 from apps.api.main import app
@@ -24,6 +25,17 @@ _FORMS = [
 ]
 
 
+#: Every client and operator route that may be sent more than the usual 2 MiB.
+_LARGE = [
+    *(key for key in ROUTE_BODY_LIMITS if key[1].startswith("/v1/")),
+    *(
+        (method, pattern.pattern.replace("[^/]+", str(uuid.uuid4())))
+        for method, pattern, _ in ROUTE_BODY_PATTERN_LIMITS
+        if pattern.pattern.startswith("/v1/")
+    ),
+]
+
+
 def test_the_walk_finds_the_uploads() -> None:
     assert len(_FORMS) >= 12
     assert ("POST", "/v1/kb/uploads") in _FORMS
@@ -31,6 +43,20 @@ def test_the_walk_finds_the_uploads() -> None:
 
 @pytest.mark.parametrize(("method", "path"), _FORMS, ids=lambda value: str(value)[:40])
 async def test_a_strangers_file_is_refused_without_being_read(method: str, path: str) -> None:
+    assert await _a_strangers(method, path, b"multipart/form-data; boundary=x") == (401, 0)
+
+
+@pytest.mark.parametrize("named", [b"application/json", None], ids=["json", "unnamed"])
+@pytest.mark.parametrize(("method", "path"), _LARGE, ids=lambda value: str(value)[:40])
+async def test_nor_is_one_that_says_it_is_something_else(
+    method: str, path: str, named: bytes | None
+) -> None:
+    """JSON is read before the route, to refuse what the database cannot store."""
+    assert await _a_strangers(method, path, named) == (401, 0)
+
+
+async def _a_strangers(method: str, path: str, content_type: bytes | None) -> tuple[int, int]:
+    """The answer to somebody not signed in, and how often the body was asked for."""
     asked = 0
     told: list[Message] = []
 
@@ -55,7 +81,7 @@ async def test_a_strangers_file_is_refused_without_being_read(method: str, path:
             "root_path": "",
             "headers": [
                 (b"host", b"api"),
-                (b"content-type", b"multipart/form-data; boundary=x"),
+                *([(b"content-type", content_type)] if content_type else []),
             ],
             "client": (f"2001:db8:{uuid.uuid4().hex[:4]}::1", 1),
             "server": ("api", 80),
@@ -63,8 +89,7 @@ async def test_a_strangers_file_is_refused_without_being_read(method: str, path:
         receive,
         send,
     )
-    assert told[0]["status"] == 401
-    assert asked == 0, "the file was read before the sign-in was asked for"
+    return told[0]["status"], asked
 
 
 def test_every_route_with_a_form_asks_first() -> None:

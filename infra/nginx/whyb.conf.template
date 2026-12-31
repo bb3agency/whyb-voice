@@ -59,9 +59,21 @@ proxy_next_upstream error;
 # Not a `snippets/` include: this file is rendered as one unit and an include that is
 # installed separately is one more thing that can be a version behind the config that
 # depends on it.
+# Read by `voice.conf.template` alone. The web app opens no WebSocket, so an `Upgrade` header never
+# reaches it: a proxy that passes one on becomes a plain tunnel to whatever answers 101.
 map $http_upgrade $connection_upgrade {
     default upgrade;
     ''      close;
+}
+
+# What the three web hosts do with a method. The web app only serves pages: it has no Server Action
+# and no route that takes a body, so nothing but a read is handed to it. A form sent before the
+# page's scripts have loaded is a POST of the page to itself, and opens the page again.
+map $request_method $whyb_web_does {
+    default refuse;
+    GET     read;
+    HEAD    read;
+    POST    reopen;
 }
 
 # --- Referrer-Policy: the edge default, WITHOUT overriding the app's narrower one -------
@@ -113,6 +125,9 @@ server {
     # include: no nginx version on the 301, and the same 10s header wall.
     server_tokens off;
     client_header_timeout 10s;
+
+    # A sender given the `http://` address carries the same secret in it.
+    access_log /var/log/nginx/access.log whyb_redacted;
 
     # certbot renews over HTTP-01 through this path. It must be served BEFORE the
     # redirect, and it must not be behind the Cloudflare origin lock — Let's Encrypt
@@ -176,9 +191,10 @@ server {
     proxy_send_timeout    60s;
     proxy_read_timeout    60s;
 
-    # Smaller than the consoles': nothing is uploaded to the marketing site, and a public
-    # unauthenticated hostname is the wrong place to accept 25 MB from a stranger.
-    client_max_body_size 1m;
+    # No page takes a body (`$whyb_web_does` above); every upload goes to the api's host.
+    client_max_body_size 1k;
+    if ($whyb_web_does = reopen) { return 303 https://$host$request_uri; }
+    if ($whyb_web_does = refuse) { return 405; }
 
     # Neither realm exists on the public hostname.
     # THE REALM REFUSALS RENDER OUR 404, not nginx's.
@@ -215,6 +231,8 @@ server {
     # nginx 1.24.0 against a stub upstream returning 404 for the handler URI.
     location = /_whyb_not_found {
         internal;
+        # Drawn by the web app like any page, and counted like one.
+        limit_req zone=browser burst=120 nodelay;
         proxy_pass http://whyb_web/not-found;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -260,8 +278,6 @@ server {
         limit_req zone=browser burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 }
 
@@ -386,9 +402,10 @@ server {
     proxy_send_timeout    60s;
     proxy_read_timeout    60s;
 
-    # Next.js serves its own static assets; 25m covers a KB document upload from the
-    # dashboard without letting the edge become an upload sink.
-    client_max_body_size 25m;
+    # No page takes a body (`$whyb_web_does` above); every upload goes to the api's host.
+    client_max_body_size 1k;
+    if ($whyb_web_does = reopen) { return 303 https://$host$request_uri; }
+    if ($whyb_web_does = refuse) { return 405; }
 
     # The ADMIN realm does not exist on the client hostname. Covers `/admin/sign-in` —
     # the operator door — and every operator screen under it.
@@ -441,6 +458,8 @@ server {
     # nginx 1.24.0 against a stub upstream returning 404 for the handler URI.
     location = /_whyb_not_found {
         internal;
+        # Drawn by the web app like any page, and counted like one.
+        limit_req zone=browser burst=120 nodelay;
         proxy_pass http://whyb_web/not-found;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -493,8 +512,6 @@ server {
         limit_req zone=browser burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 
     location ^~ /oauth/ {
@@ -502,8 +519,6 @@ server {
         limit_req zone=browser burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 
     location ^~ /invite {
@@ -511,8 +526,6 @@ server {
         limit_req zone=browser burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 
     location / {
@@ -522,8 +535,6 @@ server {
         limit_req zone=browser burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 }
 
@@ -557,7 +568,10 @@ server {
     proxy_send_timeout    60s;
     proxy_read_timeout    60s;
 
-    client_max_body_size 25m;
+    # No page takes a body (`$whyb_web_does` above); every upload goes to the api's host.
+    client_max_body_size 1k;
+    if ($whyb_web_does = reopen) { return 303 https://$host$request_uri; }
+    if ($whyb_web_does = refuse) { return 405; }
 
     # The CLIENT realm does not exist on the operator hostname. `/c/` is the client
     # dashboard's whole tree (`apps/web/src/app/c/<slug>/...`). An operator who needs to
@@ -612,6 +626,8 @@ server {
     # nginx 1.24.0 against a stub upstream returning 404 for the handler URI.
     location = /_whyb_not_found {
         internal;
+        # Drawn by the web app like any page, and counted like one.
+        limit_req zone=browser burst=120 nodelay;
         proxy_pass http://whyb_web/not-found;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -643,8 +659,6 @@ server {
         limit_req zone=browser burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 
     location / {
@@ -654,8 +668,6 @@ server {
         limit_req zone=browser burst=120 nodelay;
         proxy_pass http://whyb_web;
         include /etc/nginx/snippets/whyb-proxy.conf;
-        proxy_set_header Upgrade    $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
     }
 }
 
