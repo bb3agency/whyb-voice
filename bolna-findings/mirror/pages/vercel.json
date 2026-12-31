@@ -1,9 +1,0 @@
-{
-  "redirects": [
-    {
-      "source": "/:path*",
-      "destination": "https://docs.bolna.ai/:path*",
-      "permanent": true
-    }
-  ]
-}
