@@ -1715,9 +1715,11 @@ class DashboardOut(Strict):
     # than the week before" without a second request.
     calls_prev_7d: int
     leads_new_prev_7d: int
-    # How `calls_7d` ended, in the chart's classes (`service.DAILY_CALL_CLASSES`): connected
-    # is `completed`; not connected is the `no_answer` and `failed` classes. Calls still in
-    # flight are in neither, so the two do not always sum to `calls_7d`.
+    # How `calls_7d` ended (`crm/call_results`): connected reached a conversation; not connected
+    # rang and nobody spoke. Calls still in flight are in neither, so the two do not always sum
+    # to `calls_7d`. These two, the splits and the after-hours pair below are read by a page
+    # opened before D-1407 only; the dashboard asks `/v1/analytics/call-results`. They go in the
+    # release after the one that ships it.
     calls_connected_7d: int
     calls_not_connected_7d: int
     # THE WINDOW IS IN THE NAME, like every other bounded number on this model (D-215).

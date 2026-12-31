@@ -89,6 +89,8 @@ class TimelineDayOut(Strict):
     calls: int
     #: Calls that reached a conversation (`crm/performance.CONNECTED_SQL`).
     answered: int
+    #: Calls that had not ended when this was read: neither answered nor missed yet.
+    running: int
     #: People who became a lead this day (`crm/lead_definition`), not everyone called.
     leads: int
 
@@ -100,6 +102,7 @@ class TimelineOut(Strict):
     days: list[TimelineDayOut]
     calls: int
     answered: int
+    running: int
     leads: int
 
 
@@ -178,6 +181,8 @@ class SummaryRowOut(Strict):
     to_date: date
     calls: int
     answered: int
+    #: Calls that had not ended when this was read: neither answered nor missed yet.
+    running: int
     leads: int
     #: What left the wallet on these days, a rupee string (hard rule 7); None when withheld.
     spent_inr: str | None
@@ -192,9 +197,72 @@ class SummaryOut(Strict):
     rows: list[SummaryRowOut]
     calls: int
     answered: int
+    running: int
     leads: int
     spent_inr: str | None
     spend_withheld: SpendWithheld | None
+    #: The first IST day with a call, a lead or spend, when the account began after the range's
+    #: first day: before it there was nothing to count. None when it did not, or has not yet.
+    began_on: date | None
+
+
+class CallResultsOut(Strict):
+    """How a range's calls went, the owner's test calls left out (`crm/call_results`)."""
+
+    window: RangeOut
+    calls: int
+    #: Calls that reached a conversation, and calls that rang with nobody speaking. A call still
+    #: on the phone is in neither.
+    spoke: int
+    missed: int
+    #: Outcome tag to calls; a call not judged yet is in no entry.
+    outcome_split: dict[str, int]
+    #: Mood to calls, for the calls that were rated.
+    sentiment_split: dict[str, int]
+    #: Calls an agent took outside opening hours: the business's own, or 9am to 9pm while it has
+    #: given none. The basis says which, because one of them is our guess.
+    after_hours: int
+    after_hours_basis: Literal["business_hours", "default_window"]
+
+
+#: Why a line of the estimate is not given: too few whole weeks to go by, or weeks so uneven
+#: that the span would help nobody.
+ForecastWithheld = Literal["too_few_weeks", "too_wide"]
+
+
+class ForecastSpanOut(Strict):
+    """From `low` to `high`, whole calls or people, each end rounded away from the middle."""
+
+    low: int
+    high: int
+
+
+class ForecastMoneyOut(Strict):
+    """From `low` to `high` in whole rupees, as strings (hard rule 7)."""
+
+    low: str
+    high: str
+
+
+class ForecastOut(Strict):
+    """What the next IST month comes to if its weeks are like the account's last whole ones
+    (`analytics/forecast`). Each line stands or falls by itself."""
+
+    #: The first day of the month estimated.
+    month: date
+    #: The whole weeks it is worked out from; None when the account has none yet.
+    window: RangeOut | None
+    weeks: int
+    #: How often, in 100 months, such a span is meant to hold the real figure.
+    sure_pct: int
+    calls: ForecastSpanOut | None
+    calls_withheld: ForecastWithheld | None
+    leads: ForecastSpanOut | None
+    leads_withheld: ForecastWithheld | None
+    #: What will leave the calling credit: calls, number rent, AI help and corrections, as
+    #: `/summary` counts it.
+    spent_inr: ForecastMoneyOut | None
+    spend_withheld: ForecastWithheld | SpendWithheld | None
 
 
 CallGroupBy = Literal["caller", "outcome", "agent"]
@@ -389,12 +457,17 @@ __all__ = [
     "CallGroupBy",
     "CallGroupOut",
     "CallGroupsOut",
+    "CallResultsOut",
     "CampaignDayOut",
     "CampaignSeriesOut",
     "CampaignTimelinesOut",
     "DurationGroupBy",
     "DurationGroupOut",
     "DurationsOut",
+    "ForecastMoneyOut",
+    "ForecastOut",
+    "ForecastSpanOut",
+    "ForecastWithheld",
     "HeatmapCellOut",
     "HeatmapMetric",
     "HeatmapOut",

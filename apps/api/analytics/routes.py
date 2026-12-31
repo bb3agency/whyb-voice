@@ -16,13 +16,16 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.analytics import proof, service, speed, today
+from apps.api.analytics.forecast import forecast
 from apps.api.analytics.schemas import (
     AgentsTodayOut,
     CallGroupBy,
     CallGroupsOut,
+    CallResultsOut,
     CampaignTimelinesOut,
     DurationGroupBy,
     DurationsOut,
+    ForecastOut,
     HeatmapMetric,
     HeatmapOut,
     LastHourOut,
@@ -39,6 +42,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta, role_has
+from apps.api.crm.call_results import call_results
 from apps.api.crm.lens import CallDirection
 
 router = APIRouter(prefix="/v1/analytics", tags=["analytics"])
@@ -324,18 +328,78 @@ async def get_reply_speed(
     "/cost-per-result",
     response_model=proof.CostPerResultOut,
     openapi_extra=permission_meta("billing:read"),
-    summary="Rupees per answered call, captured lead and booked result, last 7 and 30 days",
+    summary="Rupees per answered call, captured lead and booked result over a range",
     description=(
         "What left the wallet in the IST days, divided by answered calls, new leads and calls "
-        "whose business outcome is a booking. Null where there is nothing to divide by."
+        "whose business outcome is a booking. Null where there is nothing to divide by. One "
+        "window for the `days` asked for; the last 7 and the last 30 when none are named."
     ),
 )
 async def get_cost_per_result(
     session: Session,
     principal: Annotated[Principal, Depends(requires("billing:read"))],
+    days: Annotated[
+        int | None,
+        Query(
+            ge=1,
+            le=service.MAX_RANGE_DAYS,
+            description=f"How many IST calendar days, 1-{service.MAX_RANGE_DAYS}, ending on `to`.",
+        ),
+    ] = None,
+    to: To = None,
 ) -> proof.CostPerResultOut:
     assert principal.tenant_id is not None
-    return await proof.cost_per_result(session, tenant_id=principal.tenant_id)
+    lengths = proof.COST_WINDOWS if days is None else (days,)
+    return await proof.cost_per_result(
+        session,
+        tenant_id=principal.tenant_id,
+        windows=[service.resolve_window(days=length, to=to) for length in lengths],
+    )
+
+
+@router.get(
+    "/call-results",
+    response_model=CallResultsOut,
+    openapi_extra=permission_meta("calls:read"),
+    summary="How a range's calls ended, how callers sounded, and calls taken after hours",
+    description=(
+        "Test calls are left out. After hours is the business's own opening hours, or 9am to "
+        "9pm India time while it has given none; `after_hours_basis` says which."
+    ),
+)
+async def get_call_results(
+    session: Session, _: Reader, days: Days = service.DEFAULT_RANGE_DAYS, to: To = None
+) -> CallResultsOut:
+    window = service.resolve_window(days=days, to=to)
+    found = await call_results(session, window=window)
+    return CallResultsOut(
+        window=window.out(),
+        calls=found.calls,
+        spoke=found.spoke,
+        missed=found.missed,
+        outcome_split=dict(found.outcomes),
+        sentiment_split=dict(found.sentiments),
+        after_hours=found.after_hours,
+        after_hours_basis=found.after_hours_basis,
+    )
+
+
+@router.get(
+    "/forecast",
+    response_model=ForecastOut,
+    openapi_extra=permission_meta("calls:read"),
+    summary="What the next IST month comes to if it goes on like the last whole weeks",
+    description=(
+        "A span for calls, new leads and spend, worked out from the account's own complete "
+        "Monday-to-Sunday weeks. A line is null, with the reason beside it, when there are too "
+        "few weeks or the span is too wide to help; spend also needs `billing:read`."
+    ),
+)
+async def get_forecast(session: Session, principal: Reader) -> ForecastOut:
+    assert principal.tenant_id is not None
+    return await forecast(
+        session, tenant_id=principal.tenant_id, may_see_spend=_may_see_spend(principal)
+    )
 
 
 @router.get(

@@ -1835,6 +1835,15 @@ class Settings(BaseSettings):
     pip_notes_gap_repeat_calls: int = Field(default=3, ge=2, le=100)
     # Calls AND new leads both up at least this many percent on the week before: a good week.
     pip_notes_good_week_percent: int = Field(default=20, ge=5, le=500)
+    # Next month's estimate on the client dashboard (`analytics/forecast`, D-1407): how many
+    # whole weeks it looks back, how many it needs, how often in 100 months its span should
+    # hold the real figure, and how many times its low end the high end may be. A year of
+    # weeks is what the analytics reads cover; below 4 weeks or above 95% the t it uses is
+    # no longer close to the tables.
+    forecast_weeks_back: int = Field(default=8, ge=4, le=52)
+    forecast_fewest_weeks: int = Field(default=6, ge=4, le=52)
+    forecast_sure_pct: int = Field(default=80, ge=50, le=95)
+    forecast_widest_span: Decimal = Field(default=Decimal("2.5"), gt=1, le=10)
     # `COHERE_API_KEY` WAS HERE AND IS GONE, for the reason the paragraph below gives
     # about Clerk. It was declared, classified `applies: live` in `platform_config`, and
     # therefore offered to an operator on the ops console as a key they could install —

@@ -1,14 +1,16 @@
 "use client";
 
+import type { UseQueryResult } from "@tanstack/react-query";
 import { PieChart } from "lucide-react";
 
 import { BarChart } from "@/components/arc/bar-chart";
 import { formatCount } from "@/components/ui";
+import type { CallResults } from "@/lib/api/analytics";
 import { OUTCOME_ORDER, endingLabel } from "@/lib/callReview";
 import { callResult, type ResultFamily } from "@/lib/resultTone";
 import { say } from "@/lib/words/say";
 
-import { FoldSection } from "./campaigns/FoldSection";
+import { ResultsRow } from "./ResultsRow";
 
 const TITLE = () => say("How calls ended");
 
@@ -34,40 +36,47 @@ export function outcomeFill(key: string): string {
 }
 
 /**
- * HOW CALLS ENDED, last 7 days — the dashboard's split (founder, REDESIGN-2: one
+ * HOW CALLS ENDED on the dates chosen — the dashboard's split (founder, REDESIGN-2: one
  * calls-per-day chart and one outcome split). A ranked horizontal bar list, longest first,
  * each bar with its count at the tip, so it reads without a legend. The keys are the
  * server's tags (`call_back_booked`, `missed` …), named as the call log names them.
  *
  * A row until opened, which says how many people we spoke to and how many calls were missed: the
- * server's own two counts of the same week, not a sum of the bars.
+ * server's own two counts of the same days, not a sum of the bars.
  */
-export function OutcomeSplit({ split, spoke, missed }: { split: Record<string, number>; spoke: number; missed: number }) {
-  const rows = Object.entries(split)
-    .filter(([, count]) => count > 0)
-    .sort((a, b) => b[1] - a[1]);
+export function OutcomeSplit({ results, dates }: { results: UseQueryResult<CallResults>; dates: string }) {
   return (
-    <FoldSection
+    <ResultsRow
       id="how-calls-ended"
       title={TITLE()}
       tone="people"
       icon={PieChart}
-      value={spoke + missed > 0 ? say("{spoke} spoke, {missed} missed", { spoke: formatCount(spoke), missed: formatCount(missed) }) : say("None yet")}
-    >
-      <BarChart
-        title={TITLE()}
-        hideTitle
-        description={say("Last 7 days")}
-        orientation="horizontal"
-        showValues
-        labelColumn={say("Outcome")}
-        categories={rows.map(([outcome]) => endingLabel(outcome))}
-        categoryFills={rows.map(([outcome]) => outcomeFill(outcome))}
-        series={[
-          { label: say("Calls"), values: rows.map(([, count]) => count), display: rows.map(([, count]) => formatCount(count)) },
-        ]}
-        empty={say("No outcomes recorded in the last 7 days yet.")}
-      />
-    </FoldSection>
+      results={results}
+      row={({ calls, spoke, missed, outcome_split }) => {
+        const rows = Object.entries(outcome_split)
+          .filter(([, count]) => count > 0)
+          .sort((a, b) => b[1] - a[1]);
+        const none = calls === 0 ? say("No calls on these dates") : say("None yet");
+        return {
+          value: spoke + missed > 0 ? say("{spoke} spoke, {missed} missed", { spoke: formatCount(spoke), missed: formatCount(missed) }) : none,
+          inside: (
+            <BarChart
+              title={TITLE()}
+              hideTitle
+              description={dates}
+              orientation="horizontal"
+              showValues
+              labelColumn={say("Outcome")}
+              categories={rows.map(([outcome]) => endingLabel(outcome))}
+              categoryFills={rows.map(([outcome]) => outcomeFill(outcome))}
+              series={[
+                { label: say("Calls"), values: rows.map(([, count]) => count), display: rows.map(([, count]) => formatCount(count)) },
+              ]}
+              empty={none}
+            />
+          ),
+        };
+      }}
+    />
   );
 }

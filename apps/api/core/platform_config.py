@@ -909,6 +909,10 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "pip_notes_runway_days": AppliesRule(LIVE),
     "pip_notes_gap_repeat_calls": AppliesRule(LIVE),
     "pip_notes_good_week_percent": AppliesRule(LIVE),
+    "forecast_weeks_back": AppliesRule(LIVE),
+    "forecast_fewest_weeks": AppliesRule(LIVE),
+    "forecast_sure_pct": AppliesRule(LIVE),
+    "forecast_widest_span": AppliesRule(LIVE),
     # Which retrieval store answers a cold lookup (D-502). LIVE because
     # `retrieval/service.get_retriever` is called per request and holds no state — which is
     # what makes this the OFF SWITCH for the store: an operator who sees knowledge search

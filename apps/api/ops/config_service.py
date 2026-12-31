@@ -772,6 +772,8 @@ ORDERED_PAIRS: Final[tuple[tuple[str, str], ...]] = (
     ("balance_very_low_days", "balance_low_days"),
     ("balance_very_low_inr", "balance_low_inr"),
     ("balance_very_low_share_pct", "balance_low_share_pct"),
+    # More weeks needed than are ever read is no estimate for anybody.
+    ("forecast_fewest_weeks", "forecast_weeks_back"),
     ("healer_slo_fast_short_minutes", "healer_slo_fast_long_minutes"),
     ("healer_slo_slow_short_minutes", "healer_slo_slow_long_minutes"),
 )

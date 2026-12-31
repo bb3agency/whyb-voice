@@ -161,10 +161,15 @@ BECAME_LEADS_SQL: Final = (
 
 #: The people at the goal stage who wait for the business: what Home, Improve and Pip count, and
 #: the list their links open (`crm/lens`, `waiting`).
-WAITING_FOR_US_SQL: Final = (
-    f"(SELECT l.id FROM {BECAME_LEADS_SQL} AS bl JOIN leads l ON l.id = bl.id "
+_WAITING = (
+    "(SELECT l.id FROM {became} AS bl JOIN leads l ON l.id = bl.id "
     f"WHERE l.status = 'hot' AND NOT {BOOKED_BY_THE_BUSINESS_SQL})"
 )
+WAITING_FOR_US_SQL: Final = _WAITING.format(became=BECAME_LEADS_SQL)
+
+#: The same people for a statement that has read `BECAME_LEADS_SQL` once already, as `became`:
+#: who is a lead is a question about the whole account, and asking it twice is twice the work.
+WAITING_AMONG_BECAME_SQL: Final = _WAITING.format(became="became")
 
 
 def lead_source_of_call(*, direction: str, trial: bool, campaign: bool) -> str:
@@ -192,6 +197,7 @@ __all__ = [
     "REAL_CALL_SQL",
     "STAGE_KEYS",
     "STAGE_LABEL_MAX_CHARS",
+    "WAITING_AMONG_BECAME_SQL",
     "WAITING_FOR_US_SQL",
     "clean_stage_labels",
     "default_stage_name",

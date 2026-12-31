@@ -42,6 +42,7 @@ from whyb_shared.languages import find_language
 
 from apps.api.agents.call_outcomes import account_outcomes, outcome_lead_move, outcomes_in_use
 from apps.api.agents.lead_fields import MAX_JOBS
+from apps.api.analytics.window import Window
 from apps.api.billing.history import spent_between
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import CLIENT_PULSE_SECONDS
@@ -59,7 +60,7 @@ ALL_LANGUAGES: Final = "all"
 UNKNOWN_LANGUAGE: Final = "unknown"
 #: Calls read per report; a run that hits it says so (`complete=False`).
 MAX_SPEED_CALLS: Final = 100_000
-#: The windows the cost card offers, in IST days ending today.
+#: The windows Billing's cost card offers, in IST days: what a read that names none is given.
 COST_WINDOWS: Final = (7, 30)
 
 _DIAL_ONLY: Final = frozenset(DIAL_ONLY_STATUSES)
@@ -358,14 +359,16 @@ _OUTCOMES_SQL: Final = text(
     # the starting set, not on what its agent's list was.
     "SELECT CASE WHEN c.campaign_id IS NOT NULL THEN g.business_outcomes "
     "WHEN c.inbound_line_id IS NOT NULL THEN l.business_outcomes "
-    "ELSE a.business_outcomes END AS list, "
-    "c.business_outcome, count(*) FROM calls c JOIN agents a ON a.id = c.agent_id "
+    "ELSE a.business_outcomes END AS list, c.business_outcome, sum(c.n) "
+    # Counted before the lists are joined: a list is a document, and grouping by it hashed
+    # the whole of it once per call.
+    "FROM (SELECT c.agent_id, c.campaign_id, c.inbound_line_id, c.business_outcome, "
+    "count(*) AS n FROM calls c "
+    "WHERE c.started_at >= :start AND c.started_at < :end AND c.business_outcome IS NOT NULL "
+    f"AND {_NOT_TEST_CALL} GROUP BY 1, 2, 3, 4) c JOIN agents a ON a.id = c.agent_id "
     # A test call is no result, so a call's own campaign is the whole answer here.
     "LEFT JOIN campaigns g ON g.id = c.campaign_id "
-    "LEFT JOIN inbound_lines l ON l.id = c.inbound_line_id "
-    "WHERE c.started_at >= :start AND c.started_at < :end AND c.business_outcome IS NOT NULL "
-    f"AND {_NOT_TEST_CALL} "
-    "GROUP BY list, c.business_outcome"
+    "LEFT JOIN inbound_lines l ON l.id = c.inbound_line_id GROUP BY list, c.business_outcome"
 )
 
 
@@ -413,13 +416,12 @@ async def cost_window(
 
 
 async def cost_per_result(
-    session: AsyncSession, *, tenant_id: UUID, now: datetime | None = None
+    session: AsyncSession, *, tenant_id: UUID, windows: Sequence[Window]
 ) -> CostPerResultOut:
-    today = ist_today(now)
     return CostPerResultOut(
         windows=[
-            await cost_window(session, tenant_id=tenant_id, days=days, today=today)
-            for days in COST_WINDOWS
+            await cost_window(session, tenant_id=tenant_id, days=window.days, today=window.end)
+            for window in windows
         ],
         goal_labels=await account_goal_labels(session),
         billing_step_seconds=int(CLIENT_PULSE_SECONDS),

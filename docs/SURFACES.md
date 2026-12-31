@@ -72,6 +72,16 @@ Table UX (2026 CRM patterns worth adopting when we build)
 Dashboard (role-adaptive; the 2026 pattern is "prioritized operating surface")
 - Owner default: outcomes + spend (calls, resolved-by-AI %, after-hours captured,
   minutes used vs included, hot leads awaiting action).
+- **One choice of dates (D-1407).** Every figure over time follows it: the four tiles, each against as
+  many days before (`GET /v1/analytics/stats`), the calls chart, by day, week or month as the columns
+  fit (`/summary`), how calls ended, how callers sounded and after hours (`/call-results`), and cost
+  per result (`/cost-per-result?days=&to=`). It opens on the last 30 days and is kept per account until
+  the page is reloaded. Today's figures, Latest calls, Needs you, Agents and credit do not move with it.
+- **Month by month (D-1407)**: this month and the eleven before it from `/summary?bucket=month`, the
+  month the account began in by its dates (`began_on`). Spend only for `billing:read`.
+- **Next month, if it goes on like this (D-1407)**: `GET /v1/analytics/forecast`, a span for calls, new
+  leads and credit from the account's own whole weeks (`analytics/forecast.py` has the method). Each line
+  is null with its reason when there are too few weeks or the span is too wide; no calls line, no box.
 - Staff default: work queue (needs-follow-up first, repeat callers flagged).
 - Live tiles for in-progress calls (transport: §3.2).
 

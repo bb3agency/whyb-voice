@@ -13,11 +13,9 @@ import { LIVE_PAGE, LIVE_STATUS } from "@/components/console/liveCalls";
 import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { useAgents } from "@/lib/api/agents";
-import { useQuery } from "@tanstack/react-query";
-import { DateRangePicker, defaultRangePresets, type DateRange } from "@/components/arc/calendar";
-import { addDays, daysBetween, todayIST } from "@/components/arc/ist-dates";
-import { useActivityTimeline, useAnalyticsStats } from "@/lib/api/analytics";
-import { apiRequest } from "@/lib/api/client";
+import { DateRangePicker, type DateRange } from "@/components/arc/calendar";
+import { daysBetween, formatDateRange, formatMonth, todayIST } from "@/components/arc/ist-dates";
+import { useActivitySummary, useAnalyticsStats, useCallResults, useForecast } from "@/lib/api/analytics";
 import { useKeptState } from "@/lib/keptState";
 import { useAttention } from "@/lib/api/attention";
 import { isPrepaid } from "@/lib/api/billing";
@@ -33,6 +31,7 @@ import { useLeadStages } from "@/lib/api/leadStages";
 import { usePins } from "@/lib/api/pins";
 import { useCostPerResult, useDailySummary } from "@/lib/api/proof";
 import { useAccountReadiness } from "@/lib/api/readiness";
+import { useOwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { activeTrial, trialEndsAt, useWallet, walletState } from "@/lib/api/wallet";
 import { openAssistant } from "@/lib/copilot/launcher";
@@ -41,15 +40,18 @@ import { useCopilotNotes } from "@/lib/copilot/notes";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { isDeleted } from "@/lib/agentState";
+import { endingLabel } from "@/lib/callReview";
 import { unanswered, useHold } from "@/lib/useHold";
 import { say, sayCount } from "@/lib/words/say";
 
 import { AfterHours } from "./AfterHours";
 import { AgentsAtAGlance } from "./AgentsAtAGlance";
+import { metricLabel } from "./analyticsFigures";
 import { CallingCreditTile } from "./CallingCreditTile";
 import { CostPerLead } from "./CostPerLead";
 import { DailySummaryOffer } from "./DailySummaryOffer";
 import { DailyCalls } from "./DailyCalls";
+import { bucketFor, datesPicked, earliestPick, longPresets, usualDates } from "./dashboardDates";
 import { HeldNumberNotice } from "./HeldNumberNotice";
 import { IncomingCalls } from "./IncomingCalls";
 import { ReadFailedRow } from "./homeNotices";
@@ -61,7 +63,7 @@ import { PipNotes } from "./PipNotes";
 import { SentimentSplit } from "./SentimentSplit";
 import { SpendThisMonth } from "./SpendThisMonth";
 import { MonthByMonth } from "./MonthByMonth";
-import { NextMonth, type Forecast } from "./NextMonth";
+import { NextMonth } from "./NextMonth";
 import { NextSteps } from "./NextSteps";
 import { WeekActions, WeekRecap, besideTheName, placeActions, recapActions } from "./WeekRecap";
 import { CampaignTop } from "./campaigns/CampaignTop";
@@ -88,12 +90,13 @@ const TrialCallPanel = dynamic(() => import("./TrialCallPanel").then((m) => m.Tr
  * The tiles the design asked for that the API cannot answer are ABSENT rather than
  * approximated — active campaigns, booked appointments, conversion rate. Each is a real
  * question and each needs an endpoint; `docs/BUILD-LOG.md` records which. Cost per lead
- * now has one (`/v1/analytics/cost-per-result`, D-944) and is shown. The week-on-week change under each figure is the server's (`/v1/analytics/stats`).
+ * now has one (`/v1/analytics/cost-per-result`, D-944) and is shown. The change under each figure, against as many days before the dates chosen, is the server's (`/v1/analytics/stats`).
  */
 
 export function DashboardScreen({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const dashboard = useDashboard(session);
+  const own = useOwnWords();
   // This month's spend is owners' (`billing:read`); staff see the credit left, not the bill.
   const me = useMe(session);
   const seesSpend = useWriteAccess(session, "billing:read", say("see this month's spend")).allowed;
@@ -127,15 +130,23 @@ export function DashboardScreen({ slug }: { slug: string }) {
   // nothing until the server answers, and nothing on zero — exactly as the bell does.
   const attention = useAttention(session);
   const agents = useAgents(session);
-  // Last 7 IST days against the 7 before, the server's default window, without the owner's
-  // own test calls: the cost-per-lead tile beside it leaves them out too (L3-05).
+  /*
+   * ONE CHOICE OF DATES FOR EVERY FIGURE OVER TIME (D-1407): the tiles, the chart, how calls ended,
+   * how callers sounded, cost per result and after hours. Null is the last 30 days, worked out from
+   * today and not once as the page opens, so a page left open overnight takes in the new day; dates
+   * picked by hand stay as picked. The owner's own test calls are in none of them.
+   */
   const today = todayIST();
   const [chosen, setChosen] = useKeptState<DateRange | null>(`dashboard:${session.orgSlug}:dates`, null);
-  const range = chosen ?? { start: addDays(today, -29), end: today };
-  const period = { days: daysBetween(range.start, range.end), to: range.end, testCalls: false };
+  const range = chosen ?? usualDates(today);
+  const dates = formatDateRange(range.start, range.end);
+  const days = daysBetween(range.start, range.end);
+  const period = { days, to: range.end, testCalls: false };
   const stats = useAnalyticsStats(session, period);
-  const timeline = useActivityTimeline(session, period);
-  const forecast = useQuery({ queryKey: ["forecast", session.orgSlug], queryFn: () => apiRequest<Forecast>(session, "/v1/analytics/forecast") });
+  const bucket = bucketFor(days);
+  const calling = useActivitySummary(session, { ...period, bucket });
+  const results = useCallResults(session, period);
+  const forecast = useForecast(session);
   const readiness = useAccountReadiness(session);
   // "This week" offers only the actions this reader may take; the endpoints still refuse.
   const campaigns = useCampaigns(session);
@@ -178,7 +189,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
   // Read by the parts below, and asked for here for the same reason: they stand further down, so
   // the page does not wait for them.
   usePins(session, "client");
-  useCostPerResult(session, { enabled: seesSpend });
+  useCostPerResult(session, { enabled: seesSpend, days, to: range.end });
   useDailySummary(session, { enabled: setupAccess.allowed });
   const deciding = useHold(me.isLoading || agents.isLoading || (firstRunAsked && firstRun.isLoading));
 
@@ -247,36 +258,59 @@ export function DashboardScreen({ slug }: { slug: string }) {
       ...(dashboard.data
         ? [
             { key: "calls_today", label: "Calls today", value: String(dashboard.data.calls_today) },
-            { key: "calls_7d", label: "Calls in the last 7 days", value: String(dashboard.data.calls_7d) },
-            { key: "calls_prev_7d", label: "Calls in the 7 days before that", value: String(dashboard.data.calls_prev_7d) },
-            {
-              key: "avg_duration_s_7d",
-              label: "Average completed call length, last 7 days (seconds)",
-              value: dashboard.data.avg_duration_s_7d == null ? "not measurable yet" : String(dashboard.data.avg_duration_s_7d),
-            },
-            { key: "leads_new_7d", label: "People who showed interest in the last 7 days", value: String(dashboard.data.leads_new_7d) },
-            { key: "leads_new_prev_7d", label: "People who showed interest in the 7 days before that", value: String(dashboard.data.leads_new_prev_7d) },
             { key: "hot_leads_open", label: "People at Goal reached, waiting for a follow-up", value: String(dashboard.data.hot_leads_open) },
+          ]
+        : []),
+      { key: "period", label: "Dates the figures below cover (IST)", value: dates },
+      ...(stats.data
+        ? stats.data.metrics.map((metric) => ({
+            key: `stat_${metric.key}`,
+            label: `${metricLabel(metric.key, own)} (these dates, then the same number of days before)`,
+            value: `${metric.value ?? "nothing to measure"}; before: ${metric.previous ?? "nothing to measure"}`,
+          }))
+        : []),
+      ...(results.data
+        ? [
             {
-              key: "after_hours_captured_7d",
-              label: "Captured after hours, last 7 days",
-              value: String(dashboard.data.after_hours_captured_7d),
+              key: "calls_ended",
+              label: "How calls ended on these dates",
+              value: [
+                `${results.data.spoke} spoke`,
+                `${results.data.missed} missed`,
+                ...Object.entries(results.data.outcome_split).map(([outcome, count]) => `${endingLabel(outcome)}: ${count}`),
+              ].join(", "),
             },
+            {
+              key: "sentiment_split",
+              label: "How callers sounded on these dates, of the calls scored",
+              value:
+                Object.entries(results.data.sentiment_split)
+                  .map(([mood, count]) => `${mood}: ${count}`)
+                  .join(", ") || "no calls scored",
+            },
+            { key: "after_hours", label: "Captured after hours on these dates", value: String(results.data.after_hours) },
             {
               key: "after_hours_basis",
               label: "How after-hours is decided",
               value:
-                dashboard.data.after_hours_basis === "business_hours"
+                results.data.after_hours_basis === "business_hours"
                   ? "the recorded opening hours"
                   : "the 9am-9pm IST default, because no opening hours are recorded",
             },
+          ]
+        : []),
+      ...(forecast.data?.calls
+        ? [
             {
-              key: "sentiment_split",
-              label: "Sentiment split of scored calls",
-              value:
-                Object.entries(dashboard.data.sentiment_split ?? {})
-                  .map(([mood, count]) => `${mood}: ${count}`)
-                  .join(", ") || "no calls scored yet",
+              key: "next_month",
+              label: `Estimate for ${formatMonth(forecast.data.month)}, if it goes on like the last ${forecast.data.weeks} whole weeks (a span, not a promise)`,
+              value: [
+                `calls ${forecast.data.calls.low} to ${forecast.data.calls.high}`,
+                forecast.data.leads ? `${metricLabel("leads", own)} ${forecast.data.leads.low} to ${forecast.data.leads.high}` : null,
+                forecast.data.spent_inr ? `calling credit ${formatINR(forecast.data.spent_inr.low)} to ${formatINR(forecast.data.spent_inr.high)}` : null,
+              ]
+                .filter((part) => part !== null)
+                .join("; "),
             },
           ]
         : []),
@@ -433,19 +467,15 @@ export function DashboardScreen({ slug }: { slug: string }) {
         actions={
           <>
             <DateRangePicker
-              label="Dates"
+              label={say("Dates")}
               hideLabel
               value={range}
-              onChange={setChosen}
-              presets={[
-                ...defaultRangePresets(),
-                { label: "Last 90 days", range: () => ({ start: addDays(today, -89), end: today }) },
-                { label: "Last 12 months", range: () => ({ start: addDays(today, -364), end: today }) },
-              ]}
+              onChange={(next) => setChosen(datesPicked(next, today))}
+              presets={longPresets(today)}
               clearable={chosen !== null}
-              clearLabel="Show the last 30 days"
+              clearLabel={say("Show the last 30 days")}
               max={today}
-              min={addDays(today, -732)}
+              min={earliestPick(today)}
               className="min-w-0 max-sm:order-last sm:w-60"
             />
             <WeekActions actions={actions} quiet={settingUp} href={path} />
@@ -492,7 +522,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
         {hasAgent === false ? jobs : null}
         {settingUp ? nextSteps : null}
 
-        <WeekRecap data={data} stats={stats} agents={agents.data} />
+        <WeekRecap stats={stats} dates={dates} agents={agents.data} />
 
         <IncomingCalls slug={slug} noCredit={stopped} />
 
@@ -548,7 +578,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
         >
           <InOrder place={2}>
             <Panel>
-              <DailyCalls days={timeline.data?.days ?? []} range={range} today={data.calls_today} loading={!timeline.data} />
+              <DailyCalls summary={calling} bucket={bucket} dates={dates} today={data.calls_today} />
             </Panel>
           </InOrder>
           <InOrder place={3}>
@@ -562,22 +592,11 @@ export function DashboardScreen({ slug }: { slug: string }) {
                 line, and Open all is left out: it stands level with tabs, which this page has none of. */}
             <div className="[&>div>button]:hidden">
               <FoldGroup rows className="sm:[&>[data-fold-row]>div:first-child>h2]:min-w-55">
-                {/* `?? {}` is a PAYLOAD default, not an envelope one: `data` is narrowed above, and
-                    the splits are optional on the wire because they have a server-side default. An
-                    absent split from a response that arrived means none was counted. */}
-                <OutcomeSplit
-                  split={data.outcome_split ?? {}}
-                  spoke={data.calls_connected_7d}
-                  missed={data.calls_not_connected_7d}
-                />
-                <SentimentSplit split={data.sentiment_split ?? {}} />
+                <OutcomeSplit results={results} dates={dates} />
+                <SentimentSplit results={results} dates={dates} />
                 <PinnedRow session={session} realm="client" canEdit={pinAccess.allowed} />
-                <CostPerLead session={session} href={path("/billing?tab=usage#cost-per-result")} />
-                <AfterHours
-                  count={data.after_hours_captured_7d}
-                  basis={data.after_hours_basis}
-                  hoursHref={agentAccess.allowed ? setupHref(path, "hours") : undefined}
-                />
+                <CostPerLead session={session} days={days} to={range.end} href={path("/billing?tab=usage#cost-per-result")} />
+                <AfterHours results={results} hoursHref={agentAccess.allowed ? setupHref(path, "hours") : undefined} />
                 <DailySummaryOffer session={session} />
                 {hasAgent === true ? jobs : null}
                 {campaignsRow ? (

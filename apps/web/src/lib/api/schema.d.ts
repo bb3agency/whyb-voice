@@ -5755,6 +5755,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analytics/call-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How a range's calls ended, how callers sounded, and calls taken after hours
+         * @description Test calls are left out. After hours is the business's own opening hours, or 9am to 9pm India time while it has given none; `after_hours_basis` says which.
+         */
+        get: operations["get_call_results_v1_analytics_call_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/analytics/campaigns": {
         parameters: {
             query?: never;
@@ -5780,8 +5800,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Rupees per answered call, captured lead and booked result, last 7 and 30 days
-         * @description What left the wallet in the IST days, divided by answered calls, new leads and calls whose business outcome is a booking. Null where there is nothing to divide by.
+         * Rupees per answered call, captured lead and booked result over a range
+         * @description What left the wallet in the IST days, divided by answered calls, new leads and calls whose business outcome is a booking. Null where there is nothing to divide by. One window for the `days` asked for; the last 7 and the last 30 when none are named.
          */
         get: operations["get_cost_per_result_v1_analytics_cost_per_result_get"];
         put?: never;
@@ -5801,6 +5821,26 @@ export interface paths {
         };
         /** How long completed calls lasted, binned per agent or per outcome */
         get: operations["get_durations_v1_analytics_durations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analytics/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the next IST month comes to if it goes on like the last whole weeks
+         * @description A span for calls, new leads and spend, worked out from the account's own complete Monday-to-Sunday weeks. A line is null, with the reason beside it, when there are too few weeks or the span is too wide to help; spend also needs `billing:read`.
+         */
+        get: operations["get_forecast_v1_analytics_forecast_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -25349,6 +25389,34 @@ export interface components {
             /** Turns */
             turns?: number | null;
         };
+        /**
+         * CallResultsOut
+         * @description How a range's calls went, the owner's test calls left out (`crm/call_results`).
+         */
+        CallResultsOut: {
+            /** After Hours */
+            after_hours: number;
+            /**
+             * After Hours Basis
+             * @enum {string}
+             */
+            after_hours_basis: "business_hours" | "default_window";
+            /** Calls */
+            calls: number;
+            /** Missed */
+            missed: number;
+            /** Outcome Split */
+            outcome_split: {
+                [key: string]: number;
+            };
+            /** Sentiment Split */
+            sentiment_split: {
+                [key: string]: number;
+            };
+            /** Spoke */
+            spoke: number;
+            window: components["schemas"]["RangeOut"];
+        };
         /** CallSavedViewIn */
         CallSavedViewIn: {
             filters?: components["schemas"]["CallViewFilters"];
@@ -34220,6 +34288,52 @@ export interface components {
              * @enum {string}
              */
             kind: "campaign" | "line";
+        };
+        /**
+         * ForecastMoneyOut
+         * @description From `low` to `high` in whole rupees, as strings (hard rule 7).
+         */
+        ForecastMoneyOut: {
+            /** High */
+            high: string;
+            /** Low */
+            low: string;
+        };
+        /**
+         * ForecastOut
+         * @description What the next IST month comes to if its weeks are like the account's last whole ones
+         *     (`analytics/forecast`). Each line stands or falls by itself.
+         */
+        ForecastOut: {
+            calls: components["schemas"]["ForecastSpanOut"] | null;
+            /** Calls Withheld */
+            calls_withheld: ("too_few_weeks" | "too_wide") | null;
+            leads: components["schemas"]["ForecastSpanOut"] | null;
+            /** Leads Withheld */
+            leads_withheld: ("too_few_weeks" | "too_wide") | null;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Spend Withheld */
+            spend_withheld: ("too_few_weeks" | "too_wide") | ("no_billing_access" | "one_agent" | "narrowed") | null;
+            spent_inr: components["schemas"]["ForecastMoneyOut"] | null;
+            /** Sure Pct */
+            sure_pct: number;
+            /** Weeks */
+            weeks: number;
+            window: components["schemas"]["RangeOut"] | null;
+        };
+        /**
+         * ForecastSpanOut
+         * @description From `low` to `high`, whole calls or people, each end rounded away from the middle.
+         */
+        ForecastSpanOut: {
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
         };
         /** ForgetCallerOut */
         ForgetCallerOut: {
@@ -49081,6 +49195,8 @@ export interface components {
         SummaryOut: {
             /** Answered */
             answered: number;
+            /** Began On */
+            began_on: string | null;
             /**
              * Bucket
              * @enum {string}
@@ -49092,6 +49208,8 @@ export interface components {
             leads: number;
             /** Rows */
             rows: components["schemas"]["SummaryRowOut"][];
+            /** Running */
+            running: number;
             /** Spend Withheld */
             spend_withheld: ("no_billing_access" | "one_agent" | "narrowed") | null;
             /** Spent Inr */
@@ -49114,6 +49232,8 @@ export interface components {
             from_date: string;
             /** Leads */
             leads: number;
+            /** Running */
+            running: number;
             /** Spent Inr */
             spent_inr: string | null;
             /**
@@ -50893,6 +51013,8 @@ export interface components {
             ist_date: string;
             /** Leads */
             leads: number;
+            /** Running */
+            running: number;
         };
         /**
          * TimelineNoteOut
@@ -50929,6 +51051,8 @@ export interface components {
             days: components["schemas"]["TimelineDayOut"][];
             /** Leads */
             leads: number;
+            /** Running */
+            running: number;
             window: components["schemas"]["RangeOut"];
         };
         /** TmRegistrationIn */
@@ -65434,6 +65558,40 @@ export interface operations {
             };
         };
     };
+    get_call_results_v1_analytics_call_results_get: {
+        parameters: {
+            query?: {
+                /** @description How many IST calendar days, 1-366, ending on `to`. */
+                days?: number;
+                /** @description The last IST day of the range (YYYY-MM-DD). Today when left out. */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallResultsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_campaign_timelines_v1_analytics_campaigns_get: {
         parameters: {
             query?: {
@@ -65473,7 +65631,12 @@ export interface operations {
     };
     get_cost_per_result_v1_analytics_cost_per_result_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How many IST calendar days, 1-366, ending on `to`. */
+                days?: number | null;
+                /** @description The last IST day of the range (YYYY-MM-DD). Today when left out. */
+                to?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -65535,6 +65698,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DurationsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_forecast_v1_analytics_forecast_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

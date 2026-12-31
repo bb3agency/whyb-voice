@@ -619,9 +619,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "the account's calls used, from at most `proof.MAX_SPEED_CALLS` calls (D-944)."
         )
     ),
-    "GET /v1/analytics/cost-per-result": BoundedByConstruction(
-        by="one window per `analytics/proof.COST_WINDOWS` (two: 7 and 30 days) (D-944)."
-    ),
     "GET /v1/analytics/speed-to-lead": BoundedByConstruction(
         by=(
             "at most `analytics/speed.MAX_SPEED_SOURCES` (20) source rows, cut in Python; "

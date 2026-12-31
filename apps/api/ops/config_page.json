@@ -2162,6 +2162,38 @@
        "details": "A payment of ours that was missed is added to the client's credit then.",
        "fine": true,
        "was": "Payment reconciliation window"
+      },
+      {
+       "key": "forecast_weeks_back",
+       "label": "Weeks the estimate looks back",
+       "description": "Next month's calls and credit are worked out from this many past weeks.",
+       "details": "Whole weeks from Monday to Sunday, of that client's own calls; weeks before its first call are left out. Fewer weeks follow a growing business sooner, more weeks make a steadier estimate.",
+       "heading": "Next month's estimate on the dashboard",
+       "fine": true
+      },
+      {
+       "key": "forecast_fewest_weeks",
+       "label": "Weeks needed before an estimate",
+       "description": "A client with fewer whole weeks of calls than this is shown no estimate.",
+       "details": "It must not be more than the weeks the estimate looks back.",
+       "heading": "Next month's estimate on the dashboard",
+       "fine": true
+      },
+      {
+       "key": "forecast_sure_pct",
+       "label": "How sure the estimate should be",
+       "description": "Out of 100 months, how many should end between its two figures.",
+       "details": "Higher makes the two figures lie further apart. It holds for a business whose weeks go on much as before; one that grows or shrinks fast comes out above or below them more often.",
+       "heading": "Next month's estimate on the dashboard",
+       "fine": true
+      },
+      {
+       "key": "forecast_widest_span",
+       "label": "Widest estimate still shown",
+       "description": "Hidden when the higher figure is more than this many times the lower one.",
+       "details": "Calls, people and credit are each judged on their own. Without an estimate of the calls the whole box is left out.",
+       "heading": "Next month's estimate on the dashboard",
+       "fine": true
       }
      ]
     },

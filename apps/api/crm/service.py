@@ -43,7 +43,6 @@ from whyb_shared.lead_fields import core_fields, with_core
 from whyb_shared.spoken_style import CallWhy
 
 from apps.api.agents import script_heal
-from apps.api.agents.business_hours import TAKEN_CALL_SQL, count_after_hours_calls
 from apps.api.agents.call_mistakes import (
     StoredTurn,
     agent_kind_calls,
@@ -54,6 +53,7 @@ from apps.api.agents.call_mistakes import (
 from apps.api.agents.call_mistakes import call_mistakes as read_call_mistakes
 from apps.api.agents.call_outcomes import CALL_OUTCOMES_SQL, outcome_lead_move
 from apps.api.agents.languages import platform_default_language
+from apps.api.analytics.window import Window, today_ist
 from apps.api.billing.caps import read_spend_counters
 from apps.api.billing.display import display_count
 from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
@@ -71,6 +71,7 @@ from apps.api.crm import columns as lead_column_registry
 from apps.api.crm import export_words
 from apps.api.crm.attention import ALREADY_IN_RULE, block_remedy
 from apps.api.crm.call_ending import read_ending
+from apps.api.crm.call_results import call_results
 from apps.api.crm.call_times import CALL_AT
 from apps.api.crm.captured import (
     captured_fields,
@@ -91,7 +92,7 @@ from apps.api.crm.lead_definition import (
     BECAME_LEADS_SQL,
     ONLY_THE_DESK_SQL,
     REAL_CALL_SQL,
-    WAITING_FOR_US_SQL,
+    WAITING_AMONG_BECAME_SQL,
     stage_name,
 )
 from apps.api.crm.lens import (
@@ -107,7 +108,6 @@ from apps.api.crm.notes import OWNER_NOTE_KIND, note_bodies
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.crm.outcomes import said_no_sql
 from apps.api.crm.performance import (
-    IST_HOUR_SQL,
     IST_TODAY_SQL,
     IST_WEEK_START_SQL,
     IST_ZONE,
@@ -3684,19 +3684,10 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
     not business, and the stats band and the lead counts on the same screen leave them out
     by that same predicate, so a sparkline drawn from these rows matches the figure beside it.
 
-    **The after-hours tile prefers the client's own hours.** FLOWS §3 specifies the
-    `after_hours` flag as derived from the business's hours (the business profile,
-    D-695); a client who has not given them gets a hardcoded 09:00-21:00
-    IST window instead. That window is right only for a client who happens to keep
-    those hours and wrong in both directions otherwise — it misses the late-night
-    clinic's 22:30 enquiry entirely and files every Sunday walk-in at the
-    Sunday-closed salon as business as usual.
-
-    The hardcoded window survives as a FALLBACK rather than being deleted, because a
-    client who has not done the intake yet would otherwise watch a working tile drop to
-    zero and read it as calls being lost. What is new is that the response says which
-    of the two it is (`after_hours_basis`), so the number is never silently a guess
-    wearing the clothes of a fact.
+    **How the week's calls ended, how callers sounded and the after-hours count** are
+    `call_results` over the same seven days, the read `/v1/analytics/call-results` answers for
+    any dates. The dashboard asks that one now; the fields here stay for a page opened before
+    the release that moved them.
 
     **The 7-day chart series is one query, not seven.** `daily_7d` joins a
     `generate_series` of the seven IST calendar days against the calls in that window,
@@ -3704,64 +3695,24 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
     ones. Seven dated round trips would have been the same rows read seven times and
     would still have needed the zero-fill written by hand.
     """
-    since_7d = last_days_start(datetime.now(UTC))
+    now = datetime.now(UTC)
+    since_7d = last_days_start(now)
 
-    # THE WINDOW IS ON THE STATEMENT NOW, not on three of its four columns (D-215).
-    #
-    # `avg_duration` was the one aggregate here with no time bound — `avg(duration_s)
-    # FILTER (WHERE status = 'completed')` over the account's WHOLE history, on an
-    # endpoint the dashboard polls (D-24), against a table nothing ever deletes from. No
-    # index can help an aggregate that must visit every row, so the tile's cost grew with
-    # the client's lifetime: 27.2 ms / 1,017 buffers at 45,000 calls, and linear from
-    # there forever.
-    #
-    # The fix is a window, and a window REDEFINES a number the client reads, so it is
-    # said out loud in three places rather than slipped in: the response field is
-    # `avg_duration_s_7d`, the tile's hint says "last 7 days", and this comment says why
-    # seven.
-    #
-    # WHY SEVEN AND NOT THIRTY. Every other bounded number on this screen is seven days —
-    # `calls_7d`, `leads_new_7d`, `after_hours_captured_7d`, the `daily_7d` chart — and
-    # `DashboardOut` already spells the window into each of those NAMES. A 30-day average
-    # sitting between a 7-day call count and a 7-day chart would be a fourth window on a
-    # screen that already carries three (today, 7 days, this month), and close enough to
-    # "this month" to be read as it. The thirty-day reading of this exact statistic
-    # already exists one screen over and is already bounded: `performance()` takes `days`
-    # (default 30) and returns `avg_duration_s` beside the window that produced it. Two
-    # windows on two screens, each labelled, is one answer per question; a second
-    # unlabelled average would be two answers to one.
-    #
-    # Once every term is inside seven days the WHOLE statement takes the bound and
-    # `ix_calls_tenant_started` (D-206) serves it: 27.2 ms / 1,017 buffers → 0.84 ms /
-    # 61 buffers on the same tenant. `calls_7d` needs no FILTER, because the statement is
-    # the filter. `calls_today` is not counted here: it is the chart's today bucket, below.
-    counts = (
+    # Bounded to the seven days its field names, so `ix_calls_tenant_started` serves it: an
+    # average over the account's whole history grew with every call it ever made (D-215).
+    average = (
         await session.execute(
             text(
-                "SELECT "
-                "  count(*) AS calls_7d, "
-                "  avg(duration_s) FILTER (WHERE status = 'completed' AND played_s IS NULL) "
-                "    AS avg_duration, "
-                # IST by name, not by a fixed offset: EXTRACT on a timestamptz renders
-                # it in the session's TimeZone, so `+ interval '5:30'` is only IST on a
-                # database that happens to be set to UTC (same fix as performance.py).
-                "  count(*) FILTER ("
-                f"     WHERE ({IST_HOUR_SQL} < 9 OR {IST_HOUR_SQL} >= 21) AND {TAKEN_CALL_SQL}"
-                "  ) AS after_hours, "
-                "  count(*) FILTER (WHERE status = ANY(:connected)) AS connected, "
-                "  count(*) FILTER (WHERE status = ANY(:not_connected)) AS not_connected "
+                "SELECT avg(duration_s) FILTER (WHERE status = 'completed' AND played_s IS NULL) "
                 f"FROM calls c WHERE started_at >= :since AND {REAL_CALL_SQL}"
             ),
-            {
-                "since": since_7d,
-                "connected": list(DAILY_CALL_CLASSES["completed"]),
-                "not_connected": [
-                    *DAILY_CALL_CLASSES["no_answer"],
-                    *DAILY_CALL_CLASSES["failed"],
-                ],
-            },
+            {"since": since_7d},
         )
-    ).first()
+    ).scalar()
+    today = today_ist(now)
+    results = await call_results(
+        session, window=Window(start=today - timedelta(days=LAST_DAYS - 1), end=today)
+    )
 
     # The week before, for the "more than the week before" comparisons. Its own statement
     # because the main one's window IS its WHERE clause (D-215); this one is bounded the
@@ -3777,34 +3728,16 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
         )
     ).scalar_one()
 
-    sentiment = (
-        await session.execute(
-            text(
-                "SELECT sentiment, count(*) FROM calls c WHERE sentiment IS NOT NULL "
-                f"AND started_at >= :since AND {REAL_CALL_SQL} GROUP BY sentiment"
-            ),
-            {"since": since_7d},
-        )
-    ).all()
-    outcome = (
-        await session.execute(
-            text(
-                "SELECT outcome_tag, count(*) FROM calls c WHERE outcome_tag IS NOT NULL "
-                f"AND started_at >= :since AND {REAL_CALL_SQL} GROUP BY outcome_tag"
-            ),
-            {"since": since_7d},
-        )
-    ).all()
     # New leads are people who BECAME a lead in the window (`crm/lead_definition`), not
     # contact rows created in it: every person called gets a row.
     leads = (
         await session.execute(
             text(
+                f"WITH became AS MATERIALIZED (SELECT * FROM {BECAME_LEADS_SQL} AS b) "
                 "SELECT count(*) FILTER (WHERE bl.became_lead_at >= :since) AS new_leads, "
-                f"(SELECT count(*) FROM {WAITING_FOR_US_SQL} AS waiting) AS hot_open, "
+                f"(SELECT count(*) FROM {WAITING_AMONG_BECAME_SQL} AS waiting) AS hot_open, "
                 "count(*) FILTER (WHERE bl.became_lead_at >= :prev "
-                "AND bl.became_lead_at < :since) AS prev "
-                f"FROM {BECAME_LEADS_SQL} AS bl"
+                "AND bl.became_lead_at < :since) AS prev FROM became AS bl"
             ),
             {"since": since_7d, "prev": since_14d},
         )
@@ -3830,38 +3763,20 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
     # field has always been a number when a row existed.
     counters = await read_spend_counters(session, tenant_id=await session_tenant(session))
 
-    # One cheap existence check decides which definition the tile is entitled to. It is
-    # asked of the business profile rather than inferred from the count above, because "no
-    # hours" and "hours are recorded and nothing fell outside them" are different facts
-    # that both produce zero.
-    has_hours = bool(
-        (
-            await session.execute(
-                text("SELECT 1 FROM business_profiles WHERE hours <> '{}'::jsonb LIMIT 1")
-            )
-        ).scalar()
-    )
-    if has_hours:
-        after_hours = await count_after_hours_calls(session, since=since_7d)
-        after_hours_basis: Literal["business_hours", "default_window"] = "business_hours"
-    else:
-        after_hours = int(counts.after_hours or 0) if counts else 0
-        after_hours_basis = "default_window"
-
     return DashboardOut(
         # The chart's today bucket, so the tile and the bar beside it are one count.
         calls_today=int(daily[-1].total) if daily else 0,
-        calls_7d=int(counts.calls_7d or 0) if counts else 0,
-        avg_duration_s_7d=rounded_seconds(counts.avg_duration) if counts else None,
-        after_hours_captured_7d=after_hours,
-        after_hours_basis=after_hours_basis,
-        sentiment_split={row[0]: int(row[1]) for row in sentiment},
-        outcome_split={row[0]: int(row[1]) for row in outcome},
+        calls_7d=results.calls,
+        avg_duration_s_7d=rounded_seconds(average),
+        after_hours_captured_7d=results.after_hours,
+        after_hours_basis=results.after_hours_basis,
+        sentiment_split=dict(results.sentiments),
+        outcome_split=dict(results.outcomes),
         leads_new_7d=int(leads[0] or 0) if leads else 0,
         hot_leads_open=int(leads[1] or 0) if leads else 0,
         calls_prev_7d=int(calls_prev or 0),
-        calls_connected_7d=int(counts.connected or 0) if counts else 0,
-        calls_not_connected_7d=int(counts.not_connected or 0) if counts else 0,
+        calls_connected_7d=results.spoke,
+        calls_not_connected_7d=results.missed,
         leads_new_prev_7d=int(leads[2] or 0) if leads else 0,
         minutes_used_month=counters.minutes_used,
         # Named columns rather than positional: six of them, and a chart that swaps

@@ -407,6 +407,10 @@ admins are warned at, 0 turning one off; `service_ask_every_minutes` (60, 0 to 1
 every call needs may go unseen to work before they are asked for one word; and the optional keys
 `cartesia_admin_api_key`, `hostinger_api_token`, `pipecat_cloud_webhook_secret` and
 `cloudflare_webhook_secret` let four companies tell us more.
+D-1407, next month's estimate on the client dashboard, all live: `forecast_weeks_back` (8, 4 to 52) whole weeks
+looked back, `forecast_fewest_weeks` (6, 4 to 52, never more than those) before there is one, `forecast_sure_pct`
+(80, 50 to 95) months in 100 its span should hold, and `forecast_widest_span` (2.5, up to 10) times the low
+figure the high one may be before the line is left out.
 D-1164, agents looking public facts up on a call, all live: the keys
 `brave_search_api_key` and `open_meteo_api_key`; what each costs us, `public_lookup_web_inr` and
 `public_lookup_weather_inr_per_month` (unset, the source is not asked); `public_lookup_enabled`, refused

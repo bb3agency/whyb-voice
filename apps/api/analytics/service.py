@@ -346,17 +346,21 @@ async def _agent_names(session: AsyncSession, ids: Sequence[str]) -> dict[str, s
 
 # --- timelines (brush charts) -------------------------------------------------------
 
+#: A call that has not ended is neither answered nor missed yet.
+_UNENDED = f"(status IN ('queued', 'ringing', 'in_progress') AND NOT {CONNECTED_SQL})"
+
 _TIMELINE_SQL: Final = (
     "WITH d AS (SELECT generate_series(CAST(:start_day AS date), CAST(:end_day AS date), "
     "  interval '1 day')::date AS day), "
     "c AS (SELECT " + _IST_OF.format(column="started_at") + "::date AS day, count(*) AS calls, "
-    f"  count(*) FILTER (WHERE {CONNECTED_SQL}) AS answered "
+    f"  count(*) FILTER (WHERE {CONNECTED_SQL}) AS answered, "
+    f"  count(*) FILTER (WHERE {_UNENDED}) AS running "
     f"  FROM calls WHERE {CALLS_IN_RANGE} GROUP BY 1), "
     "l AS (SELECT " + _IST_OF.format(column="bl.became_lead_at") + "::date AS day, "
     f"  count(*) AS leads FROM {_LEADS_FROM} WHERE {_LEADS_IN_RANGE} GROUP BY 1) "
     "SELECT d.day, COALESCE(c.calls, 0) AS calls, COALESCE(c.answered, 0) AS answered, "
-    "COALESCE(l.leads, 0) AS leads FROM d LEFT JOIN c ON c.day = d.day "
-    "LEFT JOIN l ON l.day = d.day ORDER BY d.day"
+    "COALESCE(c.running, 0) AS running, COALESCE(l.leads, 0) AS leads "
+    "FROM d LEFT JOIN c ON c.day = d.day LEFT JOIN l ON l.day = d.day ORDER BY d.day"
 )
 
 
@@ -380,7 +384,11 @@ async def timeline(
     ).all()
     days = [
         TimelineDayOut(
-            ist_date=r.day, calls=int(r.calls), answered=int(r.answered), leads=int(r.leads)
+            ist_date=r.day,
+            calls=int(r.calls),
+            answered=int(r.answered),
+            running=int(r.running),
+            leads=int(r.leads),
         )
         for r in rows
     ]
@@ -389,14 +397,36 @@ async def timeline(
         days=days,
         calls=sum(d.calls for d in days),
         answered=sum(d.answered for d in days),
+        running=sum(d.running for d in days),
         leads=sum(d.leads for d in days),
     )
 
 
+#: `NULLS FIRST` is `ix_calls_tenant_started` read backwards; no call in a range has a null.
+_FIRST_CALL_SQL: Final = (
+    f"SELECT started_at FROM calls WHERE {CALLS_IN_RANGE} ORDER BY started_at NULLS FIRST LIMIT 1"
+)
+
+
+async def first_counted_day(
+    session: AsyncSession,
+    *,
+    agent_id: UUID | None = None,
+    test_calls: bool = False,
+    narrow: Narrowing = EVERY_CALL,
+) -> date | None:
+    """The IST day of the first call these reads count, however long ago; None before one."""
+    every_day = Window(start=EARLIEST_RANGE_END, end=today_ist())
+    first = await session.scalar(
+        text(_FIRST_CALL_SQL),
+        _params(every_day, agent_id=agent_id, test_calls=test_calls, narrow=narrow),
+    )
+    return None if first is None else today_ist(first)
+
+
 _RUNNING_SQL: Final = (
     "SELECT " + _IST_OF.format(column="started_at") + "::date AS day, agent_id, campaign_id, "
-    "count(*) AS n FROM calls WHERE status IN ('queued', 'ringing', 'in_progress') "
-    f"AND {CALLS_IN_RANGE} GROUP BY 1, 2, 3"
+    f"count(*) AS n FROM calls WHERE {_UNENDED} AND {CALLS_IN_RANGE} GROUP BY 1, 2, 3"
 )
 
 
@@ -861,8 +891,8 @@ async def summary(
         spent_by_day = {day.day: day.spent_inr for day in series.days}
         total_spent = series.spent_inr
     rows: list[SummaryRowOut] = []
-    for first, last in summary_buckets(window, bucket):
-        days = [d for d in line.days if first <= d.ist_date <= last]
+    for begins, ends in summary_buckets(window, bucket):
+        days = [d for d in line.days if begins <= d.ist_date <= ends]
         spent = (
             None
             if withheld is not None
@@ -870,23 +900,43 @@ async def summary(
         )
         rows.append(
             SummaryRowOut(
-                from_date=first,
-                to_date=last,
+                from_date=begins,
+                to_date=ends,
                 calls=sum(d.calls for d in days),
                 answered=sum(d.answered for d in days),
+                running=sum(d.running for d in days),
                 leads=sum(d.leads for d in days),
                 spent_inr=None if spent is None else str(spent),
             )
         )
+    began_on = next(
+        (
+            d.ist_date
+            for d in line.days
+            if d.calls or d.leads or spent_by_day.get(d.ist_date, Decimal(0))
+        ),
+        None,
+    )
+    # Something on the range's very first day leaves nothing to say, so nothing more is asked.
+    if began_on == window.start:
+        began_on = None
+    elif began_on is not None:
+        first = await first_counted_day(
+            session, agent_id=agent_id, test_calls=test_calls, narrow=narrow
+        )
+        if first is not None and first < window.start:
+            began_on = None
     return SummaryOut(
         window=window.out(),
         bucket=bucket,
         rows=rows,
         calls=line.calls,
         answered=line.answered,
+        running=line.running,
         leads=line.leads,
         spent_inr=None if total_spent is None else str(total_spent),
         spend_withheld=withheld,
+        began_on=began_on,
     )
 
 
@@ -909,6 +959,7 @@ __all__ = [
     "campaign_timelines",
     "change_pct",
     "durations",
+    "first_counted_day",
     "heatmap",
     "resolve_window",
     "spend_withheld",

@@ -8,6 +8,10 @@ and rises by itself with every release (`apps/web/next.config.ts`). Dates are IS
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
+- **The dashboard is read over the dates you pick.** The last 30 days to begin with, up to a year: calls, how
+  they ended, how callers sounded and what a result cost, each against as many days before. Under them stand your
+  months one by one, and what next month comes to if it goes on like this, once there are enough weeks to
+  go by (D-1407).
 - **Agents learn from a whole website, and what they know is said in short.** Give the home address and its
   main pages are read and kept as one website. Every file, page and website opens on a few plain points,
   with the full words one tap further; calls still use the full words. One that looks private asks before

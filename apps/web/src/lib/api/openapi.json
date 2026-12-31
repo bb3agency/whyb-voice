@@ -16222,6 +16222,65 @@
         "title": "CallQualityOut",
         "type": "object"
       },
+      "CallResultsOut": {
+        "additionalProperties": false,
+        "description": "How a range's calls went, the owner's test calls left out (`crm/call_results`).",
+        "properties": {
+          "after_hours": {
+            "title": "After Hours",
+            "type": "integer"
+          },
+          "after_hours_basis": {
+            "enum": [
+              "business_hours",
+              "default_window"
+            ],
+            "title": "After Hours Basis",
+            "type": "string"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "outcome_split": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Outcome Split",
+            "type": "object"
+          },
+          "sentiment_split": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Sentiment Split",
+            "type": "object"
+          },
+          "spoke": {
+            "title": "Spoke",
+            "type": "integer"
+          },
+          "window": {
+            "$ref": "#/components/schemas/RangeOut"
+          }
+        },
+        "required": [
+          "window",
+          "calls",
+          "spoke",
+          "missed",
+          "outcome_split",
+          "sentiment_split",
+          "after_hours",
+          "after_hours_basis"
+        ],
+        "title": "CallResultsOut",
+        "type": "object"
+      },
       "CallSavedViewIn": {
         "additionalProperties": false,
         "properties": {
@@ -41250,6 +41309,172 @@
           "id"
         ],
         "title": "ForJobIn",
+        "type": "object"
+      },
+      "ForecastMoneyOut": {
+        "additionalProperties": false,
+        "description": "From `low` to `high` in whole rupees, as strings (hard rule 7).",
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "string"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "ForecastMoneyOut",
+        "type": "object"
+      },
+      "ForecastOut": {
+        "additionalProperties": false,
+        "description": "What the next IST month comes to if its weeks are like the account's last whole ones\n(`analytics/forecast`). Each line stands or falls by itself.",
+        "properties": {
+          "calls": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastSpanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calls_withheld": {
+            "anyOf": [
+              {
+                "enum": [
+                  "too_few_weeks",
+                  "too_wide"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls Withheld"
+          },
+          "leads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastSpanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leads_withheld": {
+            "anyOf": [
+              {
+                "enum": [
+                  "too_few_weeks",
+                  "too_wide"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leads Withheld"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "spend_withheld": {
+            "anyOf": [
+              {
+                "enum": [
+                  "too_few_weeks",
+                  "too_wide"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "no_billing_access",
+                  "one_agent",
+                  "narrowed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spend Withheld"
+          },
+          "spent_inr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastMoneyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sure_pct": {
+            "title": "Sure Pct",
+            "type": "integer"
+          },
+          "weeks": {
+            "title": "Weeks",
+            "type": "integer"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "month",
+          "window",
+          "weeks",
+          "sure_pct",
+          "calls",
+          "calls_withheld",
+          "leads",
+          "leads_withheld",
+          "spent_inr",
+          "spend_withheld"
+        ],
+        "title": "ForecastOut",
+        "type": "object"
+      },
+      "ForecastSpanOut": {
+        "additionalProperties": false,
+        "description": "From `low` to `high`, whole calls or people, each end rounded away from the middle.",
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "integer"
+          },
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "low",
+          "high"
+        ],
+        "title": "ForecastSpanOut",
         "type": "object"
       },
       "ForgetCallerOut": {
@@ -83289,6 +83514,18 @@
             "title": "Answered",
             "type": "integer"
           },
+          "began_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Began On"
+          },
           "bucket": {
             "enum": [
               "day",
@@ -83312,6 +83549,10 @@
             },
             "title": "Rows",
             "type": "array"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
           },
           "spend_withheld": {
             "anyOf": [
@@ -83350,9 +83591,11 @@
           "rows",
           "calls",
           "answered",
+          "running",
           "leads",
           "spent_inr",
-          "spend_withheld"
+          "spend_withheld",
+          "began_on"
         ],
         "title": "SummaryOut",
         "type": "object"
@@ -83378,6 +83621,10 @@
             "title": "Leads",
             "type": "integer"
           },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          },
           "spent_inr": {
             "anyOf": [
               {
@@ -83400,6 +83647,7 @@
           "to_date",
           "calls",
           "answered",
+          "running",
           "leads",
           "spent_inr"
         ],
@@ -88081,12 +88329,17 @@
           "leads": {
             "title": "Leads",
             "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
           }
         },
         "required": [
           "ist_date",
           "calls",
           "answered",
+          "running",
           "leads"
         ],
         "title": "TimelineDayOut",
@@ -88165,6 +88418,10 @@
             "title": "Leads",
             "type": "integer"
           },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          },
           "window": {
             "$ref": "#/components/schemas/RangeOut"
           }
@@ -88174,6 +88431,7 @@
           "days",
           "calls",
           "answered",
+          "running",
           "leads"
         ],
         "title": "TimelineOut",
@@ -115751,6 +116009,70 @@
         "x-whyb-permission": "calls:read"
       }
     },
+    "/v1/analytics/call-results": {
+      "get": {
+        "description": "Test calls are left out. After hours is the business's own opening hours, or 9am to 9pm India time while it has given none; `after_hours_basis` says which.",
+        "operationId": "get_call_results_v1_analytics_call_results_get",
+        "parameters": [
+          {
+            "description": "How many IST calendar days, 1-366, ending on `to`.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "How many IST calendar days, 1-366, ending on `to`.",
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The last IST day of the range (YYYY-MM-DD). Today when left out.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last IST day of the range (YYYY-MM-DD). Today when left out.",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallResultsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "How a range's calls ended, how callers sounded, and calls taken after hours",
+        "tags": [
+          "analytics"
+        ],
+        "x-whyb-permission": "calls:read"
+      }
+    },
     "/v1/analytics/campaigns": {
       "get": {
         "operationId": "get_campaign_timelines_v1_analytics_campaigns_get",
@@ -115847,8 +116169,49 @@
     },
     "/v1/analytics/cost-per-result": {
       "get": {
-        "description": "What left the wallet in the IST days, divided by answered calls, new leads and calls whose business outcome is a booking. Null where there is nothing to divide by.",
+        "description": "What left the wallet in the IST days, divided by answered calls, new leads and calls whose business outcome is a booking. Null where there is nothing to divide by. One window for the `days` asked for; the last 7 and the last 30 when none are named.",
         "operationId": "get_cost_per_result_v1_analytics_cost_per_result_get",
+        "parameters": [
+          {
+            "description": "How many IST calendar days, 1-366, ending on `to`.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 366,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many IST calendar days, 1-366, ending on `to`.",
+              "title": "Days"
+            }
+          },
+          {
+            "description": "The last IST day of the range (YYYY-MM-DD). Today when left out.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last IST day of the range (YYYY-MM-DD). Today when left out.",
+              "title": "To"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -115867,7 +116230,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Rupees per answered call, captured lead and booked result, last 7 and 30 days",
+        "summary": "Rupees per answered call, captured lead and booked result over a range",
         "tags": [
           "analytics"
         ],
@@ -116061,6 +116424,35 @@
           }
         },
         "summary": "How long completed calls lasted, binned per agent or per outcome",
+        "tags": [
+          "analytics"
+        ],
+        "x-whyb-permission": "calls:read"
+      }
+    },
+    "/v1/analytics/forecast": {
+      "get": {
+        "description": "A span for calls, new leads and spend, worked out from the account's own complete Monday-to-Sunday weeks. A line is null, with the reason beside it, when there are too few weeks or the span is too wide to help; spend also needs `billing:read`.",
+        "operationId": "get_forecast_v1_analytics_forecast_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What the next IST month comes to if it goes on like the last whole weeks",
         "tags": [
           "analytics"
         ],

@@ -61,9 +61,10 @@ clock was shut for a minute every night, with nobody on duty to take a caller.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from datetime import datetime, time
-from typing import Any, Final
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from typing import Any, Final, Literal
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -172,55 +173,83 @@ def is_after_hours(business_hours: Mapping[str, Any] | None, at: datetime) -> bo
 TAKEN_CALL_SQL: Final = "c.direction = 'inbound' AND c.status = 'completed'"
 
 
-async def count_after_hours_calls(session: AsyncSession, *, since: datetime) -> int:
-    """The "after-hours captured" tile (FLOWS §3, BRD §2, SURFACES §3), per business hours.
+#: The hours a business that has given none is judged by: open from 9am to 9pm every day.
+HOURS_UNTIL_GIVEN: Final[Mapping[str, Any]] = {
+    day: {"opens": "09:00", "closes": "21:00"} for day in DAYS
+}
 
-    Evaluated in Python rather than SQL deliberately: the midnight-spanning rule above needs
-    the PREVIOUS day's window, which in SQL is a self-join against a JSONB object keyed by
-    weekday name, and the arithmetic would then exist twice.
+AfterHoursBasis = Literal["business_hours", "default_window"]
 
-    The hours are the client's one business profile (D-695), read once; the calls query
-    returns one timestamp per call in the window, bounded by platform capacity
-    (`engine/dial_lines.engine_concurrency_cap`), not by the tenant's history.
 
-    Runs inside the caller's tenant-scoped session, so RLS decides which profile and which
-    calls are visible (hard rule 1). It counts only `True`: with no hours recorded every
-    call is UNKNOWN, and the count is zero. Test calls are not captured business: they are
-    left out by the predicate the rest of the dashboard uses (`REAL_CALL_SQL`). Nor is a call
-    an agent placed, or one nobody answered (`TAKEN_CALL_SQL`).
-    """
-    # Imported here: `crm.schemas` imports the agents package at load, which imports this
-    # module through `handoff`, so a top-level import of `crm` would be a cycle.
-    from apps.api.crm.lead_definition import REAL_CALL_SQL
+@dataclass(frozen=True, slots=True)
+class ClosedStretches:
+    """A run of days cut where the business opens or shuts, for a query to count calls by.
+
+    `width_bucket(started_at, edges)` gives the piece a call fell in, and `closed` holds the
+    pieces outside opening hours. So `is_after_hours` stays the one rule and is asked once per
+    piece, where asking it of every call read a year's calls into Python."""
+
+    edges: tuple[datetime, ...]
+    closed: frozenset[int]
+    basis: AfterHoursBasis
+
+
+def closed_stretches(
+    hours: Mapping[str, Any] | None, holidays: Collection[date], *, start: date, end: date
+) -> ClosedStretches:
+    """Pure: the IST days `start`..`end` under these weekly hours and holidays, or under
+    `HOURS_UNTIL_GIVEN` for a business that gave none."""
+    from apps.api.tenancy.closed_days import hours_in_force
+
+    weekly = hours or HOURS_UNTIL_GIVEN
+    # The answer changes only at midnight and at a time some sitting opens or closes.
+    clocks = {time.min}
+    for raw in weekly.values():
+        for sitting in day_sittings(raw) or ():
+            clocks.update(sitting)
+    edges: list[datetime] = []
+    closed: set[int] = set()
+    before: bool | None = None
+    day = start
+    while day <= end:
+        for clock in sorted(clocks):
+            at = datetime.combine(day, clock, tzinfo=IST)
+            now = is_after_hours(hours_in_force(weekly, holidays if hours else (), at=at), at)
+            if not edges or now is not before:
+                edges.append(at)
+                before = now
+                if now is True:
+                    closed.add(len(edges))
+        day += timedelta(days=1)
+    return ClosedStretches(
+        edges=tuple(edges),
+        closed=frozenset(closed),
+        basis="business_hours" if hours else "default_window",
+    )
+
+
+async def read_closed_stretches(
+    session: AsyncSession, *, start: date, end: date
+) -> ClosedStretches:
+    """`closed_stretches` for the session's own account: its one business profile (D-695) and
+    the holidays it told callers about."""
+    from apps.api.tenancy.closed_days import closed_on
 
     raw = (await session.execute(text("SELECT hours FROM business_profiles LIMIT 1"))).scalar()
-    hours: Mapping[str, Any] | None = raw if isinstance(raw, dict) and raw else None
-    if hours is None:
-        return 0
-    from apps.api.tenancy.closed_days import closed_on, hours_in_force
-
-    closed = await closed_on(session)
-    rows = (
-        await session.execute(
-            text(
-                "SELECT started_at FROM calls c WHERE started_at >= :since "
-                f"AND {REAL_CALL_SQL} AND {TAKEN_CALL_SQL}"
-            ),
-            {"since": since},
-        )
-    ).all()
-    return sum(
-        1
-        for (started_at,) in rows
-        if is_after_hours(hours_in_force(hours, closed, at=started_at), started_at) is True
-    )
+    hours = raw if isinstance(raw, dict) and raw else None
+    holidays = await closed_on(session) if hours else frozenset()
+    return closed_stretches(hours, holidays, start=start, end=end)
 
 
 __all__ = [
     "DAYS",
+    "HOURS_UNTIL_GIVEN",
     "TAKEN_CALL_SQL",
     "UNTIL_MIDNIGHT",
-    "count_after_hours_calls",
+    "AfterHoursBasis",
+    "ClosedStretches",
+    "closed_stretches",
     "day_sittings",
     "is_after_hours",
+    "read_closed_stretches",
 ]

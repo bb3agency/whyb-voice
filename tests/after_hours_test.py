@@ -26,12 +26,16 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import UTC, datetime, timedelta
+from bisect import bisect_right
+from datetime import UTC, date, datetime, timedelta
 
-from apps.api.agents.business_hours import count_after_hours_calls, is_after_hours
+from apps.api.agents.business_hours import closed_stretches, is_after_hours
+from apps.api.analytics.window import Window
+from apps.api.crm.call_results import call_results
 from apps.api.crm.service import dashboard
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.tenancy.closed_days import hours_in_force
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import SET_BUSINESS_HOURS_SQL, create_org_with_receptionist
@@ -142,7 +146,33 @@ def test_a_naive_instant_is_refused_rather_than_guessed() -> None:
     raise AssertionError("a naive datetime must not be silently treated as UTC or IST")
 
 
+# --- a run of days, cut where the business opens or shuts ------------------------
+
+
+def test_the_cut_days_answer_every_minute_as_the_reader_does() -> None:
+    """The count asks the database which piece a call fell in; the pieces must say what
+    `is_after_hours` says of every minute, holidays and an evening past midnight included."""
+    two_openings = {
+        "opens": "10:00",
+        "shut_from": "13:00",
+        "opens_again": "17:00",
+        "closes": "23:59",
+    }
+    holidays = {date(2026, 8, 12)}
+    start, end = date(2026, 8, 6), date(2026, 8, 16)
+    for hours in (CLINIC, LATE_NIGHT, {**CLINIC, "tue": two_openings, "wed": "odd"}):
+        cut = closed_stretches(hours, holidays, start=start, end=end)
+        assert list(cut.edges) == sorted(set(cut.edges))
+        for minute in range(0, 11 * 24 * 60, 7):
+            at = _ist(2026, 8, 6, 0) + timedelta(minutes=minute)
+            piece = bisect_right(cut.edges, at)
+            said = is_after_hours(hours_in_force(hours, holidays, at=at), at)
+            assert (piece in cut.closed) == (said is True), at
+
+
 # --- the dashboard metric -----------------------------------------------------
+
+_AUGUST = Window(start=date(2026, 8, 1), end=date(2026, 8, 31))
 
 
 async def _tenant() -> tuple[uuid.UUID, uuid.UUID]:
@@ -204,7 +234,7 @@ async def test_the_after_hours_captured_metric_counts_by_the_clients_own_hours()
         await _call(session, tenant_id, agent_id, _ist(2026, 8, 10, 11, 0))  # mon, open
         await _call(session, tenant_id, agent_id, _ist(2026, 8, 10, 20, 0))  # mon, closed
         await _call(session, tenant_id, agent_id, _ist(2026, 8, 9, 11, 0))  # sun, closed
-        counted = await count_after_hours_calls(session, since=_ist(2026, 8, 1, 0, 0))
+        counted = (await call_results(session, window=_AUGUST)).after_hours
     assert counted == 2, "one evening call and one Sunday call"
 
 
@@ -216,19 +246,21 @@ async def test_the_metric_leaves_out_test_calls() -> None:
         await _call(session, tenant_id, agent_id, _ist(2026, 8, 10, 20, 0))
         await _call(session, tenant_id, agent_id, _ist(2026, 8, 10, 20, 5), trial_call=True)
         await _call(session, tenant_id, agent_id, _ist(2026, 8, 10, 20, 9), paid_test_call=True)
-        counted = await count_after_hours_calls(session, since=_ist(2026, 8, 1, 0, 0))
+        counted = (await call_results(session, window=_AUGUST)).after_hours
     assert counted == 1
 
 
-async def test_the_metric_counts_nothing_for_a_business_with_no_hours() -> None:
-    """24/7 by default (FLOWS §3): a business nobody gave hours for captures no
-    'after-hours' calls, rather than every call it ever took."""
+async def test_the_metric_reads_nine_to_nine_for_a_business_with_no_hours() -> None:
+    """And says that it did (`after_hours_basis`), because nobody gave those hours."""
     tenant_id, agent_id = await _tenant()
     async with tenant_session(tenant_id) as session:
         await _call(session, tenant_id, agent_id, _ist(2026, 8, 10, 3, 0))
         await _call(session, tenant_id, agent_id, _ist(2026, 8, 10, 11, 0))
-        counted = await count_after_hours_calls(session, since=_ist(2026, 8, 1, 0, 0))
-    assert counted == 0
+        await _call(session, tenant_id, agent_id, _ist(2026, 8, 10, 9, 0))
+        await _call(session, tenant_id, agent_id, _ist(2026, 8, 10, 21, 0))
+        found = await call_results(session, window=_AUGUST)
+    assert found.after_hours == 2, "03:00 and 21:00; 09:00 is open"
+    assert found.after_hours_basis == "default_window"
 
 
 # --- the tile itself ----------------------------------------------------------

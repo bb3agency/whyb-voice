@@ -236,6 +236,18 @@ import { renderAdminRoute } from "./adminRoute";
 import { hubUsageIdle } from "./billingHub";
 import { workspaceRoutes } from "./copilotWorkspaceFixture";
 import { addDays, todayIST } from "@/components/arc/ist-dates";
+import {
+  FORECAST_ROUTE,
+  MONTHS_ROUTE,
+  NO_CALL_RESULTS,
+  NO_FORECAST,
+  QUIET_DATES,
+  chartRoute,
+  resultsRoute,
+  statsRoute,
+  summaryOf,
+  summaryRow,
+} from "./fixtures/dashboardReads";
 import { noReply, problem, renderClientPage, type Routes } from "./harness";
 import { ADMIN_WHATSAPP, CALLER_MESSAGES_PATH, WHATSAPP_OFF_ROUTES, callerMessages } from "./fixtures/whatsapp";
 import { adminBusinessProfileFixture, businessProfileFixture } from "./businessProfileFixture";
@@ -1331,7 +1343,9 @@ function performanceAnalytics(): Routes {
     [`/v1/analytics/summary?${q}&bucket=week`]: {
       window: ANALYTICS_WINDOW,
       bucket: "week",
-      rows: [{ from_date: addDays(todayIST(), -6), to_date: todayIST(), calls: 12, answered: 9, leads: 3, spent_inr: "1240.50" }],
+      running: 0,
+      began_on: null,
+      rows: [{ from_date: addDays(todayIST(), -6), to_date: todayIST(), calls: 12, answered: 9, running: 0, leads: 3, spent_inr: "1240.50" }],
       calls: 12,
       answered: 9,
       leads: 3,
@@ -1392,6 +1406,39 @@ const DASHBOARD = {
       in_flight: 0,
     },
   ],
+};
+
+/** The dashboard's reads over the dates it opens on (D-1407), each with something to draw. */
+const DASHBOARD_DATES: Routes = {
+  ...QUIET_DATES,
+  [chartRoute()]: summaryOf([summaryRow("2026-08-07", "2026-08-07", { calls: 9, answered: 6, running: 1 })], "day"),
+  [resultsRoute()]: {
+    ...NO_CALL_RESULTS,
+    calls: 24,
+    spoke: 19,
+    missed: 4,
+    outcome_split: { appointment_booked: 9, enquiry: 15 },
+    sentiment_split: { positive: 12, neutral: 8, negative: 4 },
+    after_hours: 4,
+  },
+  [MONTHS_ROUTE]: summaryOf(
+    [
+      summaryRow("2026-07-01", "2026-07-31", { calls: 40, answered: 30, leads: 6, spent_inr: "250.50" }),
+      summaryRow("2026-08-01", "2026-08-31", { calls: 60, answered: 41, leads: 9, spent_inr: "390.00" }),
+    ],
+    "month",
+    { began_on: "2026-07-04" },
+  ),
+  [FORECAST_ROUTE]: {
+    ...NO_FORECAST,
+    weeks: 8,
+    calls: { low: 429, high: 564 },
+    calls_withheld: null,
+    leads: { low: 46, high: 64 },
+    leads_withheld: null,
+    spent_inr: { low: "2721", high: "3580" },
+    spend_withheld: null,
+  },
 };
 
 const TENANT_SUMMARY = {
@@ -2459,7 +2506,8 @@ const CLIENT_SCREENS: Screen[] = [
         total: 1,
       },
       // Figures with changes both ways, and a readiness score with fixes to make.
-      "/v1/analytics/stats?test_calls=false": ANALYTICS_STATS,
+      ...DASHBOARD_DATES,
+      [statsRoute()]: ANALYTICS_STATS,
       "/v1/readiness": {
         score: 62,
         // One scored agent, so the readiness meter and its ⓘ in "Next steps" are swept too.

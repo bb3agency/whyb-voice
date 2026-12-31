@@ -32,7 +32,7 @@ export const DAILY_SUMMARY_PATH = "/v1/notifications/daily-summary";
 /** Three families (`lib/live/topics.ts`): each moves with different changes. */
 export const proofKeys = {
   speed: (org: string, weeks: number) => ["reply-speed", org, weeks] as const,
-  cost: (org: string) => ["cost-per-result", org] as const,
+  cost: (org: string, range: { days?: number; to?: string } = {}) => ["cost-per-result", org, range] as const,
   summary: (org: string) => ["daily-summary", org] as const,
   fleet: (weeks: number) => ["admin", "ops", "reply-speed", weeks] as const,
 };
@@ -60,13 +60,16 @@ export function useReplySpeed(session: Session, weeks = 4): UseQueryResult<Reply
   });
 }
 
+/** One window for the `days` ending on `to`; without them the last 7 and the last 30 days. */
 export function useCostPerResult(
   session: Session,
-  options: { enabled?: boolean } = {},
+  options: { enabled?: boolean; days?: number; to?: string } = {},
 ): UseQueryResult<CostPerResult> {
+  const range = options.days === undefined ? {} : { days: options.days, to: options.to };
+  const asked = new URLSearchParams(Object.entries(range).map(([key, value]) => [key, String(value)])).toString();
   return useQuery({
-    queryKey: proofKeys.cost(session.orgSlug),
-    queryFn: () => apiRequest<CostPerResult>(session, "/v1/analytics/cost-per-result"),
+    queryKey: proofKeys.cost(session.orgSlug, range),
+    queryFn: () => apiRequest<CostPerResult>(session, `/v1/analytics/cost-per-result${asked ? `?${asked}` : ""}`),
     staleTime: 60_000,
     enabled: options.enabled ?? true,
   });

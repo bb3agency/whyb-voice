@@ -49,6 +49,9 @@ export type BarChartProps = ChartStateProps & {
   description?: string;
   /** One per bar group, already formatted by the screen ("Mon 21", "Reception"). */
   categories: string[];
+  /** What stands under the columns where a category's own words are too long for it: "30 Nov" for
+   *  the week "30 Nov – 6 Dec 2026", which the readout and the table still say whole. */
+  shortCategories?: string[];
   series: BarSeries[];
   orientation?: "vertical" | "horizontal";
   /** Stack the series in each category instead of placing them side by side. */
@@ -91,6 +94,7 @@ export function BarChart({
   hideTitle,
   description,
   categories,
+  shortCategories = categories,
   series,
   orientation = "vertical",
   stacked = false,
@@ -128,6 +132,7 @@ export function BarChart({
       {orientation === "vertical" ? (
         <Columns
           categories={categories}
+          under={shortCategories}
           series={series}
           stacked={stacked}
           height={height}
@@ -153,6 +158,7 @@ export function BarChart({
 
 function Columns({
   categories,
+  under,
   series,
   stacked,
   height,
@@ -162,6 +168,7 @@ function Columns({
   text,
 }: {
   categories: string[];
+  under: string[];
   series: BarSeries[];
   stacked: boolean;
   height: number;
@@ -212,7 +219,8 @@ function Columns({
             <g key={`${c}-${i}`} opacity={hover === null || hover === i ? 1 : 0.55}>
               {series.map((s, si) => {
                 const v = Math.max(0, s.values[i] ?? 0);
-                const isTop = !stacked || si === series.length - 1 || series.slice(si + 1).every((n) => !(n.values[i] > 0));
+                // The top is the last piece tall enough to be drawn: one call among five hundred is not.
+                const isTop = !stacked || series.slice(si + 1).every((n) => (Math.max(0, n.values[i] ?? 0) / top) * plotH <= GAP);
                 const yTop = y(base + v);
                 // A 2px surface gap between stacked segments, taken from the lower one.
                 const h = y(base) - yTop - (stacked && base > 0 ? GAP : 0);
@@ -229,7 +237,7 @@ function Columns({
                   textAnchor={i === last && band < LABEL_ROOM ? "end" : "middle"}
                   className="fill-ink-faint text-[0.75rem]"
                 >
-                  {c}
+                  {under[i]}
                 </text>
               ) : null}
             </g>

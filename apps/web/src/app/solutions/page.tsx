@@ -75,7 +75,7 @@ const solutions = (cost: string | null): readonly Solution[] => [
       "It opens with your greeting, in your words.",
       // apps/api/agents/models.py:215 server_default 'te-IN'.
       "It speaks Telugu, Hindi or English. A new agent starts in Telugu.",
-      // apps/api/crm/service.py:27 count_after_hours_calls -> after_hours_captured_7d.
+      // apps/api/crm/call_results.py call_results -> after_hours.
       "Your dashboard counts the enquiries that came in outside your opening hours.",
       // Hand-over to a person works on every engine (docs/ENGINE-PARITY.md): the
       // agent puts the caller through to the on-duty person from the handover list, the one

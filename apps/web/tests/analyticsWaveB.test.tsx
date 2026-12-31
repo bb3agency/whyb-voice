@@ -110,7 +110,7 @@ describe("downloads", () => {
 
   it("puts spend in the period file only when the screen shows it", () => {
     const rows: SummaryRow[] = [
-      { from_date: "2026-11-24", to_date: "2026-11-24", calls: 3, answered: 2, leads: 1, spent_inr: "12.50" },
+      { from_date: "2026-11-24", to_date: "2026-11-24", calls: 3, answered: 2, running: 0, leads: 1, spent_inr: "12.50" },
     ];
     expect(periodCsv(rows, "day", false, "New leads").split("\n")[0]).toBe("Day,Calls,Answered,New leads");
     expect(periodCsv(rows, "day", true, "New leads").split("\n")[1]?.endsWith(",12.50")).toBe(true);

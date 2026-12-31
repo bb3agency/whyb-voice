@@ -76,6 +76,8 @@ export const analyticsKeys = {
   campaigns: (org: string, args: object) => ["analytics", org, "campaigns", args] as const,
   stats: (org: string, args: object) => ["analytics", org, "stats", args] as const,
   summary: (org: string, args: object) => ["analytics", org, "summary", args] as const,
+  callResults: (org: string, args: object) => ["analytics", org, "call-results", args] as const,
+  forecast: (org: string) => ["analytics", org, "forecast"] as const,
   callGroups: (org: string, args: object) => ["analytics", org, "call-groups", args] as const,
   speed: (org: string, period: string) => ["analytics", org, "speed-to-lead", period] as const,
   agentsToday: (org: string) => ["analytics", org, "agents-today"] as const,
@@ -154,6 +156,28 @@ export function useActivitySummary(
   return useQuery({
     queryKey: analyticsKeys.summary(session.orgSlug, params),
     queryFn: () => apiRequest<Summary>(session, `/v1/analytics/summary${search(params)}`),
+  });
+}
+
+export type CallResults = Schemas["CallResultsOut"];
+export type Forecast = Schemas["ForecastOut"];
+
+/** How a range's calls ended, how callers sounded and how many came in after hours, the owner's
+ *  own test calls left out. */
+export function useCallResults(session: Session, range: Pick<AnalyticsRange, "days" | "to">): UseQueryResult<CallResults> {
+  const params = { days: range.days, to: range.to };
+  return useQuery({
+    queryKey: analyticsKeys.callResults(session.orgSlug, params),
+    queryFn: () => apiRequest<CallResults>(session, `/v1/analytics/call-results${search(params)}`),
+  });
+}
+
+/** What next month comes to if it goes on like the account's last whole weeks. A line the server
+ *  would not stand behind is null, with the reason beside it. */
+export function useForecast(session: Session): UseQueryResult<Forecast> {
+  return useQuery({
+    queryKey: analyticsKeys.forecast(session.orgSlug),
+    queryFn: () => apiRequest<Forecast>(session, "/v1/analytics/forecast"),
   });
 }
 

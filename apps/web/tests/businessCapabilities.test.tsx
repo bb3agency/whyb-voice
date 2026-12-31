@@ -144,15 +144,15 @@ describe("the home screen's cost figure", () => {
   it("prices a business that sells nothing by its goal, or by answered call, never by lead", () => {
     const users = capabilitiesOf(HELPS_USERS);
     const own = ownWordsOf({ person: "user", people: "users" });
-    expect(costFigure(WEEK, ["Setup finished"], users, own).label).toBe("Cost per Setup finished, 7 days");
-    expect(costFigure(WEEK, [], users, own).label).toBe("Cost per answered call, 7 days");
+    expect(costFigure(WEEK, ["Setup finished"], users, own).label).toBe("Cost per Setup finished, 29 Oct – 4 Nov 2026");
+    expect(costFigure(WEEK, [], users, own).label).toBe("Cost per answered call, 29 Oct – 4 Nov 2026");
     expect(costFigure(WEEK, [], users, own).count).toBe("8 answered calls");
   });
 
   it("prices one that sells, or is not judged yet, by who showed interest, in its own word", () => {
-    expect(costFigure(WEEK, ["Visit booked"], capabilitiesOf(SHOP), LEADS).label).toBe("Cost per lead, 7 days");
+    expect(costFigure(WEEK, ["Visit booked"], capabilitiesOf(SHOP), LEADS).label).toBe("Cost per lead, 29 Oct – 4 Nov 2026");
     const clinic = ownWordsOf({ person: "patient", people: "patients" });
-    expect(costFigure(WEEK, [], capabilitiesOf(SHOP), clinic).label).toBe("Cost per interested patient, 7 days");
+    expect(costFigure(WEEK, [], capabilitiesOf(SHOP), clinic).label).toBe("Cost per interested patient, 29 Oct – 4 Nov 2026");
     expect(costFigure(WEEK, [], capabilitiesOf(UNKNOWN), ownWordsOf()).count).toBe("4 interested callers");
   });
 });

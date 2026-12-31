@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { describe, expect, it, vi } from "vitest";
 
 import DashboardPage from "@/app/c/[slug]/page";
+import { addDays, formatDateRange } from "@/components/arc/ist-dates";
 import type { Stats } from "@/lib/api/analytics";
 import type { CallSummary, Dashboard, Me } from "@/lib/api/client";
 import type { AccountReadiness } from "@/lib/api/readiness";
@@ -21,7 +22,23 @@ import {
 } from "./harness";
 import { businessProfileFixture } from "./businessProfileFixture";
 import { NO_FORWARDING_ROUTES } from "./fixtures/forwarding";
-import { COST_PER_RESULT, COST_PER_RESULT_ROUTE } from "./fixtures/proof";
+import {
+  COST_ON_DATES,
+  DATES,
+  FIRST_DAY,
+  FORECAST_ROUTE,
+  MONTHS_ROUTE,
+  NO_CALL_RESULTS,
+  NO_FORECAST,
+  QUIET_DATES,
+  TODAY,
+  chartRoute,
+  costRoute,
+  resultsRoute,
+  statsRoute,
+  summaryOf,
+  summaryRow,
+} from "./fixtures/dashboardReads";
 
 /**
  * The dashboard — the screen a client looks at to decide whether the product is
@@ -143,7 +160,7 @@ const WEEK: Dashboard["daily_7d"] = [
   },
 ];
 
-/** The last 7 IST days against the 7 before, as `/v1/analytics/stats` sends them. */
+/** The last 30 IST days against the 30 before, as `/v1/analytics/stats` sends them. */
 function stats(
   over: Partial<Record<Stats["metrics"][number]["key"], Partial<Stats["metrics"][number]>>> = {},
 ): Stats {
@@ -155,8 +172,8 @@ function stats(
     higher = true,
   ) => ({ key, value, previous, change_pct: change, higher_is_better: higher, ...over[key] });
   return {
-    window: { days: 7, from_date: "2026-08-07", to_date: "2026-08-13", timezone: "Asia/Kolkata" },
-    previous_window: { days: 7, from_date: "2026-07-31", to_date: "2026-08-06", timezone: "Asia/Kolkata" },
+    window: { days: 30, from_date: FIRST_DAY, to_date: TODAY, timezone: "Asia/Kolkata" },
+    previous_window: { days: 30, from_date: addDays(FIRST_DAY, -30), to_date: addDays(FIRST_DAY, -1), timezone: "Asia/Kolkata" },
     metrics: [
       metric("calls", "0", "0", null),
       metric("answered", "0", "0", null),
@@ -344,11 +361,11 @@ function routes(over: Record<string, unknown> = {}) {
     "/v1/business-profile": businessProfileFixture(),
     "/v1/healer/incidents?days=30&limit=20": { open: 0, items: [] },
     "/v1/business-copy": NO_BUSINESS_COPY,
-    "/v1/analytics/stats?test_calls=false": stats(),
+    [statsRoute()]: stats(),
+    ...QUIET_DATES,
     "/v1/readiness": NO_READINESS,
-    // D-944: the owner's daily summary (already on, so no offer) and rupees per result.
+    // D-944: the owner's daily summary (already on, so no offer).
     "/v1/notifications/daily-summary": { enabled: true, email_addresses: 1, whatsapp: false },
-    [COST_PER_RESULT_ROUTE]: COST_PER_RESULT,
     ...over,
   };
 }
@@ -399,7 +416,7 @@ describe("the home screen ranks the day's work (ux-audit D2)", () => {
       page,
       routes({ "/v1/attention": { counts: {}, items: [], total: 0 } }),
     );
-    await screen.findByRole("heading", { name: "This week" });
+    await screen.findByRole("heading", { name: /^Calls, / });
     expect(container.textContent).not.toContain("needs your attention");
     expect(container.textContent).not.toContain("could not check");
 
@@ -433,7 +450,7 @@ describe("the home screen ranks the day's work (ux-audit D2)", () => {
     // contention and was misdiagnosed as such three times before somebody read the two
     // queries side by side. The comment six lines down already knew the rule; it just
     // was not applied one line up.
-    await within(failed.container).findByRole("heading", { name: "This week" });
+    await within(failed.container).findByRole("heading", { name: /^Calls, / });
     await openNextSteps(within(failed.container));
     expect(failed.container.textContent).toContain(
       "Could not check your to-do list",
@@ -482,8 +499,8 @@ describe("the dashboard renders what the server said, or says it could not", () 
     const { container } = await renderClientPage(page, routes());
 
     // A week with no calls is said as none, not drawn as a healthier number.
-    const week = (await screen.findByRole("heading", { name: "This week" })).closest("section");
-    expect(week?.textContent).toContain("No calls this week");
+    const week = (await screen.findByRole("heading", { name: /^Calls, / })).closest("section");
+    expect(week?.textContent).toContain("No calls on these dates");
     expect(container.textContent).not.toContain("5,430");
     expect(container.textContent).toContain("No calls yet");
   });
@@ -655,10 +672,7 @@ describe("the dashboard renders what the server said, or says it could not", () 
     const { container: measured } = await renderClientPage(
       page,
       routes({
-        "/v1/dashboard": {
-          ...EMPTY_DASHBOARD,
-          after_hours_basis: "business_hours",
-        },
+        [resultsRoute()]: { ...NO_CALL_RESULTS, after_hours_basis: "business_hours" },
       }),
     );
     await screen.findByText("0, outside your opening hours");
@@ -667,28 +681,20 @@ describe("the dashboard renders what the server said, or says it could not", () 
   });
 
   it("draws one column per IST day the API sent, silent days included", async () => {
+    const days = Array.from({ length: 7 }, (_, at) => addDays("2026-08-07", at));
     const { container } = await renderClientPage(
       page,
-      routes({ "/v1/dashboard": { ...EMPTY_DASHBOARD, daily_7d: WEEK } }),
+      routes({ [chartRoute()]: summaryOf(days.map((day, at) => summaryRow(day, day, { calls: at % 2 ? 0 : 4, answered: at % 2 ? 0 : 3 })), "day") }),
     );
-    await screen.findByRole("heading", { name: "Calls each day" });
+    const chart = (await screen.findByRole("heading", { name: "Calls each day" })).closest("figure") as HTMLElement;
 
-    // Seven labels, including the two days nothing happened: a silent day is a fact
+    // Seven labels, including the days nothing happened: a silent day is a fact
     // about that day, and dropping it would slide the week and misdate every bar.
-    for (const label of [
-      "7 Aug",
-      "8 Aug",
-      "9 Aug",
-      "10 Aug",
-      "11 Aug",
-      "12 Aug",
-      "13 Aug",
-    ]) {
-      expect(container.textContent, `missing day label ${label}`).toContain(
-        label,
-      );
-    }
-
+    await waitFor(() => {
+      for (const label of ["7 Aug", "8 Aug", "9 Aug", "10 Aug", "11 Aug", "12 Aug", "13 Aug"]) {
+        expect(chart.textContent, `missing day label ${label}`).toContain(label);
+      }
+    });
     // The date label is read out of the API's string, never through `new Date(...)`:
     // parsing "2026-08-13" gives midnight UTC, which renders as 12 Aug for a reader in
     // IST — the previous day's label over the correct day's bar.
@@ -845,7 +851,7 @@ describe("the money tile says which kind of nothing it is showing", () => {
     // different read that succeeded, and its balance is not this tile's failure.
     expect(tile?.textContent).not.toContain("₹");
     // The rest of the screen is unaffected: this tile's failure is not the page's.
-    expect(container.textContent).toContain("This week");
+    expect(container.textContent).toContain("No calls on these dates");
   });
 
   it("shows a skeleton, not a dash, while the usage read is in flight", async () => {
@@ -1003,7 +1009,7 @@ describe("the calling credit tile", () => {
       }),
     );
 
-    await screen.findByRole("heading", { name: "This week" });
+    await screen.findByRole("heading", { name: /^Calls, / });
     // A tenant with no wallet is not a tenant whose wallet is empty. A zero here would be
     // the same false alarm the credit screen refuses to raise.
     expect(container.textContent).not.toContain("Credit left");
@@ -1119,7 +1125,7 @@ describe("this week", () => {
 
   async function recap(over: Record<string, unknown>) {
     await renderClientPage(page, routes({ "/v1/me": OWNER, ...over }));
-    const heading = await screen.findByRole("heading", { name: "This week" });
+    const heading = await screen.findByRole("heading", { name: /^Calls, / });
     const card = heading.closest("section") as HTMLElement;
     return card;
   }
@@ -1157,7 +1163,7 @@ describe("this week", () => {
   it("reads a busy week as the page's one block of figures, each against the week before", async () => {
     const card = await recap({
       "/v1/dashboard": BUSY_WEEK,
-      "/v1/analytics/stats?test_calls=false": stats({
+      [statsRoute()]: stats({
         calls: { value: "29", previous: "17", change_pct: "70.6" },
         answer_rate_pct: { value: "69.0", previous: "64.5" },
         leads: { value: "6", previous: "2", change_pct: "200.0" },
@@ -1166,16 +1172,16 @@ describe("this week", () => {
       "/v1/agents": [agentRow()],
       "/v1/campaigns": [{ id: "c1", name: "Recall", status: "completed" }],
     });
-    expect(await figure(card, "Calls this week")).toContain("29↑ +70.6%");
+    expect(await figure(card, "Calls")).toContain("29↑ +70.6%");
     // A rate moves in points, not as a percentage of a percentage.
     expect(await figure(card, "Picked up")).toContain("69%↑ +4.5 points");
     // An unjudged business reads its interested callers, never "leads" (lane D `leadWords`).
     expect(await figure(card, "Interested callers")).toContain("6↑ +200%");
     expect(await figure(card, "Average call")).toContain("1:34↓ −21.7%");
     // What the changes are against, and what each figure counts, is behind the one ⓘ.
-    fireEvent.click(within(card).getByRole("button", { name: "About this week" }));
-    const about = (await screen.findByRole("dialog", { name: "this week" })).textContent;
-    expect(about).toContain("against the 7 days before");
+    fireEvent.click(within(card).getByRole("button", { name: `About ${DATES}` }));
+    const about = (await screen.findByRole("dialog", { name: DATES })).textContent;
+    expect(about).toContain("against the 30 days before");
     expect(about).toContain("Your test calls are not counted");
     expect(about).toContain("Interested callers: people who showed interest.");
     // Nothing urgent: the week's calls lead; an inbound agent cannot dial, so no campaign.
@@ -1221,30 +1227,30 @@ describe("this week", () => {
   it("does not invent a comparison in a first week", async () => {
     const card = await recap({
       "/v1/dashboard": { ...EMPTY_DASHBOARD, calls_7d: 8, calls_connected_7d: 8 },
-      "/v1/analytics/stats?test_calls=false": stats({ calls: { value: "8", previous: "0", change_pct: null } }),
+      [statsRoute()]: stats({ calls: { value: "8", previous: "0", change_pct: null } }),
       "/v1/agents": [agentRow()],
     });
-    expect(await figure(card, "Calls this week")).toContain("None in the 7 days before");
+    expect(await figure(card, "Calls")).toContain("None in the 30 days before");
     expect(card.textContent).not.toContain("%");
   });
 
   it("says the figures could not load rather than showing zeros", async () => {
     const card = await recap({
       "/v1/dashboard": BUSY_WEEK,
-      "/v1/analytics/stats?test_calls=false": problem(503, { title: "Service unavailable" }),
+      [statsRoute()]: problem(503, { title: "Service unavailable" }),
       "/v1/agents": [agentRow()],
     });
     await within(card).findByRole("alert");
-    expect(within(card).queryByText("Calls this week")).toBeNull();
+    expect(within(card).queryByText("Calls")).toBeNull();
   });
 
   it("says a quiet week in a few chips instead of a row of zeroes", async () => {
     const card = await recap({
-      "/v1/dashboard": { ...EMPTY_DASHBOARD, calls_prev_7d: 5 },
+      [statsRoute()]: stats({ calls: { value: "0", previous: "5" } }),
       "/v1/agents": [agentRow()],
     });
-    expect(card.textContent).toContain("No calls this week");
-    expect(card.textContent).toContain("5 calls last week");
+    expect(card.textContent).toContain("No calls on these dates");
+    expect(card.textContent).toContain("5 calls in as many days before");
     expect(within(card).queryByText("Connected")).toBeNull();
     // Nothing calls for an action, so nothing is filled.
     expect(await actions(card)).toEqual([
@@ -1346,7 +1352,7 @@ describe("this week", () => {
         "/v1/agents": [agentRow({ direction: "outbound" })],
       }),
     );
-    const card = (await screen.findByRole("heading", { name: "This week" })).closest("section") as HTMLElement;
+    const card = (await screen.findByRole("heading", { name: /^Calls, / })).closest("section") as HTMLElement;
     const buttons = await actions(card);
     expect(buttons.map((b) => b.name)).toEqual(["See calls"]);
   });
@@ -1530,7 +1536,7 @@ describe("a new owner is sent to meet their agent before the dashboard shows", (
     await waitFor(() => expect(calls.some((call) => call.path === "/v1/dashboard")).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 50));
     // ...and the dashboard still did not show while the redirect is on its way.
-    expect(screen.queryByRole("heading", { name: "This week" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Calls, / })).toBeNull();
   });
 
   it("shows the dashboard once the first run is put aside", async () => {
@@ -1538,7 +1544,7 @@ describe("a new owner is sent to meet their agent before the dashboard shows", (
       page,
       routes({ "/v1/me": OWNER, "/v1/agents": [], "/v1/first-run": { ...UNSTARTED, due: false } }),
     );
-    expect(await screen.findByRole("heading", { name: "This week" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /^Calls, / })).toBeTruthy();
   });
 });
 
@@ -1567,7 +1573,7 @@ describe("the dashboard arrives in one paint", () => {
         "/v1/billing/wallet": wallet({ trial: activeTrialBlock({ test_calls_only: true }) }),
       }),
     );
-    await screen.findByRole("heading", { name: "This week" });
+    await screen.findByRole("heading", { name: /^Calls, / });
     expect(screen.getByText("Your free trial")).toBeTruthy();
     expect(screen.getByRole("meter", { name: "Free minutes" }).getAttribute("aria-valuetext")).toBe("26 of 30 minutes left");
     expect(calls.some((call) => call.path === "/v1/trial")).toBe(false);
@@ -1578,7 +1584,7 @@ describe("the dashboard arrives in one paint", () => {
       page,
       routes({ "/v1/dashboard": { ...EMPTY_DASHBOARD, trial: { on_trial: false } } }),
     );
-    await screen.findByRole("heading", { name: "This week" });
+    await screen.findByRole("heading", { name: /^Calls, / });
     expect(container.textContent).not.toContain("Your free trial");
   });
 
@@ -1604,7 +1610,7 @@ describe("the dashboard arrives in one paint", () => {
     );
     await waitFor(() => expect(calls.some((call) => call.path === "/v1/dashboard")).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByRole("heading", { name: "This week" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Calls, / })).toBeNull();
     expect(container.querySelector(".animate-pulse")).not.toBeNull();
   });
 
@@ -1615,7 +1621,7 @@ describe("the dashboard arrives in one paint", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(4_100);
       });
-      expect(await screen.findByRole("heading", { name: "This week" })).toBeTruthy();
+      expect(await screen.findByRole("heading", { name: /^Calls, / })).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -1630,28 +1636,25 @@ describe("proof on the home screen (D-944)", () => {
     // The closed row says the answer; the rest of it is inside.
     expect(await screen.findByText("₹30 per interested caller")).toBeTruthy();
     const row = await openRow("Cost per result");
-    expect(within(row).getByText("Cost per interested caller, 7 days")).toBeTruthy();
+    expect(within(row).getByText(`Cost per interested caller, ${DATES}`)).toBeTruthy();
     expect(within(row).getByText("₹30")).toBeTruthy();
     expect(screen.getByRole("link", { name: /4 interested callers for ₹120/ }).getAttribute("href")).toBe(
       "/c/acme/billing?tab=usage#cost-per-result",
     );
   });
 
-  it("leaves no endless skeleton when the answer has no 7-day window", async () => {
+  it("leaves no endless skeleton when the answer has no window for the dates", async () => {
     const { calls } = await renderClientPage(
       page,
       routes({
         "/v1/me": OWNER_WITH_BILLING,
-        [COST_PER_RESULT_ROUTE]: {
-          ...COST_PER_RESULT,
-          windows: COST_PER_RESULT.windows.filter((w) => w.days !== 7),
-        },
+        [costRoute()]: { ...COST_ON_DATES, windows: [] },
       }),
     );
     await screen.findByText("Captured after hours");
-    await waitFor(() => expect(calls.some((c) => c.path === "/v1/analytics/cost-per-result")).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.path === costRoute())).toBe(true));
     await waitFor(() => expect(screen.queryByText("Working out what each result cost")).toBeNull());
-    expect(screen.queryByText("Cost per interested caller, 7 days")).toBeNull();
+    expect(screen.queryByText(`Cost per interested caller, ${DATES}`)).toBeNull();
   });
 
   it("never asks for spend figures without billing:read", async () => {
@@ -1660,8 +1663,8 @@ describe("proof on the home screen (D-944)", () => {
       routes({ "/v1/me": { ...ME, permissions: ["calls:read", "leads:read"] } }),
     );
     await screen.findByText("Captured after hours");
-    expect(calls.some((c) => c.path === "/v1/analytics/cost-per-result")).toBe(false);
-    expect(screen.queryByText("Cost per interested caller, 7 days")).toBeNull();
+    expect(calls.some((c) => c.path === costRoute())).toBe(false);
+    expect(screen.queryByText(`Cost per interested caller, ${DATES}`)).toBeNull();
   });
 
   it("offers the daily summary to an owner who has it off, with one button that turns it on", async () => {
@@ -1974,7 +1977,7 @@ describe("a poll that fails after the dashboard has arrived", () => {
     const table: Record<string, unknown> = routes();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     await renderClientPage(page, table, "acme", client);
-    expect(await screen.findByRole("heading", { name: "This week" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /^Calls, / })).toBeTruthy();
 
     table["/v1/dashboard"] = problem(503, { title: "Service unavailable" });
     await act(async () => {
@@ -1982,7 +1985,7 @@ describe("a poll that fails after the dashboard has arrived", () => {
     });
 
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "This week" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Calls, / })).toBeTruthy();
   });
 });
 
@@ -1991,15 +1994,15 @@ describe("a refresh of this week's figures or the cost per lead that fails", () 
     const table: Record<string, unknown> = routes({
       "/v1/me": { ...ME, permissions: [...ME.permissions, "org:manage", "billing:read"] },
       "/v1/dashboard": { ...EMPTY_DASHBOARD, calls_7d: 8, calls_connected_7d: 8 },
-      "/v1/analytics/stats?test_calls=false": stats({ calls: { value: "8", previous: "2", change_pct: "300.0" } }),
+      [statsRoute()]: stats({ calls: { value: "8", previous: "2", change_pct: "300.0" } }),
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     await renderClientPage(page, table, "acme", client);
     expect(await screen.findByText("₹30")).toBeTruthy();
     expect(await screen.findByText("Picked up")).toBeTruthy();
 
-    table["/v1/analytics/stats?test_calls=false"] = problem(503, { title: "Service unavailable" });
-    table[COST_PER_RESULT_ROUTE] = problem(503, { title: "Service unavailable" });
+    table[statsRoute()] = problem(503, { title: "Service unavailable" });
+    table[costRoute()] = problem(503, { title: "Service unavailable" });
     await act(async () => {
       await client.refetchQueries();
     });
@@ -2126,10 +2129,11 @@ describe("the quieter parts, one row each with its answer on it", () => {
     await renderClientPage(
       page,
       routes({
-        "/v1/dashboard": {
-          ...EMPTY_DASHBOARD,
-          calls_connected_7d: 5,
-          calls_not_connected_7d: 2,
+        [resultsRoute()]: {
+          ...NO_CALL_RESULTS,
+          calls: 7,
+          spoke: 5,
+          missed: 2,
           outcome_split: { answered: 5, missed: 2 },
           sentiment_split: { positive: 3, negative: 1 },
         },
@@ -2146,6 +2150,11 @@ describe("the quieter parts, one row each with its answer on it", () => {
 
   it("says none yet rather than a zero that reads as a result", async () => {
     await renderClientPage(page, routes());
+    expect((await openRow("How calls ended")).textContent).toContain("No calls on these dates");
+    expect((await openRow("How callers sounded")).textContent).toContain("No calls on these dates");
+    cleanup();
+    // Calls, and none of them judged yet: that is not a range without calls.
+    await renderClientPage(page, routes({ [resultsRoute()]: { ...NO_CALL_RESULTS, calls: 1 } }));
     expect((await openRow("How calls ended")).textContent).toContain("None yet");
     expect((await openRow("How callers sounded")).textContent).toContain("None rated yet");
   });
@@ -2176,5 +2185,159 @@ describe("the quieter parts, one row each with its answer on it", () => {
     expect(within(card).queryByRole("link")).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Show Needs you" }));
     expect(within(card).getByRole("link", { name: /3 things waiting/ })).toBeTruthy();
+  });
+});
+
+describe("the dates the reader picks (D-1407)", () => {
+  const OWNER: Me = { ...ME, permissions: [...ME.permissions, "org:manage"] };
+  const busy = stats({ calls: { value: "20", previous: "10", change_pct: "100.0" } });
+
+  /** What `days` ending on `to` ask for, answered. */
+  const onDates = (days: number, to: string, bucket: "day" | "week" | "month") => ({
+    [statsRoute(days, to)]: { ...busy, window: { ...busy.window, days, from_date: addDays(to, 1 - days), to_date: to } },
+    [chartRoute(days, to, bucket)]: summaryOf([summaryRow(addDays(to, 1 - days), to, { calls: 20, answered: 12 })], bucket),
+    [resultsRoute(days, to)]: { ...NO_CALL_RESULTS, calls: 20, spoke: 12, missed: 8, after_hours: 3 },
+    [costRoute(days, to)]: {
+      ...COST_ON_DATES,
+      windows: [{ ...COST_ON_DATES.windows[0]!, days, from_date: addDays(to, 1 - days), to_date: to, per_lead_inr: "44.00" }],
+    },
+  });
+
+  const pick = async (preset: string) => {
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Dates/ }))[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: preset }));
+  };
+
+  it("move every figure over time together, and leave the others where they are", async () => {
+    const table = routes({ "/v1/me": OWNER, [statsRoute()]: busy, ...onDates(90, TODAY, "week") });
+    const { calls } = await renderClientPage(page, table);
+    await screen.findByRole("heading", { name: "Calls each day" });
+    await pick("Last 90 days");
+    expect(await screen.findByRole("heading", { name: "Calls each week" })).toBeTruthy();
+    expect(await screen.findByText("12 spoke, 8 missed")).toBeTruthy();
+    expect(await screen.findByText("3, outside 9am to 9pm")).toBeTruthy();
+    expect(await screen.findByText("₹44 per interested caller")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: `Calls, ${formatDateRange(addDays(TODAY, -89), TODAY)}` })).toBeTruthy();
+    for (const path of [statsRoute(90), resultsRoute(90), costRoute(90), chartRoute(90, TODAY, "week")]) {
+      expect(calls.filter((call) => call.path === path), path).toHaveLength(1);
+    }
+    for (const path of ["/v1/dashboard", MONTHS_ROUTE, FORECAST_ROUTE, "/v1/calls?limit=6"]) {
+      expect(calls.filter((call) => call.path === path), path).toHaveLength(1);
+    }
+    // And back to the usual dates.
+    fireEvent.click(screen.getByRole("button", { name: "Show the last 30 days" }));
+    expect(await screen.findByRole("heading", { name: "Calls each day" })).toBeTruthy();
+  });
+
+  it("draw a year as months, each named", async () => {
+    const months = [
+      summaryRow("2026-07-15", "2026-07-31", { calls: 5, answered: 5 }),
+      summaryRow("2026-08-01", "2026-08-31", { calls: 9, answered: 4 }),
+    ];
+    await renderClientPage(
+      page,
+      routes({ [statsRoute()]: busy, ...onDates(365, TODAY, "month"), [chartRoute(365, TODAY, "month")]: summaryOf(months, "month") }),
+    );
+    await screen.findByRole("heading", { name: "Calls each day" });
+    await pick("Last 12 months");
+    const chart = (await screen.findByRole("heading", { name: "Calls each month" })).closest("figure") as HTMLElement;
+    await waitFor(() => expect(within(chart).getByRole("table").textContent).toContain("August 202645"));
+    // The part of a month the dates begin in says which days it is.
+    expect(within(chart).getByRole("table").textContent).toContain("15 Jul – 31 Jul 2026");
+  });
+
+  it("tell a call still on the phone from one nobody answered", async () => {
+    const row = summaryRow(TODAY, TODAY, { calls: 4, answered: 2, running: 1 });
+    await renderClientPage(page, routes({ [chartRoute()]: summaryOf([row], "day") }));
+    const chart = (await screen.findByRole("heading", { name: "Calls each day" })).closest("figure") as HTMLElement;
+    await waitFor(() => expect(chart.textContent).toContain("Still running"));
+    expect(within(chart).getByRole("table").textContent).toMatch(/Not picked upStill running.*211$/);
+  });
+
+  it("say a failed read on each part of it, with the way back, and never a zero", async () => {
+    await renderClientPage(page, routes({ [chartRoute()]: problem(503), [MONTHS_ROUTE]: problem(503), [resultsRoute()]: problem(503) }));
+    const chart = (await screen.findByRole("heading", { name: "Calls each day" })).closest("figure") as HTMLElement;
+    expect(await within(chart).findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(chart.textContent).not.toContain("No calls on these dates");
+    const months = (await screen.findByRole("heading", { name: "Month by month" })).closest("section") as HTMLElement;
+    expect(await within(months).findByRole("button", { name: "Try again" })).toBeTruthy();
+    for (const name of ["How calls ended", "How callers sounded", "Captured after hours"]) {
+      const row = await openRow(name);
+      expect(row.textContent).toContain("Did not load");
+      expect(within(row).getByRole("button", { name: "Try again" })).toBeTruthy();
+    }
+  });
+
+  it("say an empty range and not a year of zeroes", async () => {
+    await renderClientPage(page, routes());
+    const chart = (await screen.findByRole("heading", { name: "Calls each day" })).closest("figure") as HTMLElement;
+    await waitFor(() => expect(chart.textContent).toContain("No calls on these dates"));
+    const months = (await screen.findByRole("heading", { name: "Month by month" })).closest("section") as HTMLElement;
+    await waitFor(() => expect(months.textContent).toContain("None in this period"));
+  });
+});
+
+describe("month by month, and the month to come (D-1407)", () => {
+  const MONTHS = [
+    summaryRow("2026-09-01", "2026-09-30"),
+    summaryRow("2026-10-01", "2026-10-31", { calls: 40, answered: 30, leads: 6, spent_inr: "250.50" }),
+    summaryRow("2026-11-01", "2026-11-30"),
+    summaryRow("2026-12-01", "2026-12-31", { calls: 1200, answered: 800, leads: 90, spent_inr: "7100.00" }),
+  ];
+  const card = async (name: string) => (await screen.findByRole("heading", { name })).closest("section") as HTMLElement;
+
+  it("lists the newest first, the first by the days the account was there, a quiet month too", async () => {
+    await renderClientPage(page, routes({ [MONTHS_ROUTE]: summaryOf(MONTHS, "month", { began_on: "2026-10-04" }) }));
+    const months = await card("Month by month");
+    const table = await within(months).findByRole("table");
+    const rows = within(table).getAllByRole("row").slice(1).map((row) => row.textContent);
+    expect(rows).toEqual(["December 20261,20080090₹7,100", "November 2026000₹0", "4 Oct – 31 Oct 202640306₹250.5"]);
+  });
+
+  it("shows no money to a reader the server does not send it to", async () => {
+    const rows = MONTHS.map((row) => ({ ...row, spent_inr: null }));
+    await renderClientPage(
+      page,
+      routes({ [MONTHS_ROUTE]: summaryOf(rows, "month", { spent_inr: null, spend_withheld: "no_billing_access" }) }),
+    );
+    const months = await card("Month by month");
+    await within(months).findByRole("table");
+    expect(months.textContent).not.toMatch(/Spent|₹/);
+  });
+
+  const GIVEN = {
+    ...NO_FORECAST,
+    month: "2027-01-01",
+    window: { days: 56, from_date: "2026-11-02", to_date: "2026-12-27", timezone: "Asia/Kolkata" as const },
+    weeks: 8,
+    calls: { low: 429, high: 1564 },
+    calls_withheld: null,
+    leads: { low: 46, high: 64 },
+    leads_withheld: null,
+    spent_inr: { low: "2721", high: "3580" },
+    spend_withheld: null,
+  };
+
+  it("gives the coming month as spans, and says what they rest on", async () => {
+    await renderClientPage(page, routes({ [FORECAST_ROUTE]: GIVEN }));
+    const box = await card("January, if it goes on like this");
+    expect(within(box).getAllByRole("definition").map((d) => d.textContent)).toEqual(["429 to 1,564", "46 to 64", "₹2,721 to ₹3,580"]);
+    fireEvent.click(within(box).getByRole("button", { name: /^About January/ }));
+    const about = (await screen.findByRole("dialog")).textContent;
+    expect(about).toContain("the last 8 whole weeks");
+    expect(about).toContain("about 80 months in 100");
+    expect(about).toContain("number rent");
+  });
+
+  it("leaves out a line the server would not stand behind, and the box without the calls", async () => {
+    await renderClientPage(page, routes({ [FORECAST_ROUTE]: { ...GIVEN, leads: null, leads_withheld: "too_wide", spent_inr: null, spend_withheld: "no_billing_access" } }));
+    const box = await card("January, if it goes on like this");
+    expect(within(box).getAllByRole("definition")).toHaveLength(1);
+    cleanup();
+    const { calls } = await renderClientPage(page, routes({ [FORECAST_ROUTE]: { ...GIVEN, calls: null, calls_withheld: "too_wide" } }));
+    await screen.findByRole("heading", { name: "Month by month" });
+    await waitFor(() => expect(calls.some((call) => call.path === FORECAST_ROUTE)).toBe(true));
+    await act(async () => undefined);
+    expect(screen.queryByRole("heading", { name: /if it goes on like this/ })).toBeNull();
   });
 });

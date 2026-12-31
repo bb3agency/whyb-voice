@@ -63,14 +63,16 @@ function summary(over: Partial<Summary> = {}): Summary {
     window: WINDOW,
     bucket: "week",
     rows: [
-      { from_date: "2026-10-19", to_date: "2026-10-25", calls: 12, answered: 9, leads: 3, spent_inr: "1240.50" },
-      { from_date: "2026-10-26", to_date: TODAY, calls: 4, answered: 4, leads: 1, spent_inr: "310.00" },
+      { from_date: "2026-10-19", to_date: "2026-10-25", calls: 12, answered: 9, running: 0, leads: 3, spent_inr: "1240.50" },
+      { from_date: "2026-10-26", to_date: TODAY, calls: 4, answered: 4, running: 0, leads: 1, spent_inr: "310.00" },
     ],
     calls: 16,
     answered: 13,
+    running: 0,
     leads: 4,
     spent_inr: "1550.50",
     spend_withheld: null,
+    began_on: null,
     ...over,
   };
 }
@@ -129,7 +131,7 @@ function durations(): Durations {
 }
 
 function timeline(): Timeline {
-  return { calls: 0, answered: 0, leads: 0, days: [], window: { ...WINDOW, days: 90 } };
+  return { calls: 0, answered: 0, running: 0, leads: 0, days: [], window: { ...WINDOW, days: 90 } };
 }
 
 function performance(over: Partial<Performance> = {}): Performance {
