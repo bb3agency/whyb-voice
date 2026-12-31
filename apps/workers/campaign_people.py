@@ -41,8 +41,8 @@ INSTRUCTION: Final = (
     "who the people it rings are to the business. people_kind is one of: "
     + PEOPLE_KINDS_MEANING
     + ". Judge only by whom the campaign rings, never by the business's trade or by whom its other "
-    "calls are to: a company that sells to clinics rings clinic owners in one campaign and may "
-    'ring patients in another. Return ONLY JSON: {"people_kind": "..."}.'
+    "calls are to: a company that sells to schools rings school heads in one campaign and may "
+    'ring parents in another. Return ONLY JSON: {"people_kind": "..."}.'
 )
 
 _FORMAT: Final[dict[str, object]] = {
