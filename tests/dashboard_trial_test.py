@@ -43,7 +43,8 @@ async def test_an_account_on_a_trial_reads_its_panel_with_the_dashboard() -> Non
     assert dashboard["trial"] == panel
 
 
-@pytest.mark.parametrize("seconds,running", [(119, True), (120, False)])
+# The last of two minutes' four 30-second steps begins at the 91st second, as the bill has it.
+@pytest.mark.parametrize("seconds,running", [(90, True), (91, False), (120, False)])
 async def test_a_trial_is_over_on_every_screen_once_its_minutes_are_used(
     seconds: int, running: bool
 ) -> None:
