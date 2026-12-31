@@ -55,7 +55,7 @@ const BASE: readonly JobStarter[] = [
   },
   {
     key: "appointment_reminder",
-    title: "Remind bookings",
+    get title() { return say("Remind bookings"); },
     get line() { return say("Calls to remind people of what they booked."); },
     icon: CalendarClock,
     firstJob: "call_leads",
@@ -79,7 +79,7 @@ const BASE: readonly JobStarter[] = [
   },
   {
     key: "confirm_orders",
-    title: "Confirm orders",
+    get title() { return say("Confirm orders"); },
     get line() { return say("Checks each order before it goes out."); },
     icon: PackageCheck,
     firstJob: "call_leads",

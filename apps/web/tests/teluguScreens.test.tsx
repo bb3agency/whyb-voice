@@ -147,6 +147,8 @@ describe("in Telugu", () => {
 
   it("each job on the home page says what it does, and a business's own line stays as it is", () => {
     expect(jobStarters(null).filter((job) => !/[\u0c00-\u0c7f]/.test(job.line))).toEqual([]);
+    // Each is the name of a job, "the reminding of bookings", and not an order to do it.
+    expect(jobStarters(null).filter((job) => !job.title.endsWith("డం"))).toEqual([]);
     const own = jobStarters({ outbound_purpose: "Call farmers who asked about seeds." });
     expect(own.find((job) => job.key === "call_new_leads")?.line).toBe("Call farmers who asked about seeds.");
   });

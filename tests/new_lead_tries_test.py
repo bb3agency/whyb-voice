@@ -41,9 +41,10 @@ async def test_an_account_that_never_chose_gets_the_two_more_and_one_that_did_ke
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """FAILS IF: a client who chose one call finds us calling three times."""
+    # As every account was made until now.
+    monkeypatch.setattr(get_settings(), "new_lead_retries", 0)
     never, _ = await _dialable_tenant()
     chose, agent_id = await _dialable_tenant()
-    monkeypatch.setattr(get_settings(), "new_lead_retries", 0)
     async with tenant_session(never) as session:
         await runner.ensure_call_new_leads(session, tenant_id=never)
     await set_new_lead_call(chose, agent_id=agent_id, retries=0)
