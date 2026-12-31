@@ -126,6 +126,11 @@ NGINX_SNIPPET_DIR=${NGINX_SNIPPET_DIR:-/etc/nginx/snippets}
 # 1.25.1, and an older binary refuses the whole configuration rather than that one line.
 # Read by `preflight_plan`; the argument is at the check.
 NGINX_MIN_VERSION=${NGINX_MIN_VERSION:-1.25.1}
+# The releases that hold every fix nginx has published, on its two lines
+# (nginx.org/en/security_advisories.html, 31 Dec 2026). Raise both when that page grows. A warning
+# and not a refusal: an old nginx must not stop a fix of our own from going out.
+NGINX_PATCHED_STABLE=1.30.9
+NGINX_PATCHED_MAINLINE=1.31.11
 
 # Cloudflare publishes its edge ranges and changes them. `whyb-origin.conf` carries
 # the date it was last refreshed; past this age the deploy stops, because a stale list
@@ -516,6 +521,8 @@ preflight_plan() {
      vhost. Ubuntu 22.04 ships 1.18 and 24.04 ships 1.24, so a stock VPS needs the
      nginx.org mainline/stable repository. Do not 'fix' this by reverting the template to
      'listen 443 ssl http2' — that spelling is deprecated and warns on every reload."
+      else
+        warn_of_unpatched_nginx "$nginx_version"
       fi
     fi
 
@@ -1746,6 +1753,15 @@ web_build_matches() {
 }
 
 # --- 8. nginx -------------------------------------------------------------------------
+
+warn_of_unpatched_nginx() {
+  local running="$1" patched="$NGINX_PATCHED_STABLE"
+  [[ "$running" == 1.31.* ]] && patched="$NGINX_PATCHED_MAINLINE"
+  [[ "$(printf '%s\n%s\n' "$patched" "$running" | sort -V | head -1)" == "$patched" ]] && return 0
+  warn "nginx is $running and its published security fixes are in $patched. No automatic update
+     brings it. When no call is on: sudo apt-get update && sudo apt-get install --only-upgrade nginx
+     && sudo nginx -t && sudo systemctl restart nginx"
+}
 
 # The origin-pull switch the installed site was rendered with, `off` where there is none. A
 # deploy that was not told it keeps it: the hand commands and the auto-deploy timer name no
