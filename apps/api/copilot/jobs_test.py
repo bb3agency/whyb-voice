@@ -283,8 +283,8 @@ async def test_a_staff_member_cannot_stage_what_their_role_cannot_do() -> None:
     job = await _job(tenant_id, token)
     with pytest.raises(write_tools.WriteRefusedError) as refused:
         await write_tools.stage_for_approval(
-            "dnc_add",
-            json.dumps({"lead_id": str(await _lead_of(tenant_id)), "reason": "manual"}),
+            "campaign_pause",
+            json.dumps({"campaign_id": str(uuid.uuid4())}),
             principal=_principal(tenant_id, _user_of(token), role="staff"),
             job_id=job.id,
         )

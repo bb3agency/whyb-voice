@@ -53,15 +53,18 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, LiteralString
+from typing import TYPE_CHECKING, Any
 
 import uuid_utils
 
 from apps.api.core.alarm_guide import clients_of
 from apps.api.core.logging import get_logger, redact_mapping
+
+if TYPE_CHECKING:
+    import psycopg
 
 log = get_logger("whyb.alert")
 
@@ -230,16 +233,18 @@ def mark_emailed(alert_id: str) -> None:
     promises the second. A `page` whose transport failed twice keeps `emailed = false`,
     which is exactly the row an operator needs to see.
     """
-    _mark(_MARK_EMAILED, alert_id)
+    _mark(lambda conn: conn.execute(_MARK_EMAILED, {"id": alert_id}))
 
 
 def mark_mail_failed(alert_id: str) -> None:
     """The mail service took no email about this episode. `workers/alerts.whatsapp_unsent_pages`
     reads it to know that mail is away. Best effort."""
-    _mark(_MARK_MAIL_FAILED, alert_id)
+    _mark(lambda conn: conn.execute(_MARK_MAIL_FAILED, {"id": alert_id}))
 
 
-def _mark(statement: LiteralString, alert_id: str) -> None:
+def _mark(write: Callable[[psycopg.Connection[Any]], object]) -> None:
+    """One write on a connection of its own. Each statement stays in its caller, where
+    `scripts/check_raw_sql` reads it."""
     dsn = sync_dsn()
     if not dsn:
         return
@@ -247,7 +252,7 @@ def _mark(statement: LiteralString, alert_id: str) -> None:
         import psycopg
 
         with psycopg.connect(dsn, **_CONNECT_KWARGS) as conn:
-            conn.execute(statement, {"id": alert_id})
+            write(conn)
     except Exception as exc:
         log.warning("alert_mark_failed", extra={"error": type(exc).__name__})
 

@@ -263,17 +263,19 @@ async def preview_next_call(
             title="Choose the time again",
             detail="The time came without its time zone.",
         )
-    _refuse_far(starts_at, datetime.now(UTC))
+    now = datetime.now(UTC)
+    _refuse_far(starts_at, now)
     resolved = await own.resolve(session, tenant_id=_tenant(principal))
     planned = rules.plan(
         state="booked",
         starts_at=starts_at,
         figures=resolved.figures,
-        now=datetime.now(UTC),
+        now=now,
         has_number=True,
         reminded=False,
         called_late=False,
-        closed=ist_wall_clock(starts_at).date() in resolved.closed,
+        # A time gone by is answered as such; the first day a date can hold has no day in India.
+        closed=starts_at > now and ist_wall_clock(starts_at).date() in resolved.closed,
     )
     if isinstance(planned, rules.Planned) and resolved.agent_id is None:
         planned = "no_agent"

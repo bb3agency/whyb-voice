@@ -232,3 +232,8 @@ async def test_the_call_is_shown_before_it_is_saved(hours: int) -> None:
         assert shown.status_code == 200, shown.text
         # This account has no agent that makes calls.
         assert shown.json() == {"kind": None, "at": None, "agent_name": None, "reason": "no_agent"}
+        # The first day a date can hold has no day in India: it is answered, with no call.
+        gone = await http.get(
+            f"{BASE}/next-call", params={"starts_at": "0001-01-01T00:00Z"}, headers=t.headers
+        )
+        assert (gone.status_code, gone.json()["at"]) == (200, None), gone.text
