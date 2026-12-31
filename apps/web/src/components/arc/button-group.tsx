@@ -3,10 +3,9 @@
 /**
  * Header actions for one record (a call, a lead, a campaign): `ButtonGroup` shows the most
  * important few as buttons and folds the rest into a ⋯ menu, fewer on a phone than on a
- * desktop, so the header never wraps into a second row of buttons. `SplitButton` is one
- * action with its close variants behind a chevron ("Call back" / "Call back later").
+ * desktop, so the header never wraps into a second row of buttons.
  *
- * Adapted from uiarc's `button-group` and `split-button` (MIT, see ./LICENSE), on the kit's
+ * Adapted from uiarc's `button-group` (MIT, see ./LICENSE), on the kit's
  * `ActionButton` (each action shows its own pending / done / failed state) and `Menu`
  * (Radix dropdown) instead of Arc's own. Arc's joined pill segments are not carried over:
  * the console spaces its buttons apart (D-771), and a segmented look is reserved for a
@@ -15,7 +14,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronDown, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import clsx from "clsx";
 
 import { SECONDARY_BUTTON } from "@/components/ui";
@@ -154,69 +153,6 @@ export function ButtonGroup({
           />
         </div>
       ) : null}
-    </div>
-  );
-}
-
-export type SplitButtonProps = {
-  /** The main action's label. */
-  children: ReactNode;
-  onClick: () => void;
-  status?: FeedbackStatus;
-  pendingLabel?: ReactNode;
-  successLabel?: ReactNode;
-  disabled?: boolean;
-  /** The variants behind the chevron. */
-  items: MenuItem[];
-  /** Names the chevron: "More ways to call back". */
-  menuLabel: string;
-  variant?: "primary" | "secondary";
-};
-
-export function SplitButton({
-  children,
-  onClick,
-  status,
-  pendingLabel,
-  successLabel,
-  disabled,
-  items,
-  menuLabel,
-  variant = "primary",
-}: SplitButtonProps) {
-  const primary = variant === "primary";
-  return (
-    <div className="inline-flex items-stretch">
-      <ActionButton
-        variant={variant}
-        status={status}
-        pendingLabel={pendingLabel}
-        successLabel={successLabel}
-        disabled={disabled}
-        onClick={onClick}
-        className="rounded-r-none"
-      >
-        {children}
-      </ActionButton>
-      <Menu
-        label={menuLabel}
-        items={items}
-        trigger={
-          <button
-            type="button"
-            aria-label={menuLabel}
-            disabled={disabled}
-            className={clsx(
-              "press inline-flex w-9 items-center justify-center rounded-r-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 touch:min-h-11 touch:w-11",
-              primary
-                ? "border-l border-on-action/25 bg-action text-on-action hover:bg-action-hover"
-                : "border border-l-0 border-line bg-surface text-ink hover:bg-ink/[0.05]",
-            )}
-          >
-            <ChevronDown aria-hidden className="h-4 w-4" />
-          </button>
-        }
-      />
     </div>
   );
 }

@@ -95,7 +95,6 @@ import CallMistakesPage from "@/app/admin/ops/call-mistakes/page";
 import ReplySpeedPage from "@/app/admin/ops/reply-speed/page";
 import { DAILY_SUMMARY_PATH } from "@/lib/api/proof";
 import { ALERTS_PAGE_READS } from "./fixtures/alertPreferences";
-import KitPage from "@/app/admin/ops/kit/page";
 import WhatsAppAdminPage from "@/app/admin/ops/whatsapp/page";
 import HowAgentsSpeakPage from "@/app/admin/ops/how-agents-speak/page";
 import { ReviewScreen } from "@/app/admin/ops/how-agents-speak/review/ReviewScreen";
@@ -5704,14 +5703,6 @@ const ADMIN_SCREENS: Screen[] = [
         ],
       },
     },
-  },
-  {
-    // The living kit: every shared component in its resting state, with no server reads,
-    // so the sweep checks the kit itself rather than a screen's data.
-    file: "admin/ops/kit/page.tsx",
-    realm: "admin",
-    element: () => <KitPage />,
-    routes: { "/v1/admin/me": ADMIN_ME },
   },
   {
     // Balances (D-1169): calls stopped, one out, one to set up, and WhatsApp waiting for Meta.

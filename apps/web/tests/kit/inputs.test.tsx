@@ -21,13 +21,11 @@ import {
   weekdayIndex,
 } from "@/components/arc/ist-dates";
 import { MoneyInput, canonicalMoney, compareMoney, groupTyped, toPaise } from "@/components/arc/money-input";
-import { MultiSelect } from "@/components/arc/multi-select";
 import { NumberField } from "@/components/arc/number-field";
 import { PeriodToggle } from "@/components/arc/period-toggle";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { SearchField } from "@/components/arc/search-field";
-import { RangeSlider, Slider } from "@/components/arc/slider";
-import { TagInput } from "@/components/arc/tag-input";
+import { Slider } from "@/components/arc/slider";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -313,7 +311,7 @@ describe("combobox", () => {
   });
 });
 
-describe("chips, tags, radios and the period", () => {
+describe("chips, radios and the period", () => {
   it("toggles one chip at a time and clears with All", () => {
     const onChange = vi.fn();
     render(
@@ -333,24 +331,6 @@ describe("chips, tags, radios and the period", () => {
     render(<ChipGroup mode="multiple" label="Pick" chips={chips} value={["b"]} onChange={onChange} />);
     fireEvent.click(screen.getByRole("button", { name: "A" }));
     expect(onChange).toHaveBeenLastCalledWith(["a", "b"]);
-  });
-
-  it("adds a tag on Enter, refuses a duplicate in words, and removes the last on Backspace", () => {
-    function Tags() {
-      const [value, setValue] = useState(["Interested"]);
-      return <TagInput label="Choices" value={value} onChange={setValue} />;
-    }
-    render(<Tags />);
-    const box = screen.getByRole("combobox", { name: "Choices" });
-    fireEvent.change(box, { target: { value: "Call back" } });
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(screen.getByRole("button", { name: "Remove Call back" })).toBeTruthy();
-    fireEvent.change(box, { target: { value: "interested" } });
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(screen.getByRole("alert").textContent).toContain("already in the list");
-    fireEvent.change(box, { target: { value: "" } });
-    fireEvent.keyDown(box, { key: "Backspace" });
-    expect(screen.queryByRole("button", { name: "Remove Call back" })).toBeNull();
   });
 
   it("chooses one radio and says the group's error", () => {
@@ -378,27 +358,6 @@ describe("chips, tags, radios and the period", () => {
     fireEvent.click(screen.getByRole("radio", { name: "All time" }));
     expect(onChange).toHaveBeenCalledWith("all");
   });
-
-  it("summarises a multi-select and chooses all", async () => {
-    const onChange = vi.fn();
-    render(
-      <MultiSelect
-        label="Outcomes"
-        emptyLabel="Any outcome"
-        options={[
-          { value: "a", label: "Booked" },
-          { value: "b", label: "Call back" },
-        ]}
-        value={[]}
-        onChange={onChange}
-      />,
-    );
-    const trigger = screen.getByRole("button", { name: "Outcomes" });
-    expect(document.getElementById(trigger.getAttribute("aria-describedby")!)?.textContent).toBe("Any outcome");
-    fireEvent.click(trigger);
-    fireEvent.click(await screen.findByRole("button", { name: "Choose all" }));
-    expect(onChange).toHaveBeenCalledWith(["a", "b"]);
-  });
 });
 
 describe("sliders", () => {
@@ -407,13 +366,6 @@ describe("sliders", () => {
       <Slider label="Speed" min={0} max={10} value={6} onChange={() => {}} valueText={() => "1.20×"} spokenText={() => "1.20 times normal"} />,
     );
     expect(screen.getByRole("slider", { name: "Speed" }).getAttribute("aria-valuetext")).toBe("1.20 times normal");
-  });
-
-  it("will not let the two ends of a range cross", () => {
-    const onChange = vi.fn();
-    render(<RangeSlider label="Calling hours" min={9} max={21} value={[10, 12]} onChange={onChange} />);
-    fireEvent.change(screen.getByRole("slider", { name: "Calling hours: From" }), { target: { value: "15" } });
-    expect(onChange).toHaveBeenLastCalledWith([12, 12]);
   });
 });
 

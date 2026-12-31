@@ -3,7 +3,7 @@ import { Clock } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { releaseCloses, rubberBand } from "@/components/arc/bottom-sheet";
-import { ButtonGroup, SplitButton } from "@/components/arc/button-group";
+import { ButtonGroup } from "@/components/arc/button-group";
 import { FilterSelect, FilterToolbar, SelectionBar } from "@/components/arc/filter-toolbar";
 import { HoverCard } from "@/components/arc/hover-card";
 import { NotificationCenter } from "@/components/arc/notification-center";
@@ -315,7 +315,7 @@ describe("NoticePill (D-1228)", () => {
   });
 });
 
-describe("ButtonGroup and SplitButton", () => {
+describe("ButtonGroup", () => {
   it("folds what does not fit into ⋯ menus and shows each action's state", async () => {
     render(
       <ButtonGroup
@@ -335,18 +335,6 @@ describe("ButtonGroup and SplitButton", () => {
     fireEvent.keyDown(menus[1], { key: "ArrowDown" });
     const menu = await screen.findByRole("menu");
     expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Report a problem"]);
-  });
-
-  it("puts the variants of one action behind the chevron", async () => {
-    const later = vi.fn();
-    render(
-      <SplitButton onClick={() => undefined} menuLabel="More ways to call back" items={[{ id: "l", label: "Call back later", onSelect: later }]}>
-        Call back
-      </SplitButton>,
-    );
-    fireEvent.keyDown(screen.getByRole("button", { name: "More ways to call back" }), { key: "ArrowDown" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Call back later" }));
-    expect(later).toHaveBeenCalled();
   });
 });
 
