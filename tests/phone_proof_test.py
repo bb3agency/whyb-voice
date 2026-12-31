@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Any
 
 import pytest
 from apps.api.agents import phone_proof
 from apps.api.agents.trial_calls import own_number_ref
+from apps.api.compliance import autodialer
 from apps.api.db.session import tenant_session
 from apps.api.ops import admin_warnings
 from apps.workers.whatsapp import SendResult, SendStatus
@@ -52,12 +54,12 @@ async def _asks(headers: dict[str, str], path: str, **body: Any) -> Any:
         return await client.post(f"{OWN}{path}", headers=headers, json=body)
 
 
-async def _rings(headers: dict[str, str], agent: Any, phone: str) -> Any:
+async def _rings(headers: dict[str, str], agent: Any, phone: str, *, ticked: bool = True) -> Any:
     async with _client() as client:
         return await client.post(
             "/v1/trial/calls",
             headers={**headers, "Idempotency-Key": uuid.uuid4().hex},
-            json={"agent_id": str(agent), "number": phone, "number_is_mine": True},
+            json={"agent_id": str(agent), "number": phone, "number_is_mine": ticked},
         )
 
 
@@ -121,6 +123,23 @@ async def test_without_our_whatsapp_the_tick_stands_as_before(whatsapp: _WhatsAp
         "needs_code": False,
     }
     assert (await _asks(headers, "", number=later)).json()["needs_code"] is True
+
+
+async def test_a_call_without_the_tick_waits_for_the_code_too(
+    whatsapp: _WhatsApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whatever date the calling-number declaration is enforced from, which is an operator's
+    setting about something else."""
+    monkeypatch.setattr(autodialer, "enforced_from", lambda: date(2099, 1, 1))
+    _tenant, agent, _slug, headers = await _dialable_tenant()
+    phone = _fresh_phone()
+    refused = await _rings(headers, agent, phone, ticked=False)
+    assert refused.status_code == 422 and _code(refused) == phone_proof.NOT_PROVED_CODE
+
+    await _asks(headers, "/code", number=phone)
+    await _asks(headers, "/confirm", number=phone, code=whatsapp.sent[-1][1])
+    proved = await _rings(headers, agent, phone, ticked=False)
+    assert _code_or_none(proved) != phone_proof.NOT_PROVED_CODE
 
 
 async def test_a_code_is_guessed_five_times_at_most(whatsapp: _WhatsApp) -> None:

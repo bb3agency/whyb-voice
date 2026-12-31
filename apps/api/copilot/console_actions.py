@@ -3418,10 +3418,11 @@ async def _execute_test_call(
 ) -> Executed:
     """`agents.trial_calls.place_trial_call` — `POST /v1/trial/calls`'s function, which runs
     the gate again, holds the one trial line and writes `trial.test_call_placed`."""
-    from apps.api.agents.trial_calls import place_trial_call
+    from apps.api.agents.trial_calls import attest_own_number, place_trial_call
 
     parsed = parse_args(_TestCallSigned, args)
     phone, _name = await crm_service.lead_phone(session, parsed.lead_id)
+    await attest_own_number(principal=_principal_of(actor), number=phone, ticked=False, ip=None)
     result = await place_trial_call(
         session,
         principal=_principal_of(actor),
