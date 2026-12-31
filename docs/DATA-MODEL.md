@@ -2308,7 +2308,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `billing/models.py` | `koyal_usage_readings`, `monthly_fee_charges`, `monthly_fee_payments`, `platform_ai_spend`, `platform_ai_usage`, `platform_call_costs`, `platform_list_rate_cancellations`, `platform_list_rates`, `platform_public_lookups`, `platform_speaking_rate`, `platform_tts_volume` |
 | `billing/payment_models.py` | `auto_recharge_charges`, `auto_recharge_settings`, `payment_disputes`, `razorpay_object_routes` |
 | `campaigns/models.py` | `campaign_materials`, `campaign_messages`, `campaign_sources`, `script_versions`, `weekly_summaries` |
-| `compliance/carrier_complaint_models.py` | `carrier_complaints` |
+| `compliance/carrier_complaint_models.py` | `carrier_complaints` (D-1377, migration `c4dab6c8f135`: `to_e164` is NULL once the person's number is deleted, `erase_asked_at` is when their erasure met a complaint still being answered) |
 | `compliance/models.py` | `data_rights_requests`, `processor_erasure_tasks`, `recording_erasure_holds`, `retention_worklist`, `whatsapp_alert_optin_ledger` |
 | `copilot/models.py` | `admin_copilot_actions`, `admin_copilot_answer_outcomes`, `admin_copilot_conversation_turns`, `admin_copilot_memories`, `admin_copilot_uploads`, `copilot_actions`, `copilot_answer_outcomes`, `copilot_conversation_turns`, `copilot_jobs`, `copilot_memories`, `copilot_uploads` |
 | `copilot/pin_models.py` | `admin_dashboard_pins`, `dashboard_pins` |

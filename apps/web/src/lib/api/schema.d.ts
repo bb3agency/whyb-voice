@@ -20748,7 +20748,7 @@ export interface components {
             /** Tenant Slug */
             tenant_slug: string | null;
             /** To Number */
-            to_number: string;
+            to_number: string | null;
         };
         /**
          * AdminCopilotAskIn
@@ -28289,7 +28289,7 @@ export interface components {
             /** Status */
             status: string;
             /** To Number */
-            to_number: string;
+            to_number: string | null;
         };
         /**
          * ComplaintReviewIn

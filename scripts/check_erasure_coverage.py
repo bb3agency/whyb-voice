@@ -488,14 +488,6 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
             "or by us: what the agent SAYS, never a caller's words, so a caller's deletion "
             "request has nothing to match here. The tenant erasure empties it (D-1231)."
         ),
-        "carrier_complaints": (
-            "A complaint the phone company forwarded under TRAI's UCC process: the reference, "
-            "the business's number, the complainant's number and where the complaint stands. "
-            "It is the record of a regulatory proceeding we must answer within five business "
-            "days, and erasing the number would make that answer impossible; the complainant "
-            "stays on the do-not-call list for the same reason. It ends with the engagement, "
-            "which `execute_tenant_erasure` covers."
-        ),
         "call_line_requests": (
             "The BUSINESS asking WHYB Voice for more calls at once: a number, a short note from "
             "the account's owner to us, and our answer. It is about the account's capacity, "

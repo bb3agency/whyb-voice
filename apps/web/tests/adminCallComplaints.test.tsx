@@ -104,6 +104,20 @@ describe("the call complaints page", () => {
     expect(document.activeElement).toBe(screen.getAllByRole("button", { name: "Answer" })[0]);
   });
 
+  it("says a deleted number is deleted, and looks up no consent for it", async () => {
+    const gone = { ...COMPLAINT, status: "accepted", to_number: null };
+    renderAdminPage(<CallComplaintsPage />, {
+      "/v1/admin/me": ME,
+      "/v1/admin/call-complaints": [gone],
+      [`/v1/admin/call-complaints/${ID}`]: { complaint: gone, consent: [] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Answered" }));
+    expect(await screen.findByText("a deleted number")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(await screen.findByText("The number is deleted, so its consent is not shown.")).toBeTruthy();
+    expect(screen.queryByText(/Nothing recorded here/)).toBeNull();
+  });
+
   it("says when there is nothing, and shows the callback address only when asked", async () => {
     const { calls } = renderAdminPage(<CallComplaintsPage />, {
       "/v1/admin/me": ME,

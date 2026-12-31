@@ -51,9 +51,10 @@ class CarrierComplaint(PKMixin, TimestampMixin, Base):
     #: The carrier's id of the complaint (`PUCC-YYYY-NNNNNNNNN` on Plivo).
     reference_id: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False)
-    #: The client's number that made the call, and the complainant's.
+    #: The client's number that made the call, and the complainant's: empty once deleted, on the
+    #: call records' schedule or at the person's erasure (`workers/retention`, D-1377).
     from_e164: Mapped[str] = mapped_column(Text, nullable=False)
-    to_e164: Mapped[str] = mapped_column(Text, nullable=False)
+    to_e164: Mapped[str | None] = mapped_column(Text)
     #: Our call, when the carrier's call id matched one of our loop's.
     call_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
     carrier_call_id: Mapped[str | None] = mapped_column(Text)
@@ -67,6 +68,9 @@ class CarrierComplaint(PKMixin, TimestampMixin, Base):
     proof_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     proof_sent_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
     owner_told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: When the person's erasure met this complaint still being answered: the number goes when it
+    #: is over.
+    erase_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 __all__ = ["CARRIERS", "CarrierComplaint"]

@@ -57,11 +57,16 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import astuple
+from datetime import datetime
 from typing import Any
 
 from apps.api.compliance.deletion import (
     CALLER_MEMORY_KEY,
     CALLER_VECTOR_KEY,
+    COMPLAINT_OUTCOME,
+    COMPLAINTS_CLEARED_KEY,
+    COMPLAINTS_OPEN_KEY,
+    COMPLAINTS_UNTIL_KEY,
     DESTROYED_COUNT_KEY,
     ERASURE_EXCEPTIONS,
     ERASURE_LIMITATIONS,
@@ -76,6 +81,7 @@ from apps.api.compliance.deletion import (
     UNIDENTIFIED_OUTCOME,
     ErasureLimitation,
 )
+from apps.api.core.owner_text import ist_day
 
 # A count that is absent from the stored proof, said plainly rather than as a zero.
 # The erasure job records the floor collision into `scope` now, so this sentence is what
@@ -124,6 +130,13 @@ _UNIDENTIFIED_NONE = (
     "this reason."
 )
 
+# The same three states for complaints to the phone company (D-1377).
+_COMPLAINTS_UNSEARCHED = (
+    "This erasure ran before complaints were looked at, so this certificate does not say whether "
+    "one holds this number."
+)
+_COMPLAINTS_NONE = "No complaint that is still being answered held this number."
+
 
 def notice_version(limitations: Sequence[str], exceptions: Sequence[ErasureLimitation]) -> str:
     """A version derived FROM the notice text, so it cannot drift from what it names.
@@ -165,6 +178,9 @@ def certificate(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
     # Not echoed into `scope`, which is the response model's whitelist: the sentence in
     # `erased` is how a reader learns it.
     recalled = _optional_count(scope.get(RECALLED_DIALS_KEY))
+    complaints_cleared = _optional_count(scope.get(COMPLAINTS_CLEARED_KEY))
+    complaints_open = _optional_count(scope.get(COMPLAINTS_OPEN_KEY))
+    complaints_until = _optional_text(scope.get(COMPLAINTS_UNTIL_KEY))
 
     return {
         # Passed through, never recomputed: this module is not given the number, and the
@@ -196,8 +212,16 @@ def certificate(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
             vectors=vectors,
             remembered=remembered,
             recalled=recalled,
+            complaints=complaints_cleared,
         ),
-        "not_erased": _not_erased(floor, hold_until, kb_matched, unidentified),
+        "not_erased": _not_erased(
+            floor,
+            hold_until,
+            kb_matched,
+            unidentified,
+            complaints=complaints_open,
+            complaints_until=complaints_until,
+        ),
         "limitations": list(ERASURE_LIMITATIONS),
         "limitations_version": notice_version(ERASURE_LIMITATIONS, ERASURE_EXCEPTIONS),
     }
@@ -216,6 +240,7 @@ def _erased(
     vectors: int | None,
     remembered: int | None,
     recalled: int | None,
+    complaints: int | None,
 ) -> list[str]:
     """The scope counts as sentences, for a reader who does not know our table names.
 
@@ -268,6 +293,11 @@ def _erased(
             f"{_plural(recalled, 'booked call')} to this person that had not yet connected "
             "— asked to be called off before they ring."
         )
+    if complaints:
+        statements.append(
+            f"{_plural(complaints, 'complaint')} to the phone company about a call to this person "
+            "— the number was deleted."
+        )
     return statements
 
 
@@ -305,6 +335,9 @@ def _not_erased(
     hold_until: str | None,
     kb_matched: int | None,
     unidentified: int | None,
+    *,
+    complaints: int | None,
+    complaints_until: str | None,
 ) -> list[dict[str, Any]]:
     """The register, with each count attached to the one entry it speaks for.
 
@@ -316,11 +349,13 @@ def _not_erased(
         FLOOR_OUTCOME: floor,
         KB_OUTCOME: kb_matched,
         UNIDENTIFIED_OUTCOME: unidentified,
+        COMPLAINT_OUTCOME: complaints,
     }
     sentences = {
         FLOOR_OUTCOME: _floor_sentence(floor, hold_until),
         KB_OUTCOME: _kb_sentence(kb_matched),
         UNIDENTIFIED_OUTCOME: _unidentified_sentence(unidentified),
+        COMPLAINT_OUTCOME: _complaint_sentence(complaints, complaints_until),
     }
     entries: list[dict[str, Any]] = []
     for exception in ERASURE_EXCEPTIONS:
@@ -372,6 +407,17 @@ def _unidentified_sentence(unidentified: int | None) -> str:
         "caller number. This request could not reach them and cannot say whether any of "
         "them were this person's."
     )
+
+
+def _complaint_sentence(still_open: int | None, until: str | None) -> str:
+    """How many complaints still hold the number, and the last day any of them may."""
+    if still_open and until:
+        return (
+            f"{_plural(still_open, 'complaint')} still being answered held this number when the "
+            f"erasure ran. By {ist_day(datetime.fromisoformat(until))} at the latest it is gone "
+            "from every one of them."
+        )
+    return _COMPLAINTS_UNSEARCHED if still_open is None else _COMPLAINTS_NONE
 
 
 def _floor_sentence(floor: int | None, hold_until: str | None) -> str:

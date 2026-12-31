@@ -83,7 +83,7 @@ export function Complaints({ session }: { session: Session }) {
               }
             >
               <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <span className="font-semibold whitespace-nowrap tabular-nums">{formatPhone(c.to_number)}</span>
+                <span className="font-semibold whitespace-nowrap tabular-nums">{c.to_number ? formatPhone(c.to_number) : "Number deleted"}</span>
                 <StatusPill tone={status.tone}>{status.label}</StatusPill>
               </span>
               {AWAITING_PROOF.has(c.status) && due ? (

@@ -244,6 +244,13 @@ CALLER_MEMORY_KEY = "caller_memories_erased"
 # reason the keys above are; `tests/erasure_certificate_test.py` pins the spellings.
 RECALLED_DIALS_KEY = "booked_dials_recall_requested"
 
+#: Complaints the phone company forwarded about this person's calls (D-1377): how many gave up the
+#: number, how many are still being answered and keep it, and the last day any of those may. Read by
+#: `deletion_proof`, duplicated there for `RECALLED_DIALS_KEY`'s reason.
+COMPLAINTS_CLEARED_KEY = "complaint_numbers_deleted"
+COMPLAINTS_OPEN_KEY = "complaints_still_being_answered"
+COMPLAINTS_UNTIL_KEY = "complaint_number_kept_until"
+
 # Rows touched by ONE statement. Small enough that the sweep never holds a lock long
 # enough to matter to a live call writing to the same tables.
 SWEEP_BATCH_ROWS = 1_000
@@ -528,6 +535,8 @@ _EMPTY_TOTALS: Mapping[str, int] = {
     #: Tests saved from a call, and the runs that asked them.
     "agent_tests": 0,
     "call_numbers": 0,
+    #: Complaints that gave up the person's number, by age or for an erasure that waited for them.
+    "complaint_numbers": 0,
     "alerts_and_failed_jobs": 0,
     "deferred": 0,
 }
@@ -750,6 +759,12 @@ _OLD_CALL_NUMBER: Final = f"""
     AND left(l.phone_e164, length(:anon)) <> :anon)
 """
 
+#: A complaint the phone company forwarded (alias `k`) whose number has outlived the same period.
+_OLD_COMPLAINT_NUMBER: Final = """
+k.to_e164 IS NOT NULL AND k.registered_at < now() - make_interval(days => (
+  SELECT max(p.ttl_days) FROM retention_policies p WHERE p.data_category <> 'consent_log'))
+"""
+
 _PROBE_CUTOFF: Final = "now() - make_interval(days => r.ttl_days)"
 
 #: A row that belongs to a call past the period.
@@ -911,6 +926,7 @@ SELECT r.data_category, r.ttl_days, r.action,
       WHERE l.updated_at < now() - make_interval(days => r.ttl_days)
         AND left(l.phone_e164, length(:anon)) <> :anon)
       OR EXISTS (SELECT 1 FROM calls c WHERE {_OLD_CALL_NUMBER})
+      OR EXISTS (SELECT 1 FROM carrier_complaints k WHERE {_OLD_COMPLAINT_NUMBER})
       OR EXISTS (
       SELECT 1 FROM notification_deliveries nd
       WHERE nd.created_at < now() - make_interval(days => r.ttl_days))
@@ -1276,6 +1292,7 @@ async def sweep_tenant(tenant_id: UUID, *, nightly: bool = False) -> dict[str, i
         # row was deleted, nor deferred behind a large expiry batch on a busy tenant.
         totals["recording_holds"], hold_deferred = await _sweep_recording_holds(session)
         totals["deferred"] += int(hold_deferred)
+        totals["complaint_numbers"] = await _sweep_complaints_over(session)
         # No policy row either: a WhatsApp id is kept only as long as the person's permission to
         # be messaged, which has its own end (`whatsapp/people`).
         await forget_lapsed(session)
@@ -2025,6 +2042,12 @@ UPDATE calls SET from_e164 = NULL, to_e164 = NULL, updated_at = now() WHERE id I
   SELECT c.id FROM calls c WHERE {_OLD_CALL_NUMBER} ORDER BY {_CLOCK} LIMIT :batch)
 """
 
+_COMPLAINT_NUMBER_SQL: Final = f"""
+UPDATE carrier_complaints SET to_e164 = NULL, updated_at = now() WHERE id IN (
+  SELECT k.id FROM carrier_complaints k WHERE {_OLD_COMPLAINT_NUMBER}
+  ORDER BY k.registered_at LIMIT :batch)
+"""
+
 #: An owner's alert can name the caller, and a team alert says which of their details set it off.
 _OWNER_ALERT_SQL: Final = """
 DELETE FROM notification_deliveries WHERE id IN (
@@ -2498,6 +2521,10 @@ async def _apply_one(
             session, _CALL_NUMBER_SQL, {"anon": ANONYMIZED_PHONE[:9]}
         )
         counts["deferred"] += int(deferred)
+        counts["complaint_numbers"], deferred = await _sweep_in_batches(
+            session, _COMPLAINT_NUMBER_SQL, {}
+        )
+        counts["deferred"] += int(deferred)
         for statement in (_OWNER_ALERT_SQL, _TEAM_ALERT_SQL, _FAILED_JOB_SQL):
             swept, deferred = await _sweep_in_batches(
                 session, statement, {"cutoff": cutoff, "tid": str(tenant_id)}
@@ -2796,6 +2823,65 @@ async def _erase_recordings(
         )
     held, latest = (await session.execute(text(_HOLDS_OUTSTANDING_SQL), {"ids": call_ids})).one()
     return int(held), len(destroy_now), latest
+
+
+#: A complaint (alias `k`) that no longer needs the person's number: the phone company closed it, or
+#: it is past the longest an erasure waits for one, the days it waits for a recording. The phone
+#: company's own window is over by day 24 (`compliance/carrier_complaints`).
+_COMPLAINT_OVER: Final = (
+    "(k.status = 'accepted' OR k.registered_at < now() - make_interval(days => :most))"
+)
+
+#: Emptied and not deleted: the phone company tells us of a complaint again for a month, and one we
+#: no longer held would be written down afresh, number and all.
+_COMPLAINT_ERASE_SQL: Final = f"""
+UPDATE carrier_complaints k SET to_e164 = NULL, updated_at = now()
+WHERE k.to_e164 = :phone AND {_COMPLAINT_OVER}
+"""
+
+_COMPLAINT_WAIT_SQL: Final = """
+UPDATE carrier_complaints SET erase_asked_at = coalesce(erase_asked_at, now()), updated_at = now()
+WHERE to_e164 = :phone
+RETURNING registered_at + make_interval(days => :most)
+"""
+
+#: The other half: every complaint an erasure waited for, once it is over.
+_COMPLAINTS_OVER_SQL: Final = f"""
+SELECT k.id FROM carrier_complaints k
+WHERE k.erase_asked_at IS NOT NULL AND k.to_e164 IS NOT NULL AND {_COMPLAINT_OVER}
+ORDER BY k.registered_at LIMIT {SWEEP_BATCH_ROWS}
+"""
+
+
+async def _sweep_complaints_over(session: AsyncSession) -> int:
+    """Delete the numbers an erasure had to leave on a complaint still being answered. Looked for
+    first, so a client with none pays for no write; what one night does not reach, the next does."""
+    asked = {"most": RECORDING_FLOOR_DAYS}
+    over = (await session.execute(text(_COMPLAINTS_OVER_SQL), asked)).scalars().all()
+    if over:
+        await session.execute(
+            text(
+                "UPDATE carrier_complaints SET to_e164 = NULL, updated_at = now() "
+                "WHERE id = ANY(:ids)"
+            ),
+            {"ids": list(over)},
+        )
+    return len(over)
+
+
+async def _erase_complaint_numbers(
+    session: AsyncSession, *, phone: str
+) -> tuple[int, int, datetime | None]:
+    """Delete this person's number from the complaints about their calls (D-1377).
+
+    Returns `(deleted, still_open, latest_day_kept)`. One still being answered keeps it, because
+    the proof the phone company asks for has to name the person: DPDP §12(3) lets data be kept
+    where a law needs it. It is a wait with an end, like a recording's (`_erase_recordings`): the
+    nightly sweep deletes the number once the complaint is over."""
+    asked = {"phone": phone, "most": RECORDING_FLOOR_DAYS}
+    cleared = await session.execute(text(_COMPLAINT_ERASE_SQL), asked)
+    kept = (await session.execute(text(_COMPLAINT_WAIT_SQL), asked)).scalars().all()
+    return int(rowcount_of(cleared) or 0), len(kept), max(kept, default=None)
 
 
 #: The campaign contact row, erased in place. Never a DELETE, for `_LEAD_SQL`'s reason
@@ -3997,6 +4083,9 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         )
         blocks_erased = int(rowcount_of(blocks) or 0)
         await unflag([phone])
+        complaints_cleared, complaints_open, complaints_until = await _erase_complaint_numbers(
+            session, phone=phone
+        )
         # A test call to this person saved their number among the account's test numbers,
         # offered under every Test call, whoever's phone it was.
         await session.execute(
@@ -4135,6 +4224,12 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 # be called off (D-810). The count the enqueue saw in this transaction; the
                 # platform's answer comes after commit and is not claimed here.
                 RECALLED_DIALS_KEY: dials_recalled,
+                # Read by name too: the certificate has an entry for the ones still open.
+                COMPLAINTS_CLEARED_KEY: complaints_cleared,
+                COMPLAINTS_OPEN_KEY: complaints_open,
+                COMPLAINTS_UNTIL_KEY: (
+                    complaints_until.isoformat() if complaints_until is not None else None
+                ),
             },
             "actions": {
                 "calls": "phone numbers, recording pointer and summary cleared",
@@ -4233,6 +4328,11 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                 "blocked_callers": (
                     f"{blocks_erased} entry(ies) on the list of numbers this business stopped "
                     "answering deleted; calls from this number are answered again"
+                ),
+                "carrier_complaints": (
+                    f"{complaints_cleared} complaint(s) to the phone company: the number deleted; "
+                    f"{complaints_open} still being answered, whose number is deleted once that "
+                    "is over"
                 ),
                 "kb_sources": (
                     f"searched: {kb_matches} uploaded knowledge document(s) mention this "

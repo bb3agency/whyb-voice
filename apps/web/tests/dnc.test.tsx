@@ -989,6 +989,16 @@ describe("complaints about the business's calls", () => {
     expect(screen.getAllByRole("link", { name: "Send proof" })).toHaveLength(1);
   });
 
+  it("says a deleted number is deleted", async () => {
+    await renderClientPage(<DoNotCallPage />, {
+      ...POLICY,
+      "/v1/me": ME,
+      [LIST_PATH]: [],
+      [COMPLAINTS_PATH]: [{ ...complaint, status: "accepted", to_number: null }],
+    });
+    expect(await screen.findByText("Number deleted")).toBeTruthy();
+  });
+
   it("offers proof by email when nobody answers WhatsApp", async () => {
     await renderClientPage(<DoNotCallPage />, {
       ...POLICY,

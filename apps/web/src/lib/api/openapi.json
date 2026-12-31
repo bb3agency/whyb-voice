@@ -1665,8 +1665,15 @@
             "title": "Tenant Slug"
           },
           "to_number": {
-            "title": "To Number",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Number"
           }
         },
         "required": [
@@ -24631,8 +24638,15 @@
             "type": "string"
           },
           "to_number": {
-            "title": "To Number",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Number"
           }
         },
         "required": [
