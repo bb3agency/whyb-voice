@@ -253,7 +253,7 @@ function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee
 
 /** A bank transfer typed in on a later day than it was paid. */
 function recordedLater(charge: PlatformFeeCharge): boolean {
-  return Boolean(charge.paid_at && charge.recorded_at) && formatISTDate(charge.paid_at) !== formatISTDate(charge.recorded_at);
+  return charge.payment_method === "manual" && Boolean(charge.paid_at && charge.recorded_at) && formatISTDate(charge.paid_at) !== formatISTDate(charge.recorded_at);
 }
 
 function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFeeCharge }) {

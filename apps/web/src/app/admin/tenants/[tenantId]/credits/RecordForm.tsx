@@ -317,7 +317,6 @@ export function RecordForm({
 
           <DatePicker
             label="Paid on (optional)"
-            hint="The day on the bank statement. The credit lands now either way."
             max={istDateStamp()}
             value={draft.paidOn || null}
             onChange={(day) => set("paidOn", day ?? "")}

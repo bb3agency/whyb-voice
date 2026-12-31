@@ -191,7 +191,7 @@ async def _calls_ran_past_credit(
         ),
         {"tid": tenant_id, "line": line},
     )
-    return below == 1
+    return bool(below == 1)
 
 
 async def chosen_low_balance_line(session: AsyncSession, *, tenant_id: UUID) -> Decimal | None:

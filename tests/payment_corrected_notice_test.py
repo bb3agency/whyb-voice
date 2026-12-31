@@ -16,7 +16,8 @@ from apps.api.tenancy.closure import close_account
 from apps.workers import razorpay_jobs
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from tests.after_the_first_payment_test import _notices, _read
+from tests.after_the_first_payment_test import _read
+from tests.auto_recharge_flow_test import _notices
 from tests.credit_topup_test import _app, _day, _headers, _make_admin, _tenant
 
 REF = "UTR900011"
