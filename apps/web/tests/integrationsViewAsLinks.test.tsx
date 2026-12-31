@@ -122,7 +122,7 @@ describe("what stays the client's in an operator's view-as session", () => {
     await renderClientPage(<AddCallLineInSession />, {
       "/v1/me": OPERATOR,
       "/v1/call-lines": {
-        call_lines: 2, max_lines: 10, self_serve_up_to: 5, on_trial: false, extra_line_inr_per_month: "500.0000", calls_on_now: 0, request: null,
+        call_lines: 2, max_lines: 10, self_serve_up_to: 5, on_trial: false, calls_on_now: 0, request: null,
       },
     });
     const add = await screen.findByRole("button", { name: /^Add a line/ });

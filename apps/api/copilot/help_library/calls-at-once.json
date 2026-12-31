@@ -26,7 +26,6 @@
   "notes": [
     "A free trial can have {setting:trial_client_lines} at a time. You can ask for more after you pay.",
     "Some lines are always yours. The rest are shared, so you get them when they are free.",
-    "If extra lines cost a monthly price, the screen shows it.",
     "When every line is in use, a new outgoing call has to wait for one to end."
   ],
   "screen": "/c/{slug}/phone-number",

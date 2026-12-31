@@ -27468,8 +27468,6 @@ export interface components {
         ClientCallLinesOut: {
             /** Call Lines */
             call_lines: number;
-            /** Extra Line Inr Per Month */
-            extra_line_inr_per_month?: string | null;
             /** Guaranteed */
             guaranteed: number;
             /** In Progress */

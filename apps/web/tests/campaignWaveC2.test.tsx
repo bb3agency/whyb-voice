@@ -139,7 +139,6 @@ function lines(over: Partial<MyCallLines> = {}): MyCallLines {
     request: null,
     self_serve_up_to: 4,
     self_serve_blocked: null,
-    extra_line_inr_per_month: null,
     ...over,
   };
 }
@@ -150,14 +149,14 @@ function Tile() {
 }
 
 describe("adding a line yourself", () => {
-  it("adds one more call at once and says the price past four is not set yet", async () => {
+  it("adds one more call at once and says our team sets up more than four, at no price", async () => {
     const raised: SelfServeLines = { outcome: "raised", call_lines: 3, reason: null, request: null };
     const { calls } = await renderClientPage(<Tile />, {
       "/v1/me": OWNER,
       "/v1/call-lines": lines(),
       "POST /v1/call-lines/self-serve": raised,
     });
-    expect(await screen.findByText(/price not available yet/)).toBeTruthy();
+    expect(await screen.findByText("More than 4 at once: our team sets it up.")).toBeTruthy();
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /Add a line \(up to 4\)/ }));
     });
@@ -165,12 +164,13 @@ describe("adding a line yourself", () => {
     expect(JSON.parse(calls.find((c) => c.method === "POST")?.body ?? "{}")).toEqual({ wanted: 3 });
   });
 
-  it("shows the console's price, and no button at the self-serve most", async () => {
-    await renderClientPage(<Tile />, {
+  it("shows no button at the self-serve most, and never a price", async () => {
+    const { container } = await renderClientPage(<Tile />, {
       "/v1/me": OWNER,
-      "/v1/call-lines": lines({ call_lines: 4, extra_line_inr_per_month: "649.00" }),
+      "/v1/call-lines": lines({ call_lines: 4 }),
     });
-    expect(await screen.findByText(/₹649\.00 a month for each extra line/)).toBeTruthy();
+    expect(await screen.findByText("More than 4 at once: our team sets it up.")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/₹|price/);
     expect(screen.queryByRole("button", { name: /Add a line/ })).toBeNull();
   });
 

@@ -7,13 +7,11 @@ import { ProblemNotice } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { callsAtOnce, useAddCallLines, useMyCallLines } from "@/lib/api/callLines";
 import { useOwnAccess } from "@/lib/api/hooks";
-import { formatINRExact } from "@/lib/numberDisplay";
 
 /**
  * ADD A LINE YOURSELF (W6.6): one more call at once, up to the server's `self_serve_up_to`,
  * applied at once while the shared pool has room. Past that, or with the pool busy, the
- * server sends it to our team and says so; the price of a line past the self-serve ones is
- * the founder's console figure, "not available yet" until it is set.
+ * server sends it to our team and says so. No price is said: nothing charges for a line (D-1372).
  */
 export function AddCallLine({ session }: { session: Session }) {
   const lines = useMyCallLines(session);
@@ -26,11 +24,10 @@ export function AddCallLine({ session }: { session: Session }) {
       out.outcome === "raised" ? `Added. You now have ${callsAtOnce(out.call_lines)}.` : null,
   });
   const data = lines.data;
-  // At the most an account can have there is no line to add and none to price.
+  // At the most an account can have there is no line to add.
   if (!data || data.on_trial || (data.call_lines >= data.max_lines && add.data === undefined)) return null;
 
   const upTo = data.self_serve_up_to;
-  const price = data.extra_line_inr_per_month;
   const canAdd = data.call_lines < upTo;
   // The answer to the press was lost and the line was added all the same: asking for one more now
   // would add a second.
@@ -65,10 +62,7 @@ export function AddCallLine({ session }: { session: Session }) {
         add.error != null && <ProblemNotice error={add.error} />
       )}
       {data.call_lines < data.max_lines && (
-      <p className="text-meta text-ink-muted">
-        {`More than ${upTo} at once: `}
-        {price ? `${formatINRExact(price)} a month for each extra line. Our team sets it up.` : "price not available yet."}
-      </p>
+        <p className="text-meta text-ink-muted">{`More than ${upTo} at once: our team sets it up.`}</p>
       )}
     </div>
   );

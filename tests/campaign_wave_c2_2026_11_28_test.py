@@ -14,6 +14,7 @@ from apps.api.campaigns import controls, estimate, workspace
 from apps.api.campaigns import service as campaigns
 from apps.api.campaigns.workspace_routes import router as workspace_router
 from apps.api.core.errors import ProblemError, install_error_handlers
+from apps.api.core.platform_config import managed_fields
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -399,7 +400,6 @@ async def test_an_owner_adds_a_line_at_once_while_the_pool_has_room(roomy: None)
         before = await client.get("/v1/call-lines", headers=account.headers)
         assert before.status_code == 200, before.text
         assert before.json()["self_serve_blocked"] is None
-        assert before.json()["extra_line_inr_per_month"] is None
         raised = await client.post(
             "/v1/call-lines/self-serve", headers=account.headers, json={"wanted": 3}
         )
@@ -443,14 +443,13 @@ async def test_a_trial_cannot_add_a_line(roomy: None) -> None:
     assert refused.json()["type"].endswith("/call_lines_self_serve_on_trial"), refused.text
 
 
-async def test_the_price_of_a_further_line_is_the_console_s(
-    roomy: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(get_settings(), "extra_call_line_inr_per_month", Decimal("649.00"))
+async def test_no_client_is_shown_a_price_nothing_charges(roomy: None) -> None:
+    """D-1372: the figure could be typed in the console and was shown, and nothing charged it."""
     account = await _account()
     async with _app(call_lines_router) as client:
         shown = await client.get("/v1/call-lines", headers=account.headers)
-    assert shown.json()["extra_line_inr_per_month"] == "649.00"
+    assert shown.status_code == 200 and "inr" not in shown.text
+    assert "extra_call_line_inr_per_month" not in managed_fields()
 
 
 async def test_committed_lines_count_every_client_with_an_agent_and_leak_no_rows(

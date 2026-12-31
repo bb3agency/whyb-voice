@@ -18,7 +18,6 @@ from apps.api.ops.config_service import validated_value
 RUPEE_SETTINGS = (
     "platform_fee_inr",
     "partner_referral_reward_inr",
-    "extra_call_line_inr_per_month",
     "ai_overage_block_inr",
 )
 

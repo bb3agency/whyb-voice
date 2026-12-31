@@ -26,7 +26,6 @@ function lines(over: Partial<MyCallLines> = {}): MyCallLines {
     request: null,
     self_serve_up_to: 4,
     self_serve_blocked: null,
-    extra_line_inr_per_month: null,
     ...over,
   };
 }
