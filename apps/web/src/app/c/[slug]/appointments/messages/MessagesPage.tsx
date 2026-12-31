@@ -45,7 +45,7 @@ export function MessagesPage() {
     facts: [{ key: "what_is_here", label: "What this page holds", value: WORDS.whatIsHere }],
     apply: noFill,
   });
-  if (read.data?.shown === false) return <BookingsTurnedOff bookings={words.bookings} />;
+  if (read.data?.shown === false) return <BookingsTurnedOff bookings={words.bookings} offered={read.data.offered.page} />;
   return (
     <>
       <PageTop title={title} mark={<PlaceTile place="sea" icon={Bell} />} back={{ href: href(`/c/${session.orgSlug}/appointments`), label: words.Bookings }} />
@@ -68,6 +68,7 @@ export function MessagesPage() {
 
 function Messages({ read, words, again }: { read: AppointmentSettings; words: OwnWords; again: ReactNode }) {
   const { session } = useClientRealm();
+  const { booked, reminder, late, after } = read.offered;
   const formId = useId();
   const write = useWriteAccess(session, "org:manage", say("change these"));
   const save = useSaveAppointmentSettings(session);
@@ -94,11 +95,12 @@ function Messages({ read, words, again }: { read: AppointmentSettings; words: Ow
     >
       {again}
       <RestrictionNote reason={write.reason} />
-      <WhatsAppStrip whatsapp={read.whatsapp} />
-      <WhenTheyBook draft={draft} addressSaved={read.booked_message_address} />
-      <BeforeTheTime draft={draft} onChangeWords={() => askPip.reminder(words.booking)} />
-      <IfTheyDoNotCome draft={draft} onChangeWords={askPip.late} />
-      <AfterTheVisit draft={draft} />
+      {/* A moment WHYB Voice has off for everybody is not here at all: nothing this business set would be used. */}
+      {booked || reminder || late || after ? <WhatsAppStrip whatsapp={read.whatsapp} /> : null}
+      {booked ? <WhenTheyBook draft={draft} addressSaved={read.booked_message_address} /> : null}
+      {reminder ? <BeforeTheTime draft={draft} onChangeWords={() => askPip.reminder(words.booking)} /> : null}
+      {late ? <IfTheyDoNotCome draft={draft} onChangeWords={askPip.late} /> : null}
+      {after ? <AfterTheVisit draft={draft} /> : null}
       <CallsAndCalendar draft={draft} />
       {dirty || save.isPending ? (
         <div className="settings-enter sticky -bottom-4 z-sticky -mx-4 -mb-16 space-y-3 border-t border-line bg-surface px-4 py-3 sm:mx-0 sm:rounded-t-card sm:border-x lg:-bottom-8 lg:-mb-20">

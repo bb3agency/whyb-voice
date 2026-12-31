@@ -56,6 +56,8 @@ class CampaignWhatsAppMadeOut(Strict):
 
 
 class CampaignWhatsAppOut(Strict):
+    #: False while WHYB Voice has it off for every client: the card is not shown.
+    offered: bool
     #: `not_connected` (no WhatsApp to send from, nothing made), `none` (ready to set up),
     #: `writing` (Pip is writing it), `failed` (the last try made nothing; `failure` says
     #: why) or `made`.
@@ -72,6 +74,7 @@ class CampaignWhatsAppSwitchIn(Strict):
 def _out(card: cw.Card) -> CampaignWhatsAppOut:
     made = card.made
     return CampaignWhatsAppOut(
+        offered=card.offered,
         phase=card.phase,
         connected=card.connected,
         failure=card.failure,

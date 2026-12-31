@@ -489,6 +489,10 @@ async def place_trial_call(
         from apps.api.campaigns.engine_agent import campaign_test_dial
 
         plays, message = await played_message.to_play(session, campaign_id)
+        if plays and not played_message.offered():
+            return await blocked(
+                played_message.MESSAGE_CANNOT_PLAY, "Messages cannot be played right now."
+            )
         if plays and message is None:
             return await blocked(
                 played_message.MESSAGE_MISSING, "Add the message this campaign plays first."

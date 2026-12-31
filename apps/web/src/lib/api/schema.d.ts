@@ -16752,6 +16752,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/client-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What clients can use: each feature's switch, starting values and how many use it */
+        get: operations["read_client_features_v1_ops_client_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/config": {
         parameters: {
             query?: never;
@@ -23159,6 +23176,7 @@ export interface components {
             least_notice_percent: number;
             /** Messages */
             messages: components["schemas"]["BookingMessageOut"][];
+            offered: components["schemas"]["OfferedPartsOut"];
             /** Own */
             own: string[];
             /**
@@ -26421,6 +26439,8 @@ export interface components {
             /** Max Upload Bytes */
             max_upload_bytes: number;
             message: components["schemas"]["PlayedMessageOut"] | null;
+            /** Offered */
+            offered: boolean;
             /** Plays Message */
             plays_message: boolean;
             /** Step Inr */
@@ -26784,6 +26804,8 @@ export interface components {
             /** Failure */
             failure: string | null;
             made: components["schemas"]["CampaignWhatsAppMadeOut"] | null;
+            /** Offered */
+            offered: boolean;
             /**
              * Phase
              * @enum {string}
@@ -27654,6 +27676,39 @@ export interface components {
             state: "none" | "offered" | "active";
             /** Words */
             words: string[];
+        };
+        /** ClientFeatureGroupOut */
+        ClientFeatureGroupOut: {
+            /** Features */
+            features: components["schemas"]["ClientFeatureOut"][];
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** ClientFeatureOut */
+        ClientFeatureOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Line */
+            line: string;
+            /** Master */
+            master: string;
+            /** Starting */
+            starting: components["schemas"]["StartingValueOut"][];
+            /** Used By */
+            used_by: number | null;
+            /** Waits For */
+            waits_for: string | null;
+        };
+        /** ClientFeaturesOut */
+        ClientFeaturesOut: {
+            /** Days */
+            days: number;
+            /** Groups */
+            groups: components["schemas"]["ClientFeatureGroupOut"][];
         };
         /**
          * ClientFilingOut
@@ -28586,6 +28641,8 @@ export interface components {
             env_var: string;
             /** Etag */
             etag: string;
+            /** Feature */
+            feature: string | null;
             /** Has Default */
             has_default: boolean;
             /** Key */
@@ -40244,6 +40301,23 @@ export interface components {
             studio_inr_per_min: number | string;
         };
         /**
+         * OfferedPartsOut
+         * @description The parts WHYB Voice has on. One it has off is not shown and cannot be switched on; what this
+         *     business chose for it is kept.
+         */
+        OfferedPartsOut: {
+            /** After */
+            after: boolean;
+            /** Booked */
+            booked: boolean;
+            /** Late */
+            late: boolean;
+            /** Page */
+            page: boolean;
+            /** Reminder */
+            reminder: boolean;
+        };
+        /**
          * OneCallIn
          * @description Who to call, with which agent, why, and when. Exactly one of `phone`, `lead_id` or
          *     `call_id` names the person.
@@ -48259,6 +48333,32 @@ export interface components {
             redirect_url: string;
             /** Returns Code */
             returns_code: boolean;
+        };
+        /** StartingOnlyWithOut */
+        StartingOnlyWithOut: {
+            /** Key */
+            key: string;
+            /** Values */
+            values: (boolean | number | string)[];
+        };
+        /** StartingOptionOut */
+        StartingOptionOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: boolean | number | string;
+        };
+        /** StartingValueOut */
+        StartingValueOut: {
+            /** Beside */
+            beside: boolean;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            only_with: components["schemas"]["StartingOnlyWithOut"] | null;
+            /** Options */
+            options: components["schemas"]["StartingOptionOut"][];
         };
         /** StatementListOut */
         StatementListOut: {
@@ -85720,6 +85820,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CarrierRecordingOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_client_features_v1_ops_client_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientFeaturesOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

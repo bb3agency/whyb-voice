@@ -22,11 +22,13 @@ import { FoldSection } from "../campaigns/FoldSection";
 export function BookingsPageRow() {
   const session = useClientSession();
   const words = useOwnWords();
-  const shown = useAppointmentSettings(session).data?.shown;
+  const settings = useAppointmentSettings(session).data;
   const save = useSaveAppointmentSettings(session);
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const write = useWriteAccess(session, "org:manage", say("turn this page on or off"));
-  if (shown === undefined) return null;
+  // Off for everybody, there is nothing here to turn on.
+  if (!settings?.offered.page) return null;
+  const { shown } = settings;
   return (
     <FoldSection
       id="bookings-page"

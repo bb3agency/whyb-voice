@@ -120,6 +120,24 @@ describe("the page", () => {
     await show(NO_BOOKINGS_PAGE);
     expect(await screen.findByText("This page is off")).toBeTruthy();
   });
+
+  it.each([
+    ["booked", "When they book"],
+    ["reminder", "Before the time"],
+    ["late", "If they do not come"],
+    ["after", "After the visit"],
+  ] as const)("has no %s moment while we have it off for everybody, and keeps the rest", async (part, name) => {
+    await show({ offered: { ...BOOKINGS_SETTINGS.offered, [part]: false } });
+    await screen.findByRole("region", { name: "WhatsApp is connected" });
+    const moments = ["When they book", "Before the time", "If they do not come", "After the visit"];
+    expect(moments.filter((moment) => screen.queryByRole("region", { name: moment }) === null)).toEqual([name]);
+  });
+
+  it("keeps who calls and the calendar when all four are off, with nothing said of WhatsApp", async () => {
+    await show({ offered: { page: true, booked: false, reminder: false, late: false, after: false } });
+    expect(await screen.findByLabelText("Who calls")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "WhatsApp is connected" })).toBeNull();
+  });
 });
 
 describe("how each reaches them", () => {

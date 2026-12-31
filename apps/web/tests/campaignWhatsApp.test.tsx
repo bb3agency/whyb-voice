@@ -52,7 +52,7 @@ function made(overrides: Partial<CampaignWhatsAppMade> = {}): CampaignWhatsAppMa
 }
 
 function card(overrides: Partial<CampaignWhatsApp> = {}): CampaignWhatsApp {
-  return { phase: "none", connected: true, failure: null, made: null, ...overrides };
+  return { offered: true, phase: "none", connected: true, failure: null, made: null, ...overrides };
 }
 
 async function show(routes: Record<string, unknown>, canWrite = true, me: Me = OWNER) {
@@ -175,6 +175,12 @@ describe("the campaign's WhatsApp follow-up card", () => {
     await show({ [PATH]: card({ phase: "made", made: made({ message_status: "rejected" }) }) });
     expect(await screen.findByText("WhatsApp turned this message down.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Write it again" })).toBeTruthy();
+  });
+
+  it("is not there while we have it off for everybody, whatever was set up", async () => {
+    const { calls } = await show({ [PATH]: card({ offered: false, phase: "made", made: made() }) });
+    await waitFor(() => expect(calls.some((call) => call.path === PATH)).toBe(true));
+    await waitFor(() => expect(screen.queryByText("Follow up on WhatsApp")).toBeNull());
   });
 
   it("holds every control for someone who cannot change it", async () => {

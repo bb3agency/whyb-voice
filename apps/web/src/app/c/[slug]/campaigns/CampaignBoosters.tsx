@@ -512,6 +512,8 @@ export function WhatsAppFollowUp({ slug, campaignId, canWrite, refusal }: Omit<C
     "set up a WhatsApp follow-up",
   );
   const setUpReason = !templates.allowed ? templates.reason : null;
+  // Off for everybody: nothing to set up, and one set up before sends nothing.
+  if (card.data?.offered === false) return null;
 
   const setUpButton = (label: string) => (
     <div className="space-y-1">

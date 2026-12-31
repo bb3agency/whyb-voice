@@ -2089,6 +2089,60 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Between those tries",
         "How long to wait before calling a new person again.",
     ),
+    "client_bookings_on": _m(
+        "calling-limits",
+        "appointments",
+        "Bookings page",
+        "Clients can keep their bookings here, with the calls and messages of each.",
+        details="Off, nobody is called or messaged about a booking. What agents book on calls is "
+        "still kept.",
+    ),
+    "client_booking_message_on": _m(
+        "calling-limits",
+        "appointments",
+        "Message when they book",
+        "Clients can send a WhatsApp with the time and address.",
+    ),
+    "client_booking_reminder_on": _m(
+        "calling-limits",
+        "appointments",
+        "Reminder before the time",
+        "Clients can remind people by a call, a WhatsApp or both.",
+    ),
+    "client_booking_late_on": _m(
+        "calling-limits",
+        "appointments",
+        "If they do not come",
+        "Clients can call or WhatsApp people who have not come.",
+    ),
+    "client_booking_after_on": _m(
+        "calling-limits",
+        "appointments",
+        "After the visit",
+        "Clients can call or WhatsApp people some days after they came.",
+    ),
+    "client_new_lead_retry_on": _m(
+        "calling-limits",
+        "limits",
+        "Call new enquiries again",
+        "Clients can have a new person called again when nobody picks up.",
+        details="Off, a new person is called once. A next try already booked is not made.",
+    ),
+    "client_campaign_whatsapp_on": _m(
+        "calling-limits",
+        "limits",
+        "WhatsApp after a campaign call",
+        "Clients can have a campaign's calls followed by a WhatsApp.",
+        details="Off, one that is waiting to go is not sent.",
+    ),
+    "client_played_message_on": _m(
+        "calling-limits",
+        "messages",
+        "Play a recorded message",
+        "Clients can have a campaign play a message, with no agent on the call.",
+        details="Off, a campaign that plays a message places no calls until its owner chooses that "
+        "the agent talks.",
+    ),
     "callback_wait_round_minutes": _m(
         "calling-limits",
         "limits",

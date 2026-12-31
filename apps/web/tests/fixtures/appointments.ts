@@ -8,6 +8,7 @@ import type {
 
 /** `GET /v1/appointments/settings` of a business that takes bookings, following the platform's values. */
 export const BOOKINGS_SETTINGS: AppointmentSettings = {
+  offered: { page: true, booked: true, reminder: true, late: true, after: true },
   shown: true,
   agent_id: "agent-1",
   agent_name: "Asha",

@@ -56,7 +56,7 @@ const UNFILED: ConfigSection = {
  */
 export function servedSections(config: ConfigList): ConfigSection[] {
   const ids = new Set(config.sections.map((section) => section.id));
-  const orphaned = config.fields.some((field) => !ids.has(field.section));
+  const orphaned = config.fields.some((field) => !field.feature && !ids.has(field.section));
   return orphaned ? [...config.sections, UNFILED] : config.sections;
 }
 
@@ -84,16 +84,25 @@ export function screenSections(served: ConfigSection[] | undefined): ScreenSecti
   return [...settings.map((section) => ({ id: section.id, label: sectionLabel(section), hint: section.hint })), CREDENTIALS_SECTION];
 }
 
-/** The settings of one section, in the order the server sent them. */
+/**
+ * The settings of one section, in the order the server sent them, less those of a client feature:
+ * they are shown and changed on the Client features page alone.
+ */
 export function fieldsIn(
   section: ConfigSection,
   config: ConfigList,
 ): ConfigField[] {
+  const here = config.fields.filter((field) => !field.feature);
   if (section.id === UNFILED.id) {
     const ids = new Set(config.sections.map((served) => served.id));
-    return config.fields.filter((field) => !ids.has(field.section));
+    return here.filter((field) => !ids.has(field.section));
   }
-  return config.fields.filter((field) => field.section === section.id);
+  return here.filter((field) => field.section === section.id);
+}
+
+/** The settings of the Client features page that a search here matches. */
+export function featuresFound(config: ConfigList, filter: ConfigFilter): ConfigField[] {
+  return config.fields.filter((field) => field.feature && matchesFilter(field, filter, "Client features"));
 }
 
 export interface FieldGroup {
@@ -241,6 +250,14 @@ export function settingAnchor(key: string): string {
 /** The screen's route; `configHref` is the one way any other screen links into it. */
 export const CONFIG_ROUTE = "/admin/ops/config";
 
+/** The page of what clients can use, where the settings of a feature are. */
+export const FEATURES_ROUTE = "/admin/ops/features";
+
+/** A link to one setting there: its row, or the drawer that holds it. */
+export function featureHref(key: string): string {
+  return `${FEATURES_ROUTE}?${new URLSearchParams({ setting: key }).toString()}`;
+}
+
 /** What a deep link opens on: a served panel, one credential's row, or one setting's row. */
 export type ConfigTarget = { panel: string } | { credential: string } | { setting: string };
 
@@ -268,6 +285,7 @@ export function configFindHref(key: string): string {
 /** Where a key asked for by `configFindHref` is: its setting, or else its row under credentials. */
 export function foundHref(key: string, config: ConfigList): string {
   const field = config.fields.find((each) => each.key === key);
+  if (field?.feature) return featureHref(key);
   return field
     ? configHref(field.section, { setting: key })
     : configHref(CREDENTIALS_SECTION.id, { credential: key });

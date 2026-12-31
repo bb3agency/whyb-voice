@@ -277,7 +277,19 @@ class BookingWhatsAppOut(Strict):
     number: str | None
 
 
+class OfferedPartsOut(Strict):
+    """The parts WHYB Voice has on. One it has off is not shown and cannot be switched on; what this
+    business chose for it is kept."""
+
+    page: bool
+    booked: bool
+    reminder: bool
+    late: bool
+    after: bool
+
+
 class AppointmentSettingsOut(Strict):
+    offered: OfferedPartsOut
     shown: bool
     reminder_on: bool
     reminder_minutes: int

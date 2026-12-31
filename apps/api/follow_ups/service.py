@@ -17,8 +17,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.core.client_features import refuse_switched_off
 from apps.api.core.errors import ProblemError, ProblemExtension
 from apps.api.core.owner_text import counted
+from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner
@@ -251,6 +253,18 @@ async def names(session: AsyncSession) -> d.Names:
         ),
         actions=await _pairs(session, "SELECT id, name FROM action_tools"),
     )
+
+
+def step_line(step: d.AnyStep, trigger: d.AnyTrigger, names: d.Names) -> str:
+    """`definition.summary` of a step of this Follow-up, as it runs now: while calling new people
+    again is off for every client (D-1403), theirs says nothing of more tries."""
+    if (
+        isinstance(step, d.CallStep)
+        and isinstance(trigger, d.NewLeadTrigger)
+        and not get_settings().client_new_lead_retry_on
+    ):
+        step = step.model_copy(update={"retries": 0})
+    return d.summary(step, names)
 
 
 # --- the problems a publish refuses ---------------------------------------------------
@@ -693,6 +707,12 @@ async def _just_published_by(session: AsyncSession, row: Row, user_id: UUID | No
     return by is not None and UUID(str(by)) == user_id
 
 
+def _refuse_off_for_everyone(row: Row) -> None:
+    """A campaign's WhatsApp is not switched on here either while the console has it off."""
+    if row.starter == "campaign_whatsapp" and not get_settings().client_campaign_whatsapp_on:
+        raise refuse_switched_off()
+
+
 async def publish(
     session: AsyncSession,
     follow_up_id: UUID,
@@ -711,6 +731,7 @@ async def publish(
         raise FollowUpChangedError(row.updated_at)
     if not row.has_unpublished_changes:
         return row
+    _refuse_off_for_everyone(row)
     problems = await problems_of(session, row.trigger, row.steps, row.settings)
     if problems:
         raise FollowUpInvalidError(problems)
@@ -873,6 +894,7 @@ async def resume(session: AsyncSession, follow_up_id: UUID, *, tenant_id: UUID) 
     row = await get(session, follow_up_id, lock=True)
     if row.status not in ("paused", "off"):
         raise _not_live("Only a paused or turned-off follow-up can be turned back on.")
+    _refuse_off_for_everyone(row)
     if row.live_version_id is None:
         raise _not_live("This follow-up was never published.", remediation="Publish it first.")
     live = await runner.version(session, row.live_version_id)

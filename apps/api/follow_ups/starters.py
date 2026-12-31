@@ -198,7 +198,9 @@ async def _account(session: AsyncSession) -> _Account:
         agent=agent,
         outcomes=tuple(outcomes_in_use(raw_outcomes)[0]),
         date_fields=date_fields,
-        bookings_remind=bookings.shown and bookings.figures.reminder_on,
+        # Off for every client counts as well: this one would be the same reminder by another door.
+        bookings_remind=bookings.shown
+        and (bookings.figures.reminder_on or not bookings.offered.reminder),
         template=UUID(str(template[0])) if template is not None else None,
         template_values=(
             _template_values(list(template[1] or []), str(template[2]), date_fields, phone)

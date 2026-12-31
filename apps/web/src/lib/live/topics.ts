@@ -738,6 +738,8 @@ export const STATIC_FAMILIES: Record<string, string> = {
   "junction-go-live": "read once by the sign-in junction to choose where to send an owner",
   // Pip's scores (D-937) read the answer-outcome tables, which the server lists in
   // `apps/api/live/topics.QUIET_TABLES`: no topic announces a write to them.
+  "admin/ops/client-features":
+    "the features clients can use and how many used each over 30 days, counted over every client when the page opens; the switches themselves are `admin/ops/config`",
   "admin/ops/pip-quality": "Pip's success scores over a window of days, read on demand when the page opens",
 };
 

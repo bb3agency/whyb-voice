@@ -329,6 +329,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.call_service_routes import router as ops_call_service_router
     from apps.api.ops.call_words_routes import router as ops_call_words_router
     from apps.api.ops.carrier_recordings_routes import router as ops_carrier_recordings_router
+    from apps.api.ops.client_feature_routes import router as ops_client_features_router
     from apps.api.ops.config_routes import rate_card_router as ops_rate_card_router
     from apps.api.ops.config_routes import router as ops_config_router
     from apps.api.ops.dashboard_data_use_routes import router as ops_data_use_router
@@ -771,6 +772,7 @@ def _mount_routers(application: FastAPI) -> None:
     # is what the lockout page renders from.
     application.include_router(client_maintenance_router)
     application.include_router(ops_config_router)
+    application.include_router(ops_client_features_router)
     # The card the packs are sold at, as a VIEWER — its own prefix because it is not a
     # `Settings` key, and the same module because its margins and its refusals are written
     # there (`ops/config_routes.rate_card_router`).

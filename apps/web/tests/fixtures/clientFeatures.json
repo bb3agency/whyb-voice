@@ -1,0 +1,2093 @@
+{
+ "features": {
+  "days": 30,
+  "groups": [
+   {
+    "id": "bookings",
+    "label": "Bookings",
+    "features": [
+     {
+      "id": "bookings",
+      "label": "Bookings page",
+      "line": "For businesses that take bookings",
+      "master": "client_bookings_on",
+      "starting": [
+       {
+        "key": "appointment_duration_minutes",
+        "label": "How long one takes",
+        "options": [
+         {
+          "value": 10,
+          "label": "10 minutes"
+         },
+         {
+          "value": 15,
+          "label": "15 minutes"
+         },
+         {
+          "value": 20,
+          "label": "20 minutes"
+         },
+         {
+          "value": 30,
+          "label": "30 minutes"
+         },
+         {
+          "value": 45,
+          "label": "45 minutes"
+         },
+         {
+          "value": 60,
+          "label": "1 hour"
+         },
+         {
+          "value": 90,
+          "label": "1 hour 30 minutes"
+         },
+         {
+          "value": 120,
+          "label": "2 hours"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       }
+      ],
+      "used_by": 0,
+      "waits_for": null
+     },
+     {
+      "id": "booking-message",
+      "label": "Message when they book",
+      "line": "WhatsApp with the time and address",
+      "master": "client_booking_message_on",
+      "starting": [
+       {
+        "key": "appointment_booked_message_on",
+        "label": "Starts as",
+        "options": [
+         {
+          "value": true,
+          "label": "On"
+         },
+         {
+          "value": false,
+          "label": "Off"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       },
+       {
+        "key": "appointment_booked_message_address",
+        "label": "Say where to come",
+        "options": [
+         {
+          "value": true,
+          "label": "Yes"
+         },
+         {
+          "value": false,
+          "label": "No"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       }
+      ],
+      "used_by": 0,
+      "waits_for": null
+     },
+     {
+      "id": "booking-reminder",
+      "label": "Reminder before the time",
+      "line": "Call, WhatsApp or both",
+      "master": "client_booking_reminder_on",
+      "starting": [
+       {
+        "key": "appointment_reminder_on",
+        "label": "Starts as",
+        "options": [
+         {
+          "value": true,
+          "label": "On"
+         },
+         {
+          "value": false,
+          "label": "Off"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       },
+       {
+        "key": "appointment_reminder_by",
+        "label": "Remind them by",
+        "options": [
+         {
+          "value": "call",
+          "label": "Call"
+         },
+         {
+          "value": "whatsapp",
+          "label": "WhatsApp"
+         },
+         {
+          "value": "both",
+          "label": "WhatsApp, then a call"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       },
+       {
+        "key": "appointment_reminder_minutes",
+        "label": "Before the time",
+        "options": [
+         {
+          "value": 30,
+          "label": "30 minutes"
+         },
+         {
+          "value": 60,
+          "label": "1 hour"
+         },
+         {
+          "value": 120,
+          "label": "2 hours"
+         },
+         {
+          "value": 180,
+          "label": "3 hours"
+         },
+         {
+          "value": 240,
+          "label": "4 hours"
+         },
+         {
+          "value": 1440,
+          "label": "1 day"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       },
+       {
+        "key": "appointment_evening_hour",
+        "label": "If that is too early",
+        "options": [
+         {
+          "value": 17,
+          "label": "Evening before, 5 pm"
+         },
+         {
+          "value": 18,
+          "label": "Evening before, 6 pm"
+         },
+         {
+          "value": 19,
+          "label": "Evening before, 7 pm"
+         },
+         {
+          "value": 20,
+          "label": "Evening before, 8 pm"
+         }
+        ],
+        "only_with": null,
+        "beside": true
+       },
+       {
+        "key": "appointment_reply_wait_minutes",
+        "label": "No reply? Call after",
+        "options": [
+         {
+          "value": 15,
+          "label": "15 minutes"
+         },
+         {
+          "value": 30,
+          "label": "30 minutes"
+         },
+         {
+          "value": 45,
+          "label": "45 minutes"
+         },
+         {
+          "value": 60,
+          "label": "1 hour"
+         }
+        ],
+        "only_with": {
+         "key": "appointment_reminder_by",
+         "values": [
+          "both"
+         ]
+        },
+        "beside": false
+       },
+       {
+        "key": "appointment_tries",
+        "label": "No answer? Call again",
+        "options": [
+         {
+          "value": 0,
+          "label": "No"
+         },
+         {
+          "value": 1,
+          "label": "Once"
+         },
+         {
+          "value": 2,
+          "label": "Twice"
+         },
+         {
+          "value": 3,
+          "label": "3 times"
+         }
+        ],
+        "only_with": {
+         "key": "appointment_reminder_by",
+         "values": [
+          "call",
+          "both"
+         ]
+        },
+        "beside": false
+       },
+       {
+        "key": "appointment_retry_minutes",
+        "label": "After",
+        "options": [
+         {
+          "value": 10,
+          "label": "10 minutes"
+         },
+         {
+          "value": 20,
+          "label": "20 minutes"
+         },
+         {
+          "value": 30,
+          "label": "30 minutes"
+         },
+         {
+          "value": 60,
+          "label": "1 hour"
+         }
+        ],
+        "only_with": {
+         "key": "appointment_tries",
+         "values": [
+          1,
+          2,
+          3
+         ]
+        },
+        "beside": true
+       }
+      ],
+      "used_by": 0,
+      "waits_for": null
+     },
+     {
+      "id": "booking-late",
+      "label": "If they do not come",
+      "line": "Call or WhatsApp",
+      "master": "client_booking_late_on",
+      "starting": [
+       {
+        "key": "appointment_late_on",
+        "label": "Starts as",
+        "options": [
+         {
+          "value": true,
+          "label": "On"
+         },
+         {
+          "value": false,
+          "label": "Off"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       },
+       {
+        "key": "appointment_late_by",
+        "label": "Reach them by",
+        "options": [
+         {
+          "value": "call",
+          "label": "Call"
+         },
+         {
+          "value": "whatsapp",
+          "label": "WhatsApp"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       },
+       {
+        "key": "appointment_late_minutes",
+        "label": "After the time",
+        "options": [
+         {
+          "value": 5,
+          "label": "5 minutes"
+         },
+         {
+          "value": 10,
+          "label": "10 minutes"
+         },
+         {
+          "value": 15,
+          "label": "15 minutes"
+         },
+         {
+          "value": 20,
+          "label": "20 minutes"
+         },
+         {
+          "value": 30,
+          "label": "30 minutes"
+         },
+         {
+          "value": 60,
+          "label": "1 hour"
+         },
+         {
+          "value": 120,
+          "label": "2 hours"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       }
+      ],
+      "used_by": 0,
+      "waits_for": null
+     },
+     {
+      "id": "booking-after",
+      "label": "After the visit",
+      "line": "Call or WhatsApp",
+      "master": "client_booking_after_on",
+      "starting": [
+       {
+        "key": "appointment_after_on",
+        "label": "Starts as",
+        "options": [
+         {
+          "value": true,
+          "label": "On"
+         },
+         {
+          "value": false,
+          "label": "Off"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       },
+       {
+        "key": "appointment_after_by",
+        "label": "Reach them by",
+        "options": [
+         {
+          "value": "call",
+          "label": "Call"
+         },
+         {
+          "value": "whatsapp",
+          "label": "WhatsApp"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       },
+       {
+        "key": "appointment_after_days",
+        "label": "When",
+        "options": [
+         {
+          "value": 0,
+          "label": "Same day"
+         },
+         {
+          "value": 1,
+          "label": "1 day later"
+         },
+         {
+          "value": 2,
+          "label": "2 days later"
+         },
+         {
+          "value": 3,
+          "label": "3 days later"
+         },
+         {
+          "value": 7,
+          "label": "7 days later"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       },
+       {
+        "key": "appointment_after_hour",
+        "label": "At",
+        "options": [
+         {
+          "value": 10,
+          "label": "10 am"
+         },
+         {
+          "value": 11,
+          "label": "11 am"
+         },
+         {
+          "value": 12,
+          "label": "12 pm"
+         },
+         {
+          "value": 16,
+          "label": "4 pm"
+         },
+         {
+          "value": 18,
+          "label": "6 pm"
+         }
+        ],
+        "only_with": null,
+        "beside": true
+       }
+      ],
+      "used_by": 0,
+      "waits_for": null
+     },
+     {
+      "id": "calendar-events",
+      "label": "Events typed into Google Calendar",
+      "line": "Brought into the bookings page",
+      "master": "appointment_calendar_new_events",
+      "starting": [],
+      "used_by": 0,
+      "waits_for": null
+     }
+    ]
+   },
+   {
+    "id": "calls",
+    "label": "Calls",
+    "features": [
+     {
+      "id": "new-enquiries",
+      "label": "Call new enquiries again",
+      "line": "When nobody picks up",
+      "master": "client_new_lead_retry_on",
+      "starting": [
+       {
+        "key": "new_lead_retries",
+        "label": "No answer? Call again",
+        "options": [
+         {
+          "value": 0,
+          "label": "No"
+         },
+         {
+          "value": 1,
+          "label": "Once"
+         },
+         {
+          "value": 2,
+          "label": "Twice"
+         },
+         {
+          "value": 3,
+          "label": "3 times"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       },
+       {
+        "key": "new_lead_retry_minutes",
+        "label": "After",
+        "options": [
+         {
+          "value": 10,
+          "label": "10 minutes"
+         },
+         {
+          "value": 30,
+          "label": "30 minutes"
+         },
+         {
+          "value": 60,
+          "label": "1 hour"
+         },
+         {
+          "value": 120,
+          "label": "2 hours"
+         },
+         {
+          "value": 240,
+          "label": "4 hours"
+         },
+         {
+          "value": 1440,
+          "label": "1 day"
+         }
+        ],
+        "only_with": {
+         "key": "new_lead_retries",
+         "values": [
+          1,
+          2,
+          3
+         ]
+        },
+        "beside": true
+       }
+      ],
+      "used_by": 0,
+      "waits_for": null
+     },
+     {
+      "id": "urgent-callers",
+      "label": "Urgent callers",
+      "line": "Rings the client's team at once",
+      "master": "urgent_hand_over_for",
+      "starting": [],
+      "used_by": 0,
+      "waits_for": null
+     },
+     {
+      "id": "web-facts",
+      "label": "Facts from the web during a call",
+      "line": "Weather and public facts",
+      "master": "public_lookup_enabled",
+      "starting": [],
+      "used_by": 0,
+      "waits_for": "Save the key and the price of the web search or of the weather. Record that clients have been told."
+     }
+    ]
+   },
+   {
+    "id": "campaigns",
+    "label": "Campaigns",
+    "features": [
+     {
+      "id": "campaign-whatsapp",
+      "label": "WhatsApp after a campaign call",
+      "line": "To people who agreed to it",
+      "master": "client_campaign_whatsapp_on",
+      "starting": [
+       {
+        "key": "campaign_whatsapp_follow_up_wait_minutes",
+        "label": "After the call",
+        "options": [
+         {
+          "value": 0,
+          "label": "At once"
+         },
+         {
+          "value": 5,
+          "label": "5 minutes"
+         },
+         {
+          "value": 10,
+          "label": "10 minutes"
+         },
+         {
+          "value": 30,
+          "label": "30 minutes"
+         },
+         {
+          "value": 60,
+          "label": "1 hour"
+         },
+         {
+          "value": 120,
+          "label": "2 hours"
+         },
+         {
+          "value": 1440,
+          "label": "1 day"
+         }
+        ],
+        "only_with": null,
+        "beside": false
+       }
+      ],
+      "used_by": 0,
+      "waits_for": null
+     },
+     {
+      "id": "recorded-message",
+      "label": "Play a recorded message",
+      "line": "A call without an agent",
+      "master": "client_played_message_on",
+      "starting": [],
+      "used_by": 0,
+      "waits_for": null
+     }
+    ]
+   },
+   {
+    "id": "whatsapp",
+    "label": "WhatsApp",
+    "features": [
+     {
+      "id": "whatsapp-app",
+      "label": "Keep the WhatsApp Business app",
+      "line": "Clients use the app and WHYB Voice on one number",
+      "master": "whatsapp_coexistence_enabled",
+      "starting": [],
+      "used_by": 0,
+      "waits_for": null
+     }
+    ]
+   }
+  ]
+ },
+ "fields": [
+  {
+   "key": "urgent_hand_over_for",
+   "env_var": "URGENT_HAND_OVER_FOR",
+   "value": null,
+   "source": "default",
+   "default": null,
+   "has_default": true,
+   "kind": "string",
+   "options": [
+    {
+     "value": "all",
+     "label": "Every client",
+     "hint": "New ones too.",
+     "provider": null,
+     "unavailable_reason": null
+    }
+   ],
+   "nullable": true,
+   "control": {
+    "kind": "entity_picker",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": 2000,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": "tenants",
+    "multiple": true,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Accounts whose agents connect urgent callers",
+   "description": "Their owners see urgent calls, and their agents ring the team for one.",
+   "details": "Choose one account and prove it on real calls before choosing every client. An owner still switches urgent calls on for each agent and picks who is rung. Nobody is chosen to begin with.",
+   "section": "voice-engine",
+   "subsection": "hand-over",
+   "feature": null,
+   "engine_scope": "Used only when the voice engine is our own call loop.",
+   "used_by_current_engine": false,
+   "editable": true,
+   "applies": "live_agents",
+   "caveat": "saving it tells the chosen accounts' agents to connect urgent callers as soon as it is saved; a call already in progress finishes on the previous value and the next call, including the next dial of a running campaign, uses the new one.",
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "public_lookup_enabled",
+   "env_var": "PUBLIC_LOOKUP_ENABLED",
+   "value": false,
+   "source": "default",
+   "default": false,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "high",
+    "risk_reason": "On, agents whose owner switched it on send callers' questions to the search and weather companies. We pay for each."
+   },
+   "label": "Look public facts up on calls",
+   "description": "Agents whose owner switched it on may check the web and the weather.",
+   "details": "Needs a key and a price for at least one source, and clients told. The panel above lists what is missing. Off, no call is offered it.",
+   "section": "public-lookups",
+   "subsection": "use",
+   "feature": null,
+   "engine_scope": "Used only when the voice engine is our own call loop.",
+   "used_by_current_engine": false,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "new_lead_retries",
+   "env_var": "NEW_LEAD_RETRIES",
+   "value": 2,
+   "source": "default",
+   "default": 2,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "calls",
+    "minimum": "0",
+    "minimum_exclusive": false,
+    "maximum": "3",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "0 to 3.",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Call a new person again",
+   "description": "How many more tries when a new person does not pick up.",
+   "details": "For new clients. Each client can change its own.",
+   "section": "calling-limits",
+   "subsection": "limits",
+   "feature": "new-enquiries",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "new_lead_retry_minutes",
+   "env_var": "NEW_LEAD_RETRY_MINUTES",
+   "value": 60,
+   "source": "default",
+   "default": 60,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "minutes",
+    "minimum": "10",
+    "minimum_exclusive": false,
+    "maximum": "1440",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "10 to 1440 (a day).",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Between those tries",
+   "description": "How long to wait before calling a new person again.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "limits",
+   "feature": "new-enquiries",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "client_bookings_on",
+   "env_var": "CLIENT_BOOKINGS_ON",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Bookings page",
+   "description": "Clients can keep their bookings here, with the calls and messages of each.",
+   "details": "Off, nobody is called or messaged about a booking. What agents book on calls is still kept.",
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "bookings",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "client_booking_message_on",
+   "env_var": "CLIENT_BOOKING_MESSAGE_ON",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Message when they book",
+   "description": "Clients can send a WhatsApp with the time and address.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-message",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "client_booking_reminder_on",
+   "env_var": "CLIENT_BOOKING_REMINDER_ON",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Reminder before the time",
+   "description": "Clients can remind people by a call, a WhatsApp or both.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-reminder",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "client_booking_late_on",
+   "env_var": "CLIENT_BOOKING_LATE_ON",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "If they do not come",
+   "description": "Clients can call or WhatsApp people who have not come.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-late",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "client_booking_after_on",
+   "env_var": "CLIENT_BOOKING_AFTER_ON",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "After the visit",
+   "description": "Clients can call or WhatsApp people some days after they came.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-after",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "client_new_lead_retry_on",
+   "env_var": "CLIENT_NEW_LEAD_RETRY_ON",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Call new enquiries again",
+   "description": "Clients can have a new person called again when nobody picks up.",
+   "details": "Off, a new person is called once. A next try already booked is not made.",
+   "section": "calling-limits",
+   "subsection": "limits",
+   "feature": "new-enquiries",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "client_campaign_whatsapp_on",
+   "env_var": "CLIENT_CAMPAIGN_WHATSAPP_ON",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "WhatsApp after a campaign call",
+   "description": "Clients can have a campaign's calls followed by a WhatsApp.",
+   "details": "Off, one that is waiting to go is not sent.",
+   "section": "calling-limits",
+   "subsection": "limits",
+   "feature": "campaign-whatsapp",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "client_played_message_on",
+   "env_var": "CLIENT_PLAYED_MESSAGE_ON",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Play a recorded message",
+   "description": "Clients can have a campaign play a message, with no agent on the call.",
+   "details": "Off, a campaign that plays a message places no calls until its owner chooses that the agent talks.",
+   "section": "calling-limits",
+   "subsection": "messages",
+   "feature": "recorded-message",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_reminder_on",
+   "env_var": "APPOINTMENT_REMINDER_ON",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Reminder calls",
+   "description": "Call people before their booking.",
+   "details": "For a client that chose nothing. Each client can switch it.",
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-reminder",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_reminder_minutes",
+   "env_var": "APPOINTMENT_REMINDER_MINUTES",
+   "value": 120,
+   "source": "default",
+   "default": 120,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "minutes",
+    "minimum": "15",
+    "minimum_exclusive": false,
+    "maximum": "2880",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "15 to 2880 (2 days).",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Reminder, before the booking",
+   "description": "How many minutes before the time the reminder call goes out.",
+   "details": "Too early to call by the clock? It goes the evening before instead.",
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-reminder",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_evening_hour",
+   "env_var": "APPOINTMENT_EVENING_HOUR",
+   "value": 19,
+   "source": "default",
+   "default": 19,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "o'clock, 24-hour",
+    "minimum": "16",
+    "minimum_exclusive": false,
+    "maximum": "20",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "16 (4 pm) to 20 (8 pm).",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Reminder the evening before, at",
+   "description": "Used when the reminder would fall outside calling hours.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-reminder",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_tries",
+   "env_var": "APPOINTMENT_TRIES",
+   "value": 1,
+   "source": "default",
+   "default": 1,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "calls",
+    "minimum": "0",
+    "minimum_exclusive": false,
+    "maximum": "3",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "0 to 3.",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Reminder tries after the first",
+   "description": "How many more times to call when nobody answers.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-reminder",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_retry_minutes",
+   "env_var": "APPOINTMENT_RETRY_MINUTES",
+   "value": 20,
+   "source": "default",
+   "default": 20,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "minutes",
+    "minimum": "10",
+    "minimum_exclusive": false,
+    "maximum": "240",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "10 to 240.",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Between reminder tries",
+   "description": "How long to wait before calling again.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-reminder",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_late_on",
+   "env_var": "APPOINTMENT_LATE_ON",
+   "value": false,
+   "source": "default",
+   "default": false,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Late calls",
+   "description": "Call people who have not come.",
+   "details": "Off, because a client must mark who has arrived. Each client can switch it.",
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-late",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_late_minutes",
+   "env_var": "APPOINTMENT_LATE_MINUTES",
+   "value": 10,
+   "source": "default",
+   "default": 10,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "minutes",
+    "minimum": "5",
+    "minimum_exclusive": false,
+    "maximum": "120",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "5 to 120.",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Late call, after the time",
+   "description": "How many minutes after the booked time the late call goes out.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-late",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_booked_message_on",
+   "env_var": "APPOINTMENT_BOOKED_MESSAGE_ON",
+   "value": false,
+   "source": "default",
+   "default": false,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "WhatsApp when they book",
+   "description": "Send the time in writing once somebody books.",
+   "details": "Off, because Meta charges the client. Each client can switch it.",
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-message",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_booked_message_address",
+   "env_var": "APPOINTMENT_BOOKED_MESSAGE_ADDRESS",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Address in that WhatsApp",
+   "description": "Add where to come, if the client has given an address.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-message",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_reminder_by",
+   "env_var": "APPOINTMENT_REMINDER_BY",
+   "value": "call",
+   "source": "default",
+   "default": "call",
+   "has_default": true,
+   "kind": "enum",
+   "options": [
+    {
+     "value": "call",
+     "label": "A call",
+     "hint": null,
+     "provider": null,
+     "unavailable_reason": null
+    },
+    {
+     "value": "whatsapp",
+     "label": "A WhatsApp",
+     "hint": null,
+     "provider": null,
+     "unavailable_reason": null
+    },
+    {
+     "value": "both",
+     "label": "WhatsApp, then a call",
+     "hint": null,
+     "provider": null,
+     "unavailable_reason": null
+    }
+   ],
+   "nullable": false,
+   "control": {
+    "kind": "select",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Remind them by",
+   "description": "A call, a WhatsApp, or a WhatsApp and then a call if they do not reply.",
+   "details": "Nobody gets a WhatsApp who has not agreed to one. Each client can choose.",
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-reminder",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_reply_wait_minutes",
+   "env_var": "APPOINTMENT_REPLY_WAIT_MINUTES",
+   "value": 30,
+   "source": "default",
+   "default": 30,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "minutes",
+    "minimum": "10",
+    "minimum_exclusive": false,
+    "maximum": "240",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "10 to 240.",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Wait for a WhatsApp reply",
+   "description": "How long before they are called instead, where both are used.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-reminder",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_late_by",
+   "env_var": "APPOINTMENT_LATE_BY",
+   "value": "call",
+   "source": "default",
+   "default": "call",
+   "has_default": true,
+   "kind": "enum",
+   "options": [
+    {
+     "value": "call",
+     "label": "A call",
+     "hint": null,
+     "provider": null,
+     "unavailable_reason": null
+    },
+    {
+     "value": "whatsapp",
+     "label": "A WhatsApp",
+     "hint": null,
+     "provider": null,
+     "unavailable_reason": null
+    }
+   ],
+   "nullable": false,
+   "control": {
+    "kind": "select",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "People who have not come, by",
+   "description": "A call or a WhatsApp.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-late",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_after_on",
+   "env_var": "APPOINTMENT_AFTER_ON",
+   "value": false,
+   "source": "default",
+   "default": false,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "A word after the visit",
+   "description": "Reach people marked as arrived, some days later.",
+   "details": "Each client can switch it.",
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-after",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_after_by",
+   "env_var": "APPOINTMENT_AFTER_BY",
+   "value": "whatsapp",
+   "source": "default",
+   "default": "whatsapp",
+   "has_default": true,
+   "kind": "enum",
+   "options": [
+    {
+     "value": "call",
+     "label": "A call",
+     "hint": null,
+     "provider": null,
+     "unavailable_reason": null
+    },
+    {
+     "value": "whatsapp",
+     "label": "A WhatsApp",
+     "hint": null,
+     "provider": null,
+     "unavailable_reason": null
+    }
+   ],
+   "nullable": false,
+   "control": {
+    "kind": "select",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "After the visit, by",
+   "description": "A call or a WhatsApp.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-after",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_after_days",
+   "env_var": "APPOINTMENT_AFTER_DAYS",
+   "value": 1,
+   "source": "default",
+   "default": 1,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "days",
+    "minimum": "0",
+    "minimum_exclusive": false,
+    "maximum": "7",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "0 to 7.",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "After the visit, days later",
+   "description": "At 0, on the same day.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-after",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_after_hour",
+   "env_var": "APPOINTMENT_AFTER_HOUR",
+   "value": 11,
+   "source": "default",
+   "default": 11,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "o'clock, 24-hour",
+    "minimum": "9",
+    "minimum_exclusive": false,
+    "maximum": "20",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "9 (9 am) to 20 (8 pm).",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "After the visit, at",
+   "description": "The hour it goes out.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "booking-after",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_duration_minutes",
+   "env_var": "APPOINTMENT_DURATION_MINUTES",
+   "value": 30,
+   "source": "default",
+   "default": 30,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "number",
+    "unit": "minutes",
+    "minimum": "5",
+    "minimum_exclusive": false,
+    "maximum": "480",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "5 to 480.",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "A booking lasts",
+   "description": "Used when nobody says how long.",
+   "details": null,
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "bookings",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "appointment_calendar_new_events",
+   "env_var": "APPOINTMENT_CALENDAR_NEW_EVENTS",
+   "value": true,
+   "source": "default",
+   "default": true,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Bring in events clients type into Google",
+   "description": "Only events with a phone number in them.",
+   "details": "Off stops it for every client. Each client can turn it off for itself.",
+   "section": "calling-limits",
+   "subsection": "appointments",
+   "feature": "calendar-events",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "whatsapp_coexistence_enabled",
+   "env_var": "WHATSAPP_COEXISTENCE_ENABLED",
+   "value": false,
+   "source": "default",
+   "default": false,
+   "has_default": true,
+   "kind": "boolean",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "switch",
+    "unit": null,
+    "minimum": null,
+    "minimum_exclusive": false,
+    "maximum": null,
+    "step": null,
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": null,
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Offer WhatsApp Business app users coexistence",
+   "description": "Clients keep the WhatsApp Business app beside us.",
+   "details": "Off until Meta allows it. Waits on Meta confirming coexistence for Indian numbers.",
+   "section": "integrations",
+   "subsection": "client_whatsapp",
+   "feature": "whatsapp-app",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": null,
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  },
+  {
+   "key": "campaign_whatsapp_follow_up_wait_minutes",
+   "env_var": "CAMPAIGN_WHATSAPP_FOLLOW_UP_WAIT_MINUTES",
+   "value": 10,
+   "source": "default",
+   "default": 10,
+   "has_default": true,
+   "kind": "integer",
+   "options": [],
+   "nullable": false,
+   "control": {
+    "kind": "duration",
+    "unit": "minutes",
+    "minimum": "0",
+    "minimum_exclusive": false,
+    "maximum": "1440",
+    "step": "1",
+    "min_length": null,
+    "max_length": null,
+    "pattern": null,
+    "placeholder": null,
+    "help": "0 to 1,440 (a day).",
+    "source": null,
+    "multiple": false,
+    "risk": "standard",
+    "risk_reason": null
+   },
+   "label": "Wait before a campaign's WhatsApp follow-up",
+   "description": "How long after a campaign call ends its WhatsApp follow-up sends.",
+   "details": "0 sends at once. Follow-ups already set up keep their own wait.",
+   "section": "calling-limits",
+   "subsection": "limits",
+   "feature": "campaign-whatsapp",
+   "engine_scope": null,
+   "used_by_current_engine": true,
+   "editable": true,
+   "applies": "live",
+   "caveat": "read when a campaign's WhatsApp follow-up is set up; one already made keeps its wait",
+   "etag": "\"0\"",
+   "updated_by": null,
+   "updated_at": null,
+   "note": null
+  }
+ ]
+}

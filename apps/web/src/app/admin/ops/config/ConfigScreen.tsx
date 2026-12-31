@@ -192,7 +192,7 @@ function ConfigFrame({
       {config && (
         <ConfigSearchBar
           filter={filter}
-          unset={config.fields.filter((field) => field.used_by_current_engine && isUnset(field)).length}
+          unset={config.fields.filter((field) => !field.feature && field.used_by_current_engine && isUnset(field)).length}
           onChange={setFilter}
         />
       )}

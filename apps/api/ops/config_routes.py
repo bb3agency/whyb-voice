@@ -149,6 +149,7 @@ from apps.api.core.settings import (
 )
 from apps.api.core.stepup import StepUpGate
 from apps.api.engine import get_engine
+from apps.api.ops.client_features import feature_of
 from apps.api.ops.config_catalog import SECTIONS, meta_for
 from apps.api.ops.config_controls import choices_for, control_for
 from apps.api.ops.config_service import (
@@ -379,6 +380,9 @@ class ConfigFieldOut(BaseModel):
     #: The `ConfigSectionOut.id` and subsection id this setting is shown under.
     section: str
     subsection: str
+    #: The feature it belongs to on the Client features page (`ops/client_features`), which is where
+    #: it is then shown and changed; null for a setting of this screen.
+    feature: str | None
     #: When only some engines read this setting, the sentence that says which; else null.
     engine_scope: str | None
     #: False when `engine_scope` excludes the engine this deployment runs, so the value has
@@ -589,6 +593,7 @@ def _control(field: ConfigField) -> ConfigControlOut:
 
 def _out(field: ConfigField, engine: EngineInForce) -> ConfigFieldOut:
     meta = meta_for(field.key)
+    feature = feature_of().get(field.key)
     name, capabilities = engine
     scope = meta.used_when
     in_use = scope is None or capabilities is None or scope.applies(name, capabilities)
@@ -608,6 +613,7 @@ def _out(field: ConfigField, engine: EngineInForce) -> ConfigFieldOut:
         details=meta.details,
         section=meta.section,
         subsection=meta.subsection,
+        feature=feature,
         engine_scope=scope.sentence if scope else None,
         used_by_current_engine=in_use,
         editable=field.editable,
@@ -676,7 +682,7 @@ def _sections(fields: list[ConfigFieldOut]) -> list[ConfigSectionOut]:
 
     Subsections are served the same way, so an empty heading never renders.
     """
-    used = {(field.section, field.subsection) for field in fields}
+    used = {(field.section, field.subsection) for field in fields if field.feature is None}
     out: list[ConfigSectionOut] = []
     for section in SECTIONS:
         subsections = [

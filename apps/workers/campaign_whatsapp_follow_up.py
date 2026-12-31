@@ -41,6 +41,7 @@ from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
+from apps.api.core.settings import get_settings
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
@@ -245,7 +246,11 @@ async def write_campaign_whatsapp_follow_up(ctx: dict[str, Any], payload: dict[s
 
 
 async def _run(tenant_id: UUID, campaign_id: UUID) -> str:
-    campaign = await _read(tenant_id, campaign_id)
+    campaign = (
+        await _read(tenant_id, campaign_id)
+        if get_settings().client_campaign_whatsapp_on
+        else "unavailable"
+    )
     if isinstance(campaign, str):
         await _finish(tenant_id, campaign_id, "failed", campaign)
         return campaign

@@ -49,6 +49,7 @@ from apps.api.core.alerting import record_compliance_block
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine.dial_lines import LINES_BUSY_RULE
 from apps.api.engine.outage import ENGINE_DOWN_CODES
@@ -241,6 +242,20 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
             if wanted == "being_written":
                 await callbacks.defer(
                     session, callback.id, rule=JUST_SPOKEN_RULE, reason=JUST_SPOKEN_REASON
+                )
+                continue
+            if (
+                attempt is not None
+                and attempt[0] > 0
+                and not get_settings().client_new_lead_retry_on
+            ):
+                # Calling new people again is off for every client (D-1403); a Follow-up's own try
+                # was asked about above.
+                await callbacks.settle(
+                    session,
+                    callback.id,
+                    status="cancelled",
+                    reason=follow_up_runner.STALE_CALLBACK_REASON,
                 )
                 continue
             # A RETRY OF A NEW LEAD'S CALL (D-716) was booked before the last try's outcome

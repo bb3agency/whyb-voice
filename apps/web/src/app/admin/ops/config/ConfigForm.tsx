@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, Check, CheckCircle2, RotateCcw } from "lucide-react";
+import { ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
 
 import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "@/app/admin/ops/FormFoot";
 import { useLanded } from "@/app/admin/useLanded";
@@ -9,7 +9,7 @@ import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { TypedConfirmation, confirmationMatches } from "@/components/typedConfirmation";
-import { FIELD, FIELD_LABEL, NoticeBox, SECONDARY_BUTTON } from "@/components/ui";
+import { FIELD_LABEL, NoticeBox, SECONDARY_BUTTON } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { cardRefusalSentences } from "@/lib/api/opsRateCard";
 import {
@@ -24,6 +24,7 @@ import {
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { AppliesLine } from "./AppliesLine";
+import { ReasonField, reasonMissing } from "./ReasonField";
 import { ConfigInput, drawsOwnError } from "./ConfigInput";
 import {
   confirmPhrase,
@@ -39,21 +40,6 @@ import {
 } from "./configControl";
 import { canReset, etagOf, resetLabel, storedIsIgnored } from "./configField";
 import { useDisplayValue } from "./useDisplayValue";
-
-/** The server's minimum for a reason (`ConfigSetIn.reason`). */
-const REASON_MIN = 3;
-
-/** The pill that opens a box for a reason of the operator's own. */
-const OTHER = "Other";
-
-/**
- * A one-tap reason as a quiet pill. Not `FilterChip`, whose `capitalize` would turn
- * "Correcting a mistake" into title case; the same shape and tones otherwise.
- */
-const REASON_PILL =
-  "press inline-flex items-center gap-1 rounded-full border px-3 py-1 text-meta touch:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2";
-const REASON_PILL_ON = "border-ink/60 bg-ink/[0.06] font-semibold text-ink";
-const REASON_PILL_OFF = "border-line text-ink-muted hover:bg-ink/[0.04] hover:text-ink";
 
 /**
  * Changing ONE setting: the new value in the control that fits it, a before → after
@@ -91,7 +77,6 @@ export function ConfigForm({
   const ids = useId();
   const inputId = `${ids}-value`;
   const errorId = `${ids}-error`;
-  const reasonId = `${ids}-reason`;
   const confirmId = `confirm-config-${field.key}`;
 
   const [mode, setMode] = useState<"set" | "revert">("set");
@@ -101,7 +86,6 @@ export function ConfigForm({
   );
   const [draft, setDraft] = useState(opened);
   const [reason, setReason] = useState(() => firstReason(field));
-  const [writesOwn, setWritesOwn] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [triedSave, setTriedSave] = useState(false);
   /** The draft the server last refused, so its words are shown only beside that draft. */
@@ -149,7 +133,7 @@ export function ConfigForm({
       ? serverFieldMessage(field, save.error instanceof ApiProblem ? save.error : null)
       : null;
   const valueProblem = typedProblem ?? serverProblem;
-  const reasonProblem = reason.trim().length >= REASON_MIN ? null : "Say why, in a few words.";
+  const reasonProblem = reasonMissing(reason);
   /** The server asked whether this very figure is meant; the next press says yes. */
   const askedIfSure = refusedDraft === draft && isFarRate(save.error);
   const pending = save.isPending || revert.isPending;
@@ -170,10 +154,6 @@ export function ConfigForm({
     (storedIsIgnored(field) || JSON.stringify(field.value) !== JSON.stringify(field.default));
 
   const button = useRef<HTMLButtonElement>(null);
-  const ownReason = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (writesOwn) ownReason.current?.focus();
-  }, [writesOwn]);
   /** Counts the steps that took the pressed control away, so focus goes on to what is next. */
   const [step, setStep] = useState(0);
   useEffect(() => {
@@ -345,45 +325,12 @@ export function ConfigForm({
 
         {/* 3 · the reason, which is the audit log, and the typed confirmation. */}
         {!reverting && (
-          <fieldset className="min-w-0 border-t border-line pt-5">
-            <legend className="sr-only">Why are you changing it?</legend>
-            <p aria-hidden className={FIELD_LABEL}>
-              Why are you changing it?
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {[...presets, OTHER].map((preset) => {
-                const on = preset === OTHER ? writesOwn : !writesOwn && reason === preset;
-                return (
-                  <button
-                    key={preset}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => {
-                      setWritesOwn(preset === OTHER);
-                      setReason(preset === OTHER ? "" : preset);
-                    }}
-                    className={`${REASON_PILL} ${on ? REASON_PILL_ON : REASON_PILL_OFF}`}
-                  >
-                    {on && <Check aria-hidden className="h-3 w-3" />}
-                    {preset}
-                  </button>
-                );
-              })}
-            </div>
-            {writesOwn && (
-              <input
-                id={reasonId}
-                aria-label="Why are you changing it?"
-                ref={ownReason}
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                maxLength={500}
-                placeholder="Write your own reason"
-                aria-invalid={(triedSave && reasonProblem !== null) || undefined}
-                className={`${FIELD} mt-2`}
-              />
-            )}
-          </fieldset>
+          <ReasonField
+            presets={presets}
+            reason={reason}
+            onReason={setReason}
+            invalid={triedSave && reasonProblem !== null}
+          />
         )}
 
         {high && changed && sureOfValue && !conflicted && (
