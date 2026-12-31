@@ -15,7 +15,7 @@ The switch itself is two ordinary settings in the ops console (`platform_fee_ena
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from typing import Annotated, Final, Literal
 from uuid import UUID
@@ -35,6 +35,7 @@ from apps.api.billing.payments import (
     payments_not_configured,
     razorpay_orders,
 )
+from apps.api.billing.plans import IST
 from apps.api.billing.platform_fee import (
     GRACE_PERIOD,
     NOTES_CHARGE_KEY,
@@ -52,7 +53,7 @@ from apps.api.billing.platform_fee import (
     record_payment,
     set_waiver,
 )
-from apps.api.billing.service import to_paise
+from apps.api.billing.service import refuse_unpaid_day, to_paise
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
 from apps.api.core.context import Principal
@@ -98,8 +99,11 @@ class FeeChargeOut(Strict):
     #: When outbound calling pauses if this fee is still unpaid.
     grace_ends_at: datetime
     status: FeeStatus
+    #: When it was paid. A bank transfer recorded with its day reads midnight in India of it.
     paid_at: datetime | None
     payment_method: str | None
+    #: When we wrote the payment down.
+    recorded_at: datetime | None = None
 
 
 class PlatformFeeOut(Strict):
@@ -152,6 +156,8 @@ class ManualFeePaymentIn(Strict):
     reference: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)
     ]
+    #: The day the bank statement says it was paid, in India; null counts it as paid now.
+    paid_on: date | None = None
 
 
 class FeePaymentOut(Strict):
@@ -178,6 +184,7 @@ def _charge_out(
         status=fee_status(charge, at=at, exemption=exemption, switch=fee_switch()),
         paid_at=charge.paid_at,
         payment_method=charge.payment_method,
+        recorded_at=charge.recorded_at,
     )
 
 
@@ -469,8 +476,9 @@ async def record_manual_fee_payment(
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> FeePaymentOut:
     # Step-up (D-731): recording a fee paid by bank transfer marks money owed as settled.
-    step_up.require(x_confirm_action, fee_payment_confirmation(tenant_id, charge_id))
     at = datetime.now(UTC)
+    refuse_unpaid_day(payload.paid_on, at=at)
+    step_up.require(x_confirm_action, fee_payment_confirmation(tenant_id, charge_id))
     async with tenant_session(tenant_id) as scoped:
         await _require_tenant(scoped, tenant_id)
         charge = await read_charge(scoped, tenant_id=tenant_id, charge_id=charge_id)
@@ -483,7 +491,11 @@ async def record_manual_fee_payment(
             amount_inr=charge.amount_inr,
             method="manual",
             payment_ref=payload.reference,
-            paid_at=at,
+            paid_at=(
+                at
+                if payload.paid_on is None
+                else datetime.combine(payload.paid_on, time(0), tzinfo=IST)
+            ),
             recorded_by=principal.user_id,
         )
         if recorded:
@@ -495,7 +507,11 @@ async def record_manual_fee_payment(
                 object_type="monthly_fee_charges",
                 object_id=str(charge.id),
                 ip=client_request_ip(request),
-                summary={"period": charge.period, "reference": payload.reference.strip()},
+                summary={
+                    "period": charge.period,
+                    "reference": payload.reference.strip(),
+                    "paid_on": None if payload.paid_on is None else payload.paid_on.isoformat(),
+                },
             )
         settled = await read_charge(scoped, tenant_id=tenant_id, charge_id=charge_id)
         exemption = await charge_exemption(scoped, tenant_id=tenant_id, charge=charge, at=at)

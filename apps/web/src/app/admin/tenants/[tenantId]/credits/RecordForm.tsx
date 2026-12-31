@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { DatePicker } from "@/components/arc/calendar";
+import { formatDateShort } from "@/components/arc/ist-dates";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import {
   FIELD,
@@ -25,6 +27,7 @@ import {
 } from "@/lib/api/credits";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
+import { istDateStamp } from "@/lib/istTime";
 
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -67,9 +70,11 @@ interface Draft {
   /** Typed a second time. Double keying. */
   confirm: string;
   note: string;
+  /** `YYYY-MM-DD`, or "" while nobody has said. Never guessed: today is only when it is typed in. */
+  paidOn: string;
 }
 
-const EMPTY: Draft = { amount: "", reference: "", confirm: "", note: "" };
+const EMPTY: Draft = { amount: "", reference: "", confirm: "", note: "", paidOn: "" };
 
 export function RecordForm({
   clientName,
@@ -132,6 +137,14 @@ export function RecordForm({
         value: draft.amount,
         writable: false,
         help: "Transcribed from the statement by a human. Never machine-filled.",
+      },
+      {
+        id: "topup-paid-on",
+        label: "Paid on",
+        type: "text",
+        value: draft.paidOn,
+        writable: false,
+        help: "The day on the bank statement, read off it by a human. Never machine-filled.",
       },
       { id: "topup-note", label: "Note", type: "textarea", value: draft.note },
     ],
@@ -234,6 +247,7 @@ export function RecordForm({
               amountInr: amount,
               paymentRef: reference,
               note: draft.note.trim() === "" ? null : draft.note.trim(),
+              paidOn: draft.paidOn === "" ? null : draft.paidOn,
             },
             // The receipt takes the form's place. "Record another" opens an empty one: a form
             // still holding a reference the server has answered for invites a second click
@@ -301,10 +315,19 @@ export function RecordForm({
             />
           </Field>
 
+          <DatePicker
+            label="Paid on (optional)"
+            max={istDateStamp()}
+            value={draft.paidOn || null}
+            onChange={(day) => set("paidOn", day ?? "")}
+            disabled={!write.allowed}
+            clearable
+          />
+
           <Field
             label="Note (optional)"
             id="topup-note"
-            hint="The statement date, say."
+            hint="Which account it came from, say."
             why="Kept on the entry for the next person who reads this wallet."
             error={null}
           >
@@ -391,7 +414,8 @@ function Outcome({ result }: { result: TopUpResult }) {
       >
         <p className="mt-1">
           <span className="font-mono">{result.payment_ref}</span> was already on this
-          wallet for {formatINRExact(result.amount_inr)}. Nothing moved; the balance is{" "}
+          wallet for {formatINRExact(result.amount_inr)}
+          {result.paid_on ? `, paid on ${formatDateShort(result.paid_on)}` : ""}. Nothing moved; the balance is{" "}
           {formatINRExact(result.balance_inr)}.{" "}
           <span className="font-semibold">The client was not credited twice.</span>
         </p>
@@ -406,7 +430,8 @@ function Outcome({ result }: { result: TopUpResult }) {
       title={`Recorded: ${formatINRExact(result.amount_inr)} credited`}
     >
       <p className="mt-1">
-        Against <span className="break-all font-mono">{result.payment_ref}</span>. The wallet now
+        Against <span className="break-all font-mono">{result.payment_ref}</span>
+        {result.paid_on ? `, paid on ${formatDateShort(result.paid_on)}` : ""}. The wallet now
         holds {formatINRExact(result.balance_inr)}
         {result.is_low ? ", which is still under the low-balance line." : "."}
       </p>

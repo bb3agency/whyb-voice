@@ -240,8 +240,8 @@ class TrialStatusOut(TrialOut):
     #: Usage rows `cost_to_us_inr` leaves out because nobody recorded a rate for them. Above
     #: zero, that cost is a floor, and it is never shown as ₹0.
     unpriced_rows: int
-    #: Test-call minutes used so far (D-697), rounded up to whole minutes.
-    minutes_used: int
+    #: Test-call minutes used so far (D-697), in the bill's 30-second steps.
+    minutes_used: float
 
 
 def _out(state: TrialState, *, at: datetime) -> TrialOut:

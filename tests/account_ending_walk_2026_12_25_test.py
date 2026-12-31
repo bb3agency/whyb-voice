@@ -7,12 +7,14 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import pytest
 from apps.api.admin.closure_routes import close_account_confirmation
 from apps.api.billing.payments import CapturedPayment, credit_captured_payment
+from apps.api.billing.service import record_entry
 from apps.api.campaigns import number_holds as holds
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
@@ -463,3 +465,31 @@ async def test_reopening_rings_nobody_promised_a_call_back_before_the_closing(
     )
     told = await _read_mail(tenant_id, mailbox)
     assert told and all("3 calls that were waiting were not made" in m["body"] for m in told)
+
+
+@pytest.mark.parametrize("grace_days", [30, 0])
+@pytest.mark.parametrize(
+    ("credit", "said"),
+    [("1234.50", "Unused credit: ₹1,234.50. You lose it. It is not paid back."), (None, None)],
+)
+async def test_the_closing_email_says_that_unused_credit_is_not_paid_back(
+    credit: str | None, said: str | None, grace_days: int, mailbox: Mailbox
+) -> None:
+    """In the words of the screen that closes it (D-1375); nothing is said of credit there is
+    none of."""
+    tenant_id, _agent = await _tenant()
+    if credit is not None:
+        async with tenant_session(tenant_id) as session:
+            await record_entry(
+                session, tenant_id=tenant_id, delta=Decimal(credit), reason="grant", ref="gift"
+            )
+    await _close(await _admin(), tenant_id, grace_days=grace_days)
+    (mail,) = [m for m in await _read_mail(tenant_id, mailbox) if "is closed" in m["subject"]]
+    assert (said in mail["body"]) if said else ("credit" not in mail["body"])
+
+
+def test_the_close_screen_says_the_same_words() -> None:
+    screen = Path(
+        "apps/web/src/app/c/[slug]/settings/close-account/CloseAccountScreen.tsx"
+    ).read_text(encoding="utf-8")
+    assert "You lose it. It is not paid back." in screen

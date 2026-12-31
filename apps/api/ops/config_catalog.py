@@ -2589,6 +2589,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Unless they chose their own line. A warning only: calls stop when credit runs "
         "out.",
     ),
+    "calls_past_credit_alarm_inr": _m(
+        "billing",
+        "payments",
+        "Tell us when calls run past a client's credit by",
+        "Our team is alarmed, once until that client has credit again.",
+        details="An alarm only: new calls already stop at zero, and calls under way then are not "
+        "cut.",
+    ),
     "credit_pack_expiry_months": _m(
         "billing",
         "prices",
@@ -3916,6 +3924,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "commitment_from_inr": ControlHint(unit="rupees"),
     "commitment_offer_days": ControlHint(unit="days"),
     "wallet_low_balance_default_inr": ControlHint(unit="rupees"),
+    "calls_past_credit_alarm_inr": ControlHint(unit="rupees"),
     "qa_sample_percent": ControlHint(unit="percent", help="1 to 100."),
     "agent_call_cap_default_seconds": ControlHint(
         kind="duration", unit="seconds", help="60 to 3,600."

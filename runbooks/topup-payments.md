@@ -341,6 +341,9 @@ All on Admin → the client → **Money**. Every line there is for good: a mista
   for the right client.
 - **Too little was credited** of a transfer: **Fix or adjust** → **A payment was for more than we recorded**, and
   type the whole amount the bank moved, not the difference.
+- **The day it was paid** is optional and beside the reference: the day on the statement, never one to come.
+  The credit lands now either way. It cannot be changed afterwards.
+- **The client is emailed** when a payment is recorded, and once for each correction of it, with both amounts.
 - **Money back for a bank transfer**: send it from the bank, then **Correct a wrong entry** for that much.
   **Refund a payment** is only for what Razorpay took.
 

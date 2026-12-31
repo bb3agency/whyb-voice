@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CalendarDays } from "lucide-react";
 
 import { StatusPill } from "@/components/admin/kit";
+import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import {
   FIELD,
@@ -21,6 +22,7 @@ import { FormEnd } from "@/components/admin/writeEnd";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { useAdminAccess } from "@/app/admin/access";
 import { adminSession } from "@/lib/api/admin";
+import { istDateStamp } from "@/lib/istTime";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import {
   feeMonth,
@@ -249,6 +251,11 @@ function WaiverForm({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee
   );
 }
 
+/** A bank transfer typed in on a later day than it was paid. */
+function recordedLater(charge: PlatformFeeCharge): boolean {
+  return charge.payment_method === "manual" && Boolean(charge.paid_at && charge.recorded_at) && formatISTDate(charge.paid_at) !== formatISTDate(charge.recorded_at);
+}
+
 function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFeeCharge }) {
   const record = useRecordFeePayment(adminSession(), tenantId);
   const recordFeedback = useActionFeedback(record, {
@@ -257,7 +264,8 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
   });
   const write = useAdminAccess("admin:tenants", "record a platform fee payment");
   const [reference, setReference] = useState("");
-  useUnsavedGuard(reference.trim() !== "");
+  const [paidOn, setPaidOn] = useState<string | null>(null);
+  useUnsavedGuard(reference.trim() !== "" || paidOn !== null);
   const copy = feeStatusCopy(charge.status);
   const open = isOwed(charge);
   const inputId = `fee-ref-${charge.id}`;
@@ -277,6 +285,7 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
         {charge.paid_at
           ? ` Paid ${formatISTDate(charge.paid_at)}${charge.payment_method === "manual" ? " by bank transfer" : " online"}.`
           : null}
+        {recordedLater(charge) ? ` Recorded ${formatISTDate(charge.recorded_at)}.` : null}
       </p>
       {open && (
         <form
@@ -285,8 +294,13 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
           onSubmit={(event) => {
             event.preventDefault();
             record.mutate(
-              { chargeId: charge.id, reference: reference.trim() },
-              { onSuccess: () => setReference("") },
+              { chargeId: charge.id, reference: reference.trim(), paidOn },
+              {
+                onSuccess: () => {
+                  setReference("");
+                  setPaidOn(null);
+                },
+              },
             );
           }}
         >
@@ -312,6 +326,17 @@ function ChargeRow({ tenantId, charge }: { tenantId: string; charge: PlatformFee
               className={FIELD}
             />
           </div>
+          <DatePicker
+            label="Paid on (optional)"
+            max={istDateStamp()}
+            value={paidOn}
+            onChange={(day) => {
+              setPaidOn(day);
+              resetIfSettled(record);
+            }}
+            disabled={!write.allowed}
+            clearable
+          />
           <ActionButton
             type="submit"
             variant="secondary"

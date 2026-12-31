@@ -46,10 +46,11 @@ class TrialPanelOut(BaseModel):
     status: str | None = None
     ends_at: datetime | None = None
     days_remaining: int | None = None
-    #: The free test-call minutes, used and left. Null on a trial with no minutes cap.
+    #: The free test-call minutes, used and left, in the bill's 30-second steps (3.5 is seven
+    #: of them). Null on a trial with no minutes cap.
     free_minutes: int | None = None
-    minutes_used: int = 0
-    minutes_left: int | None = None
+    minutes_used: float = 0
+    minutes_left: float | None = None
     calls_today: int = 0
     daily_cap: int = 0
     #: The longest one test call may run, in seconds. For a paying account this is the shared

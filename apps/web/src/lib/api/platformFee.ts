@@ -175,7 +175,7 @@ export function useSetFeeWaiver(session: Session, tenantId: string) {
 export function useRecordFeePayment(session: Session, tenantId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ chargeId, reference }: { chargeId: string; reference: string }) =>
+    mutationFn: ({ chargeId, reference, paidOn }: { chargeId: string; reference: string; paidOn: string | null }) =>
       withActionCode(
         feePaymentConfirmation(tenantId, chargeId),
         "Recording a platform fee as paid.",
@@ -185,7 +185,7 @@ export function useRecordFeePayment(session: Session, tenantId: string) {
             `${adminPlatformFeePath(tenantId)}/${chargeId}/payments`,
             {
               method: "POST",
-              body: { reference },
+              body: { reference, paid_on: paidOn },
               confirmAction: feePaymentConfirmation(tenantId, chargeId),
             },
           ),

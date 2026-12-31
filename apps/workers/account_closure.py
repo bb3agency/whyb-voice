@@ -47,6 +47,7 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import date
+from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
 
@@ -56,6 +57,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.actions.grants import held_grants, withdraw
+from apps.api.billing.display import exact_inr
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import account_dial_blockers, credits_exhausted
 from apps.api.compliance.tenant_erasure import request_tenant_erasure
@@ -335,6 +337,7 @@ def _compose(
     out_of_credit: bool = False,
     also_stopped: str | None = None,
     switch_off: str | None = None,
+    unused_credit_inr: Decimal = Decimal("0"),
 ) -> Email:
     """The email, in the client's terms and with nothing they cannot act on.
 
@@ -441,13 +444,23 @@ def _compose(
             "An owner of the account did this from the dashboard. If it was not you, reply "
             f"straight away and we will open it again.\n\n{numbers}"
         )
+    facts = [("Reason", reason)] if reason else []
+    if unused_credit_inr > 0:
+        # The close screen's own words (`CloseAccountScreen`), kept in the record they are left.
+        facts.insert(
+            0,
+            (
+                "Unused credit",
+                f"{exact_inr(unused_credit_inr)}. You lose it. It is not paid back.",
+            ),
+        )
     return product_email(
         look="closed",
         subject=f"Your {PRODUCT} account is closed",
         preheader=preheader,
         heading="Your account is closed",
         lines=lines,
-        facts=[("Reason", reason)] if reason else [],
+        facts=facts,
         note=numbers,
         reason=account_reason(business),
     )
@@ -610,6 +623,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             if event == NOTICE_SUSPENSION_LIFTED
             else None,
             switch_off=await switch_off_words(session) if event == NOTICE_CLOSED else None,
+            unused_credit_inr=Decimal(str(payload.get("unused_credit_inr") or 0)),
         )
         transport = get_transport(
             EmailPurpose.SECURITY if event == NOTICE_ADDRESS_CHANGED else EmailPurpose.NOTIFICATIONS
@@ -827,6 +841,7 @@ async def enqueue_closure_notice(
     paused_follow_ups: int = 0,
     booking_calls_off: bool = False,
     calls_not_made: int = 0,
+    unused_credit_inr: Decimal = Decimal("0"),
 ) -> None:
     """Promise the client's notice, in the caller's transaction.
 
@@ -844,7 +859,8 @@ async def enqueue_closure_notice(
     down when it was not.
 
     `erase_on` is the IST day as `2027-01-24`; `erase_now` is a closing with no wait;
-    `by_owner` one the owner made from the dashboard. The rest
+    `by_owner` one the owner made from the dashboard; `unused_credit_inr` what the closing
+    forfeits (D-699). The rest
     belong to a reopening: whether outgoing calls are still stopped, what the closing ended
     (`closure.since_closed`) and what came back paused (`reopened.keep_quiet`), read in the
     transaction that reopened it.
@@ -867,6 +883,7 @@ async def enqueue_closure_notice(
             "paused_follow_ups": paused_follow_ups,
             "booking_calls_off": booking_calls_off,
             "calls_not_made": calls_not_made,
+            "unused_credit_inr": str(unused_credit_inr),
         },
     )
 

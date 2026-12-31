@@ -626,6 +626,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A refund has not arrived and its credit is still held",
         "One client can neither spend the amount nor has it back in their bank.",
     ),
+    "calls_past_credit": _s(
+        "A client's calls have run past its credit",
+        "One client owes us for calls already made. Its new calls are stopped.",
+    ),
     "commitment_month_short": _s(
         "A client added less than the monthly amount they committed to",
         "One client. Their price has not changed: call them first.",

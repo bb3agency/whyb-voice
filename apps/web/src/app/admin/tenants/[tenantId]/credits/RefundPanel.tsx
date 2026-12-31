@@ -8,13 +8,12 @@ import {
   NoticeBox,
   RestrictionNote,
   formatINRExact,
-  formatIST,
 } from "@/components/ui";
 import { RupeeInput } from "@/components/admin/rupeeInput";
 import { FormEnd, WriteReceipt } from "@/components/admin/writeEnd";
 import { CopyButton } from "@/components/interior/copy-button";
 import { useAdminAccess } from "@/app/admin/access";
-import { sameRupees, type Credits, type Payment } from "@/lib/api/credits";
+import { paymentWhen, sameRupees, type Credits, type Payment } from "@/lib/api/credits";
 import {
   bonusClawedBack,
   refundBlockReason,
@@ -238,7 +237,7 @@ export function RefundPanel({
             {wallet.payments.map((option: Payment) => (
               <option key={option.payment_ref} value={option.payment_ref}>
                 {option.payment_ref} · {formatINRExact(option.credited_inr)} ·{" "}
-                {formatIST(option.first_at, { year: true })}
+                {paymentWhen(option)}
               </option>
             ))}
           </select>

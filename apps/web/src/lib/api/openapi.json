@@ -37279,6 +37279,18 @@
             "title": "Period",
             "type": "string"
           },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
           "status": {
             "enum": [
               "paid",
@@ -39045,7 +39057,7 @@
       },
       "FleetSpendOut": {
         "additionalProperties": false,
-        "description": "GET /v1/admin/spend \u2014 every live client's month, worst margin first.\n\nThe totals are sums of the rows, computed here rather than queried: `usage_events` is\nFORCE RLS'd and an untenanted session sees zero rows by design, so a cross-tenant\n`SUM` is unaskable in app code and reaching for the admin DB role to get one would\nbreak hard rule 1. `billing/models.PlatformAiSpend` records the same constraint and\nthe same answer one ledger over. Each client's numbers are read INSIDE that client's\nown `tenant_session`, so no query here sees two tenants at once.",
+        "description": "GET /v1/admin/spend \u2014 the month of every live client and of each that closed in it or\nsince, worst margin first.\n\nThe totals are sums of the rows, computed here rather than queried: `usage_events` is\nFORCE RLS'd and an untenanted session sees zero rows by design, so a cross-tenant\n`SUM` is unaskable in app code and reaching for the admin DB role to get one would\nbreak hard rule 1. `billing/models.PlatformAiSpend` records the same constraint and\nthe same answer one ledger over. Each client's numbers are read INSIDE that client's\nown `tenant_session`, so no query here sees two tenants at once.",
         "properties": {
           "absorbed_other_inr": {
             "title": "Absorbed Other Inr",
@@ -39186,6 +39198,21 @@
           "cost_inr": {
             "title": "Cost Inr",
             "type": "string"
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "enum": [
+                  "closed",
+                  "erased"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended"
           },
           "margin_inr": {
             "title": "Margin Inr",
@@ -51477,6 +51504,18 @@
             "title": "Occurred At",
             "type": "string"
           },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -54433,6 +54472,18 @@
       "ManualFeePaymentIn": {
         "additionalProperties": false,
         "properties": {
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
           "reference": {
             "maxLength": 120,
             "minLength": 3,
@@ -60732,6 +60783,18 @@
             "format": "date-time",
             "title": "First At",
             "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
           },
           "payment_ref": {
             "title": "Payment Ref",
@@ -70606,6 +70669,18 @@
           "organization_name": {
             "title": "Organization Name",
             "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
           },
           "payment_ref": {
             "title": "Payment Ref",
@@ -87723,6 +87798,18 @@
             ],
             "title": "Note"
           },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
           "payment_ref": {
             "maxLength": 120,
             "minLength": 3,
@@ -87882,6 +87969,18 @@
                 "type": "null"
               }
             ]
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
           },
           "payment_ref": {
             "title": "Payment Ref",
@@ -88599,7 +88698,7 @@
           "minutes_left": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "number"
               },
               {
                 "type": "null"
@@ -88610,7 +88709,7 @@
           "minutes_used": {
             "default": 0,
             "title": "Minutes Used",
-            "type": "integer"
+            "type": "number"
           },
           "needs_number": {
             "default": false,
@@ -88882,7 +88981,7 @@
           },
           "minutes_used": {
             "title": "Minutes Used",
-            "type": "integer"
+            "type": "number"
           },
           "started_at": {
             "format": "date-time",
@@ -93816,6 +93915,18 @@
             "title": "Occurred At",
             "type": "string"
           },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
           "payment_ref": {
             "anyOf": [
               {
@@ -94058,6 +94169,18 @@
             "title": "First At",
             "type": "string"
           },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
           "payment_ref": {
             "title": "Payment Ref",
             "type": "string"
@@ -94158,7 +94281,7 @@
           "minutes_left": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "number"
               },
               {
                 "type": "null"
@@ -104300,7 +104423,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Every live client's month \u2014 revenue, our cost, margin \u2014 worst margin first",
+        "summary": "Each client's month \u2014 revenue, our cost, margin \u2014 worst margin first",
         "tags": [
           "admin"
         ],

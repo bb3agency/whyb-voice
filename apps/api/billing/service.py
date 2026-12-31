@@ -32,7 +32,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
 from typing import Any, Final, Literal, NamedTuple, cast
 from uuid import UUID
@@ -65,6 +65,7 @@ from apps.api.billing.models import (
     PLATFORM_ABSORBED_UNIT_TYPES,
 )
 from apps.api.billing.plans import (
+    IST,
     OVERAGE_RATE_SECOND_SQL,
     ist_billing_month,
     ist_month_window,
@@ -135,6 +136,10 @@ LOW_BALANCE_JOB = "notify_low_balance"
 #: worker module and `workers/pipeline.py`'s backstop both import it from here.
 INBOUND_CUTOVER_JOB = "apply_inbound_credit_state"
 
+#: The job that alarms us, not the client, when calls have taken a wallet further below zero than
+#: `calls_past_credit_alarm_inr` (`apps/workers/wallet_alerts.py`, D-1375).
+CALLS_PAST_CREDIT_JOB = "alarm_calls_past_credit"
+
 #: The two lines a falling balance can cross, most severe first. `empty` is the one the
 #: dial gate acts on (`compliance.service.credits_exhausted` — `balance <= 0`); `low` is
 #: the warning band above it, which enforces nothing.
@@ -164,6 +169,29 @@ def crossed_zero(before: Decimal, after: Decimal) -> str | None:
     if before <= 0 < after:
         return "funded"
     return None
+
+
+async def _calls_ran_past_credit(
+    session: AsyncSession, *, tenant_id: UUID, before: Decimal, after: Decimal
+) -> bool:
+    """Did this call's charge, just written, take the wallet past our alarm line for the first
+    time since it last held credit?
+
+    A crossing alone would alarm again for a client who pays a little of what it owes and is
+    called past the line once more, so the ledger is asked whether an earlier entry since then
+    was already below it. No flag to set, and none to forget to clear."""
+    line = -get_settings().calls_past_credit_alarm_inr
+    if not before >= line > after:
+        return False
+    below = await session.scalar(
+        text(
+            "SELECT count(*) FROM credit_ledger WHERE tenant_id = :tid AND balance_after < :line "
+            "AND occurred_at > COALESCE((SELECT max(occurred_at) FROM credit_ledger "
+            "WHERE tenant_id = :tid AND balance_after > 0), '-infinity')"
+        ),
+        {"tid": tenant_id, "line": line},
+    )
+    return bool(below == 1)
 
 
 async def chosen_low_balance_line(session: AsyncSession, *, tenant_id: UUID) -> Decimal | None:
@@ -566,6 +594,20 @@ async def record_entry(
         from apps.api.campaigns.number_holds import queue_hold_settlement
 
         await queue_hold_settlement(session, tenant_id=tenant_id)
+    # Calls alone: rent, extra AI help, a refund or a dispute is not a call running on. A call
+    # under way is never cut for want of credit, so this is how far that has gone.
+    if (
+        reason == "usage"
+        and (meta or {}).get("kind") in (None, PLAYED_CALL_META_KIND)
+        and await _calls_ran_past_credit(
+            session, tenant_id=tenant_id, before=before, after=new_balance
+        )
+    ):
+        await enqueue_outbox(
+            session,
+            job=CALLS_PAST_CREDIT_JOB,
+            payload={"tenant_id": str(tenant_id), "balance_inr": str(new_balance)},
+        )
     line = await low_balance_line(session, tenant_id=tenant_id)
     level = crossed_downwards(before, new_balance, line)
     if level is not None:
@@ -1121,9 +1163,29 @@ PAYMENT_REF_SQL: Final = "CASE WHEN reason = 'topup' THEN COALESCE(meta->>'payme
 
 #: `credit_ledger.meta`: when the client paid, on an online payment's row.
 PAID_AT_META_KEY: Final = "paid_at"
+#: The IST day a bank transfer was paid, on the row of one an operator recorded and dated
+#: (D-1374). In `meta`, written with the row: the ledger is append-only, and most rows have none.
+PAID_ON_META_KEY: Final = "paid_on"
+PAID_ON_SQL: Final = f"CAST(meta->>'{PAID_ON_META_KEY}' AS date)"
 #: When the money of a credit-adding row was paid: `occurred_at` is when we credited it, which a
-#: late report can put in the next day or month.
-PAID_AT_SQL: Final = f"COALESCE(CAST(meta->>'{PAID_AT_META_KEY}' AS timestamptz), occurred_at)"
+#: late report, or a transfer typed in days later, can put in the next day or month. Only a
+#: commitment's month reads this one. The balance, the statement, credit added, spend and our own
+#: revenue read `occurred_at`, so a day typed in now changes no month that has closed.
+PAID_AT_SQL: Final = (
+    f"COALESCE(CAST(meta->>'{PAID_AT_META_KEY}' AS timestamptz), "
+    f"{PAID_ON_SQL}::timestamp AT TIME ZONE 'Asia/Kolkata', occurred_at)"
+)
+
+
+def refuse_unpaid_day(paid_on: date | None, *, at: datetime) -> None:
+    """Refuse a paid day still to come in India. The bank has not moved that money yet."""
+    if paid_on is not None and paid_on > at.astimezone(IST).date():
+        raise ProblemError.business_rule(
+            "paid_day_in_future",
+            "The day it was paid is still to come.",
+            remediation="Use the day on the bank statement, or leave it empty.",
+        )
+
 
 RESTATEMENT_REF_PREFIX: Final = "restated"
 
@@ -1184,6 +1246,8 @@ class RecordedPayment:
     #: When the payment first landed on the ledger. The anchor's instant, not the newest
     #: restatement's — a payment is dated by when it arrived.
     first_at: datetime
+    #: The IST day the client paid it, where the operator who recorded it said (D-1374).
+    paid_on: date | None = None
 
 
 async def recorded_payments(
@@ -1211,7 +1275,7 @@ async def recorded_payments(
                 # because it is what keeps this an index-eligible scan of one tenant's
                 # payments rather than an evaluation of the CASE over every row they own.
                 f"SELECT {PAYMENT_REF_SQL} AS payment_ref, COALESCE(SUM(delta), 0), "
-                "COUNT(*), MIN(occurred_at) FROM credit_ledger "
+                f"COUNT(*), MIN(occurred_at), MIN({PAID_ON_SQL}) FROM credit_ledger "
                 "WHERE tenant_id = :tid AND reason = 'topup' "
                 f"AND {PAYMENT_REF_SQL} = ANY(CAST(:refs AS text[])) "
                 "GROUP BY 1"
@@ -1225,6 +1289,7 @@ async def recorded_payments(
             credited_inr=Decimal(str(row[1])),
             rows=int(row[2]),
             first_at=row[3],
+            paid_on=row[4],
         )
         for row in rows
     }
@@ -1276,6 +1341,22 @@ async def bank_transfer_standing_inr(
         {"tid": tenant_id, "ids": [str(row[0]) for row in rows]},
     )
     return sum((Decimal(str(row[1])) for row in rows), Decimal(str(taken)))
+
+
+async def payment_ref_of_entry(
+    session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
+) -> str | None:
+    """The payment this entry is part of, or that it corrects; None for any other entry."""
+    found = await session.scalar(
+        text(
+            f"SELECT {PAYMENT_REF_SQL} FROM credit_ledger WHERE tenant_id = :tid "
+            "AND reason = 'topup' AND CAST(id AS text) IN (:id_text, ("
+            "SELECT meta->>'corrects_entry_id' FROM credit_ledger "
+            "WHERE tenant_id = :tid AND id = :id))"
+        ),
+        {"tid": tenant_id, "id": entry_id, "id_text": str(entry_id)},
+    )
+    return None if found is None else str(found)
 
 
 async def charge_for_call(
@@ -4642,6 +4723,7 @@ __all__ = [
     "ADJUSTMENT_META_KIND",
     "ADJUSTMENT_REF_PREFIX",
     "BASE_OVERAGE_RUNG",
+    "CALLS_PAST_CREDIT_JOB",
     "CREDIT_EXPIRY_RESTATED_META_KIND",
     "GRANT_META_KIND",
     "GRANT_REF_PREFIX",
@@ -4655,6 +4737,8 @@ __all__ = [
     "MIN_GRANT_INR",
     "PAID_AT_META_KEY",
     "PAID_AT_SQL",
+    "PAID_ON_META_KEY",
+    "PAID_ON_SQL",
     "PAISE",
     "PAYMENT_REF_SQL",
     "RESTATEMENT_META_KIND",
@@ -4708,6 +4792,7 @@ __all__ = [
     "margin_pct",
     "month_charges_inr",
     "overage_rungs",
+    "payment_ref_of_entry",
     "payments_kept_inr",
     "payments_left_inr",
     "plan_tier_of",

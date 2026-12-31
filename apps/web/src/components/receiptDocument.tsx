@@ -6,6 +6,7 @@
 
 import { Check } from "lucide-react";
 
+import { formatDateShort } from "@/components/arc/ist-dates";
 import {
   DocumentSheet,
   Masthead,
@@ -77,7 +78,10 @@ export function ReceiptDocument({ data }: { data: PaymentReceipt }) {
           </span>
         </p>
         <p className="mt-2 text-body text-neutral-700">
-          For calling credit, on {formatIST(data.received_at, { year: true })}
+          {data.paid_on
+            ? `For calling credit, paid on ${formatDateShort(data.paid_on)} and recorded on `
+            : "For calling credit, on "}
+          {formatIST(data.received_at, { year: true })}
         </p>
         {/* A payment recorded across more than one entry is one we later corrected upwards.
             The amount above is the TOTAL, and saying how it got there is what stops a client

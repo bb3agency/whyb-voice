@@ -22,16 +22,21 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import uuid
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from apps.api.billing import credit_routes
 from apps.api.billing.credit_routes import router as credit_router
+from apps.api.billing.plans import IST
 from apps.api.billing.service import record_entry
+from apps.api.billing.wallet_routes import router as wallet_router
 from apps.api.core.context import Principal
 from apps.api.core.errors import install_error_handlers
+from apps.api.core.owner_text import ist_day
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.workers import razorpay_jobs
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -42,6 +47,7 @@ def _app() -> FastAPI:
     application = FastAPI()
     install_error_handlers(application)
     application.include_router(credit_router)
+    application.include_router(wallet_router)
     return application
 
 
@@ -596,3 +602,139 @@ async def test_a_topup_by_a_principal_with_no_user_records_the_payment_without_a
         "append-only row names a recorder who does not exist and cannot be corrected"
     )
     assert meta["note"] == "bank sweep"
+
+
+# --- the day it was paid (D-1374) -----------------------------------------------------------
+
+
+def _day(ago: int) -> str:
+    return (datetime.now(IST).date() - timedelta(days=ago)).isoformat()
+
+
+async def _entry_meta(tenant_id: uuid.UUID) -> list[str | None]:
+    async with tenant_session(tenant_id) as session:
+        return list(
+            (
+                await session.scalars(
+                    text("SELECT meta->>'paid_on' FROM credit_ledger ORDER BY occurred_at, id")
+                )
+            ).all()
+        )
+
+
+async def test_a_bank_transfer_keeps_the_day_it_was_paid_wherever_it_is_shown() -> None:
+    token, tenant_id = await _make_admin(), await _tenant()
+    owner = _headers(await _owner_token(tenant_id))
+    paid = _day(3)
+    record = {"amount_inr": "5000.00", "payment_ref": "UTR900044", "paid_on": paid}
+    path = f"/v1/admin/tenants/{tenant_id}/credits"
+    async with _client() as http:
+        first = await http.post(
+            path, headers=_headers(token, f"record_payment:{tenant_id}"), json=record
+        )
+        # Pressed again with another day: the first recording stands, and the answer says so.
+        again = await http.post(
+            path,
+            headers=_headers(token, f"record_payment:{tenant_id}"),
+            json=record | {"paid_on": _day(1)},
+        )
+        more = await http.post(
+            f"{path}/restatements",
+            headers=_headers(token, "restate_topup:UTR900044:50000.00"),
+            json={
+                "payment_ref": "UTR900044",
+                "corrected_amount_inr": "50000.00",
+                "reason": "a zero was missed",
+            },
+        )
+        ours = (await http.get(path, headers=_headers(token))).json()
+        theirs = (await http.get("/v1/billing/wallet/ledger", headers=owner)).json()
+        receipt = (await http.get("/v1/billing/wallet/receipts/UTR900044", headers=owner)).json()
+
+    assert (first.status_code, more.status_code) == (200, 200), first.text + more.text
+    assert first.json()["paid_on"] == paid
+    assert (again.json()["recorded"], again.json()["paid_on"]) == (False, paid)
+    # The rest of the same transfer was paid the same day.
+    assert await _entry_meta(tenant_id) == [paid, paid]
+    for read in (ours, theirs):
+        assert [row["paid_on"] for row in read["entries"]] == [paid, paid]
+        assert [row["paid_on"] for row in read["payments"]] == [paid]
+        # The day we recorded it is beside it, and is still what the ledger is dated by.
+        assert (
+            datetime.fromisoformat(read["payments"][0]["first_at"]).astimezone(IST).date()
+            == datetime.now(IST).date()
+        )
+    assert receipt["paid_on"] == paid
+
+
+async def test_a_paid_day_is_optional_and_never_still_to_come(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    token, tenant_id = await _make_admin(), await _tenant()
+    path = f"/v1/admin/tenants/{tenant_id}/credits"
+    headers = _headers(token, f"record_payment:{tenant_id}")
+
+    class _JustAfterMidnightInIndia(datetime):
+        """00:10 on 1 January in India, when it is still 31 December in UTC."""
+
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return datetime(2026, 12, 31, 18, 40, tzinfo=UTC)
+
+    async with _client() as http:
+        plain = await http.post(
+            path, headers=headers, json={"amount_inr": "100.00", "payment_ref": "UTR-A1"}
+        )
+        monkeypatch.setattr(credit_routes, "datetime", _JustAfterMidnightInIndia)
+        today = await http.post(
+            path,
+            headers=headers,
+            json={"amount_inr": "100.00", "payment_ref": "UTR-A2", "paid_on": "2027-01-01"},
+        )
+        tomorrow = await http.post(
+            path,
+            headers=headers,
+            json={"amount_inr": "100.00", "payment_ref": "UTR-A3", "paid_on": "2027-01-02"},
+        )
+    assert (plain.status_code, plain.json()["paid_on"]) == (200, None)
+    assert today.status_code == 200, today.text
+    assert tomorrow.status_code == 422 and tomorrow.json()["type"].endswith("/paid_day_in_future")
+    assert await _entry_meta(tenant_id) == [None, "2027-01-01"]
+
+
+@pytest.mark.parametrize("dated", [True, False])
+async def test_the_client_is_told_the_day_paid_and_the_day_recorded(
+    dated: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token, tenant_id = await _make_admin(), await _tenant()
+    body = {"amount_inr": "5000.00", "payment_ref": "UTR900055"}
+    async with _client() as http:
+        await http.post(
+            f"/v1/admin/tenants/{tenant_id}/credits",
+            headers=_headers(token, f"record_payment:{tenant_id}"),
+            json=body | ({"paid_on": _day(3)} if dated else {}),
+        )
+    async with untenanted_session() as session:
+        payload = await session.scalar(
+            text(
+                "SELECT payload FROM outbox_messages WHERE payload->>'tenant_id' = :t "
+                "AND payload->>'kind' = 'payment_received'"
+            ),
+            {"t": str(tenant_id)},
+        )
+    assert razorpay_jobs._paid_on(payload) == (date.fromisoformat(_day(3)) if dated else None)
+    email = razorpay_jobs.compose(
+        "payment_received",
+        amount_inr=payload["amount_inr"],
+        reason=None,
+        business="Acme",
+        slug="acme",
+        paid_at=razorpay_jobs._instant(payload, "paid_at"),
+        paid_on=razorpay_jobs._paid_on(payload),
+        recorded_at=razorpay_jobs._instant(payload, "recorded_at"),
+    )
+    today = ist_day(datetime.now(UTC))
+    assert "Recorded on: " in email.text and today.split(" ", 1)[1] in email.text
+    paid_line = f"Paid on: {ist_day(date.fromisoformat(_day(3)))}"
+    assert (paid_line in email.text) is dated
+    assert ("Paid on: " in email.text) is dated, "the day we typed it in is not the day it was paid"

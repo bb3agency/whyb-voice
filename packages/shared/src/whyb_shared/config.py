@@ -1305,6 +1305,12 @@ class Settings(BaseSettings):
     wallet_low_balance_default_inr: Decimal = Field(
         default=Decimal("200.00"), ge=Decimal("1"), le=Decimal("100000"), decimal_places=2
     )
+    #: How far below zero a client's calls may take its wallet before OUR team is alarmed, once
+    #: until it has credit again (D-1375). An alarm, not a block: new calls stop at zero, and a
+    #: call under way then is never cut.
+    calls_past_credit_alarm_inr: Decimal = Field(
+        default=Decimal("600.00"), ge=Decimal("1"), le=Decimal("100000"), decimal_places=2
+    )
     #: Calls at once, in and out together, every paying client is given before any client is given
     #: more; the most one may have while others leave lines free, unless an operator gave it a
     #: number of its own; and a free trial's (`tenancy/call_lines`, `engine/line_sharing`).

@@ -1425,6 +1425,12 @@ plans(id, tenant_id, setup_fee, monthly_fee, included_min INT, overage_rate,
 credit_ledger(id, tenant_id, delta NUMERIC,
   reason ENUM[topup,usage,adjustment,refund,bonus,grant],
   ref, balance_after, occurred_at, meta JSONB)          -- INSERT-only (hard rule 4)
+-- `meta.paid_on` (D-1374): the IST day the bank says a transfer was paid, on the `topup` row of
+--   one an operator recorded and dated, and on its restatements. Optional, never a day to come.
+--   `occurred_at` stays the day we recorded it, and is what the balance, the statement, credit
+--   added, spend and our revenue read; only a commitment's month reads the paid day
+--   (`service.PAID_AT_SQL`). A `monthly_fee_payments` row has columns for both: `paid_at`, and
+--   `created_at` for when it was recorded.
 -- `bonus` (c3a9f1e6b820) and `grant` (a71f3c9e5d84, D-535) are the two reasons that put
 --   credit on a wallet WITHOUT a client paying — `billing/models.GRANTED_CREDIT_REASONS`,
 --   against `PAID_CREDIT_REASONS` which is `topup` alone. `service.credit_totals` is the
@@ -1600,6 +1606,9 @@ credit_lots(id, tenant_id, source ENUM-as-CHECK[topup,grant,bonus_legacy,migrati
 tenant_trials(id, tenant_id, days, started_at, ends_at,
   status ENUM[active,converted,expired,stopped], ended_at NULL, ended_reason NULL,
   erase_after NULL, erasure_filed_at NULL, started_by NULL)   -- NOT append-only (D-536)
+-- A trial's test-call minutes are counted by ONE function, `trials.trial_seconds_used`, in the
+--   bill's 30-second steps for each call (D-1374): the card, the dial gate, the end of the trial
+--   and its email, the console, and the Studio allowance.
 -- A time-boxed period a client is billed NOTHING for (migration a71f3c9e5d84). It is a
 --   STATE row, UPDATEd once from `active` to a terminal status and never summed into a
 --   balance, so it is deliberately absent from `db/registry.APPEND_ONLY_TABLES` and carries

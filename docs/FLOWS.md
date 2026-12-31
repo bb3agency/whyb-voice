@@ -1009,7 +1009,8 @@ price unless the operator includes it, which can only lower it.
    > 0` is a CHECK), and which is spent off the FIFO queue at face value instead. A
    compensating credit that reverses a `usage` row has no lot to restate and opens a fresh
    one at the list rates. DATA-MODEL §8 carries the rule; `remove_credit_from_lots` is the
-   one door.
+   one door. The client gets one email for each correction of a bank transfer we recorded, down
+   or up, with the amount it was and the amount it is (`payment_corrected`, D-1375).
 
 ### The two branches that are easy to forget
 
@@ -1033,6 +1034,9 @@ and none is opened by the repayment: the next credit-adding entry books
 `min(credits, overdraft)` against the debt FIRST, and only the remainder opens a lot at the
 new purchase's rates. So a ₹2,000 top-up onto a −₹300 wallet opens a ₹1,700 lot, and the
 client is never quietly given ₹2,000 of cheap minutes to pay off a ₹300 hole.
+When calls take it more than `calls_past_credit_alarm_inr` (₹600 unless changed in the console)
+below zero, our team is mailed once (`calls_past_credit`), and again only after the client has had
+credit again (D-1375).
 
 ### Failure handling
 
@@ -1072,7 +1076,8 @@ client is never quietly given ₹2,000 of cheap minutes to pay off a ₹300 hole
 Owner surfaces: client — `/c/<slug>/billing` (top-up, wallet, lots, transactions);
 admin — `/admin/tenants/<id>/credits` (grants, restatements, the audited "sell this lot at
 pack X's rates" override) and `/admin/spend` (Clear vs Studio minutes, revenue from the
-splits, attributed TTS cost beside the plan fee).
+splits, attributed TTS cost beside the plan fee). A client that closed stays on that page for each
+month up to the one it closed in, after its erasure too, from the ledgers that are kept (D-1374).
 
 ## 12. Changing an Agent's Script with Pip (D-820)
 

@@ -53,7 +53,8 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { formatRupeeRateExact } from "@/components/ui";
+import { formatDateShort } from "@/components/arc/ist-dates";
+import { formatIST, formatRupeeRateExact } from "@/components/ui";
 import { needsReauthentication } from "@/lib/authn/problems";
 import { withActionCode } from "@/lib/authn/stepUpPrompt";
 import { lookup } from "@/lib/lookup";
@@ -336,6 +337,13 @@ export function useCredits(session: Session, tenantId: string): UseQueryResult<C
   });
 }
 
+/** When a payment happened, for a list to choose from: the day it was paid where we know it, then
+ *  when it was recorded. */
+export function paymentWhen(payment: Pick<Payment, "first_at" | "paid_on">): string {
+  const recorded = formatIST(payment.first_at, { year: true });
+  return payment.paid_on ? `paid ${formatDateShort(payment.paid_on)}, recorded ${recorded}` : recorded;
+}
+
 /** What the operator submits. Every field is a STRING, because the money one must be. */
 export interface TopUpDraft {
   /** Rupees as DIGITS, exactly as they will cross the wire (hard rule 7). */
@@ -344,6 +352,8 @@ export interface TopUpDraft {
   paymentRef: string;
   /** Free text stored in the entry's `meta`; `null` when the operator wrote none. */
   note: string | null;
+  /** The day the statement says it was paid, as `YYYY-MM-DD`; `null` when nobody said. */
+  paidOn: string | null;
 }
 
 /**
@@ -362,13 +372,14 @@ export interface TopUpDraft {
 export function useRecordTopUp(session: Session, tenantId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ amountInr, paymentRef, note }: TopUpDraft) => {
+    mutationFn: ({ amountInr, paymentRef, note, paidOn }: TopUpDraft) => {
       const body: TopUpIn = {
         // A string, always. `TopUpIn.amount_inr` is `number | string` only because
         // Pydantic's `Decimal` accepts both shapes; the route REFUSES the float one.
         amount_inr: amountInr.trim(),
         payment_ref: normalizeReference(paymentRef),
         note,
+        paid_on: paidOn,
       };
       // Step-up since D-731: recorded credit is spendable the moment it lands.
       const confirmAction = recordPaymentConfirmation(tenantId);

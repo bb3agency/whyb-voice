@@ -88,6 +88,7 @@ async def close_and_tell(
         reason=record.reason,
         erase_now=grace_days == 0,
         by_owner=by_owner,
+        unused_credit_inr=forfeited,
     )
     # After the CAS, so only a real transition reaches the carrier. See
     # `agents/lifecycle.release_account_numbers` for why detach and not release.

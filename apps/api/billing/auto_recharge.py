@@ -45,7 +45,7 @@ THE RULES THE FOUNDER SET, AND WHERE EACH IS ENFORCED
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_CEILING, Decimal
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -72,7 +72,7 @@ from apps.api.billing.razorpay_api import (
     ProviderPayment,
     razorpay_api,
 )
-from apps.api.billing.service import get_balance, to_paise
+from apps.api.billing.service import RecordedPayment, get_balance, to_paise
 from apps.api.billing.topup_band import topup_max_inr, topup_min_inr
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
@@ -768,10 +768,17 @@ async def owe_dispute_opened_notice(
 
 
 async def owe_payment_received_notice(
-    session: AsyncSession, *, tenant_id: UUID, amount_inr: Decimal, paid_at: datetime | None = None
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    amount_inr: Decimal,
+    paid_at: datetime | None = None,
+    recorded_by_us: bool = False,
+    paid_on: date | None = None,
 ) -> None:
     """The client's email and WhatsApp that money has arrived: a payment online, or a bank transfer
-    our staff recorded. Call it in the transaction that credited the money, only when it did."""
+    our staff recorded (`recorded_by_us`), which says when that was, and the day it was paid where
+    they gave it. Call it in the transaction that credited the money, only when it did."""
     await enqueue_outbox(
         session,
         job=PAYMENT_NOTICE_JOB,
@@ -780,8 +787,42 @@ async def owe_payment_received_notice(
             "kind": "payment_received",
             "amount_inr": str(to_paise(amount_inr)),
             "reason": None,
-            "paid_at": (paid_at or datetime.now(UTC)).isoformat(),
+            "recorded_at" if recorded_by_us else "paid_at": (
+                paid_at or datetime.now(UTC)
+            ).isoformat(),
+            "paid_on": None if paid_on is None else paid_on.isoformat(),
         },
+    )
+
+
+async def owe_payment_corrected_notice(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    entry_id: UUID,
+    payment: RecordedPayment,
+    was_inr: Decimal | None,
+    now_inr: Decimal | None,
+) -> None:
+    """The client email that a payment we recorded has been corrected, naming both amounts
+    (D-1375): once for each correcting entry, in the transaction that wrote it. The figures are
+    what stands of the payment (`service.bank_transfer_standing_inr`), which is None for one the
+    payment provider took: its amount is the provider's, and no correction of ours changes it."""
+    if was_inr is None or now_inr is None or was_inr == now_inr:
+        return
+    await enqueue_outbox_once(
+        session,
+        job=PAYMENT_NOTICE_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "kind": "payment_corrected",
+            "amount_inr": str(to_paise(now_inr)),
+            "was_inr": str(to_paise(was_inr)),
+            "reason": None,
+            "recorded_at": payment.first_at.isoformat(),
+            "paid_on": None if payment.paid_on is None else payment.paid_on.isoformat(),
+        },
+        dedupe_key=f"payment-corrected:{entry_id}",
     )
 
 
@@ -1561,6 +1602,7 @@ __all__ = [
     "note_mandate_payment",
     "owe_dispute_opened_notice",
     "owe_dispute_outcome_notice",
+    "owe_payment_corrected_notice",
     "owe_payment_received_notice",
     "owe_spend_limit_notice",
     "owe_statement_notice",

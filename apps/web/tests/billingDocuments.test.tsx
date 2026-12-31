@@ -235,6 +235,11 @@ describe("the invoice sheet", () => {
 });
 
 describe("the payment receipt", () => {
+  it("dates a bank transfer by the day it was paid, and says when we recorded it", () => {
+    const { container } = render(<ReceiptDocument data={receipt({ paid_on: "2026-08-10" })} />);
+    expect(container.textContent).toContain("For calling credit, paid on 10 Aug 2026 and recorded on ");
+  });
+
   it("calls itself a receipt and prints the server's GST sentence", () => {
     const { container } = render(<ReceiptDocument data={receipt()} />);
 

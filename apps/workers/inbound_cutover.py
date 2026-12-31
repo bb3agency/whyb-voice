@@ -58,7 +58,7 @@ from whyb_shared.backoff import ladder_delay_s
 from apps.api.agents.service import reconcile_inbound_answering
 from apps.api.campaigns.controls import resume_campaigns_after_credit
 from apps.api.compliance.service import credits_exhausted
-from apps.api.core.alerting import alert
+from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import tenant_session
@@ -124,6 +124,8 @@ async def apply_inbound_credit_state(ctx: dict[str, Any], payload: dict[str, Any
     async with tenant_session(tenant_id) as session:
         if not await credits_exhausted(session, tenant_id=tenant_id):
             await resume_campaigns_after_credit(session, tenant_id=tenant_id)
+            # It has credit again, so a debt after this one is alarmed anew.
+            resolve_alert("CORE_LOGIC", "calls_past_credit", episode=str(tenant_id))
     async with tenant_session(tenant_id) as session:
         # One pass per tenant at a time, and the verdict read only once the lock is held.
         # Two passes queued by a crossing down and a crossing back up would otherwise each

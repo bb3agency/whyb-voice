@@ -595,7 +595,7 @@ from apps.workers.voice_samples import SWEEP_MINUTES as VOICE_SAMPLE_MINUTES
 from apps.workers.voice_samples import make_voice_samples, sweep_voice_samples
 from apps.workers.voice_server_watch import WATCH_MINUTES as VOICE_SERVER_WATCH_MINUTES
 from apps.workers.voice_server_watch import watch_voice_server
-from apps.workers.wallet_alerts import notify_low_balance
+from apps.workers.wallet_alerts import alarm_calls_past_credit, notify_low_balance
 from apps.workers.webhook_watch import WATCH_MINUTES, watch_webhooks
 from apps.workers.webhooks_breaker import (
     BREAKER_SWEEP_MINUTE,
@@ -931,6 +931,7 @@ FUNCTIONS: list[Any] = [
         # stated failure ("a client whose phone stops being answered because a top-up
         # lapsed is a client who leaves"). `check_job_wiring` shape 3.
         notify_low_balance,
+        alarm_calls_past_credit,
         # D-699. The client email for an auto-recharge or mandate event, published through
         # the outbox by `billing/auto_recharge`. `check_job_wiring` shape 3.
         send_payment_notice,

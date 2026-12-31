@@ -633,6 +633,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "carrier_unit_not_confirmed": "attention",
     # D-1326: a person has to call this client before anything about its price changes.
     "commitment_month_short": "page",
+    # D-1375: it grows while that client's calls run on, and only a person can stop it.
+    "calls_past_credit": "page",
     "commitment_email_undelivered": "attention",
     # A day's charges from Plivo against our attested line price (`workers/carrier_charges`).
     # Nothing a caller hears: what we pay, read a day late.
@@ -1442,6 +1444,7 @@ ONE_MAIL_EACH: dict[str, str] = {
     "razorpay_refund_failed": "refund_id",
     "razorpay_refund_unsettled": "tenant_id",
     "commitment_month_short": "tenant_id",
+    "calls_past_credit": "tenant_id",
     # One client's calls, stopped or taken wrongly, until a person acts.
     "campaign_complaint_spike": "campaign_id",
     "carrier_number_papers_suspended": "tenant_id",

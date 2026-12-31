@@ -22,6 +22,7 @@ from apps.api.billing.commitment_routes import end_confirmation, offer_confirmat
 from apps.api.billing.commitments import Month, month_holding
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import RateMargin
+from apps.api.billing.service import PAID_ON_META_KEY, record_entry
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
@@ -542,6 +543,31 @@ async def test_a_payment_counts_in_the_month_it_was_paid_though_we_heard_of_it_l
         assert await commitments.added_in(session, tenant_id=tenant_id, month=ended) == MONTHLY
         begun = Month(today, today + timedelta(days=29))
         assert await commitments.added_in(session, tenant_id=tenant_id, month=begun) == 0
+
+
+async def test_a_bank_transfer_counts_in_the_month_it_was_paid_and_nothing_else_moves() -> None:
+    """Paid on a month's last day, typed in after it (D-1374). Its credit is of the day we typed
+    it in, so no statement that has closed changes."""
+    tenant_id, _owner = await _prepaid()
+    today = datetime.now(IST).date()
+    yesterday = today - timedelta(days=1)
+    async with tenant_session(tenant_id) as session:
+        await record_entry(
+            session,
+            tenant_id=tenant_id,
+            delta=MONTHLY,
+            reason="topup",
+            ref=f"UTR{uuid.uuid4().hex[:12]}",
+            meta={"source": "admin_manual", PAID_ON_META_KEY: yesterday.isoformat()},
+        )
+        ended = Month(yesterday - timedelta(days=29), yesterday)
+        assert await commitments.added_in(session, tenant_id=tenant_id, month=ended) == MONTHLY
+        begun = Month(today, today + timedelta(days=29))
+        assert await commitments.added_in(session, tenant_id=tenant_id, month=begun) == 0
+        on_the_books = await session.scalar(
+            text("SELECT (max(occurred_at) AT TIME ZONE 'Asia/Kolkata')::date FROM credit_ledger")
+        )
+    assert on_the_books == today
 
 
 async def _alarms(monkeypatch: pytest.MonkeyPatch, tenant_id: UUID) -> list[str]:

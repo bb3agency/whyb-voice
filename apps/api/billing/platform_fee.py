@@ -94,6 +94,8 @@ class FeeCharge:
     issued_notice_sent_at: datetime | None
     reminder_sent_at: datetime | None
     paused_notice_sent_at: datetime | None
+    #: When its payment was written down; `paid_at` is when it was paid.
+    recorded_at: datetime | None = None
 
     @property
     def paid(self) -> bool:
@@ -116,7 +118,7 @@ def fee_status(
 _CHARGE_COLUMNS = (
     "c.id, c.tenant_id, c.period, c.amount, c.issued_at, c.grace_ends_at, "
     "c.provider_order_id, p.paid_at, p.method, c.issued_notice_sent_at, "
-    "c.reminder_sent_at, c.paused_notice_sent_at"
+    "c.reminder_sent_at, c.paused_notice_sent_at, p.created_at"
 )
 _CHARGES_FROM = "FROM monthly_fee_charges c LEFT JOIN monthly_fee_payments p ON p.charge_id = c.id "
 
@@ -136,6 +138,7 @@ def _charge(row: Row[Any]) -> FeeCharge:
         issued_notice_sent_at=values[9],
         reminder_sent_at=values[10],
         paused_notice_sent_at=values[11],
+        recorded_at=values[12],
     )
 
 

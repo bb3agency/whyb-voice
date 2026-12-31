@@ -47,7 +47,7 @@ describe("a payment credited to the wallet", () => {
     const { result } = renderHook(() => useRecordTopUp(adminSession(), TENANT), { wrapper });
 
     await act(async () => {
-      await result.current.mutateAsync({ amountInr: "5000", paymentRef: "UTR-1", note: null });
+      await result.current.mutateAsync({ amountInr: "5000", paymentRef: "UTR-1", note: null, paidOn: null });
     });
 
     await waitFor(() => expect(keys()).toEqual(expect.arrayContaining([PAID, TRIAL])));

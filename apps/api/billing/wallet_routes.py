@@ -44,7 +44,7 @@ NOT mounted here — the integrator wires this router into `main.py`.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Final
 from uuid import UUID
@@ -82,6 +82,7 @@ from apps.api.billing.service import (
     DISPUTE_HOLD_KIND,
     DISPUTE_RELEASE_KIND,
     LOT_REPRICE_META_KIND,
+    PAID_ON_SQL,
     PAYMENT_REF_SQL,
     PLAYED_CALL_META_KIND,
     allocate_paise,
@@ -298,9 +299,10 @@ class WalletTrialOut(Strict):
     #: True while this account is on a free trial it has not yet paid for (D-697): it may
     #: place test calls and build agents, and everything else opens on the first payment.
     test_calls_only: bool = False
-    #: The free test-call minutes, and how many are left; null on a trial with no cap.
+    #: The free test-call minutes, and how many are left in the bill's 30-second steps; null on
+    #: a trial with no cap.
     free_minutes: int | None = None
-    minutes_left: int | None = None
+    minutes_left: float | None = None
     #: This login's free trial went to another business (D-1295), so this one began without.
     used_before: bool = False
 
@@ -352,6 +354,9 @@ class WalletEntryOut(Strict):
     #: it reads as "Calls"; with it, "Phone number rental" (D-665). Never carries a cost,
     #: a carrier or a number.
     label: str | None
+    #: The day the client paid this bank transfer, where we were told. `occurred_at` is when we
+    #: recorded it.
+    paid_on: date | None = None
 
 
 class WalletPaymentOut(Strict):
@@ -363,6 +368,7 @@ class WalletPaymentOut(Strict):
     credited_inr: Decimal
     entries: int
     first_at: datetime
+    paid_on: date | None = None
 
 
 class LedgerOut(Strict):
@@ -434,6 +440,9 @@ class ReceiptOut(Strict):
     payment_ref: str
     amount_inr: Decimal
     received_at: datetime
+    #: The day the client paid it by bank transfer, where we were told; `received_at` is then
+    #: when we recorded it.
+    paid_on: date | None = None
     #: How many ledger rows the payment took. More than one means it was restated — the
     #: only place that is visible as such, and the reason `amount_inr` is the SUM.
     entries: int
@@ -743,7 +752,7 @@ async def read_wallet_ledger(
                     # records), and because it makes the answer depend on the argument
                     # rather than on which session it was handed.
                     "SELECT id, delta, reason, ref, balance_after, occurred_at, "
-                    f"{PAYMENT_REF_SQL}, meta->'lots', meta->>'kind' "
+                    f"{PAYMENT_REF_SQL}, meta->'lots', meta->>'kind', {PAID_ON_SQL} "
                     "FROM credit_ledger WHERE tenant_id = :tid "
                     "AND (CAST(:before AS uuid) IS NULL OR (occurred_at, id) < ("
                     "SELECT b.occurred_at, b.id FROM credit_ledger b "
@@ -777,6 +786,7 @@ async def read_wallet_ledger(
                 payment_ref=str(row[6]) if row[6] is not None else None,
                 lots=_splits_of(row[7]),
                 label=_entry_label(reason=str(row[2]), kind=row[8]),
+                paid_on=row[9],
             )
             for row in rows
         ],
@@ -786,6 +796,7 @@ async def read_wallet_ledger(
                 credited_inr=to_paise(payment.credited_inr),
                 entries=payment.rows,
                 first_at=payment.first_at,
+                paid_on=payment.paid_on,
             )
             # Newest first, matching the ledger's own ordering, so two panels on one
             # screen never disagree about which way round time runs.
@@ -1044,6 +1055,7 @@ async def read_payment_receipt(payment_ref: str, principal: WalletRead) -> Recei
         payment_ref=payment.payment_ref,
         amount_inr=to_paise(payment.credited_inr),
         received_at=payment.first_at,
+        paid_on=payment.paid_on,
         entries=payment.rows,
         supplier_legal_name=supplier.legal_name,
         supplier_address=supplier.address,
