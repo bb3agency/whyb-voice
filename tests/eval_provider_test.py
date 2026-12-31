@@ -240,8 +240,7 @@ def test_restraint_is_counted_even_when_it_succeeds() -> None:
 
 
 def test_a_field_nobody_scored_reads_as_not_measured_never_zero() -> None:
-    """`docs/evidence/bolna-pilot-scorecard.md`'s rule, applied to this table: a blank
-    measured cell is NOT MEASURED, and a zero there becomes a wrong conclusion."""
+    """A blank measured cell is NOT MEASURED, and a zero there becomes a wrong conclusion."""
     runs = [
         ProviderRun("offline", "offline-heuristic", [_case(name=RIGHT)], []),
         ProviderRun("sarvam", "sarvam-m", [_case(budget_lakhs=RIGHT)], []),

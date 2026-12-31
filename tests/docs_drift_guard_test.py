@@ -638,12 +638,12 @@ class TestBlindSpots:
 
 
 # ============================================================================
-# section 7 — an assumption the pilot has ANSWERED (D-413)
+# section 7 — an assumption whose gate is CLOSED (D-413)
 # ============================================================================
 
 
 class TestAnsweredAssumptions:
-    """The direction nothing watched: a gate goes green and the prose keeps guessing."""
+    """A gate is closed and the prose keeps guessing."""
 
     ROSTER: ClassVar[set[str]] = {"6", "8", "12"}
 
@@ -652,22 +652,35 @@ class TestAnsweredAssumptions:
         path.write_text(body, encoding="utf-8")
         return path
 
-    def test_an_assumption_whose_gate_has_passed_is_caught(self, tmp_path: Path) -> None:
+    def test_an_assumption_whose_gate_is_closed_is_caught(self, tmp_path: Path) -> None:
         doc = self._doc(tmp_path, "- `list_kb` agent linkage is assumed present. (gate 8a)\n")
         offenders = guard.answered_assumptions(
-            roster=self.ROSTER, verdicts={"8": "**PASS**"}, files=[doc]
+            roster=self.ROSTER, verdicts={"8": "RETIRED BY D-01"}, files=[doc]
         )
         assert len(offenders) == 1, offenders
-        assert "gate 8a" in offenders[0] and "**PASS**" in offenders[0]
+        assert "gate 8a" in offenders[0] and "RETIRED BY D-01" in offenders[0]
 
-    def test_a_gate_answered_red_is_caught_too(self, tmp_path: Path) -> None:
-        """A refuted premise reading as "assumed" is the more expensive direction: the
-        adapter is then wrong AND the doc says nobody has looked."""
-        doc = self._doc(tmp_path, "Repeat `delete_agent` is assumed to 404 (gate 6b).\n")
+    def test_a_lettered_gate_is_closed_by_its_own_row(self, tmp_path: Path) -> None:
+        doc = self._doc(tmp_path, "the retry is assumed to be safe (gate 6b).\n")
         offenders = guard.answered_assumptions(
-            roster=self.ROSTER, verdicts={"6": "**FAIL**"}, files=[doc]
+            roster=self.ROSTER, verdicts={"6b": "RETIRED BY D-01"}, files=[doc]
         )
-        assert len(offenders) == 1 and "**FAIL**" in offenders[0]
+        assert len(offenders) == 1, offenders
+
+    def test_a_record_of_its_day_may_still_say_the_question_was_open(self) -> None:
+        record = guard.ROADMAP
+        assert guard.answered_assumptions(verdicts={"8": "RETIRED BY D-01"}, files=[record]) == []
+
+    def test_closed_gates_are_read_from_their_rows(self, tmp_path: Path) -> None:
+        doc = tmp_path / "OPERATIONS.md"
+        doc.write_text(
+            "| 6 H | Webhook loss | kill the receiver |\n"
+            "| 8 H | **~~Does it retrieve?~~ RETIRED BY D-01 — the vendor is gone.** | gone |\n"
+            "| 12 H | **~~Which spelling?~~ ANSWERED AT SOURCE — one question is left** | ask |\n",
+            encoding="utf-8",
+        )
+        assert guard.gate_verdicts(doc) == {"8": "RETIRED BY D-01"}
+        assert guard.gate_verdicts(), "no closed gate read from OPERATIONS §2 itself"
 
     def test_an_unrun_gate_is_left_alone(self, tmp_path: Path) -> None:
         doc = self._doc(tmp_path, "- page size is a guess (gate 6b).\n")
@@ -678,12 +691,12 @@ class TestAnsweredAssumptions:
         sentences about what a gate MEASURES, and none of them can go stale."""
         doc = self._doc(tmp_path, "gate 8 measures Telugu retrieval quality on-call.\n")
         assert (
-            guard.answered_assumptions(roster=self.ROSTER, verdicts={"8": "**PASS**"}, files=[doc])
+            guard.answered_assumptions(roster=self.ROSTER, verdicts={"8": "closed"}, files=[doc])
             == []
         )
 
     def test_a_citation_to_a_gate_that_does_not_exist_is_caught(self, tmp_path: Path) -> None:
-        doc = self._doc(tmp_path, "unverified until the pilot runs (gate 21).\n")
+        doc = self._doc(tmp_path, "unverified until somebody looks (gate 21).\n")
         offenders = guard.answered_assumptions(roster=self.ROSTER, verdicts={}, files=[doc])
         assert len(offenders) == 1 and "no gate 21" in offenders[0]
 
@@ -697,19 +710,16 @@ class TestAnsweredAssumptions:
 
         Gate 7 is spelled `| 7 **H** *(was S — raised by D-261)* |` because D-261 raised
         its priority, and a pattern demanding a bare `H` drops that row silently. The
-        roster then came back one gate short and eight live citations of gate 7 — in
-        the engine adapters, `runbooks/alarm-index.md` and three decision rows — were
+        roster then came back one gate short and eight live citations of gate 7 were
         reported as citing a gate that does not exist. A roster that loses a row is this
         section's own failure mode, one level down.
         """
         assert "7" in guard.gate_roster()
 
-    def test_the_roster_covers_every_gate_the_scorecard_scores(self) -> None:
+    def test_the_roster_still_holds_the_first_gates_by_name(self) -> None:
         """The blind-spot floor that a COUNT could not provide: losing one row out of
-        twenty-eight passes any threshold. The scorecard is a second reading of the same
-        roster, so it is what holds the first one honest. Asserted one-way on purpose —
-        the roster carries gates the Bolna scorecard has no row for."""
-        assert guard._scorecard_gate_ids() <= guard.gate_roster()
+        twenty-eight passes any threshold."""
+        assert guard.gate_roster() >= guard._FIRST_GATES
 
 
 # ============================================================================
@@ -848,7 +858,7 @@ def test_a_priority_letter_nobody_declared_is_reported_rather_than_skipped() -> 
     Matching `[A-Z]` stops a new letter DROPPING a gate, but it also means the roster
     would silently absorb a letter nobody defined — `| 44 X | … |` would count as a gate
     with a priority no triage process knows. Both floors in `blind_spots` are blind to
-    that: the count floor sees the right number and the scorecard subset check sees a
+    that: the count floor sees the right number and the list of first gates sees a
     superset. So the vocabulary is audited separately from the shape.
 
     FAILS IF: `unknown_gate_priorities` stops reading `_GATE_PRIORITIES`, or is dropped
