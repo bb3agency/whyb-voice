@@ -74,7 +74,7 @@ def openings_to_weave(
 ) -> tuple[OpeningToWeave, ...]:
     """The opening lines of `script` that do not say, in words woven into them, exactly the
     notices `woven` names. An empty line is the first-run writer's to fill, not this one's;
-    a line the owner put back over the writer's (Undo) is theirs and keeps the stored
+    a line the owner put back over the writer's is theirs and keeps the stored
     sentences beside it."""
     fields = [("opening_line", False)]
     if direction == "both":

@@ -39,7 +39,6 @@ from apps.api.billing.rates import (
     ROUNDING,
     assert_rate_is_meterable,
     ledger_rate_error,
-    rate_is_meterable,
     usd_mtok_to_inr_ktok_exact,
 )
 from apps.api.core.errors import ProblemError
@@ -144,7 +143,9 @@ def test_embedding_rates_survive_the_ledger(model: str) -> None:
     and the `ai_assist_ktok_out` row it writes carries `qty = 0` at an exact Rs 0.0000.
     """
     rate = usd_mtok_to_inr_ktok_exact(EMBEDDING_MODELS[model].price.input_usd_per_mtok)
-    assert rate_is_meterable(rate), f"{model} is struck at Rs {rate}/1k tokens"
+    assert ledger_rate_error(rate) <= LEDGER_RATE_ERROR_BUDGET, (
+        f"{model} is struck at Rs {rate}/1k tokens"
+    )
 
 
 @pytest.mark.parametrize("provider", TTS_PROVIDERS)
@@ -160,7 +161,7 @@ def test_tts_reference_rates_survive_the_ledger(provider: str) -> None:
     prefill = reference_tts_price(provider)
     if prefill is None:
         return
-    assert rate_is_meterable(prefill), (
+    assert ledger_rate_error(prefill) <= LEDGER_RATE_ERROR_BUDGET, (
         f"the {provider} pre-fill is Rs {prefill}/1k characters, which the ledger cannot "
         "hold at that size"
     )
@@ -174,10 +175,10 @@ def test_a_rate_quoted_per_character_is_refused() -> None:
     whole of D-547's unit decision.
     """
     per_char = Decimal("0.0034496")
-    assert not rate_is_meterable(per_char)
+    assert ledger_rate_error(per_char) > LEDGER_RATE_ERROR_BUDGET
     with pytest.raises(ValueError, match="per thousand"):
         assert_rate_is_meterable(per_char, subject="a Cartesia rate", unit="character")
-    assert rate_is_meterable(per_char * 1000)
+    assert ledger_rate_error(per_char * 1000) <= LEDGER_RATE_ERROR_BUDGET
 
 
 def test_a_rate_the_ledger_rounds_to_zero_scores_total_loss() -> None:
@@ -188,7 +189,6 @@ def test_a_rate_the_ledger_rounds_to_zero_scores_total_loss() -> None:
     """
     per_token = Decimal("0.0000143")
     assert ledger_rate_error(per_token) == Decimal(1)
-    assert not rate_is_meterable(per_token)
 
 
 def test_a_non_positive_rate_is_refused_rather_than_scored() -> None:

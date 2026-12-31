@@ -121,7 +121,6 @@ from whyb_shared.model_lifecycle import MODEL_LIFECYCLE
 
 from apps.api.billing.engine_minutes import ATTESTED_MINUTE_ENGINES
 from apps.api.billing.rates import (
-    PRICED_LLM_MODELS,
     is_surchargeable_llm_model,
     llm_cost_inr_per_minute,
     llm_price_is_billable,
@@ -774,16 +773,6 @@ def client_content_data_use_reason(
     return None
 
 
-def dashboard_leg_providers() -> frozenset[LlmProvider]:
-    """Every declared leg the dashboard assist may run on right now.
-
-    Derived from `dashboard_leg_reason` over the declared vocabulary rather than written as a
-    second set beside it (D-104): a leg that stops being eligible must not be able to stay in
-    a constant somebody forgot.
-    """
-    return frozenset(p for p in get_args(LlmProvider) if dashboard_leg_reason(p) is None)
-
-
 def tenant_dashboard_leg(*, model: str, source: LlmModelSource = "organization") -> TenantModelLeg:
     """`model` as the assist selector's tenant half — WITHOUT a database and WITHOUT a cycle.
 
@@ -855,32 +844,6 @@ def resolve_call_model(
     return resolve_llm_model(agent_model=agent_model, organization_model=organization_model)
 
 
-def every_selectable_model_is_priced() -> bool:
-    """Is every model this repository permits one it can also put a rupee REFERENCE on?
-
-    **STATED OVER `SELECTABLE_LLM_MODELS`, WHICH IS WHAT IT ALWAYS MEANT.** It read
-    `PRICED_LLM_MODELS == AZURE_OPENAI_MODELS` while Azure was the only leg anything was
-    offered on, and that spelling was a coincidence of the evidence rather than the
-    invariant: several tests and documents went on to assert the Azure identity as if it
-    were the rule. The rule is that the reference card and the permitted set are the SAME
-    SET, in both directions — a permitted model with no reference figure is a blank cell
-    where the console's pre-fill should be, and a reference for a model nobody may choose
-    is a number that rots unnoticed.
-
-    ⚠ **IT IS NOT THE HARD-RULE-7 CHECK ANY MORE, AND THAT IS A PROMOTION RATHER THAN A
-    LOSS.** "Is this model BILLABLE" is a live, per-deployment question — an attestation
-    installed this morning changes it — so it cannot be an equality between two module
-    constants at all. It is condition (3) of `offerable_models()`, asked per model, and
-    `llm_inr_per_ktok` refuses the money outright rather than trusting anyone to have
-    checked. This predicate went back to being what its name says.
-
-    A PREDICATE RATHER THAN AN `assert` AT IMPORT, because the two callers want different
-    things from the same fact: `tests/llm_model_selection_test.py` wants a named failure,
-    and a reader wants one place that states the invariant in words.
-    """
-    return PRICED_LLM_MODELS == SELECTABLE_LLM_MODELS
-
-
 def quoted_inr_per_minute(model: str) -> Decimal:
     """What the language leg of a `QUOTED_CALL_MINUTES`-minute call costs per minute, INR.
 
@@ -904,9 +867,9 @@ def available_models(*, audience: LlmReasonAudience = "operator") -> tuple[Selec
 
     Raises through `quoted_inr_per_minute` if a model in the allow-list has no price. That
     is deliberate and is the reason there is no `try` here: a picker that silently dropped
-    an unpriced model would hide exactly the defect `every_selectable_model_is_priced`
-    exists to make loud, and would do it on the screen where a client is choosing what to
-    spend.
+    an unpriced model would hide exactly the defect `tests/llm_model_selection_test.py`
+    makes loud (`PRICED_LLM_MODELS == SELECTABLE_LLM_MODELS`), and would do it on the
+    screen where a client is choosing what to spend.
     """
     default = platform_default_model()
     return tuple(
@@ -1041,9 +1004,7 @@ __all__ = [
     "available_models",
     "client_content_data_use_reason",
     "dashboard_data_use_attested",
-    "dashboard_leg_providers",
     "dashboard_leg_reason",
-    "every_selectable_model_is_priced",
     "install_dashboard_data_use_reader",
     "install_llm_credential_reader",
     "installed_llm_providers",

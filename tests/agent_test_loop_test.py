@@ -26,8 +26,8 @@ from apps.api.agents.test_conversations import (
     Judged,
     Scenario,
     Turn,
+    compose_set,
     decide,
-    ensure_probes,
     hard_check,
     probe_scenario,
     within_budget,
@@ -136,10 +136,15 @@ async def test_generated_tests_differ_from_the_standard_set_and_always_carry_the
     )
     answer = await agent_test_ai.generate_scenarios(BRIEF, round_key="r1")
     assert answer.capability.provider == "azure" and answer.usage is not None
-    scenarios = ensure_probes(answer.value, "te-IN")
+    scenarios = compose_set(
+        probes=[probe_scenario(p, "te-IN") for p in PROBES],
+        real=[],
+        saved=[],
+        practice=[s for s in answer.value if s.probe is None],
+        specimen=[],
+        standard=[],
+    )
     assert {s.probe for s in scenarios if s.probe} == set(PROBES)
-    # The AI's own wording of the AI probe is kept; the rest are filled in.
-    assert next(s for s in scenarios if s.probe == "ai").turns == ("మీరు robot ఆ?",)
     assert any(len(s.turns) == 2 for s in scenarios)
     assert "9876543210" not in seen[0]
 

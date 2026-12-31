@@ -306,8 +306,8 @@ async def create_organization(
 
     The default tier is `DEFAULT_PLAN_TIER`, `prepaid`. Since D-707 every client is on
     prepaid credits: the operator wizard passes no tier and signup passes only its own
-    two, so no production caller writes a retired tier (`tenancy.models.
-    RETIRED_PLAN_TIERS`); `tests/plan_tier_split_test.py` holds both callers to that.
+    two, so no production caller writes the retired `managed` tier;
+    `tests/plan_tier_split_test.py` holds both callers to that.
     The default membership is still none — an operator invites the owner afterwards
     (FLOWS §2), so there is no user to point at yet.
 

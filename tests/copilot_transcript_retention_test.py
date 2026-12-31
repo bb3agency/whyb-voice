@@ -26,7 +26,7 @@ from apps.api.db.session import credential_session, tenant_session, untenanted_s
 from apps.workers.copilot_transcript import WORKLIST_REASON, sweep_ended_conversations
 from apps.workers.retention import apply_retention, execute_tenant_erasure
 from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
+from tests.conftest import create_org_with_receptionist, store_pip_exchange
 
 
 async def _tenant_with_user() -> tuple[uuid.UUID, uuid.UUID]:
@@ -70,7 +70,7 @@ async def _say(
     """One exchange, at a chosen age. `created_at` is set explicitly because the retention
     clock is the thing under test and waiting a year for it is not a test."""
     async with tenant_session(tenant_id) as session:
-        await transcript.append_exchange(
+        await store_pip_exchange(
             session,
             realm=transcript.CLIENT,
             owner_id=user_id,

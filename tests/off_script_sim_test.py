@@ -86,8 +86,8 @@ def test_the_businesses_are_of_different_kinds_both_ways_in_three_languages() ->
 
 
 def test_an_inbound_line_is_not_asked_who_gave_the_number() -> None:
-    assert "who_gave_number" not in {p.key for p in off.callers_for("inbound")}
-    assert "who_gave_number" in {p.key for p in off.callers_for("outbound")}
+    asks = BY_KEY["who_gave_number"].directions
+    assert "inbound" not in asks and "outbound" in asks
 
 
 # --- what code decides -----------------------------------------------------------------

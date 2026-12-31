@@ -4,9 +4,9 @@ THE HOOK FOR THE `/api/v1` ROUTER. Keys, their scopes and the machine principal 
 beside this (lane B1, `apps/api/api_keys/**`, `apps/api/public_api/**`); this module is
 the integrations half and is called from there. It mounts nothing itself:
 
-* `create_machine_endpoint`, `deactivate_machine_endpoint` — behind the `webhooks:manage`
-  scope (`MACHINE_SCOPE`).
-* `feed_page` and the feed's models — the three feed routes are in `public_api/routes.py`.
+* `create_machine_endpoint`, `deactivate_machine_endpoint` — behind `org:manage`.
+* `feed_page` and the feed's models — behind `org:read`; the three feed routes are in
+  `public_api/routes.py`.
 
 **A key creates only endpoints that carry no call content.** A person turning on a
 recording link or a transcript for a destination types an emailed code for that act
@@ -31,10 +31,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.schemas import Strict
 from apps.api.integrations import feed, service
 
-#: The scope a key needs to create and remove endpoints.
-MACHINE_SCOPE: Final = "webhooks:manage"
-#: The scope a key needs to read the events feed.
-FEED_SCOPE: Final = "events:read"
 #: Events a key may not subscribe an endpoint to (see the module docstring).
 MACHINE_REFUSED_EVENTS: Final = frozenset({service.RECORDING_READY_EVENT})
 
@@ -190,9 +186,7 @@ def feed_page(rows: list[feed.FeedEvent], *, tenant_id: UUID, raw_phone: bool) -
 __all__ = [
     "ENDPOINT_CREATED_BY_KEY",
     "ENDPOINT_DISABLED_BY_KEY",
-    "FEED_SCOPE",
     "MACHINE_REFUSED_EVENTS",
-    "MACHINE_SCOPE",
     "FeedAckIn",
     "FeedCursorOut",
     "FeedEventOut",

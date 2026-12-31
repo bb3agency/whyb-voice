@@ -69,7 +69,6 @@ from apps.api.copilot.schemas import (
     CopilotConversationOut,
     CopilotStoredTurnOut,
 )
-from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.transition import _identifier
 
@@ -83,34 +82,33 @@ if TYPE_CHECKING:
 #: 200 is ~100 exchanges, which is far more than one sign-in run has ever produced and
 #: well inside what one paged read can serve. What it is NOT is a context-window rule:
 #: the model is still sent `schemas.MAX_HISTORY` whole exchanges and not one turn more —
-#: see `truncation` below.
+#: see the truncation rule below.
 MAX_STORED_TURNS: Final = 200
 
-#: THE TRUNCATION RULE, AND IT DID NOT CHANGE WHEN THE TRANSCRIPT BECAME DURABLE.
-#:
-#: What goes to the model stays a SLIDING WINDOW OVER WHOLE EXCHANGES — the last
-#: `schemas.MAX_HISTORY` turns, with a leading orphan assistant turn dropped
-#: (`useCopilotConversation.recentTurns` is the one implementation and the server's
-#: `max_length` is the enforcement). A 200-turn history is never sent.
-#:
-#: **Summarise-and-drop was considered and refused, and the reason is that we already run
-#: its better half.** The published production guidance is to start with a sliding window
-#: for recent turns, keep structured memory for the facts that matter, and reach for
-#: compression only after both (mem0.ai "LLM summarization techniques for managing chat
-#: history" and apxml.com "Context window management strategies", read as WEB-SEARCH
-#: SUMMARIES on 5 Sep 2026 — ⚠ **EVIDENCE CLASS: REPORTED.** Both hosts, and
-#: devblogs.microsoft.com and redis.io, are egress-blocked from this container: a fetch
-#: 403s at the proxy, so the summaries are what was read and not the pages. Nothing about
-#: our own system rests on them; they are a design precedent). `copilot_memories` IS that
-#: structured memory, distilled by a cron rather than on the latency path, which is the
-#: cost summarisation would add: a second model call inside a question a person is
-#: sitting in front of, on a surface metered per answer (`crm/assist.meter_assist`), to
-#: compress text the recall channel has already distilled.
-#:
-#: So the durable transcript changes what the PERSON sees and nothing about what the
-#: model knows. That is deliberate and is the safest half of the change: no answer moves
-#: because a conversation was persisted.
-_TRUNCATION_RULE_IS_UNCHANGED: Final = True
+# THE TRUNCATION RULE, AND IT DID NOT CHANGE WHEN THE TRANSCRIPT BECAME DURABLE.
+#
+# What goes to the model stays a SLIDING WINDOW OVER WHOLE EXCHANGES — the last
+# `schemas.MAX_HISTORY` turns, with a leading orphan assistant turn dropped
+# (`useCopilotConversation.recentTurns` is the one implementation and the server's
+# `max_length` is the enforcement). A 200-turn history is never sent.
+#
+# **Summarise-and-drop was considered and refused, and the reason is that we already run
+# its better half.** The published production guidance is to start with a sliding window
+# for recent turns, keep structured memory for the facts that matter, and reach for
+# compression only after both (mem0.ai "LLM summarization techniques for managing chat
+# history" and apxml.com "Context window management strategies", read as WEB-SEARCH
+# SUMMARIES on 5 Sep 2026 — ⚠ **EVIDENCE CLASS: REPORTED.** Both hosts, and
+# devblogs.microsoft.com and redis.io, are egress-blocked from this container: a fetch
+# 403s at the proxy, so the summaries are what was read and not the pages. Nothing about
+# our own system rests on them; they are a design precedent). `copilot_memories` IS that
+# structured memory, distilled by a cron rather than on the latency path, which is the
+# cost summarisation would add: a second model call inside a question a person is
+# sitting in front of, on a surface metered per answer (`crm/assist.meter_assist`), to
+# compress text the recall channel has already distilled.
+#
+# So the durable transcript changes what the PERSON sees and nothing about what the
+# model knows. That is deliberate and is the safest half of the change: no answer moves
+# because a conversation was persisted.
 
 #: The default and maximum page of a `GET`. The route declares `limit` as a bounded query
 #: parameter, which is what keeps it off `scripts/check_list_bounds.BOUNDED_LISTS` — a
@@ -342,55 +340,6 @@ async def load(
     return ConversationPage(turns=turns, has_more=has_more)
 
 
-async def append_exchange(
-    session: AsyncSession,
-    *,
-    realm: Realm,
-    owner_id: UUID,
-    tenant_id: UUID | None,
-    run_started_at: datetime,
-    screen_route: str,
-    question: str,
-    answer: str,
-) -> int:
-    """Store one question and its answer in one transaction, under fresh ids. Returns how
-    many rows were written (0, 1 or 2). The ask routes store the two halves separately
-    through `append_turn` (D-782); this is the whole-exchange form for callers that have
-    both at once.
-
-    TWO ROWS, NOT ONE. The memory table stores an exchange as one "Asked: … Answered: …"
-    blob because a prompt reads it as one fact; a transcript is rendered as bubbles, and a
-    panel that had to split a blob back into two would be parsing prose we wrote.
-
-    Each half is stored INDEPENDENTLY, so one empty half does not take the other with it:
-    an empty answer must still leave the question the person asked on screen, or the panel
-    shows a reply to a message that is not there.
-
-    It never raises and never refuses. The request has been answered and metered by the
-    time this runs, and losing a turn is strictly better than turning a delivered answer
-    into a 500 — `stored_content` is written to the same contract.
-    """
-    written = 0
-    halves: tuple[tuple[Literal["user", "assistant"], str], ...] = (
-        ("user", question),
-        ("assistant", answer),
-    )
-    for role, spoken in halves:
-        stored = await append_turn(
-            session,
-            realm=realm,
-            turn_id=uuid7(),
-            owner_id=owner_id,
-            tenant_id=tenant_id,
-            run_started_at=run_started_at,
-            screen_route=screen_route,
-            role=role,
-            spoken=spoken,
-        )
-        written += int(stored)
-    return written
-
-
 async def append_turn(
     session: AsyncSession,
     *,
@@ -409,8 +358,9 @@ async def append_turn(
     run ends (D-782), each in its own transaction, so another device sees the question
     while Pip is still answering it. The id is the browser's when it sent one, which is what
     lets the device that asked recognise its own turns in the stored page instead of
-    counting them. Same contract as `append_exchange`: never raises on content, and an empty
-    turn stores nothing. A client turn is stored as said (D-788, the module docstring); an
+    counting them. Never raises on content (the request has been answered by then, and losing a
+    turn is strictly better than turning a delivered answer into a 500), and an empty turn
+    stores nothing. A client turn is stored as said (D-788, the module docstring); an
     operator's is redacted, because the admin table is platform-scoped, outside every
     tenant's erasure, and registered as holding no caller's data.
     """
@@ -523,7 +473,6 @@ __all__ = [
     "ConversationPage",
     "Realm",
     "StoredTurn",
-    "append_exchange",
     "append_turn",
     "clear",
     "conversation_out",

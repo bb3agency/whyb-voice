@@ -23,11 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .number_rental import INVOICED_RENTAL_KIND
 from .service import to_paise
 
-# The setup fee's coordinates in the ledger. `ref` is constant because there is one
-# onboarding per organization — that constant IS the once-per-tenant guarantee.
+# The setup fee's kind in the ledger. Its `ref` is the constant `onboarding`: one onboarding
+# per organization, so that constant IS the once-per-tenant guarantee.
 SETUP_FEE_KIND = "setup_fee"
-SETUP_FEE_REF = "onboarding"
-SETUP_FEE_DESCRIPTION = "One-time onboarding & setup"
 
 
 async def one_time_charge_lines(
@@ -68,8 +66,6 @@ async def one_time_charge_lines(
 
 
 __all__ = [
-    "SETUP_FEE_DESCRIPTION",
     "SETUP_FEE_KIND",
-    "SETUP_FEE_REF",
     "one_time_charge_lines",
 ]

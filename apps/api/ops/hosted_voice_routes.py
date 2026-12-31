@@ -154,7 +154,6 @@ def person_clone_confirmation(voice_id: str) -> str:
 _READ_CHUNK_BYTES: Final = 64 * 1024
 #: A language tag such as `te-IN`.
 LANGUAGE_TAG: Final = r"^[A-Za-z]{2,3}([-_][A-Za-z]{2,4})?$"
-_UPLOAD_THEN_ENABLE: Final = "Upload a preview, then enable it."
 
 
 PreviewSource = Literal["vendor", "upload"]

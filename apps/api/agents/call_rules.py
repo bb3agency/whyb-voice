@@ -970,11 +970,6 @@ def breaks(reply: str, rule: OwnerRule) -> bool:
     return rule.kind in REPLY_CHECKED and breaks_owner_rule(rule, reply)
 
 
-def broken_rule(reply: str, rules: Sequence[OwnerRule]) -> OwnerRule | None:
-    """The first of `rules` that `reply` breaks, or None."""
-    return next((rule for rule in rules if breaks(reply, rule)), None)
-
-
 def broken_rule_in(
     replies: Sequence[str], rules: Sequence[OwnerRule]
 ) -> tuple[int, OwnerRule] | None:
@@ -1039,7 +1034,6 @@ __all__ = [
     "OwnerRule",
     "SensitiveRule",
     "breaks",
-    "broken_rule",
     "broken_rule_in",
     "broken_rule_reason",
     "expect_rules",

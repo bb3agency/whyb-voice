@@ -79,7 +79,6 @@ from whyb_shared.languages import (
     OFFERED_LANGUAGE_IDS,
     built_language_tags,
     built_languages,
-    comprehension_only_languages,
     conversational_languages,
     find_language,
     offered_language_tags,
@@ -351,8 +350,9 @@ def test_every_offered_language_can_be_both_heard_and_spoken() -> None:
 def test_no_comprehension_only_language_is_offered() -> None:
     """Said the other way round, because this is the failure with no symptom: an agent
     configured in one of these hears every caller and answers none of them."""
-    assert not (set(OFFERED_LANGUAGE_IDS) & {row.id for row in comprehension_only_languages()})
-    assert find_language(COMPREHENSION_ONLY_TAG) in comprehension_only_languages(), (
+    assert not any(LANGUAGES[offered].comprehension_only for offered in OFFERED_LANGUAGE_IDS)
+    example = find_language(COMPREHENSION_ONLY_TAG)
+    assert example is not None and example.comprehension_only, (
         "this test's own example stopped being comprehension-only; pick another"
     )
 

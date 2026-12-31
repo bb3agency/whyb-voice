@@ -1635,12 +1635,6 @@ TRIAL_STATUSES = ("active", "converted", "expired", "stopped")
 #: `TenantTrial.origin`: the account's birth trial, or a gift an operator gave.
 TRIAL_ORIGINS = ("signup", "operator")
 
-#: The terminal states that mean the client did NOT buy. Named rather than spelled as
-#: "everything except converted", because the sweep that erases a non-converting client's
-#: personal data reads it and a fifth status must be argued INTO an irreversible act
-#: rather than fall into it by default.
-TRIAL_NON_CONVERTING_STATUSES = ("expired", "stopped")
-
 
 class TenantTrial(PKMixin, TimestampMixin, Base):
     """A time-boxed period during which this client is BILLED NOTHING (D-536).

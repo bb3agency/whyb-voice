@@ -151,7 +151,7 @@ WAITS_FOR_THE_PROVIDER_SQL: Final = (
 )
 
 #: A `call_extractions` row (alias `e`) this sweep will not read again: its tries are spent
-#: or its contents were destroyed. `dispatcher._count_stalled` leaves such a provider
+#: or its contents were destroyed. `dispatcher._stalled_calls` leaves such a provider
 #: failure to `extraction_reread_exhausted`, which names the call; counted there too, one
 #: call the model could not read paged "leads are late" every 30 minutes until a day after
 #: it ended, with nothing left that would change it (21-22 Oct 2026).

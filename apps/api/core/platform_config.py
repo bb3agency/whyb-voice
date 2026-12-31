@@ -1218,7 +1218,6 @@ def applies_rule(key: str) -> AppliesRule:
 # The token is a strong ETag over the row's `revision`, and `"0"` means "no row". That
 # makes CREATE conditional too, with the same header and no second mechanism: two
 # operators who both see an unset key both send `If-Match: "0"`, and exactly one wins.
-_ETAG_ABSENT = 0
 
 
 def etag_for(revision: int) -> str:

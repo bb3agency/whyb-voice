@@ -45,7 +45,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event, text
 from sqlalchemy.orm import Session
-from tests.conftest import create_org_with_receptionist
+from tests.conftest import create_org_with_receptionist, store_pip_exchange
 from tests.conftest import make_tenant_with_pip as _make_tenant
 
 BODY: dict[str, Any] = {
@@ -294,7 +294,7 @@ async def test_start_again_tells_the_persons_other_windows(
             )
         ).scalar_one()
     async with tenant_session(tenant_id) as session:
-        await transcript.append_exchange(
+        await store_pip_exchange(
             session,
             realm=transcript.CLIENT,
             owner_id=user_id,

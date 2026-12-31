@@ -134,7 +134,7 @@ class Row:
     live_trigger: dict[str, Any] | None
     live_settings: dict[str, Any] | None
     updated_at: datetime
-    #: Why it is paused, when no person paused it (`models.PAUSE_REASONS`).
+    #: Why it is paused, when no person paused it (`schemas.FollowUpPauseReason`).
     pause_reason: str | None
 
     @property
@@ -857,7 +857,7 @@ async def make_new_lead_caller(
 
 async def pause(session: AsyncSession, follow_up_id: UUID, *, reason: str | None = None) -> Row:
     """Runs wait where they are; a call already booked is called off and booked again on
-    resume. `reason` (one of `models.PAUSE_REASONS`) is for a pause no person made."""
+    resume. `reason` (a `schemas.FollowUpPauseReason`) is for a pause no person made."""
     row = await get(session, follow_up_id, lock=True)
     if row.status != "live":
         raise _not_live("Only a follow-up that is on can be paused.")

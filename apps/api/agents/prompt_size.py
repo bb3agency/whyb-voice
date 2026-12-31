@@ -1,8 +1,7 @@
 """How long an agent's instructions are, layer by layer (D-752).
 
-One measurement for every reader: the Script page meter (`agents/script_builder.
-compiled_preview`), the script writer's target (`workers/campaign_script`) and the diagnosis
-tool (`scripts/prompt_size.py`). It counts
+One measurement for every reader: the script writer's target (`workers/campaign_script`) and
+the diagnosis tool (`scripts/prompt_size.py`). It counts
 `whyb_shared.engine.engine_prompt_layers`, the rendering `compose_engine_prompt` joins, so
 the total is the length the engine receives and no reader can count a different prompt from
 the one publish sends.
@@ -132,11 +131,6 @@ class PromptSize:
     @property
     def over_target(self) -> bool:
         return self.script_chars > SCRIPT_TARGET_CHARS
-
-    def longest_script_parts(self, count: int = 3) -> tuple[SizePart, ...]:
-        """The owner's longest sections, the ones worth shortening first."""
-        parts = [p for p in self.script_parts if p.key not in {"fence", "separator"}]
-        return tuple(sorted(parts, key=lambda p: p.chars, reverse=True)[:count])
 
 
 def script_parts(script: str) -> tuple[SizePart, ...]:

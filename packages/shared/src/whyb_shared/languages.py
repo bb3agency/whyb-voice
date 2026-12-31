@@ -147,7 +147,6 @@ __all__ = [
     "built_language_tags",
     "built_languages",
     "code_mix",
-    "comprehension_only_languages",
     "conversational_languages",
     "find_language",
     "get_language",
@@ -462,12 +461,6 @@ def built_languages() -> tuple[Language, ...]:
 
 def built_language_tags() -> tuple[str, ...]:
     return tuple(row.bcp47 for row in built_languages())
-
-
-def comprehension_only_languages() -> tuple[Language, ...]:
-    """Understood, not answerable. For transcription-only surfaces and for explaining to
-    an operator WHY a language they can see in a transcript is not on the picker."""
-    return tuple(row for row in _ROWS if row.comprehension_only)
 
 
 def get_language(language_id: LanguageId) -> Language:

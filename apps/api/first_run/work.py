@@ -47,7 +47,6 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 FirstWork = Literal["answer_calls", "call_leads"]
-FIRST_WORKS: Final[tuple[FirstWork, ...]] = ("answer_calls", "call_leads")
 
 #: What Pip writes from when the owner gave only files, not words: the work's own purpose.
 DEFAULT_TASK: Final[dict[FirstWork, str]] = {
@@ -807,7 +806,6 @@ async def _with_known_prices(
 __all__ = [
     "DEFAULT_TASK",
     "FIRST_CAMPAIGN_NAME",
-    "FIRST_WORKS",
     "READY_MADE",
     "FirstWork",
     "resave_ready_made",

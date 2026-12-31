@@ -50,11 +50,6 @@ ALLOWED: tuple[tuple[str, frozenset[str], str], ...] = (
         "one of the sample businesses the WhatsApp writer is measured on, never run by the product",
     ),
     (
-        "scripts/spike/kb_pgvector_latency.py",
-        frozenset({"clinic", "dentist", "doctor", "prescription"}),
-        "a one-off latency spike's synthetic corpus, never run by the product",
-    ),
-    (
         "apps/api/legal/catalogue.py",
         frozenset({"symptom"}),
         "revision notes that record which clinic-only examples a legal revision removed; "

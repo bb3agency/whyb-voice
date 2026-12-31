@@ -105,24 +105,6 @@ ENDPOINT_SECRET_ROTATED = "integration_endpoint.secret_rotated"
 DELIVERY_RESENT = "webhook_delivery.resent"
 
 
-def assert_may_opt_into_raw_transcript(payload: CreateEndpointIn, principal: Principal) -> None:
-    """The create body's raw-transcript opt-in, judged by
-    `service.assert_raw_transcript_opt_in` — one rule for the create, the edit and Pip."""
-    service.assert_raw_transcript_opt_in(
-        include_transcript=payload.include_transcript,
-        include_raw_transcript=payload.include_raw_transcript,
-        role=principal.role,
-    )
-
-
-def assert_recording_ready_has_its_opt_in(payload: CreateEndpointIn) -> None:
-    """The create body's `call.recording_ready` opt-in, judged by
-    `service.assert_recording_ready_opt_in`."""
-    service.assert_recording_ready_opt_in(
-        events=list(payload.events), include_recording_url=payload.include_recording_url
-    )
-
-
 class EndpointOptionsOut(Strict):
     """What an endpoint may subscribe to, and what this deployment can deliver on.
 

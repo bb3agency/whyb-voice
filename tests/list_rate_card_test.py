@@ -5,7 +5,7 @@ Under credit lots the thing that has to acquire one is the whole CARD, because P
 freezes a purchase's two rates onto its lot from the card in force at the moment the
 purchase lands. What this file protects:
 
-- **One `effective_from` for the whole card.** Twelve `record_list_rate` calls would stamp
+- **One `effective_from` for the whole card.** Twelve INSERTs that each read the clock would stamp
   twelve `clock_timestamp()` values microseconds apart (the statement clock genuinely
   advances inside a transaction — `tests/self_serve_list_rate_test.py` asserts that it
   does), and a lot opened in that window would freeze a card that is half old and half new.

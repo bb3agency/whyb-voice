@@ -21,7 +21,6 @@ from apps.api.agents.publishing import set_account_notices
 from apps.api.agents.roster import agent_by_id
 from apps.api.agents.verification import judge
 from apps.api.compliance import service as compliance_service
-from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine import reset_engine_cache
 from apps.api.engine.fake import DICTATED_SPEECH_CAPABILITIES, FakeEngine
@@ -497,11 +496,11 @@ async def test_an_opening_the_owner_saves_while_pip_writes_is_not_overwritten(
 
 
 @pytest.mark.anyio
-async def test_the_owner_sees_what_changed_and_can_put_their_line_back(
+async def test_a_line_the_owner_put_back_is_not_woven_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A-05 (founder, 5 Nov 2026): the woven line goes live, with what it replaced and an
-    Undo; the line put back is not rewritten again and keeps the stored sentence."""
+    """A-05 (founder, 5 Nov 2026): the woven line keeps what it replaced; a line stored as put
+    back by the owner is not rewritten again and keeps the stored sentence."""
     with _on_bolna():
         tenant_id, agent_id = await _agent(PLAIN)
         await set_account_notices(
@@ -515,19 +514,18 @@ async def test_the_owner_sees_what_changed_and_can_put_their_line_back(
             loaded = await script_builder.load_agent_script(session, agent_id)
         assert loaded.script.opening_notices.before == PLAIN
         async with tenant_session(tenant_id) as session:
-            await script_builder.put_back_opening_line(
-                session, tenant_id=tenant_id, agent_id=agent_id, created_by=None
+            await script_builder.replace_opening_line(
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                opening_line=PLAIN,
+                created_by=None,
+                notices=OpeningNotices(kept_own=PLAIN),
             )
         assert await _first_words(tenant_id, agent_id) == f"{PLAIN} {AI}"
         async with tenant_session(tenant_id) as session:
             state = await weave_state(session, agent_id)
         assert state is not None and state.todo == ()
-        async with tenant_session(tenant_id) as session:
-            with pytest.raises(ProblemError) as twice:
-                await script_builder.put_back_opening_line(
-                    session, tenant_id=tenant_id, agent_id=agent_id, created_by=None
-                )
-        assert twice.value.code == "nothing_to_put_back"
 
 
 @pytest.mark.anyio

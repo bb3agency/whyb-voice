@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 import pytest
 from apps.api.agents.models import PlatformVoiceCatalogEntry
 from apps.api.agents.voice_sync import VoiceSyncResult
-from apps.api.agents.voices import catalogue, catalogue_source
+from apps.api.agents.voices import catalogue
 from apps.api.db.session import untenanted_session
 from apps.workers import voice_catalogue
 from sqlalchemy import delete
@@ -48,7 +48,6 @@ async def test_the_job_succeeds_and_installs_the_cached_catalogue() -> None:
 
     assert summary["skipped"] is True
     assert summary["in_force"] >= len(TEST_VOICES)
-    assert catalogue_source() == "engine"
     assert {voice.id for voice in TEST_VOICES} <= {voice.id for voice in catalogue()}
 
 

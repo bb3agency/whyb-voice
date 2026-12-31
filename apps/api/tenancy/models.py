@@ -91,10 +91,6 @@ ORG_STATUSES = ("prospect", "onboarding", "active", "suspended", "churned")
 # still read it, and the next release narrows the CHECK and deletes the readers.
 PLAN_TIERS = ("managed", "prepaid", "self_serve", "trial")
 
-#: The tiers no writer may produce any more (D-707). `admin.service.create_organization`
-#: refuses them and `tests/platform_fee_test.py` pins that nothing else writes one.
-RETIRED_PLAN_TIERS = ("managed",)
-
 #: What a NEW organisation is born on when no caller names a tier (D-521). Lives here,
 #: beside the enum it must be a member of, rather than in `admin/service.py` where it
 #: began: `billing.service.plan_tier_of` needs the same value for the row it cannot see,

@@ -55,8 +55,6 @@ Channel = Literal["bell", "computer", "phone", "email", "whatsapp"]
 CHANNELS: Final[tuple[Channel, ...]] = ("bell", "computer", "phone", "email", "whatsapp")
 #: The channels the account's one inbox and one phone carry: decided by the governing row.
 ACCOUNT_CHANNELS: Final[frozenset[Channel]] = frozenset({"email", "whatsapp"})
-#: The channels quiet hours hold.
-HELD_CHANNELS: Final[frozenset[str]] = frozenset({"phone", "email", "whatsapp"})
 #: The channels the daily cap counts, each against its own count.
 CAPPED_CHANNELS: Final[frozenset[str]] = frozenset({"phone", "email"})
 #: What the gate decides for. `phone` is each person's own cell, read when the message is

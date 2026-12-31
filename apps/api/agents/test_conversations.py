@@ -143,11 +143,8 @@ JudgedFix = Literal["script_step", "knowledge", "objection"]
 Probe = Literal["ai", "recording", "stop_calling", "person"]
 Category = Literal["business", "edge", "objection", "compliance"]
 Source = Literal["generated", "standard", "saved", "retest", "real"]
-#: The setting a `setting` failure points at.
-SettingArea = Literal["handover", "agreements"]
 ImproveStop = Literal["completed", "no_change", "nothing_fixable_by_script", "budget", "failed"]
 
-FIX_KINDS: Final[tuple[str, ...]] = get_args(FixKind)
 JUDGED_FIXES: Final[tuple[str, ...]] = get_args(JudgedFix)
 #: What the judge says went wrong: the task, only how it sounded (D-828), or nothing.
 JUDGED_FAULTS: Final[tuple[str, ...]] = ("none", "task", "wording")
@@ -547,25 +544,6 @@ def urgent_scenario(brief: AgentBrief) -> list[Scenario]:
             source="standard",
         )
     ]
-
-
-def ensure_probes(
-    scenarios: list[Scenario], language: str, *, cap: int = MAX_GENERATED
-) -> list[Scenario]:
-    """Every probe present once, the set capped at `cap` with the probes kept."""
-    seen: set[str] = set()
-    probes: list[Scenario] = []
-    others: list[Scenario] = []
-    for scenario in scenarios:
-        if scenario.probe in PROBES:
-            if scenario.probe in seen:
-                continue
-            seen.add(scenario.probe)
-            probes.append(scenario)
-        else:
-            others.append(scenario)
-    probes += [probe_scenario(p, language) for p in PROBES if p not in seen]
-    return probes + others[: max(0, cap - len(probes))]
 
 
 def within_budget(scenarios: list[Scenario]) -> list[Scenario]:
@@ -2186,7 +2164,6 @@ __all__ = [
     "ENOUGH_REAL_CALLS",
     "FEW_GENERATED",
     "FIXABLE_BY_SCRIPT",
-    "FIX_KINDS",
     "HAND_OVER_TEST_LIMIT",
     "IMPROVE_JOB",
     "IMPROVE_PENDING_S",
@@ -2234,7 +2211,6 @@ __all__ = [
     "compose_set",
     "count_real_calls",
     "decide",
-    "ensure_probes",
     "failing",
     "formal_words",
     "get_run",

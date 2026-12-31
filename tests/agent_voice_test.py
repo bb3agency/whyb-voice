@@ -28,7 +28,6 @@ from apps.api.agents.voices import (
     catalogue,
     catalogue_note,
     get_voice,
-    is_supported_voice,
     speech_for_voice_id,
     voice_id_for,
     voice_ids,
@@ -216,8 +215,7 @@ def test_the_catalog_is_not_empty_and_every_entry_validates() -> None:
     UI would offer voices the API rejects, and the bug would look like a server fault."""
     assert catalogue(), "an empty catalog makes the voice picker unusable"
     for voice in catalogue():
-        assert is_supported_voice(voice.id), f"{voice.id} is offered but not accepted"
-        assert get_voice(voice.id) == voice
+        assert get_voice(voice.id) == voice, f"{voice.id} is offered but not accepted"
         assert voice.id in voice_ids()
         assert voice.provider in get_args(VoiceProvider), "a provider this product runs"
         assert voice.label.strip(), "a voice with no label cannot be picked by a human"
@@ -229,7 +227,6 @@ def test_an_unknown_voice_id_is_not_supported() -> None:
     """Exact match, no normalisation: the stored string is pasted into a vendor request
     verbatim, so a near-miss is as wrong as a typo."""
     for unknown in ("", "sonic", "sonic-3.5", "sonic-4", "SONIC-3.5:ASHUTOSH", "ashutosh"):
-        assert not is_supported_voice(unknown)
         assert get_voice(unknown) is None
 
 

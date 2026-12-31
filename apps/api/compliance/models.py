@@ -124,12 +124,6 @@ KYC_ENTITY_TYPES = (
 # out of DPDP scope and out of hard rule 6's reach. Aadhaar and personal PAN are absent
 # on purpose and there is a CHECK constraint standing behind that absence.
 KYC_DOCUMENT_KINDS = ("cin", "llpin", "gstin", "udyam", "shop_establishment", "trade_licence")
-# WHO performed a verification (D-635). `operator` is D-47's path — a person at WHYB Voice
-# against a public registry — and `aggregator` is the client authenticating themselves
-# with a licensed intermediary. It is the DISCRIMINANT of
-# `ck_kyc_records_verified_names_its_evidence`, not a label: each source has to name its
-# own evidence, so a row that cannot say which it is can never be `verified`.
-KYC_VERIFICATION_SOURCES = ("operator", "aggregator")
 # WHICH licensed aggregator attested an identity. Stored rather than assumed because a
 # reference is meaningless without knowing whose it is. `fake` is the in-house adapter,
 # present for the same reason

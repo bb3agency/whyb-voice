@@ -452,43 +452,6 @@ def last_resort(branch: PlanBranch) -> str:
     return last_resort_condition(when) if branch.goes_to == CALL_BACK else when
 
 
-def _target_words(goes_to: str) -> str:
-    if goes_to in SPECIAL_TARGETS:
-        return goes_to
-    return f'the step "{goes_to}"' if goes_to else "where the owner's words say"
-
-
-def plan_block(plan: OwnerPlan) -> str:
-    """The plan as the writer reads it, one step per line and one way out per line below it,
-    each named in the owner's words, a call back for someone who cannot do something in its
-    last-resort form (`last_resort`)."""
-    lines = []
-    for step in plan.steps:
-        home = plan.side_home(step) if step.number is None else None
-        head = (
-            f'Step {step.number} "{step.name}"'
-            if step.number is not None
-            else f'Side step "{step.name}" (a scenario of step {home}, reached only by a way out)'
-            if home is not None
-            else f'Side step "{step.name}" (reached only by a way out)'
-        )
-        outcome = f" Outcome: {step.outcome}" if step.outcome else ""
-        lines.append(f"{head}: {step.instruction}{outcome}")
-        lines += [
-            f'  - way out when "{last_resort(b)}" ({b.said}) goes to {_target_words(b.goes_to)}'
-            for b in step.branches
-        ]
-        if step.number is not None and not step.branches:
-            lines.append("  - no ways out: guide them through it")
-    if plan.over:
-        names = ", ".join(f'"{step.name}"' for step in plan.over)
-        lines.append(
-            f"Only {MAX_SCRIPT_STAGES} steps fit a script: write the first {MAX_SCRIPT_STAGES} "
-            f"and name {names} in the goal as left out."
-        )
-    return "\n".join(lines)
-
-
 #: A step that is only where a way out goes. Call back, end and hand over are end points the
 #: engine acts on (`call_script.SPECIAL_TARGETS`); written as steps they draw a second path
 #: beside the way out and say nothing the platform's own call-back and closing rules do not.
@@ -871,7 +834,6 @@ __all__ = [
     "opening_folded",
     "opening_only",
     "owner_plan",
-    "plan_block",
     "plan_problems",
     "with_owner_plan",
 ]

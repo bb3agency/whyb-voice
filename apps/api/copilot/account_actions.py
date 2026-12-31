@@ -1643,8 +1643,6 @@ async def _execute_calling_rules(
     )
 
 
-_NULLABLE_INT: Final = {"anyOf": [{"type": "integer"}, {"type": "null"}]}
-
 LEAD_CALLING_RULES: Final = ActionTool(
     replans_as_asked=True,
     name="lead_calling_rules",

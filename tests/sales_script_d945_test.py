@@ -47,7 +47,6 @@ from apps.api.agents.trade_playbooks import (
     JOB_SHAPES,
     VALUE_STEP_TITLE,
     playbook_for,
-    playbook_guidance,
 )
 from apps.api.agents.turn_checks import JOB_KINDS, SOUND_KINDS, conversation_problems, wrong_weekday
 from apps.api.db.session import tenant_session
@@ -313,9 +312,10 @@ def test_calling_plans_say_one_true_fact_then_offer_two_exact_times() -> None:
         answering = playbook_for("answer_calls", starters.TRADES[trade])
         assert VALUE_STEP_TITLE not in [step.title for step in answering.steps]
     assert set(JOB_SHAPES) >= {"call_leads", "call_new_leads"}
-    guide = playbook_guidance("real_estate", "outbound")
+    calling = playbook_for("call_leads", starters.TRADES["real_estate"])
+    value_step = next(step for step in calling.steps if step.title == VALUE_STEP_TITLE)
     # The value step looks where the business's own copy says (A-18), not a trade's topics.
-    assert VALUE_STEP_TITLE in guide and "possession date" not in guide
+    assert "possession date" not in value_step.instruction
 
 
 # --- the turn checks ---------------------------------------------------------------------
