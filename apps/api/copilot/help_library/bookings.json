@@ -7,26 +7,31 @@
     "Can the agent call people before their appointment?",
     "How do I add today's appointments?",
     "What happens when someone does not come?",
-    "How do I move or cancel an appointment?"
+    "How do I move or cancel an appointment?",
+    "Can people be reminded on WhatsApp?"
   ],
   "also": [
     "appointment reminder call",
     "site visit reminder",
     "table booking",
     "patients who are late",
-    "upload today's list"
+    "upload today's list",
+    "WhatsApp reminder",
+    "booking confirmation message",
+    "ask how the visit went"
   ],
-  "answer": "The bookings page shows who is coming each day. Your agent calls each person before their time and asks if they are coming. The page is in your menu under your own word for it, like Appointments or Site visits. Not there? Turn it on in [[Settings]].",
+  "answer": "The bookings page shows who is coming each day. Your agent calls each person before their time and asks if they are coming, or sends them a WhatsApp. The page is in your menu under your own word for it, like Appointments or Site visits. Not there? Turn it on in [[Settings]].",
   "steps": [
     "Press [[Add]] to add one person, or [[Add a list]] to give a whole day at once.",
-    "Set how long before the time to call under [[Reminder call]]. People who share a phone number get one call about times close together.",
+    "Press the bell on that page to choose how people hear from you: [[When they book]], [[Before the time]], [[If they do not come]] and [[After the visit]]. Each can be a call or a WhatsApp.",
     "Press the tick beside a person when they arrive.",
     "Tap a person to see what they said, change the time, call them now or cancel."
   ],
   "notes": [
     "Everybody in your team can add people and tick who has arrived. Only the owner can move, cancel or call now.",
     "[[Need you]] lists who asked for another time, did not answer, or is booked on a day you are closed. Those are not reminded until you press [[Keep it]].",
-    "[[Late call]] rings a person who has not come. It works only on a day when somebody is marked as arrived. Calling hours and do-not-call are checked before every call.",
+    "[[If they do not come]] reaches a person who has not come. It works only on a day when somebody is marked as arrived. Calling hours and do-not-call are checked before every call and message.",
+    "WhatsApp goes from your own number, and Meta charges your card for each message. Only people who agreed to WhatsApp get one: your agent asks them on the call. Nobody is reminded right after they book.",
     "With Google Calendar connected, bookings stay the same in both. An event you type there with a phone number is added here."
   ],
   "screen": "/c/{slug}/appointments",
@@ -38,11 +43,12 @@
   ],
   "sources": [
     "apps/web/src/app/c/[slug]/appointments/AppointmentsScreen.tsx",
-    "apps/web/src/app/c/[slug]/appointments/CallSettings.tsx",
+    "apps/web/src/app/c/[slug]/appointments/messages/messageWords.ts",
     "apps/web/src/app/c/[slug]/appointments/DayList.tsx",
     "apps/web/src/app/c/[slug]/appointments/PersonDrawer.tsx",
     "apps/web/src/app/c/[slug]/settings/BookingsPage.tsx",
     "apps/web/src/lib/clientNav.ts",
-    "apps/api/appointments/service.py"
+    "apps/api/appointments/service.py",
+    "apps/api/appointments/messages.py"
   ]
 }

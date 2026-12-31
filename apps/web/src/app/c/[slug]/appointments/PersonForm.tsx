@@ -1,6 +1,6 @@
 "use client";
 
-import { PhoneCall, PhoneOff } from "lucide-react";
+import { MessageCircle, PhoneCall, PhoneOff } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { ActionButton, retryCanCure, useActionFeedback } from "@/components/arc/feedback";
@@ -23,6 +23,7 @@ import { formatISTInput } from "@/lib/istTime";
 import { normalizePhone } from "@/lib/phoneNumber";
 import { say } from "@/lib/words/say";
 
+import { TickMark } from "../agents/[agentId]/transfer/parts";
 import { dayInside, dayOf, noCallWords, timeOf, whoOf } from "./appointmentWords";
 import { WhenFields, instantOf, type When } from "./whenFields";
 
@@ -32,9 +33,11 @@ export interface Typed {
   phone: string;
   when: When;
   withWhom: string;
+  /** They were given this time just now, so nobody reminds them soon after. */
+  justBooked: boolean;
 }
 
-export const emptyTyped = (day: ISODate): Typed => ({ name: "", phone: "", when: { day, time: "" }, withWhom: "" });
+export const emptyTyped = (day: ISODate): Typed => ({ name: "", phone: "", when: { day, time: "" }, withWhom: "", justBooked: true });
 
 /** `moving`: it is about to be given a time, and one that has passed is none, so its day starts at
  *  today. Any other change leaves it on its own day, passed or not. */
@@ -45,6 +48,7 @@ export function typedOf(item: Appointment, today: ISODate, moving = true): Typed
     phone: item.phone_e164 ? formatPhone(item.phone_e164) : "",
     when: moving && day < today ? { day: today, time: "" } : { day, time },
     withWhom: item.with_whom ?? "",
+    justBooked: true,
   };
 }
 
@@ -117,7 +121,7 @@ export function PersonForm({
     const name = now.name.trim() || null;
     const withWhom = now.withWhom.trim() || null;
     if (!change) {
-      if (phone) add.mutate({ name, phone, starts_at: startsAt, with_whom: withWhom }, { onSuccess: onDone });
+      if (phone) add.mutate({ name, phone, starts_at: startsAt, with_whom: withWhom, just_booked: now.justBooked }, { onSuccess: onDone });
       return;
     }
     const patch: AppointmentPatch = { expected_updated_at: change.updated_at };
@@ -176,7 +180,8 @@ export function PersonForm({
       )}
       <WhenFields value={now.when} today={today} timeError={asked ? problems.time : null} onChange={(when) => set({ when })} />
       {only ? null : <WithField value={now.withWhom} onChange={(withWhom) => set({ withWhom })} />}
-      {asksAgain && (only || phone !== null) ? <CallAhead startsAt={startsAt} today={today} /> : null}
+      {change ? null : <JustBooked checked={now.justBooked} disabled={pending} onChange={(justBooked) => set({ justBooked })} />}
+      {asksAgain && (only || phone !== null) ? <CallAhead startsAt={startsAt} justBooked={!change && now.justBooked} today={today} /> : null}
       <FormFoot problem={error ? <ProblemNotice error={error} /> : null} busy={pending}>
         <ActionButton
           type="submit"
@@ -232,12 +237,32 @@ function WithField({ value, onChange }: { value: string; onChange: (value: strin
   );
 }
 
-/** When they will be called for the time given, before anything is saved. */
-function CallAhead({ startsAt, today }: { startsAt: string | null; today: ISODate }) {
+/** The words with no approved Telugu yet. */
+const JUST_BOOKED = "They booked just now";
+const JUST_BOOKED_HINT = "Then nobody calls to remind them soon after";
+
+function JustBooked({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
+  const hint = useId();
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 has-disabled:cursor-default">
+      <input type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} aria-describedby={hint} onChange={(event) => onChange(event.target.checked)} />
+      <TickMark className="size-6.5" />
+      <span className="min-w-0">
+        <span className="block text-body font-semibold text-ink">{JUST_BOOKED}</span>
+        <span id={hint} className="block text-meta leading-5 text-ink-muted">
+          {JUST_BOOKED_HINT}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/** When they will be called or messaged for the time given, before anything is saved. */
+function CallAhead({ startsAt, justBooked, today }: { startsAt: string | null; justBooked: boolean; today: ISODate }) {
   const { session } = useClientRealm();
-  const next = useNextCall(session, startsAt).data;
+  const next = useNextCall(session, startsAt, justBooked).data;
   const said = !startsAt || !next ? null : next.at === null ? noCallWords(next.reason) : aheadWords(next, next.at, dayOf(startsAt), today);
-  const Icon = next?.at ? PhoneCall : PhoneOff;
+  const Icon = !next?.at ? PhoneOff : next.by === "whatsapp" ? MessageCircle : PhoneCall;
   return (
     <div role="status">
       {said ? (
@@ -256,6 +281,10 @@ function CallAhead({ startsAt, today }: { startsAt: string | null; today: ISODat
 function aheadWords(next: NextCall, at: string, booked: ISODate, today: ISODate): string {
   const day = dayOf(at);
   const time = timeOf(at);
+  if (next.by === "whatsapp") {
+    if (next.kind === "late") return `They get a WhatsApp at ${time} if they are not here`;
+    return `They get a WhatsApp ${day === booked ? "" : `${dayInside(day, today)} `}at ${time}`;
+  }
   const who = next.agent_name ?? say("Your agent");
   if (next.kind === "late") return say("{who} will call at {time} if they are not here", { who, time });
   return day === booked

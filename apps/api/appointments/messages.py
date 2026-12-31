@@ -215,7 +215,8 @@ async def shown(
     now: datetime,
 ) -> list[dict[str, Any]]:
     """Each message as somebody booked for this afternoon would read it."""
-    at = (now + timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
+    # A time of the clock, as somebody would book it.
+    soon = (now + timedelta(hours=2)).replace(minute=30, second=0, microsecond=0)
     out: list[dict[str, Any]] = []
     for kind in MESSAGE_KINDS:
         written = wa.language_for(kind, agent_language=language)
@@ -223,7 +224,7 @@ async def shown(
             session,
             tenant_id=tenant_id,
             agent_id=resolved.agent_id,
-            at=at if kind == "booked" else now + timedelta(hours=2),
+            at=soon + timedelta(days=2) if kind == "booked" else soon,
             language=written,
             now=now,
             with_address=kind == "booked" and resolved.booked_message_address,

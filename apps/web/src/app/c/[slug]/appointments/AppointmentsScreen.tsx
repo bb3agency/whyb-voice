@@ -1,15 +1,15 @@
 "use client";
 
-import { Plus, Settings, Upload } from "lucide-react";
+import { Bell, Plus, Upload } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { useActionFeedback } from "@/components/arc/feedback";
 import { todayIST, type ISODate } from "@/components/arc/ist-dates";
 import { EmptyState } from "@/components/console/emptyState";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { FootedDrawer } from "@/components/formFoot";
+import { PageStack, Panel } from "@/components/console/panel";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
 import {
@@ -17,7 +17,6 @@ import {
   useAppointmentSettings,
   useAppointments,
   useMarkArrived,
-  useSaveAppointmentSettings,
   type Appointment,
 } from "@/lib/api/appointments";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -26,31 +25,28 @@ import { useClientRealm } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { usePageMark } from "@/lib/pageMark";
-import { useMediaQuery } from "@/lib/useMediaQuery";
 import { say } from "@/lib/words/say";
 
 import { CampaignTop } from "../campaigns/CampaignTop";
 import { TrialLockNotice } from "../TrialLockNotice";
 import { AddDrawer, type AddTab } from "./AddDrawer";
 import { dayInside, whoOf } from "./appointmentWords";
-import { CallSettings } from "./CallSettings";
+import { BookingsTurnedOff } from "./BookingsTurnedOff";
 import { DayList } from "./DayList";
 import { DayStrip, STRIP_DAYS } from "./DayStrip";
 import { DaySummary } from "./DaySummary";
+import { pageName } from "./messages/messageWords";
 import { PersonDrawer } from "./PersonDrawer";
 
-/** Room for the settings beside the list, the menu open. */
-const WIDE = "(min-width: 80rem)";
-
-type Open = { what: "person"; item: Appointment } | { what: "add"; tab: AddTab } | { what: "calls" };
+type Open = { what: "person"; item: Appointment } | { what: "add"; tab: AddTab };
 
 /**
  * WHO IS COMING AND WHEN (D-1332): one day's people with what each answered, a round button for the
- * desk to press as they arrive, and the two calls their bookings place. The calls stand beside the
- * list on a wide screen and behind a button on any other.
+ * desk to press as they arrive. How a booking reaches them, by WhatsApp or a call, is a page of its own
+ * behind the bell (`messages/`).
  */
 export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null }) {
-  const { session } = useClientRealm();
+  const { session, href } = useClientRealm();
   const words = useOwnWords();
   const settings = useAppointmentSettings(session);
   const today = todayIST();
@@ -66,7 +62,6 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
   const desk = useWriteAccess(session, "bookings:desk", say("change these"));
   const [open, setOpen] = useState<Open | null>(null);
   const [justMarked, setJustMarked] = useState<ReadonlySet<string>>(new Set());
-  const wide = useMediaQuery(WIDE);
   // A long word for a booking keeps its two buttons beside it on a phone (`places.css`).
   const tightTop = usePageMark("data-tight-top", "");
 
@@ -83,6 +78,7 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
     marking.run({ id: item.id, arrived });
   };
 
+  const messages = pageName(words.Booking);
   const data = list.data;
   const held = data ? data.counts.total + data.counts.cancelled : 0;
   useCopilotSurface({
@@ -99,7 +95,7 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
     apply: noFill,
   });
 
-  if (off) return <TurnedOff bookings={words.bookings} />;
+  if (off) return <BookingsTurnedOff bookings={words.bookings} />;
 
   // Read live, so an open drawer follows its row; one that moved to another day keeps what it had.
   const person = open?.what === "person" ? (data?.items.find((item) => item.id === open.item.id) ?? open.item) : null;
@@ -161,11 +157,15 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
       <PageTop
         actions={
           <>
-            {wide ? null : (
-              <button type="button" onClick={() => setOpen({ what: "calls" })} aria-label={say("The calls")} title={say("The calls")} className={`${SECONDARY_BUTTON} touch:min-w-11`}>
-                <Settings aria-hidden className="size-4.5" />
-              </button>
-            )}
+            <Link
+              href={href(`/c/${session.orgSlug}/appointments/messages`)}
+              aria-label={messages}
+              title={messages}
+              className={`${SECONDARY_BUTTON} touch:min-w-11`}
+            >
+              <Bell aria-hidden className="size-4.5 md:size-4" />
+              <span className="max-md:hidden">{messages}</span>
+            </Link>
             {desk.allowed ? (
               <>
                 <button type="button" onClick={() => setOpen({ what: "add", tab: "list" })} className={`${SECONDARY_BUTTON} max-sm:hidden`}>
@@ -184,20 +184,7 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
       />
       <TrialLockNotice lock="bookings" />
       <RestrictionNote reason={desk.reason} />
-      {wide ? (
-        <PageColumns
-          side={
-            <Panel>
-              <h2 className="mb-3 text-heading text-ink">{say("The calls")}</h2>
-              <CallSettings words={words} />
-            </Panel>
-          }
-        >
-          {main}
-        </PageColumns>
-      ) : (
-        main
-      )}
+      {main}
       {person ? (
         <PersonDrawer
           key={person.id}
@@ -222,34 +209,6 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
           onClose={() => setOpen(null)}
         />
       ) : null}
-      <FootedDrawer open={open?.what === "calls" && !wide} onClose={() => setOpen(null)} title={say("Calls")} initialFocus="container" fit>
-        <CallSettings words={words} onLeave={() => setOpen(null)} />
-      </FootedDrawer>
-    </PageStack>
-  );
-}
-
-/** The page of a business that takes none, opened by its address. */
-function TurnedOff({ bookings }: { bookings: string }) {
-  const { session } = useClientRealm();
-  const write = useWriteAccess(session, "org:manage", say("turn this page on"));
-  const save = useSaveAppointmentSettings(session);
-  const saving = useActionFeedback(save, { errorTitle: say("That was not saved") });
-  return (
-    <PageStack>
-      <EmptyState
-        variant={write.allowed || write.reason === null ? "first-use" : "restricted"}
-        illustration={<EmptySketch kind="callbacks" />}
-        message={say("This page is off")}
-        hint={write.reason ?? say("Turn it on to keep your {bookings} here and have people reminded by a call.", { bookings })}
-        action={
-          write.allowed ? (
-            <ActionButton status={saving.status} retryable={saving.retryable} pendingLabel={say("Turning it on…")} onClick={() => saving.run({ shown: true })}>
-              {say("Turn it on")}
-            </ActionButton>
-          ) : null
-        }
-      />
     </PageStack>
   );
 }

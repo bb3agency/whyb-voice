@@ -348,7 +348,8 @@ describe("one person", () => {
 describe("adding", () => {
   it("one person says when they will be reminded, and asks for what is missing", async () => {
     const { calls } = await show(dayOf([ravi]), {
-      [`GET ${ROOT}/next-call?starts_at=${encodeURIComponent(at("18:30"))}`]: { at: at("16:30"), kind: "reminder", agent_name: "Asha", reason: null },
+      [`GET ${ROOT}/next-call?starts_at=${encodeURIComponent(at("18:30"))}&just_booked=true`]: { at: null, kind: null, by: null, agent_name: "Asha", reason: "just_told" },
+      [`GET ${ROOT}/next-call?starts_at=${encodeURIComponent(at("18:30"))}`]: { at: at("16:30"), kind: "reminder", by: "call", agent_name: "Asha", reason: null },
       [`POST ${ROOT}`]: soon(booking({ id: "new", name: "Sunita Rao", starts_at: at("18:30") })),
     });
     await press("Add");
@@ -364,11 +365,14 @@ describe("adding", () => {
     fireEvent.blur(screen.getByLabelText("Time"));
     expect((screen.getByLabelText("Time") as HTMLInputElement).value).toBe("6:30\u00a0pm");
     type(/^With/, "Dr Rao");
+    // Booked just now, nobody reminds them; put down from earlier, they are.
+    expect(await within(drawer).findByText("They had only just booked, so no reminder")).toBeTruthy();
+    fireEvent.click(within(drawer).getByRole("checkbox", { name: /They booked just now/ }));
     expect(await within(drawer).findByText("Asha will remind them at 4:30 pm")).toBeTruthy();
     await expectNoA11yViolations(drawer, "add an appointment");
     await press("Add site visit", drawer);
     expect(await screen.findByText("Sunita Rao is down for today at 6:30 pm")).toBeTruthy();
-    expect(sent(calls, "POST", ROOT)).toEqual([{ name: "Sunita Rao", phone: "+919800000310", starts_at: at("18:30"), with_whom: "Dr Rao" }]);
+    expect(sent(calls, "POST", ROOT)).toEqual([{ name: "Sunita Rao", phone: "+919800000310", starts_at: at("18:30"), with_whom: "Dr Rao", just_booked: false }]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -452,56 +456,6 @@ describe("adding", () => {
   });
 });
 
-describe("the calls", () => {
-  it("are sentences whose values the server offers, and only what changed is saved", async () => {
-    const { calls } = await show(dayOf([ravi]), {
-      [`PUT ${ROOT}/settings`]: { ...BOOKINGS_SETTINGS, reminder_minutes: 90, late_on: true, own: ["late_on", "reminder_minutes"] },
-    });
-    await press("The calls");
-    const drawer = await screen.findByRole("dialog", { name: "Calls" });
-    const before = await within(drawer).findByLabelText("How long before the time");
-    expect(within(before).getAllByRole("option").map((option) => option.textContent)).toEqual(["1 hour", "90 minutes", "2 hours"]);
-    expect(within(drawer).getByText(/You are booked at 4:30 today/)).toBeTruthy();
-    // What it says of somebody late is news only once that call is on.
-    expect(within(drawer).queryByText(/We expected you/)).toBeNull();
-    expect(within(drawer).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
-    fireEvent.change(before, { target: { value: "90" } });
-    fireEvent.click(within(drawer).getByRole("switch", { name: "Late call" }));
-    expect(within(drawer).getByText(/We expected you/)).toBeTruthy();
-    // Put back to what is in force, it is no change.
-    fireEvent.change(within(drawer).getByLabelText("How many more times to call"), { target: { value: "2" } });
-    fireEvent.change(within(drawer).getByLabelText("How many more times to call"), { target: { value: "1" } });
-    await expectNoA11yViolations(drawer, "appointment calls");
-    await press("Save", drawer);
-    expect(sent(calls, "PUT", `${ROOT}/settings`)).toEqual([{ reminder_minutes: 90, late_on: true }]);
-  });
-
-  it("name the calendar, and lead to where a broken one is fixed", async () => {
-    await show(dayOf([ravi]), {
-      [`${ROOT}/settings`]: { ...BOOKINGS_SETTINGS, calendar: { ...BOOKINGS_SETTINGS.calendar, state: "problem", problem: "reconnect" } },
-    });
-    await press("The calls");
-    const drawer = await screen.findByRole("dialog", { name: "Calls" });
-    expect(await within(drawer).findByText("Google asks you to sign in again.")).toBeTruthy();
-    expect(within(drawer).getByRole("link", { name: "Fix it" }).getAttribute("href")).toBe("/c/acme/integrations");
-  });
-
-  it("offers no calendar only where one was chosen here", async () => {
-    const using = { ...BOOKINGS_SETTINGS, calendar: { ...BOOKINGS_SETTINGS.calendar, credential_id: "cred-1", calendar_id: "primary" } };
-    const offered = async (own: string[]) => {
-      const { unmount } = await show(dayOf([ravi]), { [`${ROOT}/settings`]: { ...using, own } });
-      await press("The calls");
-      const box = await within(await screen.findByRole("dialog", { name: "Calls" })).findByLabelText("Which calendar");
-      const labels = within(box).getAllByRole("option").map((option) => option.textContent);
-      unmount();
-      return labels;
-    };
-    // The agents book in it: put to none it would be back at once.
-    expect(await offered([])).toEqual(["Front desk"]);
-    expect(await offered(["calendar_id", "credential_id"])).toEqual(["None", "Front desk"]);
-  });
-});
-
 describe("a day the business has closed", () => {
   const closed = booking({ state: "coming", needs_you: true, no_call_reason: "closed_day" });
 
@@ -569,11 +523,6 @@ describe("who may do what", () => {
     expect(within(drawer).getByText("Only an account owner can change these.")).toBeTruthy();
     await press("Arrived", drawer);
     await waitFor(() => expect(sent(calls, "POST", `${ROOT}/ap-1/arrived`)).toEqual([{ arrived: true }]));
-    fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
-    await press("The calls");
-    const settings = await screen.findByRole("dialog", { name: "Calls" });
-    expect((await within(settings).findByLabelText("How long before the time")).hasAttribute("disabled")).toBe(true);
-    expect(within(settings).queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it("shows somebody who may only look why they cannot change it", async () => {
@@ -679,12 +628,12 @@ describe("the words", () => {
       const { chip, note } = standingOf(booking(over), DAY, DAY);
       return [chip, note?.replace("\u00a0", " ") ?? null];
     };
-    expect(said({ late: true, state: "coming", next_call: { kind: "late", at: at("16:40") } })).toEqual(["Not here yet", "Late call at 4:40 pm"]);
-    expect(said({ next_call: { kind: "reminder", at: at("14:30") } })).toEqual(["Not asked yet", "Reminder at 2:30 pm"]);
+    expect(said({ late: true, state: "coming", next_call: { kind: "late", at: at("16:40"), by: "call" } })).toEqual(["Not here yet", "Late call at 4:40 pm"]);
+    expect(said({ next_call: { kind: "reminder", at: at("14:30"), by: "call" } })).toEqual(["Not asked yet", "Reminder at 2:30 pm"]);
     expect(said({ no_call_reason: "off" })).toEqual(["Not asked yet", "Reminders are off"]);
     expect(said({ state: "no_answer", calls_made: 2, needs_you: true })).toEqual(["No answer, called 2 times", null]);
     expect(said({ last_call: { kind: "reminder", at: at("14:30"), reached: true }, no_call_reason: "answered" })).toEqual(["No clear answer", null]);
-    expect(standingOf(booking({ next_call: { kind: "reminder", at: at("19:00") } }), "2026-12-30", DAY).note).toBe("Reminder today at 7:00\u00a0pm");
+    expect(standingOf(booking({ next_call: { kind: "reminder", at: at("19:00"), by: "call" } }), "2026-12-30", DAY).note).toBe("Reminder today at 7:00\u00a0pm");
     expect([minutesWords(90), minutesWords(120), minutesWords(1440)]).toEqual(["90 minutes", "2 hours", "24 hours"]);
   });
 

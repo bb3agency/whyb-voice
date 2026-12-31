@@ -1,16 +1,18 @@
 "use client";
 
-import { CalendarCheck } from "lucide-react";
+import { Bell, CalendarCheck } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { LinkRow } from "@/components/console/linkRows";
 import { RowValue } from "@/components/console/rowValue";
 import { ProblemNotice, RestrictionNote, ToggleSwitch } from "@/components/ui";
 import { useAppointmentSettings, useSaveAppointmentSettings } from "@/lib/api/appointments";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useOwnWords } from "@/lib/api/ownWords";
-import { useClientSession } from "@/lib/api/session";
+import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { say } from "@/lib/words/say";
 
+import { pageName } from "../appointments/messages/messageWords";
 import { FoldSection } from "../campaigns/FoldSection";
 
 /**
@@ -46,5 +48,17 @@ export function BookingsPageRow() {
         {save.error != null && <ProblemNotice error={save.error} />}
       </div>
     </FoldSection>
+  );
+}
+
+/** The way to how a booking reaches people, for a business that has the page of them. */
+export function BookingMessagesRow() {
+  const { session, href } = useClientRealm();
+  const words = useOwnWords();
+  if (!useAppointmentSettings(session).data?.shown) return null;
+  return (
+    <ul data-fold-row className="overflow-hidden border-line bg-surface">
+      <LinkRow href={href(`/c/${session.orgSlug}/appointments/messages`)} icon={Bell} place="sea" title={pageName(words.Booking)} />
+    </ul>
   );
 }

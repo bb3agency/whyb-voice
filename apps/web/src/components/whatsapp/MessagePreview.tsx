@@ -33,6 +33,27 @@ function Words({ text }: { text: string }) {
   );
 }
 
+/** A message's words with WhatsApp's own bold, italic and struck-through, and its line breaks. */
+export function StyledWords({ text }: { text: string }) {
+  return (
+    <p className="whitespace-pre-wrap">
+      {text.split("\n").map((line, i) => (
+        <span key={i}>
+          {i > 0 && "\n"}
+          {runsOf(line).map((run, k) => (
+            <span
+              key={k}
+              className={`${run.bold ? "font-semibold" : ""} ${run.italic ? "italic" : ""} ${run.strike ? "line-through" : ""}`}
+            >
+              <Words text={run.text} />
+            </span>
+          ))}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 export function MessagePreview({
   draft,
   details,
@@ -53,21 +74,7 @@ export function MessagePreview({
         <div className="space-y-1 px-3 py-2.5 text-body text-ink [overflow-wrap:anywhere]">
           {draft.title.trim() && <p className="font-semibold">{draft.title.trim()}</p>}
           {body ? (
-            <p className="whitespace-pre-wrap">
-              {body.split("\n").map((line, i) => (
-                <span key={i}>
-                  {i > 0 && "\n"}
-                  {runsOf(line).map((run, k) => (
-                    <span
-                      key={k}
-                      className={`${run.bold ? "font-semibold" : ""} ${run.italic ? "italic" : ""} ${run.strike ? "line-through" : ""}`}
-                    >
-                      <Words text={run.text} />
-                    </span>
-                  ))}
-                </span>
-              ))}
-            </p>
+            <StyledWords text={body} />
           ) : (
             <p className="text-ink-muted">Your message shows here.</p>
           )}
