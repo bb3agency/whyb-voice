@@ -65,6 +65,7 @@ checks the caller's words against the transcript and raises
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final, Literal
@@ -498,6 +499,7 @@ def build_meta_cloud(
     header_value: str | None,
     body_values: list[str],
     connected_number_id: str | None = None,
+    reply_payloads: Sequence[str] = (),
 ) -> PreparedRequest:
     """Meta Cloud API template send.
 
@@ -505,7 +507,9 @@ def build_meta_cloud(
     connection carries (`connected_number_id`, the credential's `phone_number_id`, D-784).
 
     A `template` message carrying `language.code` and `components`: an optional header
-    component, then a body component of text parameters in order (module docstring).
+    component, then a body component of text parameters in order (module docstring), then one
+    component per reply button with what a tap on it sends back (docs/whatsapp/api/messages/
+    message-templates/interactive-message-templates, read 31 Dec 2026).
     """
     number_id = config.phone_number_id or connected_number_id
     if not number_id or not number_id.isdigit():
@@ -529,6 +533,15 @@ def build_meta_cloud(
                 "parameters": [{"type": "text", "text": template_text(v)} for v in body_values],
             }
         )
+    components += [
+        {
+            "type": "button",
+            "sub_type": "quick_reply",
+            "index": str(place),
+            "parameters": [{"type": "payload", "payload": payload}],
+        }
+        for place, payload in enumerate(reply_payloads)
+    ]
     template: dict[str, object] = {
         "name": config.template,
         "language": {"code": config.language or "en"},

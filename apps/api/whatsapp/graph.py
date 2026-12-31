@@ -67,6 +67,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -465,12 +466,35 @@ class MessageParts:
     examples: tuple[str, ...] = ()
     header: str | None = None
     footer: str | None = None
-    #: `{kind: call | link, text, value}`.
-    button: dict[str, str] | None = None
+    #: `{kind: call | link, text, value}`, or `reply_buttons`.
+    button: dict[str, Any] | None = None
+
+
+def reply_buttons(texts: Iterable[str]) -> dict[str, Any]:
+    """Buttons that send an answer back, as they are stored: known by their place alone."""
+    return {"kind": "replies", "texts": list(texts)}
+
+
+def replies(button: dict[str, Any] | None) -> tuple[str, ...]:
+    """The words on a message's reply buttons, in order; none for a call or link button."""
+    return tuple(button["texts"]) if button and button["kind"] == "replies" else ()
+
+
+def _buttons(button: dict[str, Any]) -> list[dict[str, str]]:
+    if texts := replies(button):
+        return [{"type": "QUICK_REPLY", "text": words} for words in texts]
+    call = button["kind"] == "call"
+    return [
+        {
+            "type": "PHONE_NUMBER" if call else "URL",
+            "text": button["text"],
+            "phone_number" if call else "url": button["value"],
+        }
+    ]
 
 
 def components(parts: MessageParts) -> list[dict[str, Any]]:
-    """The message as Meta's `components` (templates/components, read 20 Dec 2026)."""
+    """The message as Meta's `components` (templates/components, read 31 Dec 2026)."""
     body: dict[str, Any] = {"type": "BODY", "text": parts.body}
     if parts.examples:
         body["example"] = {"body_text": [list(parts.examples)]}
@@ -481,19 +505,7 @@ def components(parts: MessageParts) -> list[dict[str, Any]]:
     if parts.footer:
         out.append({"type": "FOOTER", "text": parts.footer})
     if parts.button:
-        call = parts.button["kind"] == "call"
-        out.append(
-            {
-                "type": "BUTTONS",
-                "buttons": [
-                    {
-                        "type": "PHONE_NUMBER" if call else "URL",
-                        "text": parts.button["text"],
-                        "phone_number" if call else "url": parts.button["value"],
-                    }
-                ],
-            }
-        )
+        out.append({"type": "BUTTONS", "buttons": _buttons(parts.button)})
     return out
 
 
@@ -574,14 +586,14 @@ class HeldTemplate:
     status: str | None
     #: None when Meta named no body.
     parts: MessageParts | None
-    #: It has a part we do not write (a picture, a second button, a link with a blank), which
+    #: It has a part we do not write (a picture, buttons of two kinds, a link with a blank), which
     #: an edit from here would remove.
     more: bool = False
 
 
 def _held_parts(found: Any) -> tuple[MessageParts | None, bool]:
     body = header = footer = None
-    button: dict[str, str] | None = None
+    button: dict[str, Any] | None = None
     more = False
     for part in found if isinstance(found, list) else []:
         kind = str(part.get("type") or "").upper() if isinstance(part, dict) else ""
@@ -602,7 +614,16 @@ def _held_parts(found: Any) -> tuple[MessageParts | None, bool]:
     return MessageParts(body=body, header=header, footer=footer, button=button), more
 
 
-def _held_button(buttons: list[Any]) -> dict[str, str] | None:
+def _held_button(buttons: list[Any]) -> dict[str, Any] | None:
+    texts = [
+        one["text"]
+        for one in buttons
+        if isinstance(one, dict)
+        and one.get("type") == "QUICK_REPLY"
+        and isinstance(one.get("text"), str)
+    ]
+    if texts and len(texts) == len(buttons):
+        return reply_buttons(texts)
     one = buttons[0] if len(buttons) == 1 and isinstance(buttons[0], dict) else {}
     kind, key = {
         "PHONE_NUMBER": ("call", "phone_number"),
@@ -694,6 +715,8 @@ __all__ = [
     "first_phone_number_id",
     "phone_info",
     "register_number",
+    "replies",
+    "reply_buttons",
     "set_pin",
     "subscribe_app",
     "template_status",

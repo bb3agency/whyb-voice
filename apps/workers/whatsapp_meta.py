@@ -17,7 +17,7 @@ Ids and codes only in every log line (hard rule 6).
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import Any, Final, cast
 from uuid import UUID
 
 from arq import Retry
@@ -53,6 +53,7 @@ from apps.api.whatsapp.webhooks import (
     ACCOUNT_WARNING,
     NAME_DECISIONS,
     TOKEN_GONE,
+    Tap,
     WabaEvent,
     event_from_payload,
     own_waba_id,
@@ -66,9 +67,9 @@ log = get_logger(__name__)
 QUALITY_DROPS: Final = frozenset({"FLAGGED", "DOWNGRADE"})
 #: Seconds before each retry of an event that failed to apply.
 _RETRY_AFTER_S: Final = (30.0, 120.0)
-#: A failure Meta reported before the send that it is about was committed, and the seconds before
-#: each look for it again. One still unmatched at the last is no message we keep, such as one
-#: sent outside WHYB Voice.
+#: A failure or a tap Meta reported before the send that it is about was committed, and the seconds
+#: before each look for it again. One still unmatched at the last is no message we keep, such as
+#: one sent outside WHYB Voice.
 UNMATCHED: Final = "send_failure_unmatched"
 _MATCH_AGAIN_S: Final = (3.0, 15.0)
 
@@ -372,8 +373,16 @@ async def _apply(
             )
             return "delivery_recorded"
         if event.kind == "reply":
+            from apps.api.appointments import messages as booking
             from apps.api.follow_ups.runner import stop_for_reply
 
+            tap, about = event.detail.get("tap"), event.detail.get("about")
+            # By the message alone: who tapped may be somebody Meta gives no number for.
+            taken = not (tap and about) or await booking.tapped(
+                session, tenant_id=tenant_id, ref=str(about), answer=cast(Tap, tap), at=at
+            )
+            if not taken and not last_try:
+                return UNMATCHED
             sender, answers = event.detail.get("from_e164"), event.detail.get("answers")
             if sender is None:
                 from apps.api.whatsapp.caller_messages import person_messaged
@@ -381,7 +390,9 @@ async def _apply(
                 if person_ref:
                     sender = await people.number_of(session, person_ref=person_ref)
                 if sender is None and answers:
-                    sender = await person_messaged(session, ref=answers)
+                    sender = await person_messaged(session, ref=answers) or await booking.sent_to(
+                        session, ref=answers
+                    )
                 if sender is None:
                     log.warning(
                         "whatsapp_reply_from_nobody_known",
@@ -422,12 +433,15 @@ async def _apply(
             if ref:
                 # A message sent to a lead said "sent" when Meta took it; the owner reads
                 # the lead's timeline, not our alert, so the failure goes there too.
+                from apps.api.appointments.messages import not_delivered
                 from apps.api.crm.swipe import record_whatsapp_not_delivered
                 from apps.api.whatsapp.caller_messages import record_not_delivered
 
-                found = await record_whatsapp_not_delivered(
-                    session, ref=ref, meta_code=event.code
-                ) or await record_not_delivered(session, ref=ref, meta_code=event.code)
+                found = (
+                    await record_whatsapp_not_delivered(session, ref=ref, meta_code=event.code)
+                    or await record_not_delivered(session, ref=ref, meta_code=event.code)
+                    or await not_delivered(session, ref=ref)
+                )
                 if not found and not last_try:
                     return UNMATCHED
             alert(

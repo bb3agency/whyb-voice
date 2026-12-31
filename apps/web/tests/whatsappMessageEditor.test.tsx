@@ -71,6 +71,8 @@ describe("a message as its owner writes it", () => {
     expect(call("98765")).toContain("country code");
     expect(link("https://lakshmi.example/rice")).toBeNull();
     expect(link("lakshmi.example")).toContain("https://");
+    expect(buttonProblem({ kind: "replies", texts: ["Yes", "No"] })).toBeNull();
+    expect(buttonProblem({ kind: "replies", texts: ["Yes", " yes "] })).toContain("own words");
   });
 
   it("puts styles around the chosen words and takes them off again", () => {
@@ -153,6 +155,23 @@ describe("changing a message", () => {
       body: "Come at *{{2}}*, {{1}}. Thanks!",
       details: [NAME, TIME],
     });
+  });
+
+  it("changes the words on reply buttons, and neither their number nor their order", async () => {
+    const asking = { ...VISIT, button: { kind: "replies" as const, texts: ["I'm coming", "Cancel it"] } };
+    const { calls, drawer } = await editor([asking], { [`PATCH /v1/whatsapp/templates/${VISIT.id}`]: asking });
+    expect(within(drawer).queryByLabelText("Button")).toBeNull();
+    const second = within(drawer).getByLabelText("Button 2");
+    fireEvent.change(second, { target: { value: "I'm coming" } });
+    expect(within(drawer).getByText("Give each button its own words.")).toBeTruthy();
+    expect(send(drawer).disabled).toBe(true);
+    fireEvent.change(second, { target: { value: "Can't come" } });
+    const preview = within(drawer).getByText("Your customer will read").closest("figure")!;
+    expect(preview.textContent).toContain("Can't come");
+    fireEvent.click(send(drawer));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    const sent = calls.find((c) => c.method === "PATCH");
+    expect(JSON.parse(sent?.body ?? "{}").button).toEqual({ kind: "replies", texts: ["I'm coming", "Can't come"] });
   });
 
   it("lets any detail go, says so, and puts it back with one tap", async () => {

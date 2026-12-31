@@ -81,12 +81,12 @@ class _Account:
     template_values: tuple[dict[str, str], ...] = ()
 
 
-#: The template a starter sends: approved; the business's own before WHYB Voice's standard
-#: ones (its own wording is written for its own follow-ups); in the starter agent's language,
-#: then English; then by name so the choice is stable.
+#: The template a starter sends: approved; none that WHYB Voice sends by itself; the business's
+#: own before WHYB Voice's standard ones (its own wording is written for its own follow-ups); in
+#: the starter agent's language, then English; then by name so the choice is stable.
 _TEMPLATE_SQL: Final = (
     "SELECT id, variables, body FROM whatsapp_templates WHERE status = 'approved' "
-    "ORDER BY origin = 'whyb', "
+    "AND coalesce(purpose, '') <> ALL(:by_us) ORDER BY origin = 'whyb', "
     "split_part(language, '_', 1) <> split_part(CAST(:lang AS text), '-', 1), "
     "split_part(language, '_', 1) <> 'en', name, language LIMIT 1"
 )
@@ -189,7 +189,11 @@ async def _account(session: AsyncSession) -> _Account:
     bookings = await booking_settings.resolve(session, tenant_id=await session_tenant(session))
     # The dates the account's campaigns and lines note (D-1028).
     date_fields = _date_fields(await account_fields(session))
-    template = (await session.execute(text(_TEMPLATE_SQL), {"lang": language or ""})).first()
+    template = (
+        await session.execute(
+            text(_TEMPLATE_SQL), {"lang": language or "", "by_us": list(templates.SENT_BY_US)}
+        )
+    ).first()
     return _Account(
         agent=agent,
         outcomes=tuple(outcomes_in_use(raw_outcomes)[0]),

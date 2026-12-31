@@ -11,7 +11,8 @@ leaves this module: a template's verdict, an account or quality event's code, a 
 delivery's error code and a digest of Meta's message id (`message_ref`), whose raw form carries
 the person's number. A status's `recipient_id` is that number, and is kept only beside the
 person's WhatsApp id, which is matched to it (`people`); of an inbound customer message only the
-sender and whether it asks to stop are kept, never its words (WHYB Voice keeps no WhatsApp
+sender, whether it asks to stop, which of our messages it answers and which of our own reply
+buttons it is are kept, never its words (WHYB Voice keeps no WhatsApp
 inbox — founder decision 6, send-only). Coexistence echoes (`smb_message_echoes`) are likewise
 not stored while coexistence is off; showing them is a condition of turning it on (OPERATIONS
 gate W-6).
@@ -22,7 +23,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import asdict, dataclass, field, replace
-from typing import Any, Final
+from typing import Any, Final, Literal, get_args
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -273,6 +274,19 @@ def _asks_to_stop(message: dict[str, Any]) -> bool:
     return any(_only_stop(words) for words in said if isinstance(words, str))
 
 
+#: What a reply button of ours stands for: the payload it is sent with (`booking_messages`).
+Tap = Literal["coming", "new_time", "cancel", "no", "call_me"]
+_TAPS: Final = frozenset(get_args(Tap))
+
+
+def _tap(message: dict[str, Any]) -> str | None:
+    """Which of our buttons they tapped (webhooks/reference/messages/button, read 31 Dec 2026).
+    Any other payload is another sender's, or a button's own words, and is not kept."""
+    button = message.get("button")
+    payload = button.get("payload") if isinstance(button, dict) else None
+    return payload if isinstance(payload, str) and payload in _TAPS else None
+
+
 def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEvent]:
     if name == TEMPLATE_STATUS:
         # `reason` is Meta's code (`INVALID_FORMAT`, `PROMOTIONAL`, …) and `NONE` on a pause,
@@ -435,6 +449,8 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                     _detail(
                         from_e164=f"+{sender}" if sender else None,
                         answers=message_ref(answered) if answered and not sender else None,
+                        about=message_ref(answered) if answered else None,
+                        tap=_tap(message),
                         person_ref=person_ref(wrote) if wrote else None,
                         stop="yes" if _asks_to_stop(message) else None,
                         message_ref=message_ref(reply_id) if reply_id else None,
@@ -566,6 +582,7 @@ __all__ = [
     "TOKEN_GONE",
     "UNPAUSED",
     "WABA_OBJECT",
+    "Tap",
     "WabaEvent",
     "event_from_payload",
     "extract_events",

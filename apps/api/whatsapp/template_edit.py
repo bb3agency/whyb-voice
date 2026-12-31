@@ -19,10 +19,10 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, Literal
+from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, StringConstraints, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +37,10 @@ from apps.api.whatsapp.models import DETAIL_EXAMPLE_MAX, DETAIL_LABEL_MAX, TEMPL
 #: Meta's own lengths (templates/components, updated 14 Dec 2026, read 20 Dec 2026).
 TITLE_MAX: Final = 60
 BUTTON_TEXT_MAX: Final = 40
+#: Reply buttons: Meta's utility page says 25 characters where its components page says 40, and "a
+#: maximum of 10" of them (read 31 Dec 2026).
+REPLY_TEXT_MAX: Final = 25
+REPLIES_MAX: Final = 10
 LINK_MAX: Final = 2000
 
 #: What an approved message may be edited, by Meta's count.
@@ -50,7 +54,7 @@ EDITABLE: Final = frozenset({"approved", "rejected", "paused", "submit_failed"})
 #: The detail a message is pointless without, by what it is for (`templates.STANDARD`).
 NEEDED: Final[dict[str, str]] = {"payment_link": "Payment link"}
 #: Messages our own code fills, with a fixed list of values.
-FILLED_BY_US: Final = frozenset({templates.MISSED_CALL, templates.SAVE_NUMBER, "payment_link"})
+FILLED_BY_US: Final = frozenset({*templates.SENT_BY_US, "payment_link"})
 
 #: `templates.TEMPLATE_CHECK_JOB`, spelled here because the wiring check reads one file at a time.
 CHECK_JOB: Final = "check_whatsapp_template"
@@ -68,12 +72,26 @@ class MessageButton(Strict):
     value: str = Field(min_length=1, max_length=LINK_MAX)
 
 
+ReplyText = Annotated[str, StringConstraints(min_length=1, max_length=REPLY_TEXT_MAX)]
+
+
+class ReplyButtons(Strict):
+    """The answers a customer can tap, on a message WHYB Voice sends by itself."""
+
+    kind: Literal["replies"]
+    #: In their order: a button's place, not its words, says what a tap on it does.
+    texts: list[ReplyText] = Field(min_length=1, max_length=REPLIES_MAX)
+
+
+AnyButton = Annotated[MessageButton | ReplyButtons, Field(discriminator="kind")]
+
+
 class MessageExtras(Strict):
     """What stands around the message's own words. None of it holds a blank."""
 
     header: str | None = Field(default=None, max_length=TITLE_MAX)
     footer: str | None = Field(default=None, max_length=TITLE_MAX)
-    button: MessageButton | None = None
+    button: AnyButton | None = None
 
     @model_validator(mode="after")
     def _blank_is_none(self) -> MessageExtras:
@@ -101,8 +119,48 @@ class Edited(Strict):
     agents: list[UUID] = Field(default_factory=list)
 
 
-def check_extras(extras: MessageExtras) -> dict[str, str] | None:
-    """Refuse what Meta refuses around the body; the button as it is stored."""
+def _check_replies(
+    texts: tuple[str, ...], held: tuple[str, ...], *, others: bool
+) -> dict[str, Any] | None:
+    """The reply buttons with new words, or None for a message that has none.
+
+    A tap is acted on by the button's place (`booking_messages.BUTTONS`), so "Cancel it" moved
+    to where "I'm coming" stood would keep a booking its owner meant to let go."""
+    if not held and not texts:
+        return None
+    if not held:
+        raise templates.template_refusal(
+            "whatsapp_template_replies_new",
+            "Reply buttons work only on the messages that came with them.",
+            "Use a button that calls you or opens a web page.",
+        )
+    if others or len(texts) != len(held):
+        raise templates.template_refusal(
+            "whatsapp_template_replies_kept",
+            "This message needs all of its reply buttons. You can change their words.",
+            "Put the buttons back as they were, then change only the words.",
+        )
+    folded = [words.casefold() for words in texts]
+    if not all(texts) or len(set(folded)) != len(folded) or any("{{" in w for w in texts):
+        raise templates.template_refusal(
+            "whatsapp_template_replies_words",
+            "Each reply button needs its own words, without a detail.",
+            "Give each button different words.",
+        )
+    if any(w in held and held.index(w) != place for place, w in enumerate(texts)):
+        raise templates.template_refusal(
+            "whatsapp_template_replies_order",
+            "The reply buttons must stay in their order, because each one does its own job.",
+            "Put the buttons back in their order, then change only the words.",
+        )
+    return graph.reply_buttons(texts)
+
+
+def check_extras(
+    extras: MessageExtras, *, held: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
+    """Refuse what Meta refuses around the body, and reply buttons that are not the ones the
+    message has (`held`, its stored button); the button as it is stored."""
     for part in (extras.header, extras.footer):
         if part and ("{{" in part or "}}" in part):
             raise templates.template_refusal(
@@ -117,8 +175,14 @@ def check_extras(extras: MessageExtras) -> dict[str, str] | None:
             "Remove the marks from the title.",
         )
     button = extras.button
-    if button is None:
-        return None
+    texts = (
+        tuple(" ".join(words.split()) for words in button.texts)
+        if isinstance(button, ReplyButtons)
+        else ()
+    )
+    replies = _check_replies(texts, graph.replies(held), others=isinstance(button, MessageButton))
+    if not isinstance(button, MessageButton):
+        return replies
     value = button.value.strip()
     if button.kind == "call":
         value = re.sub(r"[\s().-]", "", value)
@@ -220,7 +284,8 @@ async def _held(row: Any, *, tenant_id: UUID, waba_id: str, token: str) -> graph
             "This message is no longer in your WhatsApp account.",
             remediation="Write it again as a new message.",
         )
-    if held.more:
+    ours = len(graph.replies(row.button))
+    if held.more or (held.parts and len(graph.replies(held.parts.button)) != ours):
         raise ProblemError.conflict(
             "whatsapp_template_more_parts",
             "This message has a picture or more buttons, added in WhatsApp Manager. Changing it "
@@ -256,7 +321,7 @@ async def edit(
         )
     _check_state(row, now=now)
     body = change.body.strip()
-    button = check_extras(change)
+    button = check_extras(change, held=row.button)
     details = [d.model_dump() for d in change.details]
     message = template_users.Message(
         template_id=template_id,
@@ -437,11 +502,15 @@ __all__ = [
     "EDITS_A_MONTH",
     "FILLED_BY_US",
     "NEEDED",
+    "REPLIES_MAX",
+    "REPLY_TEXT_MAX",
     "TITLE_MAX",
+    "AnyButton",
     "Edited",
     "MessageButton",
     "MessageDetail",
     "MessageExtras",
+    "ReplyButtons",
     "TemplateEditIn",
     "check_extras",
     "edit",

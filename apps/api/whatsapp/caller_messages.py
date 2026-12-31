@@ -24,6 +24,7 @@ on the person's phone.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final, Literal, get_args
@@ -86,6 +87,8 @@ TEMPLATE_REFUSED: Final = "whatsapp_template_refused"
 TEMPLATE_UNSENT: Final = "whatsapp_template_unsent"
 TEMPLATE_REMOVED: Final = "whatsapp_template_removed"
 PAYMENT: Final = "whatsapp_payment_problem"
+#: Something the message says is not known, such as a number to call.
+DETAIL_MISSING: Final = "whatsapp_detail_missing"
 KEY_REFUSED: Final = "whatsapp_key_refused"
 NOT_REACHED: Final = "whatsapp_not_reached"
 UNANSWERED: Final = "whatsapp_unanswered"
@@ -195,6 +198,8 @@ class Route:
     phone_number_id: str | None = None
     #: The connected Meta account; None for a pasted key.
     account_id: UUID | None = None
+    #: Which standard message the template is, where it is one of ours.
+    purpose: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,7 +233,7 @@ def _unapproved(statuses: set[str]) -> State:
 
 
 async def _through_meta(
-    session: AsyncSession, message: CallerMessage, account: accounts.Account
+    session: AsyncSession, purpose: str, account: accounts.Account
 ) -> Readiness:
     if account.send_block_code is not None:
         # Meta says this number cannot send. The code goes when Meta says otherwise: at the
@@ -241,7 +246,7 @@ async def _through_meta(
                 "SELECT name, language, status FROM whatsapp_templates "
                 "WHERE account_id = :a AND origin = 'whyb' AND purpose = :p ORDER BY language"
             ),
-            {"a": account.id, "p": message},
+            {"a": account.id, "p": purpose},
         )
     ).all()
     credential_id = account.credential_id
@@ -253,6 +258,7 @@ async def _through_meta(
             language=str(r.language),
             phone_number_id=account.phone_number_id,
             account_id=account.id,
+            purpose=purpose,
         )
         for r in rows
         if r.status == "approved" and credential_id is not None
@@ -287,14 +293,21 @@ async def send_again(session: AsyncSession, message: CallerMessage, *, tenant_id
     )
 
 
-async def readiness(session: AsyncSession, message: CallerMessage) -> Readiness:
-    """Whether this client's own WhatsApp can carry the message now, and through what."""
+async def through_meta(session: AsyncSession, purpose: str) -> Readiness | None:
+    """Whether the WhatsApp connected through Meta can carry a standard message now; None when
+    there is none."""
     account = await connected_account(session)
     if account is not None:
-        return await _through_meta(session, message, account)
+        return await _through_meta(session, purpose, account)
     live = await accounts.list_accounts(session)
-    if live:
-        return Readiness(_account_state(live[0]), account=live[0])
+    return Readiness(_account_state(live[0]), account=live[0]) if live else None
+
+
+async def readiness(session: AsyncSession, message: CallerMessage) -> Readiness:
+    """Whether this client's own WhatsApp can carry the message now, and through what."""
+    connected = await through_meta(session, message)
+    if connected is not None:
+        return connected
     chosen = await provider_choice(session, message)
     if chosen is not None:
         return Readiness("ready", (chosen,))
@@ -458,9 +471,16 @@ class CannotSendError(Exception):
 
 
 async def prepare(
-    session: AsyncSession, *, tenant_id: UUID, route: Route, to_e164: str, values: list[str]
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    route: Route,
+    to_e164: str,
+    values: list[str],
+    reply_payloads: Sequence[str] = (),
 ) -> PreparedRequest:
-    """The provider's request, addressed to the number the gate and the consent cleared."""
+    """The provider's request, addressed to the number the gate and the consent cleared.
+    `reply_payloads` is what a tap on each reply button sends back; only Meta's own way has them."""
     try:
         cred = await resolve_credential(
             session, tenant_id=tenant_id, credential_id=route.credential_id
@@ -496,6 +516,9 @@ async def prepare(
     )
     if fitted is None:
         raise CannotSendError(TEMPLATE_REFUSED)
+    if not all(value.strip() for value in fitted):
+        # A sentence with a hole in it ("Call  to change it") helps nobody.
+        raise CannotSendError(DETAIL_MISSING)
     values = fitted
     return wa.build_meta_cloud(
         config,
@@ -503,6 +526,7 @@ async def prepare(
         recipient_e164=to_e164,
         header_value=None,
         body_values=values,
+        reply_payloads=reply_payloads,
     )
 
 
@@ -670,6 +694,7 @@ async def last_try(session: AsyncSession, message: CallerMessage) -> Last | None
 
 __all__ = [
     "CALLER_MESSAGES",
+    "DETAIL_MISSING",
     "HTTP_REFUSED_PREFIX",
     "MISSED_CALL_KIND",
     "NOT_CONNECTED",
@@ -700,5 +725,6 @@ __all__ = [
     "send_again",
     "set_provider",
     "standard",
+    "through_meta",
     "write_switch",
 ]

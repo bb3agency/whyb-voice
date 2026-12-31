@@ -13,7 +13,10 @@
 import type { WhatsAppTemplate } from "@/lib/api/whatsapp";
 
 export type Detail = { label: string; example: string };
-export type MessageButton = { kind: "call" | "link"; text: string; value: string };
+type OneButton = { kind: "call" | "link"; text: string; value: string };
+/** Answers the customer taps. What each does goes by its place, so only its words change. */
+type ReplyButtons = { kind: "replies"; texts: string[] };
+export type MessageButton = OneButton | ReplyButtons;
 
 export type MessageDraft = {
   title: string;
@@ -25,6 +28,7 @@ export type MessageDraft = {
 
 export const TITLE_MAX = 60;
 export const BUTTON_TEXT_MAX = 40;
+export const REPLY_TEXT_MAX = 25;
 export const BODY_MAX = 1024;
 
 export const mark = (label: string) => `[${label}]`;
@@ -104,6 +108,12 @@ export function problemOf(
 
 /** What is wrong with the button, or null. Said under its own box. */
 export function buttonProblem(button: MessageButton | null): string | null {
+  if (button?.kind === "replies") {
+    const words = button.texts.map((text) => text.trim().toLowerCase());
+    return words.every(Boolean) && new Set(words).size === words.length
+      ? null
+      : "Give each button its own words.";
+  }
   if (!button || !button.value.trim()) return null;
   if (button.kind === "call") {
     return /^\+?[1-9]\d{7,14}$/.test(button.value.replace(/[\s().-]/g, ""))

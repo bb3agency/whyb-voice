@@ -180,7 +180,8 @@ class WhatsAppTemplate(PKMixin, TimestampMixin, Base):
     #: The bold title above the body and the small line under it. Neither holds a blank.
     header: Mapped[str | None] = mapped_column(String(60))
     footer: Mapped[str | None] = mapped_column(String(60))
-    #: `{kind: call | link, text, value}`: one tap to call the business or open its page.
+    #: `{kind: call | link, text, value}`: one tap to call the business or open its page; or
+    #: `{kind: replies, texts}`: up to ten answers, each known by its place.
     button: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     #: One `{label, example}` per blank, in order.
     variables: Mapped[list[dict[str, Any]]] = mapped_column(

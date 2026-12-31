@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
@@ -91,12 +91,26 @@ class StandardTemplate:
     #: unless EVERY one is judged False: a booking confirmation is noise in the account of a
     #: business that takes no bookings, and Meta reviews each template we submit.
     needs: tuple[str, ...] = ()
+    #: The bold title and the reply buttons, by language. A button's place says what a tap on it
+    #: means (`booking_messages.BUTTONS`).
+    titles: dict[str, str] = field(default_factory=dict)
+    replies: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: Whether a business's own copy may be reworded for it (`workers/whatsapp_wording.tailor`).
+    #: Not one the founder approved whole: its buttons answer the question its words ask.
+    reworded: bool = True
+
+    def button(self, language: str) -> dict[str, Any] | None:
+        texts = self.replies.get(language)
+        return graph.reply_buttons(texts) if texts else None
 
 
 #: The blank that holds the business's own name, in every standard template that has one.
 BUSINESS_NAME_VARIABLE: Final = "Your business name"
 #: The blank that holds the number a person calls the business on.
 BUSINESS_PHONE_VARIABLE: Final = "Your phone number"
+#: The blanks of the messages a booking sends (`whatsapp/booking_messages`).
+BOOKING_TIME_VARIABLE: Final = "Booking date and time"
+BUSINESS_ADDRESS_VARIABLE: Final = "Your address"
 #: The two messages to a client's callers (`whatsapp/caller_messages`), by purpose.
 MISSED_CALL: Final = "missed_call"
 SAVE_NUMBER: Final = "save_number"
@@ -104,6 +118,49 @@ SAVE_NUMBER: Final = "save_number"
 #: the safe fallback `spoken_lines` documents for a language with no line.
 FALLBACK_LANGUAGE: Final = "en"
 
+
+_BOOKING_EXAMPLES: Final[dict[str, str]] = {
+    BUSINESS_NAME_VARIABLE: "Your business",
+    BOOKING_TIME_VARIABLE: "Saturday 2 January, 4:30 pm",
+    BUSINESS_ADDRESS_VARIABLE: "12 Main Road, Vijayawada",
+    BUSINESS_PHONE_VARIABLE: "+91 98765 43210",
+}
+
+
+def _booking(purpose: str, *variables: str) -> StandardTemplate:
+    """One message a booking sends by itself, its title, words and buttons from
+    `spoken_lines.json`. `_v1` because Meta keeps a deleted name for 30 days: other words for
+    everybody are a new name."""
+    said: dict[str, dict[str, Any]] = spoken_lines.by_language(f"whatsapp.{purpose}")
+    return StandardTemplate(
+        purpose=purpose,
+        name=f"whyb_{purpose}_v1",
+        variables=variables,
+        examples=tuple(_BOOKING_EXAMPLES[label] for label in variables),
+        bodies={code: str(words["body"]) for code, words in said.items()},
+        needs=("takes_bookings",),
+        titles={code: str(words["title"]) for code, words in said.items()},
+        replies={code: tuple(words["buttons"]) for code, words in said.items()},
+        reworded=False,
+    )
+
+
+#: What a booking sends by itself, in the order it can (`booking_messages.PURPOSES`).
+BOOKING: Final[tuple[StandardTemplate, ...]] = (
+    _booking(
+        "booking_note", BUSINESS_NAME_VARIABLE, BOOKING_TIME_VARIABLE, BUSINESS_PHONE_VARIABLE
+    ),
+    _booking(
+        "booking_place",
+        BUSINESS_NAME_VARIABLE,
+        BOOKING_TIME_VARIABLE,
+        BUSINESS_ADDRESS_VARIABLE,
+        BUSINESS_PHONE_VARIABLE,
+    ),
+    _booking("booking_reminder", BUSINESS_NAME_VARIABLE, BOOKING_TIME_VARIABLE),
+    _booking("booking_missed", BUSINESS_NAME_VARIABLE, BOOKING_TIME_VARIABLE),
+    _booking("booking_after", BUSINESS_NAME_VARIABLE),
+)
 
 #: WHYB Voice's standard UTILITY templates, their bodies the founder's
 #: (`whyb_shared/spoken_lines.json`, entries `whatsapp.<purpose>`, G4-2). Every body
@@ -157,7 +214,10 @@ STANDARD: Final[tuple[StandardTemplate, ...]] = (
         examples=("Your business", "+91 98765 43210"),
         bodies=spoken_lines.lines("whatsapp.save_number"),
     ),
+    *BOOKING,
 )
+#: The messages our own code sends and fills by itself: nothing else offers or picks one.
+SENT_BY_US: Final = (MISSED_CALL, SAVE_NUMBER, *(t.purpose for t in BOOKING))
 
 #: Meta's template status words, folded onto ours. Anything unlisted keeps the row's status
 #: and is still recorded as `meta_status`.
@@ -305,7 +365,7 @@ async def insert_template(
     purpose: str | None,
     header: str | None = None,
     footer: str | None = None,
-    button: dict[str, str] | None = None,
+    button: dict[str, Any] | None = None,
     revive_deleted: bool = True,
 ) -> UUID | None:
     """One draft row. None when this account already has the name in this language.
@@ -387,7 +447,7 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
     except graph.GraphError as exc:
         if exc.meta_subcode == graph.TEMPLATE_EXISTS_SUBCODE:
             held = await _held_by_meta(
-                waba_id=waba_id, token=token, name=str(row[0]), language=str(row[1]), ours=sent.body
+                waba_id=waba_id, token=token, name=str(row[0]), language=str(row[1]), ours=sent
             )
             if held is not None:
                 return await adopt(
@@ -419,19 +479,26 @@ async def submit(session: AsyncSession, *, template_id: UUID, waba_id: str, toke
 
 
 async def _held_by_meta(
-    *, waba_id: str, token: str, name: str, language: str, ours: str
+    *, waba_id: str, token: str, name: str, language: str, ours: graph.MessageParts
 ) -> graph.HeldTemplate | None:
     """The template Meta already holds under this name, when it can stand for ours: a business
     that connects again finds last time's templates still on its account, and Meta refuses to
-    create them twice. One whose blanks differ would be sent with the wrong values in them, so
-    it is left as a refusal."""
+    create them twice. One whose blanks or reply buttons differ would be sent with the wrong
+    values in them, so it is left as a refusal."""
     try:
         held = await graph.find_template(waba_id=waba_id, token=token, name=name, language=language)
     except graph.GraphError:
         return None
-    if held is None or held.parts is None or set(blanks(held.parts.body)) != set(blanks(ours)):
-        return None
-    return held
+    return held if held is not None and can_stand_for(held, ours) else None
+
+
+def can_stand_for(held: graph.HeldTemplate, ours: graph.MessageParts) -> bool:
+    """Whether what we fill (`ours`, as Meta numbers its blanks) fits the template Meta holds."""
+    return (
+        held.parts is not None
+        and set(blanks(held.parts.body)) == set(blanks(ours.body))
+        and len(graph.replies(held.parts.button)) == len(graph.replies(ours.button))
+    )
 
 
 async def adopt(
@@ -516,6 +583,18 @@ def standard_for(caps: Capabilities) -> tuple[StandardTemplate, ...]:
     )
 
 
+async def _standard_of(session: AsyncSession, tenant_id: UUID) -> tuple[StandardTemplate, ...]:
+    """The standard templates this account gets: what its business does, and the bookings' own for
+    an owner who keeps bookings here whatever we judged."""
+    wanted = standard_for(await capabilities_for(session, tenant_id))
+    if all(template in wanted for template in BOOKING):
+        return wanted
+    keeps = await session.scalar(
+        text("SELECT shown FROM appointment_settings WHERE tenant_id = :t"), {"t": tenant_id}
+    )
+    return (*wanted, *BOOKING) if keeps else wanted
+
+
 def languages_for(template: StandardTemplate, tenant_id: UUID | None = None) -> tuple[str, ...]:
     """The Meta codes one standard template is submitted in for this business: each language it
     may use (`client_template_languages`) that THIS template has wording for, and plain English
@@ -531,7 +610,7 @@ async def standard_missing(session: AsyncSession, *, tenant_id: UUID, account_id
     held = await _held_standard(session, account_id=account_id)
     return any(
         not held & {(template.name, language), (template.purpose, language)}
-        for template in standard_for(await capabilities_for(session, tenant_id))
+        for template in await _standard_of(session, tenant_id)
         for language in languages_for(template, tenant_id)
     )
 
@@ -611,7 +690,7 @@ async def standard_owed(
     held = await _held_standard(session, account_id=account_id)
     return [
         (template, language)
-        for template in standard_for(await capabilities_for(session, tenant_id))
+        for template in await _standard_of(session, tenant_id)
         for language in languages_for(template, tenant_id)
         if (template.purpose, language) not in held or (template.name, language) in unsent
     ]
@@ -633,14 +712,15 @@ async def seed_standard(
     business_name, phone = await _own_details(session, tenant_id=tenant_id, account_id=account_id)
     unsent = await _unsent_names(session, account_id=account_id)
     held = await _held_standard(session, account_id=account_id)
-    for template in standard_for(await capabilities_for(session, tenant_id)):
+    for template in await _standard_of(session, tenant_id):
         examples = _examples(template, business_name, phone)
         for language in languages_for(template, tenant_id):
             if (template.purpose, language) in held and (template.name, language) not in unsent:
                 counts["already"] += 1
                 continue
             title, words = (tailored or {}).get(
-                (template.purpose, language), (None, template.bodies[language])
+                (template.purpose, language),
+                (template.titles.get(language), template.bodies[language]),
             )
             new_id = await insert_template(
                 session,
@@ -651,6 +731,7 @@ async def seed_standard(
                 category="UTILITY",
                 header=title,
                 body=words,
+                button=template.button(language),
                 variables=_variables(template, examples),
                 origin="whyb",
                 purpose=template.purpose,
@@ -858,6 +939,9 @@ async def apply_status_update(
 
 
 __all__ = [
+    "BOOKING",
+    "BOOKING_TIME_VARIABLE",
+    "BUSINESS_ADDRESS_VARIABLE",
     "BUSINESS_NAME_VARIABLE",
     "BUSINESS_PHONE_VARIABLE",
     "ENGLISH_VARIANTS",
@@ -869,6 +953,7 @@ __all__ = [
     "MISSED_CALL",
     "SAVE_NUMBER",
     "SENT_AGAIN",
+    "SENT_BY_US",
     "STANDARD",
     "TEMPLATE_CHECK_JOB",
     "StandardTemplate",
@@ -877,6 +962,7 @@ __all__ = [
     "adopt",
     "apply_status_update",
     "blanks",
+    "can_stand_for",
     "check_template",
     "client_template_languages",
     "insert_template",

@@ -123,7 +123,7 @@ async def ready_made(desk: Any) -> None:
     from apps.api.whatsapp.templates import STANDARD
     from apps.workers.whatsapp_wording import ready_made as write
 
-    owed = [(t, language) for t in STANDARD for language in t.bodies]
+    owed = [(t, language) for t in STANDARD if t.reworded for language in t.bodies]
     for business in BUSINESSES:
         words = await write(desk, owed, business=business)
         print(f"\n=== {business}\n{len(words)} of {len(owed)} written; the rest keep our words")

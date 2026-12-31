@@ -496,9 +496,17 @@ def test_what_meta_holds_is_read_back_part_by_part() -> None:
     assert graph._held_parts(picture)[1]
     two = [
         {"type": "BODY", "text": BODY},
-        {"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": "Yes"}]},
+        {
+            "type": "BUTTONS",
+            "buttons": [
+                {"type": "QUICK_REPLY", "text": "Yes"},
+                {"type": "URL", "text": "Open", "url": "https://a.in"},
+            ],
+        },
     ]
     assert graph._held_parts(two)[1]
+    answers = graph.MessageParts(BODY, button=graph.reply_buttons(["Yes", "No"]))
+    assert graph._held_parts(graph.components(answers)) == (answers, False)
 
 
 # --- connecting again ----------------------------------------------------------------------------
