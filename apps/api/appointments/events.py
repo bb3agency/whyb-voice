@@ -1,7 +1,7 @@
 """An event of Google's as one of our bookings, and one of our bookings as an event.
 
 Pure: no reads and no requests. The one place that says what in a calendar is a booking: our own
-event, or a timed one with a phone number written in it that the business wrote or said yes to.
+event, or a timed one with a phone number written in it that was made in that calendar.
 Everything else in a client's calendar is read past and never kept.
 """
 
@@ -49,24 +49,17 @@ class Event:
     booking_id: UUID | None
     #: It lasts whole days, so nothing in it says at what time anybody comes.
     all_day: bool = False
-    #: Somebody else's invitation the business has not said yes to.
-    unanswered: bool = False
+    #: An invitation from somebody else's calendar.
+    of_another: bool = False
 
 
-#: The answers of this calendar's own guest that are not a yes. The names are Google's (events
-#: resource, `attendees[].self` and `responseStatus`), REPORTED and not read at the source; an
-#: event without them counts as the business's own.
-_NOT_A_YES: Final = frozenset({"needsAction", "declined"})
-
-
-def _unanswered(raw: dict[str, Any]) -> bool:
-    guests = raw.get("attendees")
-    return isinstance(guests, list) and any(
-        isinstance(guest, dict)
-        and guest.get("self") is True
-        and guest.get("responseStatus") in _NOT_A_YES
-        for guest in guests
-    )
+def _of_another(raw: dict[str, Any]) -> bool:
+    """Whether somebody else's calendar made this event and invited this one
+    (developers.google.com/workspace/calendar/api/v3/reference/events, `organizer.self`, read
+    31 Dec 2026). Judged by who made it and not by this guest's answer: whoever sends an invitation
+    may write the answer in it too."""
+    organizer = raw.get("organizer")
+    return isinstance(organizer, dict) and organizer.get("self") is not True
 
 
 def _moment(raw: Any) -> datetime | None:
@@ -152,16 +145,16 @@ def read(raw: Any) -> Event | None:
         phone_e164=phone,
         booking_id=booking,
         all_day=starts_at is None and _whole_days(raw.get("start")),
-        unanswered=_unanswered(raw),
+        of_another=_of_another(raw),
     )
 
 
 def is_booking(event: Event) -> bool:
     """Whether an event nobody here made is somebody's booking: it has a time and a number, and
-    the business put it there. Anybody can send an invitation, and a booking rings the number."""
+    it was made in this calendar. Anybody can send an invitation, and a booking rings the number."""
     return (
         not event.cancelled
-        and not event.unanswered
+        and not event.of_another
         and event.starts_at is not None
         and event.phone_e164 is not None
     )
