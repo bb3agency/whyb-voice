@@ -84,6 +84,12 @@ Permission = Literal[
     "leads:read",
     "leads:write",
     "leads:dispatch",
+    # THE FRONT DESK'S PART OF BOOKINGS (D-1371): putting somebody down for a time, one or a list,
+    # and ticking that they came. A new name rather than `leads:dispatch` for staff, which would
+    # hand them campaigns, the do-not-call list and every other power over a booking with it:
+    # moving, changing, cancelling, keeping one on a closed day, Call now and the settings stay the
+    # owner's.
+    "bookings:desk",
     # One call to one person, and listening to one recording (D-1305): the parts of
     # `leads:dispatch` and `calls:read_raw` an owner may hand to staff by a switch
     # (`STAFF_SWITCHES`), so campaigns, the do-not-call list, exports and full transcripts stay
@@ -321,6 +327,8 @@ ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
             "copilot:use",
             "leads:read",
             "leads:write",
+            # Who sits at the desk writes down who is coming and sees them arrive (founder, D-1371).
+            "bookings:desk",
             "org:read",
             # SEEING THE WALLET, and only the wallet. The founder's 2 Sep 2026 decision:
             # everyone on the team sees the balance and the ledger so that "outgoing calls
@@ -345,6 +353,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
             "leads:read",
             "leads:write",
             "leads:dispatch",
+            "bookings:desk",
             "billing:read",
             "wallet:read",
             "org:read",
@@ -412,6 +421,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
             "leads:read",
             "leads:write",
             "leads:dispatch",
+            "bookings:desk",
             "billing:read",
             "wallet:read",
             "org:read",
@@ -438,6 +448,7 @@ MUTATING_PERMISSIONS: frozenset[Permission] = frozenset(
         "agents:write",
         "leads:write",
         "leads:dispatch",
+        "bookings:desk",
         "calls:place",
         "org:manage",
         "kb:write",
@@ -511,6 +522,7 @@ VIEW_AS_MUTATIONS: Mapping[Permission, str | None] = MappingProxyType(
         "agents:write": None,
         "leads:write": None,
         "leads:dispatch": None,
+        "bookings:desk": None,
         "calls:place": None,
         "org:manage": None,
         "kb:write": None,

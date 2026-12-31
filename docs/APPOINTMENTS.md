@@ -77,6 +77,16 @@ them carry the call's key, are tried again together, and are settled by it. The 
 of the first for all. One moved, cancelled or renumbered before the dial is not spoken of, and one
 left alone is called by its own time again.
 
+**A day the business is closed** (D-1370): one of its holidays, where callers are told that it is shut
+on them. A booking on it that is not over is held (`no_call_reason = closed_day`, step `closed_day`):
+no reminder and no late call goes out, and Needs attention has one line for the day. Each is held
+until somebody keeps it (step `kept`), moves it or cancels it, or the day is opened again; Call now
+rings all the same. A holiday saved is followed at once, one changed among the business's details
+within ten minutes, and the tick and the dial ask once more.
+
+**Cancelled on a call** (D-1370): the business is told the ways it is told of a booking made on one
+(`appointments/cancelled`, `crm/attention.bookings_cancelled`).
+
 A booking made while no agent could call, or while calls were off, is planned within ten minutes of
 that changing (`bookings_catch_up`). So is one nobody was rung about because the account's calls were
 stopped, such as for want of credit.
@@ -113,7 +123,8 @@ the opening hours, a copy that was still the same follows them; hours chosen apa
 
 ## 5. HTTP (`/v1/appointments`, client realm)
 
-Reads `leads:read`; writes `leads:dispatch`; settings `org:manage`. View-as may read.
+Reads `leads:read`; adding one or a list and `/arrived`, `bookings:desk`, which staff hold (D-1371);
+every other write `leads:dispatch`; settings `org:manage`. View-as may do what its operator may.
 
 | | |
 | - | - |
@@ -124,7 +135,7 @@ Reads `leads:read`; writes `leads:dispatch`; settings `org:manage`. View-as may 
 | `GET /v1/appointments/next-call?starts_at=` | `{at \| null, kind, agent_name \| null, reason \| null}`: what the form says before it is saved |
 | `PATCH /v1/appointments/{id}` | `{expected_updated_at, name?, phone?, starts_at?, duration_minutes?, with_whom?}` |
 | `POST /v1/appointments/{id}/arrived` | `{arrived: bool}` |
-| `POST /v1/appointments/{id}/cancel` · `/take-wanted-time` · `/call-now` | → `Appointment` |
+| `POST /v1/appointments/{id}/cancel` · `/take-wanted-time` · `/keep` · `/call-now` | → `Appointment` |
 | `POST /v1/appointments/list/read` | a file or pasted text → `{rows: [{row, name, phone, starts_at, with_whom}], left_out: [{row, why, said}], columns: {name, phone, day, time, with_whom}, headers: []}`, each column by its place in `headers`; sent again with `columns` when the owner corrects one |
 | `POST /v1/appointments/list` | `{rows: [{name?, phone, starts_at, with_whom?}]}` → `{added, already_there, left_out}` |
 | `GET` · `PUT /v1/appointments/settings` | the values in force, which of them are the client's own, the choices each may take, the agents that can call, the calendars to choose from, `says: {reminder, late}` and `calendar: {state, problem}` |

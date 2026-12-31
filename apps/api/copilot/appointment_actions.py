@@ -1,21 +1,22 @@
 """Pip reads and changes bookings (D-1332), area `callbacks`.
 
-`appointments_list` is one day of the page. The two actions, `confirm` and `leads:dispatch` as
-every `/v1/appointments` write is, call the functions those routes call
-(`appointments/service`): `appointment_add`, and `appointment_change` for a new time, an arrival
-or a cancellation. Neither has an Undo: the calendar has been told, and somebody may have been.
+`appointments_list` is one day of the page. The two actions, `confirm`, call the functions the
+`/v1/appointments` routes call (`appointments/service`) and ask for what those ask for:
+`appointment_add`, and `appointment_change` for an arrival, are the desk's (`bookings:desk`); a new
+time, a cancellation or one kept on a closed day is `leads:dispatch`. Neither has an Undo: the
+calendar has been told, and somebody may have been.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, get_args
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST, clock_words, day_words
+from whyb_shared.calling_window import IST, clock_words, day_words, moment_words
 
 from apps.api.appointments import rules, service
 from apps.api.appointments import settings as own
@@ -27,6 +28,7 @@ from apps.api.copilot.actions import (
     ToolActor,
     WriteRefusedError,
     action_schema,
+    may_act,
     on_card,
     parse_args,
 )
@@ -35,8 +37,12 @@ from apps.api.core.errors import ProblemError
 from apps.api.crm.one_call import normalised_phone
 from apps.api.tenancy.own_words import with_article, words_for
 
+Change = Literal["move", "cancel", "arrived", "not_arrived", "keep"]
+
 _WHERE: Final = "on the bookings page"
-_PERMISSION: Final = "leads:dispatch"
+_PERMISSION: Final = "bookings:desk"
+#: What staff may do of `appointment_change`; the rest is the owner's (D-1371).
+_THE_DESKS: Final[frozenset[Change]] = frozenset({"arrived", "not_arrived"})
 _BILLED: Final = "A call it places is billed per minute at your plan's rate."
 _SHOWN: Final = 60
 _STATE_WORDS: Final[dict[str, str]] = {
@@ -47,12 +53,6 @@ _STATE_WORDS: Final[dict[str, str]] = {
     "arrived": "arrived",
     "cancelled": "cancelled",
 }
-Change = Literal["move", "cancel", "arrived", "not_arrived"]
-
-
-def _when(at: datetime) -> str:
-    local = at.astimezone(IST)
-    return f"{local:%a} {day_words(local)}, {clock_words(local)}"
 
 
 def _instant(raw: str) -> datetime:
@@ -89,11 +89,10 @@ async def _appointments_list(
     rows = await service.of_day(session, day)
     if not rows:
         return f"Nobody is booked on {day:%a} {day_words(day)}."
-    counts, never = (
+    (counts, needs), never = (
         await service.counts_of(session, day),
         await service.never_rung(session, rows[:_SHOWN]),
     )
-    needs = sum(counts.get(state, 0) for state in rules.NEEDS_OWNER)
     off, booked = counts.get("cancelled", 0), sum(counts.values())
     lines = [
         f"{day:%a} {day_words(day)}: {booked - off} booked"
@@ -103,12 +102,15 @@ async def _appointments_list(
             _clean(
                 f"- {clock_words(row.starts_at.astimezone(IST))} · {row.name or 'no name'} · "
                 f"{_STATE_WORDS[row.state]}"
-                + (f" · wants {_when(row.wanted_at)}" if row.wanted_at else "")
+                + (f" · wants {moment_words(row.wanted_at)}" if row.wanted_at else "")
                 + (f" · with {row.with_whom}" if row.with_whom else "")
                 + (
                     " · will not be called, on the do-not-call list"
                     if row.id in never
-                    else f" · call due {_when(row.next_call_at)}"
+                    else " · the business is closed that day, so they are not reminded until "
+                    "somebody keeps, moves or cancels it"
+                    if row.no_call_reason == rules.CLOSED_DAY
+                    else f" · call due {moment_words(row.next_call_at)}"
                     if row.next_call_at
                     else ""
                 )
@@ -165,11 +167,11 @@ async def _plan_add(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
     return Plan(
         object_id=str(actor.tenant_id),
         title=f"Add this {booking}",
-        summary=f"Add {with_article(booking)} for {_when(at)}{whom}.",
+        summary=f"Add {with_article(booking)} for {moment_words(at)}{whom}.",
         current=None,
         # The number whole, as every card about one typed in the chat: a digit read wrong would
         # have a stranger rung about somebody's booking.
-        proposed=f"{' on '.join(part for part in (parsed.name, phone) if part)}, {_when(at)}{whom}",
+        proposed=" on ".join(filter(None, (parsed.name, phone))) + f", {moment_words(at)}{whom}",
         cost=_BILLED,
         reversal=f"You can move or cancel the {booking} at any time.",
         args={
@@ -203,9 +205,9 @@ async def _execute_add(
     )
     return Executed(
         applied=new,
-        detail=f"Added for {_when(row.starts_at)}."
+        detail=f"Added for {moment_words(row.starts_at)}."
         if new
-        else f"They were already booked for {_when(row.starts_at)}.",
+        else f"They were already booked for {moment_words(row.starts_at)}.",
         audit_summary={"appointment_id": str(row.id)},
     )
 
@@ -246,8 +248,18 @@ class _ChangeArgs(BaseModel):
     at: str | None
 
 
+async def _refuse_not_the_desks(session: AsyncSession, actor: ToolActor, change: Change) -> None:
+    if change not in _THE_DESKS and not await may_act(session, actor, "leads:dispatch"):
+        raise WriteRefusedError(
+            "this person may add bookings and mark arrivals; the rest is the account owner's",
+            plain="Only the account owner can move, cancel or keep one. You can add one, or mark "
+            "somebody as arrived.",
+        )
+
+
 async def _plan_change(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
     parsed = parse_args(_ChangeArgs, args)
+    await _refuse_not_the_desks(session, actor, parsed.change)
     row = await service.get(session, parsed.appointment_id)
     booking = (await words_for(session, actor.tenant_id)).booking
     at = _time_of(parsed)
@@ -256,8 +268,14 @@ async def _plan_change(session: AsyncSession, actor: ToolActor, args: Mapping[st
             f"that {booking} is cancelled; offer `appointment_add` instead",
             plain=f"That {booking} is cancelled. Add it again if they are coming.",
         )
+    if parsed.change == "keep" and row.no_call_reason != rules.CLOSED_DAY:
+        raise WriteRefusedError(
+            f"that {booking} is not waiting to be kept: its day is not one they are closed on",
+            plain=f"That {booking} is not waiting for you to keep it.",
+        )
     said = {
-        "move": ("Move", f"to {_when(at)}" if at else ""),
+        "keep": ("Keep", "though you are closed that day"),
+        "move": ("Move", f"to {moment_words(at)}" if at else ""),
         "cancel": ("Cancel", "and its calls"),
         "arrived": ("Mark as arrived for", ""),
         "not_arrived": ("Take back the arrival for", ""),
@@ -266,12 +284,16 @@ async def _plan_change(session: AsyncSession, actor: ToolActor, args: Mapping[st
     return Plan(
         object_id=str(row.id),
         title=f"{said[0]} this {booking}",
-        summary=f"{said[0]} the {booking} of {_when(row.starts_at)} {said[1]}".strip() + ".",
-        current=f"{who}, {_when(row.starts_at)}, {_STATE_WORDS[row.state]}",
-        proposed=_when(at)
+        summary=f"{said[0]} the {booking} of {moment_words(row.starts_at)} {said[1]}".strip() + ".",
+        current=f"{who}, {moment_words(row.starts_at)}, {_STATE_WORDS[row.state]}",
+        proposed=moment_words(at)
         if at
-        else {"cancel": "Cancelled", "arrived": "Arrived"}.get(parsed.change, "Not arrived"),
-        cost=_BILLED if parsed.change == "move" else None,
+        else {
+            "cancel": "Cancelled",
+            "arrived": "Arrived",
+            "keep": "Kept, and they are reminded",
+        }.get(parsed.change, "Not arrived"),
+        cost=_BILLED if parsed.change in ("move", "keep") else None,
         reversal=f"Add the {booking} again to undo it."
         if parsed.change == "cancel"
         else "You can change it again.",
@@ -297,16 +319,26 @@ async def _execute_change(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
     parsed = parse_args(_ChangeArgs, args)
+    await _refuse_not_the_desks(session, actor, parsed.change)
     row = await service.get(session, parsed.appointment_id, lock=True)
     by, tenant_id = service.Actor("person", user_id=actor.user_id), actor.tenant_id
     at = _time_of(parsed)
     if at is not None:
         ends_at = at + (row.ends_at - row.starts_at)
         await service.move(session, row, starts_at=at, ends_at=ends_at, tenant_id=tenant_id, by=by)
-        done = f"Moved to {_when(at)}."
+        done = f"Moved to {moment_words(at)}."
     elif parsed.change == "cancel":
         await service.cancel(session, row, tenant_id=tenant_id, by=by)
         done = "Cancelled. They will not be called about it."
+    elif parsed.change == "keep":
+        if row.no_call_reason != rules.CLOSED_DAY:
+            return Executed(
+                applied=False,
+                detail="It is not waiting for that any more.",
+                audit_summary={"change": parsed.change},
+            )
+        await service.keep(session, row, tenant_id=tenant_id, by=by)
+        done = "Kept. They are reminded as usual."
     else:
         arrived = parsed.change == "arrived"
         await service.mark_arrived(session, row, arrived=arrived, tenant_id=tenant_id, by=by)
@@ -324,11 +356,11 @@ APPOINTMENT_CHANGE: Final = ActionTool(
     where=_WHERE,
     schema=action_schema(
         "appointment_change",
-        "Propose moving or cancelling one booking, or marking the person as arrived."
-        + PROPOSES_ONLY,
+        "Propose moving or cancelling one booking, marking the person as arrived, or keeping one "
+        "on a day the business is closed." + PROPOSES_ONLY,
         {
             "appointment_id": {"type": "string", "description": "From `appointments_list`."},
-            "change": {"type": "string", "enum": ["move", "cancel", "arrived", "not_arrived"]},
+            "change": {"type": "string", "enum": list(get_args(Change))},
             "at": {
                 "anyOf": [{"type": "string"}, {"type": "null"}],
                 "description": "For move: the new India time, like 2026-10-12T10:30; else null.",

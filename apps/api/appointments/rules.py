@@ -30,8 +30,19 @@ NAMED_BY_A_PERSON: Final[frozenset[Source]] = frozenset({"typed", "list"})
 
 #: Why no call is planned: a code, worded on the page.
 NoCall = Literal[
-    "off", "too_late", "no_number", "answered", "over", "no_agent", "refused", "account"
+    "off",
+    "too_late",
+    "no_number",
+    "answered",
+    "over",
+    "no_agent",
+    "refused",
+    "account",
+    "closed_day",
 ]
+#: The business is closed that day, so nobody is asked to come until the owner says what becomes of
+#: the booking (D-1370).
+CLOSED_DAY: Final[NoCall] = "closed_day"
 
 
 def _name_words(name: str | None) -> frozenset[str]:
@@ -136,13 +147,17 @@ def plan(
     has_number: bool,
     reminded: bool,
     called_late: bool,
+    closed: bool = False,
 ) -> Planned | NoCall:
     """The next call of an appointment as it stands now, or why there is none.
 
     `reminded`: this version's reminder has been made, however it ended; `called_late` the same
-    of the late call."""
+    of the late call; `closed`: its day is one the business is closed on, and the owner has not said
+    that it stands."""
     if state in OVER:
         return "over"
+    if closed and state in AWAITED:
+        return CLOSED_DAY
     if not has_number:
         return "no_number"
     why: NoCall = "answered"
@@ -175,12 +190,17 @@ def next_try(
     return Planned("reminder", at, planned.attempt + 1)
 
 
+def needs_owner(state: State, no_call_reason: str | None) -> bool:
+    return state in NEEDS_OWNER or no_call_reason == CLOSED_DAY
+
+
 def is_late(state: State, starts_at: datetime, *, now: datetime) -> bool:
     return state not in OVER and now >= starts_at
 
 
 __all__ = [
     "AWAITED",
+    "CLOSED_DAY",
     "NAMED_BY_A_PERSON",
     "NEEDS_OWNER",
     "OVER",
@@ -191,6 +211,7 @@ __all__ = [
     "as_good_as_reminded",
     "is_late",
     "late_at",
+    "needs_owner",
     "next_try",
     "plan",
     "reminder_at",

@@ -92,6 +92,7 @@ from apps.api.agents.service import UNCONFIRMED_ENGINE_CALL_PREFIX, unconfirmed_
 from apps.api.agents.speech_stops import keep_speech_stops
 from apps.api.agents.turn_checks import claims_done, without_lines
 from apps.api.agents.voices import voice_tier
+from apps.api.appointments.cancelled import reasons as cancelled_reasons
 from apps.api.billing.ai_quota import cache_log_fields, new_assist_ref, record_ai_assist_usage
 from apps.api.billing.auto_recharge import owe_spend_limit_notice
 from apps.api.billing.caps import (
@@ -2103,7 +2104,8 @@ async def _run_post_call_stages(
 
     # STEP 6 — tell everyone who hears about hot leads (the owner and the team addresses),
     # through the OUTBOX so a crash cannot lose it, once per person per channel per call.
-    if extraction is not None:
+    # A call that could not be read still cancelled what was cancelled on it.
+    if extraction is not None or await _a_booking_was_cancelled(tenant_id, call_id):
         with span("pipeline.notify_hot_lead", call_id=str(call_id)) as stage:
             outcome = await _maybe_notify_hot_lead(
                 tenant_id,
@@ -2112,7 +2114,7 @@ async def _run_post_call_stages(
                 call_id,
                 business_outcome,
                 connected=snapshot.status == "completed",
-                data=extraction.data,
+                data=extraction.data if extraction is not None else {},
                 labels={f.key: f.label for f in spec.fields},
             )
             set_span_attributes(stage, outcome=outcome)
@@ -7047,6 +7049,11 @@ def reads_hot(
         and business_outcome.lead_status == "hot"
         and goal_reached not in _GOAL_NOT_SHOWN
     )
+
+
+async def _a_booking_was_cancelled(tenant_id: UUID, call_id: UUID) -> bool:
+    async with tenant_session(tenant_id) as session:
+        return bool(await cancelled_reasons(session, tenant_id=tenant_id, call_id=call_id))
 
 
 async def _maybe_notify_hot_lead(

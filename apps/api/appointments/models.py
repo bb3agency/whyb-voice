@@ -135,6 +135,12 @@ class AppointmentStep(PKMixin, Base):
         CheckConstraint("char_length(kind) <= 32", name="kind_length"),
         CheckConstraint(f"by_kind IN {BY_KINDS}", name="by_kind_enum"),
         Index("ix_appointment_steps_of", "appointment_id", "at"),
+        Index(
+            "ix_appointment_steps_call",
+            "tenant_id",
+            "call_id",
+            postgresql_where=text("call_id IS NOT NULL"),
+        ),
     )
 
     tenant_id: Mapped[UUID] = _tenant()

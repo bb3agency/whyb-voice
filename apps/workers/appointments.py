@@ -88,9 +88,10 @@ async def bookings_catch_up(ctx: dict[str, Any]) -> str:
     """Bookings made before the account had an agent that calls, or while its page was off, are
     planned once that has changed, and those planned for an agent that is gone say so: an agent put
     live, switched off or deleted, a business judged to take bookings or a console value says so to
-    nobody else."""
+    nobody else. So are those on a day the business came to be closed on, or open on, where that was
+    changed among the business's details."""
     del ctx
-    planned = unplanned = failed = 0
+    planned = unplanned = moved = failed = 0
     tenants = await live_tenants()
     async for tenant_id in resumed_walk("bookings_catch_up", tenants, WalkBudget(TICK_BUDGET)):
         try:
@@ -101,13 +102,14 @@ async def bookings_catch_up(ctx: dict[str, Any]) -> str:
                     unplanned += await service.unplan_without_agent(
                         session, tenant_id=tenant_id, now=now
                     )
+                    moved += await service.follow_closed_days(session, tenant_id=tenant_id, now=now)
         except Exception as exc:
             failed += 1
             log.warning(
                 "bookings_catch_up_tenant_failed",
                 extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
             )
-    return f"planned={planned} unplanned={unplanned} failed={failed}"
+    return f"planned={planned} unplanned={unplanned} closed_days={moved} failed={failed}"
 
 
 async def push_appointment(ctx: dict[str, Any], payload: dict[str, Any]) -> str:

@@ -24,13 +24,13 @@ import { allowUnansweredRoutes, ownWordsRead, problem, renderClientPage, stillLo
 const OWNER: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["leads:read", "leads:dispatch", "org:manage", "org:read"],
+  permissions: ["leads:read", "leads:dispatch", "bookings:desk", "org:manage", "org:read"],
   realm: "client",
   role: "owner",
   user_id: "user_1",
   organization: null,
 };
-const COLLEAGUE: Me = { ...OWNER, role: "staff", permissions: ["leads:read", "org:read"] };
+const STAFF: Me = { ...OWNER, role: "staff", permissions: ["leads:read", "bookings:desk", "org:read"] };
 
 /** The words of a business that is no clinic: nothing on these screens may say a word of its own. */
 const VISITS = ownWordsRead({ booking: "site visit", bookings: "site visits" });
@@ -502,20 +502,85 @@ describe("the calls", () => {
   });
 });
 
-describe("who may do what", () => {
-  it("shows a colleague the day, and why they cannot change it", async () => {
-    await show(dayOf([ravi]), { "/v1/me": COLLEAGUE, [`GET ${ROOT}/ap-1`]: detail(ravi) });
-    expect((await screen.findAllByText("Only an account owner can change these.")).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Arrived: Ravi Kumar" })).toBeNull();
+describe("a day the business has closed", () => {
+  const closed = booking({ state: "coming", needs_you: true, no_call_reason: "closed_day" });
+
+  it("says so of who is booked then, and is kept with one press", async () => {
+    const kept = { ...closed, needs_you: false, no_call_reason: null };
+    const { calls, container } = await show(dayOf([closed]), {
+      [`GET ${ROOT}/ap-1`]: detail(closed, [step({ kind: "closed_day", by: "system" })]),
+      [`POST ${ROOT}/ap-1/keep`]: soon(kept),
+    });
+    const needs = within(await screen.findByRole("region", { name: "Need you" }));
+    expect(needs.getByText("Coming")).toBeTruthy();
+    expect(needs.getByText("You are closed that day")).toBeTruthy();
     await press("Ravi Kumar");
     const drawer = await screen.findByRole("dialog", { name: "Ravi Kumar" });
-    expect(within(drawer).queryByRole("button", { name: "Cancel it" })).toBeNull();
+    expect(within(drawer).getByText("No reminder goes out until it is kept, moved or cancelled.")).toBeTruthy();
+    await expectNoA11yViolations(container, "appointments");
+    await press("Keep it", drawer);
+    await waitFor(() => expect(sent(calls, "POST", `${ROOT}/ap-1/keep`)).toEqual([null]));
+  });
+
+  it("may be given another time instead, and a refused press says why", async () => {
+    await show(dayOf([closed]), {
+      [`GET ${ROOT}/ap-1`]: detail(closed),
+      [`POST ${ROOT}/ap-1/keep`]: problem(409, { detail: "This one is not waiting for you to keep it any more." }),
+    });
+    await press("Ravi Kumar");
+    const drawer = await screen.findByRole("dialog", { name: "Ravi Kumar" });
+    await press("Keep it", drawer);
+    expect(await within(drawer).findByText(/not waiting for you to keep it/)).toBeTruthy();
+    await press("Another time", drawer);
+    expect(await screen.findByRole("dialog", { name: "Choose a time" })).toBeTruthy();
+  });
+
+  it("is only told to staff, who cannot settle it", async () => {
+    await show(dayOf([closed]), { "/v1/me": STAFF, [`GET ${ROOT}/ap-1`]: detail(closed) });
+    await press("Ravi Kumar");
+    const drawer = await screen.findByRole("dialog", { name: "Ravi Kumar" });
+    expect(within(drawer).queryByRole("button", { name: "Keep it" })).toBeNull();
+  });
+
+  it("is opened by the alert about it", async () => {
+    window.history.replaceState(null, "", "/c/acme/appointments?day=2026-12-31");
+    await show(dayOf([ravi]), { [`GET ${ROOT}?day=2026-12-31`]: dayOf([closed], { day: "2026-12-31" }) });
+    expect(await screen.findByText("You are closed that day")).toBeTruthy();
+  });
+});
+
+describe("who may do what", () => {
+  it("lets staff add people and tick who came, and keeps the rest the owner's", async () => {
+    const { calls } = await show(dayOf([ravi, lakshmi]), {
+      "/v1/me": STAFF,
+      [`GET ${ROOT}/ap-1`]: detail(ravi),
+      [`GET ${ROOT}/ap-2`]: detail(lakshmi),
+      [`POST ${ROOT}/ap-1/arrived`]: soon({ ...ravi, state: "arrived" }),
+    });
+    expect(await screen.findByRole("button", { name: "Add" })).toBeTruthy();
+    expect(screen.queryByText("Only an account owner can change these.")).toBeNull();
+    await press("Lakshmi Devi");
+    const asks = await screen.findByRole("dialog", { name: "Lakshmi Devi" });
+    expect(within(asks).queryByRole("button", { name: "Move it to then" })).toBeNull();
+    fireEvent.click(within(asks).getByRole("button", { name: "Close" }));
+    await press("Ravi Kumar");
+    const drawer = await screen.findByRole("dialog", { name: "Ravi Kumar" });
+    for (const name of ["Cancel it", "Call now", "Change"]) expect(within(drawer).queryByRole("button", { name })).toBeNull();
+    expect(within(drawer).getByText("Only an account owner can change these.")).toBeTruthy();
+    await press("Arrived", drawer);
+    await waitFor(() => expect(sent(calls, "POST", `${ROOT}/ap-1/arrived`)).toEqual([{ arrived: true }]));
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
     await press("The calls");
     const settings = await screen.findByRole("dialog", { name: "Calls" });
     expect((await within(settings).findByLabelText("How long before the time")).hasAttribute("disabled")).toBe(true);
     expect(within(settings).queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("shows somebody who may only look why they cannot change it", async () => {
+    await show(dayOf([ravi]), { "/v1/me": { ...STAFF, permissions: ["leads:read"] } });
+    expect((await screen.findAllByText("Only an account owner can change these.")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Arrived: Ravi Kumar" })).toBeNull();
   });
 
   it("tells a free trial that nobody is called yet, and lets it add people", async () => {

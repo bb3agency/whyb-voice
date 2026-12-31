@@ -9,8 +9,8 @@ const day = (n) => ago(24 * n).slice(0, 10);
 const OUTCOMES = ["call_back_booked", "answered", "missed", "needs_you", "answered", "hung_up_early", "answered", "transferred"];
 const STAGES = ["new", "contacted", "interested", "hot", "won", "lost"];
 
-const OWNER = ["agents:read", "agents:write", "billing:read", "calls:place", "calls:read", "calls:read_raw", "copilot:use", "kb:write", "leads:dispatch", "leads:read", "leads:write", "org:manage", "org:read", "recordings:play", "wallet:read"];
-const STAFF_PERMS = ["agents:read", "agents:write", "calls:read", "copilot:use", "leads:read", "leads:write", "org:read", "wallet:read"];
+const OWNER = ["agents:read", "agents:write", "billing:read", "bookings:desk", "calls:place", "calls:read", "calls:read_raw", "copilot:use", "kb:write", "leads:dispatch", "leads:read", "leads:write", "org:manage", "org:read", "recordings:play", "wallet:read"];
+const STAFF_PERMS = ["agents:read", "agents:write", "bookings:desk", "calls:read", "copilot:use", "leads:read", "leads:write", "org:read", "wallet:read"];
 const ADMIN = [...OWNER, "copilot:admin", "admin:tenants", "admin:impersonate", "admin:operators", "ops:manage", "platform:config", "platform:secrets", "billing:comp"];
 
 // ---- agents, calls, leads

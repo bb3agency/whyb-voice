@@ -49,19 +49,21 @@ type Open = { what: "person"; item: Appointment } | { what: "add"; tab: AddTab }
  * desk to press as they arrive, and the two calls their bookings place. The calls stand beside the
  * list on a wide screen and behind a button on any other.
  */
-export function AppointmentsScreen() {
+export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null }) {
   const { session } = useClientRealm();
   const words = useOwnWords();
   const settings = useAppointmentSettings(session);
   const today = todayIST();
   // Null follows the clock over midnight; a day that was picked stays.
-  const [picked, setPicked] = useState<ISODate | null>(null);
+  const [picked, setPicked] = useState<ISODate | null>(opens === today ? null : opens);
   const day = picked ?? today;
   const showDay = (next: ISODate) => setPicked(next === today ? null : next);
   const off = settings.data?.shown === false;
   const list = useAppointments(session, day, day === today);
   const days = useAppointmentDays(session, today, STRIP_DAYS).data?.days;
   const write = useWriteAccess(session, "leads:dispatch", say("change these"));
+  // Putting people down and ticking who came are staff's too (D-1371).
+  const desk = useWriteAccess(session, "bookings:desk", say("change these"));
   const [open, setOpen] = useState<Open | null>(null);
   const [justMarked, setJustMarked] = useState<ReadonlySet<string>>(new Set());
   const wide = useMediaQuery(WIDE);
@@ -111,9 +113,9 @@ export function AppointmentsScreen() {
             <EmptyState
               illustration={<EmptySketch kind="callbacks" />}
               message={say("No {bookings} {day}", { bookings: words.bookings, day: dayInside(day, today) })}
-              hint={write.allowed ? say("Add one, or give a whole list at once.") : undefined}
+              hint={desk.allowed ? say("Add one, or give a whole list at once.") : undefined}
               action={
-                write.allowed ? (
+                desk.allowed ? (
                   <button type="button" className={PRIMARY_BUTTON} onClick={() => setOpen({ what: "add", tab: "one" })}>
                     {say("Add {a_booking}", { a_booking: words.aBooking })}
                   </button>
@@ -128,7 +130,7 @@ export function AppointmentsScreen() {
                 day={day}
                 today={today}
                 justMarked={justMarked}
-                mayMark={write.allowed}
+                mayMark={desk.allowed}
                 onOpen={(item) => setOpen({ what: "person", item })}
                 onArrived={onArrived}
               />
@@ -164,7 +166,7 @@ export function AppointmentsScreen() {
                 <Settings aria-hidden className="size-4.5" />
               </button>
             )}
-            {write.allowed ? (
+            {desk.allowed ? (
               <>
                 <button type="button" onClick={() => setOpen({ what: "add", tab: "list" })} className={`${SECONDARY_BUTTON} max-sm:hidden`}>
                   <Upload aria-hidden className="size-4" />
@@ -181,7 +183,7 @@ export function AppointmentsScreen() {
         }
       />
       <TrialLockNotice lock="bookings" />
-      <RestrictionNote reason={write.reason} />
+      <RestrictionNote reason={desk.reason} />
       {wide ? (
         <PageColumns
           side={
@@ -203,6 +205,7 @@ export function AppointmentsScreen() {
           today={today}
           words={words}
           mayWrite={write.allowed}
+          mayMark={desk.allowed}
           refusal={write.reason}
           onArrived={onArrived}
           onMoved={showDay}

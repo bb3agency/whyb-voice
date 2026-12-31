@@ -1134,6 +1134,8 @@ Identity & access
       and only then consults the switch, on three routes and no others. A staff member may
       therefore ASK the assistant about anything while still being unable to put a word in
       the agent's mouth in an account whose owner has not allowed it.
+    - `bookings:desk` is a flat role fact too (D-1371): staff put people down for a time and tick
+      who came. Every other power over a booking stays on `leads:dispatch` and `org:manage`.
   - **"There will only be one super admin" is not enforced, deliberately.** There is no
     break-glass path in this repository to mint or restore one — `bootstrap_first_admin`
     refuses once any live operator has a password, `scripts/seed_dev.py` cannot run

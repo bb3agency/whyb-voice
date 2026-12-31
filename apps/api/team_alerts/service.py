@@ -12,6 +12,8 @@ and each person once per channel per call, whatever told them first. Three ways 
   the owner saves a job's rule, it is every positive outcome its agent has now, and an answer
   that says "emergency" (`default_rule`). A call with no job (an agent's own test call) alerts
   only when the team was told during it.
+  A booking cancelled on the call is told whatever is ticked (D-1370, `appointments/cancelled`):
+  an hour of the business's day is free again.
 * **During the call** (`queue_in_call`, the agent's `tell_the_team` action): the agent says what
   the problem is and the team addresses are told at once; the owner hears after the call, once
   there is a lead to open. The action exists on an agent only while the agent's in-call switch
@@ -63,6 +65,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.lead_fields import business_only
 
 from apps.api.agents import call_outcomes
+from apps.api.appointments.cancelled import CANCELLED, only_cancelled
+from apps.api.appointments.cancelled import reasons as cancelled_reasons
 from apps.api.authn import codes
 from apps.api.campaigns.job_ref import Job, job_of_call
 from apps.api.compliance.audit import write_audit
@@ -1021,7 +1025,7 @@ def reason_label(reason: dict[str, Any]) -> str:
     kind = reason.get("kind")
     if kind == "outcome":
         return label_or_key(reason.get("label"), reason.get("key"))
-    if kind == "field":
+    if kind in ("field", CANCELLED):
         values = ", ".join(shown_or(v, "") for v in reason.get("values") or [])
         return f"{label_or_key(reason.get('label'), reason.get('key'))}: {values}"
     if kind == "follow_up":
@@ -1049,6 +1053,7 @@ async def _tell_owner(
             "lead_id": str(lead_id),
             "call_id": str(call_id),
             "triggers": [label for label in (reason_label(r) for r in reasons) if label],
+            "only_cancelled": only_cancelled(reasons),
         },
         dedupe_key=owner_dedupe_key(lead_id=lead_id, call_id=call_id),
     )
@@ -1127,6 +1132,7 @@ async def owner_after_team_failed(
         "lead_id": str(lead_id),
         "call_id": str(call_id),
         "triggers": [label for label in (reason_label(r) for r in row[1] or []) if label],
+        "only_cancelled": only_cancelled(row[1] or []),
     }
     dedupe_key = f"{key}:team-failed:{alert_id}"
     if whatsapp:
@@ -1210,6 +1216,7 @@ async def queue_after_call(
         if rule is not None
         else []
     )
+    reasons += await cancelled_reasons(session, tenant_id=tenant_id, call_id=call_id)
     if not reasons and await _told_in_call(session, call_id):
         reasons = [{"kind": "in_call"}]
     if not reasons:

@@ -89,12 +89,14 @@ from apps.api.team_alerts import service as team_alerts
 from apps.api.team_alerts.departed import account_alert_address
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 from apps.api.tenancy.members import account_is_open
+from apps.api.tenancy.own_words import capitalised, words_for
 from apps.workers import push_alerts
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, alerts_reason, product_email
 from apps.workers.fleet_walk import WalkCursor, rotating_page
 from apps.workers.redaction import redact
+from apps.workers.team_alerts import CANCELLED_DETAIL
 from apps.workers.whatsapp import (
     WhatsAppMessage,
     enqueue_hot_lead_whatsapp,
@@ -116,12 +118,20 @@ TEST_CALL_PREFIX: Final = "Test call: "
 
 
 def hot_lead_subject(
-    words: CallerWords, outcome_label: str | None, *, test_call: bool = False
+    words: CallerWords,
+    outcome_label: str | None,
+    *,
+    test_call: bool = False,
+    cancelled: str | None = None,
 ) -> str:
     """The alert's subject, in this business's words: the call's own outcome when the agent
     read one ("Wants a site visit: a call your AI agent flagged"), else `HOT_LEAD_SUBJECT`.
-    `words` is kept for the body, which names the lead with the business's own noun."""
+    `words` is kept for the body, which names the lead with the business's own noun. `cancelled`:
+    the business's word for a booking, when all this call came to is that one was cancelled."""
     del words
+    if cancelled is not None:
+        subject = f"{cancelled} cancelled on a call"
+        return f"{TEST_CALL_PREFIX}{subject}" if test_call else subject
     label = _one_line(outcome_label)
     subject = f"{label}: a call your AI agent flagged" if label else HOT_LEAD_SUBJECT
     return f"{TEST_CALL_PREFIX}{subject}" if test_call else subject
@@ -191,7 +201,15 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         to = await account_alert_address(session, tenant_id=tenant_id)
         words = await caller_words_for(session, tenant_id)
 
-        subject = hot_lead_subject(words, outcome_label, test_call=bool(test_call))
+        cancelled = bool(payload.get("only_cancelled"))
+        subject = hot_lead_subject(
+            words,
+            outcome_label,
+            test_call=bool(test_call),
+            cancelled=capitalised((await words_for(session, tenant_id)).booking)
+            if cancelled
+            else None,
+        )
         if to and await team_alerts.team_covers(
             session, call_id=call_id, channel=CHANNEL, address=to
         ):
@@ -250,6 +268,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                 stages=await stage_labels(session, tenant_id=tenant_id),
                 test_call=bool(test_call),
                 never_ring=bool(never_ring),
+                cancelled=cancelled,
             )
             # INSIDE the transaction, DELIBERATELY, and the finding that produced the
             # `to_thread` above recommended moving it out as well. It is not moved, and
@@ -483,6 +502,7 @@ def _compose(
     stages: Mapping[str, str] | None = None,
     test_call: bool = False,
     never_ring: bool = False,
+    cancelled: bool = False,
 ) -> Email:
     """THE PERSON'S WHOLE NUMBER IS IN IT, SO THE OWNER CAN RING THEM FROM THE EMAIL (D-1364).
 
@@ -509,17 +529,25 @@ def _compose(
         subject=subject,
         preheader="This was a test call, so nobody is waiting."
         if test_call
+        else CANCELLED_DETAIL
+        if cancelled
         # What they reached is still news; nobody is sent to ring them.
         else GOAL_REACHED_NEVER_RING_DETAIL
         if never_ring
         else "Your AI agent flagged a call for you to follow up.",
         heading="Your test call was flagged"
         if test_call
+        else subject
+        if cancelled
         else GOAL_REACHED_NEVER_RING_DETAIL.rstrip(".")
         if never_ring
         else "Someone is waiting for you",
         person=(shown_or(name, NO_NAME), shown_phone(phone)),
-        lines=[f"This was a test call, so no {words.caller} is waiting."] if test_call else [],
+        lines=[f"This was a test call, so no {words.caller} is waiting."]
+        if test_call
+        else [CANCELLED_DETAIL]
+        if cancelled
+        else [],
         facts=facts,
         detail=("About the call", spoken) if spoken else None,
         cta="Open their page",

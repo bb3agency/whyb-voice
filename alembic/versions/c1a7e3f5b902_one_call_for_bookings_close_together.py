@@ -6,7 +6,8 @@ Create Date: 2026-12-31 10:00:00.000000
 
 D-1370 (founder, 31 Dec 2026). A mother with children at 11:00 and 11:05 is rung once about both.
 `call_key` names the call that speaks of a booking, its own or another's, so each reads what became
-of it. NULL on what was booked before: its own call, found by its own key.
+of it. NULL on what was booked before: its own call, found by its own key. The history is read by
+call too, for what somebody cancelled on one.
 """
 
 from collections.abc import Sequence
@@ -28,8 +29,15 @@ def upgrade() -> None:
         ["tenant_id", "call_key"],
         postgresql_where=sa.text("call_key IS NOT NULL"),
     )
+    op.create_index(
+        "ix_appointment_steps_call",
+        "appointment_steps",
+        ["tenant_id", "call_id"],
+        postgresql_where=sa.text("call_id IS NOT NULL"),
+    )
 
 
 def downgrade() -> None:
+    op.drop_index("ix_appointment_steps_call", table_name="appointment_steps")
     op.drop_index("ix_appointments_call_key", table_name="appointments")
     op.drop_column("appointments", "call_key")

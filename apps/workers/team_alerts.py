@@ -26,6 +26,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
+from apps.api.appointments.cancelled import only_cancelled
 from apps.api.billing.plans import IST
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
@@ -55,6 +56,9 @@ RETRY_BACKOFF_S: Final[tuple[float, ...]] = (15.0, 45.0)
 CODE_RETRY_BACKOFF_S: Final[tuple[float, ...]] = (10.0, 30.0)
 
 ALERT_SUBJECT: Final = "A caller needs your team"
+#: When all that happened is that a booking was cancelled: nobody waits to be rung.
+CANCELLED_SUBJECT: Final = "Cancelled on a call"
+CANCELLED_DETAIL: Final = "The time is free again."
 #: The phone line of a forwarded call that showed the business's own number (D-746) and gave
 #: no call-back number: the number the network showed would ring the business itself.
 HIDDEN_CALLER_PHONE: Final = "not shown, the call came through your own number"
@@ -248,7 +252,11 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         if destination.channel == "whatsapp":
             why = "; ".join(
                 ([TEST_CALL_WORDS] if test_call else [])
-                + ([GOAL_REACHED_NEVER_RING_DETAIL.rstrip(".")] if never_ring else [])
+                + (
+                    [GOAL_REACHED_NEVER_RING_DETAIL.rstrip(".")]
+                    if never_ring and not only_cancelled(list(reasons or []))
+                    else []
+                )
                 + [line for line in (_reason_line(r) for r in reasons or []) if line]
                 + ([f"Agent noted: {_one_line(problem)}"] if problem else [])
             )
@@ -418,23 +426,29 @@ def compose_alert(
         facts.append(("What the agent noted", _one_line(problem)))
     spoken = _without_blank_lines(summary) if summary else ""
     ring = shown_phone(phone)
+    cancelled = only_cancelled(reasons)
+    heading = CANCELLED_SUBJECT if cancelled else ALERT_SUBJECT
     return product_email(
         look="lead",
         tag=("Test call", "neutral") if test_call else None,
-        subject=f"{ALERT_SUBJECT}: {agent}",
+        subject=f"{heading}: {agent}",
         preheader=f"{TEST_CALL_WORDS}: nobody is waiting."
         if test_call
+        else CANCELLED_DETAIL
+        if cancelled
         else GOAL_REACHED_NEVER_RING_DETAIL
         if never_ring
         else f"A caller of {name} is waiting to hear from you.",
-        heading=ALERT_SUBJECT,
+        heading=heading,
         person=(
             shown_or(caller_name, NO_NAME),
             ring[:1].upper() + ring[1:] or "Number not recorded",
         ),
         lines=[
             *([f"{TEST_CALL_WORDS}: nobody is waiting."] if test_call else []),
-            GOAL_REACHED_NEVER_RING_DETAIL
+            CANCELLED_DETAIL
+            if cancelled
+            else GOAL_REACHED_NEVER_RING_DETAIL
             if never_ring
             else f"{agent} asks someone from your team to call them back.",
         ],

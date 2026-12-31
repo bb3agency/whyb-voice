@@ -1,8 +1,9 @@
 """`/v1/appointments` (D-1332), the client realm. The contract is docs/APPOINTMENTS.md §5.
 
-Reads are `leads:read` and changes `leads:dispatch`, as for a Follow-up, because a booking places
-calls; the settings are the owner's (`org:manage`). Every write is audited in its own transaction.
-Literal paths are declared before `/{appointment_id}`.
+Reads are `leads:read`. Adding bookings and ticking who came are the desk's, staff included
+(`bookings:desk`, D-1371); every other change is `leads:dispatch`, as for a Follow-up, because a
+booking places calls; the settings are the owner's (`org:manage`). Every write is audited in its own
+transaction. Literal paths are declared before `/{appointment_id}`.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ log = get_logger(__name__)
 
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
+Desk = Annotated[Principal, Depends(requires("bookings:desk"))]
 Writer = Annotated[Principal, Depends(requires("leads:dispatch"))]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]
 
@@ -134,7 +136,7 @@ def _out(
         lead_id=row.lead_id,
         with_whom=row.with_whom,
         state=row.state,
-        needs_you=row.state in rules.NEEDS_OWNER,
+        needs_you=rules.needs_owner(row.state, row.no_call_reason),
         late=rules.is_late(row.state, row.starts_at, now=now),
         wanted_at=row.wanted_at,
         wanted_words=row.wanted_words,
@@ -156,14 +158,14 @@ async def _one(session: AsyncSession, row: service.Row) -> s.AppointmentOut:
     return (await _shaped(session, [row], now=datetime.now(UTC)))[0]
 
 
-def _counts(held: Mapping[State, int]) -> s.BookingCountsOut:
+def _counts(held: Mapping[State, int], needs_you: int) -> s.BookingCountsOut:
     """Each counted once, in the order the page reads them."""
     cancelled = held.get("cancelled", 0)
     return s.BookingCountsOut(
         total=sum(held.values()) - cancelled,
         arrived=held.get("arrived", 0),
         coming=held.get("coming", 0),
-        needs_you=sum(held.get(state, 0) for state in rules.NEEDS_OWNER),
+        needs_you=needs_you,
         not_asked=held.get("booked", 0),
         cancelled=cancelled,
     )
@@ -202,7 +204,7 @@ async def read_day(
     return s.DayOut(
         day=wanted,
         today=service.today(),
-        counts=_counts(await service.counts_of(session, wanted)),
+        counts=_counts(*await service.counts_of(session, wanted)),
         next=s.NextOut(
             id=ahead.id, name=ahead.name, phone_e164=ahead.phone_e164, starts_at=ahead.starts_at
         )
@@ -271,6 +273,7 @@ async def preview_next_call(
         has_number=True,
         reminded=False,
         called_late=False,
+        closed=ist_wall_clock(starts_at).date() in resolved.closed,
     )
     if isinstance(planned, rules.Planned) and resolved.agent_id is None:
         planned = "no_agent"
@@ -514,11 +517,11 @@ def _columns(raw: str | None) -> dict[lists.Part, int | None] | None:
 @router.post(
     "/list/read",
     response_model=s.ListReadOut,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra=permission_meta("bookings:desk"),
     summary="Read a list of bookings from a file or pasted text. Nothing is saved.",
 )
 async def read_list(
-    principal: Writer,
+    principal: Desk,
     file: Annotated[UploadFile | None, File()] = None,
     pasted: Annotated[str | None, Form(max_length=200_000)] = None,
     day: Annotated[date | None, Form()] = None,
@@ -625,11 +628,11 @@ def _unreadable() -> ProblemError:
 @router.post(
     "/list",
     response_model=s.BookingListAddedOut,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra=permission_meta("bookings:desk"),
     summary="Add the bookings of a list that was read and checked",
 )
 async def add_list(
-    body: s.ListIn, session: Session, request: Request, principal: Writer
+    body: s.ListIn, session: Session, request: Request, principal: Desk
 ) -> s.BookingListAddedOut:
     tenant_id, now = _tenant(principal), datetime.now(UTC)
     resolved = await own.resolve(session, tenant_id=tenant_id)
@@ -673,11 +676,11 @@ async def add_list(
     "",
     response_model=s.AppointmentOut,
     status_code=201,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra=permission_meta("bookings:desk"),
     summary="Add one person's booking",
 )
 async def add_one(
-    body: s.AppointmentIn, session: Session, request: Request, principal: Writer
+    body: s.AppointmentIn, session: Session, request: Request, principal: Desk
 ) -> s.AppointmentOut:
     tenant_id, now = _tenant(principal), datetime.now(UTC)
     _refuse_past(body.starts_at, now)
@@ -817,7 +820,7 @@ async def change_one(
 @router.post(
     "/{appointment_id}/arrived",
     response_model=s.AppointmentOut,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra=permission_meta("bookings:desk"),
     summary="Mark somebody as arrived, or take it back",
 )
 async def mark_arrived(
@@ -825,7 +828,7 @@ async def mark_arrived(
     body: s.ArrivedIn,
     session: Session,
     request: Request,
-    principal: Writer,
+    principal: Desk,
 ) -> s.AppointmentOut:
     row = await service.mark_arrived(
         session,
@@ -861,6 +864,25 @@ async def cancel_one(
     )
     await _audit(session, request, principal, "cancelled", object_id=row.id)
     return await _one(session, row)
+
+
+@router.post(
+    "/{appointment_id}/keep",
+    response_model=s.AppointmentOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="Keep a booking on a day you are closed, and remind them of it",
+)
+async def keep_one(
+    appointment_id: UUID, session: Session, request: Request, principal: Writer
+) -> s.AppointmentOut:
+    row = await _held(session, appointment_id)
+    if row.no_call_reason != rules.CLOSED_DAY:
+        raise ProblemError.conflict(
+            "appointment_not_waiting", "This one is not waiting for you to keep it any more."
+        )
+    kept = await service.keep(session, row, tenant_id=_tenant(principal), by=_actor(principal))
+    await _audit(session, request, principal, "kept", object_id=row.id)
+    return await _one(session, kept)
 
 
 @router.post(

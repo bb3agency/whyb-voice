@@ -78,6 +78,22 @@ describe("desktop alerts", () => {
     expect(created.map((n) => n.title)).toEqual(["Item c"]);
   });
 
+  it("announces a booking cancelled on a call, unless calls flagged for you are switched off", async () => {
+    permission = "granted";
+    await turnOnDesktopAlerts("acme");
+    const off = { kinds: [{ key: "hot_lead", cells: { computer: "off" } }] } as unknown as AlertPreferences;
+    for (const [prefs, told] of [[undefined, 1], [off, 0]] as const) {
+      created.length = 0;
+      const { rerender, unmount } = renderHook(
+        ({ q }) => useDesktopAlerts("acme", q, (p) => p, (kind) => computerAllows(prefs, kind)),
+        { initialProps: { q: queue([]) } },
+      );
+      rerender({ q: queue(["freed"], "booking_cancelled") });
+      expect(created).toHaveLength(told);
+      unmount();
+    }
+  });
+
   it("does not announce an old item that comes onto the page as a newer one is handled", async () => {
     permission = "granted";
     await turnOnDesktopAlerts("acme");

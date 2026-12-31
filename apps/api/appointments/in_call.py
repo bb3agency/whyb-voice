@@ -92,7 +92,7 @@ class _Meant:
     """Which bookings an answer is for."""
 
     rows: list[service.Row]
-    #: The others it may be about, still standing.
+    #: The others close to them, still standing.
     others: list[service.Row]
     #: Several it may be, and one or all must be said first: `rows` are those it may be.
     which: bool = False
@@ -126,26 +126,38 @@ async def _meant(
     named = _named(held, args, now, new_time=said == "new_time")
     if named.rows and (named.settled or len(named.rows) == 1):
         await _remember(call_id, [row.id for row in named.rows])
-        return _Meant(named.rows, _rest(held, named.rows))
+        return _Meant(named.rows, _rest(held, named.rows, within))
     if not named.rows and not named.unknown and (chosen := await _chosen(call_id)):
         kept = [await service.get(session, one, lock=True) for one in chosen]
         if said != "coming" or any(row.state != "cancelled" for row in kept):
-            return _Meant(kept, _rest(held, kept))
+            return _Meant(kept, _rest(held, kept, within))
     standing = named.rows or [row for row in held if row.state not in rules.OVER]
     if len(standing) <= 1:
-        return _Meant(standing or held, _rest(held, standing))
-    together = standing[-1].starts_at - standing[0].starts_at <= within
-    if named.unknown or not together or said in ("cancel", "new_time"):
+        return _Meant(standing or held, _rest(held, standing, within))
+    if named.unknown or not _together(standing, within) or said in ("cancel", "new_time"):
         return _Meant(standing, [], which=True)
-    return _Meant(standing, _rest(held, standing))
+    return _Meant(standing, _rest(held, standing, within))
 
 
-def _rest(held: list[service.Row], meant: list[service.Row]) -> list[service.Row]:
+def _together(rows: list[service.Row], within: timedelta) -> bool:
+    at = [row.starts_at for row in rows]
+    return max(at) - min(at) <= within
+
+
+def _rest(
+    held: list[service.Row], meant: list[service.Row], within: timedelta
+) -> list[service.Row]:
     ids = {row.id for row in meant}
-    return [row for row in held if row.id not in ids and row.state not in rules.OVER]
+    return [
+        row
+        for row in held
+        if row.id not in ids
+        and row.state not in rules.OVER
+        and any(abs(row.starts_at - one.starts_at) <= within for one in meant)
+    ]
 
 
-_ALL: Final = frozenset({"all", "both", "everyone", "all of them", "both of them"})
+_ALL: Final = frozenset({"all", "both"})
 _ISO_DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
 _CLOCK: Final = re.compile(
     r"\b\d{1,2}:\d{2}(?:\s*[ap]\.?\s?m\b\.?)?|\b\d{1,2}\s*[ap]\.?\s?m\b\.?", re.IGNORECASE
@@ -300,6 +312,7 @@ async def _answer(
     async with tenant_session(tenant_id) as session:
         language = await agent_language(session, agent_id)
         ref = await _ref(session, call_id)
+        within = (await own.resolve(session, tenant_id=tenant_id)).one_call
         meant = await _meant(
             session,
             ref,
@@ -308,7 +321,7 @@ async def _answer(
             args=args,
             said=said,
             now=now,
-            within=(await own.resolve(session, tenant_id=tenant_id)).one_call,
+            within=within,
         )
         tell = await _teller(session, [*meant.rows, *meant.others], language)
         if meant.which:
@@ -374,6 +387,13 @@ async def _answer(
                 "tell_time",
                 f"{tell.when(rows)}. Tell them, and ask if they are coming. Then call this again "
                 f"with their answer.{rest}",
+            )
+        if not _together(rows, within):
+            return Answer(
+                "which_one",
+                "Nothing has changed. These are too far apart to move as one: "
+                f"{tell.listed(rows[:_TOLD_AT_ONCE])}. Ask which one to move first, then call this "
+                "again with which: the day and time of that one.",
             )
         if _unreadable(args, now):
             return Answer(

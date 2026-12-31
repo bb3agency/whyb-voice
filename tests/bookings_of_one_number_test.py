@@ -350,6 +350,12 @@ async def test_a_long_course_is_told_four_at_a_time_and_cancelled_whole() -> Non
     rows = [await book(tenant_id, soon(day)) for day in range(2, 8)]
     asked = await _says(tenant_id, agent_id, answer="cancel")
     assert "2 later ones" in asked.say
+    one = {"which": f"{soon(3):%Y-%m-%d} 4:30 PM"}
+    told = await _says(tenant_id, agent_id, answer="ask", **one)
+    assert "still booked" not in told.say, "the other days of a course are not read out each time"
+    wants = {"answer": "new_time", "day": f"{soon(9):%Y-%m-%d}", "time": "4:00 PM"}
+    apart = await _says(tenant_id, agent_id, **wants, which="all")
+    assert apart.status == "which_one" and "too far apart" in apart.say
     done = await _says(tenant_id, agent_id, answer="cancel", which="all")
     assert done.status == "cancelled"
     assert set(await _states(tenant_id, *rows)) == {"cancelled"}

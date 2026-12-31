@@ -433,7 +433,8 @@ appointments(id, tenant_id, lead_id NULL FK leads, name, phone_e164, starts_at, 
   wanted_at, wanted_words, asked_at, answered_at, arrived_at, cancelled_at, source IN (call,
   typed, list, calendar), agent_id NULL FK agents, source_call_id NULL FK calls, created_by NULL
   FK users, version, call_kind NULL IN (reminder, late), call_attempt, next_call_at,
-  call_booked_at, call_by_person, no_call_reason, calls_made, credential_id NULL FK
+  call_booked_at, call_by_person, call_key (the call that speaks of it, c1a7e3f5b902),
+  no_call_reason, calls_made, credential_id NULL FK
   integration_credentials, calendar_id, event_id, event_etag, event_synced_version,
   calendar_problem, created_at, updated_at; UNIQUE(tenant_id, calendar_id, event_id))
 appointment_steps(id, tenant_id, appointment_id FK, kind <= 32, by_kind IN (person, agent,

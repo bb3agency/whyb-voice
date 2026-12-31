@@ -55,6 +55,9 @@ function callLine(kind: AppointmentCallKind, at: string, listed: ISODate, today:
     : say("{call} {day} at {time}", { call: callName(kind), day: dayInside(day, today), time });
 }
 
+/** On a day the business is closed (D-1370). English until its Telugu is approved. */
+export const CLOSED_THAT_DAY = "You are closed that day";
+
 /** Why nobody will be called, where that is news. Answered or over, it says nothing. */
 export function noCallWords(reason: NoCall | null): string | null {
   return (reason && lookup(NO_CALL, reason)) || null;
@@ -66,6 +69,7 @@ const NO_CALL: Readonly<Record<string, string>> = {
   get no_number() { return say("No phone number, so it cannot be called"); },
   get no_agent() { return say("No agent makes calls yet"); },
   get refused() { return say("We may not call this number"); },
+  closed_day: CLOSED_THAT_DAY,
   get account() { return say("Calls are stopped on your account"); },
 };
 
@@ -73,6 +77,8 @@ const NO_CALL: Readonly<Record<string, string>> = {
 export function standingOf(item: Appointment, listed: ISODate, today: ISODate): { tone: NoticeTone; chip: string; note: string | null } {
   const next = item.next_call ? callLine(item.next_call.kind, item.next_call.at, listed, today) : null;
   const uncalled = noCallWords(item.no_call_reason);
+  if (item.no_call_reason === "closed_day" && item.state !== "arrived" && item.state !== "cancelled")
+    return { tone: "warn", chip: item.state === "coming" ? say("Coming") : say("Needs you"), note: CLOSED_THAT_DAY };
   switch (item.state) {
     case "arrived":
       return { tone: "ok", chip: say("Arrived"), note: item.arrived_at && dayOf(item.arrived_at) === listed ? timeOf(item.arrived_at) : null };
@@ -160,6 +166,10 @@ function stepWords(step: AppointmentStep, sameCall: readonly AppointmentStep[], 
       return { title: titled(say("Arrival taken back")), line: by, tone: "neutral" };
     case "cancelled":
       return { title: titled(say("Cancelled")), line: by, tone: "stop" };
+    case "closed_day":
+      return { title: titled("Held"), line: CLOSED_THAT_DAY, tone: "warn" };
+    case "kept":
+      return { title: titled("Kept on that day"), line: by, tone: "ok" };
     case "reminder_answered":
     case "late_answered": {
       const said = answerWords(sameCall, today);

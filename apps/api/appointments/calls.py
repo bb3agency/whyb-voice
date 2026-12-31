@@ -33,6 +33,7 @@ from apps.api.compliance.service import PERSON_LEVEL_REFUSALS
 from apps.api.core.logging import get_logger
 from apps.api.crm.outcomes import unserved_sql
 from apps.api.db.base import uuid7
+from apps.api.db.session import session_tenant
 from apps.api.tenancy.own_words import words_for
 
 log = get_logger(__name__)
@@ -118,6 +119,10 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
             # Not "off": the business has its late calls on, and the page would say otherwise.
             await _no_call(session, appointment_id, "answered")
             continue
+        if not row.call_by_person and await service.on_a_closed_day(session, row, resolved):
+            # Closed since this call was planned: the owner says first what becomes of it.
+            await service.replan(session, row, resolved, now=now)
+            continue
         assert row.next_call_at is not None
         if kind == "late" and now - row.next_call_at > LATE_CALL_LASTS:
             await _no_call(session, appointment_id, "answered")
@@ -194,26 +199,20 @@ async def _no_call(session: AsyncSession, appointment_id: UUID, why: rules.NoCal
 async def still_wanted(session: AsyncSession, ref: CallRef, *, now: datetime | None = None) -> bool:
     """Asked at the moment of dialling: the booking is as it was when this call was planned, its
     question is still open, a reminder still comes before the time, and calls of this kind have
-    not been switched off since."""
+    not been switched off nor its day closed since."""
     moment = now or datetime.now(UTC)
-    found = (
-        await session.execute(
-            text(
-                "SELECT version, state, starts_at, call_booked_at, call_by_person "
-                "FROM appointments WHERE id = :id"
-            ),
-            {"id": ref.appointment_id},
-        )
-    ).first()
-    if found is None or found[0] != ref.version or found[1] in rules.OVER or found[3] is None:
+    row = await service.get(session, ref.appointment_id)
+    if row.version != ref.version or row.state in rules.OVER or row.call_booked_at is None:
         return False
-    if not found[4]:
-        resolved = await own.resolve(session, tenant_id=await _tenant(session))
-        if not _switched_on(resolved, ref.kind):
+    if not row.call_by_person:
+        resolved = await own.resolve(session, tenant_id=await session_tenant(session))
+        if not _switched_on(resolved, ref.kind) or await service.on_a_closed_day(
+            session, row, resolved
+        ):
             return False
     if ref.kind == "reminder":
-        return bool(found[1] == "booked" and moment < found[2])
-    return bool(found[1] != "wants_time" and moment - found[3] <= LATE_CALL_LASTS)
+        return row.state == "booked" and moment < row.starts_at
+    return row.state != "wants_time" and moment - row.call_booked_at <= LATE_CALL_LASTS
 
 
 async def comes_in_time(session: AsyncSession, ref: CallRef, *, at: datetime) -> bool:
@@ -250,7 +249,7 @@ async def what_for(
     rows = asked or [await service.get(session, ref.appointment_id)]
     row = rows[0]
     language = await agent_language(session, agent_id)
-    now, tenant_id = datetime.now(UTC), await _tenant(session)
+    now, tenant_id = datetime.now(UTC), await session_tenant(session)
     line = await line_for(
         session, ref.kind, row.starts_at, tenant_id=tenant_id, language=language, now=now
     )
@@ -283,10 +282,6 @@ async def name_to_say(session: AsyncSession, row: service.Row) -> str | None:
         {"id": row.id},
     )
     return row.name if last != "calendar" else None
-
-
-async def _tenant(session: AsyncSession) -> UUID:
-    return UUID(str(await session.scalar(text("SELECT current_setting('app.tenant_id')"))))
 
 
 async def line_for(

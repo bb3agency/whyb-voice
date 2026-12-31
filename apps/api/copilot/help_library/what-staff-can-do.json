@@ -18,7 +18,7 @@
   ],
   "answer": "Staff work with {people}, calls and agents. Only an owner handles payments, campaigns, the team and exports.",
   "steps": [
-    "Staff can see {people} and calls, change {people}, and change an agent's voice.",
+    "Staff can see {people} and calls, change {people}, add bookings and tick who arrived, and change an agent's voice.",
     "Staff can see the credit balance and [[Payments]]. They cannot add credit.",
     "To let staff call one person at a time, open [[Settings]], then [[Team]]. Under [[Staff may also]], switch on [[Make calls]].",
     "[[Play recordings]], in the same place, lets staff listen to calls.",

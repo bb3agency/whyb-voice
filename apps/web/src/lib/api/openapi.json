@@ -8277,7 +8277,8 @@
                   "over",
                   "no_agent",
                   "refused",
-                  "account"
+                  "account",
+                  "closed_day"
                 ],
                 "type": "string"
               },
@@ -8657,7 +8658,8 @@
                   "over",
                   "no_agent",
                   "refused",
-                  "account"
+                  "account",
+                  "closed_day"
                 ],
                 "type": "string"
               },
@@ -9343,7 +9345,8 @@
               "save_number_charged",
               "whatsapp_stopped",
               "papers_refused",
-              "booking_needs_you"
+              "booking_needs_you",
+              "booking_cancelled"
             ],
             "title": "Kind",
             "type": "string"
@@ -56368,7 +56371,8 @@
                   "over",
                   "no_agent",
                   "refused",
-                  "account"
+                  "account",
+                  "closed_day"
                 ],
                 "type": "string"
               },
@@ -116253,7 +116257,7 @@
         "tags": [
           "appointments"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "bookings:desk"
       }
     },
     "/v1/appointments/days": {
@@ -116350,7 +116354,7 @@
         "tags": [
           "appointments"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "bookings:desk"
       }
     },
     "/v1/appointments/list/read": {
@@ -116387,7 +116391,7 @@
         "tags": [
           "appointments"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "bookings:desk"
       }
     },
     "/v1/appointments/next-call": {
@@ -116657,7 +116661,7 @@
         "tags": [
           "appointments"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "bookings:desk"
       }
     },
     "/v1/appointments/{appointment_id}/call-now": {
@@ -116735,6 +116739,46 @@
           }
         },
         "summary": "Cancel a booking and every call it would have placed",
+        "tags": [
+          "appointments"
+        ],
+        "x-whyb-permission": "leads:dispatch"
+      }
+    },
+    "/v1/appointments/{appointment_id}/keep": {
+      "post": {
+        "operationId": "keep_one_v1_appointments__appointment_id__keep_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Appointment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Keep a booking on a day you are closed, and remind them of it",
         "tags": [
           "appointments"
         ],

@@ -6253,6 +6253,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/appointments/{appointment_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep a booking on a day you are closed, and remind them of it */
+        post: operations["keep_one_v1_appointments__appointment_id__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/appointments/{appointment_id}/take-wanted-time": {
         parameters: {
             query?: never;
@@ -22897,7 +22914,7 @@ export interface components {
             needs_you: boolean;
             next_call: components["schemas"]["NextCallOut"] | null;
             /** No Call Reason */
-            no_call_reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account") | null;
+            no_call_reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
             /** Phone E164 */
             phone_e164: string | null;
             /**
@@ -22997,7 +23014,7 @@ export interface components {
             needs_you: boolean;
             next_call: components["schemas"]["NextCallOut"] | null;
             /** No Call Reason */
-            no_call_reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account") | null;
+            no_call_reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
             /** Phone E164 */
             phone_e164: string | null;
             /**
@@ -23217,7 +23234,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due" | "save_number_stopped" | "save_number_charged" | "whatsapp_stopped" | "papers_refused" | "booking_needs_you";
+            kind: "lead_blocked" | "delivery_failed" | "campaign_stalled" | "kb_rejected" | "inbound_stopped" | "action_broken" | "lead_hot" | "call_needs_you" | "call_cut_short" | "call_failed" | "credit_low" | "forwarded_line_quiet" | "caller_memory_paused" | "rights_request_due" | "save_number_stopped" | "save_number_charged" | "whatsapp_stopped" | "papers_refused" | "booking_needs_you" | "booking_cancelled";
             /**
              * Occurred At
              * Format: date-time
@@ -39639,7 +39656,7 @@ export interface components {
             /** Kind */
             kind: ("reminder" | "late") | null;
             /** Reason */
-            reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account") | null;
+            reason: ("off" | "too_late" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
         };
         /** NextOut */
         NextOut: {
@@ -66175,6 +66192,37 @@ export interface operations {
         };
     };
     cancel_one_v1_appointments__appointment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    keep_one_v1_appointments__appointment_id__keep_post: {
         parameters: {
             query?: never;
             header?: never;

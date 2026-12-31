@@ -58,9 +58,10 @@ from apps.api.core.schemas import Instant
 from apps.api.db.base import uuid7
 
 #: The attention kinds that reach a phone, as rows of the alert table. The three that are
-#: always on, plus the one a person may switch off.
+#: always on, plus the row a person may switch off: a call that booked, and one that cancelled.
 PUSH_ATTENTION_KINDS: Final[dict[str, str]] = {
     "lead_hot": "hot_lead",
+    "booking_cancelled": "hot_lead",
     "credit_low": "credit_low",
     "inbound_stopped": "inbound_stopped",
     "call_failed": "call_failed",

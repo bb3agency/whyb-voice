@@ -16,21 +16,21 @@
     "patients who are late",
     "upload today's list"
   ],
-  "answer": "The bookings page shows who is coming each day. Your agent calls each person before their time and asks if they are coming. The page is in your menu under your own word for it, like Appointments or Site visits.",
+  "answer": "The bookings page shows who is coming each day. Your agent calls each person before their time and asks if they are coming. The page is in your menu under your own word for it, like Appointments or Site visits. Not there? Turn it on in [[Settings]].",
   "steps": [
     "Press [[Add]] to add one person, or [[Add a list]] to give a whole day at once.",
-    "Set how long before the time to call under [[Reminder call]].",
+    "Set how long before the time to call under [[Reminder call]]. People who share a phone number get one call about times close together.",
     "Press the tick beside a person when they arrive.",
     "Tap a person to see what they said, change the time, call them now or cancel."
   ],
   "notes": [
-    "The ones who asked for another time or did not answer are under [[Need you]].",
+    "Everybody in your team can add people and tick who has arrived. Only the owner can move, cancel or call now.",
+    "[[Need you]] lists who asked for another time, did not answer, or is booked on a day you are closed. Those are not reminded until you press [[Keep it]].",
     "[[Late call]] rings a person who has not come. It works only on a day when somebody is marked as arrived. Calling hours and do-not-call are checked before every call.",
-    "With Google Calendar connected, bookings stay the same in both. An event you type there with a phone number is added here.",
-    "No page in your menu? Turn it on in [[Settings]]."
+    "With Google Calendar connected, bookings stay the same in both. An event you type there with a phone number is added here."
   ],
   "screen": "/c/{slug}/appointments",
-  "permission": "leads:dispatch",
+  "permission": "bookings:desk",
   "related": [
     "call-backs",
     "follow-ups",
