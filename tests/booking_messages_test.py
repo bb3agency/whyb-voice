@@ -320,6 +320,17 @@ async def _has_passed(tenant_id: UUID, appointment_id: UUID, *, minutes: int = 7
         )
 
 
+async def _marked(tenant_id: UUID, appointment_id: UUID, *, minutes_ago: int) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE appointments SET arrived_at = now() - make_interval(mins => :m) "
+                "WHERE id = :id"
+            ),
+            {"id": appointment_id, "m": minutes_ago},
+        )
+
+
 async def test_somebody_who_did_not_come_is_asked_for_another_time(meta: Meta) -> None:
     tenant_id, _, _ = await clinic(late_on=True, late_by="whatsapp", late_minutes=60)
     await _agrees(tenant_id)
@@ -334,6 +345,11 @@ async def test_somebody_who_did_not_come_is_asked_for_another_time(meta: Meta) -
             by=service.Actor("person"),
         )
     await _has_passed(tenant_id, row.id)
+    await _marked(tenant_id, here.id, minutes_ago=120)
+    waits = await _reminded(tenant_id, row)
+    assert meta.sent == [], "the desk marked somebody only before this one's time"
+    assert waits.next_call_at is not None and waits.next_call_at > datetime.now(UTC)
+    await _marked(tenant_id, here.id, minutes_ago=5)
     await _reminded(tenant_id, row)
     assert [template for template, *_ in meta.sent] == ["late"]
     assert await _tap(tenant_id, "new_time", "ref1")

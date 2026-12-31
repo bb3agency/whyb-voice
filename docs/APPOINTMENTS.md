@@ -195,7 +195,7 @@ for each message, so all of it starts off. Every business that takes bookings ha
 | - | - | - |
 | `booked` | at once when somebody books on a call or the desk adds or moves them one at a time; not for a list or a calendar brought in | none |
 | `reminder` | at the reminder's own minute (§3), so never to somebody who has just booked | coming, another time, cancel |
-| `late` | `late_minutes` after the time, under the late call's own rules | another time, no |
+| `late` | `late_minutes` after the time, once the desk has marked somebody as arrived since that time; until then it looks again every `retry_minutes` that day, because "we missed you" must never reach somebody who came | another time, no |
 | `after` | `after_days` later at `after_at`, only for somebody marked arrived | call me, no |
 
 **How each reaches them** is the client's: `reminder_by` is `call`, `whatsapp` or `both`; `late_by`

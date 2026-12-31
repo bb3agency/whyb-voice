@@ -92,6 +92,22 @@ async def _somebody_arrived(session: AsyncSession, now: datetime) -> bool:
     )
 
 
+async def _marked_since(session: AsyncSession, row: service.Row) -> bool:
+    """Has anybody been marked as arrived since this booking's time? Then its desk was marking when
+    this person should have come, and theirs was not. One marked in the morning says nothing of the
+    afternoon, and "we missed you" to somebody who came is worse than no message."""
+    _, end = service.day_bounds(ist_wall_clock(row.starts_at).date())
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM appointments WHERE arrived_at >= :since "
+                "AND arrived_at < :end)"
+            ),
+            {"since": row.starts_at, "end": end},
+        )
+    )
+
+
 async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> int:
     rows = (
         await session.execute(
@@ -130,6 +146,14 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         if not (row.call_by_person or _switched_on(resolved, kind)):
             await _no_call(session, appointment_id, "off")
             continue
+        if (
+            kind == "late"
+            and not row.call_by_person
+            and resolved.figures.late_by == "whatsapp"
+            and not await _marked_since(session, row)
+        ):
+            await _ask_later(session, row, resolved, now=now)
+            continue
         if not row.call_by_person and await _goes_in_writing(
             session, row, resolved, tenant_id=tenant_id, now=now
         ):
@@ -161,6 +185,22 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         )
         booked += 1
     return booked
+
+
+async def _ask_later(
+    session: AsyncSession, row: service.Row, resolved: own.Resolved, *, now: datetime
+) -> None:
+    """Look again in a while, for as long as that day's calling hours last, whether the desk has
+    marked anybody."""
+    again = now + timedelta(minutes=resolved.figures.retry_minutes)
+    day = ist_wall_clock(row.starts_at).date()
+    if rules.next_open(again) != again or ist_wall_clock(again).date() != day:
+        await _no_call(session, row.id, "answered")
+        return
+    await session.execute(
+        text("UPDATE appointments SET next_call_at = :at WHERE id = :id"),
+        {"id": row.id, "at": again},
+    )
 
 
 async def _goes_in_writing(
