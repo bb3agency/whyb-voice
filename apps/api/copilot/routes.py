@@ -1059,9 +1059,9 @@ async def confirm_copilot_proposal(
     `POST /v1/copilot/ask`'s, for its reason: a caller who cannot open the assistant must
     not be able to complete one of its sentences. It is not sufficient on its own and is
     not treated as such — `write_tools.confirm` re-checks the permission the equivalent
-    BUTTON declares (`leads:write` for a lead's status, `leads:dispatch` for DNC and for
-    pausing, `kb:write` for a knowledge entry), so this route can never be a way to do
-    something the console would refuse.
+    BUTTON declares (`leads:write` for a lead's status and for adding to do-not-call,
+    `leads:dispatch` for pausing, `kb:write` for a knowledge entry), so this route can never
+    be a way to do something the console would refuse.
 
     THAT SEPARATION IS WHY GIVING `staff` THE DOOR GAVE THEM NOTHING BEHIND IT. A staff
     member may now ask the assistant anything and may confirm exactly the changes their own

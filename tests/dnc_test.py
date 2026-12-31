@@ -522,6 +522,42 @@ async def test_a_client_can_undo_its_own_typo_but_not_a_consumers_opt_out() -> N
     assert list(remaining) == ["call_optout"]
 
 
+async def test_staff_may_add_a_number_and_only_the_owner_takes_it_off() -> None:
+    """D-1372: whoever is told "never call me" records it, the next dial is refused, the
+    record names them, and letting calls start again stays with the owner."""
+    tenant_id, agent_id, slug, token = await _tenant(role="staff")
+    phone = _number()
+
+    async with _client() as http:
+        added = await http.post(
+            "/v1/dnc",
+            headers=_headers(token, slug),
+            json={"numbers": [phone], "source": "manual"},
+        )
+        assert added.status_code == 201, added.text
+        assert added.json()["added"] == 1
+        entry = _own((await http.get("/v1/dnc", headers=_headers(token, slug))).json())[0]
+        refused = await http.delete(f"/v1/dnc/{entry['id']}", headers=_headers(token, slug))
+        assert refused.status_code == 403, refused.text
+
+    async with tenant_session(tenant_id) as session:
+        decision = await check_dispatch(
+            session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=phone
+        )
+    assert (decision.allowed, decision.rule) == (False, "dnc")
+    async with untenanted_session() as session:
+        actors = (
+            await session.execute(
+                text(
+                    "SELECT actor_type, actor_id FROM audit_log "
+                    "WHERE action = 'dnc.added' AND tenant_id = :t"
+                ),
+                {"t": tenant_id},
+            )
+        ).all()
+    assert [(row[0], str(row[1])) for row in actors] == [("user", token.rsplit(":", 1)[1])]
+
+
 async def test_removal_is_audited_by_id_and_never_by_number() -> None:
     tenant_id, _agent_id, slug, token = await _tenant()
     phone = _number()

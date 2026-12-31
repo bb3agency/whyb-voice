@@ -262,7 +262,8 @@ D-124's mirror race is deleted rather than superseded; there is nothing left to 
 - Login → org resolution → redirect to `/c/<slug>`. Direct hits to `/c/<slug>/*`
   without a session → login with return-to. A user in multiple orgs gets an org switcher.
 - Roles: owner sees everything incl. billing; staff sees dashboard/calls/leads only,
-  redacted transcripts, no exports of raw data.
+  redacted transcripts, no exports of raw data. Staff may add a number to do-not-call;
+  only the owner takes one off (D-1372).
 - **Self-serve accounts start restricted (R-11):** calling is gated until the business is
   KYC-verified and the owner has accepted the no-cold-calls pledge. Platform-fixed calling
   hours and DNC scrub on every dispatch path apply to both motions and are not

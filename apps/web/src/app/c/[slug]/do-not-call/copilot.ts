@@ -9,6 +9,9 @@ import { asText } from "@/lib/copilot/types";
 
 import { SOURCE_OPTIONS } from "./sources";
 
+type Access = { allowed: boolean; reason: string | null | undefined };
+const yesOrWhyNot = (access: Access) => (access.allowed ? "yes" : `no — ${access.reason ?? "no reason given"}`);
+
 /** The do-not-call screen, declared to the assistant (`lib/copilot/registry.ts`). */
 export function useDncCopilot({
   session,
@@ -16,14 +19,16 @@ export function useDncCopilot({
   parsed,
   source,
   setSource,
-  write,
+  add,
+  takeOff,
 }: {
   session: Session;
   paste: string;
   parsed: string[];
   source: DncSource;
   setSource: (next: DncSource) => void;
-  write: { allowed: boolean; reason: string | null | undefined };
+  add: Access;
+  takeOff: Access;
 }) {
   const entries = useDncList(session);
   // Same query key as `ConsentPosture`, so this is served from cache, not a second request.
@@ -108,9 +113,14 @@ export function useDncCopilot({
               : "no — a number with no consent record is dialled, which is the default",
       },
       {
-        key: "may_change",
-        label: "May this session add or remove numbers?",
-        value: write.allowed ? "yes" : `no — ${write.reason ?? "no reason given"}`,
+        key: "may_add",
+        label: "May this session add numbers?",
+        value: yesOrWhyNot(add),
+      },
+      {
+        key: "may_take_off",
+        label: "May this session take numbers off?",
+        value: yesOrWhyNot(takeOff),
       },
     ],
     apply: (items) => {

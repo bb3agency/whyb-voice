@@ -87,11 +87,11 @@ const ORDER_OPTIONS = (Object.keys(ORDERS) as Order[]).map((value) => ({ value, 
  */
 export const SuppressedList = memo(function SuppressedList({
   session,
-  canSuppress,
+  canTakeOff,
   onTakenOff,
 }: {
   session: Session;
-  canSuppress: boolean;
+  canTakeOff: boolean;
   /** A number was removed or restored: an answer about it elsewhere on the page is old. */
   onTakenOff: () => void;
 }) {
@@ -223,7 +223,7 @@ export const SuppressedList = memo(function SuppressedList({
                 end={
                   <RowAction
                     entry={entry}
-                    canSuppress={canSuppress}
+                    canTakeOff={canTakeOff}
                     canRestore={restoreAccess.allowed}
                     removing={removeFeedback.status === "pending" && remove.variables === entry.id}
                     onRemove={() => setUnsuppressing(entry)}
@@ -306,14 +306,14 @@ export const SuppressedList = memo(function SuppressedList({
 
 function RowAction({
   entry,
-  canSuppress,
+  canTakeOff,
   canRestore,
   removing,
   onRemove,
   onRestore,
 }: {
   entry: DncEntry;
-  canSuppress: boolean;
+  canTakeOff: boolean;
   canRestore: boolean;
   removing: boolean;
   onRemove: () => void;
@@ -325,7 +325,7 @@ function RowAction({
   if (!entry.removable && entry.restorable) {
     // A person's opt-out: never removed, but restorable with a stated reason when it was
     // recorded by mistake or they have since asked to be called.
-    if (!canSuppress || !canRestore) {
+    if (!canTakeOff || !canRestore) {
       return (
         <span className="inline-flex items-center gap-1.5 text-meta text-ink-faint">
           <Lock className="h-3.5 w-3.5" aria-hidden />
@@ -352,7 +352,7 @@ function RowAction({
       </span>
     );
   }
-  if (!canSuppress) return null;
+  if (!canTakeOff) return null;
   return (
     <button
       type="button"

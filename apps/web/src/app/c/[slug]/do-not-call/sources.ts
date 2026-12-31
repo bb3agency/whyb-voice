@@ -27,25 +27,35 @@ export const SOURCE_COPY: Record<string, { label: string; hint: string }> = {
  * that is `REMOVABLE_SOURCES` on the server, and the form says it out loud, because
  * a person's request can only be RESTORED later, with a stated reason.
  */
-export const SOURCE_OPTIONS: { value: DncSource; label: string; note: string }[] = [
+export const SOURCE_OPTIONS: {
+  value: DncSource;
+  label: string;
+  note: string;
+  /** The note for somebody who may add a number but not take one off (D-1372). */
+  staffNote: string;
+}[] = [
   {
     value: "manual",
     label: "Added by your team",
     note: "You can remove these again from the list below.",
+    staffNote: "Only an account owner can take these off again.",
   },
   {
     value: "customer_request",
     label: "They asked us to stop",
     note: "Stays on the list. If it was a mistake, restore it later and say why.",
+    staffNote: "Stays on the list. If it was a mistake, an account owner can restore it.",
   },
   {
     value: "call_optout",
     label: "They opted out on a call",
     note: "Stays on the list. If it was a mistake, restore it later and say why.",
+    staffNote: "Stays on the list. If it was a mistake, an account owner can restore it.",
   },
   {
     value: "regulator",
     label: "From a regulator's list",
     note: "Permanent. Remove it through support if it is wrong.",
+    staffNote: "Permanent. Remove it through support if it is wrong.",
   },
 ];

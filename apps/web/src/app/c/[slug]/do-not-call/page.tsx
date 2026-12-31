@@ -19,25 +19,27 @@ import { SuppressedList } from "./SuppressedList";
  * every call, made visible and writable by the client.
  *
  * Checking a number needs only `leads:read`, so every viewer can ask the question people
- * arrive with. Adding and removing need `leads:dispatch`, the authority that causes a call,
- * because suppressing is that decision in the other direction; it is writable in a view-as
- * session, so support can suppress a number with the client on the phone. "May this session
- * write" goes through `useWriteAccess`, so "we could not find out" is said rather than
+ * arrive with. Adding needs `leads:write`, which staff hold: whoever is told "never call me"
+ * records it. Taking one off needs `leads:dispatch`, the owner's (D-1372). Both are writable in
+ * a view-as session, so support can suppress a number with the client on the phone. "May this
+ * session write" goes through `useWriteAccess`, so "we could not find out" is said rather than
  * rendered as a missing form.
  */
 export default function DoNotCallPage() {
   const session = useClientSession();
-  const write = useWriteAccess(session, "leads:dispatch", "add or remove numbers on this list");
+  const add = useWriteAccess(session, "leads:write", "add numbers to this list");
+  const takeOff = useWriteAccess(session, "leads:dispatch", "take numbers off this list or change who your agents may call");
+  const said = add.reason ?? takeOff.reason;
   const [paste, setPaste] = useState("");
   const [source, setSource] = useState<DncSource>("manual");
   const [listChanged, setListChanged] = useState(0);
   const takenOff = useCallback(() => setListChanged((count) => count + 1), []);
   const parsed = parsePastedNumbers(paste);
-  useDncCopilot({ session, paste, parsed, source, setSource, write });
+  useDncCopilot({ session, paste, parsed, source, setSource, add, takeOff });
 
   return (
     <PageStack>
-      <RestrictionNote reason={write.reason} />
+      <RestrictionNote reason={said} />
 
       {/* Checking comes first: "did we stop calling this person?" is the question people
           arrive with, and the one thing everyone with access may do. */}
@@ -48,15 +50,16 @@ export default function DoNotCallPage() {
         parsed={parsed}
         source={source}
         onSourceChange={setSource}
-        canAdd={write.allowed}
+        canAdd={add.allowed}
+        canTakeOff={takeOff.allowed}
         listChanged={listChanged}
       />
       {/* Shows only when one exists, and before the settings: a complaint has a deadline. */}
       <Complaints session={session} />
       {/* The list names people we must not ring; this says whether anyone with no record
           at all may be rung. */}
-      <ConsentPosture session={session} saidAbove={write.reason !== null} />
-      <SuppressedList session={session} canSuppress={write.allowed} onTakenOff={takenOff} />
+      <ConsentPosture session={session} saidAbove={said !== null} />
+      <SuppressedList session={session} canTakeOff={takeOff.allowed} onTakenOff={takenOff} />
     </PageStack>
   );
 }

@@ -3,9 +3,9 @@
 Two switches on the Team screen: call one person, and play a recording. Each is one permission
 (`core/rbac.STAFF_SWITCHES`), off until the owner turns it on, for every member of staff alike, and
 read with the membership on every request, so turning one off takes effect at the next press.
-Campaigns, the do-not-call list, saving a recording as a file, exports and full transcripts stay the
-owner's whatever is on. Adding knowledge is its own switch, on the Knowledge screen
-(`kb/curation.py`).
+Campaigns, taking a number off the do-not-call list (any member may add one, D-1372), saving a
+recording as a file, exports and full transcripts stay the owner's whatever is on. Adding
+knowledge is its own switch, on the Knowledge screen (`kb/curation.py`).
 """
 
 from __future__ import annotations

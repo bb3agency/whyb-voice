@@ -131052,7 +131052,7 @@
         "tags": [
           "compliance"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:write"
       }
     },
     "/v1/dnc/check": {

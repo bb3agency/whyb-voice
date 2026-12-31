@@ -7,9 +7,9 @@ Two shapes worth explaining before someone "tidies" them:
 - **Checking a number is a POST**, not `GET /v1/dnc/check?phone=…`. The identifier IS
   the personal data, and a GET writes it into access logs, proxy logs, referrers and
   browser history — the same reasoning as the subject-access export.
-- **Adding is `leads:dispatch`**, the permission that already governs who may cause a
-  call to be placed. Suppressing a number is the same decision in the other direction,
-  so it needs the same authority — not a new permission nobody has been granted.
+- **Adding is `leads:write`, taking off is `leads:dispatch`** (D-1372): anyone who works
+  the account may be the one told "never call me", so staff record it at once. Letting
+  calls start again stays with the owner, who alone holds the permission to place them.
 
 Removal is narrow rather than privileged: the client may delete an entry they typed in
 themselves, and may not delete one that records a consumer's opt-out (see
@@ -47,7 +47,8 @@ Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is only waived for
 # `**/routes.py`, and this module is `dnc_routes.py` (same situation as
 # `agents/prompt_routes.py`).
-Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch"))]
+Adder = Annotated[Principal, Depends(requires("leads:write"))]
+Remover = Annotated[Principal, Depends(requires("leads:dispatch"))]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
 
 
@@ -95,14 +96,14 @@ class CheckOut(Strict):
     "",
     response_model=AddNumbersOut,
     status_code=201,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra=permission_meta("leads:write"),
     summary="Suppress numbers — live before the next dispatch tick (hard rule 5)",
 )
 async def add_numbers(
     payload: AddNumbersIn,
     session: Session,
     request: Request,
-    principal: Dispatcher,
+    principal: Adder,
 ) -> AddNumbersOut:
     assert principal.tenant_id is not None
     result = await dnc.add_numbers(
@@ -187,7 +188,7 @@ async def remove(
     entry_id: UUID,
     session: Session,
     request: Request,
-    principal: Dispatcher,
+    principal: Remover,
 ) -> None:
     """204, and the two alternatives were both worse.
 
@@ -284,7 +285,7 @@ async def restore(
     payload: RestoreIn,
     session: Session,
     request: Request,
-    principal: Dispatcher,
+    principal: Remover,
 ) -> None:
     """204, for `remove`'s reason: the row just deleted holds a phone number.
 
