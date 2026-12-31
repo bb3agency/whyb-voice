@@ -70,7 +70,7 @@ const filled = (sentence: string, values: Readonly<Record<string, Value>> | unde
 
 /** The business's own word where the Telugu begins with it and the English did not: "Choose {people}"
  *  is "{people} choose చెయ్యండి". Handed over in lower case, as it stands inside an English sentence. */
-const OWN_WORD_FIRST = /^\{(person|people|booking|bookings|a_booking)\}/;
+const OWN_WORD_FIRST = /^\{(person|people|booking|bookings|a_person|a_booking)\}/;
 
 /** One sentence, its `{names}` filled in. Figures, names, dates and rupees go in as they are. */
 export function say(english: string, values?: Readonly<Record<string, Value>>): string {

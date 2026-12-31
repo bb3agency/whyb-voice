@@ -590,7 +590,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
 
   const more: MenuItem[] = [
     ...(mayEditLead.allowed
-      ? [{ id: "add", label: `Add ${own.aPerson}`, icon: <UserPlus className="h-4 w-4" />, onSelect: () => setAdding(true) }]
+      ? [{ id: "add", label: say("Add {a_person}", { a_person: own.aPerson }), icon: <UserPlus className="h-4 w-4" />, onSelect: () => setAdding(true) }]
       : []),
     ...(mayDispatch.allowed
       ? [{ id: "bring", label: bringIn, icon: <FileUp className="h-4 w-4" />, onSelect: () => setBringing(true) }]

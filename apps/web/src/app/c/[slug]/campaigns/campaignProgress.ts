@@ -161,7 +161,7 @@ export function runSentence(progress: CampaignProgress, run: CampaignRun): strin
         : "Stopped.";
     case "paused":
       // Stopping lets the calls that are on finish.
-      if (run.onCallNow === 1) return "Paused. 1 call is still on.";
+      if (run.onCallNow === 1) return say("Paused. 1 call is still on.");
       return run.onCallNow > 0
         ? say("Paused. {n} calls are still on.", { n: formatCount(run.onCallNow) })
         : "Paused. Nobody is being called.";

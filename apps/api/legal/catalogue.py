@@ -215,8 +215,8 @@ _WHAT_IS_ADDED: Final = (
     "What you tell us about your business, and the files, web pages and websites you add, are also "
     "read by the language model provider, to say them in short and to write your agents' training "
     "and scripts. Phone numbers and email addresses in that text are masked first, except in what "
-    "you type for the assistant to learn and in a campaign's own instructions; a photo or scanned "
-    "page is read as it is."
+    "you type for the assistant to learn and in the instructions you give for a campaign or an "
+    "agent; a photo or scanned page is read as it is."
 )
 _LIST_PHOTOS: Final = (
     "If you add a photo or a scanned page of a list of people to a campaign, our language model "
@@ -241,7 +241,15 @@ _WHAT_IS_TRUE_TODAY: Final = (
     "the in-app assistant keeps are searched for their number too. The copy of their data you can "
     "give a person also has their bookings and the notes your team wrote about them. The list of "
     "data we handle for you names bookings and calendar entries. Phone numbers are not masked in "
-    "what you type for the assistant to learn or in a campaign's own instructions."
+    "what you type for the assistant to learn or in the instructions you give for a campaign or an "
+    "agent."
+)
+_STAFF_AND_ERASURE: Final = (
+    "We corrected what these pages say. Your team members can add knowledge once that is switched "
+    "on. You can switch it on, and our staff can when they view your account, recorded under their "
+    "own name. When a person's data is erased, their bookings and your team's notes about them are "
+    "erased too. A complaint a person made to their phone company keeps their number until it is "
+    "closed, and never more than 90 days."
 )
 _MESSAGE_CALL_PRICE: Final = (
     "A call that plays a recorded message is charged for each started 30 seconds, at the price on "
@@ -738,6 +746,16 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1381: section 3.2 also says Google's Limited Use sentence in Google's words. "
                 "NOT MATERIAL: the promise beside it already said the same.",
             ),
+            Revision(
+                "47",
+                True,
+                "D-1383: section 12.3 names bookings and team notes in what an erasure reaches; "
+                "section 12.4 says that a complaint still being answered keeps the person's "
+                "number, and which limit is not on a caller's certificate. MATERIAL: an erasure "
+                "is said to leave one more thing for a time.",
+                notified_on=date(2026, 12, 31),
+                summary=_STAFF_AND_ERASURE,
+            ),
         ),
         effective_date="2026-12-31",
     ),
@@ -1018,6 +1036,15 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "MATERIAL: it changes how those calls are said to be charged.",
                 notified_on=date(2026, 12, 31),
                 summary=_MESSAGE_CALL_PRICE,
+            ),
+            Revision(
+                "33",
+                True,
+                "D-1383: clause 4 says that our staff can let a client's staff add knowledge, "
+                "recorded under their own name. MATERIAL: the clause said that nobody at WHYB "
+                "Voice could.",
+                notified_on=date(2026, 12, 31),
+                summary=_STAFF_AND_ERASURE,
             ),
         ),
         effective_date="2026-12-31",
@@ -1403,6 +1430,16 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "client is assured of is narrower, and an existing company receives more.",
                 notified_on=date(2026, 12, 31),
                 summary=_WHAT_IS_TRUE_TODAY,
+            ),
+            Revision(
+                "30",
+                True,
+                "D-1383: Annex A says that an agent's instructions are not masked either; Annex B "
+                "says that our staff can let the client's staff add knowledge; clause 6 says that "
+                "a complaint still being answered keeps the person's number. MATERIAL: what the "
+                "client is assured of is narrower.",
+                notified_on=date(2026, 12, 31),
+                summary=_STAFF_AND_ERASURE,
             ),
         ),
         effective_date="2026-12-31",
@@ -1793,6 +1830,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 False,
                 "D-1381: the integrations row no longer says that Google Calendar waits for "
                 "Google's approval. NOT MATERIAL: the calendar already works.",
+            ),
+            Revision(
+                "41",
+                True,
+                "D-1383: the language-models row says that an agent's instructions are not masked "
+                "first either. MATERIAL: an existing company receives more.",
+                notified_on=date(2026, 12, 31),
+                summary=_WHAT_IS_TRUE_TODAY,
             ),
         ),
         effective_date="2026-12-31",

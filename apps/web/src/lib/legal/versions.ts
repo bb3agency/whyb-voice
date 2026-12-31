@@ -522,6 +522,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:f15065a746f518ad4a10536ab5ddd73a220af71535aaea557421e6e1ce540b6d",
       },
+      // D-1383: section 12.3 names bookings and team notes in what an erasure reaches; section 12.4 says
+      // that a complaint still being answered keeps the person's number, and which limit is not on a
+      // caller's certificate. MATERIAL: an erasure is said to leave one more thing for a time.
+      {
+        revision: "47",
+        material: true,
+        contentHash: "sha256:b33550ff80f3ea9f7a6d054a8828e79c3c47a110106d6eb53574a53fe88b2c6c",
+      },
     ],
     effectiveDate: "2026-12-31",
   },
@@ -777,6 +785,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "32",
         material: true,
         contentHash: "sha256:b851ca3a0be9f5f7a16aaaa82210aa190362f7432b67a6180d5a8f0d53a87f7f",
+      },
+      // D-1383: clause 4 says that our staff can let a client's staff add knowledge, recorded under their
+      // own name. MATERIAL: the clause said that nobody at WHYB Voice could.
+      {
+        revision: "33",
+        material: true,
+        contentHash: "sha256:3d71d2c1431adfa71ea37ab182e94a0aa211dbdec0299f45e35e135d55b54f01",
       },
     ],
     effectiveDate: "2026-12-31",
@@ -1119,6 +1134,14 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "29",
         material: true,
         contentHash: "sha256:f8ea053c0c71eb19e9e325ae031b6811ec165432a2d92dbb6cfb753e74233334",
+      },
+      // D-1383: Annex A says that an agent's instructions are not masked either; Annex B says that our
+      // staff can let the client's staff add knowledge; clause 6 says that a complaint still being
+      // answered keeps the person's number. MATERIAL: what the client is assured of is narrower.
+      {
+        revision: "30",
+        material: true,
+        contentHash: "sha256:1a4c4095dd5a3907dcfb786e718e0f6bca25b2e65108fdc2d493241d5f427ff5",
       },
     ],
     effectiveDate: "2026-12-31",
@@ -1494,6 +1517,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "40",
         material: false,
         contentHash: "sha256:3e32c712d74ce79caf6e2dadf52ffc78bd01ee5dd3779e02e6a6bded4874eaec",
+      },
+      // D-1383: the language-models row says that an agent's instructions are not masked first either.
+      // MATERIAL: an existing company receives more.
+      {
+        revision: "41",
+        material: true,
+        contentHash: "sha256:f7e524ca3dd31590f8a972d9a6692eb8e7e6efc816b704360e6d34878891ae40",
       },
     ],
     effectiveDate: "2026-12-31",

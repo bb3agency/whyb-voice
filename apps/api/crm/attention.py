@@ -453,22 +453,36 @@ LEADSQUARED_FAILURE_REMEDIES: dict[str, str] = {
 }
 
 
-#: Where each kind of destination is, as the owner names it.
-_DELIVERY_PLACE: dict[str, str] = {
-    "google_sheets": "your spreadsheet",
-    "leadsquared": "LeadSquared",
+#: What several, one and a new person say, where each kind of destination is named as the owner
+#: names it. Written out whole, because the Telugu of a line is found by the whole line.
+_MISSED_AT: Final[dict[str, tuple[str, str, str]]] = {
+    "google_sheets": (
+        "{n} updates did not reach your spreadsheet",
+        "{what} did not reach your spreadsheet",
+        "A new person did not reach your spreadsheet",
+    ),
+    "leadsquared": (
+        "{n} updates did not reach LeadSquared",
+        "{what} did not reach LeadSquared",
+        "A new person did not reach LeadSquared",
+    ),
 }
+_MISSED_AT_A_SYSTEM: Final = (
+    "{n} updates did not reach your system",
+    "{what} did not reach your system",
+    "A new person did not reach your system",
+)
 
 
 def delivery_title(kind: str, event_type: str, *, missed: int = 1) -> str:
     """`A new lead did not reach your spreadsheet`: the event in the owner's words
     (`integrations.service.EVENT_WORDS`), never its wire name. Several say how many instead."""
-    what = (
-        EVENT_WORDS.get(event_type, "An update")
-        if missed == 1
-        else f"{display_count(missed)} updates"
-    )
-    return f"{what} did not reach {_DELIVERY_PLACE.get(kind, 'your system')}"
+    several, one, new_person = _MISSED_AT.get(kind, _MISSED_AT_A_SYSTEM)
+    if missed != 1:
+        return several.format(n=display_count(missed))
+    if event_type == "lead.created":
+        return new_person
+    return one.format(what=EVENT_WORDS.get(event_type, "An update"))
 
 
 def _sheet_failure_detail(reason: str | None) -> str:
@@ -1749,15 +1763,19 @@ async def _booked_on_closed_days(session: AsyncSession, *, limit: int) -> Attent
     own = await words_for(session, await session_tenant(session)) if rows else OwnWords()
     items = []
     for row in rows:
-        one = row.people == 1
-        who = _who(row.name, words) if one else own.person_count(row.people)
+        day = f"{row.day:%a} {day_words(row.day)}"
+        if row.people == 1:
+            title = f"{_who(row.name, words)} is booked on a day you are closed"
+            detail = f"{day}. No reminder goes out until you move, cancel or keep it."
+        else:
+            title = f"{row.people} {own.people} are booked on a day you are closed"
+            detail = f"{day}. No reminder goes out until you move, cancel or keep each one."
         items.append(
             AttentionItem(
                 kind="booking_needs_you",
                 id=f"closed:{row.day.isoformat()}",
-                title=f"{who} {'is' if one else 'are'} booked on a day you are closed",
-                detail=f"{row.day:%a} {day_words(row.day)}. No reminder goes out until you move, "
-                f"cancel or keep {'it' if one else 'each one'}.",
+                title=title,
+                detail=detail,
                 rule=None,
                 occurred_at=row.since,
                 href=f"/appointments?day={row.day.isoformat()}",
@@ -1783,7 +1801,8 @@ async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT)
     for row in rows:
         who = _who(row[1], words)
         booked = f"Booked for {moment_words(row[3])}."
-        wanted = f" They asked for {moment_words(row[4])}." if row[4] is not None else ""
+        if row[4] is not None:
+            booked = f"Booked for {moment_words(row[3])}. They asked for {moment_words(row[4])}."
         items.append(
             AttentionItem(
                 kind="booking_needs_you",
@@ -1791,7 +1810,7 @@ async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT)
                 title=f"{who} wants another time"
                 if row[2] == "wants_time"
                 else f"{who} did not answer the reminder",
-                detail=f"{booked}{wanted}",
+                detail=booked,
                 rule=None,
                 occurred_at=row[5],
                 href="/appointments",

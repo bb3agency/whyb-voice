@@ -39,7 +39,7 @@ export function AddLead({ open, onClose }: { open: boolean; onClose: () => void 
     <Drawer
       open={open}
       onClose={onClose}
-      title={`Add ${own.aPerson}`}
+      title={say("Add {a_person}", { a_person: own.aPerson })}
       description={say("Nobody is called.")}
       footer={
         <ActionButton type="submit" form={form} status={adding.status} retryable={adding.retryable} successLabel={say("Added")}>

@@ -413,6 +413,9 @@ export const DPA: LegalDocument = {
             "countable. A recording younger than the 90-day retention floor is not destroyed " +
             "early: the link to it is cleared at once, a destruction date is fixed when the " +
             "request runs, and the audio is destroyed on that date without a second request. " +
+            "A complaint the phone company forwarded that is still being answered keeps the " +
+            "person's number until it is closed, and never more than 90 days; a closed one " +
+            "gives it up at once. " +
             "Copies of the calls held by a voice platform the calls ran on — the backup " +
             "platform for calls it ran, and the platform we used before — are asked deleted in " +
             "writing, and the erasure task records a platform's copy as " +
@@ -790,7 +793,8 @@ export const DPA: LegalDocument = {
                 "and websites the Client adds, to say them in short and to write the Client's " +
                 "agents' training and scripts; phone numbers and email addresses in that text " +
                 "are masked first, except in what you type for the assistant to learn and in " +
-                "a campaign's own instructions, and a photo or scanned page is read as it is. " +
+                "the instructions you give for a campaign or an agent, and a photo or scanned " +
+                "page is read as it is. " +
                 "It also includes the in-app assistant inside the " +
                 "Client's dashboard, which reads the Client's own records — leads, " +
                 "calls, campaigns, agents and knowledge content — to answer the " +
@@ -895,10 +899,10 @@ export const DPA: LegalDocument = {
                   "therefore treated as a change-making permission rather than a read; it " +
                   "reads full transcripts to answer whoever asks it, and each such read is " +
                   "audited. Staff may curate the knowledge the " +
-                  "Client's agents answer from, only in an account whose owner has " +
-                  "switched that on; it is off for every account until an owner turns " +
-                  "it on, staff cannot turn it on for themselves, and an operator " +
-                  "viewing the account cannot turn it on either.",
+                  "Client's agents answer from, only in an account where that has " +
+                  "been switched on; it is off for every account until then, staff " +
+                  "cannot turn it on for themselves, and our staff can turn it on when " +
+                  "they view the account, recorded under their own name.",
                 "Every WHYB Voice administrator and staff member who works on the service " +
                   "can see all of a Client's data (clause 3). Viewing a Client's own screens " +
                   "lets them look and, to support you, make changes, each recorded under their " +

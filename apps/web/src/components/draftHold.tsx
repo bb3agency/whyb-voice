@@ -52,7 +52,7 @@ export function useDraftHold(): {
             waiting.go();
           }}
         >
-          <p>Your changes here have not been saved.</p>
+          <p>{say("Your changes here have not been saved.")}</p>
         </ConfirmDialog>
       ),
   };

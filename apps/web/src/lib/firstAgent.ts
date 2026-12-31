@@ -21,6 +21,7 @@ import type { FirstRun, FirstRunDocument, FirstRunJob } from "@/lib/api/firstRun
 import type { SiteOut } from "@/lib/api/knowledgeReading";
 import { endonym, languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
+import { say } from "@/lib/words/say";
 
 export type PieceId = "account" | "about" | "name" | "voice" | "work" | "script" | "call";
 
@@ -175,14 +176,14 @@ export interface JobCard {
 export const JOBS: readonly JobCard[] = [
   {
     job: "answer_calls",
-    title: "Answer my calls",
+    get title() { return say("Answer my calls"); },
     line: "Picks up when people ring your number, day or night.",
     icon: PhoneIncoming,
     callIntro: (business) => `It rings you and answers as if you had called ${business}.`,
   },
   {
     job: "call_new_leads",
-    title: "Call new enquiries at once",
+    get title() { return say("Call new enquiries at once"); },
     line: "Rings each new enquiry within minutes, while they are still interested.",
     icon: Zap,
     callIntro: () => "It rings you as if you had just sent an enquiry.",
