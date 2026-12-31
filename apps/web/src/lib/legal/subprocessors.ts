@@ -511,9 +511,7 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "Client-enabled. Sheets is reached through the Google account you connect, and only " +
       "the spreadsheets you choose in Google's file picker; disconnecting it in WHYB Voice " +
       "or in your Google account withdraws access. Lead Ads works per lead source, only " +
-      "where you have supplied the access token for your own Page. Calendar is " +
-      "available once WHYB Voice's sign-in app with Google is approved; until then every " +
-      "calendar route refuses cleanly. Zoho CRM and HubSpot likewise reach only an account " +
+      "where you have supplied the access token for your own Page. Zoho CRM and HubSpot likewise reach only an account " +
       "you connect yourself by signing in, and disconnecting revokes the access (HubSpot: " +
       "uninstall the app in HubSpot as well). Razorpay uses the API keys you give us for " +
       "your own account, sealed and never shown again. Only the account owner can connect " +
