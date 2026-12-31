@@ -158,7 +158,13 @@ async def _clean() -> AsyncIterator[None]:
     # counted by `rewrap_all` and by `resolve_secrets`, so three unrelated tests start
     # failing with a number one higher than they expect — a shared-state failure that
     # reads like a defect in the rewrap.
-    await _purge(KEY, SHADOWED_KEY, "razorpay_webhook_secret", "azure_openai_api_key")
+    await _purge(
+        KEY,
+        SHADOWED_KEY,
+        "razorpay_webhook_secret",
+        "azure_openai_api_key",
+        "supermemory_api_key",
+    )
     pc.reset_for_test()
     await pc.refresh(force=True)
 
