@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from typing import Any
+from weakref import WeakKeyDictionary, WeakValueDictionary
 
 import pytest
 from apps.api.actions import in_call
@@ -52,6 +53,9 @@ async def services(monkeypatch: pytest.MonkeyPatch) -> _Services:
     monkeypatch.setattr(in_call, "in_call_tool", in_call_tool)
     monkeypatch.setattr(in_call, "execute_action", services.execute)
     monkeypatch.setattr(in_call, "PLACE_WAIT_S", 0.3)
+    # The places are counted once for a process, from its pool; every test shares one loop.
+    monkeypatch.setattr(in_call, "_places", WeakKeyDictionary())
+    monkeypatch.setattr(in_call, "_client_places", WeakValueDictionary())
     return services
 
 
