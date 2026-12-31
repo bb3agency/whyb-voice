@@ -11,7 +11,7 @@ The operating manual for coding agents is [CLAUDE.md](CLAUDE.md) (and
 ```
 apps/web            Next.js 15 (App Router) + TS — admin.whybvoice.com + app.whybvoice.com
 apps/api            FastAPI modular monolith
-apps/voice-runtime  FastAPI — the carriers' callbacks and Bolna's call events. LATENCY-CRITICAL.
+apps/voice-runtime  FastAPI — the phone carriers' callbacks. LATENCY-CRITICAL.
 apps/voice-worker   Our own call loop (`ENGINE=pipecat`), on Plivo or Exotel.
 apps/workers        ARQ workers — post-call pipeline, recordings,
                     embeddings, campaigns, number rental
@@ -77,8 +77,7 @@ been updated to match; changing any of these needs a new entry.
 
 ## What still blocks a client going live
 
-Our own call loop with Plivo as the carrier is the production engine, and Bolna the backup one
-(D-1125); an operator switches between them (D-1097). ThinnestAI was taken out of the code (D-1124). What still stands between
+Our own call loop with Plivo as the carrier is the one engine (D-1125, D-1408). What still stands between
 that and a client's calls is outside the code: the accounts, keys and first real calls of
 `runbooks/new-engine-go-live.md` (OPERATIONS §2, the E-series gates), and each client's KYC and
 no-cold-calls pledge for outbound (D-692). [docs/README.md](docs/README.md) lists them with their gates. The

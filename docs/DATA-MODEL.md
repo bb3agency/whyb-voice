@@ -258,7 +258,7 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
     -- while `engine_voice_id` is a Studio voice (`agents/voice_tuning.py`).
   max_reply_tokens INTEGER,  -- b9d4e2a7c6f1, D-769. The longest reply in tokens, set by
     -- operators only; CHECK 100-800. NULL inherits the console's `call_reply_length`
-    -- (`agents/reply_length.py`); sent on every publish (Bolna's `max_tokens`).
+    -- (`agents/reply_length.py`); sent on every publish.
   system_prompt_id → prompt_versions, extraction_schema_id → extraction_schemas,
   business_hours JSONB, escalation_config JSONB,   -- business_hours: unread since D-695 (the profile)
   business_outcomes JSONB,   -- RETIRED on agents (D-1226, migration c8e2a5d7f190): the same three
@@ -311,10 +311,10 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
   -- f2b7c4e9d815 (D-865: the Telugu and Hindi AI sentence introduces the agent by name)
   -- rewrote a stored line ONLY where it was exactly the previous default, left every edited
   -- line alone, and queued one platform live-apply run so live agents were republished.
-  status ENUM[draft,live,paused,archived], engine ENUM[fake,bolna,pipecat]
+  status ENUM[draft,live,paused,archived], engine ENUM[fake,pipecat]
     -- `whyb_shared.config.SELECTABLE_ENGINES`, derived and never retyped (D-1097;
     -- `agents/models.ENGINES`). The database CHECK `ck_agents_engine_enum` also admits
-    -- 'cartesia', which nothing writes, and 'thinnest', kept on old rows (D-1124).
+    -- 'cartesia', which nothing writes, and 'thinnest' and 'bolna', kept for old rows (D-1124, D-1408).
   archived_at TIMESTAMPTZ,   -- e4b90d27c1f6. NOT a delete and not `deleted_at`: the row
     -- stays, its calls and leads stay readable, and the agent can be restored to `paused`.
     -- `ck_agents_archived_at_matches_status` is an EQUIVALENCE, not an implication —
@@ -337,8 +337,8 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
   script_proposal JSONB,   -- D-820, retired by D-1005: nothing writes or reads it (an agent has no
     -- script of its own). Kept under hard rule 8; a later migration drops it.
   -- CALL SETTINGS ADDED 24-27 OCT 2026. A NULL inherits the account's default, then the
-  -- console's. Which of them a call on each engine ignores is `settings_not_followed`
-  -- (`engine/hosted_platform.py`, docs/ENGINE-PARITY.md).
+  -- console's. Any of them a call does not follow is named by `settings_not_followed`
+  -- (`engine/hosted_platform.py`).
   opening_waits_for_caller BOOL NOT NULL DEFAULT false,  -- f4b8c1d6a273, D-871. Backfilled true on agents that only place calls, and
     -- by d958b4e1a2c7 (D-958) on "both" agents whose call settings nobody had saved.
   opening_wait_ms INT NULL,   -- a9c4e1d7b352, D-901. CHECK 500..10000 on whole tenths.
@@ -552,9 +552,9 @@ phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, se
   -- c9d41f7b2e08, the client's own browse/buy/assign flow.
   -- `provider` names who supplies the number: `ck_phone_numbers_provider_carrier` allows
   -- NULL or a `whyb_shared.carrier.NumberProvider` (migration b5e1d7c3a906, D-950, which
-  -- set any 'vobiz' to NULL and dropped `carrier_binding_id`): 'bolna' or 'pipecat' for a
-  -- number on that engine's account, 'plivo' for a client's own Plivo connection; 'thinnest'
-  -- stays on ThinnestAI's old rows.
+  -- set any 'vobiz' to NULL and dropped `carrier_binding_id`): 'pipecat' for a
+  -- number our own loop answers, 'plivo' for a client's own Plivo connection; 'thinnest' and
+  -- 'bolna' stay for the old rows of engines we removed.
   -- `rental_charged_from` (migration e8b14d6a2c57, D-665) is the first rental period the
   -- CLIENT is charged for. NULL = from the purchase (every new number); the migration
   -- stamped each existing client-priced number with its first renewal date after the deploy,
@@ -576,11 +576,8 @@ phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, se
   -- leg) from a connection the CLIENT holds on their own carrier account (Model B, still
   -- half the product). Releasing at the vendor stops a monthly charge for the first and
   -- does nothing for the second, and before this column they were the same row.
-  -- A number our own Plivo account (or a client's sub-account of it) rents is ours whichever
-  -- engine answers it. On Bolna its `engine_number_ref` names the carrier, `bolna:plivo:<id>`:
-  -- it costs us the carrier's rent, and a release gives it up at Plivo as well as at Bolna
-  -- (`engine/number_shapes.py`). Moving it between engines changes `provider` and the handle of
-  -- the same row, so the client pays one rent.
+  -- A number our own Plivo account (or a client's sub-account of it) rents is ours, and a
+  -- release gives it up at Plivo (`engine/number_shapes.py`).
   -- THE TWO PRICES ARE THE VENDOR'S OWN QUOTE IN THE VENDOR'S OWN CURRENCY, and hard rule 7
   -- is honoured by both halves: NUMERIC never float, and the RUPEE lives in
   -- `usage_events.unit_cost_paid`, struck each month at that month's rate. Storing a rupee
@@ -591,17 +588,16 @@ phone_numbers(id, tenant_id, agent_id, e164 UNIQUE WHERE released_at IS NULL, se
   -- reporting success — see `agents/service.provision_number` and `set_number_engine_ref`.
   -- KNOWN UNMODELLED STATE, recorded rather than added: a Truecaller-verified number can
   -- enter "Delisting Pending" for 1-3 business days, during which "outbound and inbound
-  -- calls on this number will be blocked"
-  -- (bolna-findings/mirror/pages/guides/inbound/truecaller-verification.md:161,215).
+  -- calls on this number will be blocked" (Bolna's docs on Truecaller verification, read
+  -- 20 Aug 2026).
   -- It is triggered by a click in a dashboard we do not own, with no webhook and no
   -- documented status field to read, and our dispatcher would keep handing the number to a
   -- campaign. The column is NOT extended for it: nothing is Truecaller-verified yet (the
   -- vendor does not publish the price), and a state we cannot observe is a lie in a column.
-  -- Interim control is procedural — nobody delists a number attached to a live agent —
-  -- and gate 27 asks whether GET /phone-numbers/all exposes any verification status at all.
-  -- `engine_number_ref` carries its engine's prefix (`bolna:…`, `pipecat:…`,
-  -- `whyb_shared/engine_scope.py`); a ref with none is ThinnestAI's, kept as history and
-  -- never sent to a vendor (`engine_scope.is_retired_handle`).
+  -- Interim control is procedural: nobody delists a number attached to a live agent.
+  -- `engine_number_ref` carries its engine's prefix (`pipecat:…`,
+  -- `whyb_shared/engine_scope.py`); a `bolna:…` ref, or one with no prefix, is of an engine we
+  -- removed, kept as history and never sent to a vendor (`engine_scope.is_retired_handle`).
 phone_number_holds(id, tenant_id, number_id FK phone_numbers, agent_id NULL,
   reason IN (account_closed, wallet_negative), held_at DEFAULT now(), release_at NULL
   (>= held_at), remind_at NULL, anchor_source NULL IN (vendor, recorded), detached_at,
@@ -648,9 +644,9 @@ engine_number_purchases(id, tenant_id → organizations RESTRICT, idempotency_ke
   refusal_code NULL, requested_by ENUM[client,admin], created_at, updated_at,
   UNIQUE(tenant_id, idempotency_key))
   -- D-693, migration d93b6f2a4c18. One number-purchase request by a client
-  -- (`campaigns/engine_number_purchase.py`, `campaigns/own_numbers.py`), on Bolna (D-1097) or our
-  -- own loop (D-1134, migration c4a9e2d7f1b6); `engine` says which.
-  -- `workspace_id` named ThinnestAI's customer workspace and is NULL on both; kept until the
+  -- (`campaigns/engine_number_purchase.py`, `campaigns/own_numbers.py`), on our
+  -- own loop (D-1134, migration c4a9e2d7f1b6); `engine` says which engine a row was for.
+  -- `workspace_id` named ThinnestAI's customer workspace and is NULL since; kept until the
   -- next release. Committed as `renting` BEFORE the vendor rents, because the rent charges our
   -- balance at once: a retry with the same key finds this
   -- row and answers its outcome, and an unfinished one is resolved by reading the number
@@ -1036,7 +1032,7 @@ kb_documents(id, tenant_id, source_id, idx INT, title, content TEXT, meta JSONB,
 engine_kb_routes(engine, engine_kb_ref, tenant_id, agent_id, source_id, digest,
   created_at, updated_at,
   PRIMARY KEY (engine, engine_kb_ref), UNIQUE (source_id, agent_id))
-  -- Unused since D-1124 (knowledge in a call is answered from our own store on both engines),
+  -- Unused since D-1124 (knowledge in a call is answered from our own store),
   -- dropped in the next release.
   -- ONE CLAIM PER (SOURCE, AGENT) since D-689: on an engine whose knowledge is per vendor
   -- agent, a source is one vendor object on each of the tenant's agents.
@@ -1044,7 +1040,7 @@ engine_kb_routes(engine, engine_kb_ref, tenant_id, agent_id, source_id, digest,
   -- account for every tenant and the vendor's knowledge base is an ACCOUNT-level object
   -- with no owner field, so this row is the only thing that says whose it is. Without it
   -- a published version cannot be withdrawn (D-41) and no erasure path can find it.
-  -- `engine_kb_ref` is the handle the AGENT references (Bolna: the vector id), never the
+  -- `engine_kb_ref` is the handle the AGENT references, never the
   -- id the vendor's DELETE route takes — that one is recovered inside the adapter.
   -- The PK is the uniqueness that matters: two sources may not claim one vendor object.
   -- Globally readable + FORCEd tenant_isolation for writes, exactly like
@@ -1253,7 +1249,7 @@ usage_events(id, tenant_id, call_id NULL, unit_type ENUM[telephony_s,stt_s,stt_m
 --   `llm_ktok_in` the rest; written only when the engine reported a count AND a rung is
 --   attested. `meta.llm_input_tokens` / `meta.llm_cached_input_tokens` keep both counts.
 -- `stt_min` (D-638, migration c5e8a1f47b92) — the STT leg per MINUTE of audio, written
---   only for an engine that reports a per-leg cost breakdown; a call on Bolna or our own
+--   only for an engine that reports a per-leg cost breakdown; a call on our own
 --   loop is metered per attested minute (TRD §10.0) and writes none. Per second the Saaras rate (₹30/hour =
 --   ₹0.008333…/s) stores as 0.0083 in NUMERIC(12,4), 0.4% light; per minute it is ₹0.5000
 --   exactly. `stt_s` is written by nothing any more and stays in the CHECK for the rows
@@ -1360,9 +1356,9 @@ platform_cost_attestations(subject IN (thinnest_topup_fee, razorpay_topup_fee,
   attested_by NULL FK admin_users, source_note (>= 3 chars), expires_at NULL, created_at)
   -- PK (subject, effective_from); D-840, migration d8a4c2e7f150, `billing/cost_attestations.py`.
   -- The cost inputs that are not a per-minute price but still reach money: the gateway's fee
-  -- on a client top-up (counted in the cost floor) and the monthly rent of a number on Bolna
-  -- or on our carrier account. `thinnest_topup_fee` and `thinnest_number_month` priced
-  -- ThinnestAI's minutes and numbers; their rows stay as the ledger's history (D-1124).
+  -- on a client top-up (counted in the cost floor) and the monthly rent of a number
+  -- on our carrier account. `thinnest_topup_fee`, `thinnest_number_month` and `bolna_number_month` priced
+  -- what engines we removed charged; their rows stay as the ledger's history (D-1124, D-1408).
   -- Platform-scoped (RLS_EXEMPT_TENANT_COLUMNS), APPEND-ONLY with the shared triggers,
   -- ENABLE ALWAYS: an editable figure would re-price minutes and rentals already metered.
   -- Subjects since: sarvam_voice_inr_kchar, the two pipecat_cloud_* minutes, and own_server_month
@@ -1686,8 +1682,8 @@ engine_capacity(id PK=1, platform_lines_total INT, inbound_reserve INT,
   sarvam_concurrency INT, trunk_channels INT, updated_at)
   -- singleton config; effective outbound pool = MIN(all three) − inbound_reserve;
   -- values come from verification item 8, reviewed on any vendor plan change.
-  -- SHIPPED INSTEAD: the console settings BOLNA_MAX_CONCURRENT_CALLS and
-  -- PIPECAT_MAX_CONCURRENT_CALLS (the selected engine's lines) with INBOUND_RESERVED_LINES / INBOUND_RESERVE_RATIO, combined by
+  -- SHIPPED INSTEAD: the console setting
+  -- PIPECAT_MAX_CONCURRENT_CALLS (the call loop's lines) with INBOUND_RESERVED_LINES / INBOUND_RESERVE_RATIO, combined by
   -- apps/api/engine/dial_lines.outbound_line_pool, which the dispatcher and the dial gate
   -- both read. The table lands when there is more than one number to store.
 invoices(id, tenant_id, period, lines JSONB, subtotal, gst, total,
@@ -1856,7 +1852,7 @@ carrier_compliance_applications(id, tenant_id → organizations ON DELETE RESTRI
   recorded_by_admin_id → admin_users NULL, submitted_at, decided_at, + the four status CHECKs)
   -- NO LONGER WRITTEN OR GATED ON (D-763); dropped next release. A tenant's compliance
   -- application with our own carrier (migration c7a4f9e15b03, D-662, D-666). Numbers in a
-  -- client's own name are now `campaigns/new_number_papers.py` (docs/ENGINE-PARITY.md).
+  -- client's own name are now `campaigns/new_number_papers.py`.
   -- The retention sweep still
   -- reads the table so any document bytes its two `*_ref` columns point at are erased with
   -- the tenant; the document bytes were never stored in the row.
@@ -2072,7 +2068,7 @@ at all, so they are not tenant tables and need no exemption entry.)
 engine_agent_routes(engine, engine_agent_ref, tenant_id, agent_id, active,
   created_at, updated_at, PRIMARY KEY(engine, engine_agent_ref))
   -- D-678 adds engine_rate_key (f3a8c61d2e57): the rung's attested-minute key, `studio`
-  -- for Clear and `byok_llm_voice` for Studio on Bolna and our own loop
+  -- for Clear and `byok_llm_voice` for Studio
   -- (`billing/engine_minutes.py`); the CHECK also admits `platform, standard, premium,
   -- byok_voice`, ThinnestAI's keys on old rows.
   -- engine_own_model TEXT NULL (a4c8e1f6b2d9, D-764, CHECK `^[^[:space:]]{1,128}$`): the

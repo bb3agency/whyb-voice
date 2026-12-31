@@ -72,8 +72,8 @@ read 29 Nov 2026), and rules read before the script were lost on the call of 29 
 agent says is in the call's language. The v1 template below is kept for scripts saved before
 v2, which compile unchanged until they are saved again.
 
-**What the model receives, and the cache.** On Bolna and on our own loop the call runs on our
-keys and neither engine adds rules of its own (`engine/hosted_platform.runs_our_call_rules`):
+**What the model receives, and the cache.** The call runs on our
+keys and the engine adds no rules of its own (`engine/hosted_platform.runs_our_call_rules`):
 the model reads our composed prompt, then our call frame and the agent's speech habits
 (`whyb_shared.engine.call_instructions`). Three things follow:
 - **The cache runs from the start up to our first per-call variable.** So every value the
@@ -98,11 +98,11 @@ the model reads our composed prompt, then our call frame and the agent's speech 
   going quiet" became "never announce a search or a wait".
 - **Silence is the engine's and the model never sees it.** The nudge and the hang-up after
   silence run outside the model (`call_nudge_after_seconds`, `call_nudge_count`,
-  `call_end_after_silence_seconds`; on Bolna `hangup_after_silence`, `engine/bolna.py`), so the
+  `call_end_after_silence_seconds`), so the
   prompt carries no silence rule.
 - **Caller memory is ours.** The caller lookup at call start gives the agent the last calls'
   summaries from our records (`crm/caller_lookup.py`, `caller_memory_calls_recalled`), in its
-  own fenced section, so an erasure clears it (docs/ENGINE-PARITY.md).
+  own fenced section, so an erasure clears it.
 
 A composition change reaches every live agent on its own: at worker start
 `agents/live_apply.queue_platform_prompt_apply` compares `platform_prompt_revision` (a digest
@@ -410,7 +410,7 @@ NOT re-author `[STYLE]`; the template shows it only so the order is legible.
 [WRAP] how to end: summarize, confirm number, thank, `end_call`.
 ```
 
-Size budget. Neither Bolna nor our own loop puts a ceiling of its own on our text
+Size budget. Our call loop does not put a ceiling of its own on our text
 (`engine/hosted_platform.OWN_KEYS_LIMITS`, `prompt_chars=None`). The working target is held
 low anyway, because every character is read on every turn: ElevenLabs
 says prompts over 2,000 tokens add latency and cost, and Deepgram calls its cap a ceiling,
@@ -527,7 +527,7 @@ invitation to trim guardrails.
   winning form in `spoken_style.json`; nothing else changes.
 - **The agent names its own languages (D-984, founder 12 Nov 2026; was `auto`, D-830).** Every
   agent is published with its languages, main language first, and follows the caller among
-  them (on Bolna the extra languages are its language switch, `engine/bolna.py`); the opening
+  them; the opening
   is composed in the main language, so a call starts in it. The recogniser listens only for
   the agent's languages: under `auto` a Telugu "yes" was heard as Marathi on the Varsha call
   of 12 Nov 2026.
@@ -535,8 +535,8 @@ invitation to trim guardrails.
   name's spoken form in the script builder under "Names and how to say them"; it compiles as
   the pronunciation line ("Say these names exactly like this"). Names every
   agent shares are taught once under What your agents know, Company training; a script's own
-  way of saying one wins. On our own loop every reply is held to both in code, and on Bolna the
-  model is told them. The recogniser is given no names on either engine: one given as a key term
+  way of saying one wins. Every reply is held to both in code. The
+  recogniser is given no names: one given as a key term
   came back for words nobody could make out (D-948, D-1143).
   A name can also go in a pinned fact.
 - Numbers, times, addresses: read slowly, confirm back ("మీ నంబర్ 98… కరెక్టేనా?").

@@ -9,34 +9,28 @@ mirrors this manual for other coding agents.
 ## What this system is (30 seconds)
 
 Clients get AI phone agents (inbound receptionist + outbound campaigns). What carries their calls is
-the **engine**, and `ENGINE` is an operator's console setting: `bolna`, `pipecat` or `fake` (tests
-only). **Production runs on our own call loop** (`pipecat`, `apps/voice-worker` on Pipecat) **with
-Plivo as the carrier** (D-1125, founder, 10 Dec 2026). **Bolna is the backup engine**: built, tested
-and kept ready, so an operator can switch to it (Ops, Switch engine), and the switch either way must
-break nothing (D-1097). The engine before them was removed end to end by D-1124: its old calls,
-transcripts, copied recordings, bills and leads stay readable from our own database, and nothing calls
-it. What only a real account can prove is OPERATIONS §2's E-series.
+the **engine**, and there is one: **our own call loop** (`ENGINE=pipecat`, `apps/voice-worker` on
+Pipecat) **with Plivo as the carrier** (D-1125, D-1408). `ENGINE=fake` is the double the tests run on.
+Two engines were here before, ThinnestAI (removed by D-1124) and Bolna (D-1408): what their old records say
+(calls, transcripts, copied recordings, bills, leads) stays readable from our own database, and nothing
+calls them. What only a real account can prove is OPERATIONS §2's E-series.
 
-| | `pipecat` (production) | `bolna` (backup) |
-|---|---|---|
-| Runs the call | `apps/voice-worker`, on Plivo (`Settings.carrier`, Exotel where Plivo cannot serve a client): a paying client's numbers in its own sub-account, trial test calls from our shared number; on Pipecat Cloud in Mumbai (D-1133), or our server | Bolna, on its numbers or our carrier account |
-| **Clear** | Sarvam hears and speaks, our Gemini answers | The same |
-| **Studio** | Sarvam hears, our Gemini answers, our Cartesia speaks | The same |
-| Knowledge in a call | Our own store, by a lookup tool | The same |
-| Set up by | `runbooks/carriers.md`, `runbooks/voice-worker.md` | `runbooks/bolna.md` |
+| | Our call loop (`pipecat`) |
+|---|---|
+| Runs the call | `apps/voice-worker`, on Plivo (`Settings.carrier`, Exotel where Plivo cannot serve a client): a paying client's numbers in its own sub-account, trial test calls from our shared number; on Pipecat Cloud in Mumbai (D-1133), or our server |
+| **Clear** | Sarvam hears and speaks, our Gemini answers |
+| **Studio** | Sarvam hears, our Gemini answers, our Cartesia speaks |
+| Knowledge in a call | Our own store, by a lookup tool |
+| Set up by | `runbooks/carriers.md`, `runbooks/voice-worker.md` |
 
-`docs/ENGINE-PARITY.md` lists, feature by feature, what works on each engine and what is absent.
-
-On every engine:
-
-- **An existing object goes back to the engine that made it.** Handles read `bolna:<id>` and
-  `pipecat:<tenant>:<id>`; `fake`'s carry no name (`engine_scope.py`). Use `get_engine()` for NEW
-  work only, and `engine_for(handle)` for anything we already hold. A stored handle with neither
-  prefix, outside a `fake` deployment, belongs to the retired engine (D-1124): it resolves to no adapter
+- **A handle says which engine made it.** Ours reads `pipecat:<tenant>:<id>`; `fake`'s carry no name
+  (`engine_scope.py`). Use `get_engine()` for NEW work only, and `engine_for(handle)` for anything we
+  already hold. A stored `bolna:` handle, or one with no name outside a `fake` deployment, belongs to an
+  engine we removed: it resolves to no adapter
   (`engine_scope.is_retired_handle`; `engine_for` returns `None`), so code that would hang up, read,
   publish over, release or delete through a vendor skips it and leaves or closes the record in our
   own books, never raising at a user.
-- **An operator attests what a minute costs us**, never a constant. Both engines run on our own keys
+- **An operator attests what a minute costs us**, never a constant. The loop runs on our own keys
   (`whyb_shared.config.OWN_KEY_ENGINES`): a minute is attested per rung
   (`billing/engine_minutes.py`), beside the vendors' published parts (`billing/own_stack_costs.py`);
   Gemini tokens and Cartesia characters are metered apart.
@@ -59,8 +53,8 @@ On every engine:
 - **Client-facing text names no provider** (D-679). Clients see only Clear and Studio.
 - **A push to `production` IS a release** (D-990, D-991): the VPS runner deploys it at once,
   without waiting for CI, so never push there without the founder's say-so for that push.
-- A bad release is rolled back by redeploying the previous image, and a bad engine by switching back
-  (`runbooks/engine-switch.md`).
+- A bad release is rolled back by redeploying the previous image (`runbooks/deploy-failed.md`), and there is
+  no other engine to move calls to: an outage is met by `runbooks/calls-stopped.md` §9.
 
 ### Language models outside the call
 
@@ -119,7 +113,7 @@ and carriers' webhooks land on `apps/voice-runtime`; in-call actions and caller 
 ```
 apps/web            Next.js 15 (App Router) + TS — admin.whybvoice.com + app.whybvoice.com
 apps/api            FastAPI modular monolith — tenancy, agents, crm, billing, kb, ...
-apps/voice-runtime  FastAPI — engines' webhooks, and how a carrier's call is answered. LATENCY-CRITICAL.
+apps/voice-runtime  FastAPI — the phone carriers' callbacks: how a call is answered. LATENCY-CRITICAL.
 apps/voice-worker   Our own call loop (ENGINE=pipecat), deployed apart from everything else.
 apps/workers        ARQ workers — post-call pipeline, embeddings, campaigns, retention
 packages/shared     Pydantic models, VoiceEngine protocol, normalized events
@@ -183,9 +177,9 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
 3. **voice-runtime discipline**: it receives the engine's webhooks and the phone carriers'
    callbacks. Plivo signs every request it sends us (`X-Plivo-Signature-V3`, verified by
    `carrier_routes._signed_by_plivo` with the account token the workers keep for it,
-   `reliability/carrier_signing`) and must carry our address secret as well; Bolna and Exotel
-   sign nothing, so `engine_intake.verify_source` and `carrier_routes._admit` check the secret in
-   the address we gave them, and the call is read back before it is believed. Our own
+   `reliability/carrier_signing`) and must carry our address secret as well; Exotel
+   signs nothing, so `carrier_routes._admit` checks the secret in
+   the address we gave it (`engine_intake.verify_source` does for an engine's webhook), and the call is read back before it is believed. Our own
    loop reports to the api with its one secret (`worker/voice_routes.py`), and each call it takes
    carries a claim we signed (`reliability/call_claims`). Handlers verify authenticity per engine (HMAC where the engine signs;
    an unsigned engine gets execution-id dedupe, payloads as hints, poller as truth — TRD §5),
@@ -341,7 +335,7 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
     - **A claim about the outside world** — a price, a retirement date, a model id, an API
       field, a rate limit, a law, what a vendor's endpoint returns — is asserted only from a
       PRIMARY SOURCE you actually read this session: the vendor's own page/docs/OSS at a
-      named URL or pinned commit, the hash-pinned `bolna-findings/` mirror, or a reading the
+      named URL or pinned commit, the hash-pinned vendor pages in `own-loop-findings/`, or a reading the
       user/founder relays from one. Cite it (URL/file:line + date) at the point of use, so
       the next reader inherits the evidence, not the conclusion.
     - **Repo-internal values are claims, not evidence.** A constant, a comment, a decision
@@ -549,7 +543,7 @@ passes its own test.
 ## Domain vocabulary (use these exact terms)
 
 tenant/organization (client business) · agent (a configured voice AI) · engine (the voice
-runtime `ENGINE` selects for new work; our own call loop in production, Bolna the backup) · sub-account
+runtime `ENGINE` names: our own call loop, or the tests' `fake`) · sub-account
 (a paying client's own Plivo sub-account, D-1126) · Clear/Studio (the two voice rungs clients see: Clear
 speaks on Sarvam, Studio on our Cartesia) · extraction
 schema (per-agent field list driving CRM columns) · T0–T4 (RAG tiers, TRD §6) · PE/TM (DLT
@@ -599,8 +593,8 @@ rewriting around them.
   is part of D-502: move to Pinecone or Weaviate if the compute load makes it necessary once
   there are clients — which is what `whyb_shared.retrieval.RetrievalProvider` and
   `apps/api/retrieval/service.get_retriever` keep to one adapter. This
-  store serves the dashboard copilot, the CRM paths and the calls themselves: an agent on
-  either engine asks it through `search_knowledge` (`worker/in_call_knowledge.py`, D-1097).
+  store serves the dashboard copilot, the CRM paths and the calls themselves: an agent
+  asks it through `search_knowledge` (`worker/in_call_knowledge.py`, D-1097).
 - Call model providers directly from request handlers (workers or engine only).
 - Store secrets in DB/env-committed files; use the secrets manager references.
 - Touch `infra/` prod without the plan output in the PR.

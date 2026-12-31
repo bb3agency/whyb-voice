@@ -94,8 +94,7 @@ path. TLS private keys are referenced by path; they are never inlined.
    `whyb-origin.conf` means a direct-to-IP request gets 403. Loopback is allowed so
    the deploy script's own health poll works; anything else you rely on reaching directly
    (an uptime monitor pointed at the IP, say) must be added or moved behind Cloudflare.
-5. **Prove the real-ip chain end to end.** This is pilot gate 1's edge half
-   (OPERATIONS §2): POST to `hooks.` from a non-allowlisted host and confirm the app
-   rejects it, then from the engine's address and confirm it is accepted. Until that has
-   been done, "the source-IP allowlist works" is a claim about config, not a measurement —
-   and for an unsigned engine that allowlist is the whole authenticity control.
+5. **Prove the real-ip chain end to end**: request `hooks.` from an outside host and confirm the
+   app takes that host's own address from `CF-Connecting-IP` (`whyb_shared.client_address`), and
+   not nginx's or Cloudflare's. Until that has been done the chain is a claim about config, not a
+   measurement.
