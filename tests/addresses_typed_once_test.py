@@ -98,7 +98,6 @@ MODEL_FILES = frozenset(
         "apps/api/agents/voices.py",
         "apps/api/billing/own_stack_costs.py",
         "apps/api/billing/rates.py",
-        "apps/api/engine/fake.py",
         "apps/api/engine/own_stack.py",
         "apps/api/ops/config_catalog.py",
     }

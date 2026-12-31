@@ -27,7 +27,9 @@ from sqlalchemy import CheckConstraint, text
 from whyb_shared.extraction import RefusalReason
 
 #: Values only old rows hold: the database keeps taking them and the code no longer writes them.
-RETIRED: dict[str, frozenset[str]] = {"ck_agents_engine_enum": frozenset({"cartesia", "thinnest"})}
+RETIRED: dict[str, frozenset[str]] = {
+    "ck_agents_engine_enum": frozenset({"cartesia", "thinnest", "bolna"})
+}
 
 #: The database's name for a rule the model names differently.
 NAMED_IN_THE_DATABASE: dict[str, str] = {
