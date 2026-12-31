@@ -237,10 +237,6 @@ function WithField({ value, onChange }: { value: string; onChange: (value: strin
   );
 }
 
-/** The words with no approved Telugu yet. */
-const JUST_BOOKED = "They booked just now";
-const JUST_BOOKED_HINT = "Then nobody calls to remind them soon after";
-
 function JustBooked({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
   const hint = useId();
   return (
@@ -248,9 +244,9 @@ function JustBooked({ checked, disabled, onChange }: { checked: boolean; disable
       <input type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} aria-describedby={hint} onChange={(event) => onChange(event.target.checked)} />
       <TickMark className="size-6.5" />
       <span className="min-w-0">
-        <span className="block text-body font-semibold text-ink">{JUST_BOOKED}</span>
+        <span className="block text-body font-semibold text-ink">{say("They booked just now")}</span>
         <span id={hint} className="block text-meta leading-5 text-ink-muted">
-          {JUST_BOOKED_HINT}
+          {say("Then nobody calls to remind them soon after")}
         </span>
       </span>
     </label>
@@ -282,10 +278,11 @@ function aheadWords(next: NextCall, at: string, booked: ISODate, today: ISODate)
   const day = dayOf(at);
   const time = timeOf(at);
   if (next.by === "whatsapp") {
-    // Whether they have is known only once the message is due.
-    const agreed = "if they agreed to WhatsApp";
-    if (next.kind === "late") return `WhatsApp at ${time} if they are not here, ${agreed}`;
-    return `WhatsApp ${day === booked ? "" : `${dayInside(day, today)} `}at ${time}, ${agreed}`;
+    // Whether they have agreed is known only once the message is due.
+    if (next.kind === "late") return say("WhatsApp at {time} if they are not here, if they agreed to WhatsApp", { time });
+    return day === booked
+      ? say("WhatsApp at {time}, if they agreed to WhatsApp", { time })
+      : say("WhatsApp {day} at {time}, if they agreed to WhatsApp", { day: dayInside(day, today), time });
   }
   const who = next.agent_name ?? say("Your agent");
   if (next.kind === "late") return say("{who} will call at {time} if they are not here", { who, time });

@@ -17,7 +17,7 @@ import type { Place } from "@/lib/places";
 import { say } from "@/lib/words/say";
 
 import { CardHead } from "../../agents/[agentId]/transfer/parts";
-import { CANNOT_SEND_SHORT, FIX, MESSAGE_LABEL, MESSAGE_STANDING, NOT_CONNECTED_SHORT, REACH, WORDS, type Fix } from "./messageWords";
+import { FIX, MESSAGE_LABEL, MESSAGE_STANDING, REACH, WORDS, cannotSendShort, notConnectedShort, type Fix } from "./messageWords";
 import { whatsAppIsDown, type WhatsAppState } from "./settingsDraft";
 
 export function Mark({ icon: Icon, place }: { icon: LucideIcon; place: Place }) {
@@ -162,7 +162,7 @@ export function ReachChoice<By extends ReachBy>({
   onChange: (by: By) => void;
 }) {
   const name = useId();
-  const short = !whatsAppIsDown(whatsapp) ? null : whatsapp === "not_connected" || whatsapp === "provider_setup" ? NOT_CONNECTED_SHORT : CANNOT_SEND_SHORT;
+  const short = !whatsAppIsDown(whatsapp) ? null : whatsapp === "not_connected" || whatsapp === "provider_setup" ? notConnectedShort() : cannotSendShort();
   return (
     <fieldset className="min-w-0">
       <legend className={LABEL}>{label}</legend>

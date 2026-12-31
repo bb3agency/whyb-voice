@@ -1,121 +1,125 @@
 import { TEMPLATE_REVIEW_HOURS } from "@/lib/api/whatsapp";
 import type { BookingMessageKind, ReachBy } from "@/lib/api/appointments";
+import { say } from "@/lib/words/say";
 
 import { minutesWords } from "../appointmentWords";
 import type { WhatsAppState } from "./settingsDraft";
 
-/** What this page says that has no approved Telugu yet. Anything that has it is
- *  said through `say` where it stands. */
+/** What this page says. Getters, because a sentence is never worded while a module loads (`say`). */
 
-export const pageName = (Booking: string) => `${Booking} messages`;
+export const pageName = (Booking: string) => say("{Booking} messages", { Booking });
 
 export const WORDS = {
-  whatIsHere: "Who gets a WhatsApp or a call when they book, before their time, if they do not come and after the visit",
-  save: "Save changes",
-  saved: "Changes saved",
+  get whatIsHere() { return say("Who gets a WhatsApp or a call when they book, before their time, if they do not come and after the visit"); },
+  get save() { return say("Save changes"); },
+  get saved() { return say("Changes saved"); },
 
-  charge: "Meta charges your card per message.",
-  whoGetsOne: "Only people who agreed to WhatsApp get one. Your agent asks them on the call.",
-  aboutWhatsApp: "who gets a WhatsApp",
+  get charge() { return say("Meta charges your card per message."); },
+  get whoGetsOne() { return say("Only people who agreed to WhatsApp get one. Your agent asks them on the call."); },
+  get aboutWhatsApp() { return say("who gets a WhatsApp"); },
 
-  booked: "When they book",
-  bookedLine: "WhatsApp, straight away",
-  include: "Include in the message",
-  address: "Your address",
-  noAddress: "You have not added an address.",
-  addAddress: "Add it",
-  changesOnceSaved: "The message changes once you save.",
+  get booked() { return say("When they book"); },
+  get bookedLine() { return say("WhatsApp, straight away"); },
+  get include() { return say("Include in the message"); },
+  get address() { return say("Your address"); },
+  get noAddress() { return say("You have not added an address."); },
+  get addAddress() { return say("Add it"); },
+  get changesOnceSaved() { return say("The message changes once you save."); },
 
-  before: "Before the time",
-  beforeLine: "Asks if they are coming",
-  remindBy: "Remind them by",
-  bothLine: "Both: WhatsApp first, then a call if they do not reply.",
-  sendBefore: "Send it before",
-  callBefore: "Call them before",
-  thenCallAfter: "Then call after",
-  tooEarly: "If that is too early in the day",
-  eveningBefore: (time: string) => `Evening before, ${time}`,
-  noAnswer: "No answer? Call again",
-  callAgain: (tries: number) => (tries === 0 ? "Never" : tries === 1 ? "Once" : tries === 2 ? "Twice" : `${tries} times`),
-  callAgainAfter: "Each time after",
-  justBooked: "Just booked?",
-  justBookedLine: (minutes: number) => `No reminder within ${minutesWords(minutes)} of the call they booked on.`,
+  get before() { return say("Before the time"); },
+  get beforeLine() { return say("Asks if they are coming"); },
+  get remindBy() { return say("Remind them by"); },
+  get bothLine() { return say("Both: WhatsApp first, then a call if they do not reply."); },
+  get sendBefore() { return say("Send it before"); },
+  get callBefore() { return say("Call them before"); },
+  get thenCallAfter() { return say("Then call after"); },
+  get tooEarly() { return say("If that is too early in the day"); },
+  eveningBefore: (time: string) => say("Evening before, {time}", { time }),
+  get noAnswer() { return say("No answer? Call again"); },
+  callAgain: (tries: number) => (tries === 0 ? say("Never") : tries === 1 ? say("Once") : tries === 2 ? say("Twice") : say("{n} times", { n: tries })),
+  get callAgainAfter() { return say("Each time after"); },
+  get justBooked() { return say("Just booked?"); },
+  justBookedLine: (minutes: number) => say("No reminder within {time} of the call they booked on.", { time: minutesWords(minutes) }),
 
-  late: "If they do not come",
-  lateLine: "When your desk marks who came",
-  reachBy: "Reach them by",
-  sendAfter: "Send it after the time",
-  callAfter: "Call them after the time",
-  anotherTime: "If they want another time, your agent calls and books it.",
-  anotherTimeAsked: "If they want another time, your agent calls and asks which one. You give it to them.",
+  get late() { return say("If they do not come"); },
+  get lateLine() { return say("When your desk marks who came"); },
+  get reachBy() { return say("Reach them by"); },
+  get sendAfter() { return say("Send it after the time"); },
+  get callAfter() { return say("Call them after the time"); },
+  get anotherTime() { return say("If they want another time, your agent calls and books it."); },
+  get anotherTimeAsked() { return say("If they want another time, your agent calls and asks which one. You give it to them."); },
 
-  after: "After the visit",
-  afterLine: "For people marked as arrived",
-  sendIt: "Send it",
-  callThem: "Call them",
-  at: "At",
-  daysLater: (days: number) => (days === 0 ? "The same day" : days === 1 ? "The next day" : `${days} days later`),
-  sameDay: "If that time has passed when they are marked as arrived, nothing goes out.",
-  callMe: "If they tap “Call me”, your agent calls them.",
-  asksHowItWent: "Your agent asks how it went, answers their questions and notes what they want next.",
+  get after() { return say("After the visit"); },
+  get afterLine() { return say("For people marked as arrived"); },
+  get sendIt() { return say("Send it"); },
+  get callThem() { return say("Call them"); },
+  get at() { return say("At"); },
+  daysLater: (days: number) => (days === 0 ? say("The same day") : days === 1 ? say("The next day") : say("{n} days later", { n: days })),
+  get sameDay() { return say("If that time has passed when they are marked as arrived, nothing goes out."); },
+  get callMe() { return say("If they tap “Call me”, your agent calls them."); },
+  get asksHowItWent() { return say("Your agent asks how it went, answers their questions and notes what they want next."); },
 
-  thenSays: "Then the agent says:",
-  changeLate: "Change what the agent says when it calls people who have not come: ",
+  get thenSays() { return say("Then the agent says:"); },
+  get changeLate() { return say("Change what the agent says when it calls people who have not come: "); },
 
-  rest: "Calls and calendar",
-  restLine: "The same for all of these",
+  get rest() { return say("Calls and calendar"); },
+  get restLine() { return say("The same for all of these"); },
 } as const;
 
-export const REACH: Record<ReachBy, string> = { call: "Call", whatsapp: "WhatsApp", both: "Both" };
+export const REACH: Record<ReachBy, string> = {
+  get call() { return say("Call"); },
+  whatsapp: "WhatsApp",
+  get both() { return say("Both"); },
+};
 
 export const MESSAGE_LABEL: Record<BookingMessageKind, string> = {
-  booked: "The WhatsApp they get when they book",
-  reminder: "The WhatsApp they get before the time",
-  late: "The WhatsApp they get if they do not come",
-  after: "The WhatsApp they get after the visit",
+  get booked() { return say("The WhatsApp they get when they book"); },
+  get reminder() { return say("The WhatsApp they get before the time"); },
+  get late() { return say("The WhatsApp they get if they do not come"); },
+  get after() { return say("The WhatsApp they get after the visit"); },
 };
 
 export type Fix = "connect" | "reconnect" | "look" | "meta" | "pay";
 export const FIX: Record<Fix, string> = {
-  connect: "Connect WhatsApp",
-  reconnect: "Reconnect WhatsApp",
-  look: "See what's wrong",
-  meta: "Fix it in Meta",
-  pay: "Fix payment in Meta",
+  get connect() { return say("Connect WhatsApp"); },
+  get reconnect() { return say("Reconnect WhatsApp"); },
+  get look() { return say("See what's wrong"); },
+  get meta() { return say("Fix it in Meta"); },
+  get pay() { return say("Fix payment in Meta"); },
 };
 
 /** How the business's WhatsApp stands, for the strip over the cards. */
 export const STANDING: Record<Exclude<WhatsAppState, "ready">, { title: string; line: string; tone: "warn" | "neutral"; fix: Fix | null }> = {
-  not_connected: { title: "WhatsApp is not connected", line: "Connect it to send these messages.", tone: "neutral", fix: "connect" },
-  provider_setup: { title: "Your WhatsApp number is not connected here", line: "These messages go only from a number connected to WHYB Voice.", tone: "neutral", fix: "connect" },
-  reconnect: { title: "WhatsApp has to be connected again", line: "Nothing is sent until then.", tone: "warn", fix: "reconnect" },
-  account_problem: { title: "Your WhatsApp number cannot send yet", line: "Nothing is sent until this is fixed.", tone: "warn", fix: "look" },
-  payment: { title: "Meta could not take payment", line: "Messages may not go out until you pay.", tone: "warn", fix: "pay" },
-  waiting: { title: "WhatsApp is connected", line: `Meta is checking your messages. Up to ${TEMPLATE_REVIEW_HOURS} hours.`, tone: "neutral", fix: null },
-  paused: { title: "WhatsApp is connected", line: "Meta paused a message for a few hours. It starts by itself.", tone: "warn", fix: null },
-  unsent: { title: "WhatsApp is connected", line: "A message did not reach Meta.", tone: "warn", fix: "look" },
-  removed: { title: "WhatsApp is connected", line: "A message was removed at Meta.", tone: "warn", fix: "look" },
-  refused: { title: "WhatsApp is connected", line: "Meta did not approve a message.", tone: "warn", fix: "meta" },
+  not_connected: { get title() { return say("WhatsApp is not connected"); }, get line() { return say("Connect it to send these messages."); }, tone: "neutral", fix: "connect" },
+  provider_setup: { get title() { return say("Your WhatsApp number is not connected here"); }, get line() { return say("These messages go only from a number connected to WHYB Voice."); }, tone: "neutral", fix: "connect" },
+  reconnect: { get title() { return say("WhatsApp has to be connected again"); }, get line() { return say("Nothing is sent until then."); }, tone: "warn", fix: "reconnect" },
+  account_problem: { get title() { return say("Your WhatsApp number cannot send yet"); }, get line() { return say("Nothing is sent until this is fixed."); }, tone: "warn", fix: "look" },
+  payment: { get title() { return say("Meta could not take payment"); }, get line() { return say("Messages may not go out until you pay."); }, tone: "warn", fix: "pay" },
+  waiting: { get title() { return say("WhatsApp is connected"); }, get line() { return say("Meta is checking your messages. Up to {n} hours.", { n: TEMPLATE_REVIEW_HOURS }); }, tone: "neutral", fix: null },
+  paused: { get title() { return say("WhatsApp is connected"); }, get line() { return say("Meta paused a message for a few hours. It starts by itself."); }, tone: "warn", fix: null },
+  unsent: { get title() { return say("WhatsApp is connected"); }, get line() { return say("A message did not reach Meta."); }, tone: "warn", fix: "look" },
+  removed: { get title() { return say("WhatsApp is connected"); }, get line() { return say("A message was removed at Meta."); }, tone: "warn", fix: "look" },
+  refused: { get title() { return say("WhatsApp is connected"); }, get line() { return say("Meta did not approve a message."); }, tone: "warn", fix: "meta" },
 };
-export const CONNECTED = "WhatsApp is connected";
+export const connectedWords = () => say("WhatsApp is connected");
 
 /** What stops one message, under its own preview. The states of the whole WhatsApp stand in the strip. */
 export const MESSAGE_STANDING: Partial<Record<WhatsAppState, { line: string; tone: "warn" | "neutral"; fix: Fix | null }>> = {
-  waiting: { line: `Meta is checking this message. Up to ${TEMPLATE_REVIEW_HOURS} hours. It starts by itself.`, tone: "neutral", fix: null },
-  paused: { line: "Meta paused this message for a few hours. It starts by itself.", tone: "warn", fix: null },
-  unsent: { line: "This message did not reach Meta, so nobody gets it.", tone: "warn", fix: "look" },
-  removed: { line: "This message was removed at Meta, so nobody gets it.", tone: "warn", fix: "look" },
-  refused: { line: "Meta did not approve this message, so nobody gets it.", tone: "warn", fix: "meta" },
+  waiting: { get line() { return say("Meta is checking this message. Up to {n} hours. It starts by itself.", { n: TEMPLATE_REVIEW_HOURS }); }, tone: "neutral", fix: null },
+  paused: { get line() { return say("Meta paused this message for a few hours. It starts by itself."); }, tone: "warn", fix: null },
+  unsent: { get line() { return say("This message did not reach Meta, so nobody gets it."); }, tone: "warn", fix: "look" },
+  removed: { get line() { return say("This message was removed at Meta, so nobody gets it."); }, tone: "warn", fix: "look" },
+  refused: { get line() { return say("Meta did not approve this message, so nobody gets it."); }, tone: "warn", fix: "meta" },
 };
 
 /** What a choice of WhatsApp does while the business's WhatsApp carries nothing. */
 export const NOT_REACHED: Record<BookingMessageKind | "both", string> = {
-  booked: "WhatsApp cannot send now, so nobody gets this message.",
-  reminder: "WhatsApp cannot send now, so nobody is reminded.",
-  both: "WhatsApp cannot send now, so they are only called.",
-  late: "WhatsApp cannot send now, so nobody is asked.",
-  after: "WhatsApp cannot send now, so nobody is asked.",
+  get booked() { return say("WhatsApp cannot send now, so nobody gets this message."); },
+  get reminder() { return say("WhatsApp cannot send now, so nobody is reminded."); },
+  get both() { return say("WhatsApp cannot send now, so they are only called."); },
+  get late() { return say("WhatsApp cannot send now, so nobody is asked."); },
+  get after() { return say("WhatsApp cannot send now, so nobody is asked."); },
 };
 /** On the choice itself. */
-export const NOT_CONNECTED_SHORT = "Not connected";
-export const CANNOT_SEND_SHORT = "Cannot send yet";
+export const notConnectedShort = () => say("Not connected");
+export const cannotSendShort = () => say("Cannot send yet");

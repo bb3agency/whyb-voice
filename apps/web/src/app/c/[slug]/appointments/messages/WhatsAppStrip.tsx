@@ -6,14 +6,14 @@ import { InfoTip } from "@/components/console/infoTip";
 import type { AppointmentSettings } from "@/lib/api/appointments";
 
 import { FixButton, Mark } from "./parts";
-import { CONNECTED, STANDING, WORDS } from "./messageWords";
+import { STANDING, WORDS, connectedWords } from "./messageWords";
 
 /** The business's own WhatsApp over the cards: that it can send, or what is wrong and the one press
  *  that puts it right. */
 export function WhatsAppStrip({ whatsapp }: { whatsapp: AppointmentSettings["whatsapp"] }) {
   const { state, number } = whatsapp;
   const standing = state === "ready" ? null : STANDING[state];
-  const title = standing?.title ?? CONNECTED;
+  const title = standing?.title ?? connectedWords();
   return (
     <section aria-label={title} className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-[1.125rem] border border-line bg-surface px-4 py-3.5 @2xl:px-5">
       <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">

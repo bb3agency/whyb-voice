@@ -23,7 +23,7 @@ import type { OwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { say, sayWith } from "@/lib/words/say";
 
-import { NO_REMINDER, bookedLine, closedThatDay, dayFirst, dayInside, dayOf, nextTitle, noCallWords, stepLines, timeOf, whoOf, type StepLine } from "./appointmentWords";
+import { bookedLine, closedThatDay, dayFirst, dayInside, dayOf, nextTitle, noCallWords, noReminder, stepLines, timeOf, whoOf, type StepLine } from "./appointmentWords";
 import { PersonForm, typedOf } from "./PersonForm";
 
 type Editing = "time" | "all" | "again" | null;
@@ -290,7 +290,7 @@ function Steps({
           line={say("{day} at {time}", { day: dayFirst(dayOf(next.at), today), time: timeOf(next.at) })}
         />
       ) : none ? (
-        <Step dot="border-[1.5px] border-ink-faint" title={item.no_call_reason === "no_whatsapp" || item.no_call_reason === "not_agreed" ? NO_REMINDER : say("No call planned")} line={none} />
+        <Step dot="border-[1.5px] border-ink-faint" title={item.no_call_reason === "no_whatsapp" || item.no_call_reason === "not_agreed" ? noReminder() : say("No call planned")} line={none} />
       ) : null}
       {stepLines(steps, today, item.last_message).map((step) => (
         <Step key={step.key} dot={DOT[step.tone]} title={step.title} line={step.line} />

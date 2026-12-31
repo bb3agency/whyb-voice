@@ -48,21 +48,16 @@ export function hiddenPhone(phone: string): string {
 type Next = NonNullable<Appointment["next_call"]>;
 type Message = NonNullable<Appointment["last_message"]>;
 
-/** Sentences of the WhatsApps and the two newer calls (D-1400). English until their Telugu is
- *  approved; then they go through `say`. */
-const CALL_AFTER = "Call after the visit";
-const CALL_FOR_A_TIME = "Call to choose a new time";
-const ON_WHATSAPP = "On WhatsApp";
-export const NO_REMINDER = "No reminder";
+export const noReminder = () => say("No reminder");
 
 function callName(kind: AppointmentCallKind): string {
   switch (kind) {
     case "late":
       return say("Late call");
     case "after":
-      return CALL_AFTER;
+      return say("Call after the visit");
     case "new_time":
-      return CALL_FOR_A_TIME;
+      return say("Call to choose a new time");
     default:
       return say("Reminder");
   }
@@ -78,9 +73,9 @@ function nextLine({ kind, at, by }: Next, listed: ISODate, today: ISODate): stri
 }
 
 const NEXT_WHATSAPP: Record<AppointmentCallKind, string> = {
-  reminder: "WhatsApp reminder",
-  late: "WhatsApp if they do not come",
-  after: "WhatsApp after the visit",
+  get reminder() { return say("WhatsApp reminder"); },
+  get late() { return say("WhatsApp if they do not come"); },
+  get after() { return say("WhatsApp after the visit"); },
   new_time: "WhatsApp",
 };
 
@@ -93,24 +88,25 @@ export function nextTitle({ kind, by }: Next): string {
 /** Why a booking's WhatsApp did not go. Two of the server's codes mean something else here than for a
  *  message after a call. */
 function notGone(reason: string): string {
-  if (reason === "booking_changed") return "The booking changed before it went.";
-  if (reason === "switched_off") return "You had turned it off.";
-  return reason === "too_late" ? "It was too late to send it." : notSentWords(reason);
+  if (reason === "booking_changed") return say("The booking changed before it went.");
+  if (reason === "switched_off") return say("You had turned it off.");
+  return reason === "too_late" ? say("It was too late to send it.") : notSentWords(reason);
 }
 
 /** Answers that change nothing on the booking itself, so no step of it says them. */
 const ANSWERED: Readonly<Record<string, string>> = {
-  wrote: "They replied on WhatsApp",
-  no: "They said no, thank you",
+  get wrote() { return say("They replied on WhatsApp"); },
+  get no() { return say("They said no, thank you"); },
 };
 
 /** "WhatsApp sent at 2:30 pm", what they answered to it, or why it did not go. */
 export function messageLine({ at, sent, reason, answer }: Message, listed: ISODate, today: ISODate): string {
   const answered = answer && lookup(ANSWERED, answer);
   if (answered) return answered;
-  if (!sent) return reason === null ? "WhatsApp is on its way" : `WhatsApp did not go. ${notGone(reason)}`;
+  if (!sent) return reason === null ? say("WhatsApp is on its way") : `${say("WhatsApp did not go")}. ${notGone(reason)}`;
   const day = dayOf(at);
-  return `WhatsApp sent ${day === listed ? "" : `${dayInside(day, today)} `}at ${timeOf(at)}`;
+  const time = timeOf(at);
+  return day === listed ? say("WhatsApp sent at {time}", { time }) : say("WhatsApp sent {day} at {time}", { day: dayInside(day, today), time });
 }
 
 /** On a day the business is closed (D-1370). */
@@ -124,14 +120,14 @@ export function noCallWords(reason: NoCall | null): string | null {
 const NO_CALL: Readonly<Record<string, string>> = {
   get off() { return say("Reminders are off"); },
   get too_late() { return say("Too close to the time to remind them"); },
-  just_told: "They had only just booked, so no reminder",
+  get just_told() { return say("They had only just booked, so no reminder"); },
   get no_number() { return say("No phone number, so it cannot be called"); },
   get no_agent() { return say("No agent makes calls yet"); },
   get refused() { return say("We may not call this number"); },
   get closed_day() { return closedThatDay(); },
-  no_whatsapp: "WhatsApp could not go",
-  not_agreed: "They have not agreed to WhatsApp",
-  not_reached: "They asked for a call and did not pick up",
+  get no_whatsapp() { return say("WhatsApp could not go"); },
+  get not_agreed() { return say("They have not agreed to WhatsApp"); },
+  get not_reached() { return say("They asked for a call and did not pick up"); },
   get account() { return say("Calls are stopped on your account"); },
 };
 
@@ -173,7 +169,7 @@ export function standingOf(item: Appointment, listed: ISODate, today: ISODate): 
   if (item.phone_e164 === null) return { tone: "neutral", chip: say("Cannot be called"), note: say("No phone number") };
   if (item.last_call?.reached) return { tone: "warn", chip: say("No clear answer"), note: next };
   // We do not read what they wrote, so somebody of the business does.
-  if (asked && message?.answer === "wrote") return { tone: "neutral", chip: "Replied on WhatsApp", note: next };
+  if (asked && message?.answer === "wrote") return { tone: "neutral", chip: say("Replied on WhatsApp"), note: next };
   if (item.last_call || (asked && message?.sent)) return { tone: "neutral", chip: say("No answer yet"), note: ahead ?? uncalled };
   return { tone: "neutral", chip: say("Not asked yet"), note: ahead ?? uncalled ?? wrote };
 }
@@ -209,10 +205,10 @@ export interface StepLine {
 const SAID_ON_A_CALL = new Set(["coming", "asked_time", "cancelled", "moved"]);
 
 const WHY_WRITTEN: Record<BookingMessageKind, string> = {
-  booked: "With the time they booked",
-  reminder: "Asked if they are coming",
-  late: "Asked if they want another time",
-  after: "Asked if they have questions",
+  get booked() { return say("With the time they booked"); },
+  get reminder() { return say("Asked if they are coming"); },
+  get late() { return say("Asked if they want another time"); },
+  get after() { return say("Asked if they have questions"); },
 };
 
 /** "Booked, 4:30 pm", or its day where that is not today. */
@@ -224,10 +220,10 @@ function titled(what: string, at: string, today: ISODate): string {
 function messageStep(message: Message, today: ISODate): Omit<StepLine, "key"> {
   if (message.sent) {
     const answered = message.answer && lookup(ANSWERED, message.answer);
-    return { title: titled("WhatsApp sent", message.at, today), line: answered || WHY_WRITTEN[message.kind], tone: "ok" };
+    return { title: titled(say("WhatsApp sent"), message.at, today), line: answered || WHY_WRITTEN[message.kind], tone: "ok" };
   }
-  if (message.reason === null) return { title: "WhatsApp is on its way", line: WHY_WRITTEN[message.kind], tone: "neutral" };
-  return { title: titled("WhatsApp did not go", message.at, today), line: notGone(message.reason), tone: "warn" };
+  if (message.reason === null) return { title: say("WhatsApp is on its way"), line: WHY_WRITTEN[message.kind], tone: "neutral" };
+  return { title: titled(say("WhatsApp did not go"), message.at, today), line: notGone(message.reason), tone: "warn" };
 }
 
 /** What happened to one, newest first as the server gives it, with the last WhatsApp at its time. */
@@ -311,7 +307,7 @@ function stepBy(step: AppointmentStep): string | null {
     case "agent":
       return step.by_name ? say("By {who}, on a call", { who: step.by_name }) : say("On a call");
     case "caller":
-      if (wroteBack(step)) return ON_WHATSAPP;
+      if (wroteBack(step)) return say("On WhatsApp");
       return step.by_name ? say("On a call with {who}", { who: step.by_name }) : say("On a call");
     case "calendar":
       return say("In Google Calendar");
