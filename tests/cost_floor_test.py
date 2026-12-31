@@ -58,11 +58,8 @@ from apps.api.billing.rates import (
     cartesia_cost_floor_inr_per_min_at,
     cartesia_cost_inr_per_call_minute,
     cartesia_envelope_stable_call_minutes,
-    cartesia_measured_cost_inr_per_call_minute,
     cartesia_plan_crossover_call_minutes,
-    cartesia_plan_marginal_cost_inr_per_min,
     cartesia_rung_breakeven_call_minutes,
-    cartesia_tts_inr_per_call_minute,
     cost_floor_inr_per_min,
     ex_tts_cost_inr_per_min_at,
     gross_margin_ratio,
@@ -213,38 +210,6 @@ def test_the_cartesia_plans_are_the_vendors_three_inputs_and_nothing_derived_is_
     )
 
 
-def test_the_display_door_quantizes_and_the_summing_door_does_not() -> None:
-    """`cartesia_tts_inr_per_call_minute` is the DISPLAY door and must round; the exact one
-    must not. They are two doors to one quantity and the split is the whole fix for a real
-    defect — the "costs us" curve quantized its TTS leg on the way out and then quantized the
-    sum again, which is a second rounding nobody asked for.
-
-    IT HIDES AT A WHOLE-RUPEE RATE, and that is why this test exists at all rather than the
-    arithmetic being left to speak for itself: at `PLANNING_USD_INR` the shared legs land
-    exactly on four decimals, so the second quantize is a no-op and the error is identically zero.
-    `ops/fx_rates.py` stores a published quote at SIX decimals, and the founder's 9 Sep
-    decision puts that live quote on this curve — at which point the two answers part company.
-
-    FAILS IF: somebody re-points the display door at the exact one (the figure under a "costs
-    us" heading would then carry more precision than a rupee has), or re-points the SUMMING
-    path back at the display door, which is the defect coming back.
-    """
-    volume = Decimal("200")
-    six_dp = Decimal("88.123456")
-    plan = cartesia_cheapest_plan(volume, usd_inr=six_dp)
-
-    shown = cartesia_tts_inr_per_call_minute(volume, usd_inr=six_dp)
-    exact = plan.exact_tts_inr_per_call_minute(volume, usd_inr=six_dp)
-
-    assert shown == exact.quantize(MONEY_Q, rounding=ROUNDING)
-    assert shown == shown.quantize(MONEY_Q, rounding=ROUNDING), "the display door must round"
-    assert exact != exact.quantize(MONEY_Q, rounding=ROUNDING), (
-        "the six-decimal rate must actually reach the exact door, or this test proves nothing"
-    )
-    # The display door names the CHEAPEST plan's leg, not an arbitrary one.
-    assert shown == plan.tts_inr_per_call_minute(volume, usd_inr=six_dp)
-
-
 def test_the_cartesia_floor_is_the_worst_marginal_cost_and_not_a_best_case() -> None:
     """⚠ THE REGRESSION THIS FILE EXISTS TO CATCH FROM 9 SEP 2026.
 
@@ -266,12 +231,13 @@ def test_the_cartesia_floor_is_the_worst_marginal_cost_and_not_a_best_case() -> 
         shared + max(plan.marginal_inr_per_call_minute(PLANNING_USD_INR) for plan in CARTESIA_PLANS)
     ).quantize(MONEY_Q, rounding=ROUNDING) == CARTESIA_COST_FLOOR_INR_PER_MIN
     # Pro is the dearest at the margin, so it is the plan the floor is struck on.
-    assert cartesia_plan_marginal_cost_inr_per_min(
-        CARTESIA_PRO_PLAN, usd_inr=PLANNING_USD_INR
-    ) == Decimal("5.0256")
-    assert cartesia_plan_marginal_cost_inr_per_min(
-        CARTESIA_STARTUP_PLAN, usd_inr=PLANNING_USD_INR
-    ) == Decimal("3.9996")
+    marginal = {
+        plan.plan_id: (shared + plan.marginal_inr_per_call_minute(PLANNING_USD_INR)).quantize(
+            MONEY_Q, rounding=ROUNDING
+        )
+        for plan in CARTESIA_PLANS
+    }
+    assert marginal == {"pro": Decimal("5.0256"), "startup": Decimal("3.9996")}
     assert Decimal("3.9996") == CARTESIA_BEST_MARGINAL_COST_INR_PER_MIN
     assert CARTESIA_BEST_MARGINAL_COST_INR_PER_MIN < CARTESIA_COST_FLOOR_INR_PER_MIN
 
@@ -407,34 +373,6 @@ def test_every_studio_rung_carries_the_volume_it_needs_to_stop_losing_money() ->
     assert cartesia_envelope_stable_call_minutes(
         usd_inr=PLANNING_USD_INR
     ) >= cartesia_plan_crossover_call_minutes(usd_inr=PLANNING_USD_INR)
-
-
-def test_the_measured_cost_uses_no_speaking_rate_assumption() -> None:
-    """A month somebody RAN is priced off two independent counts our own meter took —
-    characters for the plan, minutes for the divisor — so the unmeasured 360-540 band
-    (pilot gate 12) never enters the figure an operator reads as today's cost.
-
-    The proof is that two months with the same minutes and different characters price
-    differently, which could not happen if minutes were being multiplied by 540.
-    """
-    thin = cartesia_measured_cost_inr_per_call_minute(
-        characters=Decimal("50000"), call_minutes=Decimal("300"), usd_inr=PLANNING_USD_INR
-    )
-    chatty = cartesia_measured_cost_inr_per_call_minute(
-        characters=Decimal("500000"), call_minutes=Decimal("300"), usd_inr=PLANNING_USD_INR
-    )
-    assert thin is not None and chatty is not None
-    assert chatty > thin
-    assert thin == (_shared_legs(PLANNING_USD_INR) + Decimal("475") / Decimal("300")).quantize(
-        MONEY_Q, rounding=ROUNDING
-    )
-    # A month with no Studio minutes has no cost PER MINUTE — a stated absence, not a zero.
-    assert (
-        cartesia_measured_cost_inr_per_call_minute(
-            characters=Decimal("0"), call_minutes=Decimal("0"), usd_inr=PLANNING_USD_INR
-        )
-        is None
-    )
 
 
 def test_the_vendors_credits_per_audio_minute_reconciles_with_our_call_minute_band() -> None:
@@ -687,15 +625,14 @@ def test_a_per_minute_cost_refuses_a_month_with_no_minutes(volume: Decimal) -> N
     """
     for plan in CARTESIA_PLANS:
         with pytest.raises(ValueError, match="positive monthly volume"):
-            plan.tts_inr_per_call_minute(volume, usd_inr=PLANNING_USD_INR)
+            plan.exact_tts_inr_per_call_minute(volume, usd_inr=PLANNING_USD_INR)
 
 
 def test_the_modelled_cartesia_curve_rounds_exactly_once_like_the_measured_one() -> None:
     """**DOUBLE QUANTIZATION on the "COSTS US" curve.** `cartesia_cost_inr_per_call_minute`
     says of itself "Quantized ONCE, here, after the legs are summed exactly" — and it was
-    not. Its TTS leg arrived from `CartesiaPlan.tts_inr_per_call_minute`, which quantizes to
-    `MONEY_Q` on the way out, so the sum rounded the division to a paisa-tenth and then
-    rounded again.
+    not. Its TTS leg arrived already quantized to `MONEY_Q`, so the sum rounded the division
+    to a paisa-tenth and then rounded again.
 
     IT HID AT THE FROZEN RATE AND ONLY APPEARS AT A LIVE ONE. At ₹95 the shared legs are
     exactly ₹1.6911 — four decimals — so the second quantize is a no-op and the error is
@@ -705,9 +642,7 @@ def test_the_modelled_cartesia_curve_rounds_exactly_once_like_the_measured_one()
     ₹0.88123456, the shared sum is no longer 4dp, and the two roundings disagree.
 
     ASSERTED AGAINST THE ONE-ROUNDING ARITHMETIC RATHER THAN A TYPED NUMBER, because a typed
-    number would have to be re-typed the day a leg moves. `cartesia_measured_cost_inr_per_
-    call_minute` — the MEASURED twin, which divides exactly and quantizes once — is the
-    shape this must match, and the mismatch between the two doors was the tell.
+    number would have to be re-typed the day a leg moves.
 
     FAILS IF: anything on this path quantizes before the legs are summed.
     """

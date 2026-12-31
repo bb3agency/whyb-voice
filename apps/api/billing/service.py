@@ -3849,7 +3849,7 @@ async def usage_with_charges(
         # WHAT WE ABSORBED for this client this period, at the CLIENT's own price. Zero
         # whenever no trial is running, so a screen can print it unconditionally. Never our
         # supplier cost: `unit_cost_paid` is commercially ours and the client panel has
-        # never shown it (`trials.trial_cost_to_us_inr` is where an OPERATOR reads that).
+        # never shown it (`trials.trial_cost_breakdown` is where an OPERATOR reads that).
         "trial_absorbed_inr": (
             to_paise(charges + (plan_fee if fee_waived and plan_fee is not None else _ZERO_PAISE))
             if period_on_us
@@ -4651,7 +4651,7 @@ async def margin_for_tenant(
         # nothing was charged. Its overage and surcharge are priced over the trial's free
         # minutes (what the trial absorbs), so they are zeroed here as `build_invoice`
         # leaves them off the statement. The cost side is unchanged, so a trial shows as
-        # the loss it is, which is what `trials.trial_cost_to_us_inr` exists to size.
+        # the loss it is, which is what `trials.trial_cost_breakdown` exists to size.
         calling_inr=calling_revenue_inr(
             plan_tier=tier,
             prepaid_charged_inr=charges.total_inr,

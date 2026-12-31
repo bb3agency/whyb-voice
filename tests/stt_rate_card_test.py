@@ -61,16 +61,12 @@ def test_the_sarvam_chat_leg_is_priced_and_is_not_zero() -> None:
     assert card["cached_in"] < card["in"] < card["out"]
 
 
-def test_the_sarvam_reference_is_per_thousand_tokens_and_storable() -> None:
-    """Per THOUSAND, the unit `usage_events` counts an LLM leg in, and quantized to what
-    `unit_cost_paid` can store — a price the ledger cannot hold is one it cannot honour."""
-    per_ktok = rates.sarvam_llm_reference_inr_per_ktok()
-    assert per_ktok == {
-        "in": Decimal("0.0293"),
-        "cached_in": Decimal("0.0110"),
-        "out": Decimal("0.0732"),
-    }
-    assert all(v == v.quantize(rates.MONEY_Q) for v in per_ktok.values())
+def test_the_sarvam_reference_is_storable_per_thousand_tokens() -> None:
+    """Per THOUSAND, the unit `usage_events` counts an LLM leg in: a price the ledger cannot
+    hold is one it cannot honour."""
+    for inr_per_mtok in rates.SARVAM_LLM_INR_PER_MTOK.values():
+        per_ktok = inr_per_mtok / 1000
+        assert rates.ledger_rate_error(per_ktok) <= rates.LEDGER_RATE_ERROR_BUDGET
 
 
 def test_the_sarvam_card_has_no_path_to_a_bill() -> None:

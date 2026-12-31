@@ -285,11 +285,6 @@ def ledger_rate_error(rate: Decimal) -> Decimal:
     return abs(stored - rate) / rate
 
 
-def rate_is_meterable(rate: Decimal) -> bool:
-    """Does `rate` survive `NUMERIC(12,4)` within `LEDGER_RATE_ERROR_BUDGET`?"""
-    return ledger_rate_error(rate) <= LEDGER_RATE_ERROR_BUDGET
-
-
 def assert_rate_is_meterable(rate: Decimal, *, subject: str, unit: str) -> Decimal:
     """Return `rate` unchanged, or RAISE naming the unit that is quoted too small.
 
@@ -475,8 +470,8 @@ _LLM_INR_PER_KTOK: Final[Mapping[str, Mapping[str, Decimal]]] = MappingProxyType
 #: identity was true while Azure was the only leg anything was offered on, and several tests
 #: and documents asserted it as if it were the invariant. It never was: the invariant is that
 #: the reference card and the permitted set are the SAME SET, in both directions, so neither
-#: can grow a member the other has not heard of. `agents/llm_models.every_selectable_model_
-#: is_priced()` states it and `tests/llm_model_selection_test.py` fails on either direction.
+#: can grow a member the other has not heard of. `tests/llm_model_selection_test.py` fails on
+#: either direction.
 PRICED_LLM_MODELS: Final[frozenset[str]] = frozenset(_LLM_INR_PER_KTOK)
 
 
@@ -572,27 +567,6 @@ SARVAM_LLM_INR_PER_MTOK: Final[Mapping[str, Decimal]] = MappingProxyType(
 #: at the same three figures, so it is deliberately NOT a second entry: one price, one home
 #: (`whyb_shared.engine.SARVAM_DEFAULT_LLM` is the identifier the code sends).
 SARVAM_PRICED_LLM: Final = "sarvam-105b"
-
-
-def sarvam_llm_reference_inr_per_ktok() -> Mapping[str, Decimal]:
-    """`{"in", "cached_in", "out"}` in ₹ per 1,000 tokens — a REFERENCE, never a charge.
-
-    Per THOUSAND for the reason `billing/models.py` gives for `ktok`: that is the unit
-    `usage_events` counts an LLM leg in, so a meter built on this figure multiplies rather
-    than divides. Quantized at `MONEY_Q` for `_usd_mtok_to_inr_ktok`'s reason — a price the
-    ledger cannot store is a price it cannot honour — which is why this is a function
-    rather than a second mapping literal: one conversion, stated once.
-
-    It is NOT `llm_inr_per_ktok` and must not be mistaken for it: that function is the one
-    door to `unit_cost_paid` and reads an operator attestation or a verified catalogue
-    figure. This one answers only "what does Sarvam's dashboard list this at".
-    """
-    return MappingProxyType(
-        {
-            leg: (inr_per_mtok / Decimal("1000")).quantize(MONEY_Q, rounding=ROUNDING)
-            for leg, inr_per_mtok in SARVAM_LLM_INR_PER_MTOK.items()
-        }
-    )
 
 
 #: Where the reference card above was last read. The public page now carries the same three
@@ -1701,17 +1675,6 @@ class CartesiaPlan:
             )
         return self.monthly_inr(call_minutes, usd_inr=usd_inr) / call_minutes
 
-    def tts_inr_per_call_minute(self, call_minutes: Decimal, *, usd_inr: Decimal) -> Decimal:
-        """This plan's TTS cost for ONE call-minute at that monthly volume, at `MONEY_Q`.
-
-        **THE DISPLAY DOOR: this leg and nothing added to it.** A caller that goes on to add
-        the shared legs must use `exact_tts_inr_per_call_minute` and quantize the sum once —
-        rounding here and again there is two roundings, and gives a different rupee.
-        """
-        return self.exact_tts_inr_per_call_minute(call_minutes, usd_inr=usd_inr).quantize(
-            MONEY_Q, rounding=ROUNDING
-        )
-
 
 #: Cartesia **Pro**: $5/month, 100,000 credits, $65 per 1M credits past it, 3 TTS
 #: concurrency units. VENDOR-PUBLISHED (Tinmaz, 9 Sep 2026) — "the smallest paid path".
@@ -1799,13 +1762,6 @@ def cartesia_cheapest_plan_for_characters(characters: Decimal, *, usd_inr: Decim
     )
 
 
-def cartesia_tts_inr_per_call_minute(call_minutes: Decimal, *, usd_inr: Decimal) -> Decimal:
-    """The TTS leg of one Cartesia call-minute at this monthly volume, on the cheapest plan."""
-    return cartesia_cheapest_plan(call_minutes, usd_inr=usd_inr).tts_inr_per_call_minute(
-        call_minutes, usd_inr=usd_inr
-    )
-
-
 def cartesia_cost_inr_per_call_minute(call_minutes: Decimal, *, usd_inr: Decimal) -> Decimal:
     """**WHAT A CARTESIA CALL-MINUTE COSTS US AT THIS MONTHLY VOLUME**, all-in, at `MONEY_Q`.
 
@@ -1821,19 +1777,6 @@ def cartesia_cost_inr_per_call_minute(call_minutes: Decimal, *, usd_inr: Decimal
         + cartesia_cheapest_plan(call_minutes, usd_inr=usd_inr).exact_tts_inr_per_call_minute(
             call_minutes, usd_inr=usd_inr
         )
-    ).quantize(MONEY_Q, rounding=ROUNDING)
-
-
-def cartesia_plan_marginal_cost_inr_per_min(plan: CartesiaPlan, *, usd_inr: Decimal) -> Decimal:
-    """What ONE MORE call-minute costs us ALL-IN on `plan` once its allotment is gone.
-
-    The plan's own overage per call-minute plus the three shared legs, at `MONEY_Q`. The
-    dearest of these across `CARTESIA_PLANS` is the cost floor at that rate and the
-    cheapest is `cartesia_best_marginal_cost_inr_per_min`, so a console can publish the
-    band and both ends without re-deriving either.
-    """
-    return (
-        ex_tts_cost_inr_per_min_at(usd_inr) + plan.marginal_inr_per_call_minute(usd_inr)
     ).quantize(MONEY_Q, rounding=ROUNDING)
 
 
@@ -1873,30 +1816,6 @@ def cartesia_best_marginal_cost_inr_per_min(usd_inr: Decimal) -> Decimal:
 def _worst_marginal_tts(usd_inr: Decimal) -> Decimal:
     """The dearest plan's overage per call-minute — the TTS half of the floor. EXACT."""
     return max(plan.marginal_inr_per_call_minute(usd_inr) for plan in CARTESIA_PLANS)
-
-
-def cartesia_measured_cost_inr_per_call_minute(
-    *, characters: Decimal, call_minutes: Decimal, usd_inr: Decimal
-) -> Decimal | None:
-    """**WHAT A CARTESIA CALL-MINUTE ACTUALLY COST US THIS MONTH**, at `MONEY_Q`, from two
-    counts our own meter took — or `None` when the month has no minutes to divide by.
-
-    The founder's complaint of 9 Sep 2026 answered with a measurement instead of a model:
-    the cheapest plan for the CHARACTERS actually spoken, plus the three shared legs, over
-    the call-minutes actually billed, converted at the rate named by the caller.
-    **No speaking-rate assumption enters it** — that band is unmeasured (pilot gate 12) and
-    is exactly what the two independent counts avoid needing.
-    `billing/tts_volume.fleet_cartesia_volume` is where both counts come from.
-
-    `None` rather than a zero or a raise when `call_minutes` is zero: a month in which
-    nobody spoke a Studio minute has no cost PER MINUTE, and printing the whole
-    subscription fee (or ₹0.00) against that heading would be a number that means neither.
-    """
-    if call_minutes <= 0:
-        return None
-    plan = cartesia_cheapest_plan_for_characters(characters, usd_inr=usd_inr)
-    per_minute = plan.monthly_inr_for_characters(characters, usd_inr=usd_inr) / call_minutes
-    return (ex_tts_cost_inr_per_min_at(usd_inr) + per_minute).quantize(MONEY_Q, rounding=ROUNDING)
 
 
 def cartesia_plan_crossover_call_minutes(
@@ -2911,12 +2830,11 @@ def is_surchargeable_llm_model(model: str | None) -> bool:
 
     **IT USED TO MEAN "NOT THE BASE MODEL", AND THAT BROKE THE DAY A CHEAPER MODEL EXISTED.**
     While every choosable model was an Azure one dearer than `gpt-4o-mini`, "not the base"
-    and "an upgrade" were the same set, and `surchargeable_models_are_dearer()` below existed
-    precisely to fail the day they stopped being. They stopped being on the multi-provider
-    offering: `gemini-2.5-flash-lite` lists at $0.10/$0.40 against the base model's
-    $0.15/$0.60 — CHEAPER on both legs. Under the old test a client moving onto it would have
-    been charged the plan's upgrade surcharge **for saving us money**, which is not a pricing
-    disagreement but a charge for something we did not supply.
+    and "an upgrade" were the same set. They stopped being on the multi-provider offering:
+    `gemini-2.5-flash-lite` lists at $0.10/$0.40 against the base model's $0.15/$0.60 —
+    CHEAPER on both legs. Under the old test a client moving onto it would have been charged
+    the plan's upgrade surcharge **for saving us money**, which is not a pricing disagreement
+    but a charge for something we did not supply.
 
     **SO THE SURCHARGE FLOORS AT ZERO, AND THERE IS NO NEGATIVE ARM.** A model at or below the
     base rate on either leg is simply not surcharged; it is not a credit. The rejected
@@ -2928,11 +2846,10 @@ def is_surchargeable_llm_model(model: str | None) -> bool:
     bill can be told which model ran. A cheaper model is a cheaper minute for US; the client
     keeps their plan's rate.
 
-    **BOTH LEGS MUST BE DEARER, not their blend**, for `surchargeable_models_are_dearer()`'s
-    original reason: a model cheaper on input and dearer on output is not a straightforward
-    upgrade, and which way it lands depends on a conversation's shape rather than on a rate
-    card. That is a founder's decision, not a predicate's, and this returns False so the
-    default is the one that cannot overcharge.
+    **BOTH LEGS MUST BE DEARER, not their blend**: a model cheaper on input and dearer on
+    output is not a straightforward upgrade, and which way it lands depends on a
+    conversation's shape rather than on a rate card. That is a founder's decision, not a
+    predicate's, and this returns False so the default is the one that cannot overcharge.
 
     **TOTAL AND NEVER RAISING**, including on an identifier this repository no longer prices.
     A model read back off a historical `usage_events` row is exactly what `llm_inr_per_ktok`
@@ -2976,32 +2893,6 @@ def llm_surcharge_applies(*, model: str | None, source: str | None) -> bool:
     `apps/workers/pipeline.py::_meter` writes for this exact reason.
     """
     return is_surchargeable_llm_model(model) and source in CLIENT_CHOSEN_LLM_SOURCES
-
-
-def surchargeable_models_are_dearer() -> bool:
-    """Is every model this surcharge WOULD apply to actually dearer than the base?
-
-    **IT NO LONGER GUARDS THE SAME THING, AND SAYING SO IS THE POINT OF KEEPING IT.** It was
-    written as a tripwire under a crude predicate: `is_surchargeable_llm_model` tested "not
-    the base model", so this had to verify that no cheaper model had crept into the choosable
-    set, and it was designed to FAIL the day one did. One did — `gemini-2.5-flash-lite` — and
-    the fix was to correct the predicate rather than to widen this. So it is now a
-    CONSISTENCY check between two statements of one rule: everything the predicate surcharges
-    really is dearer on both legs. That is a weaker guarantee than it used to make and a
-    stronger one about the code, and deleting it would remove the only place the two are
-    compared.
-
-    Stated over the reference card because that is what the predicate reads. A PREDICATE
-    rather than an assert at import, for `every_selectable_model_is_priced`'s reason: a reader
-    wants the invariant in words and `tests/llm_model_surcharge_test.py` wants a named failure.
-    """
-    base = LLM_MODELS[BASE_RATE_LLM_MODEL].price
-    return all(
-        LLM_MODELS[model].price.input_usd_per_mtok > base.input_usd_per_mtok
-        and LLM_MODELS[model].price.output_usd_per_mtok > base.output_usd_per_mtok
-        for model in PRICED_LLM_MODELS
-        if is_surchargeable_llm_model(model)
-    )
 
 
 def llm_surcharge_billed_inr(*, minutes: Decimal, surcharge: Decimal | None) -> Decimal:
@@ -3096,11 +2987,8 @@ __all__ = [
     "cartesia_cost_floor_inr_per_min_at",
     "cartesia_cost_inr_per_call_minute",
     "cartesia_envelope_stable_call_minutes",
-    "cartesia_measured_cost_inr_per_call_minute",
     "cartesia_plan_crossover_call_minutes",
-    "cartesia_plan_marginal_cost_inr_per_min",
     "cartesia_rung_breakeven_call_minutes",
-    "cartesia_tts_inr_per_call_minute",
     "clear_cost_floor_at",
     "clear_cost_floor_inr_per_min_at",
     "client_billed_minutes",
@@ -3125,9 +3013,7 @@ __all__ = [
     "own_model_reference_inr_per_ktok",
     "prepaid_billed_inr",
     "pulsed_seconds",
-    "rate_is_meterable",
     "rate_margin",
-    "sarvam_llm_reference_inr_per_ktok",
     "stored_voice_tier",
     "stt_rate_inr_per_minute",
     "studio_breakeven_call_minutes",
@@ -3135,7 +3021,6 @@ __all__ = [
     "studio_minute_inr_per_min",
     "studio_month_cartesia_bill_inr",
     "studio_tts_inr_per_min",
-    "surchargeable_models_are_dearer",
     "tts_inr_per_call_minute",
     "usd_mtok_to_inr_ktok_exact",
     "value_rung_tts_inr_per_char",

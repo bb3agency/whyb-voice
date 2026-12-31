@@ -43,7 +43,7 @@ from apps.api.billing.trials import (
     mark_erasure_filed,
     read_trial,
     start_trial,
-    trial_cost_to_us_inr,
+    trial_cost_breakdown,
 )
 from apps.api.core.errors import ProblemError, install_error_handlers
 from apps.api.db.base import uuid7
@@ -396,7 +396,7 @@ async def test_the_read_publishes_what_the_trial_has_cost_us_in_numeric_rupees()
                     "o": occurred,
                 },
             )
-        summed = await trial_cost_to_us_inr(session, tenant_id=tenant_id, trial=trial)
+        summed = (await trial_cost_breakdown(session, tenant_id=tenant_id, trial=trial)).total_inr
 
     # 120 * 0.03 + 60 * 0.05 = 6.60. The pre-trial minute is not ours to count here.
     assert isinstance(summed, Decimal), "our supplier cost is never a float"
@@ -549,7 +549,7 @@ async def test_trial_cost_counts_a_zero_quantity_row_as_its_whole_leg() -> None:
                     "o": started + timedelta(hours=1),
                 },
             )
-        summed = await trial_cost_to_us_inr(session, tenant_id=tenant_id, trial=trial)
+        summed = (await trial_cost_breakdown(session, tenant_id=tenant_id, trial=trial)).total_inr
 
     assert summed == Decimal("0.7000")
 
@@ -591,7 +591,7 @@ async def test_a_trial_closed_after_its_end_date_stops_counting_at_the_end_date(
         ended = await end_trial(
             session, tenant_id=tenant_id, outcome="stopped", reason="No response.", at=now
         )
-        summed = await trial_cost_to_us_inr(session, tenant_id=tenant_id, trial=ended)
+        summed = (await trial_cost_breakdown(session, tenant_id=tenant_id, trial=ended)).total_inr
         epoch = await counter_epoch(session, tenant_id=tenant_id)
 
     assert summed == Decimal("1.8000"), "only the call inside the trial is the trial's cost"

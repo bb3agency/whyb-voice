@@ -112,9 +112,7 @@ async def fleet_cartesia_volume(session: AsyncSession, *, month: str) -> Cartesi
     (module docstring), and it is what lets an ops READ ask the question without a walk.
 
     A month with no row is ZERO, not an error: nothing has been spoken yet. The caller
-    distinguishes "nobody spoke" from "there is no cost per minute" —
-    `rates.cartesia_measured_cost_inr_per_call_minute` returns `None` for a zero divisor
-    rather than putting a number on a screen that means neither.
+    distinguishes "nobody spoke" from "there is no cost per minute".
     """
     row = (
         await session.execute(text(_READ_SQL), {"month": month, "provider": PLAN_BILLED_VOICE})
