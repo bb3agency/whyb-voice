@@ -795,6 +795,24 @@ describe("calling the unanswered again from one campaign's calls", () => {
     }
   });
 
+  it("opens on one result of one campaign where a link names both, and on no result it does not know", async () => {
+    const answers = {
+      "/v1/me": { ...ME, permissions: ["calls:read", "leads:read"] },
+      "/v1/agents": [], "/v1/calls/views": { items: [] }, "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] },
+      "/v1/campaigns/cmp-1": { status: "running", plays_message: false },
+      "/v1/calls?campaign_id=cmp-1&outcome=needs_you&limit=100": [call({ outcome_tag: "needs_you" })],
+      "/v1/calls?campaign_id=cmp-1&limit=100": [call()],
+    };
+    window.history.replaceState(null, "", "/?campaign_id=cmp-1&outcome=needs_you");
+    const { calls, unmount } = await renderClientPage(page, answers);
+    await waitFor(() => expect(calls.some((c) => c.path === "/v1/calls?campaign_id=cmp-1&outcome=needs_you&limit=100")).toBe(true));
+    unmount();
+    window.history.replaceState(null, "", "/?campaign_id=cmp-1&outcome=anything");
+    const other = await renderClientPage(page, answers);
+    await waitFor(() => expect(other.calls.some((c) => c.path === "/v1/calls?campaign_id=cmp-1&limit=100")).toBe(true));
+    expect(other.calls.some((c) => c.path.includes("outcome="))).toBe(false);
+  });
+
   it("offers no agent's plan for a campaign that plays a message", async () => {
     window.history.replaceState(null, "", "/?campaign_id=cmp-1");
     await renderClientPage(page, {
