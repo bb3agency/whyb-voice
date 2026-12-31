@@ -11,6 +11,7 @@ import json
 import time
 from typing import Any
 
+import carrier_routes
 import httpx
 import pytest
 from apps.api.core.errors import ProblemError
@@ -19,6 +20,7 @@ from apps.api.core.settings import get_settings
 from apps.api.engine import voice_records as records
 from apps.api.reliability.call_claims import played_since_key
 from arq import Retry
+from redis.exceptions import RedisError
 from tests.dispatch_budget_test import _daytime  # noqa: F401  (autouse: inside calling hours)
 from tests.own_call_loop_test import Place, _asks, _file, callback, carrier, hooks, ingests, place
 from tests.own_key_engine_money_test import clean_prices
@@ -183,3 +185,21 @@ async def test_the_message_says_when_it_began_once(place: Place, hooks: httpx.As
     await get_redis().set(played_since_key(handle), "7")
     await hooks.post(_asks("plivo/play", ref=handle), data={"CallUUID": "c-1"})
     assert await get_redis().get(played_since_key(handle)) == "7"
+
+
+async def test_the_message_plays_when_its_start_cannot_be_kept(
+    place: Place, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    handle = await _plays(place)
+    held = get_redis()
+
+    class ReadOnly:
+        get = staticmethod(held.get)
+
+        async def set(self, *_a: Any, **_k: Any) -> None:
+            raise RedisError("read only")
+
+    monkeypatch.setattr(carrier_routes, "get_redis", ReadOnly)
+    said = await hooks.post(_asks("plivo/play", ref=handle), data={"CallUUID": "c-1"})
+    assert said.status_code == 200 and "<Play>" in said.text
+    assert await held.get(played_since_key(handle)) is None
