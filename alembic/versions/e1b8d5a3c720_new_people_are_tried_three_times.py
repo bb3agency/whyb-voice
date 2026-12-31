@@ -23,8 +23,6 @@ down_revision: str | None = "d7a2f4c9e136"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-_TABLES = ("follow_ups", "follow_up_versions")
-
 _ADD = """
 INSERT INTO follow_up_versions
     (id, tenant_id, follow_up_id, number, steps, trigger, settings)
@@ -61,12 +59,12 @@ WHERE n.id = f.live_version_id AND f.starter = 'call_new_leads' AND n.published_
 
 def _as_owner(*statements: str) -> None:
     """The tables' owner is held to their policies too, so they are lifted for these alone."""
-    for table in _TABLES:
-        op.execute(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE follow_ups NO FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE follow_up_versions NO FORCE ROW LEVEL SECURITY")
     for statement in statements:
         op.execute(statement)
-    for table in _TABLES:
-        op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE follow_ups FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE follow_up_versions FORCE ROW LEVEL SECURITY")
 
 
 def upgrade() -> None:

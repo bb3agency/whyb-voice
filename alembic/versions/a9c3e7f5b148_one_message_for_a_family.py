@@ -28,7 +28,6 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 _TABLE = "appointment_messages"
-_OWNED = ("follow_ups", "follow_up_versions")
 _MORE = "jsonb_set(jsonb_set({steps}, '{{0,retries}}', '2'), '{{0,retry_minutes}}', '60')"
 
 _ADD = f"""
@@ -65,16 +64,6 @@ def _answers(allowed: str) -> None:
     op.create_check_constraint(name, _TABLE, f"answer IS NULL OR answer IN {allowed}")
 
 
-def _as_owner(tables: Sequence[str], *statements: str) -> None:
-    """The tables' owner is held to their policies too, so they are lifted for these alone."""
-    for table in tables:
-        op.execute(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY")
-    for statement in statements:
-        op.execute(statement)
-    for table in tables:
-        op.execute(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY")
-
-
 def upgrade() -> None:
     op.execute("SET LOCAL lock_timeout = '3s'")
     op.add_column(_TABLE, sa.Column("told_by", sa.UUID(), nullable=True))
@@ -97,12 +86,20 @@ def upgrade() -> None:
         sa.Column("no_whatsapp", sa.Boolean(), nullable=False, server_default=sa.text("false")),
     )
     _answers("('coming', 'new_time', 'cancel', 'no', 'call_me', 'wrote')")
-    _as_owner(_OWNED, _ADD, _IN_FORCE)
+    # The tables' owner is held to their policies too, so they are lifted for these two alone.
+    op.execute("ALTER TABLE follow_ups NO FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE follow_up_versions NO FORCE ROW LEVEL SECURITY")
+    op.execute(_ADD)
+    op.execute(_IN_FORCE)
+    op.execute("ALTER TABLE follow_ups FORCE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE follow_up_versions FORCE ROW LEVEL SECURITY")
 
 
 def downgrade() -> None:
     op.execute("SET LOCAL lock_timeout = '3s'")
-    _as_owner((_TABLE,), f"UPDATE {_TABLE} SET answer = NULL WHERE answer = 'wrote'")
+    op.execute("ALTER TABLE appointment_messages NO FORCE ROW LEVEL SECURITY")
+    op.execute("UPDATE appointment_messages SET answer = NULL WHERE answer = 'wrote'")
+    op.execute("ALTER TABLE appointment_messages FORCE ROW LEVEL SECURITY")
     _answers("('coming', 'new_time', 'cancel', 'no', 'call_me')")
     op.drop_column("appointments", "no_whatsapp")
     op.drop_index(f"ix_{_TABLE}_told_by", table_name=_TABLE)

@@ -27,6 +27,7 @@ from apps.api.actions import whatsapp as gate
 from apps.api.actions.schema import PreparedRequest
 from apps.api.appointments import messages, rules, service
 from apps.api.appointments import settings as own
+from apps.api.appointments.messages import GIVES_A_TIME
 from apps.api.appointments.models import MessageKind
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
@@ -116,7 +117,7 @@ async def _claim(
             text(
                 "SELECT m.appointment_id, m.kind, m.status, "
                 "m.step_id = (SELECT s.id FROM appointment_steps s "
-                f"WHERE s.appointment_id = m.appointment_id AND s.kind IN {messages.GIVES_A_TIME} "
+                f"WHERE s.appointment_id = m.appointment_id AND s.kind IN {GIVES_A_TIME} "
                 "ORDER BY s.at DESC, s.id DESC LIMIT 1) AS current "
                 "FROM appointment_messages m WHERE m.id = :id FOR UPDATE"
             ),
