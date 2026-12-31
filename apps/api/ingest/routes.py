@@ -768,9 +768,9 @@ async def _absorb_leadgen(
     Three transactions, in this order, and each boundary is load-bearing:
 
     1. **claim**, committed alone, so a failure of the work below leaves a row we can
-       mark rather than nothing at all. A crash in between leaves `processing`, which
-       `claim_inbox_event` re-claims by CAS once `CLAIM_LEASE` lapses — and Meta is
-       still retrying for hours by then.
+       mark rather than nothing at all. A crash in between leaves `processing`: a
+       redelivery is deferred, so Meta keeps sending it, until `claim_inbox_event`
+       re-claims the row by CAS once `CLAIM_LEASE` lapses.
     2. **the Graph read**, outside any transaction. A vendor round trip inside an open
        Postgres transaction holds a pooled connection for the length of somebody
        else's network.
@@ -793,6 +793,8 @@ async def _absorb_leadgen(
             else body_hash(notification.provenance()),
             event_name=meta.LEADGEN_FIELD,
         )
+        if claim.in_hand:
+            return _DEFERRED
         if claim.state == "duplicate":
             return "duplicate"
 
