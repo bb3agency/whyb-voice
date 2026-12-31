@@ -383,4 +383,4 @@ def test_a_job_reads_as_the_first_run_names_it() -> None:
         encoding="utf-8"
     )
     for job in ("answer_calls", "call_new_leads"):
-        assert f'title: "{starters.JOB_LABEL[job]}"' in screen
+        assert f'get title() {{ return say("{starters.JOB_LABEL[job]}"); }}' in screen
