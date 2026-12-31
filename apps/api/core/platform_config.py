@@ -800,15 +800,14 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "partner_referral_reward_inr": AppliesRule(
         LIVE, "a reward already credited keeps its amount; the next is credited at the new one"
     ),
-    # Both read through `get_settings()` inside the blocker that uses them, once per
-    # launch preview / dispatch tick — so counsel's answer takes effect within one poll
-    # interval rather than on the next deploy, which is the whole reason they are config.
+    # Read through `get_settings()` inside the blocker that uses it, once per launch
+    # preview / dispatch tick — so counsel's answer takes effect within one poll interval
+    # rather than on the next deploy, which is the whole reason it is config.
     "campaign_consent_max_age_days": AppliesRule(
         LIVE,
         "read once per launch check and once per dispatch tick — a tick already running "
         "keeps the value it read, and the next one (≤30s later) uses the new one",
     ),
-    "pe_verification_max_age_days": AppliesRule(LIVE),  # compliance/registration, per check
     # Read by each run of the complaint jobs (`workers/carrier_complaints`).
     "ucc_proof_warn_hours": AppliesRule(LIVE),
     "ucc_complainants_alarm": AppliesRule(LIVE),
@@ -837,7 +836,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # the property AUTH-MIGRATION §5 step 5 depends on for "flip back" to be a real option.
     "first_party_auth_enabled": AppliesRule(LIVE),
     "payment_provider": AppliesRule(LIVE),  # billing/payments.payment_capability()
-    "number_provider": AppliesRule(LIVE),  # campaigns/provisioning, per call
     # Read per request by `campaigns/provisioning.number_provisioning_capability()`;
     # nothing caches it, so an operator who lands the VNO paperwork opens the path
     # without a restart — and one who has to withdraw it closes it just as fast.
@@ -916,33 +914,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # compiled block, with no deploy and nothing to unwind. It does not touch the call path
     # under any value.
     "retrieval_provider": AppliesRule(LIVE),
-    # WHERE A SELF-HOSTED SUPERMEMORY ANSWERS, and which model it embeds with (TRD §6.3). LIVE for
-    # `retrieval_provider`'s own reason and with the
-    # same consequence: `get_retriever` is called per request, constructs the adapter fresh
-    # and holds no connection, so a corrected URL or a newly attested model is in force on
-    # the next question with nothing to restart and nothing to re-publish. Neither touches
-    # the call path under any value — the in-call pack is fetched at session start and
-    # searched in the worker's own memory.
-    "supermemory_base_url": AppliesRule(LIVE),
-    "supermemory_embedding_model": AppliesRule(LIVE),
-    # The credential, sealed into `platform_secrets` by name. LIVE for the same mechanical
-    # reason: `supermemory_t3` reads it out of `get_settings()` each time a retriever is
-    # built, and a retriever is built per request — there is no long-lived client holding a
-    # stale key. Its own entry rather than a shared one because §8.4 makes it unlike our
-    # other vendor keys: on the local build it is ONE auto-generated key addressing every
-    # tenant's documents, so rotating it is a whole-store event and an operator should see
-    # that said beside the box they are typing into.
-    "supermemory_api_key": AppliesRule(LIVE),
-    # THE SHADOW READ (TRD §6.3): which store is asked the same
-    # question in the dark, and whose questions may be asked. LIVE for `retrieval_provider`'s
-    # own mechanical reason — `get_retriever` runs per request and holds no state — and LIVE
-    # for a second reason that matters more here: this is the control an operator reaches for
-    # when a comparison is costing money or latency they did not expect, and it must stop on
-    # the next question rather than on the next deploy. Neither value can change what a
-    # client is served: `retrieval/shadow.ShadowReadRetriever` returns the primary arm's own
-    # result object and the shadow answer reaches a log line and nothing else.
-    "retrieval_shadow_arm": AppliesRule(LIVE),
-    "retrieval_shadow_tenant_ids": AppliesRule(LIVE),
     # The model each agent with none of its own answers with, stamped at publish.
     "in_call_model_default": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent with no model of its own onto it{_NOW}"
@@ -1011,8 +982,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read on every load of the Response time report (D-770, D-896).
     "reply_time_typical_target_ms": AppliesRule(LIVE),
     "reply_time_slow_target_ms": AppliesRule(LIVE),
-    # Read on every load of the admin reply-speed-by-language screen (D-944).
-    "public_quality_page_enabled": AppliesRule(LIVE),
     # Each agent's known facts are spliced into its instructions at publish (D-1142), so both
     # republish every live agent. A higher ceiling is filled by the next choice of facts
     # (`apps/workers/hot_facts.py`, nightly or on a knowledge change); a lower one cuts the

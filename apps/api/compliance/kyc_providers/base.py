@@ -15,7 +15,7 @@ module is where its shapes stop.)
 
 WHY A PROTOCOL AND NOT ONE VENDOR'S CLIENT
 -------------------------------------------
-Several providers are plausible — Setu, Digio, Cashfree, Sandbox, or the government's own
+Several providers are plausible — a company such as Cashfree, or the government's own
 DigiLocker with nobody in between (`digilocker.py`, D-1213) — and which one this
 product ends up on is a commercial question nobody here can settle. The cost of the
 Protocol is one file; the cost of not having it is that the vendor's field names reach

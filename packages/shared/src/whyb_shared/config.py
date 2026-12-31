@@ -72,9 +72,9 @@ SDK_OWNED_ENV_KEYS: frozenset[str] = frozenset(
 )
 
 
-#: Tuning settings that no longer exist. A server that still names one starts, with a warning:
-#: the line does nothing, as a saved console row of the same name does nothing. A credential or an
-#: address that was retired is refused instead (`RETIRED_ENV_KEYS`).
+#: Settings that no longer exist. A server that still names one starts, with a warning:
+#: the line does nothing, as a saved console row of the same name does nothing. The keys of
+#: `RETIRED_ENV_KEYS` are refused instead.
 DROPPED_SETTINGS: frozenset[str] = frozenset(
     {
         "SCRIPT_EDIT_REPAIR_ROUNDS",
@@ -83,6 +83,16 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         "EXTRA_CALL_LINE_INR_PER_MONTH",
         # The developer-workspace test copy's idle limit (D-859): no reader since D-1124.
         "PAID_TEST_COPY_IDLE_DAYS",
+        # Settings that decided nothing (D-1406).
+        "NUMBER_PROVIDER",
+        "PE_VERIFICATION_MAX_AGE_DAYS",
+        "PUBLIC_QUALITY_PAGE_ENABLED",
+        # The second knowledge store and the comparison with it (D-1406).
+        "RETRIEVAL_SHADOW_ARM",
+        "RETRIEVAL_SHADOW_TENANT_IDS",
+        "SUPERMEMORY_API_KEY",
+        "SUPERMEMORY_BASE_URL",
+        "SUPERMEMORY_EMBEDDING_MODEL",
         # The transcriber of the engine D-1124 removed. What hears a call is
         # `own_stack_stt_model`.
         "SARVAM_STT_MODEL",
@@ -544,8 +554,8 @@ class Settings(BaseSettings):
     gnani_disclosed: bool = False
     #: The accounts that may choose and speak with Gnani's voices before they are on for every
     #: client, so that somebody can hear them on a real phone: comma-separated ids, ours or ones
-    #: that agreed, because clients at large have not been told yet. A string for
-    #: `retrieval_shadow_tenant_ids`' reason; a malformed id is dropped.
+    #: that agreed, because clients at large have not been told yet. A string
+    #: because `platform_settings` stores scalars; a malformed id is dropped.
     gnani_test_tenant_ids: str | None = Field(default=None, max_length=2000)
     #: How many Gnani sockets our account may hold at once (20 on their Free and Pay as you go
     #: plans: docs.gnani.ai `resources/limits-and-billing`, read 19 Dec 2026; an Enterprise contract
@@ -1069,10 +1079,6 @@ class Settings(BaseSettings):
     #: The admin "Voice response time" screen judges against them (D-770).
     reply_time_typical_target_ms: int = Field(default=1600, ge=100, le=10_000)
     reply_time_slow_target_ms: int = Field(default=2200, ge=100, le=10_000)
-    #: A public page of the fleet's weekly reply speed by language (D-944). The founder has
-    #: not decided to publish one, so it is off and no public route serves the figures while
-    #: it is; the admin "Reply speed by language" screen shows the data such a page would use.
-    public_quality_page_enabled: bool = False
     #: Put the client's published knowledge in each agent's instructions, all of it when it fits
     #: and otherwise what callers ask about most (`apps/api/agents/hot_facts.py`, D-1142), so those
     #: answers need no search mid-call. Off, every fact is looked up. Saving it republishes every
@@ -1643,69 +1649,7 @@ class Settings(BaseSettings):
     # A closed `Literal` rather than a bounded string: a typo must be refused at the console
     # and at boot, not resolved to a silent fallback, and a new store is a decision-log entry
     # rather than a value somebody typed.
-    retrieval_provider: Literal["compiled-facts", "pgvector", "supermemory"] = "compiled-facts"
-    # WHERE A SELF-HOSTED SUPERMEMORY ANSWERS, or None on every deployment that has none.
-    #
-    # `supermemory` is the third value above (TRD §6.3): box 3, running ON box 2 until the
-    # first client. **It is never on the call path** — nothing in `apps/voice-runtime` reads
-    # this.
-    #
-    # THREE FIELDS RATHER THAN ONE, because they fail differently and an operator fixes them
-    # in different places: this is a URL on our own box, the next is a credential the vendor
-    # generates at install, and the third names a MODEL whose price hard rule 7 has to be
-    # able to look up. A deployment missing any of them runs the Postgres retriever and says
-    # which one was missing (`retrieval/service.get_retriever`).
-    #
-    # ⚠ NOTHING IN THIS REPOSITORY HAS READ SUPERMEMORY'S API DOCUMENTATION. `supermemory.ai`
-    # is egress-blocked from the build container (§8.5) and the product is not installed, so
-    # every path, request key and response key the adapter uses is an ASSUMPTION collected in
-    # `apps/api/retrieval/supermemory_wire.ASSUMED_CONTRACT`. That is why this is a BASE URL
-    # and not a full endpoint: the half we know (which host and port an operator started it
-    # on) is config, and the half we are guessing is in one correctable object.
-    supermemory_base_url: str | None = Field(default=None, max_length=200, pattern=r"^https?://")
-    # THE CREDENTIAL. Auto-generated at install and, on the local build, the ONE key for the
-    # whole server — §8.4: scoped per-tenant keys are an Enterprise feature, so this key
-    # addresses every tenant's documents and the tenant wall stays on our side of the wire.
-    # Sealed into `platform_secrets` by name (`core/platform_config._SECRET_NAME_FRAGMENTS`
-    # matches `api_key`), never plaintext in `platform_settings`.
-    supermemory_api_key: str | None = None
-    # WHICH MODEL THE SUPERMEMORY INSTALL EMBEDS WITH — read by hard rule 7's pre-flight, and
-    # never sent. Spelled exactly as `billing/rates.llm_price_is_billable` expects (the same
-    # identifier `usage_events.meta.model` would carry), because a search costs an embedding
-    # on OUR vendor account and an unpriced one cannot reach `unit_cost_paid`.
-    #
-    # NO DEFAULT, deliberately. §8.3 mandates a non-local embedding provider on box 2's
-    # current shape (a CPU-bound local encoder would contend with Postgres and the API for
-    # the same core), and `SUPERMEMORY_EMBEDDING_MODEL` is set in THEIR environment — which
-    # GitHub issue #1336 reports is sometimes ignored outright, state UNVERIFIED. Defaulting
-    # this would be asserting which model is running on evidence we do not have; leaving it
-    # None means the provider is not selected until an operator has looked.
-    supermemory_embedding_model: str | None = Field(default=None, max_length=100)
-    # WHICH STORE IS ASKED THE SAME QUESTION IN THE DARK, AND WHOSE QUESTIONS MAY BE ASKED.
-    #
-    # TRD §6.3. Step 15 retires `kb_chunks` in favour of box 3, and
-    # nothing in this tree can yet say whether that trade wins or loses answers. These two
-    # run the challenger against live traffic WITHOUT serving it: `retrieval/shadow.py`
-    # returns the primary arm's own result object and writes the difference to a log line.
-    #
-    # `off` is the default and is the value an operator sets back to once they have their
-    # number. The other two name the store that is asked SECOND — naming the store that is
-    # already serving is a no-op the selector drops, because comparing an arm with itself
-    # measures nothing and costs a round trip.
-    retrieval_shadow_arm: Literal["off", "pgvector", "supermemory"] = "off"
-    # WHOSE QUESTIONS. Comma-separated tenant uuids; **empty means nobody, so the switch
-    # above spends nothing on its own.** Two settings rather than one because a shadow
-    # search BUYS AN EMBEDDING and meters it against the tenant whose question it was — so
-    # a platform-wide shadow switch would spend every client's AI quota on an experiment
-    # they did not ask for. Enrolment is an operator act against a named account: ours, or
-    # one that agreed.
-    #
-    # A STRING rather than a parsed list because `platform_settings` stores scalars and
-    # every other list-shaped setting in this file takes the same shape; `retrieval/shadow.
-    # shadowed_tenants` parses it and DROPS a malformed entry with a log line rather than
-    # raising, because this is read on the request path and a typo must cost a comparison,
-    # never an answer.
-    retrieval_shadow_tenant_ids: str | None = Field(default=None, max_length=2000)
+    retrieval_provider: Literal["compiled-facts", "pgvector"] = "compiled-facts"
     # WHICH MODEL THE DEPLOYMENT WAS MADE FROM — read by the cost model, never sent.
     #
     # **THIS IS THE `gpt-4.1-mini` SWITCH** and the reason it is config rather than a
@@ -2617,23 +2561,6 @@ class Settings(BaseSettings):
         default=1440, ge=15, le=CAMPAIGN_RETRY_GAP_CEILING_MINUTES
     )
 
-    # HOW LONG A PE REGISTRATION VERIFICATION STAYS GOOD FOR, in days.
-    #
-    # `dlt_registrations.verified_at` records when an operator last checked the registrar
-    # against the client's entity. It was SELECTed, returned and never compared to
-    # anything, so a registration verified once was verified forever — while the national
-    # DND scrub beside it expires at midnight (`preference_scrub.scrub_expiry`) and
-    # `KYC_STATUSES` carries `expired`, both for the same reason: a stale compliance
-    # verdict is worse than none, because it is indistinguishable from a fresh one.
-    #
-    # OURS, AND SAID PLAINLY. No registrar publishes an expiry for a PE registration and
-    # this default does not claim one exists — it is the cadence at which WE re-look, and
-    # a registration can be suspended by the registrar on any day between two looks. 365
-    # days matches the annual re-verify rhythm OPERATIONS already keeps for vendor and
-    # regulatory facts. `0` disables the staleness blocker for an operator who wants the
-    # status alone to govern.
-    pe_verification_max_age_days: int = Field(default=365, ge=0, le=36_500)
-
     #: How long before a phone company's complaint must be answered the operator is paged and
     #: the business told, while no proof has been sent (`workers/carrier_complaints`).
     ucc_proof_warn_hours: int = Field(default=48, ge=4, le=96)
@@ -2685,16 +2612,6 @@ class Settings(BaseSettings):
     # selector; the only name with anything behind it today is `razorpay`, and any
     # other name resolves to `provider_not_implemented` rather than looking configured.
     payment_provider: str | None = Field(default=None, max_length=64)
-    # WHICH carrier a client's own connection is held with (Model B). Config rather than an
-    # inference from a credential, for the same reason `payment_provider` is: a key is not
-    # a statement that the capability exists. No adapter reaches a CLIENT'S own carrier account
-    # for any value (`apps/api/campaigns/provisioning.py` owns the one selector; our own carrier
-    # accounts are `engine/carriers`), so this setting decides only WHICH refusal an operator
-    # sees. A name
-    # outside {exotel, plivo} resolves to `provider_not_implemented` rather than
-    # looking configured; that module's comment carries the evidence for each name,
-    # including why `twilio` is deliberately not one of them.
-    number_provider: str | None = Field(default=None, max_length=64)
     # **THE GO-LIVE GATE ON MODEL A, AND IT IS NOT A FEATURE FLAG (D-537).**
     #
     # The founder decided on 4 Sep 2026 that WHYB Voice buys Indian DIDs through the voice

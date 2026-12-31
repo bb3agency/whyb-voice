@@ -17,7 +17,6 @@ const path = (weeks: number) => `/v1/ops/reply-speed-by-language?weeks=${weeks}`
 const REPORT = {
   clients: 18,
   complete: true,
-  public_page_enabled: false,
   weeks: [weekSpeed("2026-10-26", { language: "te-IN", calls: 8, answered: 6, answered_share: 0.75, reply_typical_ms: 1300 })],
 };
 

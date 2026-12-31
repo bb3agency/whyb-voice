@@ -106,11 +106,7 @@ async def _erase_packs(session: AsyncSession, *, tenant_id: UUID) -> int:
 
 
 async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> ErasedWords:
-    """Delete one erased account's knowledge and every copy of its words that can go.
-
-    The external search index is emptied by the caller first (`purge_tenant_index`): it is
-    addressed through this account, and its ledger names the documents deleted here.
-    """
+    """Delete one erased account's knowledge and every copy of its words that can go."""
     packs = await _erase_packs(session, tenant_id=tenant_id)
     documents = await session.scalar(text("SELECT count(*) FROM kb_documents"))
     # Documents, search chunks with their vectors, upload rows and each campaign's and line's

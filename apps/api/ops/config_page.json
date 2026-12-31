@@ -1574,14 +1574,6 @@
        "description": "A person who answered more often than this is never shown as Hung up early.",
        "details": "Hellos and the phone company's message are not counted. The call reads Answered, or Needs you when the business owes them something.",
        "was": "Most answers in a call that was hung up early"
-      },
-      {
-       "key": "public_quality_page_enabled",
-       "label": "Allow a public page of our reply speed",
-       "description": "It does nothing yet, because no such public page has been built.",
-       "details": "It only records that one may be shown. The admin Reply speed page shows the figures either way.",
-       "fine": true,
-       "was": "Public reply speed page"
       }
      ]
     }
@@ -3262,15 +3254,6 @@
        "description": "You get an urgent alarm and the client is told this long before.",
        "details": "Only while the proof has not been sent.",
        "was": "Warn this long before a complaint's proof is due"
-      },
-      {
-       "key": "pe_verification_max_age_days",
-       "label": "Days a DLT registration stays checked",
-       "description": "No effect now, because our calls do not need a DLT registration.",
-       "details": "DLT is the phone companies' register of businesses that send calls and messages. If that rule comes back, a registration checked longer ago than this must be checked again before campaigns may call. 0 turns the check off.",
-       "fine": true,
-       "was": "How long a DLT PE verification stays valid",
-       "risk": "Decides when a DLT registration must be checked again."
       }
      ]
     },
@@ -3521,15 +3504,6 @@
        "used_when": "own_loop",
        "was": "Plivo applications we accept",
        "example": "12345678901234567"
-      },
-      {
-       "key": "number_provider",
-       "label": "Phone company on the practice service",
-       "description": "Only a name used when testing without real calls; no number is bought with it.",
-       "details": "Our call service and Bolna each have their own numbers and never use this.",
-       "fine": true,
-       "used_when": "practice",
-       "was": "Phone-number provider"
       }
      ]
     },
@@ -4054,38 +4028,8 @@
        "key": "retrieval_provider",
        "label": "Where the website looks up answers",
        "description": "For searches on clients' pages; calls always search our own database.",
-       "details": "Compiled facts only: no search store, only the facts prepared in advance. Postgres search: our own database. Supermemory: a search program on a server of ours; if it does not answer, our own database does.",
+       "details": "Compiled facts only: no search store, only the facts prepared in advance. Postgres search: our own database.",
        "was": "Knowledge search store"
-      },
-      {
-       "key": "supermemory_base_url",
-       "label": "Supermemory: address",
-       "description": "Where the Supermemory program on our server answers, if we have one.",
-       "was": "Supermemory URL"
-      },
-      {
-       "key": "supermemory_embedding_model",
-       "label": "Supermemory: AI it uses",
-       "description": "Its name, so that we know what each search costs.",
-       "details": "Supermemory calls it the embedding model. Without a name and a recorded price, Supermemory is not used.",
-       "was": "Supermemory embedding model",
-       "example": "text-embedding-3-small"
-      },
-      {
-       "key": "retrieval_shadow_arm",
-       "label": "Compare with a second search",
-       "description": "The same question is also asked here; clients still get the main answer.",
-       "details": "Only for the clients chosen below. It makes their searches a little slower and uses some of their AI allowance. The two answers are compared in our log.",
-       "fine": true,
-       "was": "Shadow comparison store"
-      },
-      {
-       "key": "retrieval_shadow_tenant_ids",
-       "label": "Clients in that comparison",
-       "description": "Empty: no search is compared.",
-       "details": "Choose only our own accounts, or clients that agreed.",
-       "fine": true,
-       "was": "Accounts in the shadow comparison"
       }
      ]
     },

@@ -93,7 +93,6 @@ FREE_TEXT: Final[dict[str, str]] = {
     "copilot_upload_access_key_id": "an access key id issued with the uploads bucket's R2 token",
     "azure_openai_resource": "the resource name chosen in the Azure portal",
     "azure_openai_deployment": "a deployment id chosen in the Azure portal",
-    "supermemory_embedding_model": "whatever model the self-hosted install was set up with",
     "razorpay_key_id": "a key id issued in the Razorpay dashboard",
     "gst_supplier_legal_name": "our legal name, printed verbatim",
     "gst_supplier_address": "our registered address, printed verbatim",

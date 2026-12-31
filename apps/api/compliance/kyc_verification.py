@@ -76,13 +76,12 @@ REQUEST_CREATED: Final = "created"
 #: A run is a CAPABILITY: its reference is the one thing that lets an unauthenticated
 #: caller move a tenant's verification record, and a capability with no expiry is one a
 #: leaked signing secret can still spend months after the client abandoned the tab. Seven
-#: days is OURS and is not a vendor fact — no aggregator's consent-request validity is
-#: readable from this environment (`kyc_providers/setu.py` records the measurement), so
-#: the window is set from the shape of the flow instead: a browser redirect the client
-#: either completes in that sitting or leaves, and a retry burst from any provider is
-#: bounded in hours. It is deliberately generous in the direction that is safe to be
-#: wrong in — a refused late outcome costs the client another run, and every one of them
-#: is free, while an unbounded one costs a forged verification.
+#: days is OURS and is not a vendor fact — how long a provider keeps a consent request open
+#: is not something we have read, so the window is set from the shape of the flow instead: a
+#: browser redirect the client either completes in that sitting or leaves, and a retry burst
+#: from any provider is bounded in hours. It is deliberately generous in the direction that is
+#: safe to be wrong in — a refused late outcome costs the client another run, and every one of
+#: them is free, while an unbounded one costs a forged verification.
 RUN_TTL: Final = timedelta(days=7)
 
 #: What `apply_outcome` did, for the route to turn into an ack. `replay` is a SUCCESS —

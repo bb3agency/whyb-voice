@@ -1266,20 +1266,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Our server's IPv4 is not on the provider's allow-list: every DigiLocker run fails
     # until an operator adds it, so attention the same day rather than a page.
     "verification_provider_ip_not_whitelisted": "attention",
-    # THE EXTERNAL SEARCH INDEX DISAGREES WITH THE PUBLISHED CORPUS: a publish or a
-    # withdrawal committed and box 3 would not take the change. `attention` for the pack
-    # alarm's reason exactly — bounded to one source, invisible to the client's agent (the
-    # pack answers the phone) and self-healing, because the sync is difference-driven and
-    # the sweep selects the same documents until it succeeds. It is not `record`, because a
-    # WITHDRAWAL that failed leaves content the client has retracted still searchable.
-    "supermemory_index_sync_failed": "attention",
-    "kb_index_sync_truncated": "attention",
-    # AN ERASURE CANNOT REACH A COPY. Rows say this account's knowledge was written into
-    # box 3 and this deployment holds no credential for it, so nothing can address the
-    # documents. A page rather than `attention`: the erasure is blocked (deliberately — no
-    # certificate is issued over content we cannot remove) and only an operator restoring
-    # the credential can unblock it.
-    "supermemory_index_purge_failed": "page",
     "kb_embed_unmeterable": "attention",
     "kb_embed_unusable_response": "attention",
     # THE SCHEMA CONTRADICTS THE DEPLOYMENT: the column is not as wide as the vectors this
@@ -1460,7 +1446,6 @@ ONE_MAIL_EACH: dict[str, str] = {
     "healer_needs_person": "incident_id",
     # One client's data and what the law asks of us about it.
     "retention_below_trai_floor": "tenant_id",
-    "supermemory_index_purge_failed": "tenant_id",
     "tenant_erasure_mark_failed": "request_id",
 }
 

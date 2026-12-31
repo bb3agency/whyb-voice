@@ -36,7 +36,6 @@ from apps.api.compliance.kyc_providers.cashfree import CashfreeDigiLocker
 from apps.api.compliance.kyc_providers.digilocker import DigiLocker
 from apps.api.compliance.kyc_providers.fake import SIGNATURE_HEADER as FAKE_SIGNATURE
 from apps.api.compliance.kyc_providers.fake import FakeIdentityProvider
-from apps.api.compliance.kyc_providers.setu import SetuDigiLocker
 from apps.api.core.settings import get_settings
 
 #: The header each adapter's vendor signs with. A request to the receiver carrying none of them
@@ -82,11 +81,7 @@ def _build(name: str) -> KycProvider | str:
         )
     if name == "digilocker":
         return digilocker_adapter() or NO_API_CREDENTIALS
-    if name == "setu":
-        return SetuDigiLocker()
-    # Digio and Sandbox are members of the vocabulary — a stored reference has to be able
-    # to name them — and have no adapter: their public docs did not show a wire contract
-    # (docs/evidence/digilocker-kyc-providers-2026-10-08.md).
+    # The other names of `KYC_PROVIDERS` are there for stored records and have no adapter.
     raise ProviderContractUnverifiedError(f"No adapter has been written for {name!r}.")
 
 

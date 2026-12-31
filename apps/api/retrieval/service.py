@@ -47,16 +47,7 @@ from apps.api.retrieval import cache
 from apps.api.retrieval.compiled_facts import CompiledFactsRetriever
 from apps.api.retrieval.embedding import embedding_leg, embedding_price_is_billable
 from apps.api.retrieval.pgvector import PROVIDER_NAME as PGVECTOR_PROVIDER
-from apps.api.retrieval.pgvector import PgVectorRetriever
 from apps.api.retrieval.routing import RouteDecision, classify
-from apps.api.retrieval.shadow import (
-    SHADOW_OFF,
-    ShadowReadRetriever,
-    UnavailableArm,
-    shadowed_tenants,
-)
-from apps.api.retrieval.supermemory import PROVIDER_NAME as SUPERMEMORY_PROVIDER
-from apps.api.retrieval.supermemory import supermemory_t3
 from apps.api.retrieval.tiered import KnowledgeRetriever, lead_with_compiled
 
 log = get_logger(__name__)
@@ -67,7 +58,7 @@ def get_retriever(session: AsyncSession) -> RetrievalProvider:
 
     THE BRANCH THE PORT WAS BUILT FOR (D-502). `Settings.retrieval_provider` names it:
     `compiled-facts` is T0 alone (what shipped before the bake-off ran) and `pgvector` adds
-    the T3 store in the Postgres we already run. Adding a managed vendor later is a third
+    the T3 store in the Postgres we already run. Adding a managed vendor later is another
     branch here and a new module beside `pgvector.py` — no caller changes, because every
     caller holds a `RetrievalProvider` and nothing above this line knows a store exists.
 
@@ -76,36 +67,8 @@ def get_retriever(session: AsyncSession) -> RetrievalProvider:
     `embedding` column, so the dense arm is empty; the sparse arm (`tsv`, written at publish
     over each chunk and its English gloss) still ranks every approved chunk. That is
     strictly more than T0 alone, so the store is served and the missing leg is a WARNING.
-
-    **THE THIRD BRANCH IS THE ONE THE PORT WAS BUILT FOR** (TRD §6.3,
-    14 Sep 2026). `supermemory` swaps the T3 MEMBER of the composite and nothing else: T0
-    still answers out of the compiled block, and the store it replaces becomes the thing it
-    falls back TO, per request, so an unreachable box 3 costs a log line rather than a
-    client's question.
-
-    IT IS ASKED FIRST, AND BEFORE THE EMBEDDING PRECONDITIONS, because those are facts about
-    OUR Postgres dense arm and box 3 embeds its own questions (TRD §6.3). A deployment with a
-    working box 3 and no Azure embedding deployment is a real and correct configuration; a
-    check ordered the other way would have degraded it to T0 over a credential its live
-    store does not use. A misconfigured box 3 falls through to the Postgres rules below with
-    the missing precondition already named by `supermemory.supermemory_t3`.
-
-    **`_with_shadow` WRAPS WHICHEVER STORE WAS CHOSEN AND CHANGES NOTHING ABOUT IT**
-    (TRD §6.3). It is how step 15's retirement gets a number instead of a preference: the other
-    store is asked the same question in the dark and the difference is logged, while the
-    result a client sees is the primary arm's own object. It is off by default, it is off
-    for every tenant nobody enrolled, and it is never the reason a question goes unanswered.
     """
-    provider = get_settings().retrieval_provider
-    if provider == SUPERMEMORY_PROVIDER:
-        # The fallback is the store box 3 replaces, constructed whatever this deployment's
-        # embedding state is: `PgVectorRetriever` degrades to its own sparse arm when no
-        # question vector can be bought, which is strictly more than T0 and is a decision
-        # that adapter already took and tested.
-        t3 = supermemory_t3(session, fallback=PgVectorRetriever(session))
-        if t3 is not None:
-            return KnowledgeRetriever(session, t3=_with_shadow(session, t3))
-    elif provider != PGVECTOR_PROVIDER:
+    if get_settings().retrieval_provider != PGVECTOR_PROVIDER:
         return CompiledFactsRetriever(session)
     if embedding_leg() is None or not embedding_price_is_billable():
         # Keyword-only rather than T0-only: the sparse arm needs no embedding (the `tsv` is
@@ -120,56 +83,7 @@ def get_retriever(session: AsyncSession) -> RetrievalProvider:
                 "priced": embedding_price_is_billable(),
             },
         )
-    return KnowledgeRetriever(session, t3=_with_shadow(session, PgVectorRetriever(session)))
-
-
-def _shadow_arm(session: AsyncSession, arm: str) -> RetrievalProvider | None:
-    """The store to ask SECOND, built to fail loudly rather than to answer.
-
-    THE ONE DIFFERENCE FROM THE SERVING CONSTRUCTORS, and it is the whole point: box 3's
-    adapter is given `UnavailableArm` as its fallback instead of the Postgres retriever. On
-    the serving path that fallback is right (TRD §6.3 — a client's question still gets answered);
-    here it would make every request box 3 failed to handle read as "box 3 agrees with
-    pgvector perfectly", which is the precise opposite of what the comparison is for.
-    """
-    if arm == SUPERMEMORY_PROVIDER:
-        return supermemory_t3(session, fallback=UnavailableArm())
-    if embedding_leg() is None or not embedding_price_is_billable():
-        # Same contradiction as the serving path's, logged under its own name so an
-        # operator reading an empty comparison is not sent to the wrong switch.
-        log.error(
-            "retrieval_shadow_pgvector_unconfigured",
-            extra={
-                "leg": embedding_leg() is not None,
-                "priced": embedding_price_is_billable(),
-            },
-        )
-        return None
-    return PgVectorRetriever(session)
-
-
-def _with_shadow(session: AsyncSession, served: RetrievalProvider) -> RetrievalProvider:
-    """`served`, or `served` with the other store asked in the dark beside it (TRD §6.3).
-
-    FOUR WAYS THIS RETURNS `served` UNTOUCHED, and each is a case where a wrapper would cost
-    a round trip and measure nothing: the switch is off; it names the store already serving
-    (an arm compared with itself); no tenant is enrolled, which is the money gate
-    `shadow.py` argues; or the named arm is not configured on this deployment.
-
-    It wraps the T3 MEMBER rather than the composite, so a t0 question — which both arms
-    would answer out of the same compiled block — never pays for a comparison that is true
-    by construction.
-    """
-    arm = get_settings().retrieval_shadow_arm
-    if arm == SHADOW_OFF or arm == served.name:
-        return served
-    tenants = shadowed_tenants()
-    if not tenants:
-        return served
-    shadow = _shadow_arm(session, arm)
-    if shadow is None:
-        return served
-    return ShadowReadRetriever(served, shadow=shadow, tenants=tenants)
+    return KnowledgeRetriever(session)
 
 
 async def route_inputs(

@@ -63,7 +63,6 @@ from apps.api.kb.structured_text import (
 )
 from apps.api.kb.withdrawn import drop_from_training, words_of
 from apps.api.reliability.service import enqueue_outbox
-from apps.api.retrieval.supermemory_index import refresh_indexed_source
 
 log = get_logger(__name__)
 
@@ -1145,8 +1144,8 @@ async def publish_sources(
     Eligibility is `approved_at IS NOT NULL`, not `status = 'approved'`: FLOWS §7's rollback
     republishes a version this function ARCHIVED, and rejection never sets `approved_at`.
 
-    ORDER: the activation flip first, then the projection, the agents and the search index, because
-    each reads what the flip decided.
+    ORDER: the activation flip first, then the projection and the agents, because each reads what
+    the flip decided.
     """
     names: list[str] = []
     versions: list[int] = []
@@ -1161,17 +1160,13 @@ async def publish_sources(
     refreshed = await _refresh_agents(session, tenant_id=tenant_id)
     await _sync_search(session, tenant_id=tenant_id)
     await _rewrite_training(session, tenant_id=tenant_id, names=names)
-    # AND THE EXTERNAL SEARCH INDEX (box 3). A no-op where box 3 is not adopted; where it
-    # is, it cannot fail the publish — the difference-driven sweep converges.
     for source_id, version in zip(source_ids, versions, strict=True):
-        indexed = await refresh_indexed_source(session, tenant_id=tenant_id, source_id=source_id)
         log.info(
             "kb_published",
             extra={
                 "source_id": str(source_id),
                 "version": version,
                 "agents": refreshed,
-                "indexed": indexed.ingested if indexed else None,
             },
         )
     return versions
@@ -1420,16 +1415,12 @@ async def withdraw_sources(
     await _sync_search(session, tenant_id=tenant_id)
     if live:
         await _rewrite_training(session, tenant_id=tenant_id, names=[str(r.name) for r in live])
-    # AND THE EXTERNAL SEARCH INDEX: the chunks went inactive above, so every document this
-    # source put in box 3 is an orphan and this call takes it out.
     for source_id in source_ids:
-        unindexed = await refresh_indexed_source(session, tenant_id=tenant_id, source_id=source_id)
         log.info(
             "kb_withdrawn",
             extra={
                 "source_id": str(source_id),
                 "agents": refreshed,
-                "unindexed": unindexed.withdrawn if unindexed else None,
             },
         )
 

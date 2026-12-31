@@ -18099,8 +18099,8 @@ export interface paths {
         };
         /**
          * Every client's reply speed per IST week and language (D-944)
-         * @description The figures a public quality page would use, which nothing public serves while
-         *     `public_quality_page_enabled` is off. No audit row, for `read_reply_times`' reason.
+         * @description The figures a public quality page would use; nothing public serves them. No audit row,
+         *     for `read_reply_times`' reason.
          */
         get: operations["read_reply_speed_by_language_v1_ops_reply_speed_by_language_get"];
         put?: never;
@@ -33686,8 +33686,6 @@ export interface components {
             current_week_partial: boolean;
             /** P90 Min Calls */
             p90_min_calls: number;
-            /** Public Page Enabled */
-            public_page_enabled: boolean;
             /** Slow Target Ms */
             slow_target_ms: number;
             /** Typical Target Ms */

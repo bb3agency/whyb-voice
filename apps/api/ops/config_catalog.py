@@ -244,9 +244,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- choices among things that exist elsewhere ----------------------------------
     "trial_caller_number": ControlHint(kind="entity_picker", source="trial_numbers"),
     "forwarding_test_second_number": ControlHint(kind="entity_picker", source="trial_numbers"),
-    "retrieval_shadow_tenant_ids": ControlHint(
-        kind="entity_picker", source="tenants", multiple=True
-    ),
     "urgent_hand_over_for": ControlHint(
         kind="entity_picker",
         source="tenants",
@@ -326,14 +323,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         options=(
             OptionLabel("compiled-facts", "Business details only", "Nothing else is searched."),
             OptionLabel("pgvector", "Our own database", "Searches everything a client gave us."),
-            OptionLabel("supermemory", "Supermemory", "A search program on our own server."),
-        )
-    ),
-    "retrieval_shadow_arm": ControlHint(
-        options=(
-            OptionLabel("off", "Off"),
-            OptionLabel("pgvector", "Our own database"),
-            OptionLabel("supermemory", "Supermemory"),
         )
     ),
     "razorpay_mode": ControlHint(
@@ -357,13 +346,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
         ),
     ),
     "payment_provider": ControlHint(kind="select", options=(OptionLabel("razorpay", "Razorpay"),)),
-    "number_provider": ControlHint(
-        kind="select",
-        options=(
-            OptionLabel("plivo", "Plivo"),
-            OptionLabel("exotel", "Exotel"),
-        ),
-    ),
     "whatsapp_provider": ControlHint(
         kind="select",
         options=(
@@ -416,7 +398,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "rate_floor_assumed_prompt_chars": ControlHint(unit="letters"),
     "call_cost_rise_pct": ControlHint(unit="percent"),
     "call_cost_rise_min_minutes": ControlHint(unit="minutes"),
-    "pe_verification_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
     "ucc_proof_warn_hours": ControlHint(unit="hours", help="4 to 96."),
     "ucc_complainants_alarm": ControlHint(unit="people", help="1 to 5."),
     "a2p_declaration_enforced_from": ControlHint(

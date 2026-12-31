@@ -140,7 +140,7 @@ AI_ASSIST_UNIT_TYPES = ("ai_assist_ktok_in", "ai_assist_ktok_out", "ai_assist_10
 #: constant's own docstring). These five are bought because a client PUT KNOWLEDGE IN: the
 #: English gloss beside a Telugu chunk, the OCR pass over a photographed price list, the
 #: pgvector row for the dashboard's own search, the vectors of the retired in-call knowledge pack
-#: (rows from before D-763), and the document written into the managed retrieval box.
+#: (rows from before D-763), and the document written into an outside index (before D-1406).
 #: `kb_search_embedding`,
 #: `call_search_embedding` and `lead_search_embedding` are bought because somebody ASKED A
 #: QUESTION, which is ordinary AI use and belongs in the other column. `caller_embed` and

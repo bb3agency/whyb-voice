@@ -1015,7 +1015,7 @@ kb_sources(id, tenant_id, agent_id NULL, kind ENUM[file,url,text,call_corpus], n
   -- D-689: a source belongs to the TENANT and every agent of the tenant answers from it.
   -- `agent_id` is deprecated (not written since migration e6b2d9f4a1c3; provenance on
   -- older rows; dropped in a later release), as is the same column on kb_uploads,
-  -- kb_chunks (cleared) and kb_index_documents.
+  -- kb_chunks (cleared) and kb_index_documents, which nothing writes since D-1406.
   -- A named source is VERSIONED, and publish eligibility is `approved_at IS NOT NULL`,
   -- not `status = 'approved'`: FLOWS §7's rollback republishes a version that an earlier
   -- publish ARCHIVED, and gating on the current status refused the only rows the
@@ -1120,9 +1120,9 @@ kb_chunks(id, tenant_id, agent_id, source_id, document_id, tsv tsvector,
 --  * `source_id` is denormalised beside `document_id`, because provenance on a result is
 --    the SOURCE's own name — what the client called the thing they uploaded.
 -- WHAT IT SERVES: the dashboard copilot, CRM search and the in-call `search_knowledge`
---   action (`worker/in_call_knowledge.py`, D-1097). Whether a managed store (Supermemory) may ever
---   replace it, the four reasons `kb_documents` stays ours whatever the store is, and the
---   three-release retirement it would take (stop reading, stop writing, drop) are TRD §6.3.
+--   action (`worker/in_call_knowledge.py`, D-1097). The four reasons
+--   `kb_documents` stays ours whatever the store is, and the three-release retirement another
+--   store would take (stop reading, stop writing, drop), are TRD §6.3.
 caller_chunks(id, tenant_id, subject_kind ENUM[lead,call_turn,call_summary,caller_memory],
   subject_id UUID, idx INT, call_id UUID NULL, agent_id UUID, subject_ref TEXT,
   subject_ref_kek_id INT, first_turn_idx INT NULL, last_turn_idx INT NULL,

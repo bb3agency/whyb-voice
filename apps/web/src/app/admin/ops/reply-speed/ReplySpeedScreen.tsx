@@ -11,7 +11,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { NoticeBox, Skeleton, formatCount, formatCountOf } from "@/components/ui";
+import { Skeleton, formatCount, formatCountOf } from "@/components/ui";
 import {
   ALL_LANGUAGES,
   percentText,
@@ -65,8 +65,7 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
 /**
  * REPLY SPEED BY LANGUAGE (D-944): every client's calls per IST week, split Telugu / Hindi /
  * English and the rest — the figures a public quality page would show. Nothing public shows
- * them: the page says whether `public_quality_page_enabled` is on, and it is off until the
- * founder decides. Test calls are left out. `ops:manage`, like Response time.
+ * them. Test calls are left out. `ops:manage`, like Response time.
  */
 export function ReplySpeedScreen() {
   const [weeks, setWeeks] = useKeptState<number>("ops.reply-speed:weeks", 4);
@@ -97,7 +96,6 @@ export function ReplySpeedScreen() {
     facts: data
       ? [
           { key: "clients", label: "Clients with calls", value: String(data.clients) },
-          { key: "public", label: "Public page switched on", value: data.public_page_enabled ? "yes" : "no" },
           {
             key: "this_week",
             label: "This week's usual wait per language",
@@ -118,7 +116,7 @@ export function ReplySpeedScreen() {
   return (
     <PageStack className="relative">
       <CampaignTop list />
-      <PageTop status={data && !data.public_page_enabled ? <StatusPill tone="neutral">Not public</StatusPill> : undefined} />
+      <PageTop status={data ? <StatusPill tone="neutral">Not public</StatusPill> : undefined} />
       {access.refused ? (
         <Panel>
           <Refused reason={access.reason} />
@@ -135,13 +133,6 @@ export function ReplySpeedScreen() {
               options={WEEK_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} weeks` }))}
             />
           </div>
-          {data?.public_page_enabled ? (
-            <Panel>
-              <NoticeBox tone="warn" title="Set to public, but no public page exists yet">
-                <p>Nothing here is shown outside this console.</p>
-              </NoticeBox>
-            </Panel>
-          ) : null}
           <div className="flex min-w-0 flex-col gap-3">
             {data && report.error == null && rows.length > 0 ? (
               <ListCard>

@@ -130,7 +130,8 @@ KYC_DOCUMENT_KINDS = ("cin", "llpin", "gstin", "udyam", "shop_establishment", "t
 # `engine/fake.py` is a shipped adapter: no vendor's DigiLocker contract is readable from
 # this environment, so it is the only thing that can exercise the seam end to end, and a
 # result it produces has to be storable or the test proves nothing about the write.
-# `digilocker` is the government's own platform, asked directly (D-1213); `setu` is a company.
+# `digilocker` is the government's own platform, asked directly (D-1213). `setu`, `digio` and
+# `sandbox` have no adapter and stay for the records that may name them.
 KYC_PROVIDERS = ("setu", "digio", "cashfree", "sandbox", "fake", "digilocker")
 # The vocabularies of `carrier_compliance_applications` (migrations c7a4f9e15b03,
 # d4a7b2c91e30), kept for the ORM's CHECKs while the table is kept (hard rule 8).

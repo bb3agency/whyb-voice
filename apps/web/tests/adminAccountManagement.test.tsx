@@ -550,8 +550,7 @@ const ERASED = {
       // different sentences rather than rendering a `0` for both.
       caller_vectors_erased: 812,
       caller_memories_erased: 19,
-      // The managed-retrieval box's own count, on the same footing as the two above: a
-      // number is a proof that looked, `null` is a proof from before that store existed.
+      // Only a certificate written before D-1406 carries a number here.
       indexed_documents_purged: 37,
     },
     recording_hold_until: "2026-11-15T18:45:00Z",

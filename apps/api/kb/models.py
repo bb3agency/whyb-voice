@@ -225,20 +225,12 @@ class KbChunk(PKMixin, TimestampMixin, Base):
 
 
 class KbIndexDocument(PKMixin, TimestampMixin, Base):
-    """What the EXTERNAL search index (box 3) holds for one published chunk.
+    """What an outside search index was sent for one published chunk: ids and a digest, never
+    the client's words.
 
-    Migration `b5e83f21c4d7` carries the long form; the two properties worth reading here:
-
-    **NOTHING IS A FOREIGN KEY EXCEPT THE TENANT.** `agent_id`, `source_id` and
-    `document_id` are plain columns on purpose. Retention DELETEs `kb_sources`
-    (`workers/retention._KB_EXPIRE_SQL`) and `kb_chunks` cascades away with it — but the
-    vendor's copy does not, and a row that cascaded would destroy the only record that box 3
-    still holds the document. A row whose chunk is gone IS the instruction to withdraw it
-    (`retrieval/supermemory_index._ORPHAN_SQL`), which a cascade would silently delete.
-
-    **IT HOLDS NO CONTENT, ONLY A DIGEST OF IT.** `content_sha256` is over the chunk's text
-    and its English gloss, so a late gloss moves it and the sweep re-sends the document. The
-    client's prose lives once, on `kb_documents` — `KbChunk`'s rule, for `KbChunk`'s reason.
+    Nothing writes or reads it any more (D-1406); it is dropped in a later release (hard rule
+    8). Until then an erased account's rows are deleted by
+    `workers/account_words.erase_account_words`.
     """
 
     __tablename__ = "kb_index_documents"
@@ -250,9 +242,7 @@ class KbIndexDocument(PKMixin, TimestampMixin, Base):
     #: DEPRECATED (D-689): NULL for every document written since; dropped later.
     agent_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True), nullable=True)
     source_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
-    #: The chunk this document is, and the id sent as the vendor's client-supplied document
-    #: id (`supermemory_wire.WireContract.document_id_key`, ASSUMED) so a withdrawal can
-    #: address what an ingest wrote.
+    #: The chunk (`kb_documents.id`) the row is about.
     document_id: Mapped[UUID] = mapped_column(PgUUID(as_uuid=True), nullable=False)
     content_sha256: Mapped[str] = mapped_column(Text, nullable=False)
     synced_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
