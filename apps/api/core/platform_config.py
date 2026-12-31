@@ -1046,6 +1046,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "commitment_prices": AppliesRule(LIVE),
     # Read on every wallet movement and wallet read (`billing/service.low_balance_line`).
     "wallet_low_balance_default_inr": AppliesRule(LIVE),
+    # Read on every call charged (`billing/service._calls_ran_past_credit`).
+    "calls_past_credit_alarm_inr": AppliesRule(LIVE),
     # Read by the weekly QA draw (`quality/sampling`); a week already drawn keeps its sample.
     "qa_sample_percent": AppliesRule(
         LIVE, "the next weekly draw uses it; weeks already drawn keep their sample"

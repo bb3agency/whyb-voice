@@ -136,6 +136,10 @@ LOW_BALANCE_JOB = "notify_low_balance"
 #: worker module and `workers/pipeline.py`'s backstop both import it from here.
 INBOUND_CUTOVER_JOB = "apply_inbound_credit_state"
 
+#: The job that alarms us, not the client, when calls have taken a wallet further below zero than
+#: `calls_past_credit_alarm_inr` (`apps/workers/wallet_alerts.py`, D-1375).
+CALLS_PAST_CREDIT_JOB = "alarm_calls_past_credit"
+
 #: The two lines a falling balance can cross, most severe first. `empty` is the one the
 #: dial gate acts on (`compliance.service.credits_exhausted` — `balance <= 0`); `low` is
 #: the warning band above it, which enforces nothing.
@@ -165,6 +169,29 @@ def crossed_zero(before: Decimal, after: Decimal) -> str | None:
     if before <= 0 < after:
         return "funded"
     return None
+
+
+async def _calls_ran_past_credit(
+    session: AsyncSession, *, tenant_id: UUID, before: Decimal, after: Decimal
+) -> bool:
+    """Did this call's charge, just written, take the wallet past our alarm line for the first
+    time since it last held credit?
+
+    A crossing alone would alarm again for a client who pays a little of what it owes and is
+    called past the line once more, so the ledger is asked whether an earlier entry since then
+    was already below it. No flag to set, and none to forget to clear."""
+    line = -get_settings().calls_past_credit_alarm_inr
+    if not before >= line > after:
+        return False
+    below = await session.scalar(
+        text(
+            "SELECT count(*) FROM credit_ledger WHERE tenant_id = :tid AND balance_after < :line "
+            "AND occurred_at > COALESCE((SELECT max(occurred_at) FROM credit_ledger "
+            "WHERE tenant_id = :tid AND balance_after > 0), '-infinity')"
+        ),
+        {"tid": tenant_id, "line": line},
+    )
+    return below == 1
 
 
 async def chosen_low_balance_line(session: AsyncSession, *, tenant_id: UUID) -> Decimal | None:
@@ -567,6 +594,20 @@ async def record_entry(
         from apps.api.campaigns.number_holds import queue_hold_settlement
 
         await queue_hold_settlement(session, tenant_id=tenant_id)
+    # Calls alone: rent, extra AI help, a refund or a dispute is not a call running on. A call
+    # under way is never cut for want of credit, so this is how far that has gone.
+    if (
+        reason == "usage"
+        and (meta or {}).get("kind") in (None, PLAYED_CALL_META_KIND)
+        and await _calls_ran_past_credit(
+            session, tenant_id=tenant_id, before=before, after=new_balance
+        )
+    ):
+        await enqueue_outbox(
+            session,
+            job=CALLS_PAST_CREDIT_JOB,
+            payload={"tenant_id": str(tenant_id), "balance_inr": str(new_balance)},
+        )
     line = await low_balance_line(session, tenant_id=tenant_id)
     level = crossed_downwards(before, new_balance, line)
     if level is not None:
@@ -4682,6 +4723,7 @@ __all__ = [
     "ADJUSTMENT_META_KIND",
     "ADJUSTMENT_REF_PREFIX",
     "BASE_OVERAGE_RUNG",
+    "CALLS_PAST_CREDIT_JOB",
     "CREDIT_EXPIRY_RESTATED_META_KIND",
     "GRANT_META_KIND",
     "GRANT_REF_PREFIX",

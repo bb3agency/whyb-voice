@@ -48,6 +48,7 @@ SETTINGS = (
     ("wallet_topup_min_inr", Decimal("100.00"), "1.00", "0.50", LIVE),
     ("wallet_topup_max_inr", Decimal("100000.00"), "1000000.00", "1000000.01", LIVE),
     ("wallet_low_balance_default_inr", Decimal("200.00"), "1.00", "0.99", LIVE),
+    ("calls_past_credit_alarm_inr", Decimal("600.00"), "1.00", "0.99", LIVE),
 )
 
 

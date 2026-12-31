@@ -58,7 +58,7 @@ from arq import Retry
 from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
-from apps.api.billing.display import display_count, display_inr
+from apps.api.billing.display import display_count, display_inr, exact_inr
 from apps.api.billing.dispute_hold import dispute_hold_active
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import (
@@ -72,6 +72,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.email_layout import LookName, Tone
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
+from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import tenant_session
 from apps.api.forwarding.switch_off import switch_off_words
@@ -311,4 +312,28 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     return "sent"
 
 
-__all__ = ["RETRY_BACKOFF_S", "compose", "notify_low_balance"]
+async def alarm_calls_past_credit(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    """Alarm OUR team that a client's calls have run further past its credit than we allow
+    (D-1375). The ledger promises it once until the client has credit again
+    (`billing.service._calls_ran_past_credit`); `workers/inbound_cutover` closes it then.
+
+    Asked here and not at the ledger: whether this client pays from a wallet at all."""
+    del ctx
+    tenant_id = UUID(str(payload["tenant_id"]))
+    owed = -Decimal(str(payload["balance_inr"]))
+    async with tenant_session(tenant_id) as session:
+        if await plan_tier_of(session, tenant_id) not in PREPAID_TIERS:
+            return "not_prepaid"
+    alert(
+        "CORE_LOGIC",
+        "calls_past_credit",
+        detail=f"This client's calls have taken it {exact_inr(owed)} past its credit, and we are "
+        f"told at {exact_inr(get_settings().calls_past_credit_alarm_inr)}. New calls are already "
+        "stopped. A call still running is not cut and adds to it when it ends. Ask the client to "
+        "add credit: the next payment goes to this first.",
+        tenant_id=str(tenant_id),
+    )
+    return "alarmed"
+
+
+__all__ = ["RETRY_BACKOFF_S", "alarm_calls_past_credit", "compose", "notify_low_balance"]
