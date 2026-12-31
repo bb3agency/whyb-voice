@@ -227,3 +227,20 @@ def test_awkward_text_is_read_in_the_time_its_length_takes() -> None:
     table = from_text("1" + " (" * 100_000 + "1" * 13)
     assert time.perf_counter() - began < 5
     assert len(table.rows) == 1
+
+
+@pytest.mark.parametrize("label", ["no", "ph.", "mob no", "whats app"])
+def test_a_long_gap_after_a_label_is_read_in_the_time_its_length_takes(label: str) -> None:
+    began = time.perf_counter()
+    table = from_text(label + " " * 100_000 + "x 99000 00001")
+    assert time.perf_counter() - began < 5
+    assert len(table.rows) == 1
+
+
+@pytest.mark.parametrize(
+    "written",
+    ["Ravi ph 9900000001", "Ravi Ph. No.: 9900000001", "Ravi mobile no - 9900000001"],
+)
+def test_a_label_before_the_number_is_not_part_of_the_name(written: str) -> None:
+    table = from_text(written)
+    assert table.rows[0][1] == "Ravi"
