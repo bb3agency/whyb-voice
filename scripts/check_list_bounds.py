@@ -96,9 +96,9 @@ _PIN_CARD = BoundedByConstruction(
 #: The promo check (D-943): one report, its findings cut to `call_purpose.MAX_FINDINGS`.
 _ONE_JOURNEY = BoundedByConstruction(
     by=(
-        "one client's numbers, read with LIMIT `campaigns/new_numbers.MAX_NUMBERS`; its forwarded "
-        "lines, capped at `forwarding.models.MAX_LINES`; and its certificates and the phone "
-        "company's list of them, one per slot of `kyc_documents` and one per certificate kind."
+        "one client's numbers, read with LIMIT `campaigns/new_numbers.MAX_NUMBERS`; and its "
+        "certificates and the phone company's list of them, one per slot of `kyc_documents` and "
+        "one per certificate kind."
     )
 )
 _PROMO_FINDINGS = BoundedByConstruction(
@@ -851,15 +851,10 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     # --- forwarded lines (D-746) ------------------------------------------------------------
     # --- D-1117: one client's way to its new number --------------------------------------
-    "GET /v1/new-number": _ONE_JOURNEY,
-    "POST /v1/new-number/start": _ONE_JOURNEY,
-    "POST /v1/new-number/callers-told": _ONE_JOURNEY,
     "GET /v1/admin/new-numbers/{tenant_id}": _ONE_JOURNEY,
     "POST /v1/admin/new-numbers/{tenant_id}/application": _ONE_JOURNEY,
     "PUT /v1/admin/new-numbers/{tenant_id}/application": _ONE_JOURNEY,
     "POST /v1/admin/new-numbers/{tenant_id}/application/check": _ONE_JOURNEY,
-    "POST /v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": _ONE_JOURNEY,
-    "PUT /v1/admin/new-numbers/{tenant_id}/engine": _ONE_JOURNEY,
     "GET /v1/forwarding": BoundedByConstruction(
         by=(
             "lines capped at `forwarding.models.MAX_LINES` per client, refused at create; "
