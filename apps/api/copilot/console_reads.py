@@ -84,7 +84,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import ADMIN_ROLES, role_has
 from apps.api.core.shares import percent_words
 from apps.api.crm import service as crm_service
-from apps.api.crm.attention import attention_queue, failed_deliveries
+from apps.api.crm.attention import attention_queue, missed_deliveries
 from apps.api.crm.lead_definition import stage_name
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.ingest.service import SourceCaller, list_lead_sources, source_callers
@@ -878,7 +878,7 @@ async def _integrations_status(
 ) -> str:
     """The Lead sources and Integrations screens' reads: `list_lead_sources`, the
     lead-calling plan and its held leads (`ingest.lead_policy`), the endpoint list route
-    function, `failed_deliveries`, and whether a Google account is connected for Sheets.
+    function, `missed_deliveries`, and whether a Google account is connected for Sheets.
     Endpoint addresses are reduced to their host; secrets are never read."""
     del args
     from urllib.parse import urlsplit
@@ -951,11 +951,9 @@ async def _integrations_status(
         else "Google Sheets: not connected; the person connects Google on the Integrations "
         "screen themselves."
     )
-    failures = await failed_deliveries(session, limit=5)
-    lines.append(f"Deliveries that did not arrive recently: {failures.total}.")
-    lines.extend(
-        _clean(f"- {item.title}") + f" [delivery_id {item.id}]" for item in failures.items[:5]
-    )
+    missed, missed_in_all = await missed_deliveries(session, limit=5)
+    lines.append(f"Deliveries that did not arrive recently: {missed_in_all}.")
+    lines.extend(_clean(f"- {item.title}") + f" [delivery_id {item.id}]" for item in missed)
     lines.append(
         "A new source's address and secret, and a new endpoint's secret, are shown once to "
         "the person who confirms; Meta Lead Ads is set up on the Sources and hours screen. "
@@ -968,6 +966,10 @@ async def _integrations_status(
 
 
 # --- needs_attention -------------------------------------------------------------------
+
+
+#: What an item's id is of, where its kind does not say: a line stands for a whole destination.
+_ATTENTION_ID: Final = {"delivery_failed": "endpoint"}
 
 
 async def _needs_attention(
@@ -985,7 +987,11 @@ async def _needs_attention(
     lines = [f"{queue['total']} thing(s) need attention ({counts}):"]
     lines.extend(
         _clean(f"- {item['kind']}: {item['title']} — {item['detail']}")
-        + (f" [{item['kind']}_id {item['id']}]" if item.get("id") else "")
+        + (
+            f" [{_ATTENTION_ID.get(item['kind'], item['kind'])}_id {item['id']}]"
+            if item.get("id")
+            else ""
+        )
         for item in queue["items"]
     )
     return "\n".join(lines)

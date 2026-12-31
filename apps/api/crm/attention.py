@@ -460,10 +460,14 @@ _DELIVERY_PLACE: dict[str, str] = {
 }
 
 
-def delivery_title(kind: str, event_type: str) -> str:
+def delivery_title(kind: str, event_type: str, *, missed: int = 1) -> str:
     """`A new lead did not reach your spreadsheet`: the event in the owner's words
-    (`integrations.service.EVENT_WORDS`), never its wire name."""
-    what = EVENT_WORDS.get(event_type, "An update")
+    (`integrations.service.EVENT_WORDS`), never its wire name. Several say how many instead."""
+    what = (
+        EVENT_WORDS.get(event_type, "An update")
+        if missed == 1
+        else f"{display_count(missed)} updates"
+    )
     return f"{what} did not reach {_DELIVERY_PLACE.get(kind, 'your system')}"
 
 
@@ -587,43 +591,50 @@ def delivery_why(
     return None
 
 
+#: What did not arrive in the window. Scoped through `outbound_webhooks` because
+#: `webhook_deliveries` has no RLS policy of its own by design (migration 4be32bf3d12c); that join
+#: is also what words it per kind, since `kind` lives on the endpoint.
+_MISSED_SQL: Final = (
+    "FROM webhook_deliveries d JOIN outbound_webhooks w ON w.id = d.endpoint_id "
+    "WHERE d.direction = 'out' AND d.status = 'failed' "
+    f"  AND d.last_at > now() - interval '{WINDOW_DAYS} days' "
+)
+
+#: The Integrations page's log of one destination, narrowed to what did not arrive
+#: (`integrations/anchors.MISSED_ANCHOR`).
+_MISSED_HREF: Final = "/integrations#missed-"
+
+
 async def failed_deliveries(
     session: AsyncSession, *, limit: int = DEFAULT_LIMIT
 ) -> AttentionSource:
-    """Outbound deliveries that did not arrive (D-23) — BOTH kinds, worded per kind.
+    """The destinations something did not reach (D-23), one line each with how many (D-1372).
 
-    Scoped through `outbound_webhooks` because `webhook_deliveries` has no RLS policy
-    of its own by design — see migration 4be32bf3d12c. That join is also what makes the
-    per-kind wording possible: `kind` lives on the endpoint, not on the delivery.
+    A line for each missed item buried everybody waiting for a call under one CRM that was down
+    for a day. The items are kept as they were, each with its own reason and Send again, on the
+    page the line opens. The line's own words are the newest one's.
 
-    The two kinds fail in genuinely different ways and the copy has to follow. A webhook
-    failure is a statement about a server the client operates ("returns 2xx"); a sheets
-    failure is usually a statement about a SHARING decision they made in a Google UI, and
-    telling them to check their HTTP status codes would be advice about a thing they do
-    not have. Same queue, same query, same row shape — only the sentence differs.
+    Webhooks and sheets fail in different ways and the copy follows: a webhook failure is a
+    statement about a server the client operates, a sheet's usually about sharing.
     """
     rows = (
         await session.execute(
             text(
-                "SELECT d.id, d.event_type, d.attempts, d.last_at, d.source, w.kind, d.reason, "
-                "  count(*) OVER () AS matching "
-                "FROM webhook_deliveries d JOIN outbound_webhooks w ON w.id = d.endpoint_id "
-                "WHERE d.direction = 'out' AND d.status = 'failed' "
-                f"  AND d.last_at > now() - interval '{WINDOW_DAYS} days' "
-                "ORDER BY d.last_at DESC LIMIT :limit"
+                "SELECT endpoint_id, event_type, attempts, last_at, source, kind, reason, missed, "
+                "  count(*) OVER () AS matching FROM ("
+                "SELECT d.endpoint_id, d.event_type, d.attempts, d.last_at, d.source, w.kind, "
+                "  d.reason, count(*) OVER (PARTITION BY d.endpoint_id) AS missed, "
+                "  row_number() OVER (PARTITION BY d.endpoint_id "
+                "    ORDER BY d.last_at DESC, d.id DESC) AS place "
+                f"{_MISSED_SQL}) AS each WHERE place = 1 "
+                "ORDER BY last_at DESC LIMIT :limit"
             ),
             {"limit": limit},
         )
     ).all()
     items: list[AttentionItem] = []
-    for delivery_id, event_type, attempts, last_at, source, kind, reason, _matched in rows:
-        title = delivery_title(str(kind), str(event_type))
-        detail = delivery_failure_detail(
-            kind=str(kind), source=source, reason=reason, attempts=int(attempts or 1)
-        )
-        # `rule` is what the client-facing screens group and filter on. Naming the reason
-        # here is what lets a support person see six identical `sheet_not_shared` rows and
-        # fix one thing.
+    for endpoint_id, event_type, attempts, last_at, source, kind, reason, missed, _all in rows:
+        # `rule` is what the client-facing screens group and filter on.
         if kind == "google_sheets":
             rule = reason if reason in SHEET_FAILURE_REMEDIES else None
         elif kind == "leadsquared":
@@ -633,15 +644,41 @@ async def failed_deliveries(
         items.append(
             AttentionItem(
                 kind="delivery_failed",
-                id=str(delivery_id),
-                title=title,
-                detail=detail,
+                id=str(endpoint_id),
+                title=delivery_title(str(kind), str(event_type), missed=int(missed)),
+                detail=delivery_failure_detail(
+                    kind=str(kind), source=source, reason=reason, attempts=int(attempts or 1)
+                ),
                 rule=rule,
                 occurred_at=last_at,
-                href="/integrations",
+                href=f"{_MISSED_HREF}{endpoint_id}",
             )
         )
     return AttentionSource(kind="delivery_failed", items=items, total=_matching(rows))
+
+
+@dataclass(frozen=True, slots=True)
+class MissedDelivery:
+    id: UUID
+    title: str
+
+
+async def missed_deliveries(
+    session: AsyncSession, *, limit: int
+) -> tuple[list[MissedDelivery], int]:
+    """The newest things that did not arrive, one by one, and how many there are in all: what a
+    single one is sent again by."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT d.id, d.event_type, w.kind, count(*) OVER () AS matching "
+                f"{_MISSED_SQL} ORDER BY d.last_at DESC, d.id DESC LIMIT :limit"
+            ),
+            {"limit": limit},
+        )
+    ).all()
+    missed = [MissedDelivery(UUID(str(r[0])), delivery_title(str(r[2]), str(r[1]))) for r in rows]
+    return missed, _matching(rows)
 
 
 #: The next dial tick closes a campaign whose last call is over
@@ -1985,6 +2022,7 @@ __all__ = [
     "WINDOW_DAYS",
     "AttentionItem",
     "AttentionSource",
+    "MissedDelivery",
     "attention_queue",
     "blocked_leads",
     "bookings_waiting",
@@ -1998,6 +2036,7 @@ __all__ = [
     "hot_leads",
     "knowledge_waiting",
     "low_credit",
+    "missed_deliveries",
     "papers_refused",
     "rights_requests_due",
     "save_number_message",

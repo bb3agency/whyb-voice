@@ -1,5 +1,5 @@
-import { fireEvent, render as renderPlain, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render as renderPlain, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
 import { AuthHeading } from "@/components/authPage";
@@ -109,6 +109,47 @@ describe("recent deliveries", () => {
   it("keeps the filters once a destination exists", async () => {
     await render();
     expect(await screen.findByRole("combobox", { name: "Result" })).toBeTruthy();
+  });
+});
+
+describe("a link to what one place missed", () => {
+  const path = `/v1/integrations/deliveries?endpoint_id=${ENDPOINT.id}&status=failed&limit=200`;
+  const missed = Array.from({ length: 5 }, (_, at) => ({
+    id: `d${at}`,
+    event_type: "lead.created",
+    status: "failed",
+    attempts: 8,
+    first_at: "2026-12-29T09:00:00Z",
+    last_at: "2026-12-30T09:00:00Z",
+    payload_stored: true,
+    next_attempt_at: null,
+    resendable: true,
+    is_test: false,
+    endpoint_id: ENDPOINT.id,
+    why: "Your endpoint answered HTTP 503 each time (we tried 8 times).",
+  }));
+  afterEach(() => window.history.replaceState(null, "", window.location.pathname));
+
+  it("opens the log on every one of them, from Needs attention", async () => {
+    window.history.replaceState(null, "", `#missed-${ENDPOINT.id}`);
+    await render({ [path]: missed });
+    const log = await screen.findByRole("list", { name: "Delivery log" });
+    expect(within(log).getAllByRole("button", { name: /^Send again/ })).toHaveLength(5);
+    // A reload must not undo a filter chosen since.
+    await waitFor(() => expect(window.location.hash).toBe("#deliveries"));
+  });
+
+  it("opens it from the bell too, on the page itself", async () => {
+    await render({ [path]: missed });
+    await screen.findByRole("combobox", { name: "Result" });
+    renderPlain(
+      <a href={`${window.location.pathname}#missed-${ENDPOINT.id}`} onClick={(event) => event.preventDefault()}>
+        5 updates did not reach your system
+      </a>,
+    );
+    fireEvent.click(screen.getByText("5 updates did not reach your system"));
+    const log = await screen.findByRole("list", { name: "Delivery log" });
+    expect(within(log).getAllByRole("button", { name: /^Send again/ })).toHaveLength(5);
   });
 });
 

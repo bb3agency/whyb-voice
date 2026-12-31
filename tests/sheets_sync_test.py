@@ -623,7 +623,7 @@ async def test_an_append_waiting_for_its_retry_is_not_shown_as_failed(
 
     async with tenant_session(tenant_id) as session:
         queue = await failed_deliveries(session)
-        assert str(delivery_id) not in [item.id for item in queue.items]
+        assert queue.items == []
         with pytest.raises(ProblemError) as refused:
             await service.resend_delivery(session, delivery_id=delivery_id)
         assert refused.value.code == "delivery_not_failed"

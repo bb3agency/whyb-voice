@@ -175,6 +175,8 @@ export type DeliveryFilters = {
   endpointId?: string;
   status?: DeliveryStatus;
   event?: OutboundEvent;
+  /** How many of the last ones; the server's 50 where not said, 200 at most. */
+  limit?: number;
 };
 
 export function useDeliveries(
@@ -186,6 +188,7 @@ export function useDeliveries(
   if (filters.endpointId) query.set("endpoint_id", filters.endpointId);
   if (filters.status) query.set("status", filters.status);
   if (filters.event) query.set("event", filters.event);
+  if (filters.limit) query.set("limit", String(filters.limit));
   const search = query.toString();
   return useQuery({
     // The unfiltered list keeps its key, so every invalidation of "deliveries" reaches both.

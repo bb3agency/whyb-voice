@@ -315,7 +315,7 @@ def test_phone_alerts() -> None:
 @pytest.mark.parametrize("event_type", [*EVENT_TYPES, "lead.someday"])
 @pytest.mark.parametrize("kind", ["google_sheets", "leadsquared", "webhook"])
 def test_delivery_failed_titles(kind: str, event_type: str) -> None:
-    assert_clean(delivery_title(kind, event_type))
+    assert_clean(delivery_title(kind, event_type), delivery_title(kind, event_type, missed=12))
 
 
 def test_every_event_has_owner_words() -> None:
