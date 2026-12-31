@@ -3,6 +3,7 @@ it missed; each of them stays where it was, to be sent again once."""
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -11,11 +12,24 @@ from apps.api.copilot.console_reads import _ATTENTION_ID
 from apps.api.core.errors import ProblemError
 from apps.api.crm.attention import attention_queue, failed_deliveries, missed_deliveries
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.integrations import service
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.sheets_sync_test import _tenant_with_sheet
+
+#: The messages this file made: every dispatcher reads that queue whole, so none may stay.
+_SEEDED: list[UUID] = []
+
+
+@pytest.fixture(autouse=True)
+async def _nothing_left_in_the_queue() -> AsyncIterator[None]:
+    yield
+    async with untenanted_session() as session:
+        await session.execute(
+            text("DELETE FROM outbox_messages WHERE id = ANY(:ids)"), {"ids": _SEEDED}
+        )
+    _SEEDED.clear()
 
 
 async def _crm(session: AsyncSession, tenant_id: UUID) -> UUID:
@@ -36,6 +50,7 @@ async def _failed(
 ) -> UUID:
     """One delivery that ran out of tries, with the message that carried it still held."""
     delivery_id, message_id = uuid7(), uuid7()
+    _SEEDED.append(message_id)
     await session.execute(
         text(
             "INSERT INTO outbox_messages (id, job, payload, status) VALUES "
