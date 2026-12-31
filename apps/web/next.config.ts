@@ -165,8 +165,10 @@ function publicHost(): string {
 /**
  * Client addresses that moved, and where each one's reader goes. Answered before anything is
  * drawn: a `redirect()` in the route's own file waits behind `app/c/[slug]/loading.tsx`, which has
- * already been sent, so the reader saw an empty page first. The query rides along, and a parameter
- * named here wins over the one the old link carried.
+ * already been sent, so the reader saw an empty page first. The query rides along (`view=admin` keeps
+ * an operator's view-as session), and a parameter named here wins over the one the old link carried.
+ * An address stays here for good: bookmarks, sent emails and the server's own links (`/credits`)
+ * still name it, and no page stands behind it.
  */
 const MOVED: Record<string, string> = {
   credits: "billing?tab=credits",
