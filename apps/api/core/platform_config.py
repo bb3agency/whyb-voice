@@ -686,6 +686,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "appointment_calendar_poll_minutes": AppliesRule(LIVE),
     "appointment_calendar_new_events": AppliesRule(LIVE),
     # D-1163: the same, and on each after-call reading.
+    "new_lead_retries": AppliesRule(LIVE),
+    "new_lead_retry_minutes": AppliesRule(LIVE),
     "callback_wait_round_minutes": AppliesRule(LIVE),
     # D-1244: read through `get_settings()` on each after-call reading.
     "hung_up_early_max_answers": AppliesRule(LIVE),

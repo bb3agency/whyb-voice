@@ -2058,6 +2058,19 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="Hellos and the phone company's message are not counted. The call reads Answered, "
         "or Needs you when the business owes them something.",
     ),
+    "new_lead_retries": _m(
+        "calling-limits",
+        "limits",
+        "Call a new person again",
+        "How many more tries when a new person does not pick up.",
+        details="For new clients. Each client can change its own.",
+    ),
+    "new_lead_retry_minutes": _m(
+        "calling-limits",
+        "limits",
+        "Between those tries",
+        "How long to wait before calling a new person again.",
+    ),
     "callback_wait_round_minutes": _m(
         "calling-limits",
         "limits",
@@ -4061,6 +4074,8 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "appointment_calendar_days": ControlHint(unit="days", help="7 to 365."),
     "appointment_calendar_poll_minutes": ControlHint(unit="minutes", help="5 to 1440."),
     "hung_up_early_max_answers": ControlHint(unit="answers", help="1 to 20."),
+    "new_lead_retries": ControlHint(unit="calls", help="0 to 3."),
+    "new_lead_retry_minutes": ControlHint(unit="minutes", help="10 to 1440 (a day)."),
     "callback_wait_round_minutes": ControlHint(unit="minutes", help="1 to 30."),
     "callback_morning_hour": ControlHint(unit="o'clock", help="9 to 11."),
     "callback_afternoon_hour": ControlHint(unit="o'clock, 24-hour", help="12 to 16 (4 pm)."),

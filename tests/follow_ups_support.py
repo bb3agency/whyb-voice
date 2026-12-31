@@ -26,7 +26,7 @@ async def set_new_lead_call(tenant_id: UUID, **call: Any) -> UUID:
             )
         )
         row = await service.get(session, follow_up_id)
-        step = {**runner.DEFAULT_NEW_LEAD_STEPS[0], **_jsonable(call)}
+        step = {**runner.new_lead_steps()[0], **_jsonable(call)}
         row = await service.save_draft(
             session,
             follow_up_id,

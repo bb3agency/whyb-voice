@@ -110,6 +110,4 @@ async def test_the_frozen_defaults_match_the_definition() -> None:
     revision = _revision()
     assert json.loads(revision._SETTINGS) == d.dump_settings(d.Settings())
     assert json.loads(revision._TRIGGER) == d.dump_trigger(d.NewLeadTrigger(kind="new_lead"))
-    assert d.dump_steps(d.load_steps(runner.DEFAULT_NEW_LEAD_STEPS)) == (
-        runner.DEFAULT_NEW_LEAD_STEPS
-    )
+    assert d.dump_steps(d.load_steps(runner.new_lead_steps())) == (runner.new_lead_steps())

@@ -45,6 +45,7 @@ from apps.api.callbacks.service import LIVE_STATUSES
 from apps.api.callbacks.service import book as book_callback
 from apps.api.compliance.service import NO_CONSENT_RECORD_RULE
 from apps.api.core.logging import get_logger
+from apps.api.core.settings import get_settings
 from apps.api.crm.note_language import callers_words, in_callers_words
 from apps.api.crm.outcomes import being_written_sql, normalise, said_no_sql, unserved_sql
 from apps.api.db.base import uuid7
@@ -221,20 +222,22 @@ def matching_new_lead_follow_up(
     return None
 
 
-#: What "Call new leads" is for an account that never had a calling plan: call at once with
-#: the lead's own agent, no retries (the old `lead_policy.DEFAULT_PLAN`).
-DEFAULT_NEW_LEAD_STEPS: Final = [
-    {
-        "id": "s1",
-        "kind": "call",
-        "agent_id": None,
-        "wait_minutes": 0,
-        "wait_seconds": 0,
-        "retries": 0,
-        "retry_minutes": 60,
-        "next": {"answered": None, "not_reached": None},
-    }
-]
+def new_lead_steps(agent_id: UUID | None = None) -> list[dict[str, Any]]:
+    """What "Call new leads" is for an account that chose nothing: call at once with the lead's own
+    agent, and again as the console says when they do not pick up (D-1401)."""
+    platform = get_settings()
+    return [
+        {
+            "id": "s1",
+            "kind": "call",
+            "agent_id": None if agent_id is None else str(agent_id),
+            "wait_minutes": 0,
+            "wait_seconds": 0,
+            "retries": platform.new_lead_retries,
+            "retry_minutes": platform.new_lead_retry_minutes,
+            "next": {"answered": None, "not_reached": None},
+        }
+    ]
 
 
 async def ensure_call_new_leads(session: AsyncSession, *, tenant_id: UUID) -> bool:
@@ -271,7 +274,7 @@ async def ensure_call_new_leads(session: AsyncSession, *, tenant_id: UUID) -> bo
             "settings) SELECT :vid, tenant_id, id, 1, CAST(:steps AS jsonb), trigger, settings "
             "FROM follow_ups WHERE id = :fid"
         ),
-        {"vid": version_id, "fid": follow_up_id, "steps": json.dumps(DEFAULT_NEW_LEAD_STEPS)},
+        {"vid": version_id, "fid": follow_up_id, "steps": json.dumps(new_lead_steps())},
     )
     await session.execute(
         text(
@@ -2430,6 +2433,7 @@ __all__ = [
     "load_run",
     "matching_new_lead_follow_up",
     "new_lead_follow_up",
+    "new_lead_steps",
     "on_call_ended",
     "parse_callback_key",
     "record",

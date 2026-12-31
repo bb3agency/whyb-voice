@@ -208,7 +208,7 @@ account's **Lead sources & hours** and the campaign-free gate, and every WhatsAp
 
 | key | trigger | steps |
 | - | - | - |
-| `call_new_leads` | new lead, any source | call (the account's calling agent, wait, retries from the old plan) |
+| `call_new_leads` | new lead, any source | call; not reached: again `new_lead_retries` times, `new_lead_retry_minutes` apart (console: 2, 60; D-1401) |
 | `qualify_new_leads` | new lead | call → decide: interested → assign + tell team; call back → wait 1 day → call; not interested → set lost; not reached → WhatsApp "we tried to reach you" |
 | `missed_call_callback` | call ended, inbound, missed | wait 5 minutes → call → decide |
 | `appointment_reminder` (not offered where bookings remind of themselves) | lead date `visit_date`, -1 day, 10:00 | WhatsApp reminder → wait 3 hours → call |

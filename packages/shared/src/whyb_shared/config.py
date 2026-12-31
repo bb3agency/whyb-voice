@@ -1140,6 +1140,10 @@ class Settings(BaseSettings):
     #: A caller who names a call-back day but no time is offered this call's own time of day
     #: on that day, rounded up to this many minutes (`calling_window.offer_on_day`, D-1088).
     callback_offer_round_minutes: int = Field(default=30, ge=1, le=60)
+    #: How a new person who does not pick up is tried again, in what each new account is given and
+    #: in the ready-made Follow-ups (D-1401); each client can change its own.
+    new_lead_retries: int = Field(default=2, ge=0, le=3)
+    new_lead_retry_minutes: int = Field(default=60, ge=10, le=1440)
     #: A call-back asked for "in ten minutes" is booked at the next this many minutes of the clock
     #: (`calling_window.slot_after`, D-1163).
     callback_wait_round_minutes: int = Field(default=5, ge=1, le=30)

@@ -232,6 +232,9 @@ def build(account: _Account) -> list[Starter]:
 
 
 def _lead_starters(account: _Account) -> list[Starter]:
+    # Imported here: the runner reads this module for the name it gives.
+    from apps.api.follow_ups import runner
+
     agent = str(account.agent or NIL)
     template = str(account.template or NIL)
     owner = str(account.owner or NIL)
@@ -243,6 +246,7 @@ def _lead_starters(account: _Account) -> list[Starter]:
     decide: dict[str, str] = dict.fromkeys(interested_keys(account.outcomes), "s3")
     decide["call_back_booked"] = "s5"
     decide[NOT_INTERESTED] = "s7"
+    [first] = runner.new_lead_steps()
 
     return [
         Starter(
@@ -250,7 +254,7 @@ def _lead_starters(account: _Account) -> list[Starter]:
             name=call_new_name(account.people),
             description="Call everybody new as soon as they arrive.",
             trigger=d.NewLeadTrigger(kind="new_lead"),
-            steps=_steps([{"id": "s1", "kind": "call", "agent_id": agent}]),
+            steps=_steps(runner.new_lead_steps(UUID(agent))),
             settings=d.Settings(),
             available=not account.has_call_new_leads,
             needs=needs("outbound_agent"),
@@ -269,6 +273,8 @@ def _lead_starters(account: _Account) -> list[Starter]:
                         "id": "s1",
                         "kind": "call",
                         "agent_id": agent,
+                        "retries": first["retries"],
+                        "retry_minutes": first["retry_minutes"],
                         "next": {"answered": "s2", "not_reached": "s8"},
                     },
                     {"id": "s2", "kind": "decide", "on": decide},
