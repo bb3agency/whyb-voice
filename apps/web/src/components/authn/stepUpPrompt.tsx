@@ -65,6 +65,7 @@ import {
   subscribeToStepUpPrompt,
 } from "@/lib/authn/stepUpPrompt";
 import { useFocusTrap } from "@/lib/focusTrap";
+import { say } from "@/lib/words/say";
 
 /**
  * The modal on the `z-reauth` layer (above `z-modal`), held to a fixed top at every width
@@ -281,7 +282,7 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
             className="flex items-center gap-2 text-heading text-ink"
           >
             <ShieldCheck aria-hidden className="h-4 w-4" />
-            Confirm it is still you
+            {say("Confirm it is still you")}
           </h2>
         </div>
 
@@ -299,7 +300,7 @@ export function StepUpPrompt({ realm = "admin" }: { realm?: "admin" | "client" }
                 <AuthProblemNotice error={error} />
                 <ActionButton status={sending ? "pending" : "idle"} pendingLabel="Sending…" onClick={send}>
                   <Mail aria-hidden className="h-4 w-4" />
-                  Email me a code
+                  {say("Email me a code")}
                 </ActionButton>
               </>
             ) : (

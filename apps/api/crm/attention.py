@@ -1706,6 +1706,7 @@ async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT)
     items = []
     for row in rows:
         who = _who(row[1], words)
+        booked = f"Booked for {_day_and_time(row[3])}."
         wanted = f" They asked for {_day_and_time(row[4])}." if row[4] is not None else ""
         items.append(
             AttentionItem(
@@ -1714,7 +1715,7 @@ async def bookings_waiting(session: AsyncSession, *, limit: int = DEFAULT_LIMIT)
                 title=f"{who} wants another time"
                 if row[2] == "wants_time"
                 else f"{who} did not answer the reminder",
-                detail=f"Booked for {_day_and_time(row[3])}.{wanted}",
+                detail=f"{booked}{wanted}",
                 rule=None,
                 occurred_at=row[5],
                 href="/appointments",

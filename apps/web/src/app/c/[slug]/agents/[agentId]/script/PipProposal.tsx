@@ -12,6 +12,7 @@ import { TEXT_ACTION_SM } from "@/components/console/section";
 import { NoticeBox } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+import { sayGiven } from "@/lib/words/say";
 
 import { isExamplePath, type LineWarning } from "./stepExamples";
 
@@ -71,7 +72,7 @@ export function LeftOutNotice({ parts: all, linesShown = true, canReview = false
 export function lineWarningsOf(parts: readonly LeftOutPart[]): LineWarning[] {
   return parts
     .filter((part) => part.unfixed && isExamplePath(part.part))
-    .map((part) => ({ path: part.part, message: part.rule }));
+    .map((part) => ({ path: part.part, message: sayGiven(part.rule) }));
 }
 
 function PartList({ parts }: { parts: LeftOutPart[] }) {
@@ -81,7 +82,7 @@ function PartList({ parts }: { parts: LeftOutPart[] }) {
       {parts.map((part, i) => (
         <li key={`${part.part}-${i}`} className="break-words [overflow-wrap:anywhere]">
           <span className="font-semibold">{part.label}</span>
-          {part.added ? " (not added)" : ""}: {part.rule}
+          {part.added ? " (not added)" : ""}: {sayGiven(part.rule)}
           <EditPart label={part.label} open={opens?.(part.part) ?? null} />
         </li>
       ))}

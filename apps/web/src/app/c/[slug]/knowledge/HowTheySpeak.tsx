@@ -53,6 +53,7 @@ import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { EVEN_ROWS, RowValue } from "@/components/console/rowValue";
+import { say } from "@/lib/words/say";
 import { FoldGroup, FoldSection, openFold } from "../campaigns/FoldSection";
 import { PipAskRefused, PipFailed } from "../campaigns/PipScriptStatus";
 import { SaidNames } from "./SaidNames";
@@ -113,7 +114,7 @@ function Overview({ data, canWrite, refusal, reload }: Props & { reload: () => P
   const [editing, setEditing] = useState(data.overview.trim() === "");
   const [text, setText] = useState(data.overview);
   const save = useSaveOverview(session);
-  useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved. Pip updates the training from it." });
+  useActionFeedback(save, { errorDisplay: "inline", successToast: say("Saved. Pip updates the training from it.") });
   // This business's own one-line description once its copy is written, a neutral one before.
   const placeholder = `For example: ${useVerticalExamples().businessLine}`;
   // What the edit began from: words saved elsewhere since then would be replaced by this save.

@@ -442,7 +442,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
         </Link>
         {mayEditLead.allowed ? (
           <button type="button" className={TEXT_ACTION} onClick={() => setAdding(true)}>
-            Add one by hand
+            {say("Add one by hand")}
           </button>
         ) : null}
         {mayDispatch.allowed ? (
@@ -725,7 +725,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
                 onClick={exportFile}
               >
                 <Download aria-hidden className="h-4 w-4" />
-                Download CSV
+                {say("Download CSV")}
               </ActionButton>
               <PageMenu label={say("More for your {people}", { people: own.people })} busy={false} items={itsMenu} />
             </span>
@@ -895,7 +895,7 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
 
             {leads.error && <ProblemNotice what={leads.data ? undefined : say("Your {people} did not load.", { people: own.people })} error={leads.error} onRetry={() => leads.refetch()} />}
             {/* The team list failing leaves the rows fine and only the owner picker dead. */}
-            {members.error != null && <ProblemNotice what="Your team did not load." error={members.error} onRetry={() => void members.refetch()} />}
+            {members.error != null && <ProblemNotice what={say("Your team did not load.")} error={members.error} onRetry={() => void members.refetch()} />}
           </div>
 
           {/* Loading and failure are one answer for both views. `leads.data` can survive a
@@ -916,12 +916,12 @@ export function LeadsScreen({ campaign }: { campaign?: OfCampaign } = {}) {
               <Panel className={IN_CARD}>
               <EmptyState
                 illustration={<EmptySketch kind="leads" />}
-                message={f.leadsOnly ? `No ${interested.leads} from this campaign yet.` : "It has called nobody yet."}
-                hint={f.leadsOnly ? "Anyone who shows interest on a call appears here." : undefined}
+                message={f.leadsOnly ? `No ${interested.leads} from this campaign yet.` : say("It has called nobody yet.")}
+                hint={f.leadsOnly ? say("Anyone who shows interest on a call appears here.") : undefined}
                 action={
                   f.leadsOnly && campaign.called ? (
                     <button type="button" className={SECONDARY_BUTTON} onClick={() => f.setLeadsOnly(false)}>
-                      See everyone it called
+                      {say("See everyone it called")}
                     </button>
                   ) : undefined
                 }

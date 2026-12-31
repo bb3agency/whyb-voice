@@ -12,6 +12,7 @@ import { useSupportContact, whatsAppHref } from "@/lib/api/helpContact";
 import { useClientRealm } from "@/lib/api/session";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { say } from "@/lib/words/say";
 
 import { TopicList } from "./TopicList";
 
@@ -30,18 +31,18 @@ export default function HelpIndexPage({ params }: { params: Promise<{ slug: stri
     <>
       <a href={`tel:${phone}`} className={SECONDARY_BUTTON}>
         <Phone aria-hidden className="h-4 w-4" />
-        Call us
+        {say("Call us")}
       </a>
       <a href={whatsAppHref(phone)} target="_blank" rel="noopener noreferrer" className={PRIMARY_BUTTON}>
         <MessageCircle aria-hidden className="h-4 w-4" />
-        Talk to us on WhatsApp
+        {say("Talk to us on WhatsApp")}
       </a>
     </>
   ) : contact ? (
     // No number answered yet: a person is still one press away.
     <a href={`mailto:${SUPPORT_EMAIL}`} className={PRIMARY_BUTTON}>
       <Mail aria-hidden className="h-4 w-4" />
-      Write to us
+      {say("Write to us")}
     </a>
   ) : null;
   return (

@@ -12,6 +12,7 @@ import { formatPhone } from "@/components/ui";
 import { useAnswerNumberAgain, useBlockedCallers, useStopAnsweringNumber } from "@/lib/api/blockedCallers";
 import type { Session } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
+import { say } from "@/lib/words/say";
 
 const HIDDEN = "This caller hid their number, so there is no number to stop.";
 
@@ -37,14 +38,14 @@ export function useStopAnswering(
   const action: GroupAction = held
     ? {
         id: "answer-again",
-        label: "Answer again",
+        label: say("Answer again"),
         icon: <Phone aria-hidden className="h-4 w-4" />,
         onSelect: () => answering.run(held.id),
         status: answering.status,
       }
     : {
         id: "stop-answering",
-        label: "Stop answering this number",
+        label: say("Stop answering this number"),
         icon: <PhoneOff aria-hidden className="h-4 w-4" />,
         onSelect: () => setAsking(true),
       };

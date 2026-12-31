@@ -27,6 +27,7 @@ import { MAX_PASSWORD_CHARS } from "@/lib/authn/password";
 import { AUTHN_CODES, codeOf, codeWasJustSent, codeWasRefused, signInMessage } from "@/lib/authn/problems";
 import { SEND_NOW } from "@/lib/authn/sendNow";
 import { useCountdown } from "@/lib/authn/useCountdown";
+import { say } from "@/lib/words/say";
 
 const ABOUT_THE_ADDRESS: ReadonlySet<string | null | undefined> = new Set([
   AUTHN_CODES.emailUnchanged,
@@ -251,7 +252,7 @@ function EmailChangeForm({
       <AuthProblemNotice error={aboutAddress === null && aboutPassword === null ? ask.error : null} />
       <div className="flex flex-wrap items-center gap-3">
         <ActionButton type="submit" status={askFeedback.status} pendingLabel="Sending…">
-          Email me a code
+          {say("Email me a code")}
         </ActionButton>
         {cancel}
       </div>

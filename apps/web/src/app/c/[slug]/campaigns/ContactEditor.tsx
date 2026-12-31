@@ -26,6 +26,7 @@ import {
   formatCount,
   formatPhone,
 } from "@/components/ui";
+import { say } from "@/lib/words/say";
 
 import { ColumnPicker } from "./ColumnPicker";
 import {
@@ -409,7 +410,7 @@ export function ContactEditor({
             />
           </label>
           <label className="block min-w-0 flex-1 basis-40">
-            <span className={FIELD_LABEL}>Name (optional)</span>
+            <span className={FIELD_LABEL}>{say("Name (optional)")}</span>
             <input value={name} onChange={(e) => setName(e.target.value)} className={FIELD} />
           </label>
           <button

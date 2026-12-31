@@ -27,6 +27,7 @@ import { useOwnWords } from "@/lib/api/ownWords";
 import { capitalised, leadWords } from "@/lib/ownWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { withSaved } from "@/lib/withSaved";
+import { sayGiven } from "@/lib/words/say";
 
 /**
  * ALERTS YOU CAN SHAPE (D-1048, D-1229): one row per thing that happens, one round button per place
@@ -150,7 +151,7 @@ function Places({
   }, [changed]);
 
   const label = (row: AlertKindRow) =>
-    row.key === "hot_lead" ? capitalised(words.hotLead) : row.label;
+    row.key === "hot_lead" ? capitalised(words.hotLead) : sayGiven(row.label);
   const toggle = (cell: string, on: boolean) =>
     setOff((was) => {
       const next = new Set(was);

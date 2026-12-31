@@ -18,7 +18,7 @@ const SOURCE_LABELS: Record<Lead["source"], string> = {
   get campaign() { return say("Campaign"); },
   get webhook() { return say("Website form"); },
   get manual() { return say("Added by your team"); },
-  customer_list: "Your customer list",
+  get customer_list() { return say("Your customer list"); },
 };
 
 /** An unknown source is shown as it came rather than dropped (`lookup`). */

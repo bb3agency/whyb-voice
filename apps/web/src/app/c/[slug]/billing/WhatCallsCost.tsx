@@ -10,7 +10,7 @@ import type { CreditPacks } from "@/lib/api/billing";
 import { headlineVoice } from "@/lib/api/rateCard";
 import { stepExample } from "@/lib/billingStep";
 import { WORKED_MONTH_CAVEAT, workedMonthRows } from "@/lib/workedMonth";
-import { say } from "@/lib/words/say";
+import { say, sayGiven } from "@/lib/words/say";
 
 import type { TierLabels } from "./lots";
 
@@ -162,7 +162,7 @@ export function WhatCallsCost({
         </Fact>
         {month.map((row) => (
           <Month key={row.voice} headline={row.headline}>
-            {row.breakdown} {WORKED_MONTH_CAVEAT}
+            {row.breakdown} {sayGiven(WORKED_MONTH_CAVEAT)}
           </Month>
         ))}
       </SentenceList>

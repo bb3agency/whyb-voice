@@ -16,6 +16,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { capturedValue } from "@/lib/leadLabels";
 import { tabbablesWithin } from "@/lib/tabbables";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { say } from "@/lib/words/say";
 
 /** `DetailCorrectionIn.value`'s limit. */
 const VALUE_MAX = 500;
@@ -186,7 +187,7 @@ export function CorrectDetail({
               save.reset();
             }}
           >
-            Replace it with mine
+            {say("Replace it with mine")}
           </button>
           <button type="button" className={TEXT_ACTION} onClick={onDone}>
             Keep it

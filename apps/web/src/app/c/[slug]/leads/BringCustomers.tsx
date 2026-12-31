@@ -9,6 +9,7 @@ import { useBringCustomers, type CustomersAdded } from "@/lib/api/leads";
 import { useClientRealm } from "@/lib/api/session";
 import { useOwnWords } from "@/lib/api/ownWords";
 import { counted } from "@/lib/ownWords";
+import { say } from "@/lib/words/say";
 
 import { ContactEditor } from "../campaigns/ContactEditor";
 import { checkContacts, type ContactEntry } from "../campaigns/contactList";
@@ -50,7 +51,7 @@ export function BringCustomers({ open, onClose }: { open: boolean; onClose: () =
       onClose={onClose}
       width="lg"
       title={`Bring in your ${own.people}`}
-      description="Your agents then greet them by name when they call. Nobody is called."
+      description={say("Your agents then greet them by name when they call. Nobody is called.")}
       footer={
         ready.length > 0 ? (
           <ActionButton

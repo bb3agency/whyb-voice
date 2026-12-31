@@ -71,7 +71,7 @@ export function IncomingCalls({ slug, noCredit = false }: { slug: string; /** No
           </h2>
           <span className="max-sm:ml-auto">
             {noCredit ? (
-              <StatusPill tone="stop">Stopped: no credit</StatusPill>
+              <StatusPill tone="stop">{say("Stopped: no credit")}</StatusPill>
             ) : (
               <StatusPill tone={answering.length > 0 ? "ok" : "warn"}>{answering.length > 0 ? say("Answering") : say("Not answering")}</StatusPill>
             )}
@@ -95,11 +95,14 @@ export function IncomingCalls({ slug, noCredit = false }: { slug: string; /** No
         <div className="basis-full space-y-1">
           {noCredit ? (
             <p className="text-body text-ink">
-              Callers hear that you cannot take the call now.{" "}
-              <Link href={href(`/c/${slug}/billing?tab=credits`)} className={INLINE_LINK}>
-                Add credit
-              </Link>{" "}
-              and your agent answers again at once.
+              {sayWith("Callers hear that you cannot take the call now. {add} and your agent answers again at once.", {
+                add: (
+                  <Link href={href(`/c/${slug}/billing?tab=credits`)} className={INLINE_LINK}>
+                    {/* The space keeps it apart from the button of the same words, which Telugu ends in another way. */}
+                    {say("Add credit ").trim()}
+                  </Link>
+                ),
+              })}
             </p>
           ) : null}
           <ul>

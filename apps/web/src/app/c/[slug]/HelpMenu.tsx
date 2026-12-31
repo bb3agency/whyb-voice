@@ -38,7 +38,7 @@ export function useHelpItems(slug: string): MenuItem[] {
     items.push(
       {
         id: "whatsapp",
-        label: "Talk to us on WhatsApp",
+        label: say("Talk to us on WhatsApp"),
         icon: <MessageCircle className="h-4 w-4" />,
         hint: contact.hours ?? undefined,
         separated: true,
@@ -46,7 +46,7 @@ export function useHelpItems(slug: string): MenuItem[] {
       },
       {
         id: "call",
-        label: "Call us",
+        label: say("Call us"),
         icon: <Phone className="h-4 w-4" />,
         hint: contact.hours ?? undefined,
         onSelect: () => {
@@ -57,7 +57,7 @@ export function useHelpItems(slug: string): MenuItem[] {
   } else if (contact) {
     items.push({
       id: "write",
-      label: "Write to us",
+      label: say("Write to us"),
       icon: <Mail className="h-4 w-4" />,
       hint: SUPPORT_EMAIL,
       separated: true,

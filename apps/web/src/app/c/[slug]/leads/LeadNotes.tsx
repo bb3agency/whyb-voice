@@ -205,10 +205,10 @@ export function NoteBody({
             <span className="basis-full">Someone changed this note while you wrote. It now says:</span>
             <span className="basis-full whitespace-pre-wrap text-ink-muted [overflow-wrap:anywhere]">{note.body}</span>
             <button type="button" className={TEXT_ACTION} onClick={() => setFrom(note.version)}>
-              Replace it with mine
+              {say("Replace it with mine")}
             </button>
             <button type="button" className={TEXT_ACTION} onClick={stopEditing}>
-              Keep theirs
+              {say("Keep theirs")}
             </button>
           </div>
         ) : null}

@@ -185,7 +185,7 @@ export function TrialStrip({
       details={
         <>
           <p className="font-semibold text-ink">
-            {usedBefore ? "Your free trial was used by your other business" : urgencyHeadline(urgency)}
+            {usedBefore ? say("Your free trial was used by your other business") : urgencyHeadline(urgency)}
           </p>
           <p className="mt-0.5">{asksForCredit && askOwner ? HOME.creditOwner : tail}</p>
         </>

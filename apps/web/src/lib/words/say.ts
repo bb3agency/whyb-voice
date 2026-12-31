@@ -113,7 +113,9 @@ function patternsOf(words: List): NonNullable<typeof patterns> {
           const name = /^\{(\w+)\}$/.exec(part)?.[1];
           if (!name) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           names.push(name);
-          return "(.+?)";
+          // A clock time holds no full stop, so "Booked for {time}." is not taken for a line that goes
+          // on after it ("Booked for Fri 2 Jan, 5:30 PM. They asked for ...").
+          return name === "time" ? "([^.]+?)" : "(.+?)";
         })
         .join("");
       // Something must be said besides the figures, or `{a} {b}` would answer to any two words.

@@ -50,14 +50,14 @@ export function DisputeNotice() {
       icon={PhoneOff}
       tone="stop"
       title={say("Outgoing calls are stopped")}
-      brief="A payment is disputed"
+      brief={say("A payment is disputed")}
       details={
         <>
-          <p className="font-semibold text-ink">Your bank is deciding a disputed payment.</p>
+          <p className="font-semibold text-ink">{say("Your bank is deciding a disputed payment.")}</p>
           <ul className="mt-1 space-y-0.5">
             <li>{say("Campaigns and every other call out wait.")}</li>
-            <li>This pause does not stop incoming calls.</li>
-            <li>We email you once it is decided.</li>
+            <li>{say("This pause does not stop incoming calls.")}</li>
+            <li>{say("We email you once it is decided.")}</li>
           </ul>
         </>
       }

@@ -1,3 +1,5 @@
+import { say } from "@/lib/words/say";
+
 /**
  * The words this screen writes itself, one short line each (`tests/simpleCopyLegal.test.ts`).
  * The five rules under "How this record works" are compliance wording (SEC-COMP §4) and
@@ -42,7 +44,9 @@ export const CONSENT_COPY = {
 
   recordIntro: "Nothing is edited or deleted. A new answer replaces the old.",
   numberLabel: "Their number",
-  numberMissing: "Enter their number.",
+  get numberMissing() {
+    return say("Enter their number.");
+  },
   saidLabel: "What did they say?",
   saidYes: "They agreed to be messaged",
   saidNo: "They do not want messages",

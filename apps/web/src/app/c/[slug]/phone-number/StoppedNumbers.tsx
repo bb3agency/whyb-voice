@@ -9,6 +9,7 @@ import { ProblemNotice, RestrictionNote, Skeleton, formatIST, formatPhone } from
 import { useAnswerNumberAgain, useBlockedCallers, type BlockedCaller } from "@/lib/api/blockedCallers";
 import type { Session } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
+import { say } from "@/lib/words/say";
 
 const TITLE = "Numbers you stopped answering";
 
@@ -76,7 +77,7 @@ function StoppedNumber({ session, row, mayWrite }: { session: Session; row: Bloc
         <p className="text-meta text-ink-muted [text-wrap:pretty]">{stoppedWords(row)}</p>
       </div>
       <ActionButton variant="secondary-sm" status={feedback.status} disabled={!mayWrite} onClick={() => feedback.run(row.id)}>
-        Answer again<span className="sr-only"> {formatPhone(row.phone_e164)}</span>
+        {say("Answer again")}<span className="sr-only"> {formatPhone(row.phone_e164)}</span>
       </ActionButton>
     </li>
   );

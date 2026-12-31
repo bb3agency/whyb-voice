@@ -66,7 +66,7 @@ export function CapturedDetails({ detail }: { detail: CallDetail }) {
                   )}
                   {field.correction && (
                     <span className="block text-meta font-normal text-ink-faint">
-                      Corrected on their page to: {capturedValue({ ...field, value: field.correction.value }) ?? "nothing"}
+                      {say("Corrected on their page to:")} {capturedValue({ ...field, value: field.correction.value }) ?? "nothing"}
                     </span>
                   )}
                   {from && <span className="block text-meta font-normal text-ink-faint">{from}</span>}

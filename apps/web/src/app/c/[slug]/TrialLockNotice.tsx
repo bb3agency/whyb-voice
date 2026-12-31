@@ -5,6 +5,7 @@ import { NoticeBox } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 import { useShellWallet } from "@/lib/api/wallet";
 import { useFromHere } from "@/lib/useWayBack";
+import { say } from "@/lib/words/say";
 
 /** What a free-trial account cannot use yet, in the client's words (D-697). */
 export const TRIAL_LOCK_COPY = {
@@ -27,8 +28,8 @@ export const TRIAL_LOCK_COPY = {
     info: "Verifying your business comes next, after you add credit.",
   },
   bookings: {
-    title: "These calls start once you add credit",
-    body: "Add people now. Nobody is called during the trial.",
+    get title() { return say("These calls start once you add credit"); },
+    get body() { return say("Add people now. Nobody is called during the trial."); },
     info: "Add credit and verify your business, and your agent calls to remind them.",
   },
   agents: {
@@ -56,7 +57,7 @@ export function TrialLockNotice({ lock, body }: { lock: TrialLock; body?: string
       tone="neutral"
       title={copy.title}
       info={copy.info}
-      action={<RowLink href={from(href(`/c/${session.orgSlug}/billing?tab=credits`))}>Add credit to go live</RowLink>}
+      action={<RowLink href={from(href(`/c/${session.orgSlug}/billing?tab=credits`))}>{say("Add credit to go live")}</RowLink>}
     >
       {body ?? copy.body}
     </NoticeBox>

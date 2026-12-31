@@ -22,7 +22,7 @@ export function CommitmentAsk({ session, fromInr }: { session: Session; fromInr:
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-body font-semibold text-ink">We will call you soon</h2>
+            <h2 className="text-body font-semibold text-ink">{say("We will call you soon")}</h2>
             <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
               Asked on {formatISTDayShort(asked.created_at)}.{asked.note ? ` “${asked.note}”` : ""}
             </p>
@@ -50,10 +50,10 @@ export function CommitmentAsk({ session, fromInr }: { session: Session; fromInr:
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-body font-semibold text-ink">Spending {formatPayableINR(fromInr)} or more a month?</h2>
-          <p className="text-meta text-ink-muted">Commit to a monthly amount and pay less for each minute.</p>
+          <p className="text-meta text-ink-muted">{say("Commit to a monthly amount and pay less for each minute.")}</p>
         </div>
         <AskUs session={session} kind="commitment" look="button">
-          Talk to us
+          {say("Talk to us")}
         </AskUs>
       </div>
     </Panel>

@@ -17,7 +17,7 @@ import {
 } from "@/lib/callReview";
 import { useLook } from "@/lib/look";
 import type { ResultFamily } from "@/lib/resultTone";
-import { say, sayWith } from "@/lib/words/say";
+import { say, sayGiven, sayWith } from "@/lib/words/say";
 
 import { OutcomeDot, isLive } from "../callColumns";
 
@@ -260,7 +260,7 @@ function NextSteps({
           </span>
           {callback.overdue ? <span className="block font-semibold text-warn">{say("Overdue")}</span> : null}
           {callback.why && <Aside>{callback.why}</Aside>}
-          {callback.reason && <Aside>{callback.reason}</Aside>}
+          {callback.reason && <Aside>{sayGiven(callback.reason)}</Aside>}
           {callback.nextTry && <Aside>{callback.nextTry}</Aside>}
           {callbackControls}
         </Row>

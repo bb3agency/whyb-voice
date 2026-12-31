@@ -39,6 +39,7 @@ import {
   type BuildInfo,
 } from "@/lib/buildInfo";
 import { hasOpenDrafts, watchTyping } from "@/lib/useUnsavedGuard";
+import { say } from "@/lib/words/say";
 
 const POLL_MS = 5 * 60 * 1000;
 /** Matches the deploy's prune of old web files (`find … -mtime +2 -delete`). */
@@ -329,7 +330,7 @@ export function UpdateWatcher() {
       <span className="min-w-0 flex-1 basis-52 md:whitespace-nowrap">
         {countdown != null
           ? `A new version is ready. Updating in ${Math.max(countdown, 0)} s…`
-          : "A new version is ready. Save your work first."}
+          : say("A new version is ready. Save your work first.")}
       </span>
       <span className="ml-auto flex items-center gap-1">
       <button
@@ -337,7 +338,7 @@ export function UpdateWatcher() {
         className={SECONDARY_BUTTON_SM}
         onClick={() => void reloadFresh(`manual:${newer.commit}`)}
       >
-        Update now
+        {say("Update now")}
       </button>
       <button
         type="button"

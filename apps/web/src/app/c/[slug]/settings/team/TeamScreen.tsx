@@ -42,6 +42,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { useOwnWords } from "@/lib/api/ownWords";
 import { counted } from "@/lib/ownWords";
+import { say } from "@/lib/words/say";
 
 import { ROLES } from "./roles";
 import { InviteInline } from "./InviteForm";
@@ -328,7 +329,7 @@ export function TeamScreen() {
       {members.error != null || invitations.error != null || members.isLoading || people?.length === 0 ? (
         <Panel className="space-y-4">
       {members.error != null && (
-        <ProblemNotice error={members.error} what="Your team did not load." onRetry={() => members.refetch()} />
+        <ProblemNotice error={members.error} what={say("Your team did not load.")} onRetry={() => members.refetch()} />
       )}
       {invitations.error != null && (
         <ProblemNotice error={invitations.error} what="Your unused invites did not load." onRetry={() => invitations.refetch()} />
