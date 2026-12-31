@@ -191,7 +191,7 @@ export const JOBS: readonly JobCard[] = [
   {
     // `call_leads` is bulk calling: the agent works through a whole list as a campaign.
     job: "call_leads",
-    title: "Call people",
+    get title() { return say("Call people"); },
     line: "Calls the people who asked to hear from you, one after another.",
     icon: Megaphone,
     callIntro: () => "It rings you as if you were the first person on your list.",
