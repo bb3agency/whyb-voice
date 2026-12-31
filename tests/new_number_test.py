@@ -191,7 +191,10 @@ async def _answers_here(account: Account) -> UUID:
         await session.execute(text("DELETE FROM phone_numbers"))
     await _number_on(account, "pipecat", line=True)
     async with tenant_session(account.tenant_id) as session:
-        return UUID(str(await session.scalar(text("SELECT id FROM phone_numbers"))))
+        number = await session.scalar(
+            text("UPDATE phone_numbers SET engine_owned = true RETURNING id")
+        )
+        return UUID(str(number))
 
 
 async def _verify(account: Account, *, certificate: str = "gst") -> None:

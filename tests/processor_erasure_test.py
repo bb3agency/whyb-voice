@@ -706,26 +706,30 @@ async def test_an_outcome_that_is_neither_confirmed_nor_refused_is_rejected() ->
         assert status == "requested"
 
 
-async def test_a_call_on_a_platform_that_deletes_no_single_call_is_a_persons_task() -> None:
+@pytest.mark.parametrize("selected", ["fake", "pipecat"])
+async def test_a_call_on_a_platform_that_deletes_no_single_call_is_a_persons_task(
+    selected: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A platform that can only be asked in writing gets its own task, quoting its own id, a
     letter owed in the erasure's own transaction, and a proof that never says its copy is
     gone."""
+    from apps.api.core.settings import get_settings
     from apps.workers.retention import execute_deletion_request
 
     tenant_id = await _tenant()
+    monkeypatch.setattr(get_settings(), "engine", selected)
     phone = f"+9197{uuid.uuid4().int % 100000000:08d}"
     by_hand = str(uuid.uuid4())
     async with tenant_session(tenant_id) as session:
-        for handle in (f"bolna:{by_hand}",):
-            await session.execute(
-                text(
-                    "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
-                    " status, from_e164, to_e164, started_at, created_at, updated_at) "
-                    "SELECT gen_random_uuid(), :t, id, :e, 'inbound', 'completed', :p, :p, "
-                    " now(), now(), now() FROM agents WHERE tenant_id = :t LIMIT 1"
-                ),
-                {"t": tenant_id, "e": handle, "p": phone},
-            )
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, "
+                " status, from_e164, to_e164, started_at, created_at, updated_at) "
+                "SELECT gen_random_uuid(), :t, id, :e, 'inbound', 'completed', :p, :p, "
+                " now(), now(), now() FROM agents WHERE tenant_id = :t LIMIT 1"
+            ),
+            {"t": tenant_id, "e": f"bolna:{by_hand}", "p": phone},
+        )
         request_id = (
             await session.execute(
                 text(
