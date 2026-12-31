@@ -2763,44 +2763,44 @@ describe("the platform configuration panel", () => {
         value: "fake",
         default: "fake",
         kind: "enum",
-        options: [labelled("bolna", "Bolna"), labelled("fake", "Practice service")],
+        options: [labelled("pipecat", "Our own call service"), labelled("fake", "Practice service")],
         control: control("select", { risk: "high", risk_reason: "Every call moves." }),
         ...placed("call-service", "Call service in use"),
       }),
-      ...["bolna_trial_line_answers", "bolna_backup_llm_model"].map((key) =>
+      ...["own_loop_answers_test_numbers", "own_loop_stand_in_model"].map((key) =>
         configField({
           key,
           env_var: key.toUpperCase(),
           value: false,
           default: false,
           kind: "boolean",
-          engine_scope: "Works only while Bolna carries the calls.",
+          engine_scope: "Works only while our own call service carries the calls.",
           control: control("switch"),
           used_by_current_engine: false,
-          fine: key === "bolna_backup_llm_model",
-          ...placed("bolna", key === "bolna_backup_llm_model" ? "If thinking fails" : "Answer our test numbers"),
+          fine: key === "own_loop_stand_in_model",
+          ...placed("our-call-service", key === "own_loop_stand_in_model" ? "If thinking fails" : "Answer our test numbers"),
         }),
       ),
     ],
   });
 
   it("says which settings do nothing on the call service in use, and still lets them be set", async () => {
-    openSection("bolna");
+    openSection("our-call-service");
     renderConfig(configRoutes(SUPERADMIN, { [OPS_CONFIG_PATH]: TWO_SERVICES }));
-    const bolna = within(await screen.findByRole("dialog", { name: "Bolna, the backup" }));
-    expect(bolna.getByText("These settings do nothing now. Call service in use: Practice service.")).toBeTruthy();
-    expect(bolna.getAllByText("Works only while Bolna carries the calls.").length).toBeGreaterThan(0);
+    const ours = within(await screen.findByRole("dialog", { name: "Our call service" }));
+    expect(ours.getByText("These settings do nothing now. Call service in use: Practice service.")).toBeTruthy();
+    expect(ours.getAllByText("Works only while our own call service carries the calls.").length).toBeGreaterThan(0);
     // Still editable: a switch is prepared here.
-    expect(bolna.getByRole("button", { name: "Change Answer our test numbers" })).toBeTruthy();
+    expect(ours.getByRole("button", { name: "Change Answer our test numbers" })).toBeTruthy();
     // And none of them is counted as missing.
-    expect(screen.getByRole("button", { name: "Open Bolna, the backup", hidden: true }).closest("li")?.textContent).not.toContain("not set");
+    expect(screen.getByRole("button", { name: "Open Our call service", hidden: true }).closest("li")?.textContent).not.toContain("not set");
   });
 
   it("opens the fine tuning for a link straight to a setting folded in it", async () => {
-    nav.params = new URLSearchParams("section=voice-engine&setting=bolna_backup_llm_model");
+    nav.params = new URLSearchParams("section=voice-engine&setting=own_loop_stand_in_model");
     renderConfig(configRoutes(SUPERADMIN, { [OPS_CONFIG_PATH]: TWO_SERVICES }));
     await waitFor(() =>
-      expect(document.getElementById("config-setting-bolna_backup_llm_model")?.dataset.searchHit).toBe("true"),
+      expect(document.getElementById("config-setting-own_loop_stand_in_model")?.dataset.searchHit).toBe("true"),
     );
     expect(screen.getByRole("button", { name: "Fine tuning" }).getAttribute("aria-expanded")).toBe("true");
   });
