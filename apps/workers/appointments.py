@@ -4,7 +4,8 @@
   back (`appointment_scan`); each is handled in its own tenant session.
 * `push_appointment`: one booking to Google, from the outbox.
 * `pull_calendar`: one calendar read, queued by Google's notice or by the timer.
-* `bookings_catch_up`: plans the calls of bookings made while nobody could place them.
+* `bookings_catch_up`: plans the calls of bookings made while nobody could place them, and all of
+  them again after one of the console's master switches changed (D-1403).
 * `calendar_tick`: keeps each connected calendar's channel alive, and reads those not read for
   `appointment_calendar_poll_minutes`, because some of Google's notices are lost.
 
@@ -14,7 +15,7 @@ Ids only in every log line (hard rule 6).
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import Any, Final, cast
 from uuid import UUID
 
 from arq import Retry
@@ -23,9 +24,11 @@ from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.appointments import calendar_sync, calls, service
 from apps.api.appointments import settings as own
+from apps.api.appointments.agents import agents_follow
 from apps.api.campaigns.engine_numbers import live_tenants
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.reliability.service import enqueue_outbox
@@ -51,6 +54,8 @@ CATCH_UP_MINUTES: Final = 10
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (30.0, 180.0)
 #: At most this many of one account's unsent bookings are sent again in one look.
 SENT_AGAIN_AT_ONCE: Final = 50
+#: The master switches each account's bookings were last planned under.
+FOLLOWED_KEY: Final = "bookings:switches_followed"
 
 assert PUSH_JOB == service.PUSH_JOB and PULL_JOB == calendar_sync.PULL_JOB
 
@@ -85,6 +90,36 @@ async def appointment_tick(ctx: dict[str, Any]) -> str:
     return f"booked={booked} settled={settled} failed={failed}"
 
 
+def _switches() -> str:
+    """Those a plan hangs on. Whether events typed into Google are brought in is no plan's."""
+    now = own.offered_now()
+    return "".join(str(int(on)) for on in (now.page, now.booked, now.reminder, now.late, now.after))
+
+
+async def _switches_changed(tenant_id: UUID) -> bool:
+    """Whether the console's switches of bookings stand otherwise than when this account's calls
+    were last planned by them. Told by the switches and not by the save: each process hears of a
+    save at its own time, and a plan made on what this one knew before is made again. With nothing
+    kept, only a switch that is off is a change: they all start on."""
+    now = _switches()
+    try:
+        held = await cast("Any", get_redis().hget(FOLLOWED_KEY, str(tenant_id)))
+    except Exception as exc:
+        # No call goes out on an old plan meanwhile: each is asked about again before it is dialled.
+        log.warning("bookings_switches_unread", extra={"error": type(exc).__name__})
+        return False
+    return "0" in now if held is None else held != now
+
+
+async def _switches_followed(tenant_id: UUID, under: str) -> None:
+    """Kept once the new plans are committed. Then the agents: what they may answer about a booking,
+    and whether they ask about WhatsApp, goes with the switches. The drift sweep repairs any that
+    could not be told."""
+    await cast("Any", get_redis().hset(FOLLOWED_KEY, str(tenant_id), under))
+    async with tenant_session(tenant_id) as session:
+        await agents_follow(session)
+
+
 async def bookings_catch_up(ctx: dict[str, Any]) -> str:
     """Bookings made before the account had an agent that calls, or while its page was off, are
     planned once that has changed, and those planned for an agent that is gone say so: an agent put
@@ -96,15 +131,20 @@ async def bookings_catch_up(ctx: dict[str, Any]) -> str:
     tenants = await live_tenants()
     async for tenant_id in resumed_walk("bookings_catch_up", tenants, WalkBudget(TICK_BUDGET)):
         try:
+            under, follow = _switches(), await _switches_changed(tenant_id)
             async with tenant_session(tenant_id) as session:
-                if await account_is_open(session, tenant_id):
+                if is_open := await account_is_open(session, tenant_id):
                     now = datetime.now(UTC)
+                    if follow:
+                        await service.follow_switches(session, tenant_id=tenant_id, now=now)
                     planned += await service.replan_stopped(session, tenant_id=tenant_id, now=now)
                     unplanned += await service.unplan_without_agent(
                         session, tenant_id=tenant_id, now=now
                     )
                     moved += await service.follow_closed_days(session, tenant_id=tenant_id, now=now)
                     lost += await close_lost_messages(session, tenant_id=tenant_id, now=now)
+            if is_open and follow:
+                await _switches_followed(tenant_id, under)
         except Exception as exc:
             failed += 1
             log.warning(

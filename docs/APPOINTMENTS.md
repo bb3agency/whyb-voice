@@ -14,7 +14,8 @@ Appointments, Site visits, Demo classes, Table bookings. In code and in the API 
 | What | Where it lives |
 | - | - |
 | When the calls go, how many tries, whether each is on, who calls, how long a booking lasts | the client's row in `appointment_settings`; a column left NULL follows the platform's value |
-| The platform's values | console settings `appointment_*` (`ops/config_catalog`) |
+| The platform's values | console settings `appointment_*`: a client's starting values on the Client features page (`ops/client_features`), our own limits in Configuration (`ops/config_catalog`) |
+| Whether any client has it | the console's master switches (§9) |
 | The word for a booking and a person | the client's own words (`tenancy/own_words`, D-1334) |
 | What the agent says | `spoken_style` lines per language, founder-approved; the settings screen shows them |
 | Who sees the page | `takes_bookings` as judged for the business, or the client's own switch |
@@ -233,3 +234,23 @@ the same as on a call. Another time leaves the booking waiting for the owner and
 them to choose one (`call_kind = new_time`). Call me has the agent call them now.
 Either call is placed once however often they tap, tried again by the client's own figures, and then
 told to the owner (`not_reached`). A cancel after the time changes nothing.
+
+## 9. The console's master switches (D-1403)
+
+One for the page (`client_bookings_on`) and one for each moment a booking speaks at
+(`client_booking_message_on`, `_reminder_on`, `_late_on`, `_after_on`), beside the older
+`appointment_calendar_new_events`. All start on.
+
+**Off** is off for every client whatever it chose: `settings.resolve` answers off, `settings.save`
+refuses to switch it on, and `GET /v1/appointments/settings` says so in `offered`, by which the
+client's pages leave it out. What the client chose stays in its row and holds again when it is on.
+
+**What is planned already.** Every call asks once more before it is dialled and every message before
+it is sent, so nothing goes from the minute the switch is off (a message is closed as
+`feature_switched_off`). The plans follow within ten minutes, both ways (`service.follow_switches`,
+from `bookings_catch_up`, which keeps the switches each account was last planned under). With the page
+off, not even a call somebody pressed for goes; with one moment off, that call still does.
+
+**A starting value needs the client's own WhatsApp.** Where the console starts clients with one and
+this client's is not connected, its reminder and late word start as a call, and its message when they
+book and its WhatsApp after a visit start as off. A choice of its own is never touched.

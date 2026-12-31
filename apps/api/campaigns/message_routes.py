@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.campaigns import played_message
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
+from apps.api.core.client_features import refuse_switched_off
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.rbac import permission_meta
@@ -53,6 +54,9 @@ class PlayedMessageOut(_Strict):
 
 
 class CampaignPlaysOut(_Strict):
+    #: Playing a message may be chosen. False while WHYB Voice has it off: a campaign that already
+    #: plays one is held, and may still be given back to its agent.
+    offered: bool
     plays_message: bool
     #: What its calls play now.
     message: PlayedMessageOut | None
@@ -108,6 +112,7 @@ async def _out(session: AsyncSession, principal: Principal, campaign_id: UUID) -
     )
     settings = get_settings()
     return CampaignPlaysOut(
+        offered=played_message.offered(),
         plays_message=view.plays_message,
         message=_shown(view.message),
         making=_shown(view.making),
@@ -237,6 +242,8 @@ async def upload_message(
 ) -> CampaignPlaysOut:
     assert principal.tenant_id is not None
     # Asked first, so nothing of a campaign that is not theirs is read or stored.
+    if not played_message.offered():
+        raise refuse_switched_off()
     await played_message.read_view(session, tenant_id=principal.tenant_id, campaign_id=campaign_id)
     sound = await read_bounded_upload(
         file,

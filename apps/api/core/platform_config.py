@@ -691,6 +691,17 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # D-1163: the same, and on each after-call reading.
     "new_lead_retries": AppliesRule(LIVE),
     "new_lead_retry_minutes": AppliesRule(LIVE),
+    # D-1403: each read through `get_settings()` where its feature acts and is shown. Planned calls
+    # of bookings are worked out again within ten minutes (`workers/appointments`), and none is
+    # placed meanwhile.
+    "client_bookings_on": AppliesRule(LIVE),
+    "client_booking_message_on": AppliesRule(LIVE),
+    "client_booking_reminder_on": AppliesRule(LIVE),
+    "client_booking_late_on": AppliesRule(LIVE),
+    "client_booking_after_on": AppliesRule(LIVE),
+    "client_new_lead_retry_on": AppliesRule(LIVE),
+    "client_campaign_whatsapp_on": AppliesRule(LIVE),
+    "client_played_message_on": AppliesRule(LIVE),
     "callback_wait_round_minutes": AppliesRule(LIVE),
     # D-1244: read through `get_settings()` on each after-call reading.
     "hung_up_early_max_answers": AppliesRule(LIVE),

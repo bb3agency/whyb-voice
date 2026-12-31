@@ -219,6 +219,10 @@ leads the client picks is a campaign, and two ways to do it was one too many. Th
 valid on `follow_ups.starter` so Follow-ups already made from it keep working; it is no longer
 offered. The Follow-ups screen and Pip point a one-off call list at Campaigns.
 
+While the console's `client_new_lead_retry_on` is off (D-1403), a new person who does not pick up is
+not rung again by any `new_lead` Follow-up: no next try, not even one booked already, and no later call
+step. The run leaves the step as `not_reached`; the number of tries the client set is kept.
+
 `campaign_whatsapp` (D-1041) is not offered here: a campaign's "Follow up on WhatsApp" card
 (and Pip's `follow_up_campaign_whatsapp`) makes it through `follow_ups/campaign_whatsapp`, one
 per campaign (`follow_ups.campaign_id`). Pip writes the message from the campaign and picks
@@ -226,7 +230,9 @@ its outcomes; the trigger is `call_ended`, outbound, `campaign_ids: [the campaig
 are a wait (`campaign_whatsapp_follow_up_wait_minutes`) and the message; `again: never`. It
 is saved as a draft and only the card's On switch, refused until WhatsApp approves the
 message, publishes it. HTTP: `GET|POST /v1/campaigns/{id}/whatsapp-follow-up`, `POST
-/v1/campaigns/{id}/whatsapp-follow-up/switch {on}`.
+/v1/campaigns/{id}/whatsapp-follow-up/switch {on}`. While the console's
+`client_campaign_whatsapp_on` is off (D-1403) the card is not shown (`offered`), setting up, switching
+on, publishing and resuming are refused, and a message still waiting is not sent.
 
 An inbound line's "Call back missed callers" switch (W4.2) is a `missed_call_callback`
 Follow-up narrowed to the line (`inbound_line_ids: [the line]`), made, published, turned off

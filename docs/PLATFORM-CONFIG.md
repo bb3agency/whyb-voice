@@ -233,6 +233,13 @@ an agent on our own loop knows the caller has finished.
 `site_pages_most` (50, 1 to 200) how many "Read more pages" may reach (D-1348); both live, and the
 first is never read as more than the most.
 
+D-1403 (31 Dec 2026) adds eight switches, all live and on: `client_bookings_on`,
+`client_booking_message_on`, `client_booking_reminder_on`, `client_booking_late_on`,
+`client_booking_after_on`, `client_new_lead_retry_on`, `client_campaign_whatsapp_on` and
+`client_played_message_on`. Off stops the feature for every client. They, and the settings that are
+only what a client starts with, are shown on the Client features page (`ops/client_features`); each is
+served with its `feature`, by which Configuration leaves it out.
+
 D-770 (14 Oct 2026) added `reply_time_target_ms`; D-896 (27 Oct 2026) replaces it with `reply_time_typical_target_ms` and `reply_time_slow_target_ms` (live, defaults 1600 and 2200, bounds 100-10000; the migration retires a stored row of the old key): how long a caller should usually wait for a reply, and the longest a slow reply should take; the admin Voice response time screen counts a call over target when its p90 reply time exceeds the slow one. D-896 also adds `hot_facts_enabled` (applies to live agents, default on) and `hot_facts_max_chars` (applies to live agents, default 6000, bounds 0-12000): each agent carries its client's published knowledge in its instructions, all of it when it fits the ceiling and otherwise what its callers ask about most (D-1142).
 Free-trial test calls (D-697, 9 Oct 2026) add three console-managed settings, all applying
 live, under Calling limits, Free-trial test calls: `trial_caller_number` (optional, +91 form)

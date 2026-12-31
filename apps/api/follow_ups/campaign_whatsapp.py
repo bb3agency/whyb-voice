@@ -36,6 +36,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import agent_pass
+from apps.api.core.client_features import refuse_switched_off
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -117,6 +118,8 @@ class Made:
 
 @dataclass(frozen=True, slots=True)
 class Card:
+    #: The console's master switch (D-1403). Off, the card is not shown and nothing is sent.
+    offered: bool
     phase: Phase
     connected: bool
     #: The sentence for a pass that made nothing (`FAILURES`).
@@ -241,7 +244,13 @@ async def card(session: AsyncSession, campaign_id: UUID) -> Card:
         if campaign[2] == "failed" and not writing
         else None
     )
-    return Card(phase=phase, connected=connected, failure=failure, made=made)
+    return Card(
+        offered=get_settings().client_campaign_whatsapp_on,
+        phase=phase,
+        connected=connected,
+        failure=failure,
+        made=made,
+    )
 
 
 def _usable(made: Made) -> bool:
@@ -259,6 +268,8 @@ async def set_up(session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID) -
     from apps.api.billing.ai_quota import require_ai_assist
     from apps.api.crm.swipe import connected_account
 
+    if not get_settings().client_campaign_whatsapp_on:
+        raise refuse_switched_off()
     await _campaign(session, campaign_id, lock=True)
     follow_up_id = await made_id(session, campaign_id)
     if follow_up_id is not None:
@@ -294,6 +305,8 @@ async def switch(
         if row.status in ("live", "paused"):
             await service.turn_off(session, follow_up_id)
         return await card(session, campaign_id)
+    if not get_settings().client_campaign_whatsapp_on:
+        raise refuse_switched_off()
     if row.status == "live" and not row.has_unpublished_changes:
         return await card(session, campaign_id)
     step = message_step(row.steps)

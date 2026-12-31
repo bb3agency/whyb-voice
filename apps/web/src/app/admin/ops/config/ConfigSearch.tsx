@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, ToggleRight, X } from "lucide-react";
+import Link from "next/link";
 
 import { BESIDE_TABS } from "@/app/admin/ops/OpenRow";
 import { modelName } from "@/app/admin/ops/modelNames";
@@ -18,6 +19,8 @@ import { useSecrets } from "@/lib/api/opsSecrets";
 import { SettingsList } from "./ConfigSection";
 import { sectionLook } from "./sectionRows";
 import {
+  featureHref,
+  featuresFound,
   filterAcrossSections,
   matchTargets,
   screenSections,
@@ -146,7 +149,8 @@ export function ConfigSearchResults({
       places: targets.filter((target) => target.section === id),
     }))
     .filter((row) => row.fields.length + row.places.length > 0);
-  const nothing = settings === 0 && targets.length === 0;
+  const elsewhere = featuresFound(config, filter);
+  const nothing = settings + targets.length + elsewhere.length === 0;
   const suggestion = nothing && filter.query.trim() ? suggestedSection(config, filter.query) : null;
 
   const typed = filter.query.trim();
@@ -176,7 +180,7 @@ export function ConfigSearchResults({
             ? typed
               ? `Nothing on this screen matches "${typed}".`
               : "No setting here."
-            : resultSummary(settings, targets.length)}
+            : resultSummary(settings + elsewhere.length, targets.length)}
         </p>
         {unsearched.length > 0 && (
           <p className="text-meta text-ink-muted">Not searched: {unsearched.join("; ")}.</p>
@@ -195,8 +199,34 @@ export function ConfigSearchResults({
           </div>
         )}
       </Panel>
-      {found.length > 0 && (
+      {found.length + elsewhere.length > 0 && (
         <FoldGroup rows className={EVEN_ROWS}>
+          {elsewhere.length > 0 && (
+            <FoldSection
+              id="config-section-client-features"
+              found
+              title="Client features"
+              tone="add"
+              icon={ToggleRight}
+              value={<RowValue>{resultSummary(elsewhere.length, 0)}</RowValue>}
+            >
+              <RowBody>
+                <ul className="divide-y divide-line" aria-label="Settings in Client features">
+                  {elsewhere.map((field) => (
+                    <li key={field.key}>
+                      <Link href={featureHref(field.key)} className={PLACE_ROW}>
+                        <span className="min-w-0">
+                          <span className="block text-body text-ink">{field.label}</span>
+                          <span className="mt-0.5 block text-meta text-ink-muted">{field.description}</span>
+                        </span>
+                        <ArrowRight aria-hidden className="mt-1 h-4 w-4 shrink-0 text-ink-muted" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </RowBody>
+            </FoldSection>
+          )}
           {found.map(({ id, label, fields, places }) => {
             const { icon, tone } = sectionLook(id);
             return (
@@ -247,6 +277,9 @@ function resultSummary(settings: number, places: number): string {
   return parts.join(" and ");
 }
 
+const PLACE_ROW =
+  "-mx-2 flex w-[calc(100%+var(--spacing)*4)] items-start justify-between gap-3 rounded-md px-2 py-3 text-left hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
+
 const KIND_LABEL: Record<SearchTarget["kind"], string> = {
   section: "Section",
   panel: "Panel",
@@ -266,7 +299,7 @@ function TargetRow({
     <button
       type="button"
       onClick={() => onJump(target.section, target.anchor)}
-      className="-mx-2 flex w-[calc(100%+var(--spacing)*4)] items-start justify-between gap-3 rounded-md px-2 py-3 text-left hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+      className={PLACE_ROW}
     >
       <span className="min-w-0">
         <span className="block text-body text-ink">

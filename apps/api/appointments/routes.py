@@ -401,7 +401,15 @@ async def _settings(session: AsyncSession, tenant_id: UUID) -> s.AppointmentSett
         or None
         for kind in SPOKEN_KINDS
     }
+    parts = resolved.offered
     return s.AppointmentSettingsOut(
+        offered=s.OfferedPartsOut(
+            page=parts.page,
+            booked=parts.booked,
+            reminder=parts.reminder,
+            late=parts.late,
+            after=parts.after,
+        ),
         shown=resolved.shown,
         reminder_on=figures.reminder_on,
         reminder_minutes=figures.reminder_minutes,

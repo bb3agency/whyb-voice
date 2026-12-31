@@ -416,7 +416,7 @@ const LATE_AFTER_MS = 12_000;
  * the list itself polls once a minute. It is read again every two seconds until the new value is
  * in force, for at most half a minute; a wait longer than every save has is `late`.
  */
-function useSettling(write: ConfigWrite | undefined, field: ConfigField): "settled" | "waiting" | "late" {
+export function useSettling(write: ConfigWrite | undefined, field: ConfigField): "settled" | "waiting" | "late" {
   const client = useQueryClient();
   const waiting =
     write !== undefined &&
@@ -443,7 +443,7 @@ function useSettling(write: ConfigWrite | undefined, field: ConfigField): "settl
  * short "Saved", and for most settings that is all there is to say, so this draws nothing.
  * Every value is the server's own (`ConfigWriteOut`), never the draft.
  */
-function WriteReceipt({
+export function WriteReceipt({
   write,
   field,
   late,

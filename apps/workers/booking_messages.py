@@ -30,6 +30,7 @@ from apps.api.appointments import settings as own
 from apps.api.appointments.messages import GIVES_A_TIME
 from apps.api.appointments.models import MessageKind
 from apps.api.core.alerting import alert
+from apps.api.core.client_features import SWITCHED_OFF as OFF_FOR_EVERYONE
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import tenant_session
@@ -77,6 +78,9 @@ async def _why_not(
 ) -> str | None:
     """Why this message no longer fits the booking as it stands, or None: it is asked for minutes
     before it goes, and one the night held is hours old."""
+    if not (resolved.offered.page and getattr(resolved.offered, kind)):
+        # Not the client's doing, and its page must not say that it was.
+        return OFF_FOR_EVERYONE
     if not messages.still_on(kind, resolved):
         return messages.SWITCHED_OFF
     if kind == "after":

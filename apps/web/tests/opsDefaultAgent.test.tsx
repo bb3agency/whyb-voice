@@ -88,6 +88,7 @@ const voiceField: ConfigField = {
   source: "default",
   default: null,
   has_default: true,
+  feature: null,
   kind: "string",
   options: [],
   editable: true,

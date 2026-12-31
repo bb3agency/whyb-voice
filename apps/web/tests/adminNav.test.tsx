@@ -42,6 +42,7 @@ const SCREENS: [href: string, label: string, permission: string, hidden?: true][
   ["/admin/assistant", "Pip", "copilot:admin"],
   ["/admin/new", "New client", "admin:tenants"],
   ["/admin/ops", "Operations", "ops:manage"],
+  ["/admin/ops/features", "Client features", "platform:config", true],
   ["/admin/ops/config", "Platform configuration", "platform:config", true],
   ["/admin/ops/voices", "Voices", "ops:manage"],
   ["/admin/ops/voice-comparison", "Voice comparison", "ops:manage", true],

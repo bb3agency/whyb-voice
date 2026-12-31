@@ -37,6 +37,7 @@
     "change-a-running-campaign",
     "campaign-results"
   ],
+  "switch": "client_played_message_on",
   "sources": [
     "apps/web/src/app/c/[slug]/campaigns/CampaignScreen.tsx",
     "apps/web/src/app/c/[slug]/campaigns/OnTheCall.tsx",

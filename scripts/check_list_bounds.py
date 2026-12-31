@@ -1548,6 +1548,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "terms say."
         )
     ),
+    "GET /v1/ops/client-features": BoundedByConstruction(
+        by="the rows `ops/client_features.groups` writes out; clients are counted, never listed."
+    ),
     "GET /v1/ops/config": BoundedByConstruction(
         by="the console-managed field registry in `core/platform_config.py`."
     ),

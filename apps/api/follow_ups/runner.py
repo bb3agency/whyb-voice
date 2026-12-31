@@ -824,6 +824,8 @@ async def book_retry(
 ) -> datetime | None:
     """After attempt `attempt` of a call step was placed, book the next try (the plan's
     `book_retry`, keyed to the run)."""
+    if await _new_leads_once(session, run_id):
+        return None
     hours = await hours_plan(session)
     return await lead_policy.book_retry(
         session,
@@ -838,10 +840,50 @@ async def book_retry(
     )
 
 
+async def _new_leads_once(session: AsyncSession, run_id: UUID) -> bool:
+    """Is this the run of a new lead while calling them again is off for every client (the
+    console's `client_new_lead_retry_on`, D-1403)? Then nobody who did not pick up is rung again:
+    no next try of the step, not even one booked already, and no later call step. The client's own
+    number of tries stays in its Follow-up."""
+    if get_settings().client_new_lead_retry_on:
+        return False
+    return (await what_started(session, run_id)).by_new_lead
+
+
+async def _nobody_picked_up(session: AsyncSession, run_id: UUID) -> bool:
+    """Did a call of this run go unanswered, and none reach them?"""
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT bool_and(result <> 'answered') FROM follow_up_run_events "
+                "WHERE run_id = :rid AND kind = 'call' "
+                "AND result IN ('answered', 'no_answer', :ours)"
+            ),
+            {"rid": run_id, "ours": OUR_FAULT},
+        )
+    )
+
+
+async def _call_no_more(session: AsyncSession, ref: CallbackRef) -> None:
+    """A next try that is not to be made: they were not reached, so the run goes on by that way
+    out. One whose last call has not been read yet leaves the step when it is (`on_call_ended`)."""
+    run = await load_run(session, ref.run_id, lock=True)
+    if run is None or run.status != "waiting" or run.waiting_call_id is not None:
+        return
+    if run.step_id != ref.step_id:
+        return
+    await advance(
+        session, run, (await version(session, run.version_id)).steps, exit_name="not_reached"
+    )
+    await _queue_drive(session, run, reason=f"{run.step_id}:not_reached")
+
+
 async def new_lead_call_plan(session: AsyncSession) -> lead_policy.LeadCallPlan:
     """The account's hours with the live new-lead Follow-up's first call step: what a
     new-lead call-back booked before D-940 (`lead-retry:`) retries under now."""
     hours = await hours_plan(session)
+    if not get_settings().client_new_lead_retry_on:
+        return replace(hours, retry_attempts=0)
     follow_up = await new_lead_follow_up(session, source_id=None)
     first = d.first_step(follow_up.steps) if follow_up is not None else None
     if not isinstance(first, d.CallStep):
@@ -964,6 +1006,11 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
         return "stale"
     if await _booked_since_they_enquired(session, ref.run_id):
         await call_answered_elsewhere(session, ref)
+        return "stale"
+    if await _new_leads_once(session, ref.run_id) and (
+        ref.attempt > 0 or await _nobody_picked_up(session, ref.run_id)
+    ):
+        await _call_no_more(session, ref)
         return "stale"
     if ref.attempt > 0:
         return "dial"
@@ -1382,6 +1429,8 @@ async def _book_call_step(
     """Execute a call step from a worker: book its call-back through the tick."""
     if await _booking_asks_them(session, run):
         return StepResult.go("answered", "booking_reminds")
+    if await _new_leads_once(session, run.id) and await _nobody_picked_up(session, run.id):
+        return StepResult.go("not_reached", "not_placed")
     promised = await _promised_call(session, run, now)
     if promised == "answered":
         return StepResult.go("answered", "answered")
@@ -1903,8 +1952,19 @@ def _system_principal(tenant_id: UUID) -> Any:
     return Principal(realm="client", user_id=None, tenant_id=tenant_id, role="owner")
 
 
+async def _of_a_campaigns_card(session: AsyncSession, follow_up_id: UUID) -> bool:
+    """Is it the WhatsApp a campaign's own card made (`campaign_whatsapp`)?"""
+    return bool(
+        await session.scalar(
+            text("SELECT starter = 'campaign_whatsapp' FROM follow_ups WHERE id = :fid"),
+            {"fid": follow_up_id},
+        )
+    )
+
+
 async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
     from apps.api.actions import whatsapp
+    from apps.api.core.client_features import SWITCHED_OFF
     from apps.api.core.errors import ProblemError
     from apps.api.crm import swipe
     from apps.api.crm.lead_message import send_lead_whatsapp
@@ -1913,6 +1973,10 @@ async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
     if run.lead_id is None:
         return StepResult.go("not_sent", "not_sent:no_lead")
     async with tenant_session(run.tenant_id) as session:
+        if not get_settings().client_campaign_whatsapp_on and await _of_a_campaigns_card(
+            session, run.follow_up_id
+        ):
+            return StepResult.go("not_sent", f"not_sent:{SWITCHED_OFF}")
         values = await _template_values(session, run, step)
         try:
             out = await send_lead_whatsapp(

@@ -9236,6 +9236,9 @@
             "title": "Messages",
             "type": "array"
           },
+          "offered": {
+            "$ref": "#/components/schemas/OfferedPartsOut"
+          },
           "own": {
             "items": {
               "type": "string"
@@ -9284,6 +9287,7 @@
           }
         },
         "required": [
+          "offered",
           "shown",
           "reminder_on",
           "reminder_minutes",
@@ -19346,6 +19350,10 @@
               }
             ]
           },
+          "offered": {
+            "title": "Offered",
+            "type": "boolean"
+          },
           "plays_message": {
             "title": "Plays Message",
             "type": "boolean"
@@ -19361,6 +19369,7 @@
           }
         },
         "required": [
+          "offered",
           "plays_message",
           "message",
           "making",
@@ -20438,6 +20447,10 @@
               }
             ]
           },
+          "offered": {
+            "title": "Offered",
+            "type": "boolean"
+          },
           "phase": {
             "enum": [
               "not_connected",
@@ -20451,6 +20464,7 @@
           }
         },
         "required": [
+          "offered",
           "phase",
           "connected",
           "failure",
@@ -22757,6 +22771,116 @@
           "accept_line"
         ],
         "title": "ClientCommitmentOut",
+        "type": "object"
+      },
+      "ClientFeatureGroupOut": {
+        "additionalProperties": false,
+        "properties": {
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/ClientFeatureOut"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "features"
+        ],
+        "title": "ClientFeatureGroupOut",
+        "type": "object"
+      },
+      "ClientFeatureOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "master": {
+            "title": "Master",
+            "type": "string"
+          },
+          "starting": {
+            "items": {
+              "$ref": "#/components/schemas/StartingValueOut"
+            },
+            "title": "Starting",
+            "type": "array"
+          },
+          "used_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used By"
+          },
+          "waits_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits For"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "line",
+          "master",
+          "starting",
+          "used_by",
+          "waits_for"
+        ],
+        "title": "ClientFeatureOut",
+        "type": "object"
+      },
+      "ClientFeaturesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ClientFeatureGroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "groups"
+        ],
+        "title": "ClientFeaturesOut",
         "type": "object"
       },
       "ClientFilingOut": {
@@ -25500,6 +25624,17 @@
             "title": "Etag",
             "type": "string"
           },
+          "feature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feature"
+          },
           "has_default": {
             "title": "Has Default",
             "type": "boolean"
@@ -25613,6 +25748,7 @@
           "details",
           "section",
           "subsection",
+          "feature",
           "engine_scope",
           "used_by_current_engine",
           "editable",
@@ -58032,6 +58168,41 @@
         "title": "OfferIn",
         "type": "object"
       },
+      "OfferedPartsOut": {
+        "additionalProperties": false,
+        "description": "The parts WHYB Voice has on. One it has off is not shown and cannot be switched on; what this\nbusiness chose for it is kept.",
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "boolean"
+          },
+          "booked": {
+            "title": "Booked",
+            "type": "boolean"
+          },
+          "late": {
+            "title": "Late",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "boolean"
+          },
+          "reminder": {
+            "title": "Reminder",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "booked",
+          "reminder",
+          "late",
+          "after"
+        ],
+        "title": "OfferedPartsOut",
+        "type": "object"
+      },
       "OneCallIn": {
         "additionalProperties": false,
         "description": "Who to call, with which agent, why, and when. Exactly one of `phone`, `lead_id` or\n`call_id` names the person.",
@@ -80867,6 +81038,110 @@
           "returns_code"
         ],
         "title": "StartVerificationOut",
+        "type": "object"
+      },
+      "StartingOnlyWithOut": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "values"
+        ],
+        "title": "StartingOnlyWithOut",
+        "type": "object"
+      },
+      "StartingOptionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "StartingOptionOut",
+        "type": "object"
+      },
+      "StartingValueOut": {
+        "additionalProperties": false,
+        "properties": {
+          "beside": {
+            "title": "Beside",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "only_with": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StartingOnlyWithOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/StartingOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "options",
+          "only_with",
+          "beside"
+        ],
+        "title": "StartingValueOut",
         "type": "object"
       },
       "StatementListOut": {
@@ -143522,6 +143797,34 @@
           "ops"
         ],
         "x-whyb-permission": "ops:manage"
+      }
+    },
+    "/v1/ops/client-features": {
+      "get": {
+        "operationId": "read_client_features_v1_ops_client_features_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientFeaturesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What clients can use: each feature's switch, starting values and how many use it",
+        "tags": [
+          "ops"
+        ],
+        "x-whyb-permission": "platform:config"
       }
     },
     "/v1/ops/config": {

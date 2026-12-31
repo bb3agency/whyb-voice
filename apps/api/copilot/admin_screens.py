@@ -202,6 +202,13 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "admin:tenants",
     ),
     AdminScreen(
+        "/admin/ops/features",
+        "Client features",
+        "Settings",
+        "What clients can use, and what each starts with.",
+        "platform:config",
+    ),
+    AdminScreen(
         "/admin/ops/config",
         "Platform configuration",
         "Settings",

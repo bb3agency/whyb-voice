@@ -71,6 +71,9 @@ class Article(BaseModel):
     #: What the job needs; None when everybody on the account may do it.
     permission: Permission | None = None
     related: tuple[str, ...] = Field(default=(), max_length=4)
+    #: The setting that is the master switch of what this is about (`ops/client_features`). While it
+    #: is off no client has it, and the article is not an answer.
+    switch: str | None = None
     #: Each figure typed in the text, and the code that fixes it.
     fixed: dict[str, str] = Field(default_factory=dict)
     sources: tuple[str, ...] = Field(min_length=1)
@@ -142,6 +145,11 @@ def said(lines: Iterable[str]) -> list[str]:
 def passage(article: Article, *, who: str | None = None, brief: bool = False) -> str:
     """The article as Pip reads it. `who` says who may do it, when this person may not; `brief`
     leaves the notes out, for an article that came second."""
+    if article.switch is not None and not getattr(get_settings(), article.switch):
+        return (
+            f"## {worded(article.title)}\nThis is switched off for now, for every account, so no "
+            "screen shows it and nobody here can switch it on. Say so, and give no steps for it."
+        )
     parts = [f"## {worded(article.title)}", *said((article.answer,))]
     if needs := said(article.needs):
         parts.append("Needed first: " + " ".join(needs))

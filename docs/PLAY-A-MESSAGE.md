@@ -122,6 +122,11 @@ Problems a client can meet (the end of problem+json's `type`): `message_too_long
 Start's blockers: `message_missing`, `message_making`, `message_promotional`,
 `message_needs_notice`, `message_cannot_play`, `message_needs_credit`.
 
+While the console's `client_played_message_on` is off (D-1403) the view says `offered: false` and the
+choice is not shown; choosing or making a message is refused, and a campaign that plays one is held
+with `message_cannot_play`, never dialled with its agent talking instead. Its owner may give it back to
+the agent.
+
 Live topic: `campaigns`, as every change of a campaign.
 
 `GET /{campaign_id}` (progress) gains `plays_message: bool`.

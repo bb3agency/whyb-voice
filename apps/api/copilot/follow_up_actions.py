@@ -287,7 +287,7 @@ async def _follow_up_read(
         f"trigger: {trigger}",
         f"settings: {settings}",
         "Steps" + (" (the draft)" if row.draft is not None else "") + ":",
-        *(f"- {d.summary(s, names)} · {_step_json(s)}" for s in row.steps),
+        *(f"- {service.step_line(s, row.trigger, names)} · {_step_json(s)}" for s in row.steps),
         "Problems before it can publish: " + _problem_text(problems)
         if problems
         else "No problems.",

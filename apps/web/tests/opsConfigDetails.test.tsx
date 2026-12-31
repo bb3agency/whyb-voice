@@ -20,6 +20,7 @@ const FIELD: ConfigField = {
   source: "default",
   default: 5,
   has_default: true,
+  feature: null,
   kind: "integer",
   options: [],
   editable: true,

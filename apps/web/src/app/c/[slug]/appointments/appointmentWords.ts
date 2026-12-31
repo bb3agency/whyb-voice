@@ -103,7 +103,12 @@ const ANSWERED: Readonly<Record<string, string>> = {
 export function messageLine({ at, sent, reason, answer }: Message, listed: ISODate, today: ISODate): string {
   const answered = answer && lookup(ANSWERED, answer);
   if (answered) return answered;
-  if (!sent) return reason === null ? say("WhatsApp is on its way") : `${say("WhatsApp did not go")}. ${notGone(reason)}`;
+  if (!sent) {
+    if (reason === null) return say("WhatsApp is on its way");
+    // We had it off for everybody: neither this business's doing nor a fault it could look for.
+    if (reason === "feature_switched_off") return say("WhatsApp did not go");
+    return `${say("WhatsApp did not go")}. ${notGone(reason)}`;
+  }
   const day = dayOf(at);
   const time = timeOf(at);
   return day === listed ? say("WhatsApp sent at {time}", { time }) : say("WhatsApp sent {day} at {time}", { day: dayInside(day, today), time });

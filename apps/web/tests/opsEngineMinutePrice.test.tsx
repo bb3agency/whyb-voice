@@ -318,6 +318,7 @@ describe("an engine's own settings on the configuration screen", () => {
       source: "default",
       default: false,
       has_default: true,
+      feature: null,
       kind: "boolean",
       options: [],
       control: control("switch", { risk: "high", risk_reason: "Changes which keys run." }),

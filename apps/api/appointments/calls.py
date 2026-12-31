@@ -150,7 +150,7 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         ):
             await _no_call(session, appointment_id, "answered")
             continue
-        if not (row.call_by_person or _switched_on(resolved, kind)):
+        if not resolved.offered.page or not (row.call_by_person or _switched_on(resolved, kind)):
             await _no_call(session, appointment_id, "off")
             continue
         if (
@@ -294,6 +294,9 @@ async def still_wanted(session: AsyncSession, ref: CallRef, *, now: datetime | N
     if row.version != ref.version or row.call_booked_at is None:
         return False
     if row.state in rules.OVER and not (ref.kind == "after" and row.state == "arrived"):
+        return False
+    # With bookings off for every client (D-1403), not even one somebody pressed for.
+    if not own.offered_now().page:
         return False
     if not row.call_by_person:
         resolved = await own.resolve(session, tenant_id=await session_tenant(session))

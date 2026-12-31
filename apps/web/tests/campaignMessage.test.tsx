@@ -86,6 +86,29 @@ describe("what the call does", () => {
     await waitFor(() => expect(screen.getByLabelText<HTMLTextAreaElement>("What it says").value).toBe("We are closed"));
   });
 
+  it("offers no message we have off for everybody, and gives a campaign that plays one back to its agent", async () => {
+    const { unmount } = await renderClientPage(campaignPage(), routes(messageView({ offered: false })));
+    expect(await screen.findByRole("button", { name: "Goal" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("On the call")).toBeNull());
+    unmount();
+
+    const sent: unknown[] = [];
+    await renderClientPage(
+      campaignPage(),
+      routes(messageView({ offered: false, plays_message: true, message: playedMessage() }), {
+        [`PUT /v1/campaigns/${ID}/plays`]: (call: { body: unknown }) => {
+          sent.push(JSON.parse(String(call.body)));
+          return messageView({ offered: false });
+        },
+      }),
+    );
+    await waitFor(() => expect(choice("Agent talks").disabled).toBe(false));
+    fireEvent.click(choice("Agent talks"));
+    await waitFor(() => expect(sent).toEqual([{ plays_message: false }]));
+    await waitFor(() => expect(screen.queryByText("On the call")).toBeNull());
+    expect(row("Goal")).not.toBeNull();
+  });
+
   it("goes back with the server's words when the choice is refused", async () => {
     await renderClientPage(
       campaignPage(),

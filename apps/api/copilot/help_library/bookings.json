@@ -40,6 +40,7 @@
     "follow-ups",
     "connect-an-app"
   ],
+  "switch": "client_bookings_on",
   "sources": [
     "apps/web/src/app/c/[slug]/appointments/AppointmentsScreen.tsx",
     "apps/web/src/app/c/[slug]/appointments/messages/messageWords.ts",

@@ -103,6 +103,7 @@ import VoicesPage from "@/app/admin/ops/voices/page";
 import VoiceComparisonPage from "@/app/admin/ops/voice-comparison/page";
 import OperatorsPage from "@/app/admin/operators/page";
 import OpsConfigPage from "@/app/admin/ops/config/page";
+import ClientFeaturesPage from "@/app/admin/ops/features/page";
 import { OPS_CONFIG_SECTIONS, SELF_SERVE_PRICE_META, control } from "./fixtures/opsConfig";
 import OpsPage from "@/app/admin/ops/page";
 import BalancesPage from "@/app/admin/balances/page";
@@ -238,6 +239,7 @@ import { addDays, todayIST } from "@/components/arc/ist-dates";
 import { noReply, problem, renderClientPage, type Routes } from "./harness";
 import { ADMIN_WHATSAPP, CALLER_MESSAGES_PATH, WHATSAPP_OFF_ROUTES, callerMessages } from "./fixtures/whatsapp";
 import { adminBusinessProfileFixture, businessProfileFixture } from "./businessProfileFixture";
+import CLIENT_FEATURES from "./fixtures/clientFeatures.json";
 import { OPS_RATE_CARD } from "./fixtures/opsRateCard";
 import { RATE_CARD_ROUTES } from "./fixtures/rateCard";
 import { LEAD_CALLING_ROUTES } from "./fixtures/leadCalling";
@@ -5271,6 +5273,25 @@ const ADMIN_SCREENS: Screen[] = [
     routes: {
       "/v1/admin/me": { ...ADMIN_ME, permissions: ["copilot:admin"] },
       "/v1/admin/copilot/conversation?limit=50": { turns: [], has_more: false },
+    },
+  },
+  {
+    // Client features (D-1403) as the server answers: on, off, and one that waits for its set-up.
+    file: "admin/ops/features/page.tsx",
+    realm: "admin",
+    element: () => <ClientFeaturesPage />,
+    routes: {
+      "/v1/admin/me": { ...ADMIN_ME, permissions: [...ADMIN_ME.permissions, "platform:config"] },
+      "/v1/ops/client-features": CLIENT_FEATURES.features,
+      "/v1/ops/config": {
+        bootstrap: [],
+        config_changed_at: null,
+        config_version: 1,
+        fields: CLIENT_FEATURES.fields,
+        never_loaded: false,
+        sections: OPS_CONFIG_SECTIONS,
+        stale: false,
+      },
     },
   },
   {

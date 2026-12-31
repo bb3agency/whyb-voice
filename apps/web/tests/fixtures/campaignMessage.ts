@@ -3,6 +3,7 @@ import type { CampaignMessage, PlayedMessage } from "@/lib/api/playedMessage";
 /** `GET /v1/campaigns/{id}/message`: a campaign whose agent talks, unless a suite says otherwise. */
 export function messageView(over: Partial<CampaignMessage> = {}): CampaignMessage {
   return {
+    offered: true,
     plays_message: false,
     message: null,
     making: null,

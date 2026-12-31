@@ -61,8 +61,9 @@ router = APIRouter(prefix="/v1/follow-ups", tags=["follow-ups"])
 _STEP_OUT: TypeAdapter[StepOut] = TypeAdapter(StepOut)
 
 
-def _step_out(step: d.AnyStep, names: d.Names) -> StepOut:
-    return _STEP_OUT.validate_python({**step.model_dump(), "summary": d.summary(step, names)})
+def _step_out(step: d.AnyStep, trigger: d.AnyTrigger, names: d.Names) -> StepOut:
+    line = service.step_line(step, trigger, names)
+    return _STEP_OUT.validate_python({**step.model_dump(), "summary": line})
 
 
 def _counts(counts: service.Counts) -> CountsOut:
@@ -88,7 +89,7 @@ async def _out(session: AsyncSession, row: service.Row) -> FollowUpOut:
         starts_when=d.starts_when(row.trigger),
         settings=row.settings,
         rules=d.rules(row.settings),
-        steps=[_step_out(s, names) for s in row.steps],
+        steps=[_step_out(s, row.trigger, names) for s in row.steps],
         has_unpublished_changes=row.has_unpublished_changes,
         live_version=(
             LiveVersionOut(number=row.live_number, published_at=row.live_published_at)
@@ -170,7 +171,7 @@ async def list_starters(session: Session, _: Reader) -> FollowUpStartersOut:
                 description=s.description,
                 trigger=s.trigger,
                 starts_when=d.starts_when(s.trigger),
-                steps=[_step_out(step, names) for step in s.steps],
+                steps=[_step_out(step, s.trigger, names) for step in s.steps],
                 settings=s.settings,
                 available=s.available,
                 needs=s.needs,

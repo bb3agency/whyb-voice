@@ -163,6 +163,7 @@ function configField(over: Partial<ConfigField> = {}): ConfigField {
     source: "default",
     default: "6.00",
     has_default: true,
+    feature: null,
     kind: "decimal",
     options: [],
     editable: true,
