@@ -536,7 +536,7 @@ describe("Ops > Voice comparison", () => {
   it("names the voices of a company we removed in a round rated before", async () => {
     renderAdminPage(
       <VoiceComparisonPage />,
-      routes({ [`${COMPARISON_ROUNDS_PATH}/${COMPARISON_ROUND_ID}`]: { ...COMPARISON_ROUND, cartesia_voices: 0, sarvam_voices: 2, gnani_voices: 1 } }),
+      routes({ [`${COMPARISON_ROUNDS_PATH}/${ROUND_ID}`]: { ...COMPARISON_ROUND, cartesia_voices: 0, sarvam_voices: 2, gnani_voices: 1 } }),
     );
     fireEvent.click(await screen.findByRole("button", { name: /Telugu test/ }));
     expect(await screen.findByText(/2 Sarvam and 1 Gnani voices/)).toBeTruthy();
