@@ -72,14 +72,13 @@ Caller lookup: on calls the agent places it runs before the phone rings (`action
    Voice** → Client Secret. Copy it, and save it in the admin console under **Settings >
    Platform configuration > Keys** as the Zoho client secret. Type it yourself; never paste it into a chat.
 2. In Zoho, same screen: check **Authorized Redirect URIs** is exactly
-   `https://app.whybvoice.com/oauth/callback/zoho`, and the ops console's **Zoho CRM OAuth
-   redirect URL** is the same address.
+   `https://app.whybvoice.com/oauth/callback/zoho`, and the ops console's **Page after connecting Zoho** is the same address.
 3. **Settings → Multi DC**: US is on. Zoho's multi-DC page says the secret "differs from
    one DC to another" for web-based clients and says nothing for server-based ones. Open
    the US entry: if it shows a different secret, tell us — we hold one secret, so until a
    per-data-centre secret is added only India-DC Zoho accounts can connect. The same page
    says multi-DC authorization should start at `https://accounts.zoho.com`; the ops console
-   setting **Zoho accounts server** is `https://accounts.zoho.in` today. Leave it until the
+   setting **Zoho region of our app** is `https://accounts.zoho.in` today. Leave it until the
    first US-DC client tries; if their sign-in fails, switch it to `https://accounts.zoho.com`
    and test an India-DC account again.
 4. The scopes the consent page asks for are in `oauth.ZOHO_SCOPES`; nothing to set in Zoho.

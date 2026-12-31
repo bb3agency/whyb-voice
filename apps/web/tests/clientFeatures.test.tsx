@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_ME_PATH } from "@/app/admin/access";
 import { ADMIN_NAV } from "@/app/admin/adminNav";
 import { FeaturesScreen } from "@/app/admin/ops/features/FeaturesScreen";
-import { featureHref, featuresFound, fieldsIn, foundHref, servedSections } from "@/app/admin/ops/config/configSections";
+import { featureHref, featuresFound, fieldsIn, foundHref, topicsOf } from "@/app/admin/ops/config/configTopics";
 import { ToastProvider } from "@/components/arc/toast";
 import type { ClientFeatures } from "@/lib/api/clientFeatures";
 import { OPS_CONFIG_PATH, type ConfigField, type ConfigList, type ConfigValue } from "@/lib/api/opsConfig";
 
 import { expectNoA11yViolations } from "./a11y";
 import SERVED from "./fixtures/clientFeatures.json";
-import { OPS_CONFIG_SECTIONS } from "./fixtures/opsConfig";
+import { OPS_CONFIG_GROUPS } from "./fixtures/opsConfig";
 import { problem, renderAdminPage, type ApiCall, type Routes } from "./harness";
 
 /**
@@ -33,7 +33,7 @@ function config(over: Over = {}): ConfigList {
     config_version: 1,
     fields: FIELDS.map((field) => ({ ...field, ...over[field.key] })),
     never_loaded: false,
-    sections: OPS_CONFIG_SECTIONS,
+    groups: OPS_CONFIG_GROUPS,
     stale: false,
   };
 }
@@ -100,7 +100,7 @@ describe("the page", () => {
     const web = row("Facts from the web during a call");
     expect(web.getByText(/^Before it can be on: Save the key/)).toBeTruthy();
     expect(toggle("Facts from the web during a call").disabled).toBe(true);
-    expect(web.getByRole("link", { name: "Set it up" }).getAttribute("href")).toBe("/admin/ops/config?section=public-lookups&setting=public_lookup_enabled");
+    expect(web.getByRole("link", { name: "Set it up" }).getAttribute("href")).toBe("/admin/ops/config?setting=public_lookup_enabled");
   });
 
   it.each([
@@ -260,7 +260,7 @@ describe("the way there", () => {
 
   it("is found from Configuration, which does not show these settings any more", () => {
     const list = config();
-    const shown = servedSections(list).flatMap((section) => fieldsIn(section, list)).map((field) => field.key);
+    const shown = topicsOf(list).flatMap((topic) => fieldsIn(topic, list)).map((field) => field.key);
     // What more there is to these two is set there: which clients, and what lookups need and cost.
     expect(shown).toEqual(["urgent_hand_over_for", "public_lookup_enabled"]);
     const search = (query: string) => featuresFound(list, { query, changedOnly: false }).map((field) => field.key);

@@ -14,7 +14,7 @@ import {
   type CarrierRecording,
 } from "@/lib/api/carrierRecordings";
 
-import { configHref } from "./config/configSections";
+import { configHref } from "./config/configTopics";
 import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold } from "./ToolFold";
@@ -57,7 +57,7 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
         <p className="text-body text-ink-muted">
           Plivo&apos;s account keys are not saved.{" "}
           <Link
-            href={configHref("credentials", { credential: "plivo_auth_token" })}
+            href={configHref({ credential: "plivo_auth_token" })}
             className="font-emphasis text-ink underline underline-offset-4"
           >
             Save them

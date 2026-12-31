@@ -4,7 +4,7 @@ import { formatBillingMonth } from "@/lib/billingMonth";
 import Link from "next/link";
 import { AudioLines } from "lucide-react";
 
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { FoldSection, NOT_LOADED } from "@/app/c/[slug]/campaigns/FoldSection";
 import { InfoTip } from "@/components/console/infoTip";
 import { RowBody } from "@/components/console/rowValue";
@@ -33,7 +33,7 @@ import { vendorName, type SpeakingRateByProvider, type TtsPlanSpend } from "./tt
 function ModelPricesLink({ children }: { children: string }) {
   return (
     <Link
-      href={configHref("language-models", { panel: "model_pricing" })}
+      href={configHref({ panel: "model_pricing" })}
       className="font-semibold text-ink underline underline-offset-2"
     >
       {children}
@@ -222,7 +222,7 @@ function TtsPlanRow({ row }: { row: TtsPlanSpend }) {
         ) : (
           <>
             No confirmed price, so these calls count as ₹0. Confirm it under{" "}
-            <ModelPricesLink>Model prices</ModelPricesLink>.
+            <ModelPricesLink>AI prices</ModelPricesLink>.
           </>
         )}
       </p>
@@ -375,7 +375,7 @@ function VendorRateLine({ row }: { row: SpeakingRateByProvider }) {
     return (
       <>
         <span className="font-semibold text-ink">{vendor}</span>: no confirmed
-        price, so it cannot be sold. Confirm it under <ModelPricesLink>Model prices</ModelPricesLink>.
+        price, so it cannot be sold. Confirm it under <ModelPricesLink>AI prices</ModelPricesLink>.
       </>
     );
   }

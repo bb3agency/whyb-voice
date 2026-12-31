@@ -101,7 +101,7 @@ const voiceField: ConfigField = {
   ...SELF_SERVE_PRICE_META,
   nullable: true,
   control: control("entity_picker", { source: "client_voices", max_length: 255 }),
-  ...placed("speech", "default-agent", "Voice of the first agent"),
+  ...placed("first-agent", "Voice of the first agent"),
 };
 
 function renderForm(routes: Record<string, unknown>) {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { WithheldPanel } from "@/app/admin/withheld";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION } from "@/components/console/section";
@@ -61,13 +61,13 @@ export function DigiLockerPanel({ access }: { access: OpsAccess }) {
                   <li key={step}>{step}</li>
                 ))}
               </ul>
-              <Link href={configHref("credentials")} className={TEXT_ACTION}>
+              <Link href={configHref({ topic: "keys" })} className={TEXT_ACTION}>
                 Keys
               </Link>
             </NoticeBox>
           ) : !data.offered ? (
             <p className="max-w-prose text-body text-ink">
-              Saved. Clients see it once Owners verify through is set to DigiLocker. Before that, the
+              Saved. Clients see it once Owners prove who they are through is set to DigiLocker. Before that, the
               privacy notice must name DigiLocker.
             </p>
           ) : null}

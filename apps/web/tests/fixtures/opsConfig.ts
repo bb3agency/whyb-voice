@@ -1,72 +1,88 @@
-import type { ConfigControl, ConfigField, ConfigSection } from "@/lib/api/opsConfig";
+import type { ConfigControl, ConfigField, ConfigGroup } from "@/lib/api/opsConfig";
 
-/**
- * THE SECTIONS `GET /v1/ops/config` SERVES, in its order (`apps/api/ops/config_catalog.py`).
- *
- * A fixture, not a second source: the screen renders whatever the server sends, and these
- * are here so a test renders the layout an operator actually sees. Every subsection a test
- * fixture files a field under is listed; the server omits empty ones, which the screen does
- * not depend on.
- */
-function section(
-  id: string,
-  label: string,
-  subsections: [string, string][],
-  panels: { before?: string[]; after?: string[] } = {},
-): ConfigSection {
-  return {
-    id,
-    label,
-    hint: `${label} hint.`,
-    subsections: subsections.map(([sub, subLabel]) => ({ id: sub, label: subLabel })),
-    panels_before: panels.before ?? [],
-    panels_after: panels.after ?? [],
-  };
+import PAGE from "../../../api/ops/config_page.json";
+
+/** One setting's entry in the server's own arrangement of the page. */
+interface PageSetting {
+  key: string;
+  label: string;
+  description: string;
+  details?: string;
+  heading?: string;
+  fine?: boolean;
+  was?: string;
 }
 
-export const OPS_CONFIG_SECTIONS: ConfigSection[] = [
-  section(
-    "voice-engine",
-    "Voice engine",
-    [
-      ["engine", "Active engine"],
-      ["bolna", "Bolna"],
-    ],
-    { after: ["engine_minute_price"] },
+interface PageTopic {
+  id: string;
+  label: string;
+  line: string;
+  panels?: string[];
+  switch?: string;
+  shows?: string;
+  warn?: { key: string; when: boolean; says: string };
+  found_by?: string[];
+  was?: string[];
+  settings: PageSetting[];
+}
+
+const PAGE_GROUPS: { id: string; label: string; note?: string; topics: PageTopic[] }[] = PAGE.groups;
+
+/** The groups `GET /v1/ops/config` serves, from the file it serves them from: the layout an admin sees. */
+export const OPS_CONFIG_GROUPS: ConfigGroup[] = PAGE_GROUPS.map((group) => ({
+  id: group.id,
+  label: group.label,
+  note: group.note ?? null,
+  topics: group.topics.map((topic) => ({
+    id: topic.id,
+    label: topic.label,
+    line: topic.line,
+    panels: topic.panels ?? [],
+    switch: topic.switch ?? null,
+    shows: topic.shows ?? null,
+    warning: topic.warn ?? null,
+    found_by: topic.found_by ?? [],
+    was: topic.was ?? [],
+  })),
+}));
+
+/** Every setting of the page as the server serves it, a plain text box each, in the page's order. */
+export const OPS_CONFIG_FIELDS: ConfigField[] = PAGE_GROUPS.flatMap((group) =>
+  group.topics.flatMap((topic) =>
+    topic.settings.map((setting) => {
+      const flag = setting.key === topic.switch;
+      return {
+        key: setting.key,
+        env_var: setting.key.toUpperCase(),
+        label: setting.label,
+        description: setting.description,
+        details: setting.details ?? null,
+        was: setting.was ?? null,
+        topic: topic.id,
+        heading: setting.heading ?? null,
+        fine: setting.fine ?? false,
+        feature: null,
+        value: flag ? true : `value of ${setting.key}`,
+        default: flag ? true : null,
+        source: "default",
+        has_default: true,
+        kind: flag ? "boolean" : "string",
+        options: [],
+        nullable: true,
+        control: control(flag ? "switch" : "text"),
+        engine_scope: null,
+        used_by_current_engine: true,
+        editable: true,
+        applies: "live",
+        caveat: null,
+        etag: '"0"',
+        updated_by: null,
+        updated_at: null,
+        note: null,
+      };
+    }),
   ),
-  section("telephony", "Telephony and carrier", [
-    ["carrier", "Carrier"],
-    ["numbers", "Phone numbers"],
-  ]),
-  section("calling-limits", "Calling limits and pacing", [["limits", "Limits"]]),
-  section(
-    "language-models",
-    "Language models and tiers",
-    [
-      ["tiers", "Client tiers"],
-      ["default", "Platform default"],
-      ["azure", "Azure OpenAI"],
-    ],
-    { after: ["model_pricing", "in_call_data_use", "dashboard_data_use"] },
-  ),
-  section("speech", "Speech", [["stt", "Speech-to-text (STT)"]]),
-  section(
-    "billing",
-    "Billing and pricing",
-    [["prices", "Prices"]],
-    { before: ["rate_card"], after: ["fx_rate", "number_price", "tts_plan_fee"] },
-  ),
-  section("security", "Security and access", [["access", "Access"]]),
-  section(
-    "infrastructure",
-    "Infrastructure",
-    [
-      ["database", "Database"],
-      ["storage", "Object storage"],
-    ],
-    { after: ["server_only_keys"] },
-  ),
-];
+);
 
 /** The served half of a field that is about placement and wording, for the default fixture. */
 export const SELF_SERVE_PRICE_META: Pick<
@@ -75,8 +91,10 @@ export const SELF_SERVE_PRICE_META: Pick<
   | "label"
   | "description"
   | "details"
-  | "section"
-  | "subsection"
+  | "was"
+  | "topic"
+  | "heading"
+  | "fine"
   | "engine_scope"
   | "used_by_current_engine"
   | "control"
@@ -85,8 +103,10 @@ export const SELF_SERVE_PRICE_META: Pick<
   label: "Self-serve price per minute",
   description: "The self-serve list price per calling minute.",
   details: null,
-  section: "billing",
-  subsection: "prices",
+  was: null,
+  topic: "prices",
+  heading: null,
+  fine: false,
   engine_scope: null,
   used_by_current_engine: true,
   control: control("money_inr", {
@@ -101,12 +121,8 @@ export const SELF_SERVE_PRICE_META: Pick<
 };
 
 /** Placement and wording for another key, in one call. */
-export function placed(
-  section: string,
-  subsection: string,
-  label: string,
-): Pick<ConfigField, "section" | "subsection" | "label"> {
-  return { section, subsection, label };
+export function placed(topic: string, label: string): Pick<ConfigField, "topic" | "label"> {
+  return { topic, label };
 }
 
 /**

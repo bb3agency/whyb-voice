@@ -50,7 +50,7 @@ const trialField = field({
   value: null,
   default: null,
   control: control("entity_picker", { source: "trial_numbers", max_length: 13 }),
-  ...placed("calling-limits", "trial", "Shared trial number"),
+  ...placed("trials", "Shared trial number"),
 });
 
 const secondsField = field({
@@ -60,7 +60,7 @@ const secondsField = field({
   value: 180,
   default: 180,
   control: control("duration", { unit: "seconds", minimum: "60", maximum: "1200", step: "1" }),
-  ...placed("calling-limits", "trial", "Longest trial test call"),
+  ...placed("trials", "Longest trial test call"),
 });
 
 function renderForm(subject: ConfigField, routes: Record<string, unknown>) {
@@ -185,7 +185,7 @@ describe("the drawer checks what is typed", () => {
       value: 120,
       default: 120,
       control: control("duration", { unit: "minutes", minimum: "15", maximum: "10080", step: "1" }),
-      ...placed("calling-limits", "trial", "Longest gap between call-backs"),
+      ...placed("trials", "Longest gap between call-backs"),
     });
     renderForm(minutesField, {});
 
@@ -206,7 +206,7 @@ describe("the drawer checks what is typed", () => {
       value: 3000,
       default: 3500,
       control: control("duration", { unit: "milliseconds", minimum: "200", maximum: "5000", step: "1" }),
-      ...placed("voice-engine", "call", "Filler delay"),
+      ...placed("timing", "Filler delay"),
     });
     renderForm(fillerDelay, {});
 
@@ -275,7 +275,7 @@ describe("the drawer checks what is typed", () => {
       value: true,
       default: true,
       control: control("switch", { risk: "high", risk_reason: "Off stops every repair." }),
-      ...placed("healer", "switches", "Auto-healer on"),
+      ...placed("repairs", "Auto-healer on"),
     });
     renderForm(healer, {});
 
@@ -293,7 +293,7 @@ describe("the drawer checks what is typed", () => {
       value: 0.05,
       default: 0.05,
       control: control("number", { minimum: "0.0", minimum_exclusive: true, maximum: "0.5" }),
-      ...placed("calling-limits", "trial", "Chance of naming the wrong best campaign"),
+      ...placed("trials", "Chance of naming the wrong best campaign"),
     });
     const { calls, onWritten } = renderForm(chance, {
       [`PUT ${OPS_CONFIG_PATH}/campaign_best_false_chance`]: {
@@ -325,7 +325,7 @@ describe("the drawer checks what is typed", () => {
       value: "https://hooks.example.com",
       default: null,
       control: control("url", { risk: "high", risk_reason: "Call events stop arriving.", max_length: 255 }),
-      ...placed("voice-engine", "engine", "Webhook base URL"),
+      ...placed("our-call-service", "Webhook base URL"),
     });
     renderForm(address, {});
     const box = screen.getByRole("textbox", { name: "New value" });
@@ -344,7 +344,7 @@ describe("the drawer checks what is typed", () => {
       value: "203.0.113.1,203.0.113.2",
       default: "",
       control: control("text", { help: "Comma separated.", max_length: 512 }),
-      ...placed("voice-engine", "engine", "Where Bolna's call events come from"),
+      ...placed("our-call-service", "Where Bolna's call events come from"),
     });
     const { calls, onWritten } = renderForm(addresses, {
       [`PUT ${OPS_CONFIG_PATH}/bolna_webhook_source_ips`]: {
@@ -375,7 +375,7 @@ describe("the drawer checks what is typed", () => {
       default: "",
       options: [{ value: "all", label: "Every client", hint: null, provider: null, unavailable_reason: null }],
       control: control("entity_picker", { source: "tenants", multiple: true }),
-      ...placed("voice-engine", "engine", "Test accounts"),
+      ...placed("our-call-service", "Test accounts"),
     });
     renderForm(accounts, {
       "/v1/admin/tenants?sort=name": {
@@ -404,7 +404,7 @@ describe("the drawer checks what is typed", () => {
       value: "",
       default: "",
       control: control("entity_picker", { source: "tenants", multiple: true }),
-      ...placed("voice-engine", "engine", "Test accounts"),
+      ...placed("our-call-service", "Test accounts"),
     });
     renderForm(accounts, {
       "/v1/admin/tenants?sort=name": {

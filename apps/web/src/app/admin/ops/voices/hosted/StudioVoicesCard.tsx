@@ -8,7 +8,7 @@ import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import {
   SECONDARY_BUTTON_SM,
   Skeleton,
@@ -19,9 +19,9 @@ import { useStudioVoices, type StudioVoices } from "@/lib/api/opsHostedVoices";
 import { ReadFailure } from "@/components/admin/readFailure";
 
 // Each step lands on the panel or key it names (`configHref`).
-const KEYS_HREF = configHref("credentials", { credential: "cartesia_api_key" });
-const MINUTE_HREF = configHref("voice-engine", { panel: "engine_minute_price" });
-const VOICE_PRICE_HREF = configHref("language-models", { panel: "model_pricing" });
+const KEYS_HREF = configHref({ credential: "cartesia_api_key" });
+const MINUTE_HREF = configHref({ panel: "engine_minute_price" });
+const VOICE_PRICE_HREF = configHref({ panel: "model_pricing" });
 
 type Step = {
   id: string;

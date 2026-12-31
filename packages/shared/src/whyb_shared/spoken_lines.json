@@ -44,7 +44,7 @@
       }
     },
     "platform_line.callback": {
-      "use": "What someone ringing one of WHYB Voice's own test numbers back on Bolna hears, when the console's Answer callers who ring our test numbers back is on (`apps/api/campaigns/platform_line_answer.py`). Said in each language listed here, one after the other, then the call ends. Says it is an AI (TRAI) and names no voice provider (D-679). The Telugu and Hindi lines are machine drafts, so callers hear English until the founder moves them into by_language.",
+      "use": "What someone ringing one of WHYB Voice's own test numbers back on Bolna hears, when the console's Answer people who ring our test numbers is on (`apps/api/campaigns/platform_line_answer.py`). Said in each language listed here, one after the other, then the call ends. Says it is an AI (TRAI) and names no voice provider (D-679). The Telugu and Hindi lines are machine drafts, so callers hear English until the founder moves them into by_language.",
       "review": "needs_native_review",
       "reviewed_by": null,
       "by_language": {

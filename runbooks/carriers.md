@@ -18,7 +18,7 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
    that region, and the region cannot be changed later (`plivo/numbers_rent-india-numbers.md`). The wrong
    choice means a new account.
 2. Add money and complete the account's own checks.
-3. On the console's home page: copy the Auth ID into **Plivo Auth ID** (Platform configuration, Our own call
+3. On the console's home page: copy the Auth ID into **Plivo account ID** (Platform configuration, Our own call
    loop) and save it. Then put the Auth Token in as `plivo_auth_token` in Keys, press **Test
    with the vendor**, which needs the ID, and save.
 4. **Our own business first.** Plivo reads the first application of an account for our billing address, and
@@ -36,7 +36,7 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
    as well as one without our key. The workers hand it the token from step 3 within a minute
    (`workers/carrier_signing`); until they have, every Plivo call is refused and
    `carrier_signing_unavailable` pages. The signature covers the address exactly as Plivo was given it, so
-   **Webhook base URL** (`WEBHOOK_BASE_URL`) must be the scheme and host Plivo calls,
+   **Address for news about calls** (`WEBHOOK_BASE_URL`) must be the scheme and host Plivo calls,
    and nginx must pass the path and query through unchanged.
 7. **What Plivo tells us besides calls.** Each call's audio stream reports to `/plivo/stream-status`: a
    stream that never reached our call service, or broke, raises `voice_stream_failed` (the caller is
@@ -46,13 +46,13 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
 8. **Changing the Auth Token.** Make the new token at Plivo, put it in as `plivo_auth_token` and save, wait
    two minutes, then delete the old token at Plivo. While both are active Plivo signs with each, and the old
    one is still accepted here for an hour after it is replaced, so no call is refused on the way.
-8. **Calls a second.** Set **Plivo calls started per second** (Platform configuration, Our own call loop)
+8. **Calls a second.** Set **Calls Plivo lets us start each second** (Platform configuration)
    to the account's CPS: Console, Organization settings, Account limits. An India Professional account
    has 2; Enterprise is by contract. Our calls out on Plivo are spaced to it across every worker (one
    start every 1/CPS seconds, `engine/dial_pace.py`), because above it Plivo queues the call and rings it
    late (plivo.com/docs/voice/concepts/account-limits, read 11 Dec 2026). A call that would wait more
    than 5 seconds for its turn is not placed and is tried again shortly. Calls in are not paced.
-9. **Calls at once.** Set **Simultaneous calls on our call loop** to the account's concurrency limit (50 by
+9. **Calls at once.** Set **Most calls at once on our call service** to the account's concurrency limit (50 by
    default on Professional), and lower, not higher, if the 140/160 series have a smaller pool of their
    own. Over it Plivo refuses the call (`403 Concurrency Limit Breached`, or `Series Concurrency Limit
    Breached for 91140/91160`) or drops a queued one with hang-up cause 5030; both are `carrier_lines_busy`
@@ -94,12 +94,11 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
 13. **Several phones for one caller (urgent callers off until proven).** A caller who asks for a person
    has the business's people rung one after another, one `<Dial>` each. An urgent caller has everybody
    chosen for it rung at once, in one `<Dial>` with several `<Number>`; the first to pick up has the
-   caller, with nothing said first and no key. Only the businesses in **Accounts whose agents
-   connect urgent callers** (`urgent_hand_over_for`, Platform configuration) have it. Run OPERATIONS
+   caller, with nothing said first and no key. Only the businesses in **Clients who may use urgent callers** (`urgent_hand_over_for`, Platform configuration) have it. Run OPERATIONS
    gate E-17 with our own phones before adding a client; if any part fails, empty the setting, and the
    next call has the ordinary hand-over alone.
    - Every phone that rings is one of the account's calls at once, so ten people and the caller are
-     eleven for up to **How long phones ring for an urgent caller**. We count them, and campaigns keep
+     eleven for up to **Ring phones for an urgent caller for**. We count them, and campaigns keep
      clear of them.
    - Every phone that is answered is a leg Plivo bills, also one cut off because another was quicker.
    Code: `apps/voice-runtime/carrier_routes.py` (`/plivo/hand-over`, `/plivo/hand-over-after`),
@@ -170,10 +169,9 @@ per-minute rates panel beside the carrier minute and number rent you recorded, l
 price with the time it was read. It never becomes a cost: minutes and rent are metered only at the
 figures you attest.
 
-Plivo's answer does not say which currency it is in. Set **Currency of Plivo's price list for our
-account** as "What Plivo's figures are in" below says. Rupees are compared as they are and dollars at
+Plivo's answer does not say which currency it is in. Set **Plivo price list: rupees or dollars?** as "What Plivo's figures are in" below says. Rupees are compared as they are and dollars at
 Plivo's own rate; while neither can be done, `plivo_price_not_compared` says why. A figure further than
-**How far Plivo's price may move before an alarm** (10%) from yours raises `plivo_price_drift`: read the
+**Plivo's prices: tell us when they move by** (10%) from yours raises `plivo_price_drift`: read the
 latest invoice and record a new rate if it changed.
 
 ### Landline check
@@ -181,8 +179,8 @@ latest invoice and record a new rate if it changed.
 Plivo's Lookup can say whether a number is a mobile or a landline, for USD 0.004 a number
 (plivo.com/docs/lookup/overview, read 11 Dec 2026). Whether it answers for Indian numbers on our account
 is not known. **Before switching it on, look up one Indian number in Plivo's console.** If it answers
-with a line type, switch on **Check which campaign numbers are landlines** (off by default). Each number
-uploaded to a campaign is then checked once and remembered for **Days a checked number is remembered**
+with a line type, switch on **Check campaign numbers for landlines** (off by default). Each number
+uploaded to a campaign is then checked once and remembered for **Remember a checked number for**
 (180), and the campaign's people section shows how many are landlines with a button to leave them out.
 
 If Lookup refuses, checking stops by itself and `plivo_lookup_stood_down` says so once. Uploads carry on;
@@ -196,11 +194,11 @@ balance, an audio stream and a number's rent, and nothing for a call's charge or
 (`docs/evidence/money-units-2026-12-19.md`). So each is confirmed by a person, once, in the own call loop's
 **Phone carrier** step, with what you compared and the day as the reason:
 
-1. **What Plivo's balance is counted in**: US dollars. **Plivo's rupees for one dollar**: the console's
+1. **Plivo balance: rupees or dollars?**: US dollars. **Plivo's rupees for one dollar**: the console's
    balance divided by the API's, 80 on 19 Dec 2026.
-2. **What Plivo's call charges are counted in**: leave it unset until the first real call, then do
+2. **Plivo call charges: rupees or dollars?**: leave it unset until the first real call, then do
    OPERATIONS E-14. Setting it from the balance alone is a guess.
-3. **Currency of Plivo's price list for our account** (Platform configuration): compare the figures on our
+3. **Plivo price list: rupees or dollars?** (Platform configuration): compare the figures on our
    per-minute rates panel with the console's rupee prices. About 0.0047 beside ₹0.376 is dollars.
 
 Nothing here changes what a call costs us in our books or what a client pays: those come only from the
@@ -216,8 +214,8 @@ step.
 
 - **Say what it is counted in first** (above). Until then the page shows the bare figure as "Not watched"
   and `carrier_unit_not_confirmed` is raised instead of a balance alarm.
-- **Set the two figures**, in rupees, in that step: **Tell us when the Plivo balance is low**
-  (`carrier_balance_low`, default 2000) and **Page us when the Plivo balance is nearly gone**
+- **Set the two figures**, in rupees, in that step: **Plivo: low below**
+  (`carrier_balance_low`, default 2000) and **Plivo: nearly gone below**
   (`carrier_balance_critical`, default 500). 0 turns either off.
 - `carrier_balance_unread`: two readings in a row failed. Press **Check now**; a refused key is fixed in
   step 3.
@@ -235,8 +233,7 @@ yesterday's charges are added up and compared with what the attested **line minu
 the phone line alone) makes of the same calls at our 30-second step.
 
 - `carrier_charges_unchecked`: no line minute is attested. Attest it on the own call loop's price step.
-- `carrier_charge_variance`: the two differ by more than **How far Plivo's charges may differ from our line
-  price** (default 10%). Read the calls on Plivo's invoice: India billing is documented both as 30-second
+- `carrier_charge_variance`: the two differ by more than **Plivo's charges: allowed difference** (default 10%). Read the calls on Plivo's invoice: India billing is documented both as 30-second
   and as 60-second steps, and a 60-second step shows as Plivo charging more for short calls. Correct the
   attested price, never the comparison.
 - `carrier_unit_not_confirmed`: the charges were not compared, because their unit is not confirmed or they
@@ -255,7 +252,7 @@ the phone line alone) makes of the same calls at our 30-second step.
      forwarding left behind), and a second calls application on the main account that no number uses;
    - raises `plivo_application_unknown`, with their names, for every other application. It never deletes
      one. Once you know what an application is for (Bolna connected to this account makes its own),
-     add its id to **Plivo applications we accept** (`plivo_known_applications`, comma separated).
+     add its id to **Set-ups at Plivo that we know about** (`plivo_known_applications`, comma separated).
 
    Each client's own Plivo sub-account is checked per account: a number there is right on
    that sub-account's calls application, is only reported otherwise (never re-pointed or relabelled
@@ -280,16 +277,15 @@ Four worker jobs compare what Plivo holds with our records (`apps/workers/carrie
 the Plivo keys are saved, whichever engine is selected.
 
 - **Live calls, every five minutes** (`sweep_plivo_live_calls`). A call Plivo has live holds one of the
-  account's calls at once and is charged. It is hung up when our records closed it at least **Wait before
-  hanging up a call the phone company kept open** ago (default 10 minutes), or when it is on no number of
+  account's calls at once and is charged. It is hung up when our records closed it at least **Wait before ending a call Plivo left open** ago (default 10 minutes), or when it is on no number of
   ours and has been seen that long. One on a number of ours with no record of ours gets four hours more, the
   longest a call can last, because it may be a call our call service never saw. Never hung up: a call our
   records hold open, any call sharing a number with one (a person a caller was put through to is a second
-  Plivo call), and a call on a number another engine answers. **Hang up calls the phone company kept open**
+  Plivo call), and a call on a number another engine answers. **Hang up calls Plivo left open**
   off reports them in `plivo_orphan_call` instead.
 - **Queued dials, every minute** (`sweep_plivo_queued_calls`). Plivo queues dials over the account's calls
   a second instead of refusing them, so one can ring late. A queued dial is cancelled when it has waited
-  **Longest a dial may wait at the phone company** (default 5 minutes, at most 14, under the 15 after which
+  **Longest a call may wait at Plivo** (default 5 minutes, at most 14, under the 15 after which
   our records give a dial up), when the person may no longer be called (the compliance gate's person checks:
   do-not-call, consent withdrawn), when the calling window is closed (the platform's 9am to 9pm IST,
   narrowed by the campaign's own hours), or when our records already closed its call. The call's reason
@@ -321,7 +317,7 @@ hours and each record placed by its own stated time).
 
 1. Make the account and finish its KYC. From API settings copy the account SID, API key and API token, and
    the server for the account's region (Mumbai is `api.in.exotel.com`).
-2. In our console set **Exotel account SID** and **Exotel API address**, and save `exotel_api_key` and
+2. In our console set **Exotel account ID** and **Address of Exotel's system**, and save `exotel_api_key` and
    `exotel_api_token`. They are checked as a pair, so save the first and press **Test with the vendor** on the
    second before saving it.
 3. **Make the flow by hand.** Its API cannot. On Switch engine, open **Our own call loop**, then Phone
@@ -329,7 +325,7 @@ hours and each record placed by its own stated time).
    else.
 
    In Exotel's App Bazaar make a flow with one **Voicebot** step and give that step the address. Put the
-   flow's number, from its address in the browser, into **Exotel flow that answers calls**.
+   flow's number, from its address in the browser, into **Exotel's steps for answering a call**.
 4. Rent the number in Exotel (an ExoPhone). We attach it to the flow.
 5. **To put callers through to a person**, add two steps to the same flow:
    1. After the Voicebot step, a **Connect** step. Set it up by URL and give it the second address.
@@ -337,7 +333,7 @@ hours and each record placed by its own stated time).
       again. Leave **After the call conversation ends** and **We didn't dial anyone** empty: both end
       the call, and every ordinary call ends through the second one.
 
-   Then turn on **The Exotel flow can put a caller through** (Platform configuration, Voice engine) and
+   Then turn on **Exotel's steps can put a caller through** (Platform configuration) and
    publish again the agents that hand over. Turned on without those steps, a caller who asks for a
    person is cut off. The same Connect step rings the business's own phone when our loop cannot take a
    caller, so without it those callers hear the call end. Test it with your own phone: let it ring out once and answer it once.
@@ -361,7 +357,7 @@ goes by itself:
   certificate is sent by itself. The same papers are never sent again by themselves, and neither are suspended
   or lapsed ones.
 - The drawer says who sent each one: *Sent by itself*, *Sent by one of us*, *Filed by hand*.
-- To stop it, switch off **Send clients' certificates by itself** (Platform configuration, Voice engine). It
+- To stop it, switch off **Send clients' documents by itself** (Platform configuration). It
   acts at once; every client then waits for your press.
 - The client can buy only while our written permission to supply numbers and a client monthly price are both
   recorded. Without either, an approved client stays **Our turn**.
@@ -454,25 +450,25 @@ proof from it, and upload it there. We never write a proof. If Plivo turns it do
 
 ## Point our loop at the carrier
 
-On the same page, set **Phone carrier for new numbers**, **Address of our call loop** and, on Pipecat Cloud, its **Pipecat
+On the same page, set **Phone company for new numbers**, **Address of our call service** and, on Pipecat Cloud, its **Pipecat
 Cloud name** (`voice-worker.md`). Then attach one number to a test agent and ring it.
 
 ## When something is wrong
 
 | What you see | Cause | Do |
 |---|---|---|
-| A call rings, is picked up, and there is silence | The carrier could not open the loop's address | Check **Address of our call loop** starts with `wss://` and the loop's `/healthz` answers. On Pipecat Cloud, check the name and that the agent is deployed in that region |
+| A call rings, is picked up, and there is silence | The carrier could not open the loop's address | Check **Address of our call service** starts with `wss://` and the loop's `/healthz` answers. On Pipecat Cloud, check the name and that the agent is deployed in that region |
 | The caller hears the carrier's own message, or the call ends at once | The carrier got no usable answer from us | voice-runtime's logs. A refusal there means the `callback_key` in the carrier's address is not ours: attach the number again (Plivo), or correct the flow (Exotel). On Plivo the alarm's detail may instead say the request did not carry Plivo's signature: check `WEBHOOK_BASE_URL` (step 6), and that the token in the console is the account's current one. `carrier_signing_unavailable` means voice-runtime holds no token: step 6 |
 | Nothing is dialled; "not set up" names a key | A credential is missing for the carrier that holds the calling number, which may not be the one new numbers are rented on | Keys and secrets, then `/healthz/ready` |
 | Plivo ends a call with hang-up cause 2070, Violates Media Anchoring (4590 on SIP trunking; plivo.com/docs/voice/concepts/india-calling, read 10 Dec 2026) | The call's sound is ending outside India | It must end on a server in India. Run the loop in Mumbai (`ap-south`), or on our own Indian server |
 | Number cannot be rented | The business's documents are not accepted there | Numbers in each client's name |
-| Calls are refused when busy (`carrier_lines_busy`) | The account's limit on calls at once | Lower **Simultaneous calls on our call loop** to the carrier's limit (Plivo, step 9), or ask the carrier to raise it |
-| Calls out ring a few seconds late, or `dial_pace_backlog` in the logs | More calls a second than the account allows | Check **Plivo calls started per second** matches the account (Plivo, step 8); ask Plivo for a higher CPS |
+| Calls are refused when busy (`carrier_lines_busy`) | The account's limit on calls at once | Lower **Most calls at once on our call service** to the carrier's limit (Plivo, step 9), or ask the carrier to raise it |
+| Calls out ring a few seconds late, or `dial_pace_backlog` in the logs | More calls a second than the account allows | Check **Calls Plivo lets us start each second** matches the account (Plivo, step 8); ask Plivo for a higher CPS |
 | A call finished but has no transcript | The loop died before it reported | The call is closed from the carrier's own record after a grace period and is marked as having no transcript. See `voice-worker.md` |
 
 ## Changing carriers
 
-**Phone carrier for new numbers** decides only where a number is searched and rented. Every number stays
+**Phone company for new numbers** decides only where a number is searched and rented. Every number stays
 on the carrier that rents it, and its handle says which (`pipecat:plivo:…`, `pipecat:exotel:…`): a call
 from it is placed there, a caller is put through there, and it is given back there. A call coming in is
 answered whichever carrier it arrives from. So both carriers can hold numbers at once, and changing the

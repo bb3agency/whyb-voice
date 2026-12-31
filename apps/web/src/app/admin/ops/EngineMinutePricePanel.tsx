@@ -116,12 +116,12 @@ export function EngineMinutePricePanel({
   if (isForbidden(prices.error)) {
     return (
       <WithheldPanel
-        title="Per-minute rates"
+        title="What a minute costs us"
         reason={
           forbiddenReason(prices.error) ??
           "Your admin role cannot see platform prices."
         }
-        subject="Per-minute rates for each voice platform."
+        subject="What a minute costs us, on each call service."
       />
     );
   }
@@ -134,7 +134,7 @@ export function EngineMinutePricePanel({
 
   return (
     <PanelFrame
-      title={engine === undefined ? "Per-minute rates" : null}
+      title={engine === undefined ? "What a minute costs us" : null}
       description="What a minute costs us on each engine. Record them before you switch."
     >
         {prices.isLoading ? (

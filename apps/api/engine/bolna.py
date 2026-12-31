@@ -1928,7 +1928,7 @@ class BolnaEngine:
                 "bolna_call_limit_lower",
                 detail=f"Bolna refused a dial with {reason}: it was asked for more calls at once "
                 "than the account or the phone line takes. Nobody was rung and the call is tried "
-                "again; set Simultaneous calls on the Bolna account to Bolna's figure",
+                "again; set Calls at once on Bolna to Bolna's figure",
                 # Its own episode: the hourly account check closes `bolna:call-limit` from the
                 # account's figure, which says nothing of a phone line's own limit.
                 episode="bolna:call-refused",

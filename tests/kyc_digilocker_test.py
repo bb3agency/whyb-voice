@@ -797,5 +797,5 @@ async def test_the_console_says_what_is_missing_and_what_digilocker_said(
     }
     assert good["ok"] is True
     assert bad["ok"] is False and "refused" in bad["said"]
-    assert (half["missing"], half["offered"]) == (["Save the DigiLocker client ID."], False)
-    assert unasked == {"ok": False, "said": "Save the DigiLocker client ID."}
+    assert (half["missing"], half["offered"]) == (["Save DigiLocker: our ID."], False)
+    assert unasked == {"ok": False, "said": "Save DigiLocker: our ID."}

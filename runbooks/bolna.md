@@ -34,13 +34,13 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
    one missing or not ours, Bolna uses and bills its own; the hourly check puts ours back, and saving
    the key again does it at once.
 4. The phone line. Either connect our Plivo or Exotel account under Integrations in Bolna
-   (`carriers.md`), or let Bolna rent numbers. Set **Phone carrier Bolna uses** in our console to match.
+   (`carriers.md`), or let Bolna rent numbers. Set **Phone company Bolna uses** in our console to match.
    With Plivo, save the same Plivo account's `PLIVO_AUTH_ID` and `PLIVO_AUTH_TOKEN` in our console:
    they are what ends a connected call from the screen and forwards a held line. A different Plivo
    account there reaches none of Bolna's calls.
    An Indian number needs the business's documents approved first; see A client buys its own number.
-5. Set **Simultaneous calls on the Bolna account** to the total concurrency on Bolna's Account page.
-6. Set **Tell us when the Bolna wallet is low**, in dollars. It is read every hour; 0 switches it off.
+5. Set **Calls at once on Bolna** to the total concurrency on Bolna's Account page.
+6. Set **Bolna: low below**, in dollars. It is read every hour; 0 switches it off.
    Press **Check now** on the set-up page: it shows the wallet and how many calls Bolna runs at once.
 7. Record the rates (`engine-switch.md`, Price per minute). Bolna's own fee is $0.02 a minute while all three legs
    run on our keys (`frequently-asked-questions.md`). Wait a minute before the first
@@ -51,11 +51,10 @@ Bolna hosts the call. Sarvam hears, our Gemini answers, and the voice is Sarvam 
 Once, then whenever something below changes:
 
 1. **Set it up** (above), steps 1 to 7: the account, its key, our three keys in Bolna, the rates.
-2. **The phone line**: our Plivo account connected under Integrations in Bolna, and **Phone carrier
-   Bolna uses** `plivo`, with the same account's `PLIVO_AUTH_ID` and `PLIVO_AUTH_TOKEN` (step 4). A
+2. **The phone line**: our Plivo account connected under Integrations in Bolna, and **Phone company Bolna uses** `plivo`, with the same account's `PLIVO_AUTH_ID` and `PLIVO_AUTH_TOKEN` (step 4). A
    number of a carrier Bolna is not connected to cannot answer an agent on Bolna (`engine-switch.md`,
    section 4).
-3. **Money in the wallet**, and **Tell us when the Bolna wallet is low** above 0, so `bolna_wallet_low`
+3. **Money in the wallet**, and **Bolna: low below** above 0, so `bolna_wallet_low`
    says when it runs down.
 4. **One test agent** of our own account: **Try it with one agent**, OPERATIONS §2 gates E-1 to E-3 on
    it, then **Move back** (`engine-switch.md`, section 2). Do it again after a release that changes
@@ -81,13 +80,13 @@ back is the same button (section 6).
 |---|---|---|
 | Nothing is dialled; `engine_dial_setup_refused` | The reason in the alarm | `insufficient_balance`: add money in Bolna. `caller_id_rejected`: the number is not on this account. `account_suspended`: write to support@bolna.ai |
 | `bolna_wallet_low` | The wallet on Bolna's Account page | Add money. With none, Bolna takes a dial and refuses it a moment later. Nobody on a campaign's list loses a try, and no call is placed, until there is money again |
-| `bolna_call_limit_lower` | Total concurrency on Bolna's Account page; with a SIP trunk, its channel count | Lower **Simultaneous calls on the Bolna account** to that figure, or ask Bolna for more. A dial Bolna refused for this rang nobody: the person keeps the attempt and is tried again |
+| `bolna_call_limit_lower` | Total concurrency on Bolna's Account page; with a SIP trunk, its channel count | Lower **Calls at once on Bolna** to that figure, or ask Bolna for more. A dial Bolna refused for this rang nobody: the person keeps the attempt and is tried again |
 | `engine_own_key_not_used` | **Our keys in Bolna** under Check now on the set-up page | A call ran on Bolna's own provider key and Bolna bills it. Save that provider's key in our console again |
 | `healer_carrier_forward_refused`, `healer_carrier_forward_not_restored`, `carrier_hold_record_lost` | The number in Plivo's console, and the `calevate-hold-` application | Line protection, below |
 | `engine_erasure_request_unconfirmed`, `engine_erasure_request_not_sent` | `/admin/ops#vendor-deletions` | `processor-erasure.md` §3 |
 | `engine_agent_settings_repaired` | What it names | Somebody changed an agent on Bolna's screen. Ours was put back within half an hour. A shift beginning or ending is not one of these: the new person is sent to Bolna within five minutes and nothing is raised. If the same agent is named every half hour, Bolna returns a setting in a form we do not expect: tell a developer which |
 | Calls end early; `engine_own_key_failed` | Which provider it names | That provider's balance, limit and key. Save a new key in our console, then press Check now on the set-up page |
-| Calls finish but no result arrives | voice-runtime's logs for refused events | Bolna signs nothing. An event must come from an address in **Where Bolna's call events come from** and carry the secret in the address we gave the agent. If Bolna announced new addresses, put them in that setting. Results are also read back on a schedule, so none is lost while you look |
+| Calls finish but no result arrives | voice-runtime's logs for refused events | Bolna signs nothing. An event must come from an address in **Bolna's own internet addresses** and carry the secret in the address we gave the agent. If Bolna announced new addresses, put them in that setting. Results are also read back on a schedule, so none is lost while you look |
 | An agent cannot book, look up or opt someone out | The agent's tools in Bolna | Publish the agent again. Our tools are put back on every publish |
 | Publishing says the voice is not offered | Whether Bolna lists the voice for the agent's language | Choose another voice. A Bulbul v4 voice speaks one language only |
 | Calls wait before dialling | Account page, ongoing calls against the limit | Bolna queues what is above its limit and dials it as calls finish. Lower our setting to its figure |
@@ -95,7 +94,7 @@ back is the same button (section 6).
 
 ## Someone rings a test number back
 
-With **Answer callers who ring our test numbers back** off (the default), nothing answers the shared
+With **Answer people who ring our test numbers** off (the default), nothing answers the shared
 trial number or the forwarding test's second number on Bolna, and Bolna's documents do not say what a
 caller then hears. On, an agent of ours named "WHYB Voice test number (automated reply)" is mapped to each
 of them our Bolna account holds (`inbound/agent.md`). It says the fixed line (`platform_line.callback`
@@ -121,7 +120,7 @@ one in Bolna. The next request uses the new one. Nothing is restarted.
 
 The client's Your phone number screen sells numbers on Bolna: verify the
 business, have its business details approved, pick a region, see our monthly price, buy. It is
-offered only while **Phone carrier Bolna uses** is not `trunk` (`hosted_platform.number_buying_place`), the
+offered only while **Phone company Bolna uses** is not `trunk` (`hosted_platform.number_buying_place`), the
 written permission to supply numbers is recorded (OPERATIONS gate 47) and a monthly number price is
 attested; until then the screen says "Contact us".
 

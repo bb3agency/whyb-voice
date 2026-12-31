@@ -60,7 +60,7 @@ export function NumberPricePanel() {
   if (isForbidden(price.error)) {
     return (
       <WithheldPanel
-        title="Phone number price"
+        title="Phone number rent"
         reason={
           forbiddenReason(price.error) ??
           "Your admin role cannot manage client pricing."
@@ -73,7 +73,7 @@ export function NumberPricePanel() {
   const current = price.data;
   return (
     <Section
-      title="Phone number price"
+      title="Phone number rent"
       description="What a client pays a month for each number."
       action={
         form.open || !current ? undefined : (

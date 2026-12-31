@@ -25635,9 +25635,24 @@
             ],
             "title": "Feature"
           },
+          "fine": {
+            "title": "Fine",
+            "type": "boolean"
+          },
           "has_default": {
             "title": "Has Default",
             "type": "boolean"
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading"
           },
           "key": {
             "title": "Key",
@@ -25673,17 +25688,20 @@
             "title": "Options",
             "type": "array"
           },
-          "section": {
-            "title": "Section",
-            "type": "string"
-          },
           "source": {
             "title": "Source",
             "type": "string"
           },
-          "subsection": {
-            "title": "Subsection",
-            "type": "string"
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           },
           "updated_at": {
             "anyOf": [
@@ -25730,6 +25748,17 @@
               }
             ],
             "title": "Value"
+          },
+          "was": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Was"
           }
         },
         "required": [
@@ -25746,8 +25775,10 @@
           "label",
           "description",
           "details",
-          "section",
-          "subsection",
+          "was",
+          "topic",
+          "heading",
+          "fine",
           "feature",
           "engine_scope",
           "used_by_current_engine",
@@ -25760,6 +25791,46 @@
           "note"
         ],
         "title": "ConfigFieldOut",
+        "type": "object"
+      },
+      "ConfigGroupOut": {
+        "additionalProperties": false,
+        "description": "One card of the page, in display order.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigTopicOut"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "note",
+          "topics"
+        ],
+        "title": "ConfigGroupOut",
         "type": "object"
       },
       "ConfigOptionOut": {
@@ -25851,16 +25922,16 @@
             "title": "Fields",
             "type": "array"
           },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigGroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
           "never_loaded": {
             "title": "Never Loaded",
             "type": "boolean"
-          },
-          "sections": {
-            "items": {
-              "$ref": "#/components/schemas/ConfigSectionOut"
-            },
-            "title": "Sections",
-            "type": "array"
           },
           "stale": {
             "title": "Stale",
@@ -25869,7 +25940,7 @@
         },
         "required": [
           "fields",
-          "sections",
+          "groups",
           "config_version",
           "stale",
           "never_loaded",
@@ -25877,55 +25948,6 @@
           "bootstrap"
         ],
         "title": "ConfigOut",
-        "type": "object"
-      },
-      "ConfigSectionOut": {
-        "additionalProperties": false,
-        "description": "One section of the configuration screen, in display order.",
-        "properties": {
-          "hint": {
-            "title": "Hint",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "panels_after": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Panels After",
-            "type": "array"
-          },
-          "panels_before": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Panels Before",
-            "type": "array"
-          },
-          "subsections": {
-            "items": {
-              "$ref": "#/components/schemas/ConfigSubsectionOut"
-            },
-            "title": "Subsections",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "hint",
-          "subsections",
-          "panels_before",
-          "panels_after"
-        ],
-        "title": "ConfigSectionOut",
         "type": "object"
       },
       "ConfigSetIn": {
@@ -25965,9 +25987,17 @@
         "title": "ConfigSetIn",
         "type": "object"
       },
-      "ConfigSubsectionOut": {
+      "ConfigTopicOut": {
         "additionalProperties": false,
+        "description": "One row of the Configuration page: a few settings of one subject, and its panels.",
         "properties": {
+          "found_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Found By",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -25975,13 +26005,95 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "panels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Panels",
+            "type": "array"
+          },
+          "shows": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shows"
+          },
+          "switch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Switch"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigTopicWarningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "was": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Was",
+            "type": "array"
           }
         },
         "required": [
           "id",
-          "label"
+          "label",
+          "line",
+          "panels",
+          "switch",
+          "shows",
+          "warning",
+          "found_by",
+          "was"
         ],
-        "title": "ConfigSubsectionOut",
+        "title": "ConfigTopicOut",
+        "type": "object"
+      },
+      "ConfigTopicWarningOut": {
+        "additionalProperties": false,
+        "description": "What a topic's row says in red while a switch in it stands on its dangerous side.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "says": {
+            "title": "Says",
+            "type": "string"
+          },
+          "when": {
+            "title": "When",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "when",
+          "says"
+        ],
+        "title": "ConfigTopicWarningOut",
         "type": "object"
       },
       "ConfigWriteOut": {
@@ -146900,7 +147012,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Where the call loop runs; on Pipecat Cloud its agent, calls, secret set and cost",
+        "summary": "Where our call service runs; on Pipecat Cloud its agent, calls, secret set and cost",
         "tags": [
           "ops"
         ],

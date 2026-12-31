@@ -497,8 +497,8 @@ only those.
 **No client can be called until the two below are done**, because Plivo still sends every call to
 the old address.
 
-1. Admin console: "Webhook base URL" is `https://hooks.whybvoice.com`, "In-call actions base URL"
-   is `https://api.whybvoice.com`, and in Ops > Switch engine > Set up, "Address of our call loop"
+1. Admin console: "Address for news about calls" is `https://hooks.whybvoice.com`, "Address for what agents do on a call"
+   is `https://api.whybvoice.com`, and in Ops > Switch engine > Set up, "Address of our call service"
    is `wss://voice.whybvoice.com`. Press **Check now**.
 
    Saving either base URL republishes every live agent (`agents/live_apply`): those on the

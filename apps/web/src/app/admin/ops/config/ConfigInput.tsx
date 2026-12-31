@@ -30,6 +30,8 @@ import {
   controlKind,
   displayValue,
   draftOf,
+  hourText,
+  hoursOf,
   isCalendarDay,
   isPercentFigure,
   isTypedList,
@@ -82,6 +84,8 @@ export function ConfigInput(props: ConfigInputProps) {
     case "segmented":
     case "select":
       return <ChoiceInput {...props} kind={kind} />;
+    case "hour":
+      return <HourInput {...props} />;
     case "multi_select":
       return <MultiChoiceInput {...props} />;
     case "entity_picker":
@@ -253,6 +257,33 @@ function ChoiceInput({
         )}
       </select>
       {under && <span className={FIELD_HINT}>{under}</span>}
+    </div>
+  );
+}
+
+/** An hour is chosen by its clock name, so nobody has to count past noon. */
+function HourInput({ field, draft, onChange, inputId, describedBy, invalid }: ConfigInputProps) {
+  return (
+    <div>
+      <label htmlFor={inputId} className={FIELD_LABEL}>
+        New value
+      </label>
+      <select
+        id={inputId}
+        value={draft}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        className={`${FIELD} mt-1`}
+      >
+        {field.nullable && <option value="">Not set</option>}
+        {hoursOf(field).map((hour) => (
+          <option key={hour} value={String(hour)}>
+            {hourText(hour)}
+          </option>
+        ))}
+      </select>
+      <span className={FIELD_HINT}>India time.</span>
     </div>
   );
 }

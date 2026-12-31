@@ -206,7 +206,7 @@ def test_the_old_list_price_does_not_claim_to_charge_anybody() -> None:
     this setting, so an operator who types a new price here has to be told so."""
     meta = FIELD_META["self_serve_inr_per_min"]
     risk = _control("self_serve_inr_per_min").risk_reason or ""
-    assert "rate card" in meta.description and "rate card" in risk
+    assert "price list" in meta.description and "price list" in risk
     assert "is charged this price" not in risk
 
 

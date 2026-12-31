@@ -7,7 +7,7 @@ import { ConfigForm } from "@/app/admin/ops/config/ConfigForm";
 import { WriteReceipt, useSettling } from "@/app/admin/ops/config/ConfigRow";
 import { lockedReason } from "@/app/admin/ops/config/configControl";
 import { etagOf } from "@/app/admin/ops/config/configField";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { Drawer } from "@/components/console/drawer";
 import { SavedTick } from "@/components/console/savedTick";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -111,7 +111,7 @@ export function FeatureRow({
               Starting values
             </button>
           ) : setUp ? (
-            <Link href={configHref(field.section, { setting: field.key })} className={`${TEXT_ACTION} -my-1.5 mr-0! pr-0! touch:-my-3`}>
+            <Link href={configHref({ setting: field.key })} className={`${TEXT_ACTION} -my-1.5 mr-0! pr-0! touch:-my-3`}>
               {setUp}
             </Link>
           ) : null}

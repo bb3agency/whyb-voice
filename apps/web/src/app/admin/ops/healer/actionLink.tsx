@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { HealerActionTarget, HealerIncident } from "@/lib/api/opsHealer";
 import { viewAsHref } from "@/lib/api/session";
@@ -36,9 +36,9 @@ export function actionHref(action: HealerActionTarget, about: About): { href: st
     case "open_voices":
       return admin("/admin/ops/voices");
     case "open_credential":
-      return admin(configHref("credentials", action.target ? { credential: action.target } : undefined));
+      return admin(configHref(action.target ? { credential: action.target } : { topic: "keys" }));
     case "open_setting":
-      return admin(configHref("healer", action.target ? { setting: action.target } : undefined));
+      return admin(configHref(action.target ? { setting: action.target } : { topic: "repairs" }));
     case "close":
       return null;
   }

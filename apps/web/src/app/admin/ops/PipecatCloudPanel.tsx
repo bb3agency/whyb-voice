@@ -38,7 +38,7 @@ import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { CallServiceTest } from "./CallServiceTest";
-import { configHref } from "./config/configSections";
+import { configHref } from "./config/configTopics";
 import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold, Wrong } from "./ToolFold";
@@ -99,7 +99,7 @@ export function PipecatCloudPanel({
         <p className="text-body text-ink-muted">
           Pipecat Cloud&apos;s private key is not saved.{" "}
           <Link
-            href={configHref("credentials", { credential: "pipecat_cloud_private_key" })}
+            href={configHref({ credential: "pipecat_cloud_private_key" })}
             className="font-emphasis text-ink underline underline-offset-4"
           >
             Save it

@@ -6,7 +6,7 @@ import { CheckCircle2, TriangleAlert } from "lucide-react";
 
 import type { AdminAccess } from "@/app/admin/access";
 import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "@/app/admin/ops/FormFoot";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { useLanded } from "@/app/admin/useLanded";
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -376,7 +376,7 @@ function MoveDrawer({
   );
 }
 
-const RATES = configHref("voice-engine", { panel: "engine_minute_price" });
+const RATES = configHref({ panel: "engine_minute_price" });
 
 function cheaper(from: number | null): string {
   const counted = "Pipecat Cloud is counted with one copy kept ready.";
@@ -451,7 +451,7 @@ function Hosting({ hosting }: { hosting: LoopHosting }) {
         </table>
         <p className="max-w-prose text-meta text-ink-muted">{cheaper(hosting.breakeven_minutes)}</p>
         <Link href={RATES} className={`${TEXT_ACTION} -mb-[5px] touch:-mb-[11px] max-[18rem]:mb-0!`}>
-          Per-minute rates
+          What a minute costs us
         </Link>
       </div>
     </Disclosure>

@@ -228,4 +228,4 @@ if [[ -n "$NEXT" ]]; then
   echo "Next: $NEXT"
   exit 1
 fi
-echo "Nothing is missing. In the console, \"Address of our call loop\" is wss://${name:-voice.<domain>}; press Check now."
+echo "Nothing is missing. In the console, \"Address of our call service\" is wss://${name:-voice.<domain>}; press Check now."

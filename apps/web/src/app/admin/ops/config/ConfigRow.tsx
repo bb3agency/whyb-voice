@@ -26,9 +26,9 @@ import {
 
 import { AppliesLine } from "./AppliesLine";
 import { ConfigForm } from "./ConfigForm";
-import { appliesCopy, confirmPhrase, engineOnlyLabel, lockedReason, settingState } from "./configControl";
+import { appliesCopy, confirmPhrase, lockedReason, settingState } from "./configControl";
 import { canReset, etagOf, resetLabel, storedIsIgnored } from "./configField";
-import { settingAnchor } from "./configSections";
+import { settingAnchor } from "./configTopics";
 import { useDisplayValue } from "./useDisplayValue";
 
 type Access = { allowed: boolean; reason: string | null };
@@ -201,11 +201,11 @@ export function ConfigRow({
 }
 
 /**
- * Who last changed it, what locks it, or which engine it is for, as one line of plain text.
+ * Who last changed it, what locks it, or which call service it is for, as one line of plain text.
  * Nothing for a setting on its default: that is most of them, and Details says it.
  */
 function MetaLine({ field, recessive }: { field: ConfigField; recessive: boolean }) {
-  const only = recessive ? engineOnlyLabel(field.engine_scope) : null;
+  const only = recessive ? field.engine_scope : null;
   const locked = !field.editable;
   const state = field.source === "default" && !locked ? null : settingState(field).label;
   if (only === null && state === null) return null;

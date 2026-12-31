@@ -34,7 +34,7 @@ export function DashboardDataUsePanel({
   if (isForbidden(query.error)) {
     return (
       <WithheldPanel
-        title="Dashboard AI data use"
+        title="What AI companies do with our data"
         reason={forbiddenReason(query.error) ?? "Your admin role cannot manage platform configuration."}
         subject="Every provider Pip, the in-app AI assistant, could run on, whether it may today, and the latest record for each."
       />
@@ -43,7 +43,7 @@ export function DashboardDataUsePanel({
 
   return (
     <Section
-      title="Dashboard AI data use"
+      title="What AI companies do with our data"
       description="Record whether each company may train on our dashboard data."
       info={
         <p>
@@ -52,8 +52,8 @@ export function DashboardDataUsePanel({
           standby answers last. Until Google is recorded here as not training on our data,
           all of those answer on a backup or stop. Whether a company may is a question about
           its terms for our account, so you read it in its own console and record it here.
-          What callers say on calls that answer on our own model has its own record, In-call
-          data use, which is the one our own model needs.
+          What callers say on calls that answer on our own model has its own record, What AI
+          companies do with calls, which is the one our own model needs.
         </p>
       }
     >

@@ -8,7 +8,7 @@ import Link from "next/link";
 import { Blocks, Cloud, CreditCard, ExternalLink, Mail, MessageCircle, Mic, Phone, PhoneCall, Server, Sparkles, AudioLines, Wallet, type LucideIcon } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { FoldSection, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
 import { BalanceChip } from "@/components/admin/balances";
 import { DatePicker } from "@/components/arc/calendar";
@@ -142,9 +142,9 @@ export function ServiceBody({ service }: { service: ServiceBalance }) {
 /** The steps, the one place its key is saved, and the address its webhook calls. */
 function SetUp({ name, setup }: { name: string; setup: ServiceSetup }) {
   const place = setup.credential
-    ? { href: configHref("credentials", { credential: setup.credential }), label: "Open the field for its key" }
+    ? { href: configHref({ credential: setup.credential }), label: "Open the field for its key" }
     : setup.setting
-      ? { href: configHref("notifications", { setting: setup.setting }), label: "Open its setting" }
+      ? { href: configHref({ setting: setup.setting }), label: "Open its setting" }
       : null;
   return (
     <section aria-label={`Set up ${name}`} className="space-y-3">

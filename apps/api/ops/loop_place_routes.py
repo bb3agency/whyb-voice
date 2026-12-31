@@ -320,7 +320,7 @@ async def _still_as_checked(session: AsyncSession, cfg: Settings) -> None:
         if await committed_value(session, key) != getattr(cfg, key):
             raise ProblemError.conflict(
                 "loop_place_changed",
-                "Where the call loop runs was changed while this was being checked.",
+                "Where our call service runs was changed while this was being checked.",
                 remediation="Read the page again, then move the calls if it is still wanted.",
             )
 

@@ -177,8 +177,8 @@ async def assert_trial_number_selectable(e164: str | None) -> None:
         "That number is not one our own account holds unrecorded on the voice platform in "
         "use, so it cannot be the shared trial number.",
         remediation=(
-            "Pick one of the numbers listed under Shared trial number. A number recorded "
-            "against a client must be released from that client first."
+            "Pick one of the numbers listed under Number that test calls come from. A number "
+            "recorded against a client must be released from that client first."
         ),
     )
 

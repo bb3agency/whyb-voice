@@ -7,8 +7,6 @@ import {
   saleNote,
   stepSentence,
 } from "@/app/admin/ops/EngineMinutePricePanel";
-import { groupFields } from "@/app/admin/ops/config/configSections";
-import type { ConfigField } from "@/lib/api/opsConfig";
 import {
   COST_ATTESTATIONS_PATH,
   ENGINE_MINUTE_PRICES_PATH,
@@ -18,7 +16,6 @@ import {
   type EngineMinutePrice,
 } from "@/lib/api/engineMinutePricing";
 
-import { OPS_CONFIG_SECTIONS, control } from "./fixtures/opsConfig";
 import { problem, renderAdminPage } from "./harness";
 
 /**
@@ -304,48 +301,6 @@ describe("saleNote", () => {
   it("says a rate the server sells as nothing is recorded for cost only", () => {
     expect(saleNote(row({ rate_key: "carrier" }))).toMatch(/recorded for cost only/);
     expect(saleNote(row({ sold_as: "Studio" }))).toBe("Sold to clients as Studio.");
-  });
-});
-
-describe("an engine's own settings on the configuration screen", () => {
-  it("sit in the section the server files them under, set aside when another engine runs", () => {
-    const section = OPS_CONFIG_SECTIONS.find((s) => s.id === "voice-engine");
-    if (!section) throw new Error("fixture lost the voice-engine section");
-    const field = (key: string, inUse: boolean): ConfigField => ({
-      key,
-      env_var: key.toUpperCase(),
-      value: false,
-      source: "default",
-      default: false,
-      has_default: true,
-      feature: null,
-      kind: "boolean",
-      options: [],
-      control: control("switch", { risk: "high", risk_reason: "Changes which keys run." }),
-      nullable: false,
-      label: "Answer callers who ring our test numbers back",
-      description: "Every call answered is billed by Bolna per minute.",
-      details: null,
-      section: "voice-engine",
-      subsection: "bolna",
-      engine_scope: "Used only when the voice engine is Bolna.",
-      used_by_current_engine: inUse,
-      editable: true,
-      applies: "live_agents",
-      caveat: null,
-      etag: '"0"',
-      updated_by: null,
-      updated_at: null,
-      note: null,
-    });
-
-    const onBolna = groupFields(section, [field("bolna_trial_line_answers", true)]);
-    expect(onBolna.unused).toEqual([]);
-    expect(onBolna.groups.map((g) => g.label)).toEqual(["Bolna"]);
-
-    const elsewhere = groupFields(section, [field("bolna_trial_line_answers", false)]);
-    expect(elsewhere.groups).toEqual([]);
-    expect(elsewhere.unused.map((f) => f.key)).toEqual(["bolna_trial_line_answers"]);
   });
 });
 

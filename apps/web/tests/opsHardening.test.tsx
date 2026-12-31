@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import OpsConfigPage from "@/app/admin/ops/config/page";
 import { appliesCopy } from "@/app/admin/ops/config/configControl";
-import { OPS_CONFIG_SECTIONS, SELF_SERVE_PRICE_META, control, placed } from "./fixtures/opsConfig";
+import { OPS_CONFIG_GROUPS, SELF_SERVE_PRICE_META, control, placed } from "./fixtures/opsConfig";
 import { testOutcomeCopy } from "@/app/admin/ops/opsLanguage";
 import { ApiProblem } from "@/lib/api/client";
 import {
@@ -74,7 +74,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 function openSection(id: string) {
-  nav.params = new URLSearchParams(`section=${id}`);
+  nav.params = new URLSearchParams(`topic=${id}`);
 }
 beforeEach(() => {
   // A row of the configuration remembers being open.
@@ -190,7 +190,7 @@ function configList(
     // setting", which is why the server states them rather than the console inferring.
     bootstrap: [],
     fields,
-    sections: OPS_CONFIG_SECTIONS,
+    groups: OPS_CONFIG_GROUPS,
     config_version: 42,
     stale: false,
     never_loaded: false,
@@ -469,7 +469,7 @@ function stalePrecondition() {
 /* ════════════════════════════════════════════════════════════════════════════════════ */
 
 describe("two operators, one key", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("prices"));
   it("answers a refused write with the value that is there NOW, and never retries it", async () => {
     let reads = 0;
     const routes = opsRoutes({
@@ -546,7 +546,7 @@ describe("two operators, one key", () => {
     await act(async () => {
       await client.refetchQueries();
     });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
     expect(screen.queryByText(/Someone changed this/)).toBeNull();
     expect(writeCount(calls, "PUT")).toBe(1);
   });
@@ -587,7 +587,8 @@ describe("two operators, one key", () => {
     expect(document.activeElement?.textContent).toContain("Keep mine");
 
     fireEvent.click(screen.getByRole("button", { name: "Use theirs" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    // Back at the topic the form was opened from.
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
   it("re-bases the override onto the value it just showed, and re-arms the confirmation", async () => {
@@ -836,15 +837,15 @@ describe("two operators, one key", () => {
 });
 
 describe("what saving will actually do, said before the save", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("prices"));
   it("puts the restart consequence inside the form that has the Save button", async () => {
-    openSection("infrastructure");
+    openSection("database");
     renderOps(
       opsRoutes({
         [OPS_CONFIG_PATH]: configList([
           configField({
             key: "db_pool_size",
-            ...placed("infrastructure", "database", "Database connection pool size"),
+            ...placed("database", "Database connection pool size"),
             env_var: "DB_POOL_SIZE",
             value: 16,
             default: 16,
@@ -871,13 +872,13 @@ describe("what saving will actually do, said before the save", () => {
   });
 
   it("does not let a live-but-not-retroactive change read as a finished one", async () => {
-    openSection("voice-engine");
+    openSection("our-call-service");
     renderOps(
       opsRoutes({
         [OPS_CONFIG_PATH]: configList([
           configField({
             key: "webhook_base_url",
-            ...placed("voice-engine", "engine", "Webhook base URL"),
+            ...placed("our-call-service", "Webhook base URL"),
             env_var: "WEBHOOK_BASE_URL",
             value: "https://hooks.whybvoice.com",
             default: null,
@@ -985,13 +986,13 @@ describe("what saving will actually do, said before the save", () => {
   });
 
   it("says a key the store can never deliver is not merely awaiting a restart", async () => {
-    openSection("infrastructure");
+    openSection("database");
     const { container } = renderOps(
       opsRoutes({
         [OPS_CONFIG_PATH]: configList([
           configField({
             key: "db_pool_size",
-            ...placed("infrastructure", "database", "Database connection pool size"),
+            ...placed("database", "Database connection pool size"),
             env_var: "DB_POOL_SIZE",
             value: 16,
             default: 16,
@@ -1020,7 +1021,7 @@ describe("what saving will actually do, said before the save", () => {
 });
 
 describe("the receipt is the server's answer", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("prices"));
   it("shows what the SERVER stored, not what was typed", async () => {
     const { container } = renderOps(
       opsRoutes({
@@ -1053,7 +1054,9 @@ describe("the receipt is the server's answer", () => {
 
     // The row says it: the stored value, with "Saved" beside it, and nothing left to dismiss.
     await screen.findByText("₹7.25 per minute");
-    expect(await findReceipt()).toHaveProperty("textContent", "Saved");
+    const receipt = await findReceipt();
+    // The region is in the page a moment before its word, which is what a screen reader needs.
+    await waitFor(() => expect(receipt.textContent).toBe("Saved"));
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
     // The typed string appears NOWHERE — not on the row and not left in a form.
     expectTextCount(container, "07.25", 0);
@@ -1170,7 +1173,7 @@ describe("the receipt is the server's answer", () => {
 });
 
 describe("a write the server did not perform", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("prices"));
   it("says nothing was written when the value was already the value", async () => {
     // `recorded: false` — `set_value` found the submitted value identical to the stored
     // one, touched no row, bumped no sentinel and wrote no audit entry. Two operators
@@ -1207,7 +1210,7 @@ describe("a write the server did not perform", () => {
 });
 
 describe("the keys this console can never change", () => {
-  beforeEach(() => openSection("infrastructure"));
+  beforeEach(() => openSection("server-only"));
   // D-614. The API has published `bootstrap` since D-101 and the console rendered NONE of
   // it, so the surface built to stop "an operator looking for APP_ENV found nothing at
   // all" produced exactly that nothing. One row set and one not, so both verdicts render.
@@ -1256,14 +1259,14 @@ describe("the keys this console can never change", () => {
 });
 
 describe("a key the environment pins", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("prices"));
   it("offers no form, states the reason, and survives the value moving underneath", async () => {
-    openSection("infrastructure");
+    openSection("files");
     const pinned = (value: string) =>
       configList([
         configField({
           key: "object_store_bucket",
-          ...placed("infrastructure", "storage", "Storage bucket"),
+          ...placed("files", "Storage bucket"),
           env_var: "OBJECT_STORE_BUCKET",
           value,
           source: "env",
@@ -1377,7 +1380,7 @@ async function openSecretFormAndTest(
 }
 
 describe("a credential verdict belongs to one candidate", () => {
-  beforeEach(() => openSection("credentials"));
+  beforeEach(() => openSection("keys"));
   it("is gone the moment the value in the box changes", async () => {
     const { container } = await openSecretFormAndTest(testVerdict());
     await screen.findByText(ACCEPTED_UNCONFIRMED);
@@ -1434,7 +1437,7 @@ describe("a credential verdict belongs to one candidate", () => {
 });
 
 describe("the four outcomes of a test, kept apart", () => {
-  beforeEach(() => openSection("credentials"));
+  beforeEach(() => openSection("keys"));
   it("does not spend a tick on a check nobody has confirmed", async () => {
     const { container } = await openSecretFormAndTest(
       testVerdict({ verified: false }),
@@ -1527,7 +1530,7 @@ describe("the four outcomes of a test, kept apart", () => {
 });
 
 describe("installing a credential", () => {
-  beforeEach(() => openSection("credentials"));
+  beforeEach(() => openSection("keys"));
   it("reports the last four the SERVER holds, and its version", async () => {
     renderOps(
       opsRoutes({
@@ -1607,7 +1610,7 @@ describe("installing a credential", () => {
 });
 
 describe("the rewrap", () => {
-  beforeEach(() => openSection("credentials"));
+  beforeEach(() => openSection("keys"));
   it("cannot be fired twice by two quick submits", async () => {
     const { calls } = renderOps(
       opsRoutes({
@@ -1674,7 +1677,7 @@ describe("the rewrap", () => {
     );
     const fire = async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Re-lock every key" }));
-      const dialog = screen.getByRole("dialog");
+      const dialog = screen.getAllByRole("dialog").at(-1)!;
       fireEvent.change(within(dialog).getByLabelText("Type REWRAP to confirm"), {
         target: { value: "REWRAP" },
       });
@@ -1705,7 +1708,7 @@ describe("the rewrap", () => {
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Re-lock every key" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getAllByRole("dialog").at(-1)!;
     const word = within(dialog).getByLabelText("Type REWRAP to confirm") as HTMLInputElement;
     fireEvent.change(word, { target: { value: "REWRAP" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Re-lock every key" }));
@@ -1762,7 +1765,7 @@ describe("the rewrap", () => {
  * operator meets while something has gone wrong.
  */
 describe("the states that only exist after a click are still operable", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("prices"));
   it("has no violations with a config form open and its value in conflict", async () => {
     renderOps(
       opsRoutes({
@@ -1781,11 +1784,11 @@ describe("the states that only exist after a click are still operable", () => {
     await screen.findByText(/^Someone changed this/);
 
     // The form under test is in a drawer, portalled outside the page root.
-    await expectNoA11yViolations(screen.getByRole("dialog"), "admin/ops — config conflict");
+    await expectNoA11yViolations(screen.getAllByRole("dialog").at(-1)!, "admin/ops — config conflict");
   });
 
   it("has no violations with a credential form open and a verdict on screen", async () => {
-    openSection("credentials");
+    openSection("keys");
     await openSecretFormAndTest(testVerdict());
     await screen.findByText(ACCEPTED_UNCONFIRMED);
 

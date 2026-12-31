@@ -38,7 +38,7 @@ import { KeyField, LockedReason, MonoValue, TestOutcome } from "@/app/admin/ops/
 import type { InlineForm } from "@/app/admin/ops/RecordRow";
 import { useInlineForm } from "@/app/admin/ops/useInlineForm";
 import { groupCredentials } from "@/app/admin/ops/credentialGroups";
-import { credentialAnchor } from "@/app/admin/ops/config/configSections";
+import { credentialAnchor } from "@/app/admin/ops/config/configTopics";
 import {
   useKekState,
   useRemoveSecret,

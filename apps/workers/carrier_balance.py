@@ -63,7 +63,7 @@ def _judge(reading: BalanceReading) -> str:
             _UNIT,
             detail=f"Plivo's balance reads {reading.balance} and nobody has recorded what that is "
             "in, so it is not watched and could run out unseen. Compare it with the balance in "
-            "Plivo's console, then set What Plivo's balance is counted in, and Plivo's rupees "
+            "Plivo's console, then set Plivo balance: rupees or dollars?, and Plivo's rupees "
             "for one dollar if it is dollars, in the phone carrier step.",
             episode=f"plivo:{_UNIT}",
         )

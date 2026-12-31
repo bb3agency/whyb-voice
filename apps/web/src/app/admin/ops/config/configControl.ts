@@ -37,7 +37,8 @@ export type ControlKind =
   | "url"
   | "email"
   | "text"
-  | "date";
+  | "date"
+  | "hour";
 
 const KINDS: ReadonlySet<string> = new Set<ControlKind>([
   "switch",
@@ -55,6 +56,7 @@ const KINDS: ReadonlySet<string> = new Set<ControlKind>([
   "email",
   "text",
   "date",
+  "hour",
 ]);
 
 /**
@@ -75,7 +77,7 @@ export function isPercentFigure(field: ConfigField): boolean {
   return controlKind(field) === "money_inr" && field.control.unit === "percent";
 }
 
-const NUMERIC: ReadonlySet<string> = new Set(["number", "duration", "money_inr", "percent"]);
+const NUMERIC: ReadonlySet<string> = new Set(["number", "duration", "money_inr", "percent", "hour"]);
 const INDIA = "+91";
 
 /** The draft the form holds, from a value the server sent. `""` is "not set". */
@@ -146,7 +148,7 @@ export function valueOf(field: ConfigField, draft: string): ConfigValue {
     return values.length === 0 && field.nullable ? null : values.join(",");
   }
   if (trimmed === "") return field.nullable ? null : NUMERIC.has(kind) ? null : "";
-  if (kind === "number" || kind === "duration") {
+  if (kind === "number" || kind === "duration" || kind === "hour") {
     const parsed = Number(trimmed);
     const usable = takesDecimals(field) ? Number.isFinite(parsed) : Number.isInteger(parsed);
     return usable ? parsed : trimmed;
@@ -192,6 +194,20 @@ function singular(unit: string): string {
       ? "person"
       : first.replace(/ies$/, "y").replace(/xes$/, "x").replace(/([^s])s$/, "$1");
   return [one, ...rest].join(" ");
+}
+
+/** An hour of the day as a clock says it: "9 am", "12 noon", "4 pm". */
+export function hourText(hour: number): string {
+  if (hour === 0 || hour === 24) return "12 midnight";
+  if (hour === 12) return "12 noon";
+  return hour < 12 ? `${hour} am` : `${hour - 12} pm`;
+}
+
+/** Every hour a setting may hold, first to last. */
+export function hoursOf(field: ConfigField): number[] {
+  const first = Number(field.control.minimum ?? 0);
+  const last = Number(field.control.maximum ?? 23);
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, at) => first + at);
 }
 
 /** A count of MINUTES as a person reads it: "45 minutes", "2 hours 30 min", "7 days". */
@@ -297,6 +313,7 @@ export function displayValue(
   if (kind === "money_inr") return withUnit(moneyText(String(value)), moneyUnit(field));
   if (kind === "percent" && typeof value === "number") return `${trimNumber(value * 100)}%`;
   if (kind === "duration" && typeof value === "number") return durationText(control, value);
+  if (kind === "hour" && typeof value === "number") return hourText(value);
   if (kind === "number" && typeof value === "number") {
     return countText(value, control.unit);
   }
@@ -383,6 +400,7 @@ export function validateDraft(field: ConfigField, draft: string): string | null 
       ? "Choose a value; this setting cannot be left empty."
       : null;
   }
+  if (kind === "hour") return hoursOf(field).includes(Number(trimmed)) ? null : "Choose one of the hours.";
   if (kind === "number" || kind === "duration") {
     if (takesDecimals(field)) {
       if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return "Use a number, like 0.05.";
@@ -561,19 +579,9 @@ const COVERS: Record<string, RegExp> = {
   on_restart: /restart/i,
   live_agents: /in progress finishes/i,
   operator_step: /operator|re-?install|migration|bound again/i,
-  env_only: /never (?:takes? effect|be read|read)/i,
+  env_only: /server's own settings file/i,
 };
 
-
-/**
- * "Only for Cartesia", from the API's `engine_scope` ("Used only when the voice engine is
- * Cartesia."). A scope in any other shape is shown as the API wrote it.
- */
-export function engineOnlyLabel(scope: string | null): string | null {
-  if (!scope) return null;
-  const named = /voice engine is (.+?)\.?$/i.exec(scope.trim());
-  return named ? `Only for ${named[1]}` : scope.trim();
-}
 
 /** Why this setting cannot be changed here, in one sentence. */
 export function lockedReason(field: ConfigField): string {

@@ -43,8 +43,8 @@ Admin console, **Settings > Platform configuration** (super admin only):
 
 | Setting | Where | Value |
 |---|---|---|
-| `copilot_upload_bucket` | Infrastructure, Storage, "Pip uploads bucket" | the bucket name |
-| `copilot_upload_access_key_id` | Infrastructure, Storage, "Pip uploads access key ID" | the Access Key ID (not secret; it identifies the token) |
+| `copilot_upload_bucket` | Infrastructure, Storage, "Folder for files given to Pip" | the bucket name |
+| `copilot_upload_access_key_id` | Infrastructure, Storage, "ID of the key for Pip's folder" | the Access Key ID (not secret; it identifies the token) |
 | `copilot_upload_secret_access_key` | Keys | the Secret Access Key — stored encrypted, never shown again |
 
 All three apply live: `workers/storage._upload_client()` rebuilds when any changes. The

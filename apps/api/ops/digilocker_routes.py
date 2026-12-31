@@ -60,7 +60,10 @@ def _missing() -> list[str]:
     return [
         words
         for value, words in (
-            (settings.digilocker_client_id, "Save the DigiLocker client ID."),
+            (
+                settings.digilocker_client_id,
+                "Save DigiLocker: our ID.",
+            ),
             (settings.digilocker_client_secret, "Save the DigiLocker client secret."),
         )
         if not value

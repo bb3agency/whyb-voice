@@ -1,61 +1,10 @@
 "use client";
 
-import { History } from "lucide-react";
-
-import { lastCallWords } from "@/app/admin/lastCall";
 import { MonoValue } from "@/app/admin/ops/opsLanguage";
-import { FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { StatusPill } from "@/components/admin/kit";
 import { Panel } from "@/components/console/panel";
-import { RowValue } from "@/components/console/rowValue";
-import { NoticeBox, formatCountOf, formatIST } from "@/components/ui";
-import { liveApplyLine, usePlatformLiveApply } from "@/lib/api/opsLiveApply";
+import { NoticeBox } from "@/components/ui";
 import type { ConfigList } from "@/lib/api/opsConfig";
-
-import { LiveApplyStatus } from "./LiveApplyStatus";
-
-/**
- * How far the last change has got to live agents, and the version served, as a row of its own under the
- * sections. An apply that stalled or missed an agent is said on the folded row.
- */
-export function WhatChanged({ config }: { config: ConfigList }) {
-  const run = usePlatformLiveApply().data?.runs[0];
-  const chip = !run
-    ? null
-    : run.not_started === true
-      ? "Not started"
-      : run.failed > 0
-        ? `${formatCountOf(run.failed, "agent")} missed`
-        : null;
-  return (
-    <FoldSection
-      id="config-what-changed"
-      title="What changed"
-      tone="results"
-      icon={History}
-      value={
-        <RowValue chip={chip}>
-          {run
-            ? liveApplyLine(run)
-            : config.config_changed_at
-              ? `Last changed ${lastCallWords(config.config_changed_at)}`
-              : "Never changed here"}
-        </RowValue>
-      }
-    >
-      {/* From the store's own marker, not from any row's `updated_at`: a reset deletes the row
-          and takes that time with it. */}
-      <LiveApplyStatus
-        version={
-          <>
-            Version <MonoValue>{config.config_version}</MonoValue>
-            {config.config_changed_at ? `, last changed ${formatIST(config.config_changed_at)}` : ", never changed here"}
-          </>
-        }
-      />
-    </FoldSection>
-  );
-}
 
 /**
  * Whether the process that answered can still reach the store. Rendered only when the

@@ -18,7 +18,7 @@ def test_the_console_defaults_to_on_and_republishes_live_agents() -> None:
     assert get_settings().call_early_answers is True
     assert applies_rule("call_early_answers").applies == LIVE_AGENTS
     # The billing note is a detail, under Details since the one-line descriptions (A7-13).
-    assert "billed" in (meta_for("call_early_answers").details or "")
+    assert "still charged" in (meta_for("call_early_answers").details or "")
 
 
 async def test_publish_reads_the_console(monkeypatch: pytest.MonkeyPatch) -> None:

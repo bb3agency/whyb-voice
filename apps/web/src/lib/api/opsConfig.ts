@@ -69,8 +69,9 @@ export type ConfigOption = Schemas["ConfigOptionOut"];
  */
 export type ConfigControl = Schemas["ConfigControlOut"];
 
-/** One section of the screen, in the order the server serves them (`ops/config_catalog`). */
-export type ConfigSection = Schemas["ConfigSectionOut"];
+/** One card of the page and its rows, in the order the server serves them (`ops/config_page.json`). */
+export type ConfigGroup = Schemas["ConfigGroupOut"];
+export type ConfigTopic = Schemas["ConfigTopicOut"];
 
 /**
  * Every managed setting, plus the snapshot's own health.

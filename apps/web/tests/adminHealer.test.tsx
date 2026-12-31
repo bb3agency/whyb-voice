@@ -401,7 +401,7 @@ describe("the problems", () => {
     const key = within(row("An agent's calls are failing")).getByRole("link", {
       name: "Open the keys",
     });
-    expect(key.getAttribute("href")).toBe("/admin/ops/config?section=credentials&credential=plivo_auth_token");
+    expect(key.getAttribute("href")).toBe("/admin/ops/config?credential=plivo_auth_token");
   });
 
   it("lists a problem in a part this build does not know as one that needs you", async () => {
@@ -451,9 +451,9 @@ describe("the problems", () => {
     expect(at("open_jobs")?.href).toBe("/admin/ops#stuck");
     expect(at("open_engine")?.href).toBe("/admin/ops/engine");
     expect(at("open_voices")?.href).toBe("/admin/ops/voices");
-    expect(at("open_credential")?.href).toBe("/admin/ops/config?section=credentials");
+    expect(at("open_credential")?.href).toBe("/admin/ops/config?topic=keys");
     expect(at("open_setting", "healer_enabled")?.href).toBe(
-      "/admin/ops/config?section=healer&setting=healer_enabled",
+      "/admin/ops/config?setting=healer_enabled",
     );
     expect(at("close")).toBeNull();
     expect(decodeURIComponent(at("open_agent")!.href)).toContain(`/agents/${AGENT}`);

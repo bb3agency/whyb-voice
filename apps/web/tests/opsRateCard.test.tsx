@@ -7,7 +7,7 @@ import { formatWholeCount } from "@/components/ui";
 import { addMonths, formatDateLong, startOfMonth, todayIST } from "@/components/arc/ist-dates";
 import OpsConfigPage from "@/app/admin/ops/config/page";
 import { ToastProvider } from "@/components/arc/toast";
-import { OPS_CONFIG_SECTIONS, SELF_SERVE_PRICE_META } from "./fixtures/opsConfig";
+import { OPS_CONFIG_GROUPS, SELF_SERVE_PRICE_META } from "./fixtures/opsConfig";
 import {
   OPS_RATE_CARD_PATH,
   cardInstant,
@@ -65,7 +65,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 function openSection(id: string) {
-  nav.params = new URLSearchParams(`section=${id}`);
+  nav.params = new URLSearchParams(`topic=${id}`);
 }
 
 /**
@@ -149,7 +149,7 @@ function configList(): ConfigList {
   return {
     bootstrap: [],
     fields: [configField()],
-    sections: OPS_CONFIG_SECTIONS,
+    groups: OPS_CONFIG_GROUPS,
     config_version: 42,
     stale: false,
     never_loaded: false,
@@ -534,7 +534,7 @@ function renderOps(table: Routes) {
 /* ════════════════════════════════════════════════════════════════════════════════════ */
 
 describe("the rate card an operator is about to date", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("price-list"));
   it("prints every cell with the vendor, the tier the client reads, and the server's own margin", async () => {
     const { container } = renderOps(routes());
 
@@ -661,8 +661,10 @@ describe("the rate card an operator is about to date", () => {
     expect(container.textContent).not.toContain("nothing was saved");
     expect(screen.queryByText(/The rate card was refused/)).toBeNull();
 
-    // AND THE WRITE IS STILL AVAILABLE: the row that dates the card offers its form, and
+    // AND THE WRITE IS STILL AVAILABLE: the setting that dates the card offers its form, and
     // filling it arms the save. A thin margin blocks nothing.
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Prices" }));
     fireEvent.click(screen.getAllByRole("button", { name: /Change/ })[0]);
     fireEvent.change(screen.getByLabelText(/New value/), {
       target: { value: "5.50" },
@@ -679,6 +681,7 @@ describe("the rate card an operator is about to date", () => {
   });
 
   it("renders the two refusals as the server's own sentences when the write is refused", async () => {
+    openSection("prices");
     const { container } = renderOps(
       routes({
         [`PUT ${OPS_CONFIG_PATH}/self_serve_inr_per_min`]: problem(409, {
@@ -751,7 +754,7 @@ describe("the rate card an operator is about to date", () => {
 });
 
 describe("the voice price that decides whether a tier can be sold", () => {
-  beforeEach(() => openSection("language-models"));
+  beforeEach(() => openSection("ai-prices"));
   it("says an unconfirmed price BLOCKS the voice, and names the vendor beside the tier", async () => {
     const { container } = renderOps(routes());
 
@@ -853,7 +856,7 @@ describe("the voice price that decides whether a tier can be sold", () => {
  */
 
 describe("the encoder price that decides whether an upload is indexed at all", () => {
-  beforeEach(() => openSection("language-models"));
+  beforeEach(() => openSection("ai-prices"));
   it("leads with what is switched off, not with a status token", async () => {
     // D-608. An unpriced encoder is the one row on this panel whose absence is SILENT:
     // uploads still succeed, the knowledge base still fills, and the agent still answers —
@@ -994,7 +997,7 @@ describe("the encoder price that decides whether an upload is indexed at all", (
 });
 
 describe("the rupee price of the standby model (Sarvam 105B)", () => {
-  beforeEach(() => openSection("language-models"));
+  beforeEach(() => openSection("ai-prices"));
 
   it("lists the model with its reference, source and date, and says it is unpriced", async () => {
     const { container } = renderOps(routes());
@@ -1197,7 +1200,7 @@ describe("what a margin verdict may say", () => {
 });
 
 describe("the volume every Studio cost figure is struck at", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("price-list"));
   it("prints the volume, the plan, the FX rate and a break-even beside the cost", async () => {
     const { container } = renderOps(routes());
     await screen.findByText(/Every pack has the same price/);
@@ -1270,7 +1273,7 @@ describe("the volume every Studio cost figure is struck at", () => {
 });
 
 describe("a flat card (founder, 9 Nov 2026)", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("price-list"));
 
   // Five packs at the same two rates: the same two results, so one Clear and one Studio row.
   const flat = ["starter", "growth", "scale", "plus", "pro"].flatMap((pack, index) => {
@@ -1392,7 +1395,7 @@ describe("reading a voice price off the wire", () => {
  *    take the whole configuration screen — settings, secrets, prices — down with it.
  */
 describe("recording the next rate card", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("price-list"));
   it("says how many clients will be emailed before anything is sent", async () => {
     const { container } = renderOps(
       routes({ [OPS_RATE_CARD_PATH]: fullCard() }),
@@ -1628,7 +1631,7 @@ describe("recording the next rate card", () => {
 });
 
 describe("a card that is scheduled but has not started", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("price-list"));
   it("lists it with what it moves, and can withdraw it with the server's own instant", async () => {
     const { calls, container } = renderOps(
       routes({
@@ -1772,7 +1775,7 @@ describe("the two date rules the step-up header rests on", () => {
 });
 
 describe("a dashboard data-use attestation", () => {
-  beforeEach(() => openSection("language-models"));
+  beforeEach(() => openSection("pip-data-use"));
   it("says it was recorded once the form has closed", async () => {
     const path = `POST ${OPS_DASHBOARD_DATA_USE_PATH}/google`;
     const { calls } = renderOps(

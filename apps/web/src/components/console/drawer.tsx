@@ -41,6 +41,8 @@ const WIDTHS = {
   sm: "sm:w-[min(24rem,calc(100vw-2rem))]",
   md: "sm:w-[min(32rem,calc(100vw-2rem))]",
   lg: "sm:w-[min(44rem,calc(100vw-2rem))]",
+  /** For a table of prices, which a narrower one would scroll sideways. */
+  xl: "sm:w-[min(64rem,calc(100vw-2rem))]",
 } as const;
 
 /** The buttons at the foot. On a phone they share its width, as a dialog's fill it: that is where the thumb is. */

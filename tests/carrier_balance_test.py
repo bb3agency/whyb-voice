@@ -957,7 +957,13 @@ async def test_dollar_charges_are_compared_in_rupees_at_plivos_own_rate(
         # Nobody has confirmed the unit: never a cost alarm, with a hint where there is one.
         (None, None, "0.0047", None, "this looks like dollars, not rupees"),
         (None, "80", "0.376", None, "this looks like rupees, not dollars"),
-        (None, "80", "0.05", None, "nobody has recorded what Plivo's call charges are counted in."),
+        (
+            None,
+            "80",
+            "0.05",
+            None,
+            "nobody has recorded whether Plivo's call charges are in rupees or dollars.",
+        ),
         # Confirmed as one and sitting where the other would put it.
         ("INR", "80", "0.0047", None, "recorded as rupees, and this looks like dollars"),
         ("USD", "80", "0.376", None, "recorded as dollars, and this looks like rupees"),

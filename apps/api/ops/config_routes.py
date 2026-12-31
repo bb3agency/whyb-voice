@@ -150,7 +150,7 @@ from apps.api.core.settings import (
 from apps.api.core.stepup import StepUpGate
 from apps.api.engine import get_engine
 from apps.api.ops.client_features import feature_of
-from apps.api.ops.config_catalog import SECTIONS, meta_for
+from apps.api.ops.config_catalog import FIELD_META, GROUPS, OTHER_TOPIC, meta_for
 from apps.api.ops.config_controls import choices_for, control_for
 from apps.api.ops.config_service import (
     WriteResult,
@@ -278,7 +278,7 @@ class ConfigControlOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     #: switch | segmented | select | multi_select | entity_picker | number | money_inr |
-    #: duration | percent | phone_in | phone | url | email | text
+    #: duration | percent | phone_in | phone | url | email | text | date | hour
     kind: str
     #: What a number counts, in words ("seconds", "calls a day", "per minute"); else null.
     unit: str | None
@@ -307,25 +307,47 @@ class ConfigControlOut(BaseModel):
     risk_reason: str | None
 
 
-class ConfigSubsectionOut(BaseModel):
+class ConfigTopicWarningOut(BaseModel):
+    """What a topic's row says in red while a switch in it stands on its dangerous side."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: str
+    when: bool
+    says: str
+
+
+class ConfigTopicOut(BaseModel):
+    """One row of the Configuration page: a few settings of one subject, and its panels."""
+
     model_config = ConfigDict(extra="forbid")
 
     id: str
     label: str
+    #: One line under the name.
+    line: str
+    #: Panel ids the console mounts above the settings.
+    panels: list[str]
+    #: The setting that switches the whole topic: its switch stands on the row. Else null.
+    switch: str | None
+    #: The setting whose value the row shows, or null.
+    shows: str | None
+    warning: ConfigTopicWarningOut | None
+    #: Other words a person may look for it by.
+    found_by: list[str]
+    #: Names it was linked by before, so an old link still opens it.
+    was: list[str]
 
 
-class ConfigSectionOut(BaseModel):
-    """One section of the configuration screen, in display order."""
+class ConfigGroupOut(BaseModel):
+    """One card of the page, in display order."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: str
     label: str
-    hint: str
-    subsections: list[ConfigSubsectionOut]
-    #: Panel ids the console mounts above the settings, then below them.
-    panels_before: list[str]
-    panels_after: list[str]
+    note: str | None
+    topics: list[ConfigTopicOut]
 
 
 class ConfigFieldOut(BaseModel):
@@ -370,16 +392,21 @@ class ConfigFieldOut(BaseModel):
     nullable: bool
     #: How to edit it: the control the console draws, its bounds, unit and risk.
     control: ConfigControlOut
-    #: The plain name an operator reads, acronyms spelled correctly (`ops/config_catalog`).
+    #: The plain name an operator reads, from `ops/config_page.json`.
     label: str
     #: One line saying what the setting does.
     description: str
     #: What an engineer needs and the operator does not decide on, shown under Details; null
     #: when there is nothing more to say.
     details: str | None
-    #: The `ConfigSectionOut.id` and subsection id this setting is shown under.
-    section: str
-    subsection: str
+    #: The name it had before, so a note or a runbook written then still finds it; else null.
+    was: str | None
+    #: The `ConfigTopicOut.id` this setting is shown in; null for one of the Client features page.
+    topic: str | None
+    #: The small heading it stands under inside its topic, or null.
+    heading: str | None
+    #: Tuning nobody touches in a normal month: the topic shows it last, folded.
+    fine: bool
     #: The feature it belongs to on the Client features page (`ops/client_features`), which is where
     #: it is then shown and changed; null for a setting of this screen.
     feature: str | None
@@ -448,10 +475,9 @@ class ConfigOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     fields: list[ConfigFieldOut]
-    #: The screen's sections in display order (`ops/config_catalog.SECTIONS`). Only sections
-    #: that hold a setting or a panel are served, so "Other" appears only when a key has no
-    #: catalogue entry.
-    sections: list[ConfigSectionOut]
+    #: The page's cards and rows in display order (`ops/config_page.json`). "Other" is among
+    #: them only when a key has no entry there.
+    groups: list[ConfigGroupOut]
     #: The `platform_config_version` this process's snapshot was built from. 0 means it
     #: has never successfully read the store.
     config_version: int
@@ -611,8 +637,10 @@ def _out(field: ConfigField, engine: EngineInForce) -> ConfigFieldOut:
         label=meta.label,
         description=meta.description,
         details=meta.details,
-        section=meta.section,
-        subsection=meta.subsection,
+        was=meta.was,
+        topic=meta.topic,
+        heading=meta.heading,
+        fine=meta.fine,
         feature=feature,
         engine_scope=scope.sentence if scope else None,
         used_by_current_engine=in_use,
@@ -674,32 +702,61 @@ def require_if_match(header: str | None, *, key: str) -> int:
 
 async def _fields(session: AsyncSession) -> list[ConfigFieldOut]:
     engine = _engine_in_force()
-    return [_out(f, engine) for f in describe(get_settings(), rows=await read_rows(session))]
+    fields = [_out(f, engine) for f in describe(get_settings(), rows=await read_rows(session))]
+    # The page's own order; a key with no entry comes last, in the order it was read.
+    place = {key: at for at, key in enumerate(FIELD_META)}
+    return sorted(fields, key=lambda field: place.get(field.key, len(place)))
 
 
-def _sections(fields: list[ConfigFieldOut]) -> list[ConfigSectionOut]:
-    """The catalogue's sections that hold a setting or a panel, in catalogue order.
-
-    Subsections are served the same way, so an empty heading never renders.
-    """
-    used = {(field.section, field.subsection) for field in fields if field.feature is None}
-    out: list[ConfigSectionOut] = []
-    for section in SECTIONS:
-        subsections = [
-            ConfigSubsectionOut(id=sub.id, label=sub.label)
-            for sub in section.subsections
-            if (section.id, sub.id) in used
-        ]
-        if not subsections and not section.panels_before and not section.panels_after:
-            continue
+def _groups(fields: list[ConfigFieldOut]) -> list[ConfigGroupOut]:
+    """The page's groups and topics, and "Other" when a setting has no place in them."""
+    out = [
+        ConfigGroupOut(
+            id=group.id,
+            label=group.label,
+            note=group.note,
+            topics=[
+                ConfigTopicOut(
+                    id=topic.id,
+                    label=topic.label,
+                    line=topic.line,
+                    panels=list(topic.panels),
+                    switch=topic.switch,
+                    shows=topic.shows,
+                    warning=(
+                        None
+                        if topic.warn is None
+                        else ConfigTopicWarningOut(
+                            key=topic.warn.key, when=topic.warn.when, says=topic.warn.says
+                        )
+                    ),
+                    found_by=list(topic.found_by),
+                    was=list(topic.was),
+                )
+                for topic in group.topics
+            ],
+        )
+        for group in GROUPS
+    ]
+    if any(field.topic == OTHER_TOPIC for field in fields):
         out.append(
-            ConfigSectionOut(
-                id=section.id,
-                label=section.label,
-                hint=section.hint,
-                subsections=subsections,
-                panels_before=list(section.panels_before),
-                panels_after=list(section.panels_after),
+            ConfigGroupOut(
+                id=OTHER_TOPIC,
+                label="Other",
+                note=None,
+                topics=[
+                    ConfigTopicOut(
+                        id=OTHER_TOPIC,
+                        label="Not sorted yet",
+                        line="New settings with no place of their own",
+                        panels=[],
+                        switch=None,
+                        shows=None,
+                        warning=None,
+                        found_by=[],
+                        was=[],
+                    )
+                ],
             )
         )
     return out
@@ -751,7 +808,7 @@ async def read_config(session: GlobalSession, _: ConfigOperator) -> ConfigOut:
     fields = await _fields(session)
     return ConfigOut(
         fields=fields,
-        sections=_sections(fields),
+        groups=_groups(fields),
         config_version=current.version,
         stale=current.degraded,
         never_loaded=current.loaded_at is None,

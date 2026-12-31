@@ -1,4 +1,4 @@
-"""The configuration screen's option lists, sections and labels.
+"""The configuration screen's option lists, topics and words.
 
 The defect this file exists for: `platform_llm_model` and the three `llm_tier_*_model`
 settings are typed `LlmModelName`, a union of three `Literal`s, and the console offered
@@ -22,7 +22,8 @@ from apps.api.core.settings import ENV_ONLY_DISPLAY, get_settings
 from apps.api.engine.bolna import BOLNA_CAPABILITIES
 from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES
 from apps.api.ops import config_catalog as catalog
-from apps.api.ops.config_routes import _options, _out, _sections
+from apps.api.ops.client_features import feature_of
+from apps.api.ops.config_routes import _groups, _options, _out
 from pydantic import ValidationError
 from whyb_shared.config import Settings
 from whyb_shared.engine import (
@@ -155,40 +156,83 @@ def test_non_model_options_carry_no_offer_state() -> None:
         assert option.unavailable_reason is None
 
 
-# --- every field has a section ------------------------------------------------------
+# --- every setting has its place ----------------------------------------------------
 
 
-def test_every_managed_field_has_a_catalogue_entry_and_no_entry_is_stale() -> None:
+def test_every_managed_field_has_an_entry_and_no_entry_is_stale() -> None:
     managed = set(pc.managed_fields())
-    assert managed - set(catalog.FIELD_META) == set(), "add these to ops/config_catalog"
+    assert managed - set(catalog.FIELD_META) == set(), "add these to ops/config_page.json"
     assert set(catalog.FIELD_META) - managed == set(), "these are no longer managed"
 
 
-def test_every_entry_points_at_a_declared_section_and_subsection() -> None:
-    declared = {section.id: {sub.id for sub in section.subsections} for section in catalog.SECTIONS}
+def _topics() -> list[catalog.Topic]:
+    return [topic for group in catalog.GROUPS for topic in group.topics]
+
+
+def test_a_setting_is_on_one_page_and_only_one() -> None:
+    """In a topic of Configuration, or on the Client features page, never on neither or both."""
+    topics = {topic.id for topic in _topics()}
     for key, meta in catalog.FIELD_META.items():
-        assert meta.section in declared, key
-        assert meta.subsection in declared[meta.section], key
-        assert meta.section != catalog.OTHER_SECTION, f"{key} is filed under Other"
+        assert (meta.topic is None) == (key in feature_of()), key
+        assert meta.topic is None or meta.topic in topics, key
 
 
-def test_served_sections_cover_every_field_and_skip_empty_ones() -> None:
+def test_every_topic_opens_on_something_and_says_only_what_is_in_it() -> None:
+    fields = {field.key: field for field in _fields()}
+    held: dict[str, set[str]] = {topic.id: set() for topic in _topics()}
+    for key, meta in catalog.FIELD_META.items():
+        if meta.topic is not None:
+            held[meta.topic].add(key)
+    for topic in _topics():
+        assert held[topic.id] or topic.panels, topic.id
+        said = {topic.switch, topic.shows, topic.warn.key if topic.warn else None} - {None}
+        assert said <= held[topic.id], topic.id
+        if topic.switch is not None:
+            assert fields[topic.switch].kind == "boolean", topic.id
+
+
+def test_a_topic_is_found_by_one_name_and_no_panel_stands_twice() -> None:
+    names = [name for topic in _topics() for name in (topic.id, *topic.was)]
+    assert len(names) == len(set(names))
+    panels = [panel for topic in _topics() for panel in topic.panels]
+    assert len(panels) == len(set(panels))
+
+
+#: What the page's links were called before the topics. A runbook, an email or a bookmark
+#: written then still carries one.
+_SECTIONS_BEFORE = (
+    "voice-engine public-lookups telephony calling-limits language-models speech knowledge billing "
+    "compliance integrations notifications healer security infrastructure observability credentials"
+)
+
+
+def test_a_link_from_before_still_opens_a_topic() -> None:
+    names = {name for topic in _topics() for name in topic.was}
+    assert set(_SECTIONS_BEFORE.split()) - names == set()
+
+
+def test_labels_in_one_topic_are_never_alike() -> None:
+    seen: dict[tuple[str | None, str], str] = {}
+    for key, meta in catalog.FIELD_META.items():
+        assert (meta.topic, meta.label) not in seen, (key, seen[(meta.topic, meta.label)])
+        seen[(meta.topic, meta.label)] = key
+
+
+def test_the_page_is_served_whole_and_in_its_own_order() -> None:
     engine = ("fake", DEFAULT_FAKE_CAPABILITIES)
-    fields = [_out(field, engine) for field in _fields()]
-    sections = _sections(fields)
-    served = {(s.id, sub.id) for s in sections for sub in s.subsections}
-    for field in fields:
-        assert (field.section, field.subsection) in served, field.key
-    # Nothing is unfiled today, so "Other" is not offered.
-    assert catalog.OTHER_SECTION not in {s.id for s in sections}
-    ids = [s.id for s in sections]
-    assert ids == [s.id for s in catalog.SECTIONS if s.id in ids], "catalogue order is kept"
+    groups = _groups([_out(field, engine) for field in _fields()])
+    assert [group.id for group in groups] == [group.id for group in catalog.GROUPS]
+    assert [t.id for group in groups for t in group.topics] == [t.id for t in _topics()]
+    # Nothing is without a place today, so "Other" is not offered.
+    assert catalog.OTHER_TOPIC not in {group.id for group in groups}
 
 
 def test_an_unknown_key_lands_in_other_with_a_readable_label() -> None:
     meta = catalog.meta_for("brand_new_llm_api_url")
-    assert meta.section == catalog.OTHER_SECTION
+    assert meta.topic == catalog.OTHER_TOPIC
     assert meta.label == "Brand new LLM API URL"
+    stray = _out(_fields()[0], ("fake", None)).model_copy(update={"topic": catalog.OTHER_TOPIC})
+    assert _groups([stray])[-1].topics[0].id == catalog.OTHER_TOPIC
 
 
 # --- labels -------------------------------------------------------------------------
@@ -234,12 +278,32 @@ def test_labels_and_descriptions_carry_no_internal_notes() -> None:
         assert not _INTERNAL_NOTE.search(meta.description), (key, meta.description)
 
 
+#: What an owner with no technical knowledge would have to look up. A vendor's own name for a
+#: field stays in `details`, where it is matched with the vendor's page.
+_JARGON = re.compile(
+    r"\b(template|tier|engine|endpoint|transport|webhook|token|instance|playbook|burn rate|"
+    r"thousandth|probe|shadow|sentinel|OAuth|SID|TTS|LLM|IST day|deployment|concurrency)s?\b",
+    re.IGNORECASE,
+)
+
+
+def test_labels_and_descriptions_are_plain_words() -> None:
+    for key, meta in catalog.FIELD_META.items():
+        if meta.topic is not None:
+            assert not _JARGON.search(f"{meta.label} {meta.description}"), key
+
+
 def test_details_reach_the_console() -> None:
     """What moved out of a description must still be readable under Details."""
     field = next(f for f in _fields() if f.key == "bolna_max_concurrent_calls")
     out = _out(field, ("bolna", BOLNA_CAPABILITIES))
-    assert out.details is not None and "concurrency page" in out.details
-    assert "concurrency page" not in out.description
+    assert out.details is not None and "total concurrency" in out.details
+
+
+def test_an_old_name_is_served_beside_the_new_one() -> None:
+    field = next(f for f in _fields() if f.key == "engine")
+    out = _out(field, ("fake", None))
+    assert out.was == "Active voice engine" != out.label
 
 
 # --- engine scope -------------------------------------------------------------------
@@ -285,10 +349,10 @@ def test_an_engine_that_cannot_be_built_still_renders_the_screen_that_fixes_it(
 def test_the_longest_call_setting_states_the_ceiling_calls_are_held_to() -> None:
     from apps.api.agents.service import call_cap_max_s
 
-    stated = catalog.FIELD_META["agent_call_cap_default_seconds"].details
-    assert stated == f"At most {call_cap_max_s() // 60} minutes."
+    stated = catalog.FIELD_META["agent_call_cap_default_seconds"].details or ""
+    assert f"At most {call_cap_max_s() // 60} minutes." in stated
 
 
 def test_the_automatic_share_names_the_setting_it_gives_way_to_as_the_console_shows_it() -> None:
     other = catalog.FIELD_META["inbound_reserved_lines"].label
-    assert f"'{other}'" in catalog.FIELD_META["inbound_reserve_ratio"].description
+    assert other in catalog.FIELD_META["inbound_reserve_ratio"].description

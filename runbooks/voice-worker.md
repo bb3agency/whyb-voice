@@ -21,7 +21,7 @@ server keep `.env.voice` out of `/var/www/whyb` (rename it `.env.voice.off`), or
 | Calls in one process | `MAX_CALLS` | one |
 | Console, its address: `VOICE_WORKER_STREAM_URL` while in use, `VOICE_WORKER_STANDBY_URL` while not | `wss://voice.whybvoice.com` | `wss://ap-south.api.pipecat.daily.co` |
 | `VOICE_WORKER_SERVICE_HOST` | not read | `whyb-voice-worker.<organization>` |
-| Console, "Where the call loop runs" (`VOICE_WORKER_RUNS_ON`) | `own_server` | `pipecat_cloud` |
+| Console, "Where our call service runs" (`VOICE_WORKER_RUNS_ON`) | `own_server` | `pipecat_cloud` |
 | Plivo streams to | `/ws/plivo` | `/ws/generic/<agent>.<organization>` |
 | What our API asks | the loop's `/healthz` | Pipecat Cloud's API, with `PIPECAT_CLOUD_PRIVATE_KEY` |
 
@@ -157,7 +157,7 @@ to a call that ran there, and to no other.
 | The certificate runs out | As "down": the stand-in takes them | `voice_server_certificate`, 21 days before |
 
 The stand-in is on once Pipecat Cloud's address and name are saved and calls run on our server
-(**Pipecat Cloud stands in for our own server**). A caller in the first seconds, before anything has noticed,
+(**Pipecat Cloud helps when our server cannot**). A caller in the first seconds, before anything has noticed,
 is sent on when their stream to our server fails. People we ring go the same way, and are not rung before a
 copy is up. Keeping it ready costs at most 15 knocks an hour: a second or two each while the copy is there, and
 never more than 30 minutes of Pipecat Cloud's minute in an hour ($0.30 at $0.01, read 19 Dec 2026). To spare
@@ -239,7 +239,7 @@ when it is left out.
 loop's own secret, which `scripts/voice-loop-check.sh` does.
 `api` is what our API said to the loop's secret: `refused` is a wrong one, `unreachable` no answer.
 
-**4. The console.** Ops, Switch engine, Our own call loop, **Set up**: set "Address of our call loop" to
+**4. The console.** Ops, Switch engine, Our own call loop, **Set up**: set "Address of our call service" to
 `wss://voice.whybvoice.com` and press Check now.
 
 Nothing of it needs a backup: it stores nothing, and `.env.voice` is written again from the console.
@@ -321,7 +321,7 @@ certificate on nginx, `voice.conf`, then `voice-a` on 8200 or `voice-b` on 8201.
 Needs our account there (gates P-1..P-6 in `docs/OPERATIONS.md`).
 
 1. Secrets: save Pipecat Cloud's private API key as `pipecat_cloud_private_key` and press Test.
-2. Console: "Where the call loop runs" `pipecat_cloud`, "Address of our call loop"
+2. Console: "Where our call service runs" `pipecat_cloud`, "Address of our call service"
    `wss://ap-south.api.pipecat.daily.co`, "Pipecat Cloud name" `whyb-voice-worker.<organization>`,
    and `ENGINE_ACTIONS_BASE_URL` our API's `https://` address.
 3. Ops > Pipecat Cloud > Check the account: make `ap-south` the default region if it is not, so no
@@ -340,12 +340,11 @@ calls on it reach the most, and an inbound caller then gets the business's backu
 **A resting loop.** With none kept warm and no call for five minutes there is no instance, and one takes ten
 seconds at the very best to start (their figure; ours is not measured yet). So:
 
-- *A call out* on a resting loop starts one first and waits up to **Wait for a resting call service** (25 s).
+- *A call out* on a resting loop starts one first and waits up to **Calls out: wait for our service to start** (25 s).
   Not ready by then, nobody is rung, no attempt is spent, and it goes out a minute later. People rung at the
   same moment each get an instance.
 - *An owner's test call*: the loop starts when their number is typed.
-- *A caller who rings in* hears their phone ring until an instance is awake, up to **Let a caller's phone ring
-  while it starts** (13 s, D-1176), and then we pick up. Our log says `voice_answer_held` with the seconds and
+- *A caller who rings in* hears their phone ring until an instance is awake, up to **Calls in: let the phone ring while it starts** (13 s, D-1176), and then we pick up. Our log says `voice_answer_held` with the seconds and
   whether one was ready. Not ready by then, we pick up all the same and they wait in silence. Only **Kept
   warm** 1 avoids the ringing too, so set it before a client is live. What they said in a silence is left out of the call, and its length is on the call's report (`stale_audio_ms`).
 - **Test the call service**, on the same panel, starts it with no call and says how long that took and whether
@@ -517,7 +516,7 @@ them on. Sarvam speaks if Gnani fails, so its key stays needed.
 | What you see | What it means | What to do |
 |---|---|---|
 | Alarm `gnani_voice_stood_in` | A call changed to the Sarvam voice. Once a day for each reason | `key`: save a working key. `busy`: the next row. `credit`: add credit at Gnani. `slow`, `lost`, `error`: Gnani's side; if it goes on, switch Gnani off |
-| Alarm `gnani_places_short` | Calls at once are close to, or past, the connections our Gnani account has | Ask Gnani for more, then raise **Gnani connections at once**. Calls past it speak in Sarvam meanwhile |
+| Alarm `gnani_places_short` | Calls at once are close to, or past, the connections our Gnani account has | Ask Gnani for more, then raise **Gnani calls at once**. Calls past it speak in Sarvam meanwhile |
 | Every Gnani call speaks in Sarvam | The switch is off and the account is not a test account, the key is gone, or the loop running is older than this release | The Gnani card; then deploy the loop |
 
 **To stop using Gnani at once**, turn the switch off and take every test account off. The next call speaks in Sarvam; nothing is
@@ -530,7 +529,7 @@ switch them on. Sarvam speaks if Koyal fails.
 
 1. **Account.** In Plivo's console make a sub-account only for speech, with no number in it. Never use the
    main account's token: it can place calls and spend our balance, and this one is sent to the call
-   loop. Save its Auth ID as **Plivo speech account** (it begins with SA; another is refused), then its
+   loop. Save its Auth ID as **Plivo account ID for speech only** (it begins with SA; another is refused), then its
    Auth Token under Keys as `plivo_speech_auth_token`, and Test. "Accepted" also proves that a
    sub-account may use Plivo's speech, which only their page has told us.
 2. **Price.** Engine minute prices: record Koyal per 1,000 characters WITH GST. Plivo said ₹0.65 plus
@@ -549,7 +548,7 @@ switch them on. Sarvam speaks if Koyal fails.
 | What you see | What it means | What to do |
 |---|---|---|
 | Alarm `koyal_voice_stood_in` | A call changed to the Sarvam voice. Once a day for each reason | `key`: save a working token. `credit`: add money at Plivo, or raise its monthly limit. `busy`: the next row. `slow`, `lost`, `error`: Plivo's side; if it goes on, switch Koyal off |
-| Alarm `koyal_places_short` | Calls at once are close to, or past, Plivo's 50 speech connections | Ask Plivo for more, then raise **Koyal connections at once**. Calls past it speak in Sarvam meanwhile |
+| Alarm `koyal_places_short` | Calls at once are close to, or past, Plivo's 50 speech connections | Ask Plivo for more, then raise **Koyal calls at once**. Calls past it speak in Sarvam meanwhile |
 | Alarm `voice_catalogue_empty` naming Koyal | Plivo did not give its list. The last one stands | Test the token; then Refresh |
 | Alarm `koyal_usage_variance` | Plivo billed more, or less, than we recorded | More, on a day the delay was measured: those lines, nothing to do. More on other days: make a new token, because somebody may be using it. Less: tell the developers |
 | Alarm `koyal_model_gone` | Plivo stopped listing `koyal-v1` | Calls go to Sarvam when it stops answering. The developers change the model |
@@ -630,8 +629,7 @@ accounts too. A call already going on finishes as it began.
 | **agents stay with Sarvam** on the card | They speak a language Mayna lacks, or more than four | Nothing: Sarvam hears them as before |
 | Every call says Sarvam | The switch is off, the token is gone, Mayna is resting, or the loop running is older than this release | The card; then deploy the loop |
 
-How soon it rests is in Platform configuration, Voice engine: **Mayna failures before it rests** (3), **Mayna
-failures counted over** (120 seconds) and **Mayna rests for** (60 seconds).
+How soon it rests is in Platform configuration: **Failed calls before Mayna is rested** (3), **Mayna: failures counted together within** (120 seconds) and **Mayna: how long it rests** (60 seconds).
 
 ## Measure the delay
 
@@ -644,8 +642,7 @@ and is composed by the publish's own code. Nothing is stored: no call, no report
 client. It does spend on our Sarvam, Google, Cartesia and Gnani keys, and says how much at the most before
 it runs.
 
-**1. Let it use the keys.** Platform configuration, Voice engine, Our own call loop: turn on **Let
-the delay measure use our provider keys**. Turn it off again when the measure is done (step 4);
+**1. Let it use the keys.** Platform configuration: turn on **Let our speed test use our keys**. Turn it off again when the measure is done (step 4);
 while it is on, whoever holds the loop's secret can read our provider keys without a call.
 
 **2. See what it will spend.** Without `--yes` it fetches the session, counts the instructions'
@@ -819,13 +816,13 @@ sudo -u whyb bash -lc 'cd /var/www/whyb && docker compose -p whyb -f compose.pro
 
 | What you see | What to do |
 |---|---|
-| `broken` where the voice was fine, even once | Keep the lines off. Raise **Gaps that make a breaking voice** or **Share of speech missing in a breaking voice**, and read the same calls again |
-| You heard it break, and `gaps` rises there without `broken` | Lower **Share of speech missing in a breaking voice**, then **Gaps that make a breaking voice** |
+| `broken` where the voice was fine, even once | Keep the lines off. Raise **Gaps that make a breaking voice** or **Share of speech that must be missing**, and read the same calls again |
+| You heard it break, and `gaps` rises there without `broken` | Lower **Share of speech that must be missing**, then **Gaps that make a breaking voice** |
 | You heard it break, and `gaps` stays still | The network hid the loss. No threshold finds it: the state cannot help on such calls |
 | "cannot be told on this line" on most calls | These lines send digital silence in pauses. The state will hardly ever be said |
-| `quiet` where you spoke normally | Raise **A soft voice is under** |
+| `quiet` where you spoke normally | Raise **How soft a voice must be to count as soft** |
 
-Turn on **Let the agent say the line is bad** (Platform configuration, Voice engine, Our own call loop)
+Turn on **Agents say when the line is bad** (Platform configuration)
 only when at least ten calls show no false `broken` and at least one true one.
 
 **The bench.** From a checkout, `cd apps/voice-worker && uv run python -m voice_worker.measure_line
@@ -836,20 +833,17 @@ people at the least) and prints how often each state is said. Each threshold is 
 ## Pipecat's own parts in the loop
 
 Pipecat 1.18.0 is pinned exactly (`apps/voice-worker/pyproject.toml`). These parts of it run in
-every call; each is tuned in Platform configuration, Voice engine, Our own call loop, and a change
+every call; each is tuned in Platform configuration, and a change
 reaches the next call.
 
 - **Person or mailbox.** On a call we place, for an agent whose call handling hangs up on a
   mailbox, the opening (and the notices in it) is held until Pipecat's mailbox check, on the agent's
   own Gemini, says a person answered. A mailbox hears nothing; the line closes and the call ends
-  `voicemail` with `answered_by: machine` on its report. **Hold the opening until a person
-  answers** off: the opening plays at once and only the agent's model can hang up. **Leave a
-  message on a mailbox** on (off by default): after the greeting goes quiet the agent says its
+  `voicemail` with `answered_by: machine` on its report. **Wait for a person before speaking** off: the opening plays at once and only the agent's model can hang up. **Leave a message on voicemail** on (off by default): after the greeting goes quiet the agent says its
   opening and a short reason for calling, then hangs up. **Quiet before deciding** (1 s, Pipecat's
   default) is the price a person pays in silence after their "hello?": raise it only if greetings
   with pauses are taken for people.
-- **Keys pressed.** Keys on the caller's keypad are one answer once no key comes for **Wait for
-  more keys** (2 s) or at `#`, and the model reads them like words. The report counts them
+- **Keys pressed.** Keys on the caller's keypad are one answer once no key comes for **Wait for more keys on the phone's keypad** (2 s) or at `#`, and the model reads them like words. The report counts them
   (`keypad_entries`); no log line ever holds them. The count is on the call screen an operator sees
   viewing as the client ("Keys the caller pressed").
 - **What the providers measured.** Each report carries `service_timings` (Pipecat's own time to
@@ -860,7 +854,7 @@ reaches the next call.
   handling. Each part's `spend` is checked against its `service_spend` as it is reported, less
   its `side_spend`: what the loop asked of a provider directly, which Pipecat never counts (the turn
   check, the mailbox check, a last line said over plain HTTP). The call is still costed on the
-  whole of `spend`. A count more than **How far our call counts may differ from the providers'**
+  whole of `spend`. A count more than **How far our counts may be from theirs**
   (10%) apart raises `voice_count_variance`; a count a provider did not make is not compared. A failed call also says
   why: `failure_category` (`authentication`, `quota`, `connectivity`, ...), which
   `voice_provider_failed` names in its detail and splits its episodes by.
@@ -876,9 +870,9 @@ reaches the next call.
   at Cartesia's price. While nobody has attested it the row carries no cost (never ₹0) and raises
   `backup_voice_unpriced`. The hearing and Gemini have no second provider we hold
   a key for, so their failure still ends the call with the apology.
-- **Backstops.** **End a call where nothing is said** (300 s; 0 never) ends a call with no speech
-  either way, ending `silence`. **Report a stalled call** (10 s; 0 never) logs `call_stalled` when a
-  call's frames stop moving. **Longest an early answer is held** (5 s) drops an answer begun before
+- **Backstops.** **End a call where nobody says anything** (300 s; 0 never) ends a call with no speech
+  either way, ending `silence`. **Note a stuck call after** (10 s; 0 never) logs `call_stalled` when a
+  call's frames stop moving. **Longest a prepared reply is kept** (5 s) drops an answer begun before
   the caller finished when their turn never ended.
 
 ## Upgrading Pipecat
@@ -958,12 +952,12 @@ Start from the call, not the log: open its page as an operator and read **How it
 | `stream_lost` | The carrier sent no audio for 20 seconds and did not close | The carrier's own status. The call was closed |
 | `machine_answered`, on calls a person picked up | The mailbox check took a person for a mailbox | Raise **Quiet before deciding** a little; the person was hung up on |
 | `person_answered`, then the agent talks over a greeting | The check took a mailbox for a person. The agent's model hangs up when it hears the greeting | Raise **Quiet before deciding** a little |
-| `call_stalled` | A call's frames stopped moving for **Report a stalled call** seconds, and the agent was not sounding (its long lines hold them up) | One: note its `engine_call_id`. Many: the process is overloaded, see "More calls at once" |
+| `call_stalled` | A call's frames stopped moving for **Note a stuck call after** seconds, and the agent was not sounding (its long lines hold them up) | One: note its `engine_call_id`. Many: the process is overloaded, see "More calls at once" |
 | `agent_played`, at the end of a Plivo call | Plivo said it had played `answered` of the agent's `asked` stretches of speech; `slowest_ms` is the longest it took to say so, which is how far behind us the caller hears | A caller who could not hear the agent on such a call: the phone company or their phone, not the loop |
 | `agent_not_played` | Plivo never said it had played anything of the agent | The caller may have heard nothing. Ask Plivo about the call by its `carrier_call_id` |
 | `screening_answered` | A phone we rang asked who was calling before ringing its owner, and was told the opening | Nothing |
 | `prompt_store_left`, `why=passed_over`, often | Requests that name the instructions Google holds are slower than whole ones, or fail | Google's status page. **Off** for keeping instructions with Google costs only money |
-| `call_idle` | Nothing was said either way for **End a call where nothing is said** | Nothing; the call ended `silence` |
+| `call_idle` | Nothing was said either way for **End a call where nobody says anything** | Nothing; the call ended `silence` |
 | `call_clock_failed`, `call_failed` | A defect of ours | Find the `engine_call_id` and the `exception` in the line and open an issue. Other calls are unaffected |
 
 To hear a call for yourself with no provider and no carrier, run the tests: from `apps/voice-worker`,

@@ -301,7 +301,7 @@ def _unit_question(found: DayCompared) -> str | None:
     confirmed = found.calls.currency
     likely = likely_currency(found.calls.figure, found.ours)
     if confirmed is None and found.calls.figure > 0:
-        said = "nobody has recorded what Plivo's call charges are counted in"
+        said = "nobody has recorded whether Plivo's call charges are in rupees or dollars"
     elif confirmed is not None and likely not in (None, confirmed):
         said = f"they are recorded as {CURRENCY_WORDS[confirmed]}"
     elif found.plivo_inr() is None:
@@ -318,7 +318,7 @@ def _unit_question(found: DayCompared) -> str | None:
     }[likely]
     return (
         f"{said}{looks}. Compare one of these calls with the same call in Plivo's console, then "
-        "set What Plivo's call charges are counted in, in the phone carrier step"
+        "set Plivo call charges: rupees or dollars?, in the phone carrier step"
     )
 
 

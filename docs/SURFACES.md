@@ -521,8 +521,8 @@ Admin realm (`/admin/…`)
   `platform:config`; `GET`/`PUT /v1/ops/secrets`, `POST /v1/ops/secrets/{key}/test`,
   `GET /v1/ops/secrets/kek`, `platform:secrets`). The ops config panel — every setting
   this deployment can change without an SSH session, every vendor credential it
-  authenticates with, and the key-management state behind them. PLATFORM-CONFIG §7 and §8
-  own the detail. **A screen of its own since the founder's correction to D-457**, which
+  authenticates with, and the key-management state behind them, as cards of topics that each open
+  beside the page (D-1405). PLATFORM-CONFIG §7 and §8 own the detail. **A screen of its own since the founder's correction to D-457**, which
   asked for it in the sidebar: the three panels used to be the bottom third of Ops, so the
   surface every vendor key is installed on was findable only by scrolling the screen you
   open when calls have stopped. Its nav entry is gated on `platform:config` and is the one

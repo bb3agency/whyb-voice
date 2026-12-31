@@ -292,7 +292,7 @@ const TEST_ACCOUNTS_FIELD: ConfigField = {
   ...SELF_SERVE_PRICE_META,
   nullable: true,
   control: control("entity_picker", { source: "tenants", multiple: true, risk: "high" }),
-  ...placed("voice-engine", "own-loop", "Test Gnani on chosen accounts"),
+  ...placed("voices", "Test Gnani on chosen accounts"),
 };
 
 const ALL_PATH = `${OPS_HOSTED_PATH}?scope=all`;
@@ -1083,7 +1083,7 @@ describe("Gnani voices", () => {
       <VoicesPage />,
       routes({
         [OPS_GNANI_VOICES_PATH]: ready,
-        "/v1/ops/config": { fields: [TEST_ACCOUNTS_FIELD], sections: [], config_version: 1 },
+        "/v1/ops/config": { fields: [TEST_ACCOUNTS_FIELD], groups: [], config_version: 1 },
         "/v1/admin/tenants?sort=name": { total: 1, rows: [{ id: ours, name: "Sri Stores", slug: "sri" }] },
         [`PUT /v1/ops/config/${TEST_ACCOUNTS_FIELD.key}`]: { field: TEST_ACCOUNTS_FIELD, previous: null, recorded: true },
       }),
@@ -1188,7 +1188,7 @@ describe("the Mayna hearing card", () => {
     default: false,
     nullable: false,
     control: control("switch"),
-    ...placed("voice-engine", "own-loop", "Mayna hears every client's calls"),
+    ...placed("voices", "Mayna hears every client's calls"),
   };
 
   it("says what is missing, and moves nowhere before it is done", async () => {
@@ -1208,7 +1208,7 @@ describe("the Mayna hearing card", () => {
       <VoicesPage />,
       routes({
         [OPS_MAYNA_HEARING_PATH]: MAYNA_READY,
-        "/v1/ops/config": { fields: [SWITCH], sections: [], config_version: 1 },
+        "/v1/ops/config": { fields: [SWITCH], groups: [], config_version: 1 },
         [`PUT /v1/ops/config/${SWITCH.key}`]: { field: SWITCH, previous: false, recorded: true },
       }),
     );
@@ -1235,7 +1235,7 @@ describe("the Mayna hearing card", () => {
       <VoicesPage />,
       routes({
         [OPS_MAYNA_HEARING_PATH]: { ...MAYNA_READY, enabled: true },
-        "/v1/ops/config": { fields: [{ ...SWITCH, value: true }], sections: [], config_version: 1 },
+        "/v1/ops/config": { fields: [{ ...SWITCH, value: true }], groups: [], config_version: 1 },
       }),
     );
     mayna = await card();

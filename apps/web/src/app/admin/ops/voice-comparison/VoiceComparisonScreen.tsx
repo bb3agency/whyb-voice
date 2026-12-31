@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import clsx from "clsx";
 import { Check, ChevronRight, Download, KeyRound, Pause, Play } from "lucide-react";
 
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { FoldGroup, FoldSection, NOT_LOADED } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
@@ -197,7 +197,7 @@ function ProviderReady({ name, ready, credential }: { name: string; ready: boole
       <span className="flex items-center gap-3">
         {!ready && (
           <Link
-            href={configHref("credentials", { credential })}
+            href={configHref({ credential })}
             aria-label={`Open the ${name} key`}
             className={TEXT_ACTION}
           >

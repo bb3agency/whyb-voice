@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "@/app/admin/ops/FormFoot";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { useLanded } from "@/app/admin/useLanded";
 import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -211,7 +211,7 @@ function Preview({ preview, onLeave }: { preview: SwitchPreview; onLeave: () => 
           <p className="mt-1">
             They ring from {formatPhone(preview.trial_number_left)}, which {to} does not hold. After switching,{" "}
             <Link
-              href={configHref("calling-limits", { setting: "trial_caller_number" })}
+              href={configHref({ setting: "trial_caller_number" })}
               className="font-emphasis text-ink underline underline-offset-4"
             >
               choose a trial number

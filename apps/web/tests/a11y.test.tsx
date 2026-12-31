@@ -104,7 +104,7 @@ import VoiceComparisonPage from "@/app/admin/ops/voice-comparison/page";
 import OperatorsPage from "@/app/admin/operators/page";
 import OpsConfigPage from "@/app/admin/ops/config/page";
 import ClientFeaturesPage from "@/app/admin/ops/features/page";
-import { OPS_CONFIG_SECTIONS, SELF_SERVE_PRICE_META, control } from "./fixtures/opsConfig";
+import { OPS_CONFIG_GROUPS, SELF_SERVE_PRICE_META, control } from "./fixtures/opsConfig";
 import OpsPage from "@/app/admin/ops/page";
 import BalancesPage from "@/app/admin/balances/page";
 import AdminClientsPage from "@/app/admin/page";
@@ -1536,8 +1536,7 @@ const OPS_CONFIG = {
       key: "self_serve_inr_per_min",
       label: "Self-serve price per minute (INR)",
       description: "The self-serve list price per calling minute.",
-      section: "billing",
-      subsection: "prices",
+      topic: "prices",
       nullable: false,
       engine_scope: null,
       used_by_current_engine: true,
@@ -1560,8 +1559,7 @@ const OPS_CONFIG = {
       key: "object_store_bucket",
       label: "Storage bucket",
       description: "The bucket the platform writes files to.",
-      section: "infrastructure",
-      subsection: "storage",
+      topic: "files",
       nullable: false,
       engine_scope: null,
       used_by_current_engine: true,
@@ -1581,7 +1579,7 @@ const OPS_CONFIG = {
       note: null,
     },
   ],
-  sections: OPS_CONFIG_SECTIONS,
+  groups: OPS_CONFIG_GROUPS,
   config_version: 42,
   stale: false,
   never_loaded: false,
@@ -5289,7 +5287,7 @@ const ADMIN_SCREENS: Screen[] = [
         config_version: 1,
         fields: CLIENT_FEATURES.fields,
         never_loaded: false,
-        sections: OPS_CONFIG_SECTIONS,
+        groups: OPS_CONFIG_GROUPS,
         stale: false,
       },
     },

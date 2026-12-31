@@ -68,7 +68,7 @@ export function ModelPricingPanel({ access }: { access: Access }) {
   if (isForbidden(query.error)) {
     return (
       <WithheldPanel
-        title="Model prices"
+        title="AI prices"
         reason={forbiddenReason(query.error) ?? "Your admin role cannot manage platform configuration."}
         subject="Every model, its company and the price per million tokens that billing uses."
       />
@@ -77,7 +77,7 @@ export function ModelPricingPanel({ access }: { access: Access }) {
 
   return (
     <Section
-      title="Model prices"
+      title="AI prices"
       description="What each model costs us for a million tokens."
       info={
         <>

@@ -112,7 +112,7 @@ async def test_reverting_the_webhook_address_to_the_local_default_is_refused() -
                 session, key="webhook_base_url", actor_id=ACTOR, expected_revision=revision
             )
     assert caught.value.code == "config_value_stops_service"
-    assert "Webhook base URL" in str(caught.value.detail)
+    assert "Address for news about calls" in str(caught.value.detail)
     assert await _stored("webhook_base_url") == WEBHOOK
 
 

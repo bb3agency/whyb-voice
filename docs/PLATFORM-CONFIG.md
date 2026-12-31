@@ -171,8 +171,8 @@ therefore cannot boot far enough to look anything up. The console does manage th
 renders them read-only when the environment supplies them. `.env.example` carries those 8;
 `tests/env_example_bootstrap_floor_test.py` proves both halves. The census of what is
 console-managed is `managed_fields()` itself, and every managed setting has exactly one entry
-(section, label, one-line description) in `apps/api/ops/config_catalog.FIELD_META`, which
-`tests/ops_config_catalog_test.py` holds exhaustive in both directions; read those, not a count
+(topic, label, one-line description, details) in `apps/api/ops/config_page.json`, which
+`ops/config_catalog` reads and `tests/ops_config_catalog_test.py` holds exhaustive in both directions; read those, not a count
 in prose. This section names the settings whose behaviour needs more than the catalogue's line.
 
 **Env-only by decision, beside the bootstrap set.** Some keys could technically live in the
@@ -242,7 +242,7 @@ served with its `feature`, by which Configuration leaves it out.
 
 D-770 (14 Oct 2026) added `reply_time_target_ms`; D-896 (27 Oct 2026) replaces it with `reply_time_typical_target_ms` and `reply_time_slow_target_ms` (live, defaults 1600 and 2200, bounds 100-10000; the migration retires a stored row of the old key): how long a caller should usually wait for a reply, and the longest a slow reply should take; the admin Voice response time screen counts a call over target when its p90 reply time exceeds the slow one. D-896 also adds `hot_facts_enabled` (applies to live agents, default on) and `hot_facts_max_chars` (applies to live agents, default 6000, bounds 0-12000): each agent carries its client's published knowledge in its instructions, all of it when it fits the ceiling and otherwise what its callers ask about most (D-1142).
 Free-trial test calls (D-697, 9 Oct 2026) add three console-managed settings, all applying
-live, under Calling limits, Free-trial test calls: `trial_caller_number` (optional, +91 form)
+live, under Free trials and test calls: `trial_caller_number` (optional, +91 form)
 is the shared number every test call rings from, held in our own account on the engine in use
 (on Plivo, a number of our main account, never a client's sub-account, D-1126) and recorded
 against no client (OPERATIONS §2 gate T-22; unset, the client's Trial panel says
@@ -255,7 +255,7 @@ A paying client's test calls are capped per IST day by
 `paid_test_daily_call_cap` (default 10, 1..100, live); one from its own number runs at most
 `own_number_test_max_seconds` (default 900, 60..1200, live, never below
 `trial_call_max_seconds`), and one on the shared trial line keeps `trial_call_max_seconds`.
-D-855 adds two settings under Speech, Agent languages, both live. `staged_agent_languages_enabled`
+D-855 adds two settings, both live. `staged_agent_languages_enabled`
 (comma-separated tags from `ta-IN`, `kn-IN`, `ml-IN`, `mr-IN`; default empty; high risk) names
 the held-back languages every client may give an agent. A write naming a language whose
 readiness record (`agents/languages.STAGED_LANGUAGE_READINESS`) is incomplete is refused with
@@ -688,11 +688,13 @@ spend-cap recompute and audit-chain verify:
    This is the panel that makes the D-94 orchestrator switch a screen action.
 2. **Core config** — grouped, each row showing value, source, who, when. A value coming
    from `env` is shown as **read-only with the reason**, because the DB cannot override it
-   and a field that silently does nothing is worse than no field. The grouping, each
-   setting's plain label and one-line description, and which engine a setting is read by
-   are served with the values from `apps/api/ops/config_catalog.py` (`sections`, and per
-   field `label`, `description`, `section`, `subsection`, `engine_scope`,
-   `used_by_current_engine`); `tests/ops_config_catalog_test.py` fails on a managed key
+   and a field that silently does nothing is worse than no field. The page is cards of topics
+   (D-1405): the arrangement, each setting's plain label and one-line description, and which
+   engine reads it are served with the values from `apps/api/ops/config_page.json` (`groups`
+   of `topics`, and per field `label`, `was`, `description`, `topic`, `heading`, `fine`,
+   `engine_scope`, `used_by_current_engine`), in the order the page shows them. A topic may
+   also name `panels`, one setting that is its `switch`, one whose value its row `shows`, a
+   `warning`, words it is `found_by`, and the names links had for it before (`was`); `tests/ops_config_catalog_test.py` fails on a managed key
    with no entry. A closed setting's `options` are exactly the values its validator
    accepts, and a language-model option carries its offer state from
    `agents/llm_models.unofferable_reason`.
@@ -700,11 +702,12 @@ spend-cap recompute and audit-chain verify:
    **Each setting is edited with a control derived from its field (D-704).** Every field
    carries a `control` (`apps/api/ops/config_controls.py`): `kind` (switch, segmented,
    select, multi_select, entity_picker, number, money_inr, duration, percent, phone_in,
-   phone, url, email, text), bounds as decimal strings, `step`, `unit`, the field's own
+   phone, url, email, text, date, hour), bounds as decimal strings, `step`, `unit`, the field's own
    `pattern` and lengths, a `placeholder` and `help` line, the `source` of an entity
    picker, and `risk` (`high` / `standard`) with its reason. Options carry a human `label`
    and `hint`. Only what the annotation cannot say lives in
-   `config_catalog.CONTROL_HINTS` and `HIGH_RISK`; a plain string becomes a text box only
+   `config_catalog.CONTROL_HINTS` and each setting's `risk` and `example` in
+   `config_page.json`; a plain string becomes a text box only
    when `config_controls.FREE_TEXT` gives the reason, and
    `tests/ops_config_controls_test.py` fails on any setting that would otherwise fall
    through. The control guides input; the PUT still validates against the `Settings`

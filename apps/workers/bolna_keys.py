@@ -136,7 +136,7 @@ async def _check_account(stored: dict[str, str]) -> None:
             detail=(
                 f"The Bolna account runs {most} calls at once and our setting says "
                 f"{cfg.bolna_max_concurrent_calls}, so calls above {most} wait at Bolna with "
-                "nobody told. Set Simultaneous calls on the Bolna account to its figure."
+                "nobody told. Set Calls at once on Bolna to its figure."
             ),
             episode=_LIMIT_EPISODE,
         )

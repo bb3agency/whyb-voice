@@ -5,7 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import type { AdminAccess } from "@/app/admin/access";
 import { EngineMinutePricePanel } from "@/app/admin/ops/EngineMinutePricePanel";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { EmbeddingPrices, ModelPriceForCalls } from "@/app/admin/ops/ModelPricingPanel";
 import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
 import { SecretRow } from "@/app/admin/ops/SecretsPanel";
@@ -63,11 +63,11 @@ export function SetupStep({
         </p>
         <EmbeddingPrices access={settings} missingOnly />
         <p className="-mb-[5px] flex flex-wrap gap-x-5 gap-y-2 touch:-mb-[11px] max-[18rem]:mb-0!">
-          <Link href={configHref("language-models", { panel: "model_pricing" })} className={TEXT_ACTION}>
+          <Link href={configHref({ panel: "model_pricing" })} className={TEXT_ACTION}>
             Every price
           </Link>
-          <Link href={configHref("language-models", { panel: "dashboard_data_use" })} className={TEXT_ACTION}>
-            Dashboard AI data use
+          <Link href={configHref({ panel: "dashboard_data_use" })} className={TEXT_ACTION}>
+            What AI companies do with our data
           </Link>
         </p>
       </div>

@@ -17844,7 +17844,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Where the call loop runs; on Pipecat Cloud its agent, calls, secret set and cost */
+        /** Where our call service runs; on Pipecat Cloud its agent, calls, secret set and cost */
         get: operations["pipecat_cloud_overview_v1_ops_pipecat_cloud_get"];
         put?: never;
         post?: never;
@@ -28643,8 +28643,12 @@ export interface components {
             etag: string;
             /** Feature */
             feature: string | null;
+            /** Fine */
+            fine: boolean;
             /** Has Default */
             has_default: boolean;
+            /** Heading */
+            heading: string | null;
             /** Key */
             key: string;
             /** Kind */
@@ -28657,12 +28661,10 @@ export interface components {
             nullable: boolean;
             /** Options */
             options: components["schemas"]["ConfigOptionOut"][];
-            /** Section */
-            section: string;
             /** Source */
             source: string;
-            /** Subsection */
-            subsection: string;
+            /** Topic */
+            topic: string | null;
             /** Updated At */
             updated_at: string | null;
             /** Updated By */
@@ -28671,6 +28673,22 @@ export interface components {
             used_by_current_engine: boolean;
             /** Value */
             value: string | boolean | number | null;
+            /** Was */
+            was: string | null;
+        };
+        /**
+         * ConfigGroupOut
+         * @description One card of the page, in display order.
+         */
+        ConfigGroupOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Note */
+            note: string | null;
+            /** Topics */
+            topics: components["schemas"]["ConfigTopicOut"][];
         };
         /**
          * ConfigOptionOut
@@ -28711,30 +28729,12 @@ export interface components {
             config_version: number;
             /** Fields */
             fields: components["schemas"]["ConfigFieldOut"][];
+            /** Groups */
+            groups: components["schemas"]["ConfigGroupOut"][];
             /** Never Loaded */
             never_loaded: boolean;
-            /** Sections */
-            sections: components["schemas"]["ConfigSectionOut"][];
             /** Stale */
             stale: boolean;
-        };
-        /**
-         * ConfigSectionOut
-         * @description One section of the configuration screen, in display order.
-         */
-        ConfigSectionOut: {
-            /** Hint */
-            hint: string;
-            /** Id */
-            id: string;
-            /** Label */
-            label: string;
-            /** Panels After */
-            panels_after: string[];
-            /** Panels Before */
-            panels_before: string[];
-            /** Subsections */
-            subsections: components["schemas"]["ConfigSubsectionOut"][];
         };
         /** ConfigSetIn */
         ConfigSetIn: {
@@ -28743,12 +28743,40 @@ export interface components {
             /** Value */
             value: string | boolean | number | null;
         };
-        /** ConfigSubsectionOut */
-        ConfigSubsectionOut: {
+        /**
+         * ConfigTopicOut
+         * @description One row of the Configuration page: a few settings of one subject, and its panels.
+         */
+        ConfigTopicOut: {
+            /** Found By */
+            found_by: string[];
             /** Id */
             id: string;
             /** Label */
             label: string;
+            /** Line */
+            line: string;
+            /** Panels */
+            panels: string[];
+            /** Shows */
+            shows: string | null;
+            /** Switch */
+            switch: string | null;
+            warning: components["schemas"]["ConfigTopicWarningOut"] | null;
+            /** Was */
+            was: string[];
+        };
+        /**
+         * ConfigTopicWarningOut
+         * @description What a topic's row says in red while a switch in it stands on its dangerous side.
+         */
+        ConfigTopicWarningOut: {
+            /** Key */
+            key: string;
+            /** Says */
+            says: string;
+            /** When */
+            when: boolean;
         };
         /**
          * ConfigWriteOut
