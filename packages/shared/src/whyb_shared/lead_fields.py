@@ -95,6 +95,8 @@ CORE_LEAD_FIELDS: Final[tuple[ExtractionField, ...]] = (
     ),
 )
 
+#: The person's own name.
+NAME_KEY: Final = "name"
 CORE_KEYS: Final[frozenset[str]] = frozenset(f.key for f in CORE_LEAD_FIELDS)
 
 #: The keys the extraction pass answers for every call beside the fields
@@ -235,6 +237,7 @@ __all__ = [
     "CORE_KEYS",
     "CORE_LABEL_MAX_CHARS",
     "CORE_LEAD_FIELDS",
+    "NAME_KEY",
     "NEED_KEY",
     "OUTPUT_KEYS",
     "business_only",

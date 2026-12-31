@@ -37,6 +37,7 @@ from apps.api.agents.starter_plans import stored_plans
 from apps.api.agents.starters import JOB_STEP_COUNTS
 from apps.api.agents.urgent_calls import urgent_config
 from apps.api.campaigns.job_ref import Job
+from apps.api.campaigns.people_read import fit_for_campaign
 from apps.api.core.errors import ProblemError
 from apps.api.engine import engine_capabilities
 from apps.workers.script_assist import LeftOut, ScriptBrief
@@ -169,6 +170,9 @@ async def brief_for(
         )
     )
     capabilities = await manifest_for(session, tenant_id=tenant_id, agent_id=agent_id, job=job)
+    fit = await business_fit(session, tenant_id)
+    if job is not None and job.kind == "campaign":
+        fit = await fit_for_campaign(session, fit, job.id)
     return ScriptBrief(
         business_name=str(row[3] or ""),
         agent_name=str(row[4] or ""),
@@ -192,9 +196,7 @@ async def brief_for(
         # The agent's own job, as the switches the owner is editing say it (G1-2): the
         # autosaved working copy when there is one, else the draft version.
         fit=replace(
-            (await business_fit(session, tenant_id)).for_agent(
-                await _edited_policies(session, agent_id)
-            ),
+            fit.for_agent(await _edited_policies(session, agent_id)),
             # A step that puts a caller through is one this script may only promise while the
             # agent hands callers over.
             connects_urgent=capabilities.hand_over

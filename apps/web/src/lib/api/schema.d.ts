@@ -13685,7 +13685,7 @@ export interface paths {
         put?: never;
         /**
          * Ring your own phone with this line, as a caller would hear it
-         * @description Puts the line's script on its own engine agent first: a live line is put live again, and a draft is readied as a test holder, so a line with no number can be heard while it stays a draft. Then the same gated, capped, idempotent test call as an agent's (`POST /v1/trial/calls`): the dial gate, the trial's minutes and Studio minutes, a paid account's daily cap. Needs an `Idempotency-Key` header.
+         * @description Puts the line's script on its own engine agent first: a live line is put live again, and a draft is readied as a test holder, so a line with no number can be heard while it stays a draft. Then the same gated, capped, idempotent test call as an agent's (`POST /v1/trial/calls`): the dial gate, the trial's minutes and Studio minutes, a paid account's daily cap. While the line's newest script is refused, the answer is `blocked` with `script_needs_fix` and the lines to fix. Needs an `Idempotency-Key` header.
          */
         post: operations["line_test_call_v1_inbound_lines__line_id__test_call_post"];
         delete?: never;
@@ -27475,8 +27475,6 @@ export interface components {
         ClientCallLinesOut: {
             /** Call Lines */
             call_lines: number;
-            /** Extra Line Inr Per Month */
-            extra_line_inr_per_month?: string | null;
             /** Guaranteed */
             guaranteed: number;
             /** In Progress */

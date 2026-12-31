@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { History, Send, TriangleAlert } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
@@ -48,8 +48,8 @@ import type { NoticeTone } from "@/components/ui";
 import { plainWords, wordsFor } from "@/lib/plainWords";
 
 import { RowValue } from "@/components/console/rowValue";
-import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
-import { DELIVERIES } from "./anchors";
+import { FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
+import { DELIVERIES, MISSED_ANCHOR } from "./anchors";
 import { destinationName } from "./destinationName";
 import { PayloadDrawer } from "./PayloadDrawer";
 
@@ -88,20 +88,50 @@ const STATUS_WORDS: Record<DeliveryStatus, string> = {
 
 /**
  * Narrow the log, and act on a paused destination (D-1049). The filters go to the server
- * (`?endpoint_id=&status=&event=`), so a narrowed list is the last 50 of THAT kind, not the
+ * (`?endpoint_id=&status=&event=`), so a narrowed list is the last ones of THAT kind, not the
  * matching few of the last 50. A webhook destination chosen here can be sent a test.
  */
-function useLogControls(canResend: boolean) {
+function useLogControls(canResend: boolean, onMissed: () => void) {
   const session = useClientSession();
   const endpoints = useEndpoints(session);
   const [endpointId, setEndpointId] = useState(ANY);
   const [status, setStatus] = useState<DeliveryStatus | typeof ANY>(ANY);
   const [event, setEvent] = useState<OutboundEvent | typeof ANY>(ANY);
+  /** A link to what did not reach one place, followed here or from another page, opens the list on it.
+   *  The name leaves the address once it is open, or a reload would undo a filter chosen since. */
+  useEffect(() => {
+    const openMissed = (hash: string) => {
+      if (!hash.startsWith(`#${MISSED_ANCHOR}`)) return;
+      setEndpointId(hash.slice(MISSED_ANCHOR.length + 1));
+      setStatus("failed");
+      setEvent(ANY);
+      onMissed();
+      openFold(DELIVERIES);
+      requestAnimationFrame(() => {
+        if (window.location.hash === hash) window.history.replaceState(window.history.state, "", `#${DELIVERIES}`);
+        document.getElementById(DELIVERIES)?.scrollIntoView?.({ block: "start" });
+      });
+    };
+    const pressed = (press: MouseEvent) => {
+      const link = press.target instanceof Element ? press.target.closest("a") : null;
+      if (link && link.pathname === window.location.pathname) openMissed(link.hash);
+    };
+    const moved = () => openMissed(window.location.hash);
+    moved();
+    document.addEventListener("click", pressed);
+    window.addEventListener("hashchange", moved);
+    return () => {
+      document.removeEventListener("click", pressed);
+      window.removeEventListener("hashchange", moved);
+    };
+  }, [onMissed]);
   const filtered = Boolean(endpointId || status || event);
   const narrowed = useDeliveries(
     session,
     {
       endpointId: endpointId || undefined,
+      // A place that was down for a day missed more than the last 50.
+      limit: endpointId ? 200 : undefined,
       status: status || undefined,
       event: event || undefined,
     },
@@ -168,9 +198,10 @@ export function DeliveryLog({
   resend: ReturnType<typeof useResendDelivery>;
   resendStatus: FeedbackStatus;
 }) {
-  const controls = useLogControls(canResend);
-  const shown = controls.filtered ? controls.narrowed : deliveries;
   const [all, setAll] = useState(false);
+  const showAll = useCallback(() => setAll(true), []);
+  const controls = useLogControls(canResend, showAll);
+  const shown = controls.filtered ? controls.narrowed : deliveries;
   const newest = deliveries.data?.[0];
   const { reset: forgetResume, submittedAt: resumedAt, isSuccess: resumed } = controls.resume;
   useEffect(() => {

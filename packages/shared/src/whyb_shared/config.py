@@ -79,6 +79,8 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
     {
         "SCRIPT_EDIT_REPAIR_ROUNDS",
         "SCRIPT_MISTAKE_REPAIR_PASSES",
+        # A monthly price for one more call at once, which nothing ever charged (D-1372).
+        "EXTRA_CALL_LINE_INR_PER_MONTH",
         # The developer-workspace test copy's idle limit (D-859): no reader since D-1124.
         "PAID_TEST_COPY_IDLE_DAYS",
         # The transcriber of the engine D-1124 removed. What hears a call is
@@ -2508,14 +2510,6 @@ class Settings(BaseSettings):
     #: confirmation a person's grant does.
     partner_referral_reward_inr: Decimal | None = Field(
         default=None, ge=1, le=50_000, decimal_places=2
-    )
-
-    # THE PRICE OF ONE MORE CALL AT ONCE beyond what a client adds itself, in rupees a month
-    # (W6.6). The founder's figure: the engine has not stated what concurrency above our
-    # account's ceiling costs us (OPERATIONS question Q7), so there is no default, and the
-    # Phone number screen says "not available yet" until it is set.
-    extra_call_line_inr_per_month: Decimal | None = Field(
-        default=None, gt=0, le=100_000, decimal_places=2
     )
 
     # THE EXTRA BLOCK OF DASHBOARD AI a client may buy once a month from calling credit, in

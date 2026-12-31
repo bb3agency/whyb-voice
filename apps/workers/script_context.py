@@ -40,6 +40,7 @@ from apps.api.db.session import tenant_session
 from apps.api.first_run.models import KNOWLEDGE_DOCUMENT_CHARS
 from apps.api.teach.facts import list_facts
 from apps.workers.call_language import is_english
+from apps.workers.campaign_people import read_campaign_people
 from apps.workers.campaign_script_ask import TONES, situation_block
 from apps.workers.first_run import NOTES_NAME, cleaned_documents, fenced_documents
 from apps.workers.lead_fields_draft import OWNERS_WORDS_SQL
@@ -327,6 +328,7 @@ async def holder_context(
     from); False for a pass that writes the SAVED script for a reason of its own (a repair,
     the outcomes, a practice-test fix), which an old draft's request must not steer."""
     if kind == "campaign":
+        await read_campaign_people(tenant_id, holder_id, asked=asked)
         context = await _campaign_context(tenant_id, holder_id, asked=asked)
     else:
         context = await _line_context(tenant_id, holder_id, asked=asked)

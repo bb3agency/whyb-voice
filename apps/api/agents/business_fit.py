@@ -75,6 +75,10 @@ class BusinessFit:
     #: Whether the public of its trade is on its calls: False only when its owner's description
     #: was read as calls to other businesses (`first_run/reading.Reading.calls_the_public`).
     calls_the_public: bool = True
+    #: The campaign this is read for rings the public, or nobody has read whom it rings, though the
+    #: account's description was read as calls to other businesses (`campaigns/people_read`,
+    #: D-1373). False wherever no campaign is in hand.
+    rings_the_public: bool = False
     #: The agent this is read for puts urgent callers through (D-1380). Of an agent and never of
     #: the business: False wherever no agent is in hand.
     connects_urgent: bool = False
@@ -85,8 +89,9 @@ class BusinessFit:
     def on_calls(self, *, placed: bool) -> BusinessFit:
         """This business on the calls it places (`placed`) or answers. Nobody rung about the clinic
         they run is asked whether they are hurt, so calls placed to other businesses carry none of
-        `PUBLIC_RAILS`; anybody may ring in, so calls it answers keep every rail."""
-        if not placed or self.calls_the_public or not self.sensitive:
+        `PUBLIC_RAILS`; anybody may ring in, so calls it answers keep every rail, and so does a
+        campaign of the same account to the public."""
+        if not placed or self.calls_the_public or self.rings_the_public or not self.sensitive:
             return self
         return replace(self, sensitive=self.sensitive - PUBLIC_RAILS)
 

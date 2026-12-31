@@ -48,14 +48,17 @@ const PHONE_DIGITS = "9876543210";
 const ME: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["leads:read", "leads:dispatch", "calls:place"],
+  permissions: ["leads:read", "leads:write", "leads:dispatch", "calls:place"],
   realm: "client",
   role: "owner",
   user_id: "user_1",
   organization: null,
 };
 
-/** A viewer who may read and check the list but not change it (`staff`). */
+/** Staff: may add a number, may not take one off (D-1372). */
+const STAFF_ME: Me = { ...ME, permissions: ["leads:read", "leads:write"], role: "staff" };
+
+/** A viewer who may read and check the list but not change it. */
 const READ_ONLY_ME: Me = { ...ME, permissions: ["leads:read"], role: "staff" };
 
 const LIST_PATH = `/v1/dnc?limit=${DNC_LIST_LIMIT}`;
@@ -217,7 +220,7 @@ describe("what the list says may be undone", () => {
     await screen.findByText(SHOWN);
     expect(removeButtons()).toHaveLength(0);
     expect(container.textContent).toContain(
-      "Only an account owner can add or remove numbers",
+      "Only an account owner can add numbers to this list",
     );
     // …and the row must not acquire the permanence copy it has not earned: this entry
     // IS removable, by someone else.
@@ -226,6 +229,25 @@ describe("what the list says may be undone", () => {
     // One field checks and adds; what goes with the permission is the Add action.
     fireEvent.change(screen.getByLabelText("Phone numbers"), { target: { value: PHONE } });
     expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
+  });
+
+  it("lets staff add a number, and says the owner takes it off", async () => {
+    const { container, calls } = await renderClientPage(<DoNotCallPage />, {
+      ...POLICY,
+      "/v1/me": STAFF_ME,
+      [LIST_PATH]: [entry()],
+      "POST /v1/dnc": { added: 1, already_suppressed: 0, malformed: 0 },
+    });
+
+    await screen.findByText(SHOWN);
+    expect(removeButtons()).toHaveLength(0);
+    expect(container.textContent).toContain("Only an account owner can take numbers off this list");
+    fireEvent.change(screen.getByLabelText("Phone numbers"), { target: { value: PHONE } });
+    expect(container.textContent).toContain("Only an account owner can take these off again.");
+    expect(container.textContent).not.toContain("You can remove these again");
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 number" }));
+    await screen.findByText("1 number added.");
+    expect(calls.filter((call) => call.method === "POST" && call.path === "/v1/dnc")).toHaveLength(1);
   });
 
   it("deletes by entry id, and never sends the number anywhere", async () => {
@@ -458,7 +480,7 @@ describe("when the list itself does not load", () => {
     });
 
     await screen.findByText(
-      /We could not check whether you can add or remove numbers/,
+      /We could not check whether you can add numbers to this list/,
     );
     // One field checks and adds; what goes with the permission is the Add action.
     fireEvent.change(screen.getByLabelText("Phone numbers"), { target: { value: PHONE } });
@@ -666,7 +688,7 @@ describe("checking a number", () => {
   });
 
   it("stays available to a viewer who may not write, because the read permission differs", async () => {
-    // `/v1/dnc/check` is `leads:read`; only add/remove are `leads:dispatch`. Gating the
+    // `/v1/dnc/check` is `leads:read`; add is `leads:write` and remove `leads:dispatch`. Gating the
     // check on the write permission would take the answer away from `staff` and from a
     // read-only support session — the two principals most likely to be asking it.
     await check(

@@ -48,6 +48,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST, clock_words
+from whyb_shared.lead_fields import NAME_KEY
 from whyb_shared.spoken_numbers import said_at, said_when, spoken_clock
 from whyb_shared.spoken_style import SpokenDates, has_spoken_dates, spoken_dates
 
@@ -260,7 +261,7 @@ MESSAGES_THE_CALLER: Final = frozenset({"whatsapp", "payment_link"})
 #: The details this agent captured about this caller on earlier calls. `leads` is unique on
 #: (tenant_id, phone_e164, agent_id) and RLS scopes the tenant, so this is one row or none.
 _LEAD_DATA_SQL = (
-    "SELECT data, data_said FROM leads WHERE agent_id = :aid AND phone_e164 = :phone "
+    "SELECT data, data_said, name FROM leads WHERE agent_id = :aid AND phone_e164 = :phone "
     "AND deleted_at IS NULL LIMIT 1"
 )
 
@@ -291,6 +292,9 @@ async def captured_values(
         if row is not None
         else {}
     )
+    if row is not None and tool.kind == "whatsapp" and not str(stored.get(NAME_KEY) or "").strip():
+        # The name the account has for them, where no call of theirs gave one.
+        stored = {**stored, NAME_KEY: row[2]}
     return {name: stored.get(key) for name, key in wanted.items()}
 
 
@@ -952,6 +956,16 @@ async def _run_whatsapp(
     template_bindings = ([config.header_param] if config.header_param else []) + list(
         config.body_params
     )
+    # The person's own name is ours to know, never the model's to ask for again: with none on file
+    # they are greeted without it.
+    for raw in tool.params:
+        spec = ParamSpec.model_validate(raw)
+        if (
+            spec.name in template_bindings
+            and lead_field_key(spec.lead_var) == NAME_KEY
+            and not str(values.get(spec.name) or "").strip()
+        ):
+            values = {**values, spec.name: wa.UNKNOWN_NAME}
     # A blank counts as missing: a template sent with an empty variable is refused by the
     # provider for good, where a refusal here lets the model ask the caller.
     missing = [

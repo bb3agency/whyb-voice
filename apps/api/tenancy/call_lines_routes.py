@@ -409,9 +409,6 @@ class ClientCallLinesOut(BaseModel):
     self_serve_up_to: int = SELF_SERVE_LINES_MAX
     #: Why one more line cannot be added at once now (it would go to our team), or null.
     self_serve_blocked: SelfServeRefusal | None = None
-    #: The founder's monthly price for a line beyond `self_serve_up_to`, as a decimal string;
-    #: null while it is not set, which the screen says as "not available yet".
-    extra_line_inr_per_month: str | None = None
 
 
 @router.get(
@@ -431,7 +428,6 @@ async def get_my_call_lines(principal: ClientReader) -> ClientCallLinesOut:
         room = await self_serve_room(
             scoped, tenant_id=principal.tenant_id, wanted=state.lines + 1, committed=committed
         )
-    price = get_settings().extra_call_line_inr_per_month
     return ClientCallLinesOut(
         call_lines=state.lines,
         guaranteed=min(state.lines, get_settings().client_lines_guaranteed),
@@ -441,7 +437,6 @@ async def get_my_call_lines(principal: ClientReader) -> ClientCallLinesOut:
         request=_client_request(latest) if latest is not None else None,
         self_serve_up_to=SELF_SERVE_LINES_MAX,
         self_serve_blocked=room.refusal,
-        extra_line_inr_per_month=None if price is None else format(price, "f"),
     )
 
 

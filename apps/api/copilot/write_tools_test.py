@@ -460,9 +460,9 @@ async def test_a_malformed_tool_call_is_a_refusal_the_model_can_fix() -> None:
 
 async def test_a_role_without_the_permission_is_offered_nothing_to_confirm() -> None:
     """`staff` holds `leads:write` and NOT `leads:dispatch` (core/rbac.py), which is why
-    this asserts both directions on one role: the tool a staff member may drive is
-    proposed, and the two they may not are refused inside the tool rather than by a
-    missing schema."""
+    this asserts both directions on one role: the tools a staff member may drive are
+    proposed, and the ones they may not are refused inside the tool rather than by a
+    missing schema. Adding to do-not-call is theirs; taking off is not (D-1372)."""
     tenant_id, _slug, token = await _make_tenant(role="staff")
     user_id = _user_of(token)
     staff = _actor(tenant_id, user_id, role="staff")
@@ -480,8 +480,16 @@ async def test_a_role_without_the_permission_is_offered_nothing_to_confirm() -> 
     )
     assert allowed.applied is True
 
+    proposal = await write_tools.plan_write(
+        "dnc_add", json.dumps({"lead_id": str(lead_id)}), actor=staff
+    )
+    assert "The account owner can take the number off" in str(proposal.reversal)
+    await _confirm(tenant_id, user_id, proposal.token, role="staff")
+    assert await _dnc_count(tenant_id) == 1
+
     for name, args in (
-        ("dnc_add", {"lead_id": str(lead_id)}),
+        ("dnc_remove", {"lead_id": str(lead_id)}),
+        ("dnc_restore", {"lead_id": str(lead_id), "ground": "never_asked"}),
         ("campaign_pause", {"campaign_id": str(campaign_id)}),
     ):
         with pytest.raises(write_tools.WriteRefusedError) as refused:

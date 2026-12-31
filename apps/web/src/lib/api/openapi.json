@@ -22210,17 +22210,6 @@
             "title": "Call Lines",
             "type": "integer"
           },
-          "extra_line_inr_per_month": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Extra Line Inr Per Month"
-          },
           "guaranteed": {
             "title": "Guaranteed",
             "type": "integer"
@@ -131094,7 +131083,7 @@
         "tags": [
           "compliance"
         ],
-        "x-whyb-permission": "leads:dispatch"
+        "x-whyb-permission": "leads:write"
       }
     },
     "/v1/dnc/check": {
@@ -135076,7 +135065,7 @@
     },
     "/v1/inbound-lines/{line_id}/test-call": {
       "post": {
-        "description": "Puts the line's script on its own engine agent first: a live line is put live again, and a draft is readied as a test holder, so a line with no number can be heard while it stays a draft. Then the same gated, capped, idempotent test call as an agent's (`POST /v1/trial/calls`): the dial gate, the trial's minutes and Studio minutes, a paid account's daily cap. Needs an `Idempotency-Key` header.",
+        "description": "Puts the line's script on its own engine agent first: a live line is put live again, and a draft is readied as a test holder, so a line with no number can be heard while it stays a draft. Then the same gated, capped, idempotent test call as an agent's (`POST /v1/trial/calls`): the dial gate, the trial's minutes and Studio minutes, a paid account's daily cap. While the line's newest script is refused, the answer is `blocked` with `script_needs_fix` and the lines to fix. Needs an `Idempotency-Key` header.",
         "operationId": "line_test_call_v1_inbound_lines__line_id__test_call_post",
         "parameters": [
           {

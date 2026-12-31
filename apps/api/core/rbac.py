@@ -86,8 +86,8 @@ Permission = Literal[
     "leads:dispatch",
     # One call to one person, and listening to one recording (D-1305): the parts of
     # `leads:dispatch` and `calls:read_raw` an owner may hand to staff by a switch
-    # (`STAFF_SWITCHES`), so campaigns, the do-not-call list, exports and full transcripts stay
-    # the owner's whatever is switched on.
+    # (`STAFF_SWITCHES`), so campaigns, taking a number off the do-not-call list, exports and
+    # full transcripts stay the owner's whatever is switched on.
     "calls:place",
     "recordings:play",
     "billing:read",

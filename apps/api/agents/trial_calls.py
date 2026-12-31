@@ -44,7 +44,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES
 
-from apps.api.agents import phone_proof
+from apps.api.agents import phone_proof, script_gate
 from apps.api.agents.paid_test_calls import (
     own_number_call_seconds,
     read_paid_test_access,
@@ -308,6 +308,9 @@ async def place_trial_call(
     a campaign is heard as it would call and the agent is never touched. A running or paused
     campaign rings through its own engine agent.
 
+    A line or campaign on calls whose newest script was refused is `blocked`, with the lines to
+    fix: its calls say the script before it, which is not the one the owner asks to hear.
+
     Where it rings from is the module's rule: the client's own number on a paying account
     holding one (a line's from one of its numbers, a campaign's from its calling number,
     anything else from the account's first); the shared test number otherwise. A paying
@@ -441,10 +444,19 @@ async def place_trial_call(
             await note_publish_failure(exc)
             raise
 
+    async def older_script(kind: Literal["line", "campaign"], holder_id: UUID) -> str | None:
+        try:
+            return await script_gate.older_script_reason(session, kind, holder_id)
+        except Exception:
+            await release()
+            raise
+
     line_test: LineTestDial | None = None
     if line_id is not None:
         from apps.api.inbound.publish import line_test_dial
 
+        if (reason := await older_script("line", line_id)) is not None:
+            return await blocked(script_gate.SCRIPT_NEEDS_FIX, reason)
         line_test = await ready(
             lambda from_own: line_test_dial(
                 tenant_id=tenant_id, line_id=line_id, from_own_number=from_own
@@ -473,6 +485,9 @@ async def place_trial_call(
             return await blocked(
                 played_message.MESSAGE_MISSING, "Add the message this campaign plays first."
             )
+        # A message is played as it is, and says nothing of the script.
+        if not plays and (reason := await older_script("campaign", campaign_id)) is not None:
+            return await blocked(script_gate.SCRIPT_NEEDS_FIX, reason)
 
         campaign_test = await ready(
             lambda from_own: campaign_test_dial(

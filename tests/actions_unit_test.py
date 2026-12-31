@@ -449,6 +449,61 @@ async def test_a_missing_template_value_is_not_filled_by_the_next_one(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("name", "said"), [("Asha", "Asha"), (None, "there"), (" ", "there")])
+async def test_a_person_whose_name_is_not_on_file_is_greeted_without_it(
+    monkeypatch: pytest.MonkeyPatch, name: str | None, said: str
+) -> None:
+    """D-1372. The name is ours to know, so nobody can be asked for it; a detail that is not the
+    name still holds the message back."""
+    from apps.api.integrations import egress_guard
+
+    monkeypatch.setattr(execution, "resolve_credential", _fake_secret("KEY"))
+    monkeypatch.setattr(whatsapp, "check_dispatch", _fake_allowed_dispatch())
+    monkeypatch.setattr(whatsapp, "read_messaging_consent", _fake_consent(messageable=True))
+
+    async def _public(host: str, port: int) -> tuple[str, ...]:
+        return ("93.184.216.34",)
+
+    monkeypatch.setattr(egress_guard, "resolve_addresses", _public)
+    tool = _loaded(
+        kind="whatsapp",
+        provider="interakt",
+        credential_id=uuid4(),
+        config=WhatsAppConfig(
+            recipient_param="caller",
+            template="thanks",
+            language="en",
+            body_params=["who", "city"],
+        ).model_dump(),
+        params=[
+            {"name": "caller", "source": "lead_var", "lead_var": "caller_phone"},
+            {"name": "who", "source": "lead_var", "lead_var": "field:name"},
+            {"name": "city", "source": "lead_var", "lead_var": "field:city"},
+        ],
+    )
+    sent: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)["template"]["bodyValues"][0])
+        return httpx.Response(200, json={"result": True})
+
+    async def run(city: str | None) -> execution.ExecutionResult:
+        async with _mock_client(handler) as client:
+            return await execution.execute_action(
+                _FakeSession(),
+                tool=tool,
+                received={"caller": "+919000000000", "who": name, "city": city},
+                source="after_call",
+                client=client,
+                audit=False,
+            )
+
+    assert (await run("Guntur")).ok is True
+    assert sent == [said]
+    assert (await run(None)).payload == {"error": "missing_template_value", "missing": ["city"]}
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("blank", ["", "   ", "\n\t"])
 async def test_a_blank_template_value_is_missing_not_sent_empty(
     monkeypatch: pytest.MonkeyPatch, blank: str

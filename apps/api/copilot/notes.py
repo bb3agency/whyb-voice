@@ -526,7 +526,7 @@ _LINKED_ATTENTION: Final[dict[str, tuple[Callable[[int], str], str, str]]] = {
         "See why",
     ),
     "delivery_failed": (
-        lambda n: f"{counted(n, 'person did', 'people did')} not reach where you send them.",
+        lambda n: f"{counted(n, 'place is', 'places are')} not getting what you send.",
         "Needs attention",
         "See which",
     ),

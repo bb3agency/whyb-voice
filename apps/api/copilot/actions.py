@@ -517,8 +517,8 @@ class ActionTool:
     """One action the assistant can take.
 
     The `permission` is the one the HUMAN's route already declares for the same act, read
-    off that route rather than chosen here: `PATCH /v1/leads/{id}` is `leads:write`,
-    `POST /v1/dnc` and `POST /v1/campaigns/{id}/pause` are both `leads:dispatch`,
+    off that route rather than chosen here: `PATCH /v1/leads/{id}` and `POST /v1/dnc` are
+    `leads:write`, `POST /v1/campaigns/{id}/pause` is `leads:dispatch`,
     `POST /v1/agents` and `POST /v1/agents/{id}/activate` are `org:manage`,
     `POST /v1/campaigns/{id}/launch` is `leads:dispatch`. Picking a different one would be
     this feature quietly disagreeing with the console about who may do what.

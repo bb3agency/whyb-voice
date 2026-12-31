@@ -9,10 +9,10 @@ findings are what the holder's checks endpoint shows, and Pip repairs what it ca
 check finds something, with the lines named, because those faults are wrong on every call
 that hears them.
 
-A test call is not refused: it is how an owner hears what a line does, and it reaches only
-them. On a line or campaign already on calls it rings what its callers hear, so a refused script
-is not in it (`agents/script_on_calls`, which keeps such a script off calls whatever else is put
-live).
+A draft's test call is not refused: it is how an owner hears what it does, and it reaches only
+them. A line or campaign already on calls goes on saying the last script that went live while a
+newer one is refused (`agents/script_on_calls`), so its test call would play an owner the script
+they had just replaced: it is held, and says what to fix (`older_script_reason`, D-1372).
 """
 
 from __future__ import annotations
@@ -207,6 +207,19 @@ async def blocking_findings(
     return script_checks.blocking(await holder_findings(session, kind, holder_id))
 
 
+async def older_script_reason(
+    session: AsyncSession, kind: HolderKind, holder_id: UUID
+) -> str | None:
+    """Why a test call would not say the holder's newest script, with the lines to fix; None when
+    it would."""
+    from apps.api.agents.script_on_calls import kept_on_calls
+
+    if await kept_on_calls(session, kind, holder_id) is None:
+        return None
+    blocking = await blocking_findings(session, kind, holder_id)
+    return f"Your newest script is not on calls yet. Fix this first: {refusal_reason(blocking)}"
+
+
 async def second_opening_blocks(
     session: AsyncSession, campaign_id: UUID, line: str
 ) -> list[script_checks.Finding]:
@@ -251,6 +264,7 @@ __all__ = [
     "checks_out",
     "holder_checks",
     "holder_findings",
+    "older_script_reason",
     "refusal_reason",
     "refuse_if_blocked",
     "second_opening_blocks",

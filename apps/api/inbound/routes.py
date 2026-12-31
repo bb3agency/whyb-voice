@@ -1192,7 +1192,8 @@ async def set_line_give_time(
         "and a draft is readied as a test holder, so a line with no number can be heard while "
         "it stays a draft. Then the same gated, capped, idempotent test call as an agent's "
         "(`POST /v1/trial/calls`): the dial gate, the trial's minutes and Studio minutes, a "
-        "paid account's daily cap. Needs an `Idempotency-Key` header."
+        "paid account's daily cap. While the line's newest script is refused, the answer is "
+        "`blocked` with `script_needs_fix` and the lines to fix. Needs an `Idempotency-Key` header."
     ),
 )
 async def line_test_call(

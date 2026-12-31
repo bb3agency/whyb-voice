@@ -52,6 +52,7 @@ export function NumberField({
   source,
   onSourceChange,
   canAdd,
+  canTakeOff,
   listChanged,
 }: {
   session: Session;
@@ -61,6 +62,8 @@ export function NumberField({
   source: DncSource;
   onSourceChange: (next: DncSource) => void;
   canAdd: boolean;
+  /** Whether the reader can undo what they add; staff cannot, and the note under the reason says who can. */
+  canTakeOff: boolean;
   /** Grows each time a number is taken off the list below. */
   listChanged: number;
 }) {
@@ -177,7 +180,7 @@ export function NumberField({
               ))}
             </select>
             <p id="dnc-source-note" className={FIELD_HINT}>
-              {SOURCE_OPTIONS.find((option) => option.value === source)?.note}
+              {SOURCE_OPTIONS.find((option) => option.value === source)?.[canTakeOff ? "note" : "staffNote"]}
             </p>
           </div>
         )}

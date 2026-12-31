@@ -38,6 +38,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
+from whyb_shared.lead_fields import NAME_KEY
 
 from apps.api.callbacks import on_call
 from apps.api.callbacks.service import book as book_callback
@@ -1583,6 +1584,8 @@ async def _wait(session: AsyncSession, run: Run, step: d.WaitStep, now: datetime
 
 
 async def _template_values(session: AsyncSession, run: Run, step: d.WhatsAppStep) -> list[str]:
+    from apps.api.actions.whatsapp import UNKNOWN_NAME
+
     lead = (
         await session.execute(
             text(
@@ -1601,11 +1604,14 @@ async def _template_values(session: AsyncSession, run: Run, step: d.WhatsAppStep
     # A message to the caller says their own words, not our English for them.
     data = callers_words(lead[1], lead[3]) if lead is not None else {}
     values: list[str] = []
+    known = str(lead[0] or "").strip() if lead is not None else ""
     for value in step.values:
-        if value.source == "lead_field":
+        if value.source == "lead_name":
+            values.append(known or UNKNOWN_NAME)
+        elif value.source == "lead_field" and value.key == NAME_KEY:
+            values.append(str(data.get(NAME_KEY) or "").strip() or known or UNKNOWN_NAME)
+        elif value.source == "lead_field":
             values.append(str(data.get(value.key or "") or ""))
-        elif value.source == "lead_name":
-            values.append(str(lead[0] or "") if lead is not None else "")
         elif value.source == "agent_name":
             values.append(str(lead[2] or "") if lead is not None else "")
         elif value.source == "business_name":

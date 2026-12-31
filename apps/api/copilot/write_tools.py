@@ -158,6 +158,7 @@ from apps.api.copilot.set_actions import SET_ACTIONS
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.rbac import role_has
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.crm import service as crm_service
@@ -463,7 +464,8 @@ async def _plan_dnc_add(session: AsyncSession, actor: ToolActor, args: Mapping[s
         # pulls back are gone from the queue, and a person told simply "reversible" would
         # believe a paused campaign resumes where it stopped.
         reversal=(
-            "You can take the number off your do-not-call list from the Do not call "
+            f"{'You' if role_has(actor.role, 'leads:dispatch') else 'The account owner'} can "
+            "take the number off your do-not-call list from the Do not call "
             "screen. Calls it pulled out of the queue are not put back."
         ),
         args={"lead_id": str(parsed.lead_id), "reason": parsed.reason},
@@ -846,7 +848,7 @@ DNC_ADD: Final = WriteTool(
     # TIER 2 — it stops dials that are already queued at the vendor, which is a change to
     # what happens on a phone line.
     tier="confirm",
-    permission="leads:dispatch",
+    permission="leads:write",
     object_type="lead",
     audit_action="dnc.added",
     where="on the Do not call screen",

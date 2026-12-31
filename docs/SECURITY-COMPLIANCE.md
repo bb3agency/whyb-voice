@@ -1156,7 +1156,9 @@ Identity & access
   session and any outstanding setup link — never a `DELETE`, because eight tables reference
   the row as the record of who approved, verified or installed what. Staff cannot access billing,
   org settings, raw transcripts, **call recording audio**, or exports containing
-  unredacted data.
+  unredacted data. Staff may ADD a number to the do-not-call list (`POST /v1/dnc`,
+  `leads:write`, D-1372) and the audit row names them; removing or restoring one is
+  `leads:dispatch`, which no staff switch hands out.
   - The audio is named explicitly because it was the gap (D-181): the recording is the
     SOURCE of the text everything else here protects — an Aadhaar number, a card number
     or an OTP read out by a caller is masked in `text_redacted` and audible in the file —

@@ -662,7 +662,7 @@ async def test_a_sheet_a_client_never_shared_lands_on_their_own_queue(
     assert "file picker" in items[0].detail
     assert items[0].rule == SHEET_NOT_SHARED_REASON
     assert "2xx" not in items[0].detail, "that is webhook advice; this client has no server"
-    assert items[0].href == "/integrations"
+    assert items[0].href == f"/integrations#missed-{endpoint_id}"
 
 
 async def test_google_being_busy_waits_on_the_same_schedule_as_a_webhook(

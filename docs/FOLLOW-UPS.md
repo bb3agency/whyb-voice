@@ -299,7 +299,8 @@ schemas.py` and the OpenAPI snapshot are the exact shapes.
   reading (`calls.insights->>'outcome'`: `converted`, `interested`, `callback`, ...); the
   first one named in `on` wins, else `other`.
 * **`whatsapp.values`**: `[{source: lead_field | lead_name | agent_name | business_name |
-  text, key?, text?}]`, one per blank of the template.
+  text, key?, text?}]`, one per blank of the template. The person's name, where nobody knows
+  it, is said as "there" (D-1372); any other blank with nothing to fill it holds the message back.
 * **PATCH `step_edits[].wait`** is `{minutes?, hours?, days?}`; it sets a call's
   `wait_minutes` or a wait step's length. A small edit that does not fit the step is 422
   `follow_up_edit_invalid`.

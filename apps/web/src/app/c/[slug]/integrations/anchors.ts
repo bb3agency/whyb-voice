@@ -19,3 +19,7 @@ export const CALLER_MESSAGES = "caller-messages";
 
 /** What was sent to those places. */
 export const DELIVERIES = "deliveries";
+
+/** What did not reach one place, by its id: where Needs attention sends an owner whose own system
+ *  was down (`crm/attention._MISSED_HREF`). */
+export const MISSED_ANCHOR = "missed-";
