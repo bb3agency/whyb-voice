@@ -192,6 +192,17 @@ def test_every_rule_names_a_profile_that_exists() -> None:
         ("/v1/numbers/own/{number_id}/release", "POST", "costly"),
         ("/v1/kb/links", "POST", "costly"),
         ("/v1/kb/links", "GET", "client_api"),
+        # A website is many pages read, a line's notes put it live again, and the rest are a
+        # model call, a read at Google and a spoken line.
+        ("/v1/kb/sites", "POST", "costly"),
+        ("/v1/kb/sites", "GET", "client_api"),
+        ("/v1/kb/sites/{site_id}/read", "POST", "costly"),
+        ("/v1/inbound-lines/{line_id}/notes", "PUT", "costly"),
+        ("/v1/inbound-lines/{line_id}/notes", "GET", "client_api"),
+        ("/v1/campaigns/{campaign_id}/script/step-outcomes/rewrite", "POST", "costly"),
+        ("/v1/call-outcomes/{kind}/{job_id}/draft", "POST", "costly"),
+        ("/v1/campaigns/{campaign_id}/lists/google-sheet", "POST", "costly"),
+        ("/v1/ops/voices/hosted/preview", "POST", "costly"),
         # A forced re-read, a model pass, and the two routes that email a code to an address
         # the caller types: each sat at `client_api`, 240/min.
         ("/v1/kb/uploads/{upload_id}/read", "POST", "costly"),
