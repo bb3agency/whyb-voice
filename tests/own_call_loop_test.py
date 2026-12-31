@@ -1226,6 +1226,37 @@ async def test_whoever_rang_while_the_database_was_away_is_on_the_clients_list(
     await get_redis().delete(held_events.KEY)
 
 
+@pytest.mark.parametrize("how", ["refuses", "says nothing"])
+async def test_whoever_rang_while_the_queue_was_away_is_on_the_clients_list(
+    place: Place, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    """The same hang-up with Redis away instead: its job waits in the outbox, beside the claim."""
+    call = f"in-{uuid.uuid4()}"
+    over = {**_comes_in(place, call), "CallStatus": "completed", "Duration": "4"}
+
+    async def away(*_: Any, **__: Any) -> str:
+        if how == "refuses":
+            raise RedisError
+        await asyncio.sleep(30)
+        return "never"
+
+    waiting = text(
+        "SELECT payload, status FROM outbox_messages WHERE job = 'settle_carrier_event' "
+        "AND payload->>'key_id' = :key"
+    )
+    with monkeypatch.context() as gone:
+        gone.setattr(webhook_routes, "enqueue", away)
+        assert (await hooks.post(_asks("plivo/hangup"), data=over)).status_code == 202
+        again = await hooks.post(_asks("plivo/hangup"), data=over)
+        assert again.json()["status"] == "duplicate"
+    async with untenanted_session() as session:
+        rows = (await session.execute(waiting, {"key": f"plivo:{call}"})).all()
+    assert [str(row[1]) for row in rows] == ["pending"]
+    assert CALLER[1:] not in str(rows[0][0]), "the number is sealed"
+    await voice_calls.settle_carrier_event({}, dict(rows[0][0]))
+    assert len(await _calls_of(place)) == 1
+
+
 async def _phone_of(call: str) -> tuple[int | None, int | None] | None:
     found = await records.find_call(call)
     assert found is not None
