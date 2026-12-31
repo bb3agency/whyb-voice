@@ -9,7 +9,8 @@ while the database says otherwise of any of them:
 * it is the engine saved in the console (which wins over `.env`, D-1121): every new call would be
   refused;
 * a live or paused agent, a live inbound line, a going campaign or a number is still on it: its
-  callers would reach nobody, and a number goes on being charged to us and not to the client;
+  callers would reach nobody, and a number goes on being charged to us and not to the client
+  (`ALREADY_GONE` names the engine whose remains earlier deploys already accepted);
 * one of its calls has not settled: its results would never be read.
 
 Settled calls never stop a deploy: they are read from our own records.
@@ -42,6 +43,9 @@ from apps.api.db.session import admin_session, tenant_session, untenanted_sessio
 from sqlalchemy import text
 from whyb_shared.engine_scope import RETIRED_HANDLE_PATTERNS, RETIRED_NAMED_ENGINES
 
+#: Removed by a release already live: an operator said the engine was gone (D-1124) and every deploy
+#: since has gone out with what it left, so what still names it is printed, not refused.
+ALREADY_GONE: Final = frozenset({"thinnest"})
 #: False on a database no migration has reached: a first deploy, with nothing to have left.
 _MIGRATED: Final = text("SELECT to_regclass('public.platform_settings') IS NOT NULL")
 _DIRECTORY: Final = text("SELECT id FROM organizations ORDER BY id")
@@ -137,7 +141,7 @@ def refusals(selected: str, left: Mapping[str, Left]) -> list[str]:
             "Switch to our own loop on the release now running, then deploy again."
         )
     for engine, held in left.items():
-        if held.working:
+        if held.working and engine not in ALREADY_GONE:
             found.append(
                 f"{held.working} live agent(s), line(s), going campaign(s) or number(s) are "
                 f"still on {engine}, which this release no longer has, so their callers would "
@@ -164,6 +168,13 @@ async def main_async() -> int:
     for sentence in found:
         print(f"[engine_retired] {sentence}", file=sys.stderr)
     for engine, held in left.items():
+        if held.working and engine in ALREADY_GONE:
+            print(
+                f"check_engine_retired: {held.working} live or paused agent(s), line(s), "
+                f"campaign(s) or number(s) still name {engine}, which is gone. An agent's next "
+                "publish makes it again on our own loop; archive or release what nobody needs.",
+                file=sys.stderr,
+            )
         if held.uncopied_recordings:
             print(
                 f"check_engine_retired: {held.uncopied_recordings} answered call(s) on {engine} "

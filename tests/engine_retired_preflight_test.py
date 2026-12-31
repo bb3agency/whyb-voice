@@ -11,7 +11,7 @@ import pytest
 import yaml
 from apps.api.db.session import tenant_session
 from scripts import check_engine_retired as preflight
-from scripts.check_engine_retired import Left, engines_counted, refusals
+from scripts.check_engine_retired import ALREADY_GONE, Left, engines_counted, refusals
 from sqlalchemy import text
 from tests.processor_erasure_test import _tenant
 from whyb_shared.engine_scope import RETIRED_HANDLE_PATTERNS
@@ -35,8 +35,12 @@ def test_a_removed_engine_still_selected_stops_it(engine: str) -> None:
 
 @pytest.mark.parametrize("engine", sorted(RETIRED_HANDLE_PATTERNS))
 def test_anything_working_or_open_on_one_stops_it_and_names_it(engine: str) -> None:
-    (working,) = refusals("pipecat", {engine: Left(working=1)})
-    assert f"still on {engine}" in working
+    """What an engine already gone left behind stops no deploy, or none would go out again."""
+    working = refusals("pipecat", {engine: Left(working=1)})
+    if engine in ALREADY_GONE:
+        assert working == []
+    else:
+        assert f"still on {engine}" in working[0]
     (unsettled,) = refusals("pipecat", {engine: Left(open_calls=1)})
     assert engine in unsettled and "not settled" in unsettled
 
