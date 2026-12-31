@@ -85,12 +85,9 @@ def alert_unreported_failure[Job: Callable[..., Awaitable[Any]]](
                 raise
             except Exception as exc:
                 if not raised and _never_connected(exc) and (attempt := job_try(ctx)) < tries:
-                    log.warning(
-                        "job_redis_away"
-                        if isinstance(exc, RedisNotAskedError)
-                        else "job_database_away",
-                        extra={"job": name, "attempt": attempt},
-                    )
+                    redis_away = isinstance(exc, RedisNotAskedError)
+                    event = "job_redis_away" if redis_away else "job_database_away"
+                    log.warning(event, extra={"job": name, "attempt": attempt})
                     raise Retry(defer=ladder_delay_s(_BACK_S, attempt)) from exc
                 if not raised:
                     alert(
