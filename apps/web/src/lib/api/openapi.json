@@ -22513,7 +22513,7 @@
       },
       "ClearCompanyOut": {
         "additionalProperties": false,
-        "description": "The voices of Gnani, or of Koyal, on the Clear level: the switch and what stands before\nit.",
+        "description": "The voices of a company beside Sarvam on the Clear level: the switch and what stands before\nit.",
         "properties": {
           "agents_to_change": {
             "items": {
@@ -92404,14 +92404,6 @@
             "title": "Cartesia Voice Ids",
             "type": "array"
           },
-          "gnani_voice_ids": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 3,
-            "title": "Gnani Voice Ids",
-            "type": "array"
-          },
           "language": {
             "anyOf": [
               {
@@ -92636,10 +92628,6 @@
             "title": "Cartesia Ready",
             "type": "boolean"
           },
-          "gnani_ready": {
-            "title": "Gnani Ready",
-            "type": "boolean"
-          },
           "sarvam_ready": {
             "title": "Sarvam Ready",
             "type": "boolean"
@@ -92655,7 +92643,6 @@
         "required": [
           "sarvam_ready",
           "cartesia_ready",
-          "gnani_ready",
           "steps"
         ],
         "title": "VoiceComparisonSetupOut",
@@ -92796,13 +92783,6 @@
             "title": "Cartesia",
             "type": "array"
           },
-          "gnani": {
-            "items": {
-              "$ref": "#/components/schemas/VoiceComparisonCandidateOut"
-            },
-            "title": "Gnani",
-            "type": "array"
-          },
           "sarvam": {
             "items": {
               "$ref": "#/components/schemas/VoiceComparisonCandidateOut"
@@ -92813,8 +92793,7 @@
         },
         "required": [
           "cartesia",
-          "sarvam",
-          "gnani"
+          "sarvam"
         ],
         "title": "VoiceComparisonVoicesOut",
         "type": "object"
@@ -148217,7 +148196,7 @@
     },
     "/v1/ops/voice-comparison/voices": {
       "get": {
-        "description": "Cartesia: the Studio voices added under Voices. Sarvam and Gnani: every Clear voice of theirs the last voice sync listed, added or not.",
+        "description": "Cartesia: the Studio voices added under Voices. Sarvam: every Clear voice the last voice sync listed, added or not.",
         "operationId": "get_voices_v1_ops_voice_comparison_voices_get",
         "responses": {
           "200": {
@@ -148237,7 +148216,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The Cartesia, Sarvam and Gnani voices a round may use (admin realm)",
+        "summary": "The Cartesia and Sarvam voices a round may use (admin realm)",
         "tags": [
           "ops"
         ],
@@ -148362,34 +148341,6 @@
           }
         },
         "summary": "Save one line callers hear, or put the shipped one back (step-up, audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "ops:manage"
-      }
-    },
-    "/v1/ops/voices/gnani-voices": {
-      "get": {
-        "operationId": "gnani_voices_v1_ops_voices_gnani_voices_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClearCompanyOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "What is left to do before Gnani's voices can be offered",
         "tags": [
           "ops"
         ],

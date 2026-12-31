@@ -58,7 +58,7 @@ from pipecat.services.tts_service import TTSService
 from pipecat.utils.errors import ErrorCategory, extract_http_status_code
 from pipecat.utils.time import time_now_iso8601
 from websockets.protocol import State
-from whyb_shared import gnani_speech, koyal_speech, mayna_hearing
+from whyb_shared import koyal_speech, mayna_hearing
 from whyb_shared.call_clock import booked_on_this_call, clock_line, with_clock
 from whyb_shared.loudness import lifted
 from whyb_shared.provider_credit import out_of_credit
@@ -72,7 +72,7 @@ from voice_worker.mayna import INTERRUPTS_FOR_S, HeardNothing, Mayna, TakesOver
 from voice_worker.prompt_store import PromptStore, not_there
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
 from voice_worker.tls import shared_tls as _tls
-from voice_worker.voice_links import GnaniLink, KoyalLink, SarvamLink
+from voice_worker.voice_links import KoyalLink, SarvamLink
 
 #: A dropped provider socket is reopened at once; these are the waits after a failed try.
 #: Pipecat's own start at four seconds, which on a phone is a dead line.
@@ -1287,11 +1287,11 @@ class CartesiaVoice(_OwnSocket, _Accounted, CartesiaTTSService):  # type: ignore
             yield frame
 
 
-#: `gnani.LinkedVoice` is the third. It is built on `_Accounted` here, so this module names it only
-#: where it makes one.
+#: `linked_voice.LinkedVoice` is the third. It is built on `_Accounted` here, so this module names
+#: it only where it makes one.
 Voice = SarvamVoice | CartesiaVoice | _Accounted
 #: The providers whose voice it is.
-LINKED: Final = ("gnani", "plivo")
+LINKED: Final = ("plivo",)
 
 
 def _within(value: float | None, bounds: tuple[float, float]) -> float | None:
@@ -1362,21 +1362,6 @@ def _stand_in_gain(session: VoiceSession) -> float | None:
     return chosen.gain_db if chosen is not None else None
 
 
-def gnani_link(cfg: WorkerSettings, session: VoiceSession) -> GnaniLink:
-    speaking = session.speaking
-    if session.keys.gnani is None:
-        raise ValueError("a Gnani voice needs a Gnani key")
-    return GnaniLink(
-        cfg.gnani_speech_url,
-        session.keys.gnani.get_secret_value(),
-        _tls(),
-        model=speaking.model,
-        voice=speaking.voice,
-        speed=speaking.speed,
-        sample_rate=SAMPLE_RATE,
-    )
-
-
 def koyal_link(cfg: WorkerSettings, session: VoiceSession) -> KoyalLink:
     speaking, keys = session.speaking, session.keys
     if keys.plivo_id is None or keys.plivo_token is None:
@@ -1395,12 +1380,6 @@ def koyal_link(cfg: WorkerSettings, session: VoiceSession) -> KoyalLink:
     )
 
 
-def own_link(cfg: WorkerSettings, session: VoiceSession) -> GnaniLink | KoyalLink:
-    """The socket of a voice in `LINKED`."""
-    make = gnani_link if session.speaking.provider == "gnani" else koyal_link
-    return make(cfg, session)
-
-
 def stand_in_link(cfg: WorkerSettings, session: VoiceSession) -> SarvamLink:
     model, speaker = _stand_in(session)
     return SarvamLink(
@@ -1416,12 +1395,12 @@ def stand_in_link(cfg: WorkerSettings, session: VoiceSession) -> SarvamLink:
 
 def _build_linked(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) -> Voice:
     # Built on `_Accounted` here, so it cannot be imported before this module is whole.
-    from voice_worker.gnani import LinkedVoice
+    from voice_worker.linked_voice import LinkedVoice
 
     speaking = session.speaking
     return LinkedVoice(
         ledger,
-        own=own_link(cfg, session),
+        own=koyal_link(cfg, session),
         stand_in=stand_in_link(cfg, session) if session.loop.voice_failover else None,
         gains=(speaking.gain_db, _stand_in_gain(session)),
         first_sound_s=session.loop.first_sound_ms / 1000,
@@ -1438,7 +1417,7 @@ def stand_in_behind(
     `voice` can no longer work (`is_usable`, `pipecat/pipeline/service_switcher.py:180-245`).
     None for a Sarvam voice: its stand-in would be the same provider on the same key, which fails
     with it, so the call still ends on the last line said over plain HTTP (`last_words`). None for
-    a Gnani or Koyal voice, which holds its stand-in itself (`gnani.LinkedVoice`).
+    a Koyal voice, which holds its stand-in itself (`linked_voice.LinkedVoice`).
 
     The stand-in is the voice a last line is said in when the agent's cannot speak, and it is the
     only second provider the loop holds a key for: the hearing and the model have none."""
@@ -1499,30 +1478,6 @@ async def _cartesia_bytes(
                 "sample_rate": SAMPLE_RATE,
             },
         },
-    )
-    answered.raise_for_status()
-    return answered.content
-
-
-async def _gnani_bytes(
-    http: httpx.AsyncClient,
-    cfg: WorkerSettings,
-    key: str,
-    speaking: SpeakingConfig,
-    language: str,
-    text: str,
-) -> bytes:
-    answered = await http.post(
-        cfg.gnani_speech_http_url,
-        headers={"X-API-Key-ID": key},
-        json=gnani_speech.request(
-            gnani_speech.readable(text),
-            voice=speaking.voice,
-            model=speaking.model,
-            language=language,
-            speed=speaking.speed,
-            audio=gnani_speech.phone_audio(SAMPLE_RATE),
-        ),
     )
     answered.raise_for_status()
     return answered.content
@@ -1598,10 +1553,6 @@ async def in_own_voice(
             return await _cartesia_bytes(
                 http, cfg, keys.cartesia.get_secret_value(), speaking, language, text
             )
-        if speaking.provider == "gnani" and keys.gnani is not None:
-            return await _gnani_bytes(
-                http, cfg, keys.gnani.get_secret_value(), speaking, language, text
-            )
         if speaking.provider == "plivo":
             return await _koyal_bytes(http, cfg, session, text)
         return await _sarvam_bytes(
@@ -1637,9 +1588,6 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> L
             if speaking.provider == "cartesia" and keys.cartesia is not None:
                 key = keys.cartesia.get_secret_value()
                 sound = await _cartesia_bytes(http, cfg, key, speaking, language, text)
-            elif speaking.provider == "gnani" and keys.gnani is not None:
-                key = keys.gnani.get_secret_value()
-                sound = await _gnani_bytes(http, cfg, key, speaking, language, text)
             elif speaking.provider == "plivo":
                 sound = await _koyal_bytes(http, cfg, session, text)
             else:
@@ -1695,11 +1643,9 @@ __all__ = [
     "build_hearing",
     "build_thinking",
     "build_voice",
-    "gnani_link",
     "in_own_voice",
     "koyal_link",
     "last_words",
-    "own_link",
     "stand_in_behind",
     "stand_in_link",
     "told",

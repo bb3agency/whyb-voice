@@ -52,7 +52,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from tests.agent_lifecycle_test import _tenant
 from tests.call_fixtures import operator
 from tests.call_fixtures import usage_rows as _usage
-from tests.gnani_calls_test import _a_report, _apart, _open, _told
+from tests.company_voice_support import EVERY_VOICE, call_report, metered_apart, opened, told
 from tests.hosted_voice_fakes import CatalogueRows
 from tests.model_pricing_test import _purge_table
 from tests.own_call_loop_test import Place, carrier, config, loop, make_place
@@ -71,7 +71,6 @@ ACCOUNT, TOKEN = "SAtestspeech", "speech-token"
 #: Plivo's ids are its own; these are made up in the same shape.
 MAN, WOMAN = "koyal-te-m-cXEjTest", "koyal-hi-f-6uWzTest"
 EVERY_PRICE = frozenset({"studio", "byok_llm_voice", KOYAL_VOICE_SUBJECT})
-EVERY_VOICE = ["sarvam", "cartesia", "gnani", "plivo"]
 _NOTE = "koyal voices test"
 
 
@@ -567,7 +566,7 @@ def test_it_fails_apart_from_the_other_companies() -> None:
     man = hosted_voice_id("engine", MAN)
     domain = healer_voice.failure_domain(man)
     assert domain == healer_voice.failure_domain(hosted_voice_id("engine", WOMAN))
-    others = ("engine:gnani-v3-lakshmi", "engine:sarvam-v3-priya", "byok:meera")
+    others = ("engine:sarvam-v3-priya", "byok:meera")
     assert domain not in {healer_voice.failure_domain(voice) for voice in others}
     assert healer_voice.rung_of(man) == "clear" and not healer_voice.hears_callers(man)
 
@@ -579,7 +578,7 @@ async def test_a_call_gets_the_voice_the_speech_account_and_a_mans_stand_in(
     carrier: FakeCarrier, loop: httpx.AsyncClient, switched_on: None
 ) -> None:
     place = await make_place(engine_voice_id=MAN, engine_speaking_speed=Decimal("1.1"))
-    session = await _open(loop, place, voices=EVERY_VOICE)
+    session = await opened(loop, place, voices=EVERY_VOICE)
     speaking = session["speaking"]
     assert (speaking["provider"], speaking["model"]) == ("plivo", "koyal-v1")
     assert (speaking["voice"], speaking["voice_language"]) == ("cXEjTest", "te")
@@ -587,7 +586,7 @@ async def test_a_call_gets_the_voice_the_speech_account_and_a_mans_stand_in(
     assert speaking["stand_in"] == {"model": model, "voice": speaker, "gain_db": None}
     keys = session["keys"]
     assert (keys["plivo_id"], keys["plivo_token"]) == (ACCOUNT, TOKEN)
-    assert keys["gnani"] is None and keys["cartesia"] is None
+    assert keys["cartesia"] is None
     assert await voice_places.live(KOYAL) == 1
 
 
@@ -604,8 +603,8 @@ async def test_a_call_that_cannot_have_it_speaks_in_the_stand_in_from_its_first_
         monkeypatch.setattr(get_settings(), "koyal_voices_enabled", False)
     elif why == "no account":
         monkeypatch.setattr(get_settings(), "plivo_speech_auth_token", "")
-    voices = ["sarvam", "cartesia", "gnani"] if why == "an older loop" else EVERY_VOICE
-    session = await _open(loop, place, voices=voices)
+    voices = ["sarvam", "cartesia"] if why == "an older loop" else EVERY_VOICE
+    session = await opened(loop, place, voices=voices)
     gender = "female" if why == "its language" else "male"
     assert session["speaking"]["provider"] == "sarvam"
     assert session["speaking"]["voice"] == voice_lines.stand_in_voice(gender)[1]
@@ -623,11 +622,11 @@ async def test_the_call_past_plivos_limit_is_given_the_stand_in_and_an_operator_
     monkeypatch.setattr(get_settings(), "koyal_connections_spare", 1)
     place = await make_place(engine_voice_id=MAN)
     with alert_scope() as raised:
-        first = await _open(loop, place, voices=EVERY_VOICE)
-        second = await _open(loop, place, voices=EVERY_VOICE)
+        first = await opened(loop, place, voices=EVERY_VOICE)
+        second = await opened(loop, place, voices=EVERY_VOICE)
     assert [s["speaking"]["provider"] for s in (first, second)] == ["plivo", "sarvam"]
     assert raised == ["koyal_places_short", "koyal_places_short"], "nearly full, then full"
-    await _told(loop, first["engine_call_id"])
+    await told(loop, first["engine_call_id"])
     assert await voice_places.live(KOYAL) == 0
 
 
@@ -648,9 +647,9 @@ async def test_an_operator_is_told_once_why_callers_hear_the_stand_in(why: str, 
     try:
         with alerting.alert_scope() as raised:
             for _ in range(2):
-                await voice_places.note_stand_in(KOYAL, _a_report(stand_in_why=why))
+                await voice_places.note_stand_in(KOYAL, call_report(stand_in_why=why))
             # A caller who changed language is nobody's fault.
-            await voice_places.note_stand_in(KOYAL, _a_report(stand_in_why="language"))
+            await voice_places.note_stand_in(KOYAL, call_report(stand_in_why="language"))
     finally:
         voice_places.alert = kept
     assert raised == ["koyal_voice_stood_in"]
@@ -755,7 +754,7 @@ async def test_an_operator_is_shown_live_agents_whose_voice_has_another_language
 
     # The list and the calls agree, on both agents.
     for one, speaks in ((place, "sarvam"), (english, "plivo")):
-        assert (await _open(loop, one, voices=EVERY_VOICE))["speaking"]["provider"] == speaks
+        assert (await opened(loop, one, voices=EVERY_VOICE))["speaking"]["provider"] == speaks
     assert await why() == {place.agent: "Hindi"}
 
     # An account that may not use the voices is the first reason, for every agent of it.
@@ -893,7 +892,7 @@ async def test_a_call_costs_the_bare_minute_and_every_character_plivo_took(
     await _attest("pipecat", "studio", "3.90")
     await _attest("pipecat", "byok_llm_voice", "2.90")
     tenant_id, call_id, ref = await _call_on("pipecat", "studio")
-    report = _a_report(spend=CallSpend(spoken_characters=600, stand_in_characters=100))
+    report = call_report(spend=CallSpend(spoken_characters=600, stand_in_characters=100))
     apart = _voices_apart({"spokenBy": "plivo", "spokenModel": "koyal-v1"}, report)
     snapshot = _snapshot("pipecat", ref, call_id, 65).model_copy(
         update={"billing": ran_on("plivo"), "tts_characters": 600, "backup_usage": apart}
@@ -903,7 +902,7 @@ async def test_a_call_costs_the_bare_minute_and_every_character_plivo_took(
     qty, unit, meta = metered["platform_min"]
     assert unit is not None and (qty * unit).quantize(Decimal("0.01")) == Decimal("4.35")
     assert meta["voice_tier"] == "clear" and "tts_kchars" not in metered
-    by_company = {row[0]: row[1:] for row in await _apart(tenant_id, call_id)}
+    by_company = {row[0]: row[1:] for row in await metered_apart(tenant_id, call_id)}
     assert by_company["plivo"] == ("kchars", Decimal("0.6"), koyal_price)
     assert by_company["sarvam"][1] == Decimal("0.1")
     async with tenant_session(tenant_id) as session:
@@ -930,4 +929,4 @@ def test_an_id_says_all_a_call_must_know_of_the_voice() -> None:
     assert ours == MAN and koyal_parts(ours) is not None
     assert koyal_voice_id("c d", language="te", gender="male") is None
     assert koyal_voice_id("cXEjTest", language="te", gender="other") is None
-    assert koyal_voice_of("gnani-v3-lakshmi") is None and koyal_voice_of(None) is None
+    assert koyal_voice_of("sarvam-v3-priya") is None and koyal_voice_of(None) is None

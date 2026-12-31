@@ -407,11 +407,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_line_nothing_ms": AppliesRule(LIVE),
     "own_loop_line_clear_ms": AppliesRule(LIVE),
     # Read when a call opens and when a voice is offered (`engine/clear_companies`).
-    "gnani_voices_enabled": AppliesRule(LIVE),
-    "gnani_disclosed": AppliesRule(LIVE),
-    "gnani_test_tenant_ids": AppliesRule(LIVE),
-    "gnani_connection_limit": AppliesRule(LIVE),
-    "gnani_connections_spare": AppliesRule(LIVE),
     "plivo_speech_auth_id": AppliesRule(LIVE),
     "koyal_voices_enabled": AppliesRule(LIVE),
     "koyal_disclosed": AppliesRule(LIVE),
@@ -1036,7 +1031,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Read per use by the voice adapters (`engine/own_stack`).
     "cartesia_api_key": AppliesRule(LIVE),
     "sarvam_voice_api_key": AppliesRule(LIVE),
-    "gnani_api_key": AppliesRule(LIVE),
     "brave_search_api_key": AppliesRule(LIVE),
     "cartesia_admin_api_key": AppliesRule(LIVE),  # ops/balance_reading, per reading
     "hostinger_api_token": AppliesRule(LIVE),

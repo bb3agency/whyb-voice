@@ -135,25 +135,10 @@ class CallWorld:
     refuse_speech_http: bool = False
     #: Cartesia alone refuses, so a Sarvam voice still speaks.
     refuse_studio: bool = False
-    #: What the Gnani double does, each consumed as it happens: the HTTP status it refuses the next
-    #: sockets with, how long before the first sound of the next pieces (None: never a sound), an
-    #: error in their place, the socket closed after this much of their sound has been sent.
-    gnani_refuses: deque[int] = field(default_factory=deque)
-    gnani_waits: deque[float | None] = field(default_factory=deque)
-    gnani_errors: int = 0
-    gnani_drops: deque[float] = field(default_factory=deque)
-    #: Silence in front of its sound, and how long a socket takes to open.
-    gnani_lead_in_s: float = 0.0
-    gnani_open_wait_s: float = 0.0
-    #: What it was asked, which would-be second request came before `complete`, and its sockets.
-    gnani_asked: list[dict[str, Any]] = field(default_factory=list)
-    gnani_asked_at: list[float] = field(default_factory=list)
-    gnani_overlaps: int = 0
-    gnani_sockets: int = 0
-    gnani_opened_at: list[float] = field(default_factory=list)
-    #: The same for Koyal, whose errors and closes carry Plivo's own words: the HTTP refusals
-    #: (status and code), the waits, the error codes it answers with, and after how much sound it
-    #: closes the socket with which code.
+    #: What the Koyal double does, each consumed as it happens, in Plivo's own words: the HTTP
+    #: refusals (status and code), how long before the first sound of the next pieces (None: never a
+    #: sound), the error codes it answers with, and after how much sound it closes the socket with
+    #: which code.
     koyal_refuses: deque[tuple[int, str]] = field(default_factory=deque)
     koyal_waits: deque[float | None] = field(default_factory=deque)
     koyal_errors: deque[str] = field(default_factory=deque)
@@ -163,6 +148,9 @@ class CallWorld:
     koyal_drops: deque[tuple[float, int]] = field(default_factory=deque)
     #: Cancelled replies go on sounding for this many pieces, as what was on its way does.
     koyal_late_pieces: int = 0
+    #: Silence in front of its sound, and how long a socket takes to open.
+    koyal_lead_in_s: float = 0.0
+    koyal_open_wait_s: float = 0.0
     koyal_asked: list[dict[str, Any]] = field(default_factory=list)
     koyal_cancelled: list[str] = field(default_factory=list)
     koyal_billed: int = 0
@@ -268,10 +256,7 @@ class World:
         self.counted: list[str] = []
         #: What the loop's own server said of itself (`scripts/deploy/voice-server-report.sh`).
         self.server_reports: list[dict[str, Any]] = []
-        #: Gnani's limit is the account's, over every call.
-        self.gnani_open = 0
-        self.gnani_limit = 20
-        #: Koyal's is too, over sockets and the replies past the first on each.
+        #: Koyal's limit is the account's, over the sockets of every call.
         self.koyal_open = 0
         self.koyal_limit = 50
 
@@ -281,7 +266,6 @@ class World:
 
 #: Each voice has its own pitch, so a test can tell from the sound who spoke.
 SARVAM_HERTZ = 500
-GNANI_HERTZ = 1000
 KOYAL_HERTZ = 1500
 
 
@@ -769,74 +753,6 @@ def build(world: World) -> FastAPI:
         call.spoken_http.append(body["text"])
         return JSONResponse({"audios": [base64.b64encode(_said(body["text"])).decode()]})
 
-    # -- Gnani (docs.gnani.ai `api/TTS/tts-websocket`, read 19 Dec 2026) -----------------------
-
-    @app.websocket("/gnani-speech")
-    async def gnani_speech(ws: WebSocket) -> None:
-        call = world.by_key(ws.headers["x-api-key-id"])
-        call.gnani_sockets += 1
-        await asyncio.sleep(call.gnani_open_wait_s)
-        status = call.gnani_refuses.popleft() if call.gnani_refuses else 0
-        if not status and world.gnani_open >= world.gnani_limit:
-            status = 429
-        if status:
-            code = "INVALID_API_KEY" if status == 401 else "RATE_LIMITED"
-            body = {"detail": {"error_code": code, "message": "no", "status_code": status}}
-            await ws.send_denial_response(JSONResponse(body, status_code=status))
-            return
-        await ws.accept()
-        world.gnani_open += 1
-        call.gnani_opened_at.append(time.monotonic())
-        speaking: asyncio.Task[None] | None = None
-
-        async def speak(text: str) -> None:
-            wait = call.gnani_waits.popleft() if call.gnani_waits else 0.0
-            drop = call.gnani_drops.popleft() if call.gnani_drops else None
-            await ws.send_json({"type": "start", "message": "Streaming started"})
-            if call.gnani_errors:
-                call.gnani_errors -= 1
-                await ws.send_json({"type": "error", "message": "technical difficulties"})
-                return
-            await asyncio.sleep(3600 if wait is None else wait)
-            sound = bytes(int(call.gnani_lead_in_s * RATE) * 2) + _said(text, GNANI_HERTZ)
-            # An odd number of bytes: nothing promises whole samples.
-            step, sent = RATE // 5 * 2 - 1, 0
-            for number, at in enumerate(range(0, len(sound), step), 1):
-                piece = sound[at : at + step]
-                data = {"chunk_index": number, "audio": base64.b64encode(piece).decode()}
-                await ws.send_json({"type": "audio", "data": {**data, "is_final": False}})
-                sent += len(piece)
-                if drop is not None and sent >= drop * RATE * 2:
-                    await ws.close(code=1011)
-                    return
-                await asyncio.sleep(_PIECE_S)
-            done = {"chunk_index": 0, "audio": "", "is_final": True}
-            await ws.send_json({"type": "complete", "data": done})
-
-        try:
-            while True:
-                message = await ws.receive_json()
-                if speaking is not None and not speaking.done():
-                    call.gnani_overlaps += 1
-                call.gnani_asked.append(message)
-                call.gnani_asked_at.append(time.monotonic())
-                speaking = asyncio.create_task(speak(message["text"]))
-        except (WebSocketDisconnect, RuntimeError):
-            return
-        finally:
-            world.gnani_open -= 1
-            if speaking is not None:
-                speaking.cancel()
-
-    @app.post("/gnani-speech-http")
-    async def gnani_http(request: Request) -> Response:
-        call = world.by_key(request.headers["x-api-key-id"])
-        body = await request.json()
-        if call.refuse_speech_http:
-            return JSONResponse({"success": False, "message": "no"}, status_code=500)
-        call.spoken_http.append(body["text"])
-        return Response(_said(body["text"], GNANI_HERTZ), media_type="application/octet-stream")
-
     # -- Koyal (www.plivo.com/docs/models/text-to-speech `api/realtime`, read 19 Dec 2026) -------
 
     _first = {"model_id", "voice_id", "output_format", "pace", "volume"} | {
@@ -877,6 +793,7 @@ def build(world: World) -> FastAPI:
         else:
             call.koyal_sockets += 1
             call.koyal_queries.append(ws.url.query)
+            await asyncio.sleep(call.koyal_open_wait_s)
             if call.koyal_refuses:
                 status, code = call.koyal_refuses.popleft()
             elif world.koyal_open >= world.koyal_limit:
@@ -900,7 +817,8 @@ def build(world: World) -> FastAPI:
             wait = call.koyal_waits.popleft() if call.koyal_waits else 0.0
             drop = call.koyal_drops.popleft() if call.koyal_drops else None
             head = len(key.encode()).to_bytes(2, "little") + key.encode()
-            sound, sent, late = _said(text, KOYAL_HERTZ), 0, call.koyal_late_pieces
+            sound = bytes(int(call.koyal_lead_in_s * RATE) * 2) + _said(text, KOYAL_HERTZ)
+            sent, late = 0, call.koyal_late_pieces
             step = RATE // 5 * 2 - 1
             try:
                 await asyncio.sleep(3600 if wait is None else wait)

@@ -195,10 +195,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "whether Studio voices can be sold on our Cartesia key (D-688) — admin console, "
         "platform-wide, never impersonated"
     ),
-    "/v1/ops/voices/gnani-voices": (
-        "what is left before Gnani's voices are offered (D-1141) — admin console, "
-        "platform-wide, never impersonated"
-    ),
     "/v1/ops/voices/koyal-voices": (
         "what is left before Plivo's Koyal voices are offered (D-1151) — admin console, "
         "platform-wide, never impersonated"

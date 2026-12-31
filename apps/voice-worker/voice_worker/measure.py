@@ -84,7 +84,7 @@ from voice_worker.providers import (
     build_thinking,
     build_voice,
     in_own_voice,
-    own_link,
+    koyal_link,
     stand_in_link,
 )
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings, settings
@@ -113,7 +113,6 @@ TURNS_MOST: Final = 30
 PROBE_TRIES: Final = 5
 _PROBE_TIMEOUT_S: Final = 5.0
 _MAKE_LINE_TIMEOUT_S: Final = 20.0
-_BETWEEN_REQUESTS_S: Final = 1.1
 #: What one turn adds to the conversation the next request carries, beyond the reply ceiling: the
 #: caller's words.
 _CALLER_TOKENS: Final = 100
@@ -181,9 +180,6 @@ async def speak_lines(
 ) -> list[SpokenLine]:
     spoken: list[SpokenLine] = []
     for line in lines:
-        if spoken and _side_by_side(session):
-            # Over HTTP the smaller Gnani plans take one request a second.
-            await asyncio.sleep(_BETWEEN_REQUESTS_S)
         pcm = await in_own_voice(
             cfg, session, line.text, line.language, timeout_s=_MAKE_LINE_TIMEOUT_S
         )
@@ -255,8 +251,7 @@ class Spend:
     """What a run will spend at the most, from the session and the lines."""
 
     voice_characters: int
-    #: Sent to each of Gnani or Koyal and its Sarvam stand-in to time them alone; 0 for another
-    #: voice.
+    #: Sent to each of Koyal and its Sarvam stand-in to time them alone; 0 for another voice.
     side_by_side_characters: int
     hearing_seconds_most: float
     prompt_tokens: int | None
@@ -383,15 +378,10 @@ def what_is_sent(cfg: WorkerSettings, session: VoiceSession) -> dict[str, Any]:
         message["output_format"] = {**message["output_format"], **rate}
         sent["voice"] = {"url": cfg.cartesia_speech_url, "message": message}
     elif session.speaking.provider in LINKED:
-        message = own_link(cfg, session).message("-", session.speaking.language)
+        message = koyal_link(cfg, session).message("-", session.speaking.language)
         message.pop("text")
         message.pop("context_id", None)
-        sent["voice"] = {
-            "url": cfg.gnani_speech_url
-            if session.speaking.provider == "gnani"
-            else cfg.koyal_speech_url,
-            "message": message,
-        }
+        sent["voice"] = {"url": cfg.koyal_speech_url, "message": message}
     else:
         held = voice._settings
         sent["voice"] = {
@@ -442,7 +432,6 @@ def targets(cfg: WorkerSettings) -> list[Target]:
         ("sarvam hearing", cfg.hearing_url),
         ("sarvam voice", cfg.sarvam_speech_url),
         ("cartesia voice", cfg.cartesia_speech_url),
-        ("gnani voice", cfg.gnani_speech_url),
         ("koyal voice", cfg.koyal_speech_url),
         ("mayna hearing", cfg.mayna_hearing_url),
     ):
@@ -819,7 +808,7 @@ async def measure(cfg: WorkerSettings, options: Options, say: Say) -> dict[str, 
     if _side_by_side(session):
         await say("Timing the agent's own voice and its Sarvam stand-in alone.")
         links: dict[str, Callable[[], VoiceLink]] = {
-            session.speaking.provider: lambda: own_link(cfg, session),
+            session.speaking.provider: lambda: koyal_link(cfg, session),
             "sarvam": lambda: stand_in_link(cfg, session),
         }
         voices = await time_voices(links, lines)

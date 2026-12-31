@@ -1,13 +1,12 @@
-"""The companies whose voices are Clear beside Sarvam's, on our own call loop only: Gnani, and
-Plivo's Koyal.
+"""The companies whose voices are Clear beside Sarvam's, on our own call loop only: Plivo's Koyal.
 
-They are treated alike. Each has an account of its own, a switch, accounts that may use it first, a
-limit on calls at once and a price per character apart from the minute; `ClearCompany` names where
-each of those is kept, and everything that asks about one goes through here.
+One has an account of its own, a switch, accounts that may use it first, a limit on calls at once
+and a price per character apart from the minute; `ClearCompany` names where each of those is kept,
+and everything that asks about one goes through here.
 
-A CALL NEVER DEPENDS ON ONE OF THEM. Every session on one of these voices carries a Sarvam voice of
-the same gender (`stand_in_for`), which speaks from the first word when the company cannot be used
-and takes over when it fails (`voice_worker/gnani.py`).
+A CALL NEVER DEPENDS ON ONE. Every session on such a voice carries a Sarvam voice of the same gender
+(`stand_in_for`), which speaks from the first word when the company cannot be used and takes over
+when it fails (`voice_worker/linked_voice.py`).
 """
 
 from __future__ import annotations
@@ -23,12 +22,11 @@ from whyb_shared import koyal_speech, voice_lines
 from apps.api.billing.cost_attestations import CostSubject
 from apps.api.core.settings import get_settings, tenant_id_list
 from apps.api.engine.own_stack import (
-    GNANI_PROVIDER,
     KOYAL_PROVIDER,
     clear_voice_id,
-    gnani_voice_of,
     koyal_parts,
     koyal_voice_of,
+    removed_voice_gender,
 )
 
 
@@ -92,22 +90,6 @@ class ClearCompany(SpeechCompany):
     owner: str
 
 
-GNANI: Final = ClearCompany(
-    provider=GNANI_PROVIDER,
-    name="Gnani",
-    counted_as=GNANI_PROVIDER,
-    id_prefix="gnani-",
-    owner="Gnani",
-    keys=("gnani_api_key",),
-    enabled="gnani_voices_enabled",
-    disclosed="gnani_disclosed",
-    test_accounts="gnani_test_tenant_ids",
-    connection_limit="gnani_connection_limit",
-    connections_spare="gnani_connections_spare",
-    subject="gnani_voice_inr_kchar",
-    short_code="gnani_places_short",
-    stood_in_code="gnani_voice_stood_in",
-)
 KOYAL: Final = ClearCompany(
     provider=KOYAL_PROVIDER,
     name="Koyal",
@@ -126,25 +108,18 @@ KOYAL: Final = ClearCompany(
     account_prefix=koyal_speech.SUBACCOUNT_PREFIX,
 )
 COMPANIES: Final[Mapping[str, ClearCompany]] = MappingProxyType(
-    {company.provider: company for company in (GNANI, KOYAL)}
+    {company.provider: company for company in (KOYAL,)}
 )
 
 
 def company_of(voice_id: str | None) -> ClearCompany | None:
     """Whose voice one of our ids names; None for Sarvam's, Cartesia's and any other."""
-    if gnani_voice_of(voice_id) is not None:
-        return GNANI
     return KOYAL if koyal_voice_of(voice_id) is not None else None
 
 
 def gender_of(voice_id: str | None) -> str | None:
-    from apps.api.engine.gnani_voices import catalogue
-
     parts = koyal_parts(voice_id)
-    if parts is not None:
-        return parts.gender
-    held = catalogue().get(voice_id or "")
-    return held.gender if held is not None else None
+    return parts.gender if parts is not None else removed_voice_gender(voice_id)
 
 
 def speaks_language(voice_id: str | None, language: str) -> bool:
@@ -171,13 +146,16 @@ def heard_voice_id(
     voice_id: str, tenant_id: UUID | None, language: str | None = None, *, on_our_loop: bool = True
 ) -> str:
     """The voice this account's callers hear for `voice_id`, by our id: its Sarvam stand-in while
-    the account may not use the company, for an agent whose `language` the voice does not speak, or
-    on another engine, which speaks none of these."""
+    the account may not use the company, for an agent whose `language` the voice does not speak, on
+    another engine, which speaks none of these, and for a voice whose company we removed."""
     company = company_of(voice_id)
-    if company is None or (
-        on_our_loop
-        and company.ready(tenant_id)
-        and (language is None or speaks_language(voice_id, language))
+    if removed_voice_gender(voice_id) is None and (
+        company is None
+        or (
+            on_our_loop
+            and company.ready(tenant_id)
+            and (language is None or speaks_language(voice_id, language))
+        )
     ):
         return voice_id
     stand_in = stand_in_for(voice_id)
@@ -186,7 +164,6 @@ def heard_voice_id(
 
 __all__ = [
     "COMPANIES",
-    "GNANI",
     "KOYAL",
     "ClearCompany",
     "SpeechCompany",

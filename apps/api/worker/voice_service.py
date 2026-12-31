@@ -785,7 +785,7 @@ async def _with_its_opening(
 
 async def _studio_gender(session: AsyncSession, agent: HeldAgent) -> Gender | None:
     """Of a Studio agent's voice, for a stand-in of the same: its sentence that it is an AI is
-    worded for it. A Gnani or Koyal voice's is in our own id of it."""
+    worded for it. A Koyal voice's is in our own id of it."""
     voice = agent.config.engine_byok_voice_id
     return await voice_gender(session, hosted_voice_id("byok", voice)) if voice else None
 
@@ -793,11 +793,11 @@ async def _studio_gender(session: AsyncSession, agent: HeldAgent) -> Gender | No
 async def _own_voice(
     row: CallRow, facts: CallFacts, agent: HeldAgent, request: OpenSession
 ) -> bool:
-    """May this call be spoken in the agent's own voice? Only a Gnani or Koyal voice can be
+    """May this call be spoken in the agent's own voice? Only a Koyal voice can be
     refused: to a client that may not use it (`ClearCompany.ready`), to a loop built before it, for
     an agent whose language it does not speak, and past our account's limit (`voice_places`). A
     caller who was connected again keeps the voice they were listening to, the stand-in's too: an
-    agent that changed its voice twice would be two people (`voice_worker/gnani.py`)."""
+    agent that changed its voice twice would be two people (`voice_worker/linked_voice.py`)."""
     voice = agent.config.engine_voice_id
     company = company_of(voice)
     if company is None:
@@ -947,7 +947,7 @@ def _so_far(row: CallRow, facts: CallFacts, agent: HeldAgent, *, help_number: st
 
 
 def _keys_held(built: VoiceSession) -> bool:
-    keys = [built.keys.sarvam, built.keys.google, built.keys.cartesia, built.keys.gnani]
+    keys = [built.keys.sarvam, built.keys.google, built.keys.cartesia]
     keys += [built.keys.plivo_id, built.keys.plivo_token]
     return all(key is None or key.get_secret_value().strip() for key in keys)
 
@@ -1186,7 +1186,7 @@ async def keep_so_far(ref: str, report: CallReport) -> None:
             await _seal_report(session, row, report)
     if (company := COMPANIES.get(facts.spoken_by)) is not None:
         if report.stand_in_why:
-            # Its socket is closed (`voice_worker/gnani.py`), so the place is another call's.
+            # Its socket is closed (`voice_worker/linked_voice.py`), so the place is another call's.
             await voice_places.give_back(company, ref)
         else:
             await voice_places.still_on(company, ref, time_limit_s=row.time_limit_s)

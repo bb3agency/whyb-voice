@@ -34,9 +34,9 @@ _STRICT = ConfigDict(extra="forbid")
 
 CarrierName = Literal["plivo"]
 #: `plivo` speaks with Koyal (`koyal_speech`).
-SpeechProvider = Literal["sarvam", "cartesia", "gnani", "plivo"]
+SpeechProvider = Literal["sarvam", "cartesia", "plivo"]
 #: What a loop that does not say can speak with (`OpenSession.voices`).
-VOICES_BEFORE_GNANI: Final[tuple[str, ...]] = ("sarvam", "cartesia")
+VOICES_UNSAID: Final[tuple[str, ...]] = ("sarvam", "cartesia")
 
 _Ref = Annotated[str, Field(min_length=1, max_length=200)]
 _Phone = Annotated[str, Field(max_length=32)]
@@ -79,7 +79,7 @@ class OpenSession(BaseModel):
     build: str = Field(default="", max_length=64)
     #: The providers this loop has voices for. The loop and the API are deployed apart, and a
     #: session with a voice the loop never heard of would fail to open, so it is given another.
-    voices: list[str] = Field(default_factory=lambda: list(VOICES_BEFORE_GNANI), max_length=20)
+    voices: list[str] = Field(default_factory=lambda: list(VOICES_UNSAID), max_length=20)
     #: The same for the recognisers it can hear a caller with. A loop older than the question has
     #: Sarvam's alone.
     hearings: list[str] = Field(default_factory=lambda: ["sarvam"], max_length=20)
@@ -219,7 +219,6 @@ class SessionKeys(BaseModel):
     sarvam: SecretStr
     google: SecretStr
     cartesia: SecretStr | None = None
-    gnani: SecretStr | None = None
     #: The Plivo account that only speaks and hears, never the one that holds our numbers.
     plivo_id: SecretStr | None = None
     plivo_token: SecretStr | None = None
@@ -398,7 +397,7 @@ class LoopTuning(BaseModel):
     #: A voice of another company's that fails is replaced by a stand-in Sarvam voice for the rest
     #: of the call, rather than the call ending.
     voice_failover: bool = True
-    #: A Gnani or Koyal voice that has made no sound by then is taken over by the stand-in.
+    #: A Koyal voice that has made no sound by then is taken over by the stand-in.
     first_sound_ms: int = Field(default=1200, ge=300, le=5000)
 
 

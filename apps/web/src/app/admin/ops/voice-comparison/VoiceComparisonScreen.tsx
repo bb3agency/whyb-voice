@@ -64,6 +64,7 @@ import { ReadFailure } from "@/components/admin/readFailure";
 const PROVIDER_NAME: Record<string, string> = {
   cartesia: "Cartesia",
   sarvam: "Sarvam",
+  // Rounds rated before D-1409 can hold its voices.
   gnani: "Gnani",
 };
 const providerName = (provider: string) =>
@@ -125,7 +126,7 @@ function Refusal({ error, what }: { error: unknown; what: string }) {
 }
 
 /** What a round is, and that nothing on this page reaches a client. */
-const ABOUT = "Hear Cartesia, Sarvam and Gnani on the same lines, blind. No client is affected.";
+const ABOUT = "Hear Cartesia and Sarvam on the same lines, blind. No client is affected.";
 
 // --- set-up ---------------------------------------------------------------------------
 
@@ -137,7 +138,6 @@ function SetupRow({ enabled }: { enabled: boolean }) {
     ? [
         { name: "Sarvam", ready: data.sarvam_ready, credential: "sarvam_voice_api_key" },
         { name: "Cartesia", ready: data.cartesia_ready, credential: "cartesia_api_key" },
-        { name: "Gnani", ready: data.gnani_ready, credential: "gnani_api_key" },
       ]
     : [];
   const ready = companies.filter((each) => each.ready).map((each) => each.name);
@@ -367,12 +367,11 @@ interface RoundDraft {
   title: string;
   cartesia: string[];
   sarvam: string[];
-  gnani: string[];
   /** The sentence box of each language whose own lines were changed. */
   sentences: Record<string, string>;
 }
 
-const NEW_ROUND: RoundDraft = { title: "", cartesia: [], sarvam: [], gnani: [], sentences: {} };
+const NEW_ROUND: RoundDraft = { title: "", cartesia: [], sarvam: [], sentences: {} };
 
 function NewRoundForm({
   draft,
@@ -395,14 +394,14 @@ function NewRoundForm({
   // The same read the Set-up row makes, so it costs no request of its own.
   const setup = useComparisonSetup(true).data;
   const startFeedback = useActionFeedback(start, { errorDisplay: "inline" });
-  const { title, cartesia, sarvam, gnani } = draft;
+  const { title, cartesia, sarvam } = draft;
   const sentences = draft.sentences[language] ?? defaultSentences.join("\n");
   const [leaving, setLeaving] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(NEW_ROUND);
   useUnsavedGuard(dirty && !start.isSuccess);
 
   const lines = sentenceLines(sentences);
-  const pairs = pairCount([cartesia.length, sarvam.length, gnani.length], lines.length);
+  const pairs = pairCount([cartesia.length, sarvam.length], lines.length);
   const tooMany = pairs > MAX_PAIRS;
   // Code points, which is what the server counts.
   const tooLong = lines.filter((line) => [...line].length > MAX_SENTENCE_CHARS).length;
@@ -430,7 +429,6 @@ function NewRoundForm({
                 language,
                 cartesia_voice_ids: cartesia,
                 sarvam_voice_ids: sarvam,
-                gnani_voice_ids: gnani,
                 sentences: lines,
               },
               { onSuccess: (round) => onStarted(round.id) },
@@ -446,7 +444,7 @@ function NewRoundForm({
               onChange={(event) => onDraft({ title: event.target.value })}
             />
           </label>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <VoicePicks
               legend="Cartesia voices"
               ready={setup?.cartesia_ready ?? true}
@@ -462,14 +460,6 @@ function NewRoundForm({
               voices={voices.sarvam}
               picked={sarvam}
               onChange={(next) => onDraft({ sarvam: next })}
-            />
-            <VoicePicks
-              legend="Gnani voices"
-              ready={setup?.gnani_ready ?? true}
-              language={language}
-              voices={voices.gnani}
-              picked={gnani}
-              onChange={(next) => onDraft({ gnani: next })}
             />
           </div>
           <label className="block">

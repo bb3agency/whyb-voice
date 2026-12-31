@@ -127,15 +127,15 @@ from apps.api.engine.loop_wake import before_a_dial
 from apps.api.engine.opening_promises import have_names_untaught, have_opening_made
 from apps.api.engine.own_stack import (
     CLEAR_PROVIDER,
-    GNANI_PROVIDER,
     KOYAL_PROVIDER,
     STUDIO_PROVIDER,
     call_variables,
+    clear_voice_id,
     clear_voice_of,
     forwarding_leg_report,
     forwarding_test_config,
-    gnani_voice_of,
     in_call_model,
+    in_place_of_removed,
     koyal_voice_of,
     missing_own_keys,
     own_key_state,
@@ -756,14 +756,14 @@ STAND_IN_VOICE_PROVIDER: Final = SARVAM_VOICE_PROVIDER
 
 def _voices_apart(call: Mapping[str, Any], report: CallReport | None) -> list[CallBackupUsage]:
     """The characters spoken on this call that its minute does not cover, by provider, each at
-    that provider's own attested price (`workers/pipeline._backup_rows`): a Gnani or Koyal voice's
+    that provider's own attested price (`workers/pipeline._backup_rows`): a Koyal voice's
     own, and what the stand-in said after the agent's voice failed, which is never inside the
     agent's voice's count and price."""
     if report is None:
         return []
     said = [
         (call["spokenBy"], call.get("spokenModel") or "", report.spend.spoken_characters)
-        if call.get("spokenBy") in (GNANI_PROVIDER, KOYAL_PROVIDER)
+        if call.get("spokenBy") == KOYAL_PROVIDER
         else ("", "", 0),
         (STAND_IN_VOICE_PROVIDER, stand_in_voice()[0], report.spend.stand_in_characters),
     ]
@@ -1442,11 +1442,10 @@ class PipecatEngine:
         return own_key_state()
 
     async def list_hosted_voices(self) -> HostedVoiceListing:
-        """Sarvam's, Gnani's and Koyal's. The last two also while they are switched off, so an
-        operator can listen to them and choose before switching them on. Koyal's are left out while
-        its account is not saved or Plivo does not answer, and the last list then stands."""
+        """Sarvam's and Koyal's. Koyal's also while they are switched off, so an operator can listen
+        to them and choose before switching them on, and left out while its account is not saved or
+        Plivo does not answer, and the last list then stands."""
         from apps.api.engine.clear_companies import KOYAL
-        from apps.api.engine.gnani_voices import catalogue
         from apps.api.engine.koyal_voices import list_koyal_voices
         from apps.api.engine.sarvam_voices import list_clear_voices
 
@@ -1457,7 +1456,7 @@ class PipecatEngine:
                 koyal = await list_koyal_voices()
             except ProblemError as exc:
                 log.warning("koyal_voices_not_read", extra={"reason": exc.code})
-        voices = [*sarvam.voices, *catalogue().values(), *koyal]
+        voices = [*sarvam.voices, *koyal]
         return sarvam.model_copy(update={"voices": voices})
 
     async def list_own_key_voices(self) -> HostedVoiceListing:
@@ -1474,22 +1473,22 @@ class PipecatEngine:
         tuning: ByokVoiceTuning | None = None,
     ) -> PreviewAudio:
         """One line in either rung's voice, spoken by the provider it belongs to and as loud as a
-        call would have it."""
-        from apps.api.engine import cartesia_voices, gnani_voices, koyal_voices, sarvam_voices
+        call would have it. A voice whose company we removed is heard as its callers hear it."""
+        from apps.api.engine import cartesia_voices, koyal_voices, sarvam_voices
         from apps.api.engine.voice_levels import levelled
 
+        if (instead := in_place_of_removed(voice_id)) is not None:
+            voice_id = clear_voice_id(instead.model, instead.voice_id) or voice_id
         speak = (
             sarvam_voices.speak
             if clear_voice_of(voice_id) is not None
-            else gnani_voices.speak
-            if gnani_voice_of(voice_id) is not None
             else koyal_voices.speak
             if koyal_voice_of(voice_id) is not None
             else cartesia_voices.speak
         )
         async with _sample_place():
             audio = await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
-        # A Clear voice of Sarvam's or Gnani's has no volume of its own to ask for.
+        # A Clear voice of Sarvam's has no volume of its own to ask for.
         volume = tuning.volume if tuning is not None else None
         heard = volume if speak in (cartesia_voices.speak, koyal_voices.speak) else None
         return levelled(audio, volume=float(heard) if heard is not None else None)

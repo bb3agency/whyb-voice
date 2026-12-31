@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
@@ -164,7 +165,7 @@ def _keys_saved(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every company can speak; a test about one that cannot takes its key away."""
     from apps.api.core.settings import get_settings
 
-    for key in ("sarvam_voice_api_key", "cartesia_api_key", "gnani_api_key"):
+    for key in ("sarvam_voice_api_key", "cartesia_api_key"):
         monkeypatch.setattr(get_settings(), key, "sk_test")
 
 
@@ -206,14 +207,10 @@ async def test_set_up_names_each_key_still_missing(
 
     monkeypatch.setattr(get_settings(), "sarvam_voice_api_key", None)
     monkeypatch.setattr(get_settings(), "cartesia_api_key", "sk_car_test")
-    monkeypatch.setattr(get_settings(), "gnani_api_key", None)
     async with _client() as http:
         body = (await http.get("/v1/ops/voice-comparison/setup", headers=admin)).json()
-    assert [body[f"{who}_ready"] for who in ("sarvam", "cartesia", "gnani")] == [False, True, False]
-    assert body["steps"] == [
-        "Save the Sarvam Voice API Key in Settings, Credentials.",
-        "Save the Gnani API Key in Settings, Credentials.",
-    ]
+    assert [body[f"{who}_ready"] for who in ("sarvam", "cartesia")] == [False, True]
+    assert body["steps"] == ["Save the Sarvam Voice API Key in Settings, Credentials."]
 
 
 async def test_the_voices_are_the_clear_and_studio_rows_of_the_catalogue(
@@ -397,44 +394,64 @@ async def test_rating_finishing_revealing_and_exporting_a_round(
     }
 
 
-async def test_the_two_clear_companies_can_be_compared_with_each_other(
-    admin: dict[str, str], sarvam_rows: list[str], clips: dict[str, bytes]
+async def test_a_round_that_holds_a_company_we_removed_still_reads(
+    admin: dict[str, str], clips: dict[str, bytes]
 ) -> None:
+    """Rounds from before D-1409 can hold Gnani's voices: their results stand, a pair nobody has
+    heard yet cannot be, and none can be chosen for a new round."""
     vendor, sentence = "gnani-v3-lakshmi", "వన్ ట్వంటీ రూపీస్"
-    listed = [hosted_voice_id("engine", vendor)]
-    await _drop_rows(listed)
-    await _catalogue_row("engine", "gnani", vendor, "Lakshmi")
-    with selected(OwnKeysEngine()):
-        async with _client() as http:
-            created = (
-                await http.post(
-                    "/v1/ops/voice-comparison/rounds",
-                    headers=admin,
-                    json={"gnani_voice_ids": [vendor], "sarvam_voice_ids": SARVAM_IDS}
-                    | {"cartesia_voice_ids": [], "sentences": [sentence], "language": "te-IN"},
-                )
-            ).json()
-            round_id = created["id"]
-            try:
-                for trial in created["trials"]:
-                    url = f"/v1/ops/voice-comparison/trials/{trial['id']}"
-                    for side in ("a", "b"):
-                        await http.get(f"{url}/audio", headers=admin, params={"side": side})
-                    rating = {"rating_a": 3, "rating_b": 3, "preference": "none"}
-                    await http.put(url, headers=admin, json=rating)
-                await http.post(f"/v1/ops/voice-comparison/rounds/{round_id}/finish", headers=admin)
+    round_id, trial_id = uuid.uuid4(), uuid.uuid4()
+    async with admin_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO platform_voice_comparison_rounds (id, title, language, voices, "
+                "sentences, created_by, gnani_chars, sarvam_chars, finished_at) VALUES (:id, "
+                "'Old', 'te-IN', CAST(:voices AS jsonb), CAST(:lines AS jsonb), :by, 120, 90, "
+                "now())"
+            ),
+            {
+                "id": round_id,
+                "voices": json.dumps(
+                    [
+                        {"provider": "sarvam", "vendor_id": SARVAM_IDS[0], "label": "Anushka"},
+                        {"provider": "gnani", "vendor_id": vendor, "label": "Lakshmi"},
+                    ]
+                ),
+                "lines": json.dumps([sentence]),
+                "by": uuid.UUID(admin["Authorization"].rsplit(":", 1)[1]),
+            },
+        )
+        await session.execute(
+            text(
+                "INSERT INTO platform_voice_comparison_trials (id, round_id, position, "
+                "sentence_index, voice_a, voice_b, rating_a, rating_b, preference, rated_at) "
+                "VALUES (:id, :round, 1, 0, 0, 1, 3, 5, 'b', now())"
+            ),
+            {"id": trial_id, "round": round_id},
+        )
+    base = "/v1/ops/voice-comparison"
+    try:
+        with selected(OwnKeysEngine()):
+            async with _client() as http:
+                held = (await http.get(f"{base}/rounds/{round_id}", headers=admin)).json()
                 summary = (
-                    await http.get(
-                        f"/v1/ops/voice-comparison/rounds/{round_id}/summary", headers=admin
-                    )
+                    await http.get(f"{base}/rounds/{round_id}/summary", headers=admin)
                 ).json()
-            finally:
-                await _drop(round_id)
-                await _drop_rows(listed)
-    assert created["pairs"] == 2 and created["gnani_voices"] == 1, "never Sarvam against itself"
-    spoken = {p["provider"]: p["characters"] for p in summary["providers"]}
-    assert spoken["gnani"] == len(sentence), "one clip, heard in both pairs"
-    assert spoken["sarvam"] == 2 * len(sentence)
+                unheard = await http.get(
+                    f"{base}/trials/{trial_id}/audio", headers=admin, params={"side": "b"}
+                )
+                chosen = await http.post(
+                    f"{base}/rounds",
+                    headers=admin,
+                    json={"gnani_voice_ids": [vendor], "sentences": [sentence]},
+                )
+    finally:
+        await _drop(str(round_id))
+    assert (held["sarvam_voices"], held["gnani_voices"], held["rated"]) == (1, 1, 1)
+    won = {p["provider"]: (p["characters"], p["preferred"]) for p in summary["providers"]}
+    assert won == {"sarvam": (90, 0), "gnani": (120, 1)}
+    assert unheard.json()["type"].endswith("voice_comparison_company_removed")
+    assert chosen.status_code == 422
 
 
 async def _audit_counts(round_id: str, trial_id: str) -> dict[str, int]:

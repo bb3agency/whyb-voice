@@ -862,10 +862,10 @@
        "key": "own_loop_voice_failover",
        "label": "Change voice when one fails on a call",
        "description": "On: a Sarvam voice takes over. Off: the call ends with a short apology.",
-       "details": "For Studio, Gnani and Koyal voices. The Sarvam voice speaks for the rest of that call.",
+       "details": "For Studio and Koyal voices. The Sarvam voice speaks for the rest of that call.",
        "heading": "Every voice",
        "used_when": "own_loop",
-       "was": "Stand in for a failed Studio, Gnani or Koyal voice"
+       "was": "Stand in for a failed Studio or Koyal voice"
       },
       {
        "key": "own_stack_clear_tts_model",
@@ -894,43 +894,6 @@
        "heading": "Every voice",
        "used_when": "own_loop",
        "risk": "Every agent hears callers with the model you name, from its next call. A wrong name leaves agents unable to hear."
-      },
-      {
-       "key": "gnani_voices_enabled",
-       "label": "Offer Gnani voices for Clear",
-       "description": "On: every client can choose them. Off: agents on one speak in a Sarvam voice.",
-       "details": "Needs the Gnani key, its price, what a Clear and a Studio minute cost us, at least one voice switched on, and clients told about it. The Gnani card on the Voices page lists what is missing. Off, the Sarvam voice is of the same gender.",
-       "heading": "Gnani voices",
-       "used_when": "own_loop",
-       "was": "Gnani voices for Clear",
-       "risk": "On, clients are offered Gnani's voices. Off, agents on one speak in a Sarvam voice of the same gender from their next call."
-      },
-      {
-       "key": "gnani_disclosed",
-       "label": "Clients have been told about Gnani",
-       "description": "Turn it on once the privacy pages name Gnani and clients have had their notice.",
-       "details": "Gnani is sent the words a Clear agent on its voices says, names and all. Our data agreement promises notice before a new company is used. Gnani cannot be offered to every client before this.",
-       "heading": "Gnani voices",
-       "used_when": "own_loop"
-      },
-      {
-       "key": "gnani_test_tenant_ids",
-       "label": "Try Gnani with chosen clients",
-       "description": "These clients can choose, hear and use Gnani voices before everyone else.",
-       "details": "Only clients that are ours or that agreed: the words their agents say go to Gnani. Needs the key, its price, what a Clear and a Studio minute cost us, and one voice. A client taken off speaks in the Sarvam voice from its next call.",
-       "heading": "Gnani voices",
-       "used_when": "own_loop",
-       "was": "Test Gnani on chosen accounts",
-       "risk": "Only clients you own or that agreed: their agents' words go to Gnani, and other clients have not been told about it yet."
-      },
-      {
-       "key": "gnani_connection_limit",
-       "label": "Gnani calls at once",
-       "description": "How many calls our Gnani plan lets speak at the same time.",
-       "details": "Gnani counts open connections, and each call holds one: 20 on its Free and Pay as you go plans. Calls past it speak in the Sarvam voice from the first word. A few are kept free (Gnani connections kept free).",
-       "heading": "Gnani voices",
-       "used_when": "own_loop",
-       "was": "Gnani connections at once"
       },
       {
        "key": "koyal_voices_enabled",
@@ -1033,17 +996,9 @@
       },
       {
        "key": "own_loop_first_sound_ms",
-       "label": "Wait for a Gnani or Koyal voice to start",
+       "label": "Wait for a Koyal voice to start",
        "description": "With no sound by then, the Sarvam voice says the sentence instead.",
        "details": "A shorter wait hides a slow moment sooner and changes the voice more often. Once a call has changed voice it stays with the Sarvam one.",
-       "fine": true,
-       "used_when": "own_loop"
-      },
-      {
-       "key": "gnani_connections_spare",
-       "label": "Gnani connections kept free",
-       "description": "Kept for callers who talk over the agent, and for our own speed test.",
-       "details": "A caller who talks over the agent needs a second connection for a moment. It must be fewer than Gnani calls at once.",
        "fine": true,
        "used_when": "own_loop"
       },
@@ -2317,7 +2272,6 @@
       "voice platform",
       "attest",
       "rung",
-      "gnani",
       "koyal",
       "per-minute rates"
      ],

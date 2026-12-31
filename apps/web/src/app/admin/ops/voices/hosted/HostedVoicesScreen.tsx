@@ -61,7 +61,7 @@ const PREVIEW_OPTIONS: { value: PreviewFilter; label: string }[] = [
 ];
 
 /**
- * The Voices page: the Clear voices of our Sarvam, Gnani and Plivo accounts and the Studio voices of our
+ * The Voices page: the Clear voices of our Sarvam and Plivo accounts and the Studio voices of our
  * Cartesia key (D-1097), as the engine in use lists them.
  *
  * Task first: which voices clients can pick (one compact row each, filterable), adding more
@@ -269,7 +269,7 @@ export function HostedVoicesScreen({ added }: { added: HostedVoices }) {
           {silent > 0 ? ` ${formatCount(silent)} ${silent === 1 ? "has" : "have"} no preview.` : ""}
           <InfoTip label="Where these voices come from">
             <p>
-              The Clear voices of Sarvam, Gnani and Koyal, and the Studio voices of our Cartesia key:{" "}
+              The Clear voices of Sarvam and Koyal, and the Studio voices of our Cartesia key:{" "}
               {formatCount(added.cached)} on the platform in all.
             </p>
             <p>

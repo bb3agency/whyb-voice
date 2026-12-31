@@ -23,7 +23,7 @@ from apps.workers import koyal_upkeep, retention
 from arq import Retry
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
-from tests.gnani_calls_test import _open
+from tests.company_voice_support import opened
 from tests.koyal_voices_test import ACCOUNT, EVERY_VOICE, MAN, TOKEN, _wav
 from tests.own_call_loop_test import Place, carrier, config, loop, make_place
 from tests.own_loop_fakes import FakeCarrier
@@ -371,7 +371,7 @@ async def test_a_call_is_given_it(
 ) -> None:
     place = await koyal_place(script('Varsha as "Varshaa"'))
     await sync(place)
-    session = await _open(loop, place, voices=EVERY_VOICE)
+    session = await opened(loop, place, voices=EVERY_VOICE)
     assert session["speaking"]["dictionary_id"] in plivo.held
     assert ["Varsha", "Varshaa"] in [list(name) for name in session["said_names"]]
 

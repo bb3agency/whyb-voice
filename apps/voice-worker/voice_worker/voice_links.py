@@ -1,14 +1,14 @@
 """A voice provider's socket, held open for a whole call and asked for one piece at a time.
 
-`LinkedVoice` (`gnani.py`) speaks through two of these, its own and the Sarvam stand-in's. Both
-are opened while the call is set up and again whenever they close, so a piece of speech never
+`LinkedVoice` (`linked_voice.py`) speaks through two of these, its own and the Sarvam stand-in's.
+Both are opened while the call is set up and again whenever they close, so a piece of speech never
 waits for a handshake that could have been made before it.
 
-ONE REQUEST A SOCKET, AND ONE OF GNANI'S OR SARVAM'S WITH AN UNFINISHED REQUEST IS NEVER USED
-AGAIN. Neither has a message that stops a request, and their sound carries no name, so what was
-still coming for a sentence the caller cut off would be heard as the next one. `say` therefore
-drops the socket unless the request ran to its end, and a new one is opened behind it at once.
-Koyal has both, so its socket stays open (`KoyalLink`).
+ONE REQUEST A SOCKET, AND ONE OF SARVAM'S WITH AN UNFINISHED REQUEST IS NEVER USED AGAIN. It has no
+message that stops a request, and its sound carries no name, so what was still coming for a sentence
+the caller cut off would be heard as the next one. `say` therefore drops the socket unless the
+request ran to its end, and a new one is opened behind it at once. Koyal has both, so its socket
+stays open (`KoyalLink`).
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from loguru import logger
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.protocol import State
-from whyb_shared import gnani_speech, koyal_speech
+from whyb_shared import koyal_speech
 
 #: Why a voice could not say a piece: its key was refused, it had no place or no turn for us,
 #: the socket could not be opened, nothing came in time, it answered with an error, the socket
@@ -36,8 +36,7 @@ Why = Literal["key", "busy", "refused", "slow", "error", "lost", "credit", "lang
 #: One attempt to open a socket.
 _CONNECT_S: Final = 4.0
 _CLOSE_S: Final = 0.3
-#: After an attempt that failed: the first wait, and the longest. The one after "too many" is over
-#: a second, because Gnani's limit on the smaller plans is one request a second.
+#: After an attempt that failed: the first wait, the one after "too many", and the longest.
 _WAIT_S: Final = 0.3
 _WAIT_BUSY_S: Final = 1.2
 _WAIT_MOST_S: Final = 5.0
@@ -258,58 +257,6 @@ class VoiceLink:
                 self._leave(socket)
 
 
-class GnaniLink(VoiceLink):
-    """`wss://api.vachana.ai/api/v1/tts` (docs.gnani.ai `api/TTS/tts-websocket`, 19 Dec 2026):
-    `start`, `audio` with base64 in `data.audio`, then `complete`, or `error` with a message."""
-
-    def __init__(
-        self,
-        url: str,
-        key: str,
-        tls: ssl.SSLContext | None,
-        *,
-        model: str,
-        voice: str,
-        speed: float | None,
-        sample_rate: int,
-    ) -> None:
-        super().__init__(url, {"X-API-Key-ID": key}, tls)
-        self.model, self.voice, self._speed = model, voice, speed
-        self._audio = gnani_speech.phone_audio(sample_rate)
-
-    def pieces(self, text: str) -> list[str]:
-        return gnani_speech.parts(gnani_speech.readable(text))
-
-    def _why_refused(self, exc: Exception) -> Why:
-        # "Insufficient credit" (docs.gnani.ai `api/introduction/errors`, 24 Dec 2026).
-        if isinstance(exc, InvalidStatus) and exc.response.status_code == 402:
-            return "credit"
-        return super()._why_refused(exc)
-
-    def message(self, text: str, language: str) -> dict[str, Any]:
-        return gnani_speech.request(
-            text,
-            voice=self.voice,
-            model=self.model,
-            language=language,
-            speed=self._speed,
-            audio=self._audio,
-        )
-
-    async def _ask(self, socket: ClientConnection, text: str, language: str) -> None:
-        await socket.send(json.dumps(self.message(text, language)))
-
-    def _heard(self, message: dict[str, Any]) -> bytes | None:
-        match message["type"]:
-            case "audio":
-                return base64.b64decode(message["data"]["audio"])
-            case "complete":
-                return None
-            case "error":
-                raise VoiceLostError("error")
-        return b""
-
-
 #: Plivo's word for what went wrong (`troubleshooting/errors`); any other is `error`.
 PLIVO_WHY: Final[dict[str, Why]] = {
     "unauthorized": "key",
@@ -372,7 +319,7 @@ class KoyalLink(VoiceLink):
         return koyal_speech.speaks(self._voice_language, language)
 
     def pieces(self, text: str) -> list[str]:
-        return gnani_speech.parts(koyal_speech.readable(text))
+        return koyal_speech.parts(koyal_speech.readable(text))
 
     def message(self, text: str, language: str) -> dict[str, Any]:
         return {
@@ -510,7 +457,6 @@ class SarvamLink(VoiceLink):
 
 __all__ = [
     "PLIVO_WHY",
-    "GnaniLink",
     "KoyalLink",
     "SarvamLink",
     "VoiceLink",

@@ -36,7 +36,7 @@ from voice_worker.measure import (
     SpokenLine,
     Target,
 )
-from voice_worker.providers import gnani_link, stand_in_link
+from voice_worker.providers import koyal_link, stand_in_link
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE
 from whyb_shared.voice_session import MeasureRequest, TurnTiming, VoiceSession
 
@@ -181,7 +181,7 @@ def test_the_voice_timed_alone_is_named(stand: Stand) -> None:
         update={"speaking": session.speaking.model_copy(update={"provider": "plivo"})}
     )
     text = m.spend_text(koyal, m.spend_before(koyal, LINES, 2, 10), 2)
-    assert "characters to Plivo" in text and "Gnani" not in text
+    assert "characters to Plivo" in text
 
 
 async def test_a_line_the_loop_closes_in_the_middle_keeps_the_turns_before_it(
@@ -271,12 +271,12 @@ def test_the_addresses_are_the_loops_own_and_plivos_mumbai_hosts() -> None:
             hearing_url="wss://api.sarvam.ai/a",
             sarvam_speech_url="wss://api.sarvam.ai/b",
             cartesia_speech_url="wss://api.cartesia.ai/c",
-            gnani_speech_url="wss://api.vachana.ai/d",
+            koyal_speech_url="wss://api.plivo.com/d",
             thinking_url="",
         )
     )
     names = {t.host for t in production}
-    assert {"api.sarvam.ai", "api.cartesia.ai", "api.vachana.ai"} <= names
+    assert {"api.sarvam.ai", "api.cartesia.ai", "api.plivo.com"} <= names
     assert urlsplit(m.google_address()).hostname in names
     assert urlsplit(m.google_address()).scheme == "https"
     assert [t.host for t in production].count("api.sarvam.ai") == 1
@@ -406,7 +406,7 @@ async def test_a_run_times_every_turn_through_the_loops_own_call(
     assert "key-" not in json.dumps(result)
 
 
-@pytest.mark.parametrize("voice", ["sarvam", "cartesia", "gnani"])
+@pytest.mark.parametrize("voice", ["sarvam", "cartesia", "plivo"])
 async def test_the_lines_are_made_in_the_agents_own_voice(stand: Stand, voice: str) -> None:
     key, world = stand.call(voice=voice)
     stand.world.measured = key
@@ -429,36 +429,36 @@ async def test_a_cartesia_voice_reports_the_message_it_sends(stand: Stand) -> No
     assert "key-" not in json.dumps(sent)
 
 
-async def test_a_gnani_voice_is_timed_alone_beside_its_stand_in(
+async def test_a_koyal_voice_is_timed_alone_beside_its_stand_in(
     stand: Stand, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(measure_voices, "TRIES", 2)
     monkeypatch.setattr(measure_voices, "_BETWEEN_SOCKETS_S", 0.05)
-    key, world = stand.call(voice="gnani")
+    key, world = stand.call(voice="plivo")
     stand.world.measured = key
     # One sentence late enough to leave a quiet after the short one before it.
-    world.gnani_waits.extend([0.0, 1.0])
+    world.koyal_waits.extend([0.0, 1.0])
     cfg = worker_settings(stand.doubles)
     session = await m.fetch_session(cfg, MeasureRequest())
     assert "timed alone" in m.spend_text(session, m.spend_before(session, LINES, 2, 10), 2)
     found = await measure_voices.time_voices(
         {
-            "gnani": lambda: gnani_link(cfg, session),
+            "koyal": lambda: koyal_link(cfg, session),
             "sarvam": lambda: stand_in_link(cfg, session),
         },
         LINES,
     )
-    gnani, sarvam = found["gnani"], found["sarvam"]
-    for voice in (gnani, sarvam):
+    koyal, sarvam = found["koyal"], found["sarvam"]
+    for voice in (koyal, sarvam):
         assert voice["connect"]["n"] == 2 and voice["reopen"]["n"] == 2
         assert voice["first_sound"]["n"] == 4 and voice["gap"]["n"] == 2
         assert voice["failures"] == []
-    assert gnani["first_sound"]["worst_ms"] >= 900
-    assert gnani["gap"]["worst_ms"] > 0 and sarvam["gap"]["worst_ms"] == 0
+    assert koyal["first_sound"]["worst_ms"] >= 900
+    assert koyal["gap"]["worst_ms"] > 0 and sarvam["gap"]["worst_ms"] == 0
     text = measure_voices.voices_table(found)
-    assert "caller cuts in" in text and "gnani" in text
+    assert "caller cuts in" in text and "koyal" in text
     sent = m.what_is_sent(cfg, session)["voice"]["message"]
-    assert sent["model"] == "timbre-v3.0" and "text" not in sent
+    assert sent["model_id"] == "koyal-v1" and "text" not in sent
 
 
 async def test_a_voice_that_cannot_be_reached_is_counted_and_not_hidden(
@@ -466,13 +466,13 @@ async def test_a_voice_that_cannot_be_reached_is_counted_and_not_hidden(
 ) -> None:
     monkeypatch.setattr(measure_voices, "TRIES", 1)
     monkeypatch.setattr(measure_voices, "_BETWEEN_SOCKETS_S", 0.01)
-    key, world = stand.call(voice="gnani")
-    world.gnani_refuses.extend([401] * 10)
+    key, world = stand.call(voice="plivo")
+    world.koyal_refuses.extend([(401, "unauthorized")] * 10)
     cfg = worker_settings(stand.doubles)
     session = VoiceSession.model_validate(world.session)
-    found = await measure_voices.time_voices({"gnani": lambda: gnani_link(cfg, session)}, LINES)
-    assert found["gnani"]["connect"] is None and found["gnani"]["first_sound"] is None
-    assert "connect: key" in found["gnani"]["failures"]
+    found = await measure_voices.time_voices({"koyal": lambda: koyal_link(cfg, session)}, LINES)
+    assert found["koyal"]["connect"] is None and found["koyal"]["first_sound"] is None
+    assert "connect: key" in found["koyal"]["failures"]
     assert "not reached" in measure_voices.voices_table(found) and key
 
 

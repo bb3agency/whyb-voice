@@ -194,7 +194,7 @@ function ListenSection({ voice }: { voice: HostedVoice }) {
 
 /** Why an enabled voice is on no client's list, when the server named no ground of its own. */
 function notOfferedWhy(voice: HostedVoice): string {
-  return voice.withdrawn_at === null && ["Gnani", "Koyal"].includes(voice.company)
+  return voice.withdrawn_at === null && voice.company === "Koyal"
     ? `${voice.company} voices are not on for every client`
     : "it is not on the platform any more";
 }

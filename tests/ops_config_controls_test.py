@@ -133,7 +133,7 @@ def test_entity_pickers_name_a_live_source() -> None:
         if control.kind == "entity_picker":
             assert control.source in catalog.ENTITY_SOURCES, key
     assert _control("trial_caller_number").source == "trial_numbers"
-    tenants = _control("gnani_test_tenant_ids")
+    tenants = _control("koyal_test_tenant_ids")
     assert tenants.source == "tenants" and tenants.multiple
 
 

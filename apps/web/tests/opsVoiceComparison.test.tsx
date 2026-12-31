@@ -139,32 +139,22 @@ describe("Ops > Voice comparison", () => {
   it("links to the key of a provider that is not ready", async () => {
     renderAdminPage(
       <VoiceComparisonPage />,
-      routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, gnani_ready: false } }),
+      routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, cartesia_ready: false } }),
     );
-    // Two of the three can be compared, so the row stays folded and names the third.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Set-up" }).closest("section")!.textContent).toContain("Sarvam, Cartesia readyGnani not ready"));
-    expect(screen.queryByRole("link", { name: "Open the Gnani key" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Set-up" }));
-    const link = await screen.findByRole("link", { name: "Open the Gnani key" });
-    expect(link.getAttribute("href")).toContain("gnani_api_key");
+    // One company cannot be compared with itself, so the row opens and names the other.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Set-up" }).closest("section")!.textContent).toContain("Sarvam readyCartesia not ready"));
+    const link = await screen.findByRole("link", { name: "Open the Cartesia key" });
+    expect(link.getAttribute("href")).toContain("cartesia_api_key");
     expect(screen.queryByRole("link", { name: "Open the Sarvam key" })).toBeNull();
   });
 
   it("opens Sarvam's voice key, the one a round speaks with", async () => {
     renderAdminPage(
       <VoiceComparisonPage />,
-      routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, sarvam_ready: false, gnani_ready: false } }),
+      routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, sarvam_ready: false } }),
     );
     const link = await screen.findByRole("link", { name: "Open the Sarvam key" });
     expect(link.getAttribute("href")).toContain("credential=sarvam_voice_api_key");
-  });
-
-  it("opens the set-up by itself while there are too few voices to compare", async () => {
-    renderAdminPage(
-      <VoiceComparisonPage />,
-      routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, sarvam_ready: true, cartesia_ready: false, gnani_ready: false } }),
-    );
-    expect(await screen.findByRole("link", { name: "Open the Cartesia key" })).toBeTruthy();
   });
 
   it("stands the reader on the new round's title once it starts", async () => {
@@ -385,11 +375,11 @@ describe("Ops > Voice comparison", () => {
   });
 
   it("offers no voice of a company whose key is not saved: its clips would never play", async () => {
-    renderAdminPage(<VoiceComparisonPage />, routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, gnani_ready: false } }));
+    renderAdminPage(<VoiceComparisonPage />, routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, cartesia_ready: false } }));
     fireEvent.click(await screen.findByRole("button", { name: "New round" }));
-    const gnani = await screen.findByRole("group", { name: "Gnani voices" });
-    await waitFor(() => expect(gnani.textContent).toContain("Its key is not saved yet"));
-    expect(within(gnani).queryByRole("checkbox")).toBeNull();
+    const cartesia = await screen.findByRole("group", { name: "Cartesia voices" });
+    await waitFor(() => expect(cartesia.textContent).toContain("Its key is not saved yet"));
+    expect(within(cartesia).queryByRole("checkbox")).toBeNull();
     expect(screen.getByLabelText(/Anushka/)).toBeTruthy();
   });
 
@@ -415,7 +405,6 @@ describe("Ops > Voice comparison", () => {
       language: "te-IN",
       cartesia_voice_ids: ["car-1"],
       sarvam_voice_ids: ["anushka"],
-      gnani_voice_ids: [],
       sentences: ["నమస్కారం అండి", "వన్ ట్వంటీ రూపీస్"],
     });
   });
@@ -544,25 +533,12 @@ describe("Ops > Voice comparison", () => {
     ).toBe(false);
   });
 
-  it("compares any two providers, and counts the pairs between all three", async () => {
-    const page = renderAdminPage(
+  it("names the voices of a company we removed in a round rated before", async () => {
+    renderAdminPage(
       <VoiceComparisonPage />,
-      routes({ [COMPARISON_ROUNDS_PATH]: { ...COMPARISON_ROUNDS, rounds: [] } }),
+      routes({ [`${COMPARISON_ROUNDS_PATH}/${COMPARISON_ROUND_ID}`]: { ...COMPARISON_ROUND, cartesia_voices: 0, sarvam_voices: 2, gnani_voices: 1 } }),
     );
-    fireEvent.click(await screen.findByLabelText(/Lakshmi/));
-    expect(screen.getByText("0 pairs to rate.")).toBeTruthy();
-    fireEvent.click(screen.getByLabelText(/Anushka/));
-    expect(screen.getByText("2 pairs to rate.")).toBeTruthy();
-    fireEvent.click(screen.getByLabelText(/Priya Studio/));
-    expect(screen.getByText("6 pairs to rate.")).toBeTruthy();
-    fireEvent.click(screen.getByLabelText(/Priya Studio/));
-    fireEvent.click(screen.getByRole("button", { name: "Start the round" }));
-    await waitFor(() =>
-      expect(JSON.parse(page.calls.find((call) => call.method === "POST")?.body ?? "{}")).toMatchObject({
-        cartesia_voice_ids: [],
-        sarvam_voice_ids: ["anushka"],
-        gnani_voice_ids: ["gnani-v3-lakshmi"],
-      }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: /Telugu test/ }));
+    expect(await screen.findByText(/2 Sarvam and 1 Gnani voices/)).toBeTruthy();
   });
 });

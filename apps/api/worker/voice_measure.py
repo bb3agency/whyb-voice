@@ -98,7 +98,7 @@ def business() -> MadeUpBusiness:
 async def _voice(request: MeasureRequest, language: str) -> str:
     """Our catalogue id of the voice to measure: the one asked for, else the one a new agent
     gets (the admin's default agent voice, else a Studio voice, else a Clear one), always among
-    the voices clients are offered today. A Gnani or Koyal voice asked for by name is measured as
+    the voices clients are offered today. A Koyal voice asked for by name is measured as
     soon as our account there is saved, because its delay is what an operator wants to know before
     switching it on."""
     engine = engine_named(ENGINE)

@@ -18534,8 +18534,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The Cartesia, Sarvam and Gnani voices a round may use (admin realm)
-         * @description Cartesia: the Studio voices added under Voices. Sarvam and Gnani: every Clear voice of theirs the last voice sync listed, added or not.
+         * The Cartesia and Sarvam voices a round may use (admin realm)
+         * @description Cartesia: the Studio voices added under Voices. Sarvam: every Clear voice the last voice sync listed, added or not.
          */
         get: operations["get_voices_v1_ops_voice_comparison_voices_get"];
         put?: never;
@@ -18576,23 +18576,6 @@ export interface paths {
          * @description The line as the caller hears it, in the language's own letters, or null for the shipped one. A line of our own call loop is said on the next call; a line of the agents' republishes every live agent with it. Requires `X-Confirm-Action: change_voice_line:<line>:<language>`.
          */
         put: operations["change_voice_line_v1_ops_voice_lines__line___language__put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/ops/voices/gnani-voices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What is left to do before Gnani's voices can be offered */
-        get: operations["gnani_voices_v1_ops_voices_gnani_voices_get"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -27383,7 +27366,7 @@ export interface components {
         };
         /**
          * ClearCompanyOut
-         * @description The voices of Gnani, or of Koyal, on the Clear level: the switch and what stands before
+         * @description The voices of a company beside Sarvam on the Clear level: the switch and what stands before
          *     it.
          */
         ClearCompanyOut: {
@@ -52248,8 +52231,6 @@ export interface components {
         VoiceComparisonRoundIn: {
             /** Cartesia Voice Ids */
             cartesia_voice_ids?: string[];
-            /** Gnani Voice Ids */
-            gnani_voice_ids?: string[];
             /** Language */
             language?: string | null;
             /** Sarvam Voice Ids */
@@ -52334,8 +52315,6 @@ export interface components {
         VoiceComparisonSetupOut: {
             /** Cartesia Ready */
             cartesia_ready: boolean;
-            /** Gnani Ready */
-            gnani_ready: boolean;
             /** Sarvam Ready */
             sarvam_ready: boolean;
             /** Steps */
@@ -52392,8 +52371,6 @@ export interface components {
         VoiceComparisonVoicesOut: {
             /** Cartesia */
             cartesia: components["schemas"]["VoiceComparisonCandidateOut"][];
-            /** Gnani */
-            gnani: components["schemas"]["VoiceComparisonCandidateOut"][];
             /** Sarvam */
             sarvam: components["schemas"]["VoiceComparisonCandidateOut"][];
         };
@@ -88786,35 +88763,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceLinesOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    gnani_voices_v1_ops_voices_gnani_voices_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClearCompanyOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

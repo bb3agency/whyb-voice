@@ -129,6 +129,13 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         "EXOTEL_API_TOKEN",
         "EXOTEL_FLOW_ID",
         "EXOTEL_FLOW_TRANSFERS",
+        # Gnani, the extra Clear voice company (D-1409).
+        "GNANI_API_KEY",
+        "GNANI_CONNECTIONS_SPARE",
+        "GNANI_CONNECTION_LIMIT",
+        "GNANI_DISCLOSED",
+        "GNANI_TEST_TENANT_IDS",
+        "GNANI_VOICES_ENABLED",
         # The hand-over the person took with a key, never switched on (D-1380).
         "WARM_HAND_OVER_ACCEPT_KEY",
         "WARM_HAND_OVER_ACCEPT_SECONDS",
@@ -176,8 +183,7 @@ RETIRED_ENV_KEYS: Mapping[str, str] = MappingProxyType(
         "BOLNA_TTS_CREDENTIAL_NAME": "D-639",
         # D-642 deleted the during-call action address nothing served after D-639.
         "ACTIONS_CALLBACK_BASE_URL": "D-642",
-        # D-763 deleted these settings with the code that read them (`GNANI_API_KEY` is a setting
-        # again since D-1141).
+        # D-763 deleted these settings with the code that read them.
         "AZURE_OPENAI_DEPLOYMENTS": "D-763",
         "CARRIER_CLAIM_SECRET": "D-763",
         "CARRIER_CPS": "D-763",
@@ -555,39 +561,27 @@ class Settings(BaseSettings):
     #: (D-1097). Not `sarvam_api_key`, which reads raw transcripts for extraction, so either can be
     #: replaced or limited without the other.
     sarvam_voice_api_key: str | None = None
-    #: A Gnani key (app.gnani.ai), for the Clear voices our own call loop speaks on it. Used only
-    #: while `gnani_voices_enabled`, or by the accounts of `gnani_test_tenant_ids`.
-    gnani_api_key: str | None = None
-    #: Clients may be offered Gnani's voices and calls may speak on them. Off until an operator has
-    #: the key, the price, a voice and the founder's word on the disclosure. Turned off with agents
-    #: on them, their calls speak in a Sarvam voice of the same gender.
-    gnani_voices_enabled: bool = False
-    #: Clients have been told that Gnani will be sent what their agents say (DPA clause 5), as an
-    #: operator records it. `gnani_voices_enabled` cannot be switched on before.
-    gnani_disclosed: bool = False
-    #: The accounts that may choose and speak with Gnani's voices before they are on for every
-    #: client, so that somebody can hear them on a real phone: comma-separated ids, ours or ones
-    #: that agreed, because clients at large have not been told yet. A string
-    #: because `platform_settings` stores scalars; a malformed id is dropped.
-    gnani_test_tenant_ids: str | None = Field(default=None, max_length=2000)
-    #: How many Gnani sockets our account may hold at once (20 on their Free and Pay as you go
-    #: plans: docs.gnani.ai `resources/limits-and-billing`, read 19 Dec 2026; an Enterprise contract
-    #: states its own), and how many of them are left free: a caller who cuts in is given a new
-    #: socket while the old one is being closed, and the two count together for a moment.
-    gnani_connection_limit: int = Field(default=20, ge=1, le=10_000)
-    gnani_connections_spare: int = Field(default=2, ge=0, le=100)
     #: The Plivo sub-account that only speaks, with an id and a token of its own. Never
     #: `plivo_auth_id`: that one places calls and spends our balance, and the call loop is sent this
     #: one (`engine/koyal_voices`).
     plivo_speech_auth_id: str | None = Field(default=None, max_length=64)
     plivo_speech_auth_token: str | None = Field(default=None, max_length=128)
-    #: Plivo's Koyal voices for Clear, as the five settings of Gnani's above. Plivo lets a main
-    #: account and its sub-accounts hold 50 sockets and speech requests at once, counted together
-    #: (www.plivo.com/docs/models/text-to-speech/concepts/concurrency, read 19 Dec 2026); the spare
-    #: ones are for voice samples and openings made ahead.
+    #: Clients may be offered Plivo's Koyal voices for Clear, and calls may speak on them. Off until
+    #: an operator has the account, the price, a voice and the founder's word on the disclosure.
+    #: Turned off with agents on them, their calls speak in a Sarvam voice of the same gender.
     koyal_voices_enabled: bool = False
+    #: Clients have been told that it will be sent what their agents say (DPA clause 5), as an
+    #: operator records it. `koyal_voices_enabled` cannot be switched on before.
     koyal_disclosed: bool = False
+    #: The accounts that may choose and speak with its voices before they are on for every client,
+    #: so that somebody can hear them on a real phone: comma-separated ids, ours or ones that
+    #: agreed, because clients at large have not been told yet. A string because
+    #: `platform_settings` stores scalars; a malformed id is dropped.
     koyal_test_tenant_ids: str | None = Field(default=None, max_length=2000)
+    #: How many sockets our account may hold at once, and how many of them are left free. Plivo lets
+    #: a main account and its sub-accounts hold 50 sockets and speech requests at once, counted
+    #: together (www.plivo.com/docs/models/text-to-speech/concepts/concurrency, read 19 Dec 2026);
+    #: the spare ones are for voice samples and openings made ahead.
     koyal_connection_limit: int = Field(default=50, ge=1, le=10_000)
     koyal_connections_spare: int = Field(default=5, ge=0, le=100)
     #: How far, in percent, the characters Plivo billed in a day may sit from the ones we recorded
@@ -837,7 +831,7 @@ class Settings(BaseSettings):
     #: 5), as an operator records it. `public_lookup_enabled` cannot be switched on before.
     public_lookup_disclosed: bool = False
     #: The accounts whose agents may look things up before every client's may, as
-    #: `gnani_test_tenant_ids` is for a voice.
+    #: `koyal_test_tenant_ids` is for a voice.
     public_lookup_test_tenant_ids: str | None = Field(default=None, max_length=2000)
     brave_search_api_key: str | None = None
     open_meteo_api_key: str | None = None
@@ -895,8 +889,8 @@ class Settings(BaseSettings):
     #: 5.0 s); a call with nothing said either way ends after `idle_seconds`
     #: (`pipeline/pipeline-idle-detection.md:60`, 300; 0 never); a stalled call is reported
     #: after `heartbeat_seconds` (`pipeline/heartbeats.md:69`, 10; 0 never). `voice_failover`
-    #: lets a Studio, Gnani or Koyal voice that fails be stood in for by a Sarvam voice instead of
-    #: ending the call. `first_sound_ms` is how long a Gnani or Koyal voice has to begin a sentence
+    #: lets a Studio or Koyal voice that fails be stood in for by a Sarvam voice instead of
+    #: ending the call. `first_sound_ms` is how long a Koyal voice has to begin a sentence
     #: before the stand-in says it: under the 1.5 s a filler line waits by default, and over what
     #: any voice we have timed takes.
     own_loop_voicemail_hold_opening: bool = True

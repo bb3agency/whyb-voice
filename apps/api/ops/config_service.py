@@ -683,7 +683,7 @@ _PLATFORM_LINE_LOCK = "platform_config:platform_lines"
 
 
 async def _refuse_speech_company(session: AsyncSession, key: str, stored: Any) -> None:
-    """Gnani's and Koyal's voices and Mayna's hearing go on only once everything before them is
+    """Koyal's voices and Mayna's hearing go on only once everything before them is
     done, and Plivo's speech account is never the one that holds our numbers."""
     from apps.api.agents.company_offer import assert_may_be_tested, assert_may_switch_on
     from apps.api.engine.clear_companies import COMPANIES
@@ -748,7 +748,6 @@ ORDERED_PAIRS: Final[tuple[tuple[str, str], ...]] = (
 #: What is kept free of a limit, and the limit. A call may take the limit less what is kept free
 #: (`worker/voice_places.places`), so the two equal is a company no call ever uses.
 LEFT_FREE_OF: Final[tuple[tuple[str, str], ...]] = (
-    ("gnani_connections_spare", "gnani_connection_limit"),
     ("koyal_connections_spare", "koyal_connection_limit"),
     ("mayna_connections_spare", "mayna_connection_limit"),
 )

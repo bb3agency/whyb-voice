@@ -16,8 +16,7 @@
  *   POST   /v1/ops/voices/hosted/preview           upload a preview clip
  *   POST   /v1/ops/voices/hosted/preview/fetch     store the platform's own preview
  *   GET    /v1/ops/voices/studio-voices           whether Studio can be sold yet
- *   GET    /v1/ops/voices/gnani-voices            what is left before Gnani's voices are offered
- *   GET    /v1/ops/voices/koyal-voices            the same for Plivo's Koyal
+ *   GET    /v1/ops/voices/koyal-voices            what is left before Plivo's Koyal voices are offered
  *   GET    /v1/ops/voices/own-model/cache-shares  each listed call's input served from cache
  *
  * The Voices page reads the hosted list and branches on `available`: the fake engine in tests
@@ -55,7 +54,7 @@ export type HostedVoiceWrite = Schemas["HostedVoiceWriteOut"];
 export type StudioVoices = Schemas["StudioVoicesOut"];
 export type ClearCompany = Schemas["ClearCompanyOut"];
 /** A company whose voices are Clear beside Sarvam's, on our own call loop. */
-export type ClearCompanyKey = "gnani" | "koyal";
+export type ClearCompanyKey = "koyal";
 /** Mayna in Sarvam's place for hearing callers. */
 export type MaynaHearing = Schemas["MaynaHearingOut"];
 export type FetchPreviewIn = Schemas["FetchPreviewIn"];
@@ -74,7 +73,6 @@ export const OPS_CLONE_CONSENT_PATH = "/v1/ops/voices/hosted/clone-consent";
 export const OPS_CLONE_CONSENT_DOCUMENT_PATH = "/v1/ops/voices/hosted/clone-consent/document";
 export const OPS_STUDIO_VOICES_PATH = "/v1/ops/voices/studio-voices";
 export const OPS_CLEAR_COMPANY_PATHS: Record<ClearCompanyKey, string> = {
-  gnani: "/v1/ops/voices/gnani-voices",
   koyal: "/v1/ops/voices/koyal-voices",
 };
 export const OPS_MAYNA_HEARING_PATH = "/v1/ops/voices/mayna-hearing";

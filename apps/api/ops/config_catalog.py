@@ -241,7 +241,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "urgent_judgement_retry_minutes": ControlHint(
         kind="duration", unit="minutes", help="5 to 1,440."
     ),
-    "gnani_test_tenant_ids": ControlHint(kind="entity_picker", source="tenants", multiple=True),
     "public_lookup_test_tenant_ids": ControlHint(
         kind="entity_picker", source="tenants", multiple=True
     ),

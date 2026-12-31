@@ -21,7 +21,7 @@ from apps.api.engine.own_stack import clear_voice_id
 from apps.api.engine.pipecat import PipecatEngine
 from apps.workers import storage, voice_levels
 from sqlalchemy import text
-from tests.gnani_calls_test import _open
+from tests.company_voice_support import opened
 from tests.hosted_voice_fakes import CatalogueRows, HostingEngine, selected
 from tests.own_call_loop_test import carrier, config, loop, make_place
 from tests.own_loop_fakes import FakeCarrier
@@ -133,13 +133,13 @@ async def test_a_call_is_told_what_its_voice_and_its_stand_in_need(
     await _put(own, "-33.00")
     await _put(behind, "-16.50")
     place = await make_place(engine_voice_id=None, engine_byok_voice_id=voice)
-    speaking = (await _open(loop, place, voices=["sarvam", "cartesia"]))["speaking"]
+    speaking = (await opened(loop, place, voices=["sarvam", "cartesia"]))["speaking"]
     assert speaking["provider"] == "cartesia"
     assert (speaking["gain_db"], speaking["stand_in"]["gain_db"]) == (15.0, -1.5)
     # The level aimed for is a live setting: the next call has it, with nothing measured again.
     monkeypatch.setattr(get_settings(), "own_loop_voice_lift_most_db", 10)
     again = await make_place(engine_voice_id=None, engine_byok_voice_id=voice)
-    assert (await _open(loop, again, voices=["sarvam", "cartesia"]))["speaking"]["gain_db"] == 10.0
+    assert (await opened(loop, again, voices=["sarvam", "cartesia"]))["speaking"]["gain_db"] == 10.0
 
 
 async def test_a_call_in_a_clear_voice_nobody_measured_is_told_nothing(
@@ -150,7 +150,7 @@ async def test_a_call_in_a_clear_voice_nobody_measured_is_told_nothing(
     await _put(measured, "-20.00")
     for vendor, gain in (("sarvam-v3-lv1", 2.0), ("sarvam-v3-lv2", None)):
         place = await make_place(engine_voice_id=vendor)
-        speaking = (await _open(loop, place, voices=["sarvam"]))["speaking"]
+        speaking = (await opened(loop, place, voices=["sarvam"]))["speaking"]
         assert (speaking["voice"], speaking["gain_db"]) == (vendor.rsplit("-", 1)[1], gain)
     assert (await _held(not_yet))[0] is None
 

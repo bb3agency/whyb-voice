@@ -230,8 +230,8 @@ def _is_clear_here(engine: EngineName, row: HostedVoiceRow) -> bool:
         and row.sold
         and row.withdrawn_at is None
         and speaks_here(engine, row.voice_id)
-        # A Gnani or Koyal voice is on this screen once it is one every client may be offered; until
-        # then the Voices page has its steps.
+        # A Koyal voice is on this screen once it is one every client may be offered; until then the
+        # Voices page has its steps.
         and (company is None or company.ready(None))
     )
 
@@ -434,7 +434,6 @@ _OWN_ACCOUNTS: Final[tuple[tuple[str, str], ...]] = (
     ("sarvam_voice_api_key", "Sarvam, hearing and Clear voices"),
     ("gemini_api_key", "Google, the answers"),
     ("cartesia_api_key", "Cartesia, Studio voices"),
-    ("gnani_api_key", "Gnani, Clear voices"),
     ("plivo_speech_auth_token", "Plivo speech, Clear voices and Mayna"),
 )
 _KEY_ANSWERS: Final[dict[ProbeOutcome, str]] = {

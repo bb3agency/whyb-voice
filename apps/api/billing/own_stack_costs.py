@@ -45,13 +45,10 @@ SARVAM_HEARING_INR_PER_MIN: Final = Decimal("0.49")
 SARVAM_SPEECH_INR_PER_KCHAR: Final = MappingProxyType(
     {"bulbul:v4-flash": Decimal("2.00"), "bulbul:v3": Decimal("3.00")}
 )
-#: Gnani's, for every voice and model: "₹18 per 10,000 characters of `text`", prices excluding GST
-#: (docs.gnani.ai `resources/limits-and-billing`). Under Sarvam's cheapest, so
-#: the Clear floor, struck on Sarvam's voice, holds for a call on a Gnani one.
-GNANI_SPEECH_INR_PER_KCHAR: Final = Decimal("1.80")
 #: Koyal's, for every voice: ₹0.65 per 1,000 characters of all text sent, spoken or cancelled, on an
 #: Indian account, before GST (Plivo support, 19 Dec 2026, relayed by the founder; the same figure
-#: in our console). Under Sarvam's cheapest too.
+#: in our console). Under Sarvam's cheapest, so the Clear floor, struck on Sarvam's voice, holds for
+#: a call on a Koyal one.
 KOYAL_SPEECH_INR_PER_KCHAR: Final = Decimal("0.65")
 
 
@@ -67,11 +64,6 @@ class PublishedSpeech:
 
 PUBLISHED_SPEECH: Final[Mapping[str, PublishedSpeech]] = MappingProxyType(
     {
-        "gnani": PublishedSpeech(
-            GNANI_SPEECH_INR_PER_KCHAR,
-            date(2026, 12, 19),
-            "https://docs.gnani.ai/resources/limits-and-billing",
-        ),
         "plivo": PublishedSpeech(
             KOYAL_SPEECH_INR_PER_KCHAR,
             date(2026, 12, 19),
@@ -235,7 +227,6 @@ def parts_total(parts: tuple[MinutePart, ...]) -> Decimal:
 
 
 __all__ = [
-    "GNANI_SPEECH_INR_PER_KCHAR",
     "KOYAL_SPEECH_INR_PER_KCHAR",
     "MAYNA_HEARING_INR_PER_MIN",
     "PLIVO_LINE_INR_PER_MIN",

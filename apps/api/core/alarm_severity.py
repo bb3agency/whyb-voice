@@ -439,8 +439,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_stream_failed": "attention",
     "voice_recording_lost": "attention",
     # Callers heard every word, in the stand-in's voice (`worker/voice_places`).
-    "gnani_places_short": "attention",
-    "gnani_voice_stood_in": "attention",
     "koyal_places_short": "attention",
     "koyal_voice_stood_in": "attention",
     # Sarvam heard every word (`worker/voice_places`).

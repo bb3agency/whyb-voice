@@ -21,6 +21,8 @@ PACE: Final = (0.7, 1.2)
 VOLUME: Final = (0.5, 2.0)
 #: The most one reply may hold; what is past it is dropped.
 TEXT_MAX: Final = 20_000
+#: What a call asks for at once: a longer text is sent in parts.
+PART_MAX: Final = 2048
 #: The option that names a pronunciation dictionary, and the `param` of the refusal when Plivo no
 #: longer has it. The words are fine then, and are asked for again without it.
 DICTIONARY: Final = "pronunciation_dictionary_id"
@@ -39,6 +41,20 @@ def authorization(auth_id: str, token: str) -> dict[str, str]:
 
 def readable(text: str) -> str:
     return text.translate(_PHONEME_MARKS).strip()
+
+
+def parts(text: str) -> list[str]:
+    """`text` cut where a sentence or a word ends, each part no longer than `PART_MAX`."""
+    cut: list[str] = []
+    left = text
+    while len(left) > PART_MAX:
+        head = left[:PART_MAX]
+        at = max(head.rfind(mark) for mark in (". ", "? ", "! ", "। "))
+        at = at + 1 if at > 0 else head.rfind(" ")
+        at = at if at > 0 else PART_MAX
+        cut.append(left[:at].strip())
+        left = left[at:].strip()
+    return [*cut, left] if left else cut
 
 
 def base_language(tag: str) -> str:
@@ -81,6 +97,7 @@ __all__ = [
     "DICTIONARY",
     "MODEL",
     "PACE",
+    "PART_MAX",
     "PROVIDER",
     "SUBACCOUNT_PREFIX",
     "TEXT_MAX",
@@ -88,6 +105,7 @@ __all__ = [
     "authorization",
     "base_language",
     "options",
+    "parts",
     "phone_audio",
     "readable",
     "speaks",

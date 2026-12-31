@@ -6,12 +6,12 @@ in the same table (`platform_voice_catalog`) and are told apart by their id, whi
 namespaced by where the voice comes from:
 
 * `engine:<id>` — a Clear voice: Sarvam's Bulbul on our key (`engine/own_stack.clear_voice_id`),
-  or Gnani's Timbre (`own_stack.gnani_voice_id`), which only our own call loop speaks and only an
+  or Plivo's Koyal (`own_stack.koyal_voice_id`), which only our own call loop speaks and only an
   operator's switch offers, to everybody or to the accounts that test it
   (`engine/clear_companies.ClearCompany.ready`); cached under the band the Clear
-  minute is priced at (`engine_minutes.clear_rate_key`). Rows of the voices of the engine D-1124
-  removed stay in the table for history; no engine speaks them (`speaks_here`), so none is sold or
-  offered.
+  minute is priced at (`engine_minutes.clear_rate_key`). Rows of the voices of the engine D-1124 and
+  the company D-1409 removed stay in the table for history; no engine speaks them (`speaks_here`),
+  so none is sold or offered.
 * `byok:<id>` — a voice of our Cartesia key, sold as STUDIO and metered at the own-voice rate
   (`billing/engine_minutes.own_voice_rate_key`) plus Cartesia's own charge to our key.
 
@@ -165,8 +165,8 @@ def is_own_stack_clear(voice_id: str | None) -> bool:
 
 def speaks_here(engine: str, voice_id: str | None) -> bool:
     """Can `engine` speak this hosted voice? Studio voices are ours on every engine, and so is
-    a Sarvam Clear voice; a Gnani or Koyal one is our own loop's alone; any other `engine:`
-    voice is the engine's D-1124 removed, spoken nowhere. The fake speaks
+    a Sarvam Clear voice; a Koyal one is our own loop's alone; any other `engine:`
+    voice is of an engine or a company we removed, spoken nowhere. The fake speaks
     whatever a test gives it."""
     ref = parse_hosted_voice_id(voice_id)
     if ref is None or ref.source == "byok" or engine == "fake":
@@ -194,7 +194,7 @@ def rung_of_source(engine: str, source: HostedVoiceSource) -> VoiceTier:
 
 
 def voice_not_sold(row: HostedVoiceRow) -> ProblemError:
-    """A voice no engine of ours speaks: a row the engine D-1124 removed listed."""
+    """A voice no engine of ours speaks: a row of an engine or a company we removed."""
     return ProblemError(
         kind="business_rule",
         code="voice_not_sold",
@@ -704,8 +704,8 @@ class HostedVoiceRow:
 
     @property
     def priced_by(self) -> frozenset[str]:
-        """Every attested figure a call on this voice is costed at (`attested_rate_keys`). A Gnani
-        or Koyal voice is paid for by the character beside a minute without a voice, and its calls
+        """Every attested figure a call on this voice is costed at (`attested_rate_keys`). A
+        Koyal voice is paid for by the character beside a minute without a voice, and its calls
         are spoken in Sarvam's when it cannot be used, which is the Clear minute."""
         company = clear_company(self.voice_id)
         if company is None:
@@ -736,7 +736,7 @@ class HostedVoiceRow:
         )
 
     def offered_to(self, tenant_id: UUID | None) -> bool:
-        """Ground zero of the client offer: keepable, and added and enabled, and for a Gnani or
+        """Ground zero of the client offer: keepable, and added and enabled, and for a
         Koyal voice one this account may use, in a language we sell. None is clients at large. An
         agent already on such a voice keeps it when its account may not: its calls speak in a
         Sarvam voice."""

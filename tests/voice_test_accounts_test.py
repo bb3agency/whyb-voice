@@ -1,9 +1,11 @@
-"""Gnani voices on the accounts an operator names for testing, before clients have been told: those
-accounts choose, hear and speak with them, and no other account ever sees them."""
+"""A new voice company on the accounts an operator names for testing, before clients have been told:
+those accounts choose, hear and speak with its voices, and no other account ever sees them. And its
+switch, which waits for everything before it."""
 
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -19,25 +21,33 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import engine_named, on_engine
-from apps.api.engine.clear_companies import GNANI, heard_voice_id
+from apps.api.engine.clear_companies import KOYAL, heard_voice_id
 from apps.api.healer import voice as healer_voice
 from apps.api.main import app
+from apps.api.ops.config_service import set_value
 from apps.api.worker import voice_places
 from apps.workers import storage
 from sqlalchemy import text
-from tests.gnani_calls_test import _no_places_taken, _open
-from tests.gnani_voices_test import EVERY_PRICE, WOMAN, gnani_row, rows
+from tests.company_voice_support import opened
 from tests.hosted_voice_fakes import CatalogueRows
+from tests.koyal_voices_test import (
+    EVERY_PRICE,
+    MAN,
+    _no_places_taken,
+    account,
+    koyal_row,
+    rows,
+)
 from tests.own_call_loop_test import Place, carrier, loop, make_place
 from tests.own_loop_fakes import FakeCarrier
 
 #: Fixtures of other files, used here by name.
-__all__ = ["_no_places_taken", "carrier", "loop", "rows"]
+__all__ = ["_no_places_taken", "account", "carrier", "loop", "rows"]
 
 pytestmark = pytest.mark.rls
 
-KEY = "gnani_test_tenant_ids"
-VOICE = f"engine:{WOMAN}"
+KEY = "koyal_test_tenant_ids"
+VOICE = f"engine:{MAN}"
 
 
 def _readiness(**over: Any) -> company_offer.CompanyReadiness:
@@ -50,7 +60,7 @@ def _readiness(**over: Any) -> company_offer.CompanyReadiness:
         "voices_on": 1,
         "disclosed": False,
     }
-    return company_offer.CompanyReadiness(company=GNANI, **{**done, **over})
+    return company_offer.CompanyReadiness(company=KOYAL, **{**done, **over})
 
 
 def _is(monkeypatch: pytest.MonkeyPatch, found: company_offer.CompanyReadiness) -> None:
@@ -61,9 +71,8 @@ def _is(monkeypatch: pytest.MonkeyPatch, found: company_offer.CompanyReadiness) 
 
 
 @pytest.fixture
-def named(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Our key saved, the voices off for clients, and the accounts given named for testing."""
-    monkeypatch.setattr(get_settings(), "gnani_api_key", "gn-test")
+def named(account: None, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Our account saved, the voices off for clients, and the accounts given named for testing."""
 
     async def every_price(*_a: Any, **_kw: Any) -> frozenset[str]:
         return EVERY_PRICE
@@ -92,7 +101,7 @@ async def test_another_client_never_sees_hears_or_chooses_them(
     named: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    await gnani_row(rows, WOMAN)
+    await koyal_row(rows, MAN)
     async with admin_session() as session:
         await record_preview(
             session, voice_id=VOICE, object_key="k", content_type="audio/mpeg", source="vendor"
@@ -149,9 +158,9 @@ async def test_another_client_never_sees_hears_or_chooses_them(
 def test_the_one_question_is_asked_of_the_key_first(named: Any) -> None:
     ours, theirs = uuid.uuid4(), uuid.uuid4()
     named(ours)
-    assert GNANI.ready(ours) and not GNANI.ready(theirs) and not GNANI.ready(None)
-    get_settings().gnani_api_key = ""
-    assert not GNANI.ready(ours)
+    assert KOYAL.ready(ours) and not KOYAL.ready(theirs) and not KOYAL.ready(None)
+    get_settings().plivo_speech_auth_token = ""
+    assert not KOYAL.ready(ours)
 
 
 # --- naming them ----------------------------------------------------------------------------------
@@ -164,7 +173,7 @@ async def test_an_account_is_named_once_its_calls_can_be_spoken_and_costed(
 
     async def save(value: str | None) -> None:
         async with untenanted_session() as session:
-            await company_offer.assert_may_be_tested(session, GNANI, value)
+            await company_offer.assert_may_be_tested(session, KOYAL, value)
 
     # Clients not having been told does not stand in the way, and everything else does.
     _is(monkeypatch, _readiness())
@@ -237,17 +246,17 @@ async def test_the_list_is_saved_with_a_confirmation_and_a_record(
 
 
 async def _speaking(loop: httpx.AsyncClient, place: Place) -> str:
-    session = await _open(loop, place)
-    await voice_places.give_back(GNANI, session["engine_call_id"])
+    session = await opened(loop, place)
+    await voice_places.give_back(KOYAL, session["engine_call_id"])
     return str(session["speaking"]["provider"])
 
 
-async def test_a_named_accounts_calls_speak_with_gnani_until_it_is_taken_off(
+async def test_a_named_accounts_calls_speak_with_it_until_it_is_taken_off(
     carrier: FakeCarrier, loop: httpx.AsyncClient, named: Any
 ) -> None:
     ours, theirs = (
-        await make_place(engine_voice_id=WOMAN),
-        await make_place(engine_voice_id=WOMAN),
+        await make_place(engine_voice_id=MAN),
+        await make_place(engine_voice_id=MAN),
     )
     for place in (ours, theirs):
         async with tenant_session(place.tenant) as session:
@@ -256,10 +265,10 @@ async def test_a_named_accounts_calls_speak_with_gnani_until_it_is_taken_off(
                 {"v": VOICE, "a": place.agent},
             )
     named(ours.tenant)
-    assert (await _speaking(loop, ours), await _speaking(loop, theirs)) == ("gnani", "sarvam")
+    assert (await _speaking(loop, ours), await _speaking(loop, theirs)) == ("plivo", "sarvam")
 
     async def to_change() -> set[UUID]:
-        found = await agents_without_their_voice(GNANI, limit=100_000)
+        found = await agents_without_their_voice(KOYAL, limit=100_000)
         return {agent.agent_id for agent in found} & {ours.agent, theirs.agent}
 
     assert await to_change() == {theirs.agent}
@@ -273,8 +282,8 @@ async def test_a_named_accounts_calls_speak_with_gnani_until_it_is_taken_off(
 def test_what_callers_hear_for_a_voice_their_account_may_not_use(named: Any) -> None:
     ours = uuid.uuid4()
     named(ours)
-    assert heard_voice_id(WOMAN, ours) == WOMAN
-    stand_in = heard_voice_id(WOMAN, uuid.uuid4())
+    assert heard_voice_id(MAN, ours) == MAN
+    stand_in = heard_voice_id(MAN, uuid.uuid4())
     assert stand_in.startswith("sarvam-v3-") and heard_voice_id(stand_in, None) == stand_in
     assert healer_voice.heard_voice("byok:meera", ours, "te-IN") == "byok:meera"
 
@@ -282,13 +291,44 @@ def test_what_callers_hear_for_a_voice_their_account_may_not_use(named: Any) -> 
 async def test_the_card_names_the_accounts_and_the_agents_to_change(
     carrier: FakeCarrier, rows: CatalogueRows, named: Any
 ) -> None:
-    from apps.api.ops.hosted_voice_routes import gnani_voices
+    from apps.api.ops.hosted_voice_routes import koyal_voices
 
     ours = (await make_place()).tenant
     named(ours, uuid.uuid4())
     with on_engine("pipecat"):
         async with untenanted_session() as session:
-            card = await gnani_voices(session, _client(None))
+            card = await koyal_voices(session, _client(None))
     assert [account.tenant_id for account in card.test_accounts] == [str(ours)]
     assert card.test_accounts[0].name == "Own Loop Stores" and not card.enabled
-    assert "Tell clients about Gnani" in card.missing[-1]
+    assert "Tell clients about Koyal" in card.missing[-1]
+
+
+# --- the switch for every client ------------------------------------------------------------------
+
+
+async def test_the_switch_is_refused_until_nothing_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    nothing = _readiness(
+        key_saved=False, price_inr_per_kchar=None, minutes_attested=False, voices_on=0
+    )
+    assert len(nothing.missing) == 5 and not nothing.ready
+    _is(monkeypatch, nothing)
+    async with untenanted_session() as session:
+        with pytest.raises(ProblemError) as refused:
+            await set_value(
+                session,
+                key="koyal_voices_enabled",
+                value=True,
+                actor_id=uuid.uuid4(),
+                note="testing",
+                expected_revision=0,
+            )
+        # Off is always allowed.
+        await company_offer.assert_may_switch_on(session, KOYAL, False)
+    assert refused.value.code == "clear_company_not_ready"
+    assert "Koyal account" in (refused.value.remediation or "")
+
+    _is(monkeypatch, _readiness(price_inr_per_kchar=Decimal("0.65"), disclosed=True))
+    async with untenanted_session() as session:
+        await company_offer.assert_may_switch_on(session, KOYAL, True)

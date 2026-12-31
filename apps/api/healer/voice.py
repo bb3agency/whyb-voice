@@ -15,7 +15,7 @@ This module holds the facts the playbook (`workers/voice_fallback`) decides on:
 * **The failure domain** of a voice: every Studio voice speaks on our one Cartesia key, so
   they fail together and a Studio agent's backup is a Clear voice. A Clear voice of the
   platform's own is its own catalogue voice, so its backup is Studio or another Clear voice;
-  on the engines that run on our keys every Sarvam voice speaks on one key, and every Gnani
+  on the engines that run on our keys every Sarvam voice speaks on one key, and every Koyal
   voice on another, so each can back the other on the rung the client pays for, before Studio.
 * **The backup voices** (`backup_voices`): the agent's working voices outside the failed
   domain, newest first, then the voices an operator added and enabled for clients
@@ -65,7 +65,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.engine.acting import acting_engine_name
 from apps.api.engine.catalogue import HostsVoices
-from apps.api.engine.clear_companies import GNANI, KOYAL, heard_voice_id
+from apps.api.engine.clear_companies import KOYAL, heard_voice_id
 from apps.api.engine.hosted_platform import engine_platform_label
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.healer.health import HEARD_SQL, SPOKE_SQL, call_check_params
@@ -78,10 +78,8 @@ OWN_VOICE_DOMAIN: Final = "own_voice_key"
 #: The one every Sarvam voice shares on the engines that speak them on our key, and those of the
 #: other Clear companies.
 OWN_CLEAR_DOMAIN: Final = "own_clear_voice_key"
-OWN_GNANI_DOMAIN: Final = "own_gnani_voice_key"
 OWN_KOYAL_DOMAIN: Final = "own_koyal_voice_key"
 _COMPANY_DOMAINS: Final = {
-    GNANI.provider: OWN_GNANI_DOMAIN,
     KOYAL.provider: OWN_KOYAL_DOMAIN,
 }
 
@@ -102,9 +100,9 @@ def failure_domain(voice_id: str | None) -> str:
 
 
 def heard_voice(voice_id: str, tenant_id: UUID, language: str) -> str:
-    """The voice whose sound failed: an agent on a Gnani or Koyal voice its account may not use, or
-    that does not speak the agent's language, is heard in the Sarvam stand-in, so that is the
-    company to ask and to move away from."""
+    """The voice whose sound failed: an agent on a Koyal voice its account may not use, or that does
+    not speak the agent's language, or on a voice whose company we removed, is heard in the Sarvam
+    stand-in, so that is the company to ask and to move away from."""
     ref = parse_hosted_voice_id(voice_id)
     if ref is None or ref.source != "engine":
         return voice_id
@@ -295,8 +293,7 @@ class Probe:
 
 
 #: What a company answers for a key it does not take (403 at Sarvam) or an account that has run
-#: dry (402; docs.sarvam.ai "Errors and troubleshooting" and docs.gnani.ai
-#: `api/introduction/errors`, both read 19 Dec 2026).
+#: dry (402; docs.sarvam.ai "Errors and troubleshooting", read 19 Dec 2026).
 _ACCOUNT_REFUSED: Final = frozenset({401, 402, 403})
 
 
@@ -317,7 +314,7 @@ def probe_line(*, language: str, direction: str, business: str) -> str | None:
 
 def hears_callers(voice_id: str | None) -> bool:
     """Is this voice's company the one that hears every caller? Then its refusing our account is
-    not put right by another voice. Gnani, Koyal and Cartesia only speak."""
+    not put right by another voice. Koyal and Cartesia only speak."""
     return failure_domain(voice_id) == OWN_CLEAR_DOMAIN
 
 
@@ -366,7 +363,6 @@ async def probe_voice(voice_id: str, agent: AgentVoice) -> Probe:
 
 __all__ = [
     "OWN_CLEAR_DOMAIN",
-    "OWN_GNANI_DOMAIN",
     "OWN_KOYAL_DOMAIN",
     "OWN_VOICE_DOMAIN",
     "AgentVoice",

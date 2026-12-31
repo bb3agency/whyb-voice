@@ -71,7 +71,6 @@ from apps.api.engine.clear_companies import StandIn, stand_in_for
 from apps.api.engine.in_call_actions import CALL_ID_HEADER, SECRET_HEADER
 from apps.api.engine.own_stack import (
     CLEAR_PROVIDER,
-    GNANI_PROVIDER,
     KOYAL_PROVIDER,
     STUDIO_PROVIDER,
     SpokenVoice,
@@ -134,7 +133,6 @@ def prompt_digest(prompt: str) -> str:
 _PROVIDERS: Final[dict[str, SpeechProvider]] = {
     CLEAR_PROVIDER: "sarvam",
     STUDIO_PROVIDER: "cartesia",
-    GNANI_PROVIDER: "gnani",
     KOYAL_PROVIDER: "plivo",
 }
 
@@ -148,12 +146,12 @@ def _speaking(
     gender: Literal["male", "female"] | None = None,
     gains: Mapping[str, float] | None = None,
 ) -> SpeakingConfig:
-    """`own_voice` False: a Gnani or Koyal voice that cannot be used now is spoken by its stand-in
+    """`own_voice` False: a Koyal voice that cannot be used now is spoken by its stand-in
     from the first word. `studio_gender`: of a Studio voice, whose id does not say it. `gender`: of
     the agent's own voice, whichever company's; its stand-in is chosen to be the same."""
     voice = spoken_voice(cfg)
     ours = cfg.engine_voice_id
-    stand_in = stand_in_for(ours) if voice.provider in (GNANI_PROVIDER, KOYAL_PROVIDER) else None
+    stand_in = stand_in_for(ours) if voice.provider == KOYAL_PROVIDER else None
     if stand_in is not None and not own_voice:
         voice, stand_in = SpokenVoice(CLEAR_PROVIDER, stand_in.model, stand_in.speaker), None
     if voice.provider == STUDIO_PROVIDER and studio_gender is not None:
@@ -467,7 +465,7 @@ class SessionCall:
     #: They came back before the agent had said a word, so the opening is still owed.
     unopened: bool = False
     comes_back: bool = False
-    #: The agent's own voice may be used. Only a Gnani or Koyal voice is ever asked about
+    #: The agent's own voice may be used. Only a Koyal voice is ever asked about
     #: (`worker/voice_places`).
     own_voice: bool = True
     #: The gender of a Studio agent's voice, when anybody says it (`voice_service._studio_gender`).
@@ -537,9 +535,6 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             google=SecretStr(settings.gemini_api_key or ""),
             cartesia=SecretStr(settings.cartesia_api_key or "")
             if speaking.provider == STUDIO_PROVIDER
-            else None,
-            gnani=SecretStr(settings.gnani_api_key or "")
-            if speaking.provider == GNANI_PROVIDER
             else None,
             plivo_id=SecretStr(settings.plivo_speech_auth_id or "") if on_plivo else None,
             plivo_token=SecretStr(settings.plivo_speech_auth_token or "") if on_plivo else None,
