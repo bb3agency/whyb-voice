@@ -116,8 +116,7 @@ export interface CopilotFillItem {
  * `apply` is deliberately the ONLY way a value reaches the screen, and it is the screen's
  * own function: the screens that hold a typed draft object apply to their setter, which
  * is a real state update React re-renders from, rather than being driven through their
- * own DOM. `dom.ts` exists for the minority that have neither a draft nor per-field
- * setters, and says at its top why it is the last resort.
+ * own DOM: React ignores a value assigned straight onto a control it renders.
  */
 export interface CopilotSurface {
   /** The route as a human would name it — `/c/{slug}/agents/new`, slug substituted. */
