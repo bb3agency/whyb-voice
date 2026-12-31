@@ -350,6 +350,7 @@ async def test_restating_twice_converges_on_the_total_rather_than_compounding() 
             "entries": 3,
             "first_at": panel.json()["payments"][0]["first_at"],
             # What the refund route measures: the top-up row, not the restatement on it.
+            "paid_on": None,
             "refundable_inr": "5000.00",
         }
     ]
@@ -802,6 +803,7 @@ async def test_an_ordinary_replay_is_unchanged_by_any_of_this() -> None:
         "amount_inr": "2500.10",
         "balance_inr": "2500.10",
         "is_low": False,
+        "paid_on": None,
         "recorded": False,
     }
     assert lot is not None
@@ -1012,6 +1014,7 @@ async def test_a_payment_total_is_complete_even_when_its_anchor_is_off_the_page(
             "credited_inr": "50000.00",
             "entries": 2,
             "first_at": body["payments"][0]["first_at"],
+            "paid_on": None,
             "refundable_inr": "5000.00",
         }
     ], "the anchor is off the page and still counted"

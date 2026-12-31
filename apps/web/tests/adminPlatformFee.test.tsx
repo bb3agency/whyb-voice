@@ -8,7 +8,10 @@ import { commercialTermsPath, type CommercialTerms } from "@/lib/api/commercials
 import { adminPlatformFeePath, type AdminPlatformFee } from "@/lib/api/platformFee";
 import type { Routes } from "./harness";
 
+import { addDays, todayIST } from "@/components/arc/ist-dates";
+
 import { renderAdminRoute, routeParams } from "./adminRoute";
+import { pickDate } from "./campaignFixtures";
 
 /**
  * The monthly platform fee on a client's Commercials screen (D-707).
@@ -131,7 +134,29 @@ describe("the monthly platform fee panel", () => {
       expect(calls.some((call) => call.method === "POST" && call.path === path)).toBe(true);
     });
     const post = calls.find((call) => call.method === "POST" && call.path === path);
-    expect(JSON.parse(post?.body ?? "{}")).toEqual({ reference: "UTR123456" });
+    expect(JSON.parse(post?.body ?? "{}")).toEqual({ reference: "UTR123456", paid_on: null });
+  });
+
+  it("sends the day the transfer was paid, and shows the day it was recorded where they differ", async () => {
+    const path = `${FEE_PATH}/${CHARGE}/payments`;
+    const paid = addDays(todayIST(), -2);
+    const { calls } = await render({
+      [`POST ${path}`]: { charge_id: CHARGE, recorded: true, status: "paid" },
+    });
+    fireEvent.change(await screen.findByLabelText(/Bank transfer reference/), { target: { value: "UTR123456" } });
+    await pickDate("Paid on (optional)", paid);
+    fireEvent.click(screen.getByRole("button", { name: /Record bank transfer/ }));
+    await waitFor(() => expect(calls.some((call) => call.method === "POST" && call.path === path)).toBe(true));
+    const post = calls.find((call) => call.method === "POST" && call.path === path);
+    expect(JSON.parse(post?.body ?? "{}")).toEqual({ reference: "UTR123456", paid_on: paid });
+  });
+
+  it("says when a transfer was written down, where that was a later day than it was paid", async () => {
+    const [charge] = fee().charges;
+    const paid = { ...charge!, status: "paid" as const, payment_method: "manual", paid_at: "2026-10-04T18:30:00Z" };
+    await render({ [`GET ${FEE_PATH}`]: fee({ charges: [{ ...paid, recorded_at: "2026-10-09T05:00:00Z" }, { ...paid, id: "same", recorded_at: "2026-10-05T05:00:00Z" }] }) });
+    expect(await screen.findByText(/Paid 5 Oct 2026 by bank transfer\. Recorded 9 Oct 2026\./)).toBeTruthy();
+    expect(screen.getByText(/Paid 5 Oct 2026 by bank transfer\.$/)).toBeTruthy();
   });
 
   it("asks before it withdraws a waiver, since the client is charged again", async () => {

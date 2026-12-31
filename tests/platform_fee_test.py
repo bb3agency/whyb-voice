@@ -26,7 +26,7 @@ import hashlib
 import hmac
 import json
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -35,6 +35,7 @@ import pytest
 from apps.api.billing import payments, platform_fee
 from apps.api.billing.payment_objects import PLATFORM_FEE, record_route
 from apps.api.billing.payment_routes import webhook_router
+from apps.api.billing.plans import IST
 from apps.api.billing.platform_fee import (
     GRACE_PERIOD,
     PLATFORM_FEE_RULE,
@@ -190,6 +191,33 @@ async def test_an_unpaid_fee_pauses_outbound_after_grace_and_paying_lifts_it() -
     assert paid.json() == {"charge_id": str(late), "recorded": True, "status": "paid"}
     assert (await _gate(tenant_id, agent_id)).allowed, "paying must lift the pause at once"
     assert await _audit(tenant_id, "tenant.platform_fee_paid_manually") == 1
+
+
+async def test_a_fee_paid_by_bank_transfer_keeps_the_day_it_was_paid() -> None:
+    """D-1374: beside the day we wrote it down, and never a day still to come in India."""
+    tenant_id, _agent = await _dialling_tenant()
+    charge_id = await _issue(tenant_id, at=datetime.now(UTC) - timedelta(days=5))
+    today = datetime.now(IST).date()
+    admin = {"Authorization": f"Bearer {await _admin('operator')}"}
+    path = f"/v1/admin/tenants/{tenant_id}/platform-fee"
+
+    async def record(paid_on: date) -> Any:
+        return await http.post(
+            f"{path}/{charge_id}/payments",
+            json={"reference": f"UTR{uuid.uuid4().hex[:12]}", "paid_on": paid_on.isoformat()},
+            headers=admin | {"X-Confirm-Action": f"record_fee_payment:{tenant_id}:{charge_id}"},
+        )
+
+    async with _http() as http:
+        refused = await record(today + timedelta(days=1))
+        assert refused.status_code == 422 and refused.json()["type"].endswith("/paid_day_in_future")
+        assert (await record(today - timedelta(days=2))).status_code == 200
+        (charge,) = (await http.get(path, headers=admin)).json()["charges"]
+    paid, recorded = (
+        datetime.fromisoformat(charge[key]).astimezone(IST).date()
+        for key in ("paid_at", "recorded_at")
+    )
+    assert (paid, recorded) == (today - timedelta(days=2), today)
 
 
 async def _tenant_with_late_fee(tenant_id: UUID, charge_id: UUID) -> UUID:

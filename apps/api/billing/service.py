@@ -32,7 +32,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
 from typing import Any, Final, Literal, NamedTuple, cast
 from uuid import UUID
@@ -65,6 +65,7 @@ from apps.api.billing.models import (
     PLATFORM_ABSORBED_UNIT_TYPES,
 )
 from apps.api.billing.plans import (
+    IST,
     OVERAGE_RATE_SECOND_SQL,
     ist_billing_month,
     ist_month_window,
@@ -1121,9 +1122,29 @@ PAYMENT_REF_SQL: Final = "CASE WHEN reason = 'topup' THEN COALESCE(meta->>'payme
 
 #: `credit_ledger.meta`: when the client paid, on an online payment's row.
 PAID_AT_META_KEY: Final = "paid_at"
+#: The IST day a bank transfer was paid, on the row of one an operator recorded and dated
+#: (D-1374). In `meta`, written with the row: the ledger is append-only, and most rows have none.
+PAID_ON_META_KEY: Final = "paid_on"
+PAID_ON_SQL: Final = f"CAST(meta->>'{PAID_ON_META_KEY}' AS date)"
 #: When the money of a credit-adding row was paid: `occurred_at` is when we credited it, which a
-#: late report can put in the next day or month.
-PAID_AT_SQL: Final = f"COALESCE(CAST(meta->>'{PAID_AT_META_KEY}' AS timestamptz), occurred_at)"
+#: late report, or a transfer typed in days later, can put in the next day or month. Only a
+#: commitment's month reads this one. The balance, the statement, credit added, spend and our own
+#: revenue read `occurred_at`, so a day typed in now changes no month that has closed.
+PAID_AT_SQL: Final = (
+    f"COALESCE(CAST(meta->>'{PAID_AT_META_KEY}' AS timestamptz), "
+    f"{PAID_ON_SQL}::timestamp AT TIME ZONE 'Asia/Kolkata', occurred_at)"
+)
+
+
+def refuse_unpaid_day(paid_on: date | None, *, at: datetime) -> None:
+    """Refuse a paid day still to come in India. The bank has not moved that money yet."""
+    if paid_on is not None and paid_on > at.astimezone(IST).date():
+        raise ProblemError.business_rule(
+            "paid_day_in_future",
+            "The day it was paid is still to come.",
+            remediation="Use the day on the bank statement, or leave it empty.",
+        )
+
 
 RESTATEMENT_REF_PREFIX: Final = "restated"
 
@@ -1184,6 +1205,8 @@ class RecordedPayment:
     #: When the payment first landed on the ledger. The anchor's instant, not the newest
     #: restatement's — a payment is dated by when it arrived.
     first_at: datetime
+    #: The IST day the client paid it, where the operator who recorded it said (D-1374).
+    paid_on: date | None = None
 
 
 async def recorded_payments(
@@ -1211,7 +1234,7 @@ async def recorded_payments(
                 # because it is what keeps this an index-eligible scan of one tenant's
                 # payments rather than an evaluation of the CASE over every row they own.
                 f"SELECT {PAYMENT_REF_SQL} AS payment_ref, COALESCE(SUM(delta), 0), "
-                "COUNT(*), MIN(occurred_at) FROM credit_ledger "
+                f"COUNT(*), MIN(occurred_at), MIN({PAID_ON_SQL}) FROM credit_ledger "
                 "WHERE tenant_id = :tid AND reason = 'topup' "
                 f"AND {PAYMENT_REF_SQL} = ANY(CAST(:refs AS text[])) "
                 "GROUP BY 1"
@@ -1225,6 +1248,7 @@ async def recorded_payments(
             credited_inr=Decimal(str(row[1])),
             rows=int(row[2]),
             first_at=row[3],
+            paid_on=row[4],
         )
         for row in rows
     }
@@ -4655,6 +4679,8 @@ __all__ = [
     "MIN_GRANT_INR",
     "PAID_AT_META_KEY",
     "PAID_AT_SQL",
+    "PAID_ON_META_KEY",
+    "PAID_ON_SQL",
     "PAISE",
     "PAYMENT_REF_SQL",
     "RESTATEMENT_META_KIND",

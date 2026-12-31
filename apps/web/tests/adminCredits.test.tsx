@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantCreditsPage from "@/app/admin/tenants/[tenantId]/credits/page";
+import { addDays, formatDateShort, todayIST } from "@/components/arc/ist-dates";
 import type { TenantSummary } from "@/lib/api/admin";
 import {
+  paymentWhen,
   LEDGER_LIMIT,
   adjustmentsPath,
   creditAdjustmentConfirmation,
@@ -27,6 +29,7 @@ import { trialPath } from "@/lib/api/trials";
 
 import { expectNoA11yViolations } from "./a11y";
 import { openRow, renderAdminRoute, routeParams } from "./adminRoute";
+import { pickDate } from "./campaignFixtures";
 import { STANDARD_PRICE } from "./fixtures/clientPrice";
 import { noReply, problem, type Routes } from "./harness";
 
@@ -367,6 +370,25 @@ describe("the credits screen", () => {
 
     await screen.findByText("Recorded: ₹2,500.10 credited");
     expect(document.body.textContent).toContain("₹5,000.10");
+  });
+
+  it("sends the day a transfer was paid, and shows it beside the day it was recorded", async () => {
+    const paid = addDays(todayIST(), -3);
+    const { calls } = await render({
+      [`POST ${CREDITS_PATH}`]: result({ paid_on: paid }),
+      [CREDITS_READ]: credits({ entries: [entry({ paid_on: paid })], payments: [payment({ paid_on: paid })] }),
+    });
+    await fillTopUp("UTR-900042", "2500.10");
+    await pickDate("Paid on (optional)", paid);
+    submit();
+
+    await screen.findByText("Recorded: ₹2,500.10 credited");
+    const post = calls.find((call) => call.method === "POST" && call.path === CREDITS_PATH);
+    expect(JSON.parse(post?.body ?? "{}").paid_on).toBe(paid);
+    expect(document.body.textContent).toContain(`, paid on ${formatDateShort(paid)}. The wallet now`);
+    // On the entry's own row, whose first column stays the day it was recorded.
+    expect(screen.getAllByText(`Paid on ${formatDateShort(paid)}`).length).toBeGreaterThan(0);
+    expect(paymentWhen(payment({ paid_on: paid }))).toBe(`paid ${formatDateShort(paid)}, recorded ${paymentWhen(payment())}`);
   });
 
   it("keeps the receipt of a recorded payment when the wallet cannot be read again", async () => {

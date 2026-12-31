@@ -247,6 +247,8 @@ describe("the statement CSV", () => {
       { ...entry, label: "Phone number rental" },
       { ...entry, id: "e2", label: null },
     ]);
+    expect(csv.split("\r\n")[0]).toMatch(/,"Paid on"$/);
+    expect(walletStatementCsv([{ ...entry, label: null, paid_on: "2026-08-28" }])).toMatch(/,"28 Aug 2026"$/);
     const [, rental, call] = csv.split("\r\n");
     expect(rental).toContain('"Phone number rental"');
     expect(call).toContain('"Calls"');

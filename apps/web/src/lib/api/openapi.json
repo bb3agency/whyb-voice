@@ -37249,6 +37249,18 @@
             "title": "Period",
             "type": "string"
           },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
           "status": {
             "enum": [
               "paid",
@@ -51447,6 +51459,18 @@
             "title": "Occurred At",
             "type": "string"
           },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -54403,6 +54427,18 @@
       "ManualFeePaymentIn": {
         "additionalProperties": false,
         "properties": {
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
           "reference": {
             "maxLength": 120,
             "minLength": 3,
@@ -60702,6 +60738,18 @@
             "format": "date-time",
             "title": "First At",
             "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
           },
           "payment_ref": {
             "title": "Payment Ref",
@@ -70576,6 +70624,18 @@
           "organization_name": {
             "title": "Organization Name",
             "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
           },
           "payment_ref": {
             "title": "Payment Ref",
@@ -87693,6 +87753,18 @@
             ],
             "title": "Note"
           },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
           "payment_ref": {
             "maxLength": 120,
             "minLength": 3,
@@ -87852,6 +87924,18 @@
                 "type": "null"
               }
             ]
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
           },
           "payment_ref": {
             "title": "Payment Ref",
@@ -93786,6 +93870,18 @@
             "title": "Occurred At",
             "type": "string"
           },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
           "payment_ref": {
             "anyOf": [
               {
@@ -94027,6 +94123,18 @@
             "format": "date-time",
             "title": "First At",
             "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
           },
           "payment_ref": {
             "title": "Payment Ref",

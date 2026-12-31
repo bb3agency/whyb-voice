@@ -1,3 +1,4 @@
+import { formatDateShort } from "@/components/arc/ist-dates";
 import { formatIST } from "@/components/ui";
 import { walletEntryLabel, type WalletEntry } from "@/lib/api/wallet";
 
@@ -49,7 +50,7 @@ function cell(value: string, { guardFormulas }: { guardFormulas: boolean }): str
 }
 
 /** The header row, in the order a person reads a bank statement. */
-const HEADERS = ["Date (IST)", "What", "Reference", "Amount (INR)", "Balance after (INR)"];
+const HEADERS = ["Date (IST)", "What", "Reference", "Amount (INR)", "Balance after (INR)", "Paid on"];
 
 /**
  * The wallet entries as CSV text, newest first — the order the table shows them in, so
@@ -66,6 +67,8 @@ export function walletStatementCsv(entries: WalletEntry[]): string {
     // Money: the server's own digits, never guarded and never grouped. See the header.
     cell(entry.delta_inr, { guardFormulas: false }),
     cell(entry.balance_after_inr, { guardFormulas: false }),
+    // Empty but on a bank transfer whose day we were told: the first column is when we recorded it.
+    cell(entry.paid_on ? formatDateShort(entry.paid_on) : "", { guardFormulas: false }),
   ]);
   return [HEADERS.map((h) => cell(h, { guardFormulas: false })), ...rows]
     .map((row) => row.join(","))

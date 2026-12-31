@@ -214,7 +214,7 @@ NOT mounted here — the integrator wires this router into `main.py`.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
@@ -238,6 +238,8 @@ from apps.api.billing.service import (
     LARGE_GRANT_INR,
     MAX_GRANT_INR,
     MIN_GRANT_INR,
+    PAID_ON_META_KEY,
+    PAID_ON_SQL,
     PAYMENT_REF_SQL,
     RESTATEMENT_META_KIND,
     CorrectableEntry,
@@ -260,6 +262,7 @@ from apps.api.billing.service import (
     recorded_payments,
     refuse_json_float,
     refuse_too_much_typed,
+    refuse_unpaid_day,
     remove_credit_from_lots,
     restatement_ref,
     reversed_amounts,
@@ -324,6 +327,9 @@ class TopUpIn(MoneyIn):
     # idempotency key, which is why it is required and never generated for the caller.
     payment_ref: str = Field(min_length=3, max_length=120)
     note: str | None = Field(default=None, max_length=500)
+    #: The day the bank statement says it was paid, in India; null when nobody said. Never a day
+    #: still to come. The credit lands now whatever it says (`service.PAID_AT_SQL`).
+    paid_on: date | None = None
 
     @field_validator("payment_ref")
     @classmethod
@@ -347,6 +353,8 @@ class TopUpOut(Strict):
     # stays 200 either way: a 201 on a replay would claim a creation that never
     # happened, and the caller reads this flag to know which it got.
     recorded: bool
+    #: The day it was paid as the ledger has it: on a replay the first recording's, which stands.
+    paid_on: date | None = None
     #: THE LOT THIS PAYMENT OPENED, or `null` when it opened none — a payment wholly
     #: absorbed by an overdraft opens nothing, and that is the case an operator most needs
     #: to see, because the client's runway did not move by what they paid.
@@ -650,6 +658,8 @@ class PaymentOut(Strict):
     #: 1 = recorded once and never corrected. More = it has been restated.
     entries: int
     first_at: datetime
+    #: The day the client paid it, where we were told. `first_at` is when we recorded it.
+    paid_on: date | None = None
     #: The most a refund of this payment may be now: its unspent credit that has not lapsed
     #: (D-699, D-980), and never more than the payment less what is already being refunded.
     #: The figure the refund route's ceiling enforces (`payments.refundable_of_payment`).
@@ -663,6 +673,9 @@ class LedgerEntryOut(Strict):
     ref: str | None
     balance_after_inr: Decimal
     occurred_at: datetime
+    #: On a bank transfer whose paid day was given: that day. `occurred_at` is when it was
+    #: recorded.
+    paid_on: date | None = None
     #: How much of this entry can still be taken back by a compensating adjustment —
     #: its own magnitude less whatever adjustments already name it. Zero once it is
     #: fully reversed. Published so the console can offer a correction with a ceiling
@@ -970,6 +983,7 @@ async def record_topup(
         )
 
     refuse_too_much_typed(amount)
+    refuse_unpaid_day(payload.paid_on, at=datetime.now(UTC))
     step_up.require(x_confirm_action, record_payment_confirmation(tenant_id))
 
     ref = payload.payment_ref
@@ -1043,6 +1057,7 @@ async def record_topup(
                 balance_inr=_paise(balance.amount_inr),
                 is_low=balance.is_low,
                 recorded=False,
+                paid_on=payment.paid_on,
             )
 
         card = await rate_card_at(scoped, tenant_id=tenant_id, at=datetime.now(UTC))
@@ -1051,6 +1066,8 @@ async def record_topup(
             meta["recorded_by"] = str(principal.user_id)
         if payload.note:
             meta["note"] = payload.note
+        if payload.paid_on is not None:
+            meta[PAID_ON_META_KEY] = payload.paid_on.isoformat()
         balance = await record_entry(
             scoped,
             tenant_id=tenant_id,
@@ -1094,6 +1111,7 @@ async def record_topup(
             # later "why is the runway shorter than the payment" question asks.
             "lot_id": str(credited.lot_id) if credited.lot_id is not None else None,
             "repaid_overdraft_inr": str(credited.repaid_overdraft_inr),
+            "paid_on": None if payload.paid_on is None else payload.paid_on.isoformat(),
         }
         # THE ONE PAYMENT-CREDITED HOOK (D-697): a bank transfer credited here is a payment.
         await on_payment_credited(
@@ -1110,7 +1128,13 @@ async def record_topup(
             ip=client_request_ip(request),
             summary=summary,
         )
-        await owe_payment_received_notice(scoped, tenant_id=tenant_id, amount_inr=amount)
+        await owe_payment_received_notice(
+            scoped,
+            tenant_id=tenant_id,
+            amount_inr=amount,
+            recorded_by_us=True,
+            paid_on=payload.paid_on,
+        )
         # THE RECEIPT NAMES THE OBJECT THIS CLICK CREATED, read back inside the same
         # transaction: a list re-read a moment later cannot say which of five lots it was.
         opened_lot = await _read_lot(scoped, lot_id=credited.lot_id)
@@ -1123,6 +1147,7 @@ async def record_topup(
         balance_inr=_paise(balance.amount_inr),
         is_low=balance.is_low,
         recorded=True,
+        paid_on=payload.paid_on,
         lot=opened_lot,
     )
 
@@ -1555,6 +1580,9 @@ async def record_restatement(
             "credited_after_inr": str(_paise(corrected)),
             "added_inr": str(_paise(added)),
         }
+        if payment.paid_on is not None:
+            # The same transfer, so the same day: no second one is asked for.
+            meta[PAID_ON_META_KEY] = payment.paid_on.isoformat()
         if principal.user_id:
             meta["recorded_by"] = str(principal.user_id)
 
@@ -1915,7 +1943,7 @@ async def read_credits(
                     # `restated:<payment_ref>:<total>`, so pairing it with its payment by
                     # string surgery in this file would be a second definition waiting to
                     # drift from the first.
-                    f"{PAYMENT_REF_SQL}, meta->>'kind' "
+                    f"{PAYMENT_REF_SQL}, meta->>'kind', {PAID_ON_SQL} "
                     "FROM credit_ledger WHERE id IN ("
                     "(SELECT id FROM credit_ledger WHERE tenant_id = :tid "
                     " ORDER BY occurred_at DESC, id DESC LIMIT :limit) UNION "
@@ -1977,6 +2005,7 @@ async def read_credits(
                 ref=str(row[3]) if row[3] is not None else None,
                 balance_after_inr=_paise(Decimal(str(row[4]))),
                 occurred_at=row[5],
+                paid_on=row[8],
                 # Computed through the SAME dataclass the write path decides on, so the
                 # number the console offers and the ceiling the route enforces cannot
                 # drift by a paisa.
@@ -2004,6 +2033,7 @@ async def read_credits(
                 credited_inr=_paise(payment.credited_inr),
                 entries=payment.rows,
                 first_at=payment.first_at,
+                paid_on=payment.paid_on,
                 refundable_inr=refundable[payment.payment_ref],
             )
             for payment in sorted(payments.values(), key=lambda p: p.first_at, reverse=True)

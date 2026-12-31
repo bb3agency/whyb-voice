@@ -174,6 +174,17 @@ function Ledger() {
   return <WalletLedgerPanel session={session} labels={undefined} />;
 }
 
+it("says the day a bank transfer was paid under its entry, beside the day we recorded it", async () => {
+  const paid = { ...entry(100), reason: "topup", delta_inr: "100.00", payment_ref: "UTR1", paid_on: "2026-11-17" };
+  await renderClientPage(<Ledger />, {
+    "/v1/me": OWNER,
+    "/v1/billing/wallet/ledger?limit=50": { entries: [paid, entry(3)], payments: [], has_older: false, older_open: false },
+  });
+  expect(await screen.findAllByText(/^Paid on /)).toHaveLength(1);
+  expect(screen.getByText("Paid on 17 Nov 2026")).toBeTruthy();
+  expect(document.body.textContent).toContain("20 Nov 2026");
+});
+
 describe("older credit history", () => {
   it("offers to ask for older entries only where there are some", async () => {
     const first = { entries: [entry(100)], payments: [], has_older: false, older_open: false };

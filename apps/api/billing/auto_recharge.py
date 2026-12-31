@@ -45,7 +45,7 @@ THE RULES THE FOUNDER SET, AND WHERE EACH IS ENFORCED
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_CEILING, Decimal
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -768,10 +768,17 @@ async def owe_dispute_opened_notice(
 
 
 async def owe_payment_received_notice(
-    session: AsyncSession, *, tenant_id: UUID, amount_inr: Decimal, paid_at: datetime | None = None
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    amount_inr: Decimal,
+    paid_at: datetime | None = None,
+    recorded_by_us: bool = False,
+    paid_on: date | None = None,
 ) -> None:
     """The client's email and WhatsApp that money has arrived: a payment online, or a bank transfer
-    our staff recorded. Call it in the transaction that credited the money, only when it did."""
+    our staff recorded (`recorded_by_us`), which says when that was, and the day it was paid where
+    they gave it. Call it in the transaction that credited the money, only when it did."""
     await enqueue_outbox(
         session,
         job=PAYMENT_NOTICE_JOB,
@@ -780,7 +787,10 @@ async def owe_payment_received_notice(
             "kind": "payment_received",
             "amount_inr": str(to_paise(amount_inr)),
             "reason": None,
-            "paid_at": (paid_at or datetime.now(UTC)).isoformat(),
+            "recorded_at" if recorded_by_us else "paid_at": (
+                paid_at or datetime.now(UTC)
+            ).isoformat(),
+            "paid_on": None if paid_on is None else paid_on.isoformat(),
         },
     )
 

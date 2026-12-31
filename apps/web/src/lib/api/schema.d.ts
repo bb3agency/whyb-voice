@@ -32964,6 +32964,8 @@ export interface components {
             payment_method: string | null;
             /** Period */
             period: string;
+            /** Recorded At */
+            recorded_at?: string | null;
             /**
              * Status
              * @enum {string}
@@ -37932,6 +37934,8 @@ export interface components {
              * Format: date-time
              */
             occurred_at: string;
+            /** Paid On */
+            paid_on?: string | null;
             /** Reason */
             reason: string;
             /** Ref */
@@ -38904,6 +38908,8 @@ export interface components {
         };
         /** ManualFeePaymentIn */
         ManualFeePaymentIn: {
+            /** Paid On */
+            paid_on?: string | null;
             /** Reference */
             reference: string;
         };
@@ -41134,6 +41140,8 @@ export interface components {
              * Format: date-time
              */
             first_at: string;
+            /** Paid On */
+            paid_on?: string | null;
             /** Payment Ref */
             payment_ref: string;
             /** Refundable Inr */
@@ -44443,6 +44451,8 @@ export interface components {
             organization_billing_email: string | null;
             /** Organization Name */
             organization_name: string;
+            /** Paid On */
+            paid_on?: string | null;
             /** Payment Ref */
             payment_ref: string;
             /**
@@ -50811,6 +50821,8 @@ export interface components {
             amount_inr: number | string;
             /** Note */
             note?: string | null;
+            /** Paid On */
+            paid_on?: string | null;
             /** Payment Ref */
             payment_ref: string;
         };
@@ -50866,6 +50878,8 @@ export interface components {
             /** Is Low */
             is_low: boolean;
             lot: components["schemas"]["CreditLotOut"] | null;
+            /** Paid On */
+            paid_on?: string | null;
             /** Payment Ref */
             payment_ref: string;
             /** Recorded */
@@ -52997,6 +53011,8 @@ export interface components {
              * Format: date-time
              */
             occurred_at: string;
+            /** Paid On */
+            paid_on?: string | null;
             /** Payment Ref */
             payment_ref: string | null;
             /** Reason */
@@ -53097,6 +53113,8 @@ export interface components {
              * Format: date-time
              */
             first_at: string;
+            /** Paid On */
+            paid_on?: string | null;
             /** Payment Ref */
             payment_ref: string;
         };

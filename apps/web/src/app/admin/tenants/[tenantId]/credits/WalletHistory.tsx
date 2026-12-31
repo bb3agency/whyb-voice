@@ -8,6 +8,7 @@ import { SegmentedControl } from "@/components/interior/segmented-control";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
+import { formatDateShort } from "@/components/arc/ist-dates";
 import { RowMenu } from "@/components/arc/menu";
 import {
   LEDGER_LIMIT,
@@ -156,6 +157,7 @@ function LedgerView({
           {entry.ref ? (
             <span className="block break-all font-mono text-meta text-ink-muted">{entry.ref}</span>
           ) : null}
+          <PaidOn day={entry.paid_on} />
         </span>
       ),
     },
@@ -220,6 +222,11 @@ function LedgerView({
   );
 }
 
+/** Beside the day we recorded it, which is the entry's own date. */
+function PaidOn({ day }: { day: string | null | undefined }) {
+  return day ? <span className="block text-meta text-ink-muted">Paid on {formatDateShort(day)}</span> : null;
+}
+
 function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) => void) | null }) {
   if (wallet.payments.length === 0) {
     return <EmptyState message="No payment has been recorded on this wallet yet." />;
@@ -228,7 +235,12 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) =
     {
       id: "ref",
       header: "Reference",
-      cell: (payment) => <span className="break-all font-mono text-meta">{payment.payment_ref}</span>,
+      cell: (payment) => (
+        <span className="block">
+          <span className="break-all font-mono text-meta">{payment.payment_ref}</span>
+          <PaidOn day={payment.paid_on} />
+        </span>
+      ),
     },
     {
       id: "first",

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { formatDateShort } from "@/components/arc/ist-dates";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import {
   FIELD,
@@ -20,6 +21,7 @@ import {
   type Credits,
   type RestatementResult,
   type useRecordRestatement,
+  paymentWhen,
 } from "@/lib/api/credits";
 
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -170,10 +172,7 @@ export function RestatementForm({
             <option value="">Choose the payment that was under-recorded…</option>
             {wallet.payments.map((option) => (
               <option key={option.payment_ref} value={option.payment_ref}>
-                {`${option.payment_ref} · ${formatINRExact(option.credited_inr)} credited · ${formatIST(
-                  option.first_at,
-                  { year: true },
-                )}`}
+                {`${option.payment_ref} · ${formatINRExact(option.credited_inr)} credited · ${paymentWhen(option)}`}
               </option>
             ))}
           </select>
@@ -187,7 +186,8 @@ export function RestatementForm({
             <p className="mt-1">
               Enter the <span className="font-semibold">total the bank moved</span>, not
               the difference. The amount to credit is worked out on the server, from
-              this figure. Recorded on {formatIST(payment.first_at, { year: true })}
+              this figure. {payment.paid_on ? `Paid on ${formatDateShort(payment.paid_on)}, recorded on ` : "Recorded on "}
+              {formatIST(payment.first_at, { year: true })}
               {payment.entries > 1 ? (
                 <>
                   {" "}

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
@@ -476,6 +476,8 @@ def compose(
     still_to_pay: str | None = None,
     balance_inr: str | None = None,
     paid_at: datetime | None = None,
+    paid_on: date | None = None,
+    recorded_at: datetime | None = None,
 ) -> Email:
     """The email for one payment or automatic top-up notice, in the client's words. `going_live`:
     the steps of the go-live guide its first payment opened are not done yet. `still_to_pay`: its
@@ -514,8 +516,12 @@ def compose(
         cta = "See the receipt"
         figure = (known, "Added") if known else None
         facts = [("Balance now", display_inr(balance_inr))] if balance_inr else []
+        if paid_on is not None:
+            facts.append(("Paid on", ist_day(paid_on)))
         if paid_at is not None:
             facts.append(("Paid on", ist_moment(paid_at)))
+        if recorded_at is not None:
+            facts.append(("Recorded on", ist_moment(recorded_at)))
         if still_to_pay is not None:
             lines.append(
                 f"Add {display_inr(still_to_pay)} more to open calling, your own phone number and "
@@ -617,6 +623,17 @@ async def _going_live(session: AsyncSession, *, tenant_id: UUID) -> bool:
 _MONEY_ARRIVED: Final = frozenset({"payment_received", "recharge_captured"})
 
 
+def _instant(payload: dict[str, Any], key: str) -> datetime | None:
+    said = payload.get(key)
+    return datetime.fromisoformat(str(said)) if said else None
+
+
+def _paid_on(payload: dict[str, Any]) -> date | None:
+    """The day a bank transfer was paid, where the person who recorded it gave one."""
+    said = payload.get("paid_on")
+    return date.fromisoformat(str(said)) if said else None
+
+
 async def _whatsapp_the_owner(tenant_id: UUID, payload: dict[str, Any]) -> None:
     """To an owner who agreed to WhatsApp. One try: the email says the same and is tried again."""
     if not get_settings().whatsapp_enabled:
@@ -629,8 +646,8 @@ async def _whatsapp_the_owner(tenant_id: UUID, payload: dict[str, Any]) -> None:
             text("SELECT name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
         )
         balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
-    said = payload.get("paid_at")
-    paid_at = datetime.fromisoformat(str(said)) if said else datetime.now(UTC)
+    paid_at = _instant(payload, "paid_at") or _instant(payload, "recorded_at") or datetime.now(UTC)
+    paid_on = _paid_on(payload)
     try:
         sent = await send_whatsapp(
             destination,
@@ -638,7 +655,7 @@ async def _whatsapp_the_owner(tenant_id: UUID, payload: dict[str, Any]) -> None:
             (
                 str(business),
                 display_inr(str(payload["amount_inr"])),
-                ist_moment(paid_at),
+                ist_moment(paid_at) if paid_on is None else ist_day(paid_on),
                 display_inr(balance),
             ),
         )
@@ -701,7 +718,9 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         going_live=going_live,
         still_to_pay=str(short) if short > 0 else None,
         balance_inr=str(to_paise(balance)),
-        paid_at=datetime.fromisoformat(str(said)) if (said := payload.get("paid_at")) else None,
+        paid_at=_instant(payload, "paid_at"),
+        paid_on=_paid_on(payload),
+        recorded_at=_instant(payload, "recorded_at"),
     )
     transport = get_transport(EmailPurpose.BILLING)
     delivered = await asyncio.to_thread(

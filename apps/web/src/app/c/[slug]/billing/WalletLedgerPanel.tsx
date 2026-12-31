@@ -6,6 +6,7 @@ import { ChevronDown, Receipt } from "lucide-react";
 
 import { CARD } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
+import { formatDateShort } from "@/components/arc/ist-dates";
 import { ActionButton } from "@/components/arc/feedback";
 import { AskUs } from "@/components/askUs/AskUs";
 import { EmptyState } from "@/components/console/emptyState";
@@ -260,6 +261,9 @@ function LedgerRow({
               </span>
             </button>
           )}
+          {entry.paid_on ? (
+            <span className="block text-meta text-ink-muted">Paid on {formatDateShort(entry.paid_on)}</span>
+          ) : null}
         </td>
         <td
           data-label="Amount"
