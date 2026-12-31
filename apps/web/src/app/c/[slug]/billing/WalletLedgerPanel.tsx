@@ -262,7 +262,7 @@ function LedgerRow({
             </button>
           )}
           {entry.paid_on ? (
-            <span className="block text-meta text-ink-muted">Paid on {formatDateShort(entry.paid_on)}</span>
+            <span className="block text-meta text-ink-muted">{say("Paid on {day}", { day: formatDateShort(entry.paid_on) })}</span>
           ) : null}
         </td>
         <td

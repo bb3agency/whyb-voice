@@ -14,7 +14,7 @@ import { partnerLinkUrl, useMakePartnerLink, usePartnerLink } from "@/lib/api/pa
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
-import { say } from "@/lib/words/say";
+import { say, sayWith } from "@/lib/words/say";
 
 /**
  * THE PARTNER LINK (D-1055). A business that signs up through it is recorded as referred by
@@ -65,10 +65,9 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
             }
           >
             {reward ? (
-              <>
-                Earn <span className="font-semibold tabular-nums">{formatPayableINR(reward)}</span> of credit when a business you refer
-                first pays
-              </>
+              sayWith("Earn {amount} of credit when a business you refer first pays", {
+                amount: <span className="font-semibold tabular-nums">{formatPayableINR(reward)}</span>,
+              })
             ) : (
               "Sign-ups through your link are recorded from now"
             )}
@@ -76,7 +75,7 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
               {code ? <>{partnerLinkUrl(code).replace(/^https?:\/\//, "")} </> : null}
               {link.data && !reward ? "Rewards are being finalised. " : null}
               <Link href="/partners" className="font-emphasis text-brand-strong underline underline-offset-2 dark:text-brand-bright">
-                The terms
+                {say("The terms")}
               </Link>
             </span>
             {link.data && !code && write.reason ? (

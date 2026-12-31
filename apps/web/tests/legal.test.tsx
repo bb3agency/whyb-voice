@@ -1131,9 +1131,35 @@ describe("what each document must contain", () => {
     expect(flat("dpa")).toContain("lead records and their history; bookings and calendar entries;");
     for (const slug of ["dpa", "subprocessors"]) {
       expect(flat(slug), slug).toContain(
-        "are masked first, except in what you type for the assistant to learn and in a campaign's own instructions",
+        "are masked first, except in what you type for the assistant to learn and in the instructions you give for a campaign or an agent",
       );
     }
+  });
+
+  /** The founder's sentences (D-1383), word for word. */
+  it("says who can let staff add knowledge, what an erasure reaches and what a complaint keeps", () => {
+    const flat = (slug: string) => textOf(bySlug(slug)).replace(/\s+/g, " ");
+    expect(flat("terms")).toContain(
+      "but only once that is switched on. It is off until then. Staff cannot turn it on. You can, and our staff can when they view your account, recorded under their own name.",
+    );
+    expect(flat("dpa")).toContain(
+      "only in an account where that has been switched on; it is off for every account until then, staff cannot turn it on for themselves, and our staff can turn it on when they view the account, recorded under their own name.",
+    );
+    for (const slug of ["terms", "dpa"]) {
+      expect(flat(slug), slug).not.toMatch(/nor anyone at WHYB Voice|cannot turn it on either/);
+    }
+    expect(flat("privacy")).toContain(
+      "extractions, leads, campaign lists, bookings, team notes, stored delivery bodies",
+    );
+    expect(flat("privacy")).toContain(
+      "Every certificate we issue states these limits, except the one about an account we closed, which is about its owner and not a caller.",
+    );
+    expect(flat("privacy")).toContain(
+      "If you complained to your phone company about a call and that complaint is still being answered, it keeps your number until the phone company closes it, and never more than 90 days after it was made. The business has to prove that you agreed to the call, and the proof has to name you. The number is then deleted without a second request, and the certificate states the last day.",
+    );
+    expect(flat("dpa")).toContain(
+      "A complaint the phone company forwarded that is still being answered keeps the person's number until it is closed, and never more than 90 days; a closed one gives it up at once.",
+    );
   });
 
   /**

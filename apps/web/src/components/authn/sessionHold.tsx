@@ -90,7 +90,7 @@ export function SessionHold({ held, signInHref }: { held: HeldPage; signInHref: 
         </h2>
         <div id={bodyId} className="space-y-1 text-body text-ink-muted">
           <p>{say("You were signed out. What you typed is kept.")}</p>
-          <p>Sign in in the new tab, then come back to this one.</p>
+          <p>{say("Sign in in the new tab, then come back to this one.")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <a
@@ -123,7 +123,7 @@ export function SessionHold({ held, signInHref }: { held: HeldPage; signInHref: 
           </button>
         </div>
         <p role="status" className="text-meta text-ink-muted">
-          {notYet ? "You are not signed in yet." : ""}
+          {notYet ? say("You are not signed in yet.") : ""}
         </p>
       </div>
     </dialog>

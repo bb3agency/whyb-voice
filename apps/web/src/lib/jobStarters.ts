@@ -47,7 +47,7 @@ export interface StarterWords {
 const BASE: readonly JobStarter[] = [
   {
     key: "call_new_leads",
-    title: "Call new enquiries",
+    get title() { return say("Call new enquiries"); },
     get line() { return say("Rings each new enquiry within minutes."); },
     icon: Zap,
     firstJob: "call_leads",
@@ -63,7 +63,7 @@ const BASE: readonly JobStarter[] = [
   },
   {
     key: "payment_reminder",
-    title: "Collect payments",
+    get title() { return say("Collect payments"); },
     get line() { return say("Reminds people of what is due."); },
     icon: HandCoins,
     firstJob: "call_leads",
@@ -71,7 +71,7 @@ const BASE: readonly JobStarter[] = [
   },
   {
     key: "win_back",
-    title: "Win back old customers",
+    get title() { return say("Win back old {customers}", { customers: "customers" }); },
     get line() { return say("Calls people you have not heard from in a while."); },
     icon: RotateCcw,
     firstJob: "call_leads",
@@ -87,7 +87,7 @@ const BASE: readonly JobStarter[] = [
   },
   {
     key: "answer_calls",
-    title: "Answer my calls",
+    get title() { return say("Answer my calls"); },
     get line() { return say("Picks up when people ring, day or night."); },
     icon: PhoneIncoming,
     firstJob: "answer_calls",
@@ -114,7 +114,7 @@ export function jobStarters(
       return { ...starter, line: words.outbound_purpose };
     }
     if (starter.key === "win_back") {
-      return { ...starter, title: `Win back old ${callersWord(caps, "customers")}` };
+      return { ...starter, title: say("Win back old {customers}", { customers: callersWord(caps, "customers") }) };
     }
     return starter;
   });

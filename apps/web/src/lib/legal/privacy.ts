@@ -1498,8 +1498,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "summary are masked: honouring your right must not disclose somebody " +
                   "else's data.",
                 "An erasure request, which locates you across calls, transcripts, " +
-                  "extractions, leads, campaign lists, stored delivery bodies and archived " +
-                  "call documents, carries out the erasure, and produces a certificate " +
+                  "extractions, leads, campaign lists, bookings, team notes, stored delivery " +
+                  "bodies and archived call documents, carries out the erasure, and produces a certificate " +
                   "recording what was done and when. Two levels of evidence sit on it, " +
                   "and it tells you which is which: for each call record and each lead " +
                   "record cleared, a one-way hash of that record, so an auditor can " +
@@ -1529,7 +1529,8 @@ export const PRIVACY_POLICY: LegalDocument = {
             {
               kind: "para",
               text:
-                "Every certificate we issue states these limits. They are listed here so " +
+                "Every certificate we issue states these limits, except the one about an " +
+                "account we closed, which is about its owner and not a caller. They are listed here so " +
                 "that nobody has to file a request to find out.",
             },
             {
@@ -1549,6 +1550,11 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "destruction date is fixed at the moment the request runs, and the audio " +
                   "is destroyed automatically on that date without a second request. The " +
                   "certificate states the date.",
+                "If you complained to your phone company about a call and that complaint is " +
+                  "still being answered, it keeps your number until the phone company closes " +
+                  "it, and never more than 90 days after it was made. The business has to prove " +
+                  "that you agreed to the call, and the proof has to name you. The number is " +
+                  "then deleted without a second request, and the certificate states the last day.",
                 "Copies of the calls held by a voice platform the calls ran on: the backup " +
                   "platform, for calls it ran, and the platform we used before. " +
                   "We ask it in writing to delete what it holds of your calls, and we report its " +

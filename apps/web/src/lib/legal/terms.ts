@@ -218,9 +218,9 @@ export const TERMS_OF_SERVICE: LegalDocument = {
               "the AI allowance on your account and lets them ask it about any call — it " +
               "reads the full transcript to answer, and its answer can repeat what the " +
               "transcript says; and " +
-              "they may curate the knowledge your agents answer from, but only if you as " +
-              "owner switch that on. It is off until you turn it on, and neither staff " +
-              "nor anyone at WHYB Voice viewing your account can turn it on for you. What " +
+              "they may curate the knowledge your agents answer from, but only once that " +
+              "is switched on. It is off until then. Staff cannot turn it on. You can, and " +
+              "our staff can when they view your account, recorded under their own name. What " +
               "staff add goes to your agents once it has been read, without review by you " +
               "or by us, the same as what you add yourself.",
             "The information you give us must be accurate — your legal name, your GST " +

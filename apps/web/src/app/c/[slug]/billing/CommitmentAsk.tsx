@@ -49,7 +49,9 @@ export function CommitmentAsk({ session, fromInr }: { session: Session; fromInr:
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-body font-semibold text-ink">Spending {formatPayableINR(fromInr)} or more a month?</h2>
+          <h2 className="text-body font-semibold text-ink">
+            {say("Spending {amount} or more a month?", { amount: formatPayableINR(fromInr) })}
+          </h2>
           <p className="text-meta text-ink-muted">{say("Commit to a monthly amount and pay less for each minute.")}</p>
         </div>
         <AskUs session={session} kind="commitment" look="button">

@@ -23,7 +23,7 @@ import type { OwnWords } from "@/lib/api/ownWords";
 import { useClientRealm } from "@/lib/api/session";
 import { say, sayWith } from "@/lib/words/say";
 
-import { CLOSED_THAT_DAY, bookedLine, dayFirst, dayInside, dayOf, noCallWords, stepLines, timeOf, whoOf, type StepLine } from "./appointmentWords";
+import { bookedLine, closedThatDay, dayFirst, dayInside, dayOf, noCallWords, stepLines, timeOf, whoOf, type StepLine } from "./appointmentWords";
 import { PersonForm, typedOf } from "./PersonForm";
 
 type Editing = "time" | "all" | "again" | null;
@@ -228,8 +228,8 @@ function ClosedDay({ item, mayWrite, onEdit }: { item: Appointment; mayWrite: bo
   const keeping = useActionFeedback(keep, { errorDisplay: "inline", successToast: say("Saved") });
   return (
     <div data-place="festival" className="rounded-[0.875rem] bg-(--place-tint) p-3.5">
-      <p className="text-heading text-(--place)">{CLOSED_THAT_DAY}</p>
-      <p className="text-body text-ink">No reminder goes out until it is kept, moved or cancelled.</p>
+      <p className="text-heading text-(--place)">{closedThatDay()}</p>
+      <p className="text-body text-ink">{say("No reminder goes out until it is kept, moved or cancelled.")}</p>
       {mayWrite ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <ActionButton

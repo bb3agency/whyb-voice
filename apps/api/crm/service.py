@@ -764,15 +764,17 @@ NOT_PLACED_WORDS: Final[dict[str, str]] = {
 }
 
 
-#: Added to the busy-lines sentence on a campaign's own call, which is dialled again.
-LINES_FULL_CAMPAIGN_WORDS: Final = " The campaign tries again when a line is free."
+#: The busy-lines sentence on a campaign's own call, which is dialled again.
+LINES_FULL_CAMPAIGN_WORDS: Final = (
+    "Not placed: all your call lines were busy, so nobody was rung. "
+    "The campaign tries again when a line is free."
+)
 
 
 def _not_placed_words(reason: str | None, *, campaign: bool) -> str | None:
-    words = NOT_PLACED_WORDS.get(reason or "")
-    if words is not None and reason == "lines_full" and campaign:
-        return words + LINES_FULL_CAMPAIGN_WORDS
-    return words
+    if reason == "lines_full" and campaign:
+        return LINES_FULL_CAMPAIGN_WORDS
+    return NOT_PLACED_WORDS.get(reason or "")
 
 
 def _timeline_out(value: object) -> list[TurnTimingOut] | None:

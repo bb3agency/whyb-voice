@@ -181,7 +181,7 @@ export function TrialStrip({
       icon={Sparkles}
       tone="look"
       title={say("Free trial")}
-      brief={usedBefore ? "Used by your other business" : urgencyBrief(urgency)}
+      brief={usedBefore ? say("Used by your other business") : urgencyBrief(urgency)}
       details={
         <>
           <p className="font-semibold text-ink">

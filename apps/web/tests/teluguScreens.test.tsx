@@ -153,9 +153,23 @@ describe("in Telugu", () => {
 
   it("a booking's time is not taken to go on into the next sentence", () => {
     expect(sayGiven("Booked for Fri 2 Jan, 5:30 PM.")).toBe("Fri 2 Jan, 5:30 PM కి book అయింది.");
-    const both = "Booked for Fri 2 Jan, 5:30 PM. They asked for Sat 3 Jan, 6:00 PM.";
-    expect(sayGiven(both)).toBe(both);
+    expect(sayGiven("Booked for Fri 2 Jan, 5:30 PM. They asked for Sat 3 Jan, 6:00 PM.")).toBe(
+      "Fri 2 Jan, 5:30 PM కి book అయింది. వాళ్ళు Sat 3 Jan, 6:00 PM కి అడిగారు.",
+    );
+    const goesOn = "Booked for Fri 2 Jan, 5:30 PM. Something else follows.";
+    expect(sayGiven(goesOn)).toBe(goesOn);
     expect(sayGiven("Dr. Rao wants another time")).toBe("Dr. Rao వేరే టైమ్ అడిగారు");
+  });
+
+  it("what the server says of bookings, closed days and other systems is in Telugu, figures as they are", () => {
+    expect(sayGiven("3 patients are booked on a day you are closed")).toBe("మీకు సెలవు ఉన్న రోజున 3 మందికి bookings ఉన్నాయి");
+    expect(sayGiven("Ravi is booked on a day you are closed")).toBe("మీకు సెలవు ఉన్న రోజున Ravi కి booking ఉంది");
+    expect(sayGiven("Fri 2 Jan. No reminder goes out until you move, cancel or keep each one.")).toBe(
+      "Fri 2 Jan. మీరు మార్చే వరకు, cancel చేసే వరకు, లేదా ఉంచే వరకు గుర్తు చేసే call వెళ్ళదు.",
+    );
+    expect(sayGiven("Ravi cancelled their appointment")).toBe("Ravi వాళ్ళ appointment cancel చేశారు");
+    expect(sayGiven("Fri 2 Jan, 5:30 PM is free again.")).toBe("Fri 2 Jan, 5:30 PM మళ్ళీ ఖాళీ అయింది.");
+    expect(sayGiven("60 updates did not reach your spreadsheet")).toBe("60 updates మీ spreadsheet కి చేరలేదు");
   });
 
   it("the monthly fee is a row like the others on Billing", async () => {
