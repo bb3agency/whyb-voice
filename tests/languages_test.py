@@ -30,7 +30,6 @@ from whyb_shared.languages import (
     LanguageId,
     SpeechLeg,
     SpeechVendor,
-    comprehension_only_languages,
     conversational_languages,
     find_language,
     get_language,
@@ -58,7 +57,7 @@ def _supported(leg: SpeechLeg) -> set[LanguageId]:
 def test_the_declaration_is_not_empty_and_has_both_kinds_in_it() -> None:
     assert ALL, "an empty language table would make every property below vacuously true"
     assert conversational_languages(), "a product with no conversational language sells nothing"
-    assert comprehension_only_languages(), (
+    assert any(row.comprehension_only for row in ALL), (
         "the comprehension-only set being empty would mean the STT and TTS legs agree — "
         "they do not, and a table that says they do has lost the distinction"
     )
@@ -113,7 +112,7 @@ def test_no_language_is_conversational_without_both_legs() -> None:
 
 def test_comprehension_only_is_the_remainder_and_overlaps_nothing() -> None:
     conversational = {row.id for row in conversational_languages()}
-    comprehension = {row.id for row in comprehension_only_languages()}
+    comprehension = {row.id for row in ALL if row.comprehension_only}
     assert conversational.isdisjoint(comprehension)
     assert conversational | comprehension == _supported("stt")
 

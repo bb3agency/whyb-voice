@@ -247,7 +247,7 @@ async def test_the_stall_probe_counts_only_calls_the_pipeline_actually_dropped()
     async with tenant_session(tenant_id) as session:
         for call_id in (stalled_id, recent_id):
             await _said_something(session, tenant_id, call_id)
-        assert await dispatcher._count_stalled(session) == 1
+        assert (await dispatcher._stalled_calls(session))[0] == 1
 
         await session.execute(
             text(
@@ -257,7 +257,7 @@ async def test_the_stall_probe_counts_only_calls_the_pipeline_actually_dropped()
             ),
             {"id": uuid.uuid4(), "tid": tenant_id, "cid": stalled_id},
         )
-        assert await dispatcher._count_stalled(session) == 0
+        assert (await dispatcher._stalled_calls(session))[0] == 0
 
 
 # --------------------------------------------------------------------------------
