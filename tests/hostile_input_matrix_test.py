@@ -43,7 +43,7 @@ _LEFT_OUT: Final = re.compile(
 #: Done last: afterwards the row other routes need is gone, stopped or closed.
 _ENDS: Final = re.compile(
     r"/(archive|close|closure|account-closure|discard|withdraw|disconnect|stop|cancel|revoke|"
-    r"deactivate|erasure|status|engine-switch|halt|release|end)\b"
+    r"deactivate|erasure|status|halt|release|end)\b"
 )
 
 #: What an operator may change here. The rest is the platform's own (its halt, its prices, its

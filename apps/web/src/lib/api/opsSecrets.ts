@@ -19,7 +19,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
-import { rereadEngineSteps } from "./engineSwitch";
+import { rereadEngineSteps } from "./engineSetup";
 import { apiRequest } from "./client";
 import { untilRefused } from "./queryRetry";
 import { OPS_MODEL_PRICES_QUERY_KEY } from "./opsModelPricing";

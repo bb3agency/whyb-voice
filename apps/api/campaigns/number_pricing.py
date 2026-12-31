@@ -9,10 +9,8 @@ had no such door, because until a client could buy one there was no client-facin
 at all — only OUR cost, which `billing/number_rental.py` meters from the vendor's USD
 quote.
 
-**THE VENDOR'S QUOTE IS NOT THIS NUMBER, AND MUST NOT BE TURNED INTO IT.** The engine's
-search returns a `price` described as *"Price of the number in USD"*
-(VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/api-reference/phone-numbers/
-search.md:122-127`) — that is what WHYB Voice is charged. What a client is charged is a
+**THE VENDOR'S QUOTE IS NOT THIS NUMBER, AND MUST NOT BE TURNED INTO IT.** The number
+search returns the price WHYB Voice is charged. What a client is charged is a
 pricing decision nobody has taken (OPERATIONS §2 gate 26), so converting the vendor quote
 at some exchange rate and adding some margin would be taking it by accident, in code.
 Until an operator records a rupee figure they can point at, `attested_price_inr` is None

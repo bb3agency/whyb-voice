@@ -1,5 +1,5 @@
 """The forwarding verification call on the engines that run on our own keys (D-1098): placed as
-the business's own call on our loop, as the account's on Bolna, and paid for by us on both."""
+the business's own call on our loop, and paid for by us."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
-from uuid import uuid4
 
 import httpx
 import pytest
@@ -24,14 +23,12 @@ from apps.api.engine.forwarding_probe import (
 from apps.api.forwarding import testing
 from apps.workers import pipeline
 from sqlalchemy import text
-from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.forwarding_fixtures import TRIAL_NUMBER, add_line, owner
 from tests.own_call_loop_test import carrier as carrier
 from tests.own_call_loop_test import loop as loop
 from tests.own_call_loop_test import make_place, open_placed, report, rings
 from tests.own_loop_fakes import FakeCarrier
 from whyb_shared.engine import TRUTHFUL_ANSWER_MARKER
-from whyb_shared.engine_scope import vendor_id
 from whyb_shared.events import CallLlmUsage
 
 
@@ -119,30 +116,6 @@ async def test_a_test_on_our_loop_rings_arrives_and_settles(
     assert tuple(legs) == ("ended", True, 42)
     assert metered == Decimal("1.0000"), "42 seconds in 30-second steps"
     assert billed == 0, "the leg is ours and never a call of the client's"
-
-
-async def test_bolna_rings_with_the_same_words_and_its_own_time_limit(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    for name in ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key"):
-        monkeypatch.setattr(get_settings(), name, f"{name}-value")
-    vendor = BolnaDouble()
-    engine, leg = over(vendor), str(uuid4())
-    ref = await engine.converge_forwarding_test_agent(1, tenant_id=uuid4())
-    assert await engine.converge_forwarding_test_agent(1, tenant_id=uuid4()) == ref
-    assert await engine.converge_forwarding_test_agent(2, tenant_id=uuid4()) != ref
-    raw = vendor_id(ref)
-    (task,) = vendor.agents[raw]["tasks"]
-    assert task["task_config"]["call_terminate"] == TEST_CALL_MAX_SECONDS
-    handle = await engine.place_forwarding_test_call(
-        agent_ref=ref, from_e164=TRIAL_NUMBER, to_e164="+919876543210", reference=leg
-    )
-    (body,) = vendor.sent("POST", "/call")
-    assert body["from_phone_number"] == TRIAL_NUMBER
-    assert body["user_data"]["first_words"] == TEST_CALL_PURPOSE
-    read = await engine.read_forwarding_leg(handle)
-    assert read.ended and read.answered and read.seconds
-    assert read.llm_model and read.llm_usage is not None
 
 
 def test_a_leg_costs_its_model_too_and_an_unpriced_model_leaves_it_unpriced(

@@ -1,12 +1,12 @@
-"""Handles a retired engine left in our rows (D-1124), and holders left on the engine an agent
-moved off (D-1097), as the agents service meets them.
+"""Handles the retired engines left in our rows (D-1124, D-1408), as the agents service meets them.
 
 A handle naming no live engine reaches no vendor: whatever would ask one about it is skipped and
-the record is kept or closed in ours. A holder on the engine its agent left is made again on the
-engine in use, and the old one's deletion is owed through the outbox.
+the record is kept or closed in ours. The next publish of whoever holds one makes it again on the
+engine in use, and the old one's closing is owed through the outbox.
 
-Over `engine_switch_test`'s two in-memory engines, `bolna` selected, so an unnamed handle is a
-retired engine's (`engine_scope.is_retired_handle`) and not the fake's.
+Over `loop_account_test`'s in-memory engine, `pipecat` selected, so an unnamed handle is a
+retired engine's (`engine_scope.is_retired_handle`) and not the fake's. Every rule is read twice:
+over a bare handle, and over one carrying the removed engine's name.
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here.
 """
@@ -14,6 +14,7 @@ SHARED DATABASE DISCIPLINE: every organisation is minted here.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
 from typing import Any
 from uuid import UUID
 
@@ -26,7 +27,7 @@ from apps.api.db.session import tenant_session
 from apps.workers import moved_engine_agents as jobs
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _move, _tenant
-from tests.engine_switch_test import (  # noqa: F401  (pytest fixtures)
+from tests.loop_account_test import (  # noqa: F401  (pytest fixtures)
     Account,
     NamedEngine,
     _number_on,
@@ -37,9 +38,20 @@ from tests.engine_switch_test import (  # noqa: F401  (pytest fixtures)
 pytestmark = pytest.mark.rls
 
 
+_WRITTEN_AS = ""
+
+
+@pytest.fixture(params=["", "bolna:"], autouse=True, ids=["unnamed", "named"])
+def _retired_engine(request: pytest.FixtureRequest) -> Iterator[None]:
+    """How the retired engine wrote its handles: a bare id, or its name first."""
+    global _WRITTEN_AS
+    _WRITTEN_AS = str(request.param)
+    yield
+    _WRITTEN_AS = ""
+
+
 def _retired_ref(kind: str) -> str:
-    """A handle as the retired engine wrote it: a bare id, no engine's name."""
-    return f"{kind}{uuid.uuid4().hex[:12]}"
+    return f"{_WRITTEN_AS}{kind}{uuid.uuid4().hex[:12]}"
 
 
 async def _exec(tenant_id: UUID, sql: str, **params: Any) -> None:
@@ -122,12 +134,12 @@ async def test_archiving_retires_in_call_actions_only_on_an_engine_that_holds_th
         code, body = await _move(token, agent_id, "archive")
         assert code == 200, body
 
-    live_ref = f"bolna:{_retired_ref('agent')}"
+    live_ref = f"pipecat:{uuid.uuid4().hex}"
     await archive(live_ref)
     await archive(_retired_ref("agent"))
 
     # The retired engine's agent is archived too; only the live engine is asked.
-    assert retired_with == [("bolna", live_ref)]
+    assert retired_with == [("pipecat", live_ref)]
 
 
 # --- numbers -------------------------------------------------------------------------------
@@ -169,7 +181,7 @@ async def test_a_held_line_forwards_its_live_engine_agents_and_skips_a_retired_o
     async def forward_line(ref: str, **_said: str) -> None:
         forwarded.append(ref)
 
-    here = engines["bolna"]
+    here = engines["pipecat"]
     monkeypatch.setattr(here, "forward_line", forward_line, raising=False)
     async with tenant_session(account.tenant_id) as session:
         held = await agents_service.apply_healer_silence(
@@ -215,7 +227,7 @@ async def test_a_retired_test_copy_is_kept_until_the_next_test_replaces_it(
     new = await paid_test_calls.refresh_test_copy(
         tenant_id=account.tenant_id, agent_id=account.agent_id
     )
-    assert new.startswith("bolna:") and new in engines["bolna"]._agents
+    assert new.startswith("pipecat:") and new in engines["pipecat"]._agents
     assert await _owed(account.tenant_id, old) == 1
     payload = {"tenant_id": str(account.tenant_id), "agent_id": str(account.agent_id)}
     assert (
@@ -226,6 +238,39 @@ async def test_a_retired_test_copy_is_kept_until_the_next_test_replaces_it(
         assert await agents_service.test_copy_ref(session, account.agent_id) == new
 
 
+# --- putting it live again -----------------------------------------------------------------
+
+
+async def test_an_agent_and_its_line_put_live_again_are_made_here_and_answer(
+    account: Account,  # noqa: F811
+    engines: dict[str, NamedEngine],  # noqa: F811
+) -> None:
+    """The line's number follows in the same publish, though it was still on the old engine agent
+    when the agent's numbers were first routed."""
+    number = await _number_on(account, "pipecat", line=True)
+    olds = {"agent": await _agent_on_retired_engine(account), "line": _retired_ref("line")}
+    await _exec(
+        account.tenant_id,
+        "UPDATE inbound_lines SET engine_agent_ref = :r WHERE id = :l",
+        r=olds["line"],
+        l=account.line_id,
+    )
+    async with tenant_session(account.tenant_id) as session:
+        await agents_service.publish_agent(
+            session, tenant_id=account.tenant_id, agent_id=account.agent_id
+        )
+    now = await account.refs()
+    for holder, old in olds.items():
+        assert now[holder] in engines["pipecat"]._agents, holder
+        assert await _owed(account.tenant_id, old) == 1, holder
+        payload = {"tenant_id": str(account.tenant_id), "agent_id": str(account.agent_id)}
+        assert (
+            await jobs.retire_moved_engine_agent({"job_try": 1}, {**payload, "old_ref": old})
+            == "engine_retired"
+        )
+    assert engines["pipecat"].inbound_agent_for(number) == now["line"]
+
+
 # --- experiment arms -----------------------------------------------------------------------
 
 
@@ -233,7 +278,7 @@ async def test_a_running_arm_left_on_another_engine_is_made_again_here_and_the_o
     account: Account,  # noqa: F811
     engines: dict[str, NamedEngine],  # noqa: F811
 ) -> None:
-    old = f"pipecat:{_retired_ref('arm')}"
+    old = _retired_ref("arm")
     experiment_id, variant_id = uuid.uuid4(), uuid.uuid4()
     async with tenant_session(account.tenant_id) as session:
         version_id = await session.scalar(
@@ -277,7 +322,7 @@ async def test_a_running_arm_left_on_another_engine_is_made_again_here_and_the_o
     )
 
     assert published == 1
-    assert new.startswith("bolna:") and new in engines["bolna"]._agents
+    assert new.startswith("pipecat:") and new in engines["pipecat"]._agents
     assert old not in engines["pipecat"].deleted, "deleted before this transaction committed"
     assert await _owed(account.tenant_id, old) == 1
 

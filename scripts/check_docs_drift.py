@@ -2407,9 +2407,7 @@ def blind_spots() -> list[str]:
     # Section 7's left side: the gate roster. An OPERATIONS §2 whose table shape moved
     # parses to nothing, at which point every "assumed … (gate n)" sentence in the tree is
     # judged against an empty roster and section 7 reports OK on all of them — the same
-    # vacuous pass this function exists for. The VERDICTS are deliberately not floored:
-    # "no gate carries a terminal verdict" is the true state of the pilot today, and a
-    # floor there would fail on the truth.
+    # vacuous pass this function exists for.
     gates = gate_roster()
     if len(gates) < 10:
         failures.append(
@@ -2420,21 +2418,22 @@ def blind_spots() -> list[str]:
     # And the floor above is NOT enough, which is worth the extra six lines because the
     # miss already happened once. Losing ONE row out of twenty-eight passes any count
     # floor and still makes section 7 report a live citation as dangling — which is how
-    # gate 7's `| 7 **H** *(was S …)*` spelling was found. The scorecard is the second
-    # reading of the same roster, so the honest floor is a subset check: every gate the
-    # committed scorecard scores must be a gate OPERATIONS §2 declares. The reverse does
-    # not hold and must not be asserted — the roster carries gates (15, 16b…16f, 20b/20c)
-    # the Bolna scorecard has no row for.
-    scored = set(_scorecard_gate_ids())
-    if gates and (missing := sorted(scored - gates)):
+    # gate 7's `| 7 **H** *(was S …)*` spelling was found. So the first gates are also held
+    # by name: a gate is closed in its row and never loses it.
+    if gates and (missing := sorted(_FIRST_GATES - gates)):
         failures.append(
-            f"{_rel(_SCORECARD_DOC)} scores gate(s) {', '.join(missing)} that "
-            f"{_rel(_GATE_ROSTER_DOC)} §2 does not declare — either a gate lost its row "
-            "in the authoritative roster, or `_GATE_ROW` has stopped matching the shape "
+            f"{_rel(_GATE_ROSTER_DOC)} §2 no longer declares gate(s) {', '.join(missing)} — "
+            "either a gate lost its row, or `_GATE_ROW` has stopped matching the shape "
             "one row is written in, and section 7 would call every citation of it dangling"
         )
+    if gates and not gate_verdicts():
+        failures.append(
+            f"no closed gate parsed out of {_rel(_GATE_ROSTER_DOC)} §2 — `_RETIRED_GATE` has "
+            "stopped matching how a gate is closed, so section 7 would let a sentence go on "
+            "assuming what a closed gate settled"
+        )
     # The third reading, and the one the two above cannot make. Both floors compare the
-    # roster against something else — a count, and the scorecard's subset. Neither can
+    # roster against something else — a count, and a list of names. Neither can
     # see a row the PATTERN never matched, because a row that does not match is not a row
     # as far as either floor is concerned: it is simply absent, and absent looks exactly
     # like a gate that was never written. `L` proved that — two rows sat unreadable
@@ -2555,44 +2554,35 @@ def readiness_claim_drift(paths: Iterable[Path] | None = None) -> list[str]:
     return offenders
 
 
-# --- 7. an assumption the pilot has since ANSWERED ------------------------------------
+# --- 7. an assumption whose gate has since been CLOSED --------------------------------
 #
-# D-413, recovered from an abandoned branch. The marked-assumption doctrine (D-31/D-32)
-# says a vendor behaviour is a GATE or a MARKED ASSUMPTION and never a silent premise, and
-# this repo keeps that side of the bargain: PRODUCTION-READINESS §D lists every premise
-# baked into the adapter, and the runbooks and adapter comments each cite the gate that
-# settles theirs.
+# D-413. The marked-assumption doctrine (D-31/D-32) says a vendor behaviour is a GATE or a
+# MARKED ASSUMPTION and never a silent premise: PRODUCTION-READINESS §D lists the premises
+# baked into the adapters, and runbooks and adapter comments cite the gate that settles theirs.
 #
-# The half nothing checked is what happens when a gate is ANSWERED. A pilot run that closes
-# gate 8 does not visit the sentences saying `list_kb`'s agent linkage is "assumed present";
-# they keep reading as open, an operator keeps treating a measured fact as a guess, and —
-# worse in the other direction — a gate answered RED leaves a sentence saying "assumed"
-# where the truth is "refuted". An assumption that has been answered and still reads as
-# open is exactly as misleading as an unmarked one, which is the case `capability_drift`
-# makes for capability constants and this section makes for pilot gates.
+# Closing a gate does not visit the sentences that cite it. They keep reading as open, and an
+# operator keeps treating as a live question one that was answered or that nobody asks any more.
 #
-# WHAT IT COMPARES. The gate ROSTER comes from OPERATIONS §2, which the scorecard itself
-# calls authoritative; the VERDICTS come from `docs/evidence/bolna-pilot-scorecard.md`,
-# which was generated from typed results by the pilot harness (deleted by D-639; the
-# scorecard is now a frozen record). A citation is judged only when it sits in a
+# BOTH SIDES COME FROM OPERATIONS §2: its rows are the ROSTER, and a row whose title is struck
+# through and says `RETIRED BY D-nn` is CLOSED. A citation is judged only when it sits in a
 # sentence that MARKS AN ASSUMPTION — "assumed", "unverified", "inferred", "undocumented"
 # and the rest of `_OPEN_ASSUMPTION` — because a sentence that merely says "gate 6 measures
 # the page size" describes the gate and cannot be stale.
 #
-# TWO FAILURES, and the second is the one armed today while the first waits for the pilot:
+# TWO FAILURES:
 #
-#   (a) the cited gate carries a TERMINAL verdict (PASS or FAIL) and the sentence still
-#       says the question is open;
+#   (a) the cited gate is closed and the sentence still says the question is open. Records of
+#       their day (`_DATED_RECORDS`) are not judged: they say what was open when written;
 #   (b) the citation names a gate OPERATIONS §2 does not have — a renumbering, a typo, or
 #       a gate that was removed, which reads as tracked and is tracked by nothing. This is
 #       section 2's `D-xx` rule applied to the other set of numbers this repo cites.
-#
-# Fails OPEN on anything it cannot parse: an unreadable verdict cell counts as NOT RUN, so
-# a scorecard whose format moves makes this section quiet rather than wrong. The ROSTER
-# half is the half that would be wrong instead of quiet, so it is floored in `blind_spots`
-# — see there for why the floor is a subset check and not a count.
 _GATE_ROSTER_DOC = REPO_ROOT / "docs" / "OPERATIONS.md"
-_SCORECARD_DOC = REPO_ROOT / "docs" / "evidence" / "bolna-pilot-scorecard.md"
+#: The decision log, evidence files and migrations: each is dated and never rewritten.
+_DATED_RECORDS = (
+    ROADMAP,
+    REPO_ROOT / "docs" / "evidence",
+    REPO_ROOT / "alembic" / "versions",
+)
 
 #: The first cell of an OPERATIONS §2 gate row: an id, then the H/S priority marker.
 #: `\*{0,2}` around the marker is not defensive padding — gate 7 is spelled
@@ -2617,8 +2607,10 @@ _GATE_ROW = re.compile(r"^\|\s*(\d+[a-z]?)\s+\*{0,2}([A-Z])\*{0,2}\b")
 #: accepts the SHAPE and this set audits the VOCABULARY; a new priority letter fails the
 #: build by name instead of shrinking the roster to something that still looks fine.
 _GATE_PRIORITIES = frozenset({"H", "S", "L"})
-#: `| 6 | **Webhook loss behaviour** … | automated | _NOT RUN_ | … |` in the scorecard.
-_SCORECARD_ROW = re.compile(r"^\|\s*(\d+[a-z]?)\s*\|(.+)$")
+#: The first gates §2 ever had. Held by name so that one lost row cannot pass a count.
+_FIRST_GATES = frozenset(str(number) for number in range(1, 14))
+#: `| 14 H | **~~Does …?~~ RETIRED BY D-410 — …**`: how a row says its gate is closed.
+_RETIRED_GATE = re.compile(r"~~\s*(RETIRED BY D-\d+)")
 #: A citation: `gate 6b`, `gate 12(f)`, `pilot gate 8a`, `gate 14`.
 _GATE_CITATION = re.compile(r"\bgate\s+(\d+)\s*(?:\(([a-z])\)|([a-z])\b)?", re.IGNORECASE)
 #: What makes a sentence a CLAIM about an open question rather than a description of one.
@@ -2627,7 +2619,6 @@ _OPEN_ASSUMPTION = re.compile(
     r"inferred|undocumented|unconfirmed|open pilot gate)\b",
     re.IGNORECASE,
 )
-_TERMINAL_VERDICTS = ("**PASS**", "**FAIL**")
 
 
 def unknown_gate_priorities(path: Path | None = None) -> list[str]:
@@ -2664,44 +2655,16 @@ def gate_roster(path: Path | None = None) -> set[str]:
     }
 
 
-def _scorecard_gate_ids(path: Path | None = None) -> set[str]:
-    """Every gate id the committed scorecard has a row for, verdict or not.
-
-    Read separately from `gate_verdicts` because the two questions differ: that one asks
-    what has been SETTLED (and is empty today, correctly), this one asks what the
-    scorecard is ABOUT — which is a second reading of the roster and therefore the thing
-    `blind_spots` can hold the roster against.
-    """
-    doc = _SCORECARD_DOC if path is None else path
-    if not doc.exists():
-        return set()
-    return {
-        match.group(1)
-        for line in doc.read_text(encoding="utf-8").splitlines()
-        if (match := _SCORECARD_ROW.match(line))
-    }
-
-
 def gate_verdicts(path: Path | None = None) -> dict[str, str]:
-    """Gate id -> the terminal verdict cell the committed scorecard renders for it.
-
-    A gate with no terminal cell is absent from this mapping rather than present with a
-    falsy value: NOT RUN and unparseable are the same answer here — "nothing has settled
-    this" — and collapsing them is what makes the section fail open.
-    """
-    doc = _SCORECARD_DOC if path is None else path
+    """Gate id -> the words that close it, for every gate OPERATIONS §2 has closed."""
+    doc = _GATE_ROSTER_DOC if path is None else path
     if not doc.exists():
         return {}
-    verdicts: dict[str, str] = {}
-    for line in doc.read_text(encoding="utf-8").splitlines():
-        match = _SCORECARD_ROW.match(line)
-        if not match:
-            continue
-        cells = [cell.strip() for cell in match.group(2).split("|")]
-        terminal = [cell for cell in cells if cell in _TERMINAL_VERDICTS]
-        if terminal:
-            verdicts[match.group(1)] = terminal[0]
-    return verdicts
+    return {
+        match.group(1): closed.group(1)
+        for line in doc.read_text(encoding="utf-8").splitlines()
+        if (match := _GATE_ROW.match(line)) and (closed := _RETIRED_GATE.search(line))
+    }
 
 
 def answered_assumptions(
@@ -2715,8 +2678,9 @@ def answered_assumptions(
     scanned = _citation_files() if files is None else files
     failures: list[str] = []
     for path in scanned:
-        if path in (_GATE_ROSTER_DOC, _SCORECARD_DOC):
-            continue  # the artefacts themselves: a roster and a result, not claims
+        if path == _GATE_ROSTER_DOC:
+            continue  # the roster itself, not a claim about it
+        dated = any(path == record or record in path.parents for record in _DATED_RECORDS)
         if path.name.endswith("_test.py"):
             # A test's own fixtures say "assumed … (gate <n>)" in order to drive this
             # check. Excluded HERE rather than in `_citation_files`, because a dangling
@@ -2740,14 +2704,14 @@ def answered_assumptions(
                         f"{line.strip()[:160]!r}"
                     )
                     continue
-                verdict = settled.get(base)
-                if verdict:
+                verdict = settled.get(base + letter) or settled.get(base)
+                if verdict and not dated:
                     failures.append(
                         f"{_rel(path)}:{number} still reads as open — it marks an "
                         f"assumption against gate {base}{letter}, which "
-                        f"{_rel(_SCORECARD_DOC)} records as {verdict}. An answered "
-                        "assumption that still says 'assumed' is as misleading as an "
-                        "unmarked one: rewrite the sentence with what the gate found. "
+                        f"{_rel(_GATE_ROSTER_DOC)} §2 closes: {verdict}. An "
+                        "assumption nobody will test is as misleading as an "
+                        "unmarked one: rewrite the sentence with what is now so. "
                         f"Sentence: {line.strip()[:160]!r}"
                     )
     return failures

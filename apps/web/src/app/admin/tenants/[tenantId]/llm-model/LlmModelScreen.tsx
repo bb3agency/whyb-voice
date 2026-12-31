@@ -231,14 +231,14 @@ function ChosenElsewhere({
       <div className="space-y-3">
         <p className="max-w-prose text-body text-ink">
           {everyAgent
-            ? "One model for every agent, set on the engine. No extra charge."
+            ? "One model for every agent, set on the call loop. No extra charge."
             : "Chosen on each agent's page. No extra charge."}
         </p>
         <Link
           className={SECONDARY_BUTTON}
-          href={everyAgent ? "/admin/ops/engine" : `/admin/tenants/${tenantId}/agents`}
+          href={everyAgent ? "/admin/ops/call-loop?step=language_model" : `/admin/tenants/${tenantId}/agents`}
         >
-          {everyAgent ? "Open Switch engine" : "Open its agents"}
+          {everyAgent ? "Open Call loop" : "Open its agents"}
         </Link>
       </div>
       {defaults.default_llm_model !== null && (

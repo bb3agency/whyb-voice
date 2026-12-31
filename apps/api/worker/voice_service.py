@@ -58,7 +58,6 @@ from whyb_shared.voice_session import (
 
 from apps.api.actions.ready import make_ready_soon
 from apps.api.agents import handoff_attempts
-from apps.api.agents.engine_moves import kept_ref
 from apps.api.agents.handoff import (
     HANDOFF_CAME_BACK_SAY,
     HANDOFF_DEGRADED_SAY,
@@ -194,8 +193,8 @@ _ALARMED: Final[dict[Refusal, str]] = {
     "number_unknown": "a number reached our call service that no account holds. Point it away "
     "or release it with the phone company",
     "no_agent": "a number that reaches our call service has no live agent or inbound line",
-    "agent_elsewhere": "a number rings our call service while its agent still lives on another "
-    "engine. Move the agent, or point the number back",
+    "agent_elsewhere": "a number rings our call service while its agent was last put live on a "
+    "call service we no longer run. Put the agent live again",
     "not_published": "a live agent has no record on our call service. Publish it again",
     "not_set_up": "our call service answered a call without the keys or the voice it needs. "
     "Check the speech and model keys in the ops console",
@@ -331,13 +330,12 @@ async def _claim(request: OpenSession) -> CallClaim:
     nothing (a stream set up once in its console)."""
     if request.claim:
         claim = read_claim(request.claim, request.signature)
-        # A hand-over or forward claim rides an address the phone company fetches to dial the
+        # A hand-over claim rides an address the phone company fetches to dial the
         # person; it is ours, but it was never written to open a stream, and would open one as
         # the call.
         if (
             claim is None
             or claim.hands_over
-            or claim.forwards
             or claim.also
             or claim.carrier_call_id not in ("", request.carrier_call_id)
         ):
@@ -510,11 +508,9 @@ async def answering(session: AsyncSession, number_id: UUID) -> Answering:
         )
     ).one()
     held = str(row.line_ref or row.agent_ref or "")
-    ours: str | None = held or None
-    if held and engine_of_handle(held, selected=get_settings().engine) != records.ENGINE:
-        # The agent or line moved to another engine and this number, held by our carrier, did
-        # not. What it left here goes on answering it (`agents/engine_moves`).
-        ours = await kept_ref(session, engine=records.ENGINE, like=held)
+    # A handle a retired engine issued: its holder has not been put live here yet.
+    here = engine_of_handle(held, selected=get_settings().engine) == records.ENGINE
+    ours = held if held and here else None
     refusal: Refusal | None = None
     if row.deleted_at is not None or row.account == "churned" or row.erasing:
         refusal = "account_closed"
@@ -561,8 +557,8 @@ async def _held_agent(ref: str, session: AsyncSession) -> HeldAgent:
 
 
 async def _caller_values(answerer: _Answerer, person: str, carrier_call_id: str) -> dict[str, str]:
-    """Who is calling, from the client's own records (`worker/engine_lookups` for the engines
-    that ask over HTTP). Never the reason a call is not answered.
+    """Who is calling, from the client's own records (`crm/caller_lookup`). Never the reason a call
+    is not answered.
 
     A forwarding test counts its arrivals by the phone company's id: our loop may ask for one
     call twice, and each asking mints an id of its own until the first is recorded."""

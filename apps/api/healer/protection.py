@@ -2,9 +2,7 @@
 
 INBOUND: callers are handed to the client's own fallback phone where the voice platform
 can do it, otherwise the line answers with the neutral can't-take-your-call sentence the
-empty-wallet path already uses. On Bolna a number of our own Plivo account is pointed at the
-phone by Plivo (`healer/carrier_forwards`) and every other number reaches the agent, told to
-hand each caller over; on our own loop the phone company is asked to move each call as it
+empty-wallet path already uses. On our own loop the phone company is asked to move each call as it
 opens (`agents/service.ForwardsLine`), where the carrier can move one. The restore gives each
 back.
 

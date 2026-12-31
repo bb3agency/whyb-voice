@@ -1,7 +1,7 @@
 """The opening waits for the person's "Hello" (D-871, D-958): `agents.opening_waits_for_caller`.
 
 Default by direction at creation and in the migrations' backfills, carried into the published
-config (our own call loop follows it; Bolna plays its opening at once), and set per agent
+config (our own call loop follows it), and set per agent
 through the call-handling routes with their permission, audit and live apply.
 """
 

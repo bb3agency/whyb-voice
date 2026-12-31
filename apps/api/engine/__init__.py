@@ -27,7 +27,7 @@ from functools import wraps
 from typing import Any, Final, cast, get_args
 
 from whyb_shared.carrier import RETIRED_NUMBER_PROVIDERS, engine_holding
-from whyb_shared.config import SELECTABLE_ENGINES, EngineName, Settings, engine_is_closed
+from whyb_shared.config import SELECTABLE_ENGINES, EngineName, Settings
 from whyb_shared.engine import EngineCapabilities, VoiceEngine
 from whyb_shared.engine_scope import engine_of_handle
 
@@ -44,13 +44,6 @@ from apps.api.engine.capabilities import (
 )
 
 _instances: dict[str, VoiceEngine] = {}
-#: The console-managed credential each cached adapter was built with. An adapter copies its key
-#: when it is built, so one whose key an operator has since replaced is built again.
-_built_with: dict[str, str | None] = {}
-
-
-def _console_credential(cfg: Settings) -> str | None:
-    return cfg.bolna_api_key if cfg.engine == "bolna" else None
 
 
 def build_engine(cfg: Settings) -> VoiceEngine:
@@ -70,10 +63,6 @@ def build_engine(cfg: Settings) -> VoiceEngine:
     here is a type error rather than a silently-fake engine.
     """
     name: EngineName = cfg.engine
-    if name == "bolna":
-        from apps.api.engine.bolna import BolnaEngine
-
-        return BolnaEngine(api_key=cfg.bolna_api_key)
     if name == "pipecat":
         from apps.api.engine.pipecat import PipecatEngine
 
@@ -101,16 +90,13 @@ def get_engine(settings: Settings | None = None) -> VoiceEngine:
     An existing call, published agent or knowledge handle is reached through `engine_for`, or
     inside a block that names its engine (`acting_for`): an operator may have switched engines
     since it was made (D-1097).
-    One adapter instance per engine name per process (httpx clients are reused), until its
-    key is replaced in the console."""
+    One adapter instance per engine name per process (httpx clients are reused)."""
     if settings is None and (acting := named_acting_engine()) is not None:
         return engine_named(acting)
     cfg = settings or get_settings()
     name = cfg.engine
-    credential = _console_credential(cfg)
-    if name not in _instances or _built_with.get(name, credential) != credential:
+    if name not in _instances:
         _instances[name] = build_engine(cfg)
-        _built_with[name] = credential
     return _instances[name]
 
 
@@ -126,7 +112,7 @@ def engine_for(handle: str) -> VoiceEngine | None:
 
     None for a handle of a retired engine (`engine_scope.is_retired_handle`): no adapter
     can reach it, so the caller skips whatever it would have asked the vendor and leaves or
-    closes the record in our own, as for an engine on `closed_engines`."""
+    closes the record in our own."""
     issuer = engine_of_handle(handle, selected=get_settings().engine)
     return None if issuer is None else engine_named(issuer)
 
@@ -153,12 +139,8 @@ def known_engine(name: str) -> VoiceEngine | None:
 
 
 def in_reach(name: EngineName) -> bool:
-    """Can anything of ours still ask this engine: the selected one, or another we hold a key to
-    and nobody has said is gone?"""
-    cfg = get_settings()
-    return name == cfg.engine or (
-        not engine_is_closed(cfg, name) and engine_named(name).holds_credentials()
-    )
+    """Can anything of ours ask this engine: the selected one, or another we hold a key to?"""
+    return name == get_settings().engine or engine_named(name).holds_credentials()
 
 
 def engines_holding_credentials() -> list[VoiceEngine]:
@@ -310,7 +292,6 @@ def all_credential_env_keys() -> tuple[str, ...]:
     `tests/harness_ambient_env_test.py` was written to end, arriving through a door that
     file did not cover.
     """
-    from apps.api.engine.bolna import BolnaEngine
     from apps.api.engine.fake import FakeEngine
     from apps.api.engine.pipecat import PipecatEngine
 
@@ -322,7 +303,6 @@ def all_credential_env_keys() -> tuple[str, ...]:
     # already declare `name`, so the mapping is derivable and the literal bought nothing.
     adapters: tuple[type[VoiceEngine], ...] = (
         FakeEngine,
-        BolnaEngine,
         PipecatEngine,
     )
     by_name = {adapter.name: adapter for adapter in adapters}
@@ -345,7 +325,6 @@ def all_credential_env_keys() -> tuple[str, ...]:
 def reset_engine_cache() -> None:
     """Tests switch engines between cases; production never calls this."""
     _instances.clear()
-    _built_with.clear()
 
 
 __all__ = [

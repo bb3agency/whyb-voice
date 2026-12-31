@@ -158,7 +158,7 @@ def test_the_list_leaves_out_services_a_business_connects_itself() -> None:
 @pytest.mark.parametrize(
     ("text", "leak"),
     [
-        ("Bolna /v2/agent returned an agent without an id.", "backstage_name"),
+        ("Plivo /v2/agent returned an agent without an id.", "backstage_name"),
         ("Install the Cartesia API key in the ops console.", "backstage_name"),
         ("Call 01936f6e-8b1d-7c2a-9d55-0a1b2c3d4e5f was not found.", "id"),
         ("The code engine_bad_response came back.", "machine_name"),
@@ -221,7 +221,7 @@ def _app() -> TestClient:
             code="engine_bad_response",
             title="Voice engine returned an unusable response",
             detail="The voice platform answered in a shape we could not read.",
-            remediation="Bolna /v2/agent returned an agent without an id.",
+            remediation="Plivo /v2/agent returned an agent without an id.",
         )
 
     app.add_api_route("/v1/agents/publish", vendor_failure, methods=["POST"])
@@ -253,7 +253,7 @@ def test_a_vendor_diagnostic_never_reaches_a_client_and_still_reaches_an_operato
     assert "contact us" in seen["remediation"]
 
     operator = client.post("/v1/admin/agents/publish").json()
-    assert "Bolna" in operator["remediation"]
+    assert "Plivo" in operator["remediation"]
 
 
 def test_an_operator_without_access_is_sent_to_a_super_admin_not_to_an_owner() -> None:

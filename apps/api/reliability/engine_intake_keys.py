@@ -5,7 +5,7 @@ THE INTERNET-FACING SERVICE"), yet it must prove every delivery before it acks a
 put a caller's words on the queue in the clear. So a second, narrower key,
 `ENGINE_INTAKE_KEK`, is used for exactly five things:
 
-* the secret in the address an engine that signs nothing is given (Bolna, Exotel; Plivo signs and
+* the secret in the address a sender that signs nothing is given (Exotel; Plivo signs and
   carries it as well), derived rather than stored (`engine_callback_secret`);
 * the signature on each call's claim our own loop presents (`sign_call_claim`);
 * a verified delivery's body, sealed by the receiver for the queue and opened by the worker,

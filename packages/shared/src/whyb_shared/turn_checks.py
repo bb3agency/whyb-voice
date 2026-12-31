@@ -350,11 +350,10 @@ BREATH_MAX_WORDS: Final = 10
 #: What counts as a place to breathe.
 _BREATH_MARK: Final = re.compile(r"[,.!?;:।]")
 #: Where a voice that starts speaking before the reply is whole may cut its first piece: the
-#: first comma, dash or semicolon once three words exist (the engine before Bolna stated this
-#: of itself; Bolna documents no cut). Cartesia says a piece generated on its own changes
-#: prosody at the seam and one without closing punctuation may
-#: end with odd or distorted sounds (docs.cartesia.ai capability-guides/
-#: stream-inputs-using-continuations, read 12 and 20 Nov 2026).
+#: first comma, dash or semicolon once three words exist. Cartesia says a piece generated on its own
+#: changes prosody at the seam and one without closing punctuation may end with odd or distorted
+#: sounds (docs.cartesia.ai capability-guides/ stream-inputs-using-continuations, read 12 and 20 Nov
+#: 2026).
 _CLAUSE_MARK: Final = re.compile(rf"[,;{chr(0x2013)}{chr(0x2014)}]|\s-\s")
 EARLY_COMMA_WORDS: Final = 3
 _QUOTE_MAX: Final = 80

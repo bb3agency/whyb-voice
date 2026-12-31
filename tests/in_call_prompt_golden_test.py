@@ -1,7 +1,7 @@
 """Offline golden checks over the in-call prompt of several neutral businesses.
 
 Each case in `tests/fixtures/in_call_golden_businesses.json` is a business type, a job, its
-languages and its facts. The agent is built the way a Bolna publish builds it: the starter's
+languages and its facts. The agent is built the way a publish builds it: the starter's
 script compiled with the type's fields and its outline kept in the text, the owner's quick
 facts spliced in, then composed. No model is called.
 

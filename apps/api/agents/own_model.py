@@ -1,6 +1,6 @@
 """Which of our Google models an agent answers with (D-764, D-1097).
 
-On Bolna and on our own call loop every call answers on our Gemini, on our Google key. Which
+On our own call loop every call answers on our Gemini, on our Google key. Which
 model: the Google models of `agents/llm_models.own_model_offerable_models` (permitted on the
 in-call leg, not limited by Google to earlier users, our Google key installed, price attested:
 hard rule 7), chosen per agent by an operator as `byok:<model>` in `agents.engine_model_id`,

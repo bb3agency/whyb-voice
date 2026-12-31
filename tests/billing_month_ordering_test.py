@@ -8,16 +8,14 @@ counter is already on.
 
 **1. The month was computed by a second, wrong spelling.** `_meter` used a private
 `_ist_month(moment)` = `(moment + 5:30).strftime("%Y-%m")`, which is only correct when
-`moment` is expressed in UTC. Nothing guarantees that: both engine adapters parse
-`ended_at` with `datetime.fromisoformat` and PRESERVE whatever offset the vendor sent
-(`apps/api/engine/bolna.py::_parse_dt`, `cartesia.py::_parse_dt` — the `replace(tzinfo=
-UTC)` there is for NAIVE values only). A vendor that stamps `+05:30` — an Indian voice
-platform is the likely case, not the exotic one — makes every call shift a further 5.5
-hours, so a call at 23:00 IST on the last of the month is counted into the NEXT month
-while its own `usage_events` row (read back through `billing.service._IST_MONTH`, which
-goes through `timestamptz` and is correct) stays in the right one. `plans
-.ist_billing_month` already spelled this correctly and refuses a naive instant instead of
-guessing at one; `_meter` now calls it.
+`moment` is expressed in UTC. Nothing guarantees that: an adapter that parses
+`ended_at` with `datetime.fromisoformat` PRESERVES whatever offset the vendor sent. A vendor that
+stamps `+05:30` — an Indian voice platform is the likely case, not the exotic one — makes every call
+shift a further 5.5 hours, so a call at 23:00 IST on the last of the month is counted into the NEXT
+month while its own `usage_events` row (read back through `billing.service._IST_MONTH`, which goes
+through `timestamptz` and is correct) stays in the right one. `plans .ist_billing_month` already
+spelled this correctly and refuses a naive instant instead of guessing at one; `_meter` now calls
+it.
 
 **2. A call from a CLOSED month could reset the OPEN month's counters.** The upsert's
 `CASE WHEN spend_state.month = EXCLUDED.month THEN accumulate ELSE take-the-new-value`

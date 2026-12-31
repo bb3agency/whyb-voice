@@ -510,7 +510,7 @@ class FaqEntry(BaseModel):
 SCRIPT_SCHEMA_VERSION: Final = 2
 
 #: The builder's limits on a script's sections, one shape on every engine. They were set to
-#: the native step list of the engine before Bolna (twelve steps, a title of 80 and a detail
+#: the native step list of an earlier engine (twelve steps, a title of 80 and a detail
 #: of 600 characters, D-1124 retired it) and are kept so every saved script stays valid; the
 #: builder refuses longer rather than letting text vanish.
 MAX_SCRIPT_STAGES: Final = 12

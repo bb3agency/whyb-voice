@@ -170,7 +170,7 @@ async def record_engine_failure(
             f"threshold is {SPIKE_THRESHOLD}; the last was {error or kind} on "
             f"{route or 'an unnamed route'}"
         ),
-        # The engine NAME, which is ours (`bolna`, `fake`), never a route, a payload
+        # The engine NAME, which is ours (`pipecat`, `fake`), never a route, a payload
         # or a vendor error string — hard rule 6, and the same reason `_request` refuses
         # to echo a vendor body to a client.
         engine=engine,

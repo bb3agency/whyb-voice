@@ -428,13 +428,13 @@ def test_a_live_call_keeps_its_worker_path_in_every_shed_mode(mode: LoadShedMode
     """The voice engine's in-call actions and caller lookups are the live-call path, not
     customer traffic. Shedding them breaks calls that are already ringing: in `reduced` an
     in-call opt-out would be refused (a caller's "do not call me" lost), and the caller
-    lookup an agent answers with would fail. Paths are the live route table's."""
+    lookup an agent answers with (as a call opens) would fail. Paths are the live route table's."""
     live = _live_paths()
     status = PlatformStatus(mode=mode, outbound_halted=True)
     for path, method in (
         ("/v1/worker/engine-actions/{engine}/{tool}", "POST"),
         ("/v1/worker/engine-actions/{engine}/client/{name}", "POST"),
-        ("/v1/worker/engine-lookups/bolna", "GET"),
+        ("/v1/worker/voice/open", "POST"),
     ):
         assert path in live, f"{path} is no longer a route; update this census"
         assert not is_shed(status, path=path, method=method), f"{method} {path} shed in {mode!r}"

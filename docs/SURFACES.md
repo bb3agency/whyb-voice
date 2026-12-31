@@ -3,7 +3,7 @@
 Version 1.0 · July 2026. Three parts, per the product framing: the **admin panel**
 (authoritative, operated by us), the **client-facing CRM** (SaaS-like, near-identical per
 client, Outpero is the floor — teardown in BRD §5), and the **integration layer** with
-the rented engine — Bolna per D-31 (no compromises).
+our own call loop and its carrier (D-1125, D-1408; no compromises).
 
 Status of each section: §1 and §2 are researched FEATURE INVENTORIES that seed the
 build-time design discussions — items here are candidates, not commitments, unless they
@@ -196,8 +196,7 @@ first-campaign hold that also did was removed by D-783). Read the two questions 
   carrier accounts (`campaigns.provisioning.PROVISIONING_IMPLEMENTED = True`, `engine/carriers`).
   An operator RECORDS the number
   the client bought with `POST /v1/admin/tenants/{tenant_id}/numbers`. Binding a recorded
-  number to an agent happens on the engine (`campaigns/engine_numbers.py`,
-  `docs/ENGINE-PARITY.md`). **No identity
+  number to an agent happens on the engine (`campaigns/engine_numbers.py`). **No identity
   document is stored anywhere**: `kyc_records` keeps a public business-registry
   identifier and a reference to where the pack is filed, and a CHECK constraint refuses
   a value shaped like an Aadhaar.
@@ -754,45 +753,27 @@ body and everything afterwards is keyed by an opaque id, never `GET /…/{phone}
 identifier IS the personal data, and a number in a URL lands in access logs, proxy logs,
 referrers and browser history (hard rule 6).
 
-## 3. Integration Layer (our site ⇄ engine [Bolna, D-31]) — DECIDED doctrine
+## 3. Integration Layer (our site ⇄ the call loop and its carrier) — DECIDED doctrine
 
-> Our own call loop is the production engine and Bolna the backup (D-1097, D-1125). Bolna's webhooks arrive at voice-runtime's
-> `/hooks/v1/engine/{engine}` route (`apps/voice-runtime/webhook_routes.py`), and its in-call
-> actions reach the api at `/v1/worker/engine-actions/bolna/<tool>`. Our own loop's carrier
-> callbacks arrive at voice-runtime too (`carrier_routes.py`). The doctrine below — verify,
-> inbox, ack fast, process idempotently, reconcile — is what those deliveries follow.
+> The carrier's callbacks arrive at voice-runtime (`carrier_routes.py`), the loop reports each call to
+> the api (`/v1/worker/voice/**`) and its in-call actions reach `/v1/worker/engine-actions/**`. The
+> doctrine below — verify, ack fast, process idempotently, reconcile — is what those deliveries follow.
 > Webhook authentication is SECURITY-COMPLIANCE §5.
 
-The verified vendor surface lives in TRD §5 (events, HMAC, rate limits, Get Call).
-This section fixes HOW we consume it. No compromises means: no lost events, no
+This section fixes HOW we consume what happens on a call (TRD §5). No compromises means: no lost events, no
 duplicate side effects, no stale UI lying to a client.
 
 ### 3.1 Webhook intake pipeline (applies to every engine event)
 
 Queue-first, idempotent, replayable — the industry-standard shape, mapped to our stack:
 
-1. **Verify**: per engine capability (TRD §5). Signed engines: HMAC over raw body,
-   timestamp window, timing-safe compare. **Bolna (unsigned)**: source-IP allowlist
-   (**13.203.39.153, 13.126.9.249, 13.202.133.53 — THREE addresses; this named one until
-   D-414, and the parser fails safe, so two of the vendor's three senders were being
-   REJECTED**; via D-27 real_ip restoration) in-app, and there only — the edge layer
-   is declined, not pending (SECURITY-COMPLIANCE §5); payloads are
-   hints — truth comes from the authenticated Get Execution fetch. Unexpected
+1. **Verify**: per sender (TRD §5). Signed senders: the signature over the request,
+   timing-safe compare. A sender that signs nothing: the secret in the address we gave it, its payload a
+   hint, and truth from the call read back by its id. Unexpected
    source ⇒ 401 + alert (treat as attack until proven config drift — runbook).
-   Bolna's deliveries also carry a secret in the address we gave it
-   (`WEBHOOK_AUTH_BY_ENGINE["bolna"] = "shared_secret"`), and the worker reads the call back
-   by id; the reconciliation sweep (`pipeline.reconcile_executions`, step 6's role) re-reads
-   any call a webhook missed.
-2. **Dedupe**: replay-cache on the event key (Redis SETNX, 24h TTL; for Bolna:
-   execution_id + status) AND idempotency keys on processing — dedupe at the door and
-   at every side effect. **Bolna's delivery guarantee is UNSETTLED, not "at-most-once"**
-   — the OSS single-POST deliverer D-31 read is a different program from the hosted one
-   (D-352), their skills repo claims the hosted platform retries on non-2xx, and their own
-   hosted webhook page says nothing about retries or guarantees
-   (`bolna-findings/mirror/pages/guides/post-call/polling-call-status-webhooks.md`). Either
-   way OUR poller re-surfaces the same executions, so duplicates occur downstream and the
-   dedupe above is load-bearing under BOTH readings — which is why nothing here depends on
-   settling it.
+2. **Dedupe**: replay-cache on the event key (Redis SETNX, 24h TTL) AND idempotency keys on processing —
+   dedupe at the door and at every side effect, because a delivery may come twice and our own poller
+   surfaces the same calls again.
 3. **Persist-then-ack**: write the minimal event row + archive raw payload to object
    storage, ack 2xx < 500ms. Never process inline (hard rule 3).
 4. **Process async**: ARQ jobs keyed by event/call id; every side effect is an upsert
@@ -806,17 +787,10 @@ Queue-first, idempotent, replayable — the industry-standard shape, mapped to o
    either way (D-31).
 5. **Replay tooling exists BEFORE the first incident** (industry lesson): admin
    surface to inspect webhook_deliveries, re-run a delivery, and re-run a pipeline
-   step for a call id. **There is no engine-side supplement to it**: this line used to say
-   "the engine's own per-delivery retry API supplements ours", and Bolna publishes no
-   delivery history, no replay endpoint and no per-delivery retry anywhere in their
-   documentation (`bolna-findings/mirror/`, TRD §5). Ours is the only replay there is.
-6. **Reconcile**: **Bolna's delivery guarantee is UNSETTLED — this bullet claimed "NO
-   retries at all (verified)" and the verification did not cover the hosted platform.**
-   The OSS single-POST deliverer is a different program (D-352); their skills repo says the
-   hosted platform retries on non-2xx; their own hosted webhook page says nothing about
-   retries, signing or guarantees. Design for loss either way — which is what makes the
-   10-min List-Executions poller (FLOWS §3) the guarantee of record rather than a safety
-   net (D-31), a conclusion that holds under BOTH readings.
+   step for a call id. Ours is the only replay there is.
+6. **Reconcile**: design for loss. A report can fail to arrive, so the
+   10-min reconciliation poller (FLOWS §3) is the guarantee of record rather than a safety
+   net (D-31).
    Reconciliation closes the loop: exactly-once PROCESSING = idempotency +
    reconciliation, not delivery magic.
 
@@ -889,35 +863,19 @@ that a truncated copy says so.
 
 ### 3.3 Engine API usage rules (adapter-internal)
 
-- Client-side throttle with 429 ⇒ backoff + jitter. **Bolna's API rate limits ARE
-  published and this line used to say they were not**: 500 req/min each on `/call`,
-  `/v2/agent/{id}` and `/v2/agent/{id}/executions`, 1000/min elsewhere, counted per
-  ORGANIZATION (`bolna-findings/mirror/pages/api-reference/rate-limiting.md:18-27`).
-  DISPATCH pacing — how fast the platform will actually dial — is a different quantity and
-  is still unpublished (pilot); OUR dispatcher paces outbound creation regardless
+- Client-side throttle with 429 ⇒ backoff + jitter; OUR dispatcher paces outbound creation regardless
   (FLOWS §5).
-- Get Execution on `completed` (webhook and poller share the payload shape — TRD §5;
-  cost/recording/extraction fields are null before `completed`); recording copy is
-  the first pipeline step — and copy-first is what carried us through the vendor's one
-  dated breaking change: raw S3 recording URLs stopped working 1 Jun 2026, replaced by
-  `https://api.bolna.ai/recordings/call/{execution-id}` whose *"resolved pre-signed link …
-  expires after 24 hours — do not store or cache it"*
-  (`bolna-findings/mirror/pages/changelog/may-2026.md:91,99,118`). We never parse, store or
-  re-use a vendor URL; `calls.recording_url` holds our own object key, so the 24h window
-  only has to outlive one fetch. Our storage is system of record.
+- A call is read back once it is `completed`; its cost, recording and extraction are not known before.
+  Our storage is system of record: `calls.recording_url` holds our own object key, and no vendor's URL
+  is ever stored.
 - All engine calls carry timeouts + circuit breakers (TRD §12); breaker-open ⇒
   degrade to reconciliation mode, never drop work. **Shipped today: the timeout only**
-  (`REQUEST_TIMEOUT_S = 10.0` in `apps/api/engine/bolna.py`). The 429 throttle above and
+  (`REQUEST_TIMEOUT_S = 10.0` in `apps/api/engine/vendor_http.py`). The 429 throttle above and
   the breaker are DECIDED and unbuilt — the dispatcher's own pacing and the
   reconciliation poller are what currently stand in for them, so treat both bullets as
   intent until an adapter carries them.
-- **A vendor OpenAPI spec DOES exist and this line used to deny it**: Bolna publishes an
-  OpenAPI 3.1 document (`docs/vendor/bolna/hosted-oas.md` holds the pin, the checksum and
-  the endpoint inventory), and their full documentation set is mirrored read-only under
-  `bolna-findings/mirror/` with a per-page SHA-256 manifest. Typed adapter models are read
-  from those rather than from recollection. A spec is still what the vendor SAYS the server
-  does: pilot-captured payloads are committed as fixtures, payload drift is caught by the
-  conformance suite, and new fields get a diff-review before adoption.
+- Wire shapes are read from the vendors' own pages, copied under `own-loop-findings/` with their hashes,
+  rather than from recollection. A page is still what the vendor SAYS the server does.
 
 ---
 

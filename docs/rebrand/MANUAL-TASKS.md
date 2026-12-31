@@ -19,7 +19,7 @@ Updated 18 Dec 2026, after the switch.
 
 | By | Step | Why |
 |---|---|---|
-| now | C1: send Plivo's business KYC with the WHYB Voice certificate, `UDYAM-AP-04-0159986` | ThinnestAI is closed on our side since 18 Dec, so no agent answers a call until our own call loop runs on Plivo (`runbooks/call-loop-progress.md`) |
+| now | C1: send Plivo's business KYC with the WHYB Voice certificate, `UDYAM-AP-04-0159986` | ThinnestAI is closed on our side since 18 Dec, so no agent answers a call until our own call loop runs on Plivo (`runbooks/founder-go-live.md`) |
 | now | The four secrets in "Still open" of the runbook record (Zoho, HubSpot, Meta app secret, WhatsApp verify token) | Until then the Zoho, HubSpot and WhatsApp connect buttons say the service is not available |
 | now | A1: search the name | Before more money is spent on the name |
 | 23 Dec | Ask Plivo where the KYC stands, if it is not approved | Every day without it is a day no call is answered |
@@ -154,13 +154,12 @@ until E3.
       Never send the Calevate one: it was cancelled on 18 Dec 2026.
       **ThinnestAI is closed on our side since 18 Dec 2026** (the runbook record, step 0), so no
       agent answers a call until this KYC is approved and the loop is set up
-      (`runbooks/call-loop-progress.md`).
+      (`runbooks/founder-go-live.md`).
 - [ ] **C2. Bank**: current account in the new enterprise name.
 - [ ] **C3. Razorpay**: business name, KYC, settlement account, checkout name and logo. Ask
       Razorpay support whether a new enterprise needs a new account before changing anything.
       Payments, refunds and mandates made before the switch still match their client: the code
       reads both the new and the old labels Razorpay keeps on each payment.
-- [ ] **C4. Bolna** (backup engine): account and billing name.
 - [ ] **C5. Google (Gemini), Sarvam, Cartesia, Azure if used**: organisation and billing name.
 - [ ] **C6. Resend, Cloudflare, Hostinger, Sentry, Healthchecks.io, GitHub**: organisation, project
       and billing names.
@@ -190,7 +189,7 @@ deploy, the checks and the way back. Claude reads each output before the next bl
       |---|---|
       | Webhook base URL | `https://hooks.whybvoice.com` |
       | In-call actions base URL | `https://api.whybvoice.com` (agents cannot book or look things up during a call until this is right) |
-      | Address of our call loop (Ops > Switch engine > Set up) | `wss://voice.whybvoice.com` |
+      | Address of our call loop (Ops > Call loop) | `wss://voice.whybvoice.com` |
       | Send mail from, Replies go to | `support@whybvoice.com` |
       | Send sign-in and security mail from, Send billing mail from, Send lead and team alerts from, Send operator alerts from | press **Clear** on each, so all mail comes from `support@whybvoice.com` |
       | Operator alert email | an address that still receives mail |

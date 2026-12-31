@@ -1,6 +1,6 @@
 """Sarvam's Bulbul voices and one spoken line, on our own key (D-1097).
 
-The Clear rung speaks here on Bolna and on our own call loop. Sarvam has no listing API: its
+The Clear rung speaks here. Sarvam has no listing API: its
 Voices page is the catalogue, held in `sarvam_voices.json` beside this module, which says
 where each fact came from. Adding a voice is an edit to that file.
 

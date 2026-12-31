@@ -2,7 +2,7 @@
 
 WHAT THIS FILE IS ABOUT, in one production line (10 Sep 2026 23:22:54):
 
-    {"logger": "apps.api.engine.vendor_http", "msg": "engine_error", "engine": "bolna",
+    {"logger": "apps.api.engine.vendor_http", "msg": "engine_error", "engine": "pipecat",
      "status": 400, "route": "/v2/agent", "vendor_error": null}
 
 An operator had pressed Publish. `400` is not `401`, so the key authenticated and the
@@ -54,14 +54,14 @@ _ROUTES = ("/call", "/v2/agent")
 
 def _client(response: httpx.Response) -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        base_url="https://api.bolna.ai",
+        base_url="https://api.vendor.example",
         transport=httpx.MockTransport(lambda _request: response),
     )
 
 
 async def _refuse(response: httpx.Response, *, route: str = "/v2/agent") -> EngineRejectedError:
     with pytest.raises(EngineRejectedError) as raised:
-        await vendor_request(_client(response), "POST", route, engine="bolna", route=route)
+        await vendor_request(_client(response), "POST", route, engine="pipecat", route=route)
     return raised.value
 
 
@@ -103,11 +103,9 @@ async def test_a_phone_number_in_the_vendors_message_is_masked_before_it_is_logg
 ) -> None:
     """THE GUARD THAT MATTERS: this goes red the day somebody logs the raw string.
 
-    The message is the vendor's own worked example for `POST /call`
-    (`bolna-findings/mirror/pages/api-reference/calls/make.md:62-63`) with the number it
-    complains about spelled out — i.e. the exact body the old docstring was written
-    against. Both directions are asserted: the number gone, AND the diagnosis kept, so
-    the test cannot pass by logging nothing.
+    The message is a refused dial's, with the number it complains about spelled out. Both
+    directions are asserted: the number gone, AND the diagnosis kept, so the test cannot pass
+    by logging nothing.
     """
     for route in _ROUTES:
         caplog.clear()

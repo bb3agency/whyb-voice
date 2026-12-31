@@ -951,17 +951,8 @@ server {
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
 
-    # The caller lookup Bolna makes has the caller's number in its address, which the error log
-    # quotes whole when a request is limited or the API is restarting.
-    location = /v1/worker/engine-lookups/bolna {
-        error_log /var/log/nginx/error.log crit;
-        limit_req zone=worker_by_net burst=200 nodelay;
-        proxy_pass http://whyb_api;
-        include /etc/nginx/snippets/whyb-proxy.conf;
-    }
-
-    # The voice engine's in-call actions and caller lookups (`/v1/worker/**`, authenticated
-    # per agent by the app). Its own zone because every request arrives from the engine's
+    # The call loop's door and its in-call actions (`/v1/worker/**`, authenticated
+    # by the app). Its own zone because every request arrives from the engine's
     # shared egress, so `client_api`'s ceiling for one office would be a fleet-wide one on
     # every live call. The burst covers the lookups of calls that ring together.
     location ^~ /v1/worker/ {
@@ -1012,7 +1003,7 @@ server {
 # POLICY, restated here because it is the one server block whose rules are inverted
 # (DEPLOYMENT §5.2): NEVER maintenance-gated, NEVER behind auth_request, NEVER challenged
 # at the edge. An engine callback that meets a maintenance page or a bot challenge is a
-# lost call, and Bolna sends no retry (D-31) — the reconciliation poller is the only
+# lost call where the sender does not retry (D-31): the reconciliation poller is the only
 # recovery and it runs on a 10-minute tick.
 server {
     listen 443 ssl;
@@ -1115,8 +1106,8 @@ server {
     # The same, for the senders that sign nothing and carry our secret in the address instead.
     # The error log quotes a request whole whenever the upstream does not answer, which every
     # restart causes, and the redacted format above does not reach it. One such line is the secret
-    # of every carrier callback, and of Bolna's caller lookup. The access log still has its status.
-    location ~ ^/hooks/v1/(?:carrier/|engine/bolna$) {
+    # of every carrier callback. The access log still has its status.
+    location ~ ^/hooks/v1/carrier/ {
         error_log /var/log/nginx/error.log crit;
         limit_req zone=webhooks_by_net burst=200 nodelay;
         proxy_pass http://whyb_hooks;

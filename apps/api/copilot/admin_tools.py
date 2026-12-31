@@ -380,11 +380,8 @@ _NUMBER_STEP: Final[dict[str, str]] = {
     "fix": "its documents were turned down",
     "number": "approved; it can have its number",
     "confirm": "has to confirm its new number",
-    "switch": "has its number, which answers after the engine switch",
     "line": "nobody answers its new number yet",
-    "callers": "has to send its callers to the new number",
-    "release": "its old number can be given up",
-    "done": "is on its new number",
+    "done": "has its number",
 }
 
 _WAITS_FOR: Final[dict[str, str]] = {
@@ -417,8 +414,8 @@ async def _admin_new_numbers(
     return _listing(
         lines[:MAX_ROWS],
         total=len(going),
-        shown_of="clients still moving to a new number",
-        nothing="Every client with a number is on its new one.",
+        shown_of="clients still waiting for their number",
+        nothing="No client is waiting for a number.",
     ) + (
         f"\n{sum(not j.new_numbers for j in going)} of them have no new number yet. Each client's "
         "next button is on the New numbers page; nothing is sent from here."
@@ -1008,7 +1005,7 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ),
     ReadTool(
         name="admin_new_numbers",
-        description="Clients still moving to a new phone number: step and whose turn.",
+        description="Clients on the way to their phone number: step and whose turn.",
         parameters=_NO_ARGS,
         permission="admin:tenants",
         scope="platform",

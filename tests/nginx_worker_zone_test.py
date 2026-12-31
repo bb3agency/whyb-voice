@@ -11,8 +11,8 @@ from __future__ import annotations
 from apps.api.core.ratelimit import profile_for
 from tests.edge_route_policy_test import _CONF_ZONE, RATE_ZONES_TEMPLATE, Location, block_for
 
-#: One path per kind of engine call on the door: an in-call action and a caller lookup.
-WORKER_PATHS = ("/v1/worker/engine-actions/pipecat/opt-out", "/v1/worker/engine-lookups/pipecat")
+#: One path per kind of call on the door: an in-call action and a call opening.
+WORKER_PATHS = ("/v1/worker/engine-actions/pipecat/opt-out", "/v1/worker/voice/open")
 
 
 def _zone_rates_per_minute() -> dict[str, int]:

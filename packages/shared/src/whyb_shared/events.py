@@ -50,7 +50,7 @@ NOT_PLACED_REASONS: tuple[NotPlacedReason, ...] = (
 )
 
 # Statuses after which no further audio is expected. `completed` is the only one that
-# also implies cost/recording/transcript are populated (Bolna fills them ~2-3 min after
+# also implies cost/recording/transcript are populated (an engine may fill them minutes after
 # disconnect — TRD §5), which is why the pipeline triggers on it and not on a
 # disconnect event.
 TERMINAL_STATUSES: frozenset[CallStatus] = frozenset(

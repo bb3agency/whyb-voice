@@ -335,7 +335,7 @@ async def test_an_outage_protects_and_gives_back_the_clients_after_one_it_cannot
         given_back.append(tenant_id)
 
     monkeypatch.setattr(healer, "untenanted_session", _session)
-    monkeypatch.setattr(incidents, "outage_engine", _returning("bolna"))
+    monkeypatch.setattr(incidents, "outage_engine", _returning("pipecat"))
     monkeypatch.setattr(healer, "_platform_tenants", _returning(tenants))
     monkeypatch.setattr(healer, "tenant_session", tenant)
     monkeypatch.setattr(healer.ledger, "given_back_by_a_person", _returning(set()))

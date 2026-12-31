@@ -47,7 +47,6 @@ HookKey = Literal[
     "kyc",
     "plivo",
     "plivo_ucc",
-    "bolna",
     "lead_sources",
     "pipecat_cloud",
     "cloudflare",
@@ -234,16 +233,6 @@ HOOKS: Final[tuple[HookDefinition, ...]] = (
         secret_key="kyc_verification_client_secret",
     ),
     HookDefinition(
-        key="bolna",
-        name="Bolna calls (backup engine)",
-        purpose="Reports calls while Bolna is the engine.",
-        host="calls",
-        path="/hooks/v1/engine/bolna",
-        set_by="automatic",
-        where="We put it on each agent ourselves.",
-        missing=lambda s: _unset(s, "bolna_api_key"),
-    ),
-    HookDefinition(
         key="lead_sources",
         name="Clients' lead sources",
         purpose="Brings in leads from forms, portals and Meta lead ads.",
@@ -286,7 +275,6 @@ class HookStatus:
 _HEARD_SQL: Final = """
 SELECT max(created_at) FILTER (WHERE provider = 'pipecat' AND event_name NOT LIKE 'ucc:%'),
        max(created_at) FILTER (WHERE provider = 'pipecat' AND event_name LIKE 'ucc:%'),
-       max(created_at) FILTER (WHERE provider = 'bolna'),
        max(created_at) FILTER (WHERE provider LIKE 'ingest:%' OR provider LIKE 'meta:%'),
        max(created_at) FILTER (WHERE provider = 'razorpay'),
        max(created_at) FILTER (WHERE provider = 'resend'),
@@ -296,7 +284,6 @@ FROM webhook_inbox_events
 _HEARD_ORDER: Final = (
     "plivo",
     "plivo_ucc",
-    "bolna",
     "lead_sources",
     "razorpay",
     "resend",

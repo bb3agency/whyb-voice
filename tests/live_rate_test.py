@@ -19,7 +19,7 @@ RATES = (Decimal("4.50"), Decimal("6.00"))
 
 
 async def _live_call(
-    tenant_id: uuid.UUID, *, rate_key: str, trial: bool = False, engine: str = "bolna"
+    tenant_id: uuid.UUID, *, rate_key: str, trial: bool = False, engine: str = "pipecat"
 ) -> None:
     ref = f"{engine}:{uuid.uuid4().hex[:12]}"
     async with tenant_session(tenant_id) as session:
@@ -61,7 +61,7 @@ async def _rate(tenant_id: uuid.UUID) -> wallet.LiveRate:
 async def test_each_live_call_is_priced_at_its_own_rung() -> None:
     tenant_id = await make_tenant("live")
     await add_lot(tenant_id, credits_inr="1000.00", rates=RATES)
-    await _live_call(tenant_id, rate_key=clear_rate_key("bolna"))
+    await _live_call(tenant_id, rate_key=clear_rate_key("pipecat"))
     await _live_call(tenant_id, rate_key="byok_llm_voice")
     await _live_call(tenant_id, rate_key="byok_llm_voice", trial=True)
     rate = await _rate(tenant_id)
@@ -75,17 +75,19 @@ async def test_calls_on_two_engines_at_once_are_each_priced_on_their_own() -> No
     await add_lot(tenant_id, credits_inr="1000.00", rates=RATES)
     await _live_call(tenant_id, rate_key="byok_llm_voice", engine="pipecat")
     await _live_call(tenant_id, rate_key="studio", engine="pipecat")
-    await _live_call(tenant_id, rate_key="byok_llm_voice", engine="bolna")
+    await _live_call(tenant_id, rate_key="byok_llm_voice", engine="pipecat")
     assert await _rate(tenant_id) == wallet.LiveRate(calls=3, inr_per_min=Decimal("16.50"))
 
 
 async def test_a_campaigns_estimate_is_at_the_rung_of_the_engine_it_calls_on() -> None:
     tenant_id = await make_tenant("estimate")
-    await _live_call(tenant_id, rate_key="byok_llm_voice", engine="bolna")
+    await _live_call(tenant_id, rate_key="byok_llm_voice", engine="pipecat")
     async with tenant_session(tenant_id) as session:
         agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
         await session.execute(
-            text("UPDATE engine_agent_routes SET active = (engine = 'bolna') WHERE agent_id = :a"),
+            text(
+                "UPDATE engine_agent_routes SET active = (engine = 'pipecat') WHERE agent_id = :a"
+            ),
             {"a": agent_id},
         )
         assert (

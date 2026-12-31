@@ -15,8 +15,8 @@ code and is a frozen `MFA_REQUIRED_REALMS = {"admin"}` with no setting behind it
 > "env keys also can be managed via that route only instead of env file, that is very
 > user friendly where we don't have to login into VPS every time to update keys."
 
-That goal is legitimate and this spec delivers it. Rotating a Sarvam key, switching the
-engine from `bolna` to `cartesia`, or turning off a vertical template must not require an
+That goal is legitimate and this spec delivers it. Rotating a Sarvam key, moving
+where calls run, or turning off a vertical template must not require an
 SSH session. What it must ALSO not do is put plaintext credentials in Postgres, which
 CLAUDE.md forbids outright.
 
@@ -137,12 +137,10 @@ hatch, and it is load-bearing three times over:
 - it makes an emergency override possible without a database write, which is what you
   want at 3am when the console itself is what is broken.
 
-**One exception, `CONSOLE_FIRST_KEYS` in `core/settings.py` (D-1121): `ENGINE`.** The engine is
-chosen on the Switch engine screen, which checks the new one and moves every agent, so a choice
-saved there wins and `ENGINE` in `.env` is only where a server without one starts. The other way
-round, the line had to be taken out of `.env` before the first switch, and from that restart until
-somebody pressed the button every process ran the code default, the test double. A rolled-back
-release that does not know the chosen engine falls back to the same line.
+**One exception, `CONSOLE_FIRST_KEYS` in `core/settings.py` (D-1121): `ENGINE`.** An engine saved in
+the console wins, and `ENGINE` in `.env` is where a server without one starts. There is one real
+engine (D-1408), so both say `pipecat`; without either, every process would run the code default, the
+test double.
 
 **Production never runs on the test double.** Where neither a saved choice nor `.env` names a real
 engine (or the database did not answer at start and `.env` has none), calls are refused with
@@ -184,17 +182,11 @@ Today that includes `RESEND_API_KEY` and the engine intake key `ENGINE_INTAKE_KE
 server `.env` still holding one is caught, and its console rows were deleted or renamed by
 migration d4e8b1c6a2f9.
 
-**The engines.** `engine` (`bolna`, `pipecat` or `fake`) is where new work goes (TRD §5.0);
-`closed_engines` (live) names the engines an operator has said are gone, which nothing of ours
-asks again (written by This engine is gone, D-1097). Bolna's: `bolna_api_key`,
-`bolna_webhook_source_ips` (the addresses Bolna publishes it sends webhooks and in-call
-requests from; with the secret in our address they are what prove a delivery),
-`bolna_telephony_provider` (`plivo`, `exotel` or `trunk`), `bolna_max_concurrent_calls`,
-`bolna_low_wallet_usd` and `bolna_trial_line_answers` (docs/ENGINE-PARITY.md). Our own loop's:
-`carrier`, `pipecat_max_concurrent_calls` and the `own_loop_*` settings below. Both run on our
+**The engine.** `engine` is `pipecat`, our own call loop, or `fake` in tests (TRD §5.0). Its settings:
+`carrier`, `pipecat_max_concurrent_calls` and the `own_loop_*` settings below. It runs on our
 keys: `sarvam_voice_api_key` (hearing and the Clear voice), `cartesia_api_key` (Studio),
-`gnani_api_key` (more Clear voices on our own loop, D-1141), `plivo_speech_auth_id` with
-`plivo_speech_auth_token` (Koyal's Clear voices there, on a Plivo sub-account that only speaks;
+`gnani_api_key` (more Clear voices, D-1141), `plivo_speech_auth_id` with
+`plivo_speech_auth_token` (Koyal's Clear voices, on a Plivo sub-account that only speaks;
 a main account's id is refused, D-1151) and our
 Google key, with the models `own_stack_stt_model`, `own_stack_clear_tts_model` and
 `own_stack_studio_tts_model`. The line SWITCHES `inbound_reserved_lines` and
@@ -208,8 +200,8 @@ value fails readiness (`core/settings.is_public_callback_base`).
 
 **Call handling.** These are stamped on every agent at publish, so each applies to live agents
 (`FIELD_APPLIES` in `apps/api/core/platform_config.py`), and each is the platform level under an
-agent's and its account's own (`agents/call_handling.platform_settings`). Which of them a call
-on each engine ignores is `settings_not_followed` (docs/ENGINE-PARITY.md).
+agent's and its account's own (`agents/call_handling.platform_settings`). Any of them a call
+does not follow is named by `settings_not_followed` (`engine/hosted_platform.py`).
 `in_call_model_default` (default `IN_CALL_MODEL_DEFAULT`, D-817) is the model of our Google key
 an agent answers with when it names none; saving it is refused unless
 `agents/llm_models.own_model_offerable_models` offers it (key, attested price, no Google access
@@ -304,8 +296,7 @@ and applies only to credit bought afterwards. Credit bought before 27 Oct 2026 n
 gateway's fee and a console-rented number's rent are not settings: they are attested, dated rows
 (`platform_cost_attestations`) on the ops Per-minute rates panel.
 `ENGINE_INTAKE_KEK` is env-only, in `ENV_ONLY_REASONS`. The provider keys a call runs on are
-console credentials, handed to the engine at publish: on Bolna each leg is set on the agent as a
-provider with our key, and our own loop is given them per call (`VoiceSession`, TRD §5.0).
+console credentials, given to our call loop with each call (`VoiceSession`, TRD §5.0).
 `/healthz/ready` names the selected engine's missing or unusable credential.
 The auto-healer (D-701, 9 Oct 2026) adds six console-managed settings, all applying live.
 Under Auto-healer: `healer_enabled` (default on) is the global kill switch, which stops every
@@ -417,9 +408,7 @@ D-1164, agents looking public facts up on a call, all live: the keys
 until a source is ready and `public_lookup_disclosed` is on; `public_lookup_test_tenant_ids`, the accounts
 that may use it before; and the limits `public_lookup_per_call` (2, 1 to 10),
 `public_lookup_client_month_max` (300), `public_lookup_time_allowed_ms` (1,500, 500 to 5,000) and
-`public_lookup_month_cap_inr` (1,000). `runbooks/live-facts.md` is the order to do them in. `bolna_backup_stt_model` (`gemini-3.5-transcribe-live`) and
-`bolna_backup_llm_model` (`sarvam-105b-conversations`) are the models that take over on Bolna when
-the one that hears or answers fails; saving one republishes every live agent on Bolna.
+`public_lookup_month_cap_inr` (1,000). `runbooks/live-facts.md` is the order to do them in.
 D-987 (13 Nov 2026) adds, all live, read per healer tick or scored window:
 under Moving an agent off a failing voice (`voice_fallback`, `apps/workers/voice_fallback.py`)
 `healer_voice_probe_max_chars` (40), `healer_voice_probe_minutes` (10),
@@ -563,7 +552,7 @@ row here. It is NOT tenant-scoped and carries no `tenant_id`, exempted in
 
 **`platform_engine_minute_prices` holds what one billed minute of a rung costs us** (D-678,
 D-723, D-1097). It is the same append-only, effective-dated attestation as the model prices
-above. On Bolna and our own loop nobody sells a whole minute, so the operator attests the
+above. Nobody sells us a whole minute, so the operator attests the
 rung's minute (Clear on key `studio`, Studio on `byok_llm_voice`) against the published parts
 the ops Per-minute rates panel lists beside it (`billing/own_stack_costs.py`, TRD §10.0a); our
 model's tokens and Cartesia's characters are metered apart at their own attested prices.
@@ -687,9 +676,8 @@ this surface is the exception).
 The panels — beside the incident ones on `/ops`, which keep outbox replay, DLQ depth,
 spend-cap recompute and audit-chain verify:
 
-1. **Engine** — which adapter is live (`bolna` / `pipecat` / `fake`), its capability
-   descriptor rendered from the API rather than hard-coded, and its credential status.
-   This is the panel that makes the D-94 orchestrator switch a screen action.
+1. **Call loop** — where calls run, the keys they run on, their voices and what a minute costs
+   (`runbooks/voice-worker.md`, "Keys, voices and prices").
 2. **Core config** — grouped, each row showing value, source, who, when. A value coming
    from `env` is shown as **read-only with the reason**, because the DB cannot override it
    and a field that silently does nothing is worse than no field. The page is cards of topics
@@ -750,7 +738,7 @@ the change — money's rule, applied to credentials.
 Every write records: actor, key name, action, old version → new version, source, IP, and
 the operator's stated reason. It records **no value and no fragment beyond `last_four`**.
 
-The audit rows land in the existing hash-chained `audit_log`, so "who changed the Bolna
+The audit rows land in the existing hash-chained `audit_log`, so "who changed the Sarvam
 key on the day the margin moved" is answerable and tamper-evident. New action names:
 `platform.config_set`, `platform.config_reverted`, `platform.secret_set`, `platform.secret_removed`,
 `platform.secret_tested`, `platform.kek_rewrapped`, `platform.model_price_attested` (the

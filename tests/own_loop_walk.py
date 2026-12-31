@@ -177,7 +177,7 @@ VOICES = {"te-IN": "", "en-IN": ""}
 
 
 async def set_up_platform(world: World) -> None:
-    """What an operator does once, on the screens `runbooks/engine-switch.md` walks through."""
+    """What an operator does once, in the order of `runbooks/voice-worker.md`."""
     ops, note = world.operator, "walk: the quote in the drawer"
     an_hour_ago = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     for key in ("gemini_api_key", "cartesia_api_key"):

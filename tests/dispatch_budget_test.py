@@ -756,10 +756,8 @@ async def test_a_refusal_that_proves_no_line_was_seized_spends_the_ladder_and_co
 class _VendorRefusingEngine(FakeEngine):
     """The vendor answering `POST /call` with a documented refusal of the REQUEST.
 
-    `400 {"error": 1001, "message": "agent_id is required"}` is the vendor's own first
-    worked example for this endpoint (`bolna-findings/mirror/pages/api-reference/calls/
-    make.md:62`), and `errors.md:15` defines the status as *"Invalid or missing parameter"*
-    — a statement about the request, so no line was seized and nobody's phone rang.
+    `400 {"error": 1001, "message": "agent_id is required"}` is a statement about the
+    request, so no line was seized and nobody's phone rang.
 
     It is raised the way the real ladder raises it (`vendor_http.EngineRejectedError`, the
     exception `vendor_request` builds from the response) rather than as a bare
@@ -838,7 +836,7 @@ async def test_an_undocumented_vendor_status_is_still_treated_as_a_possible_ring
     """The default has to stay conservative or the fix above becomes the defect.
 
     A `502` is a proxy answering AFTER the vendor may have committed, and `422` is a
-    status Bolna documents on other routes but never as a `POST /call` outcome. Neither
+    status no carrier documents as the outcome of a dial. Neither
     proves anything, so both keep D-181's terminal treatment — the contact is finished
     with and the client is told, rather than dialled a second time on a guess.
     """

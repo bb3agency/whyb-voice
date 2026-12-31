@@ -381,16 +381,12 @@ async def test_numbers_list_says_what_to_do_about_the_new_number(
     from apps.api.campaigns import new_numbers
 
     tenant_id, _slug, _token = await _make_tenant()
-    await give_whyb_number(tenant_id, await _agent_of(tenant_id))
-    async with tenant_session(tenant_id) as session:
-        await session.execute(text("UPDATE phone_numbers SET provider = 'bolna'"))
     monkeypatch.setattr(new_numbers, "next_engine", lambda *_wanted: "pipecat")
-    before = await _read("numbers_list", tenant_id)
-    assert "Nothing to do about a new phone number now" in before
+    assert "Getting its phone number" not in await _read("numbers_list", tenant_id)
     async with tenant_session(tenant_id) as session:
         await new_numbers.start(session, tenant_id=tenant_id)
     result = await _read("numbers_list", tenant_id)
-    assert "Moving to a new phone number. Next for the client: verify the business" in result
+    assert "Getting its phone number. Next for the client: verify the business" in result
 
 
 # --- team -------------------------------------------------------------------------------------

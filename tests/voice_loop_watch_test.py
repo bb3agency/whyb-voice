@@ -229,7 +229,7 @@ async def _on_the_loop() -> list[tuple[UUID, str]]:
         rows = await session.execute(
             text(
                 "SELECT tenant_id, engine_agent_ref FROM engine_agent_routes "
-                "WHERE engine = 'pipecat' AND left_at IS NULL AND active"
+                "WHERE engine = 'pipecat' AND active"
             )
         )
         return [(UUID(str(row[0])), str(row[1])) for row in rows.all()]
@@ -254,7 +254,7 @@ async def test_the_loop_is_asked_while_one_agent_is_on_it_and_not_before(
     others = await _on_the_loop()
     await _set_active(others, active=False)
     try:
-        with configured(FakeCarrier(), engine="bolna"):
+        with configured(FakeCarrier(), engine="fake"):
             assert await voice_loop_watch.watch_voice_loop({}) == "not_in_use"
             async with tenant_session(tenant_id) as session:
                 await session.execute(

@@ -262,14 +262,14 @@ async def test_two_engines_each_have_a_page_of_their_own(
         monkeypatch.setattr(
             outage, name, lambda _s, _code, name=name, **kw: seen.append((name, kw["episode"]))
         )
-    for engine in ("pipecat", "bolna"):
+    for engine in ("pipecat", "fake"):
         with on_engine(engine):  # type: ignore[arg-type]
             await outage.note_dial_failure()
             await outage.note_dial_failure()
             assert await outage.hold_is_on()
-    with on_engine("bolna"):
+    with on_engine("fake"):
         await outage._lift()
-    assert seen == [("alert", "pipecat"), ("alert", "bolna"), ("resolve_alert", "bolna")]
+    assert seen == [("alert", "pipecat"), ("alert", "fake"), ("resolve_alert", "fake")]
 
 
 @pytest.mark.parametrize(
@@ -582,7 +582,7 @@ async def test_a_held_engine_holds_only_the_schedules_of_campaigns_on_it(
 
     _use(monkeypatch, engine)
     on_held, elsewhere = uuid.uuid4(), uuid.uuid4()
-    other = "bolna" if held_engine != "bolna" else "pipecat"
+    other = "fake" if held_engine != "fake" else "pipecat"
 
     class _Due:
         def __init__(self, campaign_id: uuid.UUID) -> None:
@@ -750,8 +750,8 @@ async def test_a_call_back_whose_dial_rang_nobody_is_dialled_again(reason: str, 
 async def test_a_call_back_to_a_number_suppressed_while_it_was_dialled_is_not_rescheduled(
     reason: str,
 ) -> None:
-    """FAILS IF: a dial that rang nobody (a stop the engine confirmed only afterwards, as
-    Bolna's late `canceled_via_api`) puts its call-back back on the schedule when the number
+    """FAILS IF: a dial that rang nobody (a stop the engine confirmed only afterwards) puts its
+    call-back back on the schedule when the number
     was added to the do-not-call list while it was being dialled."""
     tenant_id, agent_id = await _tenant()
     _MINE.append(tenant_id)

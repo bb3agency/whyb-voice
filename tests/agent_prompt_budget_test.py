@@ -1,5 +1,5 @@
 """What a call reads of ours on every turn stays inside the founder's budget, and the
-reference agent other prompt tests compose: Raghava Organics in Telugu as a Bolna publish
+reference agent other prompt tests compose: Raghava Organics in Telugu as a publish
 builds it, with the stage outline in the text, the pinned facts inline and knowledge behind
 our search tool.
 """

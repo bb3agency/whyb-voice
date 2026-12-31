@@ -1,8 +1,8 @@
 """How long a waiting opening waits, and an operator's per-agent turn detection (D-901).
 
 The wait applies only once the console's `call_opening_wait_ms` is set; it inherits agent ->
-account -> console like the other call settings. Our own call loop follows it; Bolna plays its
-opening at once. `agents.turn_detection` puts one agent on its own mode over the console's.
+account -> console like the other call settings. Our own call loop follows it.
+`agents.turn_detection` puts one agent on its own mode over the console's.
 """
 
 from __future__ import annotations

@@ -15,7 +15,7 @@
  */
 
 import Link from "next/link";
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -59,7 +59,7 @@ type Direction = "inbound" | "outbound" | "both";
  * `provider` type, so a platform added to or dropped from that route breaks this line rather
  * than offering an account whose numbers the route refuses.
  */
-const GIVES_ON: Record<ProvisionNumberBody["provider"], true> = { bolna: true, pipecat: true, plivo: true };
+const GIVES_ON: Record<ProvisionNumberBody["provider"], true> = { pipecat: true, plivo: true };
 type GivingAccount = NumberAccount & { engine: ProvisionNumberBody["provider"] };
 
 function givesOn(account: NumberAccount): account is GivingAccount {
@@ -102,7 +102,6 @@ export function AddNumberDrawer({
   clientName,
   accounts,
   owned,
-  startOn,
   canWrite,
   onClose,
 }: {
@@ -110,20 +109,10 @@ export function AddNumberDrawer({
   clientName: string;
   accounts: NumberAccount[];
   owned: readonly string[] | undefined;
-  /** The account to open on (`?add=`), when the address names one. */
-  startOn: string | null;
   canWrite: boolean;
   onClose: () => void;
 }) {
-  const giving = accounts.filter(givesOn);
-  const places = giving.map((account) => ({
-    value: account.engine as string,
-    label: sentence(account.label),
-  }));
-  const asked = places.find((place) => place.value === startOn)?.value;
-  const [picked, setPicked] = useState<string | null>(null);
-  const place = picked ?? asked ?? places[0]?.value ?? "";
-  const account = giving.find((one) => one.engine === place);
+  const account = accounts.find(givesOn);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
 
   return (
@@ -144,7 +133,7 @@ export function AddNumberDrawer({
       <Owned.Provider value={owned}>
       <Foot.Provider value={foot}>
         <div className="space-y-6">
-          {places.length === 0 && (
+          {!account && (
             <NoticeBox tone="warn" title="No phone-number account is set up">
               Save the voice platform&apos;s key in{" "}
               <Link href={configHref({ topic: "keys" })} className="underline underline-offset-4">
@@ -153,15 +142,8 @@ export function AddNumberDrawer({
               first.
             </NoticeBox>
           )}
-          {places.length > 1 && (
-            <div>
-              <p aria-hidden className={FIELD_LABEL}>Held by</p>
-              <SegmentedControl label="Held by" options={places} value={place} onValueChange={setPicked} fill />
-            </div>
-          )}
           {account && (
             <FromAccount
-              key={account.engine}
               tenantId={tenantId}
               clientName={clientName}
               account={account}
@@ -174,10 +156,6 @@ export function AddNumberDrawer({
       </Owned.Provider>
     </Drawer>
   );
-}
-
-function sentence(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function FromAccount({
@@ -206,11 +184,6 @@ function FromAccount({
           See its documents
         </Link>
       </p>
-      {!account.in_use && (
-        <NoticeBox tone="neutral">
-          Calls do not run here yet. The number starts ringing when you switch to it.
-        </NoticeBox>
-      )}
       {account.answering_blocked && (
         <NoticeBox tone="warn" title="Incoming calls are not ready">
           {account.answering_blocked}{" "}
@@ -299,7 +272,7 @@ function HeldNumbers({
   onDone: () => void;
   onBuy: () => void;
 }) {
-  const held = useHeldNumbers(account.engine, tenantId);
+  const held = useHeldNumbers(account.engine);
   const give = useProvisionNumber(tenantId);
   // The drawer closes on success, so what happened is said in a toast.
   const feedback = useActionFeedback(give, {
@@ -308,9 +281,7 @@ function HeldNumbers({
     successDescription: (data) => answeredBy(data.answered_by_line, direction),
   });
   const [chosen, setChosen] = useState<string | null>(null);
-  // A number moved here from their other platform was on their list before, so it says nothing.
-  const moving = useRef(false);
-  useNowOwned(give.error, moving.current ? undefined : give.variables?.e164, clientName, onDone);
+  useNowOwned(give.error, give.variables?.e164, clientName, onDone);
 
   if (held.error && !held.data) return <ProblemNotice what="The numbers we have did not load." error={held.error} onRetry={() => void held.refetch()} />;
   if (!held.data) return <Skeleton rows={3} label="Reading the numbers we have" />;
@@ -338,7 +309,6 @@ function HeldNumbers({
           value: number.e164,
           label: <span className="tabular-nums">{formatPhone(number.e164)}</span>,
           hint: [
-            number.moves ? `${clientName} has it now. Giving it here moves it` : null,
             number.series === "standard" ? null : `${number.series} series`,
             rent(number.monthly_rental_usd, number.monthly_rental_inr, account),
           ]
@@ -361,14 +331,13 @@ function HeldNumbers({
           disabled={!canWrite || picked === undefined}
           onClick={() => {
             if (!picked) return;
-            moving.current = picked.moves;
             give.mutate(
               { e164: picked.e164, series: picked.series, provider: account.engine, direction },
               { onSuccess: onDone },
             );
           }}
         >
-          {picked?.moves ? "Move it here" : `Give it to ${clientName}`}
+          {`Give it to ${clientName}`}
         </ActionButton>
       </InFoot>
       {account.buying_blocked && (

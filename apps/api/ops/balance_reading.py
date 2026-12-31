@@ -1,6 +1,6 @@
 """What is left at each outside service, by the truest way there is (D-1168).
 
-READ from the service where it tells: Plivo (`ops/carrier_balance`), Bolna's wallet, our domain's
+READ from the service where it tells: Plivo (`ops/carrier_balance`), our domain's
 last day (the registry's public record), and the emails Resend counts.
 
 ESTIMATED where it does not, from the last balance or top-up somebody typed, less what our own
@@ -37,7 +37,6 @@ from apps.api.billing.own_stack_costs import (
 )
 from apps.api.billing.rates import PREMIUM_VOICE_TIER
 from apps.api.billing.tts_speaking_rate import fleet_speaking_rate
-from apps.api.core.fx import usd_inr_rate_now
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import RESEND_API
@@ -117,9 +116,6 @@ def levels_for(service: Service, held: OutsideServiceState | None) -> Levels:
     low, very_low = Decimal(cfg.balance_low_inr), Decimal(cfg.balance_very_low_inr)
     if service.key == "plivo":
         low, very_low = Decimal(cfg.plivo_balance_warning), Decimal(cfg.plivo_balance_critical)
-    elif service.key == "bolna":
-        low = Decimal(cfg.bolna_low_wallet_usd) * usd_inr_rate_now().rate
-        very_low = low / 4
     own = [] if held is None else [held.low_inr, held.very_low_inr]
     days = [] if held is None else [held.low_days, held.very_low_days]
     return Levels(
@@ -490,15 +486,6 @@ async def _plivo(now: datetime) -> Left:
     )
 
 
-async def _bolna(now: datetime) -> Left:
-    from apps.api.engine.own_stack import read_bolna_account
-
-    read = await read_bolna_account({})
-    if read is None or read[0] is None:
-        return NOT_KNOWN
-    return Left("read", left_inr=read[0] * usd_inr_rate_now().rate, as_of=now)
-
-
 async def _cartesia_counts(start: date, now: datetime) -> Decimal | None:
     """The credits Cartesia itself counted since `start`, when the plan was last filled, in whole
     UTC days (GET /usage/credits, docs.cartesia.ai/api-reference/usage/credits, read 20 Dec
@@ -672,7 +659,6 @@ def _number(said: str | None) -> Decimal | None:
 
 _READ: Final[dict[str, Callable[[datetime], Awaitable[Left]]]] = {
     "plivo": _plivo,
-    "bolna": _bolna,
     "domain": _domain,
     "server": _hostinger,
     "pipecat_cloud": _pipecat_cloud,

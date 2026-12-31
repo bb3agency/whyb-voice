@@ -2,7 +2,7 @@
 
 Two kinds of request, and the rule for each:
 
-* **A document** (`answer`, `hand-over`, `forward`, `stream-over`): somebody is on the line
+* **A document** (`answer`, `hand-over`, `stream-over`): somebody is on the line
   waiting for it. It is written from the request and the kept reading of our loop, with no
   database and no queue (hard rule 3), and says where this one call's audio goes or who the
   caller is being put through to. Only where our loop does not take the caller is the database
@@ -262,20 +262,6 @@ def plivo_hand_over_document(
         f'timeLimit="{cfg.hand_over_max_minutes * 60}" redirect="true" '
         f"action={quoteattr(after_address)} callbackUrl={quoteattr(result_address)}>"
         f"{numbers}</Dial></Response>"
-    )
-
-
-def plivo_forward_document(*, to: str, caller_id: str) -> str:
-    """Ring the person and nothing after: a held number's caller talks to them or the call ends.
-    They see the number that was rung and not the caller's own, which is what Plivo shows when none
-    is named ("Dial Attributes") and may not in India: "Caller ID: Must use Plivo-rented Indian
-    phone number" (`own-loop-findings/2026-12-03/plivo/voice_concepts_india-calling.md`)."""
-    cfg = get_settings()
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?><Response>'
-        f'<Dial callerId={quoteattr(caller_id.lstrip("+"))} timeout="{cfg.hand_over_ring_seconds}" '
-        f'timeLimit="{cfg.hand_over_max_minutes * 60}">'
-        f"<Number>{escape(to)}</Number></Dial></Response>"
     )
 
 
@@ -1055,28 +1041,6 @@ def _put_through_to(ref: str, claim: str, signature: str) -> CallClaim | None:
     return who if who.fresh() and who.to_number else None
 
 
-@router.api_route("/plivo/forward", methods=["GET", "POST"], include_in_schema=False)
-async def plivo_forward(
-    request: Request, tasks: BackgroundTasks, claim: _RefParam = "", signature: _RefParam = ""
-) -> Response:
-    """A call to a number held while its agent is broken (`engine/carrier_hold.py`): put through
-    to the phone the claim names."""
-    started = time.perf_counter()
-    await _admit(request, "plivo")
-    who = read_claim(claim, signature)
-    if who is None or not who.forwards or not who.to_number:
-        log.warning("carrier_forward_unsigned")
-        return _measure(Response(_HANG_UP, media_type=_XML), started)
-    fields = await carrier_fields(request)
-    call_id, number = _word(fields, "CallUUID"), plus(_word(fields, "To"))
-    if await _not_answered(fields, call_id):
-        return _measure(Response(_HANG_UP, media_type=_XML), started)
-    document = plivo_forward_document(to=who.to_number.lstrip("+"), caller_id=number)
-    if call_id and number:
-        tasks.add_task(_note_relayed, call_id, number)
-    return _measure(Response(document, media_type=_XML), started)
-
-
 def _trouble_line() -> str:
     """The loop's own "something behind the call failed" line, in English: no agent's language is
     known here, and Plivo's `<Speak>` voice is not one of ours."""
@@ -1608,7 +1572,6 @@ __all__ = [
     "CARRIER_EVENT_JOB",
     "PAPERS_JOB",
     "carrier_fields",
-    "plivo_forward_document",
     "plivo_hand_over_document",
     "plivo_phone_document",
     "plivo_stream_document",

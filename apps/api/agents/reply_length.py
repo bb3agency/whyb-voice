@@ -1,7 +1,7 @@
 """The longest reply one agent may give, in tokens (D-769, operators only).
 
 The model's reply is cut off where it reaches this many tokens (`REPLY_TOKENS_MIN` to
-`REPLY_TOKENS_MAX`): on Bolna the agent's `max_tokens`, on our own loop the request's. Every
+`REPLY_TOKENS_MAX`), the request's `max_tokens`. Every
 publish states it: the agent's own `agents.max_reply_tokens` when an operator set one, else
 the console's `call_reply_length`. Stating it on every write, rather than only when set, is
 what lets the settings sweep read it back and repair a console edit (`reply_length`).

@@ -159,7 +159,7 @@ def test_bounds_come_from_the_field() -> None:
     rate = _control("usd_inr_rate")
     assert rate.kind == "money_inr" and rate.minimum == "0" and rate.minimum_exclusive
     assert rate.maximum == "1000" and rate.step == "0.01"
-    assert _control("bolna_max_concurrent_calls").minimum_exclusive is False
+    assert _control("call_nudge_count").minimum_exclusive is False
 
 
 def test_a_length_of_time_says_what_it_is_counted_in() -> None:
@@ -217,7 +217,8 @@ def test_the_route_serves_the_control_and_the_option_labels() -> None:
     out = _out(_fields()["engine"], ("fake", DEFAULT_FAKE_CAPABILITIES))
     assert out.control.kind == "segmented"
     assert out.control.risk == "high"
-    assert {option.value: option.label for option in out.options}["bolna"] == "Bolna"
+    said = {option.value: option.label for option in out.options}
+    assert said["pipecat"] == "Our own call service"
 
 
 # --- the trial number is chosen from what our account holds ------------------------------

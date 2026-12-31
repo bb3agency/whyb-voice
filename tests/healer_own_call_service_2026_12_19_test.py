@@ -332,7 +332,7 @@ async def test_a_failing_company_is_asked_whether_it_takes_our_key(loop_service:
     assert await _shown(found["voice_provider_failed"]) == (
         "needs_person",
         "The keys are accepted; the company itself or its balance is failing calls.",
-        ("open_engine", "pipecat"),
+        ("open_engine", None),
     )
     assert found["carrier_balance_unread"].waiting_for is None
 
@@ -468,7 +468,7 @@ async def test_a_service_not_made_yet_is_one_thing_to_do_and_alarms_only_a_live_
         ]
         assert (await _shown(found["voice_worker_not_configured"]))[1:] == (
             "The call service is not made yet.",
-            ("open_engine", "pipecat"),
+            ("open_engine", None),
         )
         assert raised == []
         carries = True

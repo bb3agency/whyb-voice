@@ -13,7 +13,7 @@ from apps.api.db.session import untenanted_session
 from apps.api.reliability.service import body_hash, inbox_fast_path_key, mark_inbox_failed
 from fastapi import Response
 
-ENGINE = "bolna"
+ENGINE = "pipecat"
 
 
 def _call_event_work(token: str) -> webhook_routes.InboxWork:

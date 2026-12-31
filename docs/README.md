@@ -12,14 +12,12 @@ file.
 2. **TRD.md** — how: architecture and deployables, locked stack, voice stack + latency
    budget, VoiceEngine adapter contract, RAG tiers, schema-driven extraction, metering,
    cost model with phase-2/3 triggers.
-   - **VOICE-WORKER.md** (read with it) — our own call loop, the production engine, with Bolna
-     as the backup (D-1097, D-1125; TRD §5.0 is how the two differ).
+   - **VOICE-WORKER.md** (read with it) — our own call loop, the one engine that carries calls
+     (D-1125, D-1408).
    - **HOW-A-CALL-WORKS.md** — the same in plain words: going live, a call, a campaign, and what
      happens when one fails. The page to answer the founder from.
    - **KNOWLEDGE-READING.md** — how a website, a file and the owner's own words are read, and
      what is written from them (D-1348 to D-1351)
-   - **ENGINE-PARITY.md** (read with it) — which product features work on each engine, and
-     what is deliberately absent on which (D-1098).
 3. **DATA-MODEL.md** — full Postgres schema with RLS pattern, extraction-schema JSON
    shape, append-only ledgers, compliance tables.
 4. **BACKEND-PATTERNS.md** — the CONSTRUCTION MANUAL for every Python service (read
@@ -93,26 +91,17 @@ Method & evidence:
     first-party, mark verified vs inferred, compare like with like, never rank on
     headline per-minute rates. Includes the eight mistakes already made and corrected,
     and the vendor due-diligence bar. **Read before any vendor evaluation.**
-11b. **evidence/** — committed research artifacts: `bolna-pilot-scorecard.md` (the 13
-    gates that close the remaining cost unknowns), `outpero-teardown-aug2026.md`
+11b. **evidence/** — committed research artifacts: `outpero-teardown-aug2026.md`
     (conclusions from the authenticated competitor teardown) and
     `outpero-research-log.md` (the raw working notes behind it, including which
-    findings were later retracted). **And, since 20 Aug 2026, `bolna-*.md` — ten lane
-    reports over the vendor's ENTIRE hosted documentation set**, mirrored read-only at
-    `bolna-findings/mirror/` (335 pages, per-page SHA-256 manifest; the host itself is
-    still egress-blocked here, so the fetch happened elsewhere and cannot be refreshed
-    from this tree). Every vendor sentence in the blueprint is now expected to cite a page
-    and a line in that mirror — evidence class **VERIFIED-VENDOR-DOCS**. The decisions
-    they produced are ROADMAP §6 D-414…D-424 and OPERATIONS §2 gates 9v, 21–27. Bolna was
-    deleted by D-639 and built again by D-1097; the engine of today cites the later snapshot
-    `bolna-findings/snapshots/2026-12-02/`, so those reports record the docs of Aug 2026. Plivo's
-    and Exotel's docs, which our own loop cites, are under `own-loop-findings/`. No mirror is
-    ever edited.
+    findings were later retracted). The vendors' pages that code and
+    documents cite are copied under `own-loop-findings/`, each with its hash, and never edited. Older
+    records cite `bolna-findings/`, `docs/evidence/bolna-*.md` and `docs/vendor/bolna/`: they left the
+    tree with D-1408, and commit `904a6d7c1` holds them.
 11c. **`runbooks/`** — incident and first-time procedures; `alarm-index.md` maps every
     alarm code to its runbook, `first-deploy.md` turns the build into a running service,
-    `carriers.md` and `voice-worker.md` set up the production engine (our own call loop on
-    Plivo), `bolna.md` keeps the backup ready, `engine-switch.md` moves agents between the
-    two engines, `new-engine-go-live.md` lists what stands before the first real call, `number-holds.md` covers a stopped client's held number (D-860), and
+    `carriers.md` and `voice-worker.md` set up our own call loop on
+    Plivo, `new-engine-go-live.md` lists what stands before the first real call, `number-holds.md` covers a stopped client's held number (D-860), and
     `object-lifecycle.md` the R2 lifecycle rules.
 
 Engineering companions:
@@ -125,7 +114,7 @@ Engineering companions:
 
 ## What still blocks a client going live
 
-Production runs on our own call loop with Plivo (D-1125), Bolna the switchable backup, and a
+Production runs on our own call loop with Plivo (D-1125, D-1408), and a
 push to `production` deploys the platform
 (`docs/DEPLOYMENT.md` §4d); `ENGINE=fake`, the default in `whyb_shared.config`, is what
 local development and the test suite run against. What stands between that and a paying
@@ -133,8 +122,7 @@ client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E
 
 1. **Our own call loop proved on real calls**: the Plivo account's checks and numbers, where the
    loop runs (our server or Pipecat Cloud, not decided), and what only a real account can show,
-   OPERATIONS §2, E-1 to E-11 (`runbooks/new-engine-go-live.md`). Bolna's E-4 and E-8 stand
-   before the backup carries a client's call.
+   OPERATIONS §2, the E-series (`runbooks/new-engine-go-live.md`).
 2. **Backups.** The continuous backups have never run on the VPS (DEPLOYMENT §7); the dump
    `whyb-predeploy-backup` takes before a deploy is the only copy.
 3. **Online payment.** Razorpay's live keys and the attended first payment (gate 44); until
@@ -145,9 +133,9 @@ client's calls is outside the code (`docs/PRODUCTION-READINESS.md` §A, §C, §E
 
 ## One-line summary of the stack
 
-Two call engines behind one operator's switch (D-1097, D-1125, TRD §5.0): our own loop on a
-Plivo line in production (Exotel where Plivo cannot serve a client), and Bolna as the backup · two voice rungs, Clear (Sarvam's voice, or Gnani's once switched on) and Studio
-(Cartesia), both on our keys · Sarvam hears (Plivo's Mayna on our own loop once switched on) and our Gemini answers · we copy
+One call engine (D-1125, D-1408, TRD §5.0): our own loop on a
+Plivo line (Exotel where Plivo cannot serve a client) · two voice rungs, Clear (Sarvam's voice, or Gnani's once switched on) and Studio
+(Cartesia), both on our keys · Sarvam hears (Plivo's Mayna once switched on) and our Gemini answers · we copy
 each recording to R2 · Sarvam for the first post-call extraction pass, which reads the raw
 transcript · our Gemini first for the dashboard assistant, Azure OpenAI
 in East US 2 only where configured, then the Sarvam standby (D-899) · FastAPI + Next.js/TS · Postgres 16 + RLS + pgvector

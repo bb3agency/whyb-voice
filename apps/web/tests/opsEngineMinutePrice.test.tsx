@@ -28,7 +28,7 @@ import { problem, renderAdminPage } from "./harness";
 
 function row(overrides: Partial<EngineMinutePrice>): EngineMinutePrice {
   return {
-    engine: "bolna",
+    engine: "pipecat",
     rate_key: "studio",
     inr_per_min: null,
     effective_from: null,
@@ -51,7 +51,7 @@ const ROWS: EngineMinutePrice[] = [
     inr_per_min: "2.500000",
     effective_from: "2026-10-07T00:00:00Z",
     attested_at: "2026-10-07T00:00:00Z",
-    source_note: "Bolna and Plivo invoices, Oct 2026",
+    source_note: "Sarvam and Plivo invoices, Oct 2026",
     billable: true,
     sold_as: "Clear",
   }),
@@ -70,8 +70,8 @@ const COSTS: CostAttestation[] = [
     source_note: null,
   },
   {
-    subject: "bolna_number_month",
-    label: "Bolna number rent, per month",
+    subject: "carrier_number_month",
+    label: "Phone carrier number rent, per month",
     unit: "inr_per_month",
     value: null,
     effective_from: null,
@@ -85,7 +85,7 @@ const ALLOWED = { allowed: true, reason: null };
 describe("EngineMinutePricePanel", () => {
   it("says which rates a client is sold, from the server's answer", async () => {
     renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
-      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "pipecat", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     });
     expect(await screen.findByText("Sold to clients as Clear.")).toBeTruthy();
     expect(screen.getAllByText("Not sold to clients: recorded for cost only.")).toHaveLength(2);
@@ -93,14 +93,14 @@ describe("EngineMinutePricePanel", () => {
 
   it("records a rate as a decimal string under the route's step-up", async () => {
     const { calls } = renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
-      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
-      [`POST ${ENGINE_MINUTE_PRICES_PATH}/bolna/byok_llm_voice`]: row({
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "pipecat", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
+      [`POST ${ENGINE_MINUTE_PRICES_PATH}/pipecat/byok_llm_voice`]: row({
         rate_key: "byok_llm_voice",
         inr_per_min: "1.000000",
         billable: true,
       }),
     });
-    const opener = await screen.findByRole("button", { name: /^Record: Bolna, Studio minute/ });
+    const opener = await screen.findByRole("button", { name: /^Record: Our own call loop, Studio minute/ });
     const itsRow = opener.closest("li");
     fireEvent.click(opener);
     const amount = screen.getByLabelText(/Rupees per billed minute/);
@@ -110,20 +110,20 @@ describe("EngineMinutePricePanel", () => {
       target: { value: "1.00" },
     });
     fireEvent.change(screen.getByLabelText(/Read from/), {
-      target: { value: "Bolna invoice, Oct 2026" },
+      target: { value: "Cartesia invoice, Oct 2026" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Record the rate" }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST")).toBe(true),
     );
     const post = calls.find((c) => c.method === "POST");
-    expect(post?.path).toBe(`${ENGINE_MINUTE_PRICES_PATH}/bolna/byok_llm_voice`);
+    expect(post?.path).toBe(`${ENGINE_MINUTE_PRICES_PATH}/pipecat/byok_llm_voice`);
     expect(JSON.parse(post?.body ?? "null")).toEqual({
       inr_per_min: "1.00",
-      source_note: "Bolna invoice, Oct 2026",
+      source_note: "Cartesia invoice, Oct 2026",
     });
     expect(post?.headers["X-Confirm-Action"]).toBe(
-      attestEngineMinuteConfirmation("bolna", "byok_llm_voice"),
+      attestEngineMinuteConfirmation("pipecat", "byok_llm_voice"),
     );
     // The form closes on its row, which says so, with focus back on the row's button.
     expect(await screen.findByText("Saved")).toBeTruthy();
@@ -132,11 +132,11 @@ describe("EngineMinutePricePanel", () => {
 
   it("asks for a figure when the rate is not one, and sends nothing", async () => {
     const { calls } = renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
-      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "pipecat", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     });
-    fireEvent.click(await screen.findByRole("button", { name: /^Record: Bolna, Studio minute/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Record: Our own call loop, Studio minute/ }));
     fireEvent.change(screen.getByLabelText(/Rupees per billed minute/), { target: { value: "one rupee" } });
-    fireEvent.change(screen.getByLabelText(/Read from/), { target: { value: "Bolna invoice, Oct 2026" } });
+    fireEvent.change(screen.getByLabelText(/Read from/), { target: { value: "Cartesia invoice, Oct 2026" } });
     fireEvent.click(screen.getByRole("button", { name: "Record the rate" }));
     expect(await screen.findByText("Enter rupees per minute, like 1.00 or 2.50.")).toBeTruthy();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
@@ -144,17 +144,17 @@ describe("EngineMinutePricePanel", () => {
 
   it("says a refusal inside the form, over its buttons, and keeps what was typed", async () => {
     renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
-      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
-      [`POST ${ENGINE_MINUTE_PRICES_PATH}/bolna/byok_llm_voice`]: problem(409, {
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "pipecat", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
+      [`POST ${ENGINE_MINUTE_PRICES_PATH}/pipecat/byok_llm_voice`]: problem(409, {
         title: "Another rate was recorded a moment ago",
         retryable: false,
       }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: /^Record: Bolna, Studio minute/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Record: Our own call loop, Studio minute/ }));
     const amount = screen.getByLabelText(/Rupees per billed minute/) as HTMLInputElement;
     const form = amount.closest("form") as HTMLFormElement;
     fireEvent.change(amount, { target: { value: "1.00" } });
-    fireEvent.change(screen.getByLabelText(/Read from/), { target: { value: "Bolna invoice, Oct 2026" } });
+    fireEvent.change(screen.getByLabelText(/Read from/), { target: { value: "Cartesia invoice, Oct 2026" } });
     const press = screen.getByRole("button", { name: "Record the rate" });
     fireEvent.click(press);
     const said = await screen.findByText(/Another rate was recorded a moment ago/);
@@ -167,7 +167,7 @@ describe("EngineMinutePricePanel", () => {
   it("disables recording for an operator without the permission, and says why", async () => {
     renderAdminPage(
       <EngineMinutePricePanel access={{ allowed: false, reason: "Needs platform:config." }} />,
-      { [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" } },
+      { [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "pipecat", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" } },
     );
     const buttons = await screen.findAllByRole("button", { name: /^(Record|Change): / });
     expect(buttons.length).toBeGreaterThan(0);
@@ -179,7 +179,7 @@ describe("EngineMinutePricePanel", () => {
 describe("the costs beside the minute", () => {
   it("lists each cost the server names, saying which are not recorded", async () => {
     renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
-      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "pipecat", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
     });
     expect(await screen.findByText("Fees and number rent")).toBeTruthy();
     expect(screen.getAllByText("Not recorded, so left out of costs")).toHaveLength(2);
@@ -219,7 +219,7 @@ describe("the costs beside the minute", () => {
 
   it("records the gateway fee in percent under its own step-up", async () => {
     const { calls } = renderAdminPage(<EngineMinutePricePanel access={ALLOWED} />, {
-      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "bolna", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
+      [ENGINE_MINUTE_PRICES_PATH]: { prices: ROWS, costs: COSTS, engine_in_use: "pipecat", parts_read_on: "2026-12-02", as_of: "2026-10-07T06:30:00Z" },
       [`POST ${COST_ATTESTATIONS_PATH}/razorpay_topup_fee`]: { ...COSTS[0], value: "2" },
     });
     fireEvent.click(

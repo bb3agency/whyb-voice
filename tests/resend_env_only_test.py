@@ -1,7 +1,7 @@
 """`RESEND_API_KEY` comes from the ENVIRONMENT and from nowhere else.
 
 The transport shipped with the key as a `platform_secrets` row — console-managed,
-encrypted, rotatable from a browser, exactly like the Bolna and Sarvam keys. That is the
+encrypted, rotatable from a browser, exactly like the Plivo and Sarvam keys. That is the
 right home for a vendor credential in this repo (D-95, PLATFORM-CONFIG §5) and it is the
 wrong home for THIS one, for a reason that has nothing to do with encryption:
 

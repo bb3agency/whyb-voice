@@ -112,8 +112,8 @@ All strings from `dispatch_campaign_tick` in `apps/workers/campaign_dispatch.py`
 ## 3. Platform pool exhaustion
 
 What there is, who has it and who waits is on **Operations > Phone lines** (`GET /v1/ops/call-capacity`). The
-arithmetic is FLOWS §5: the engine's lines (`bolna_max_concurrent_calls` or
-`pipecat_max_concurrent_calls`, 10 unless changed) and Plivo's (`plivo_max_concurrent_calls`, 50),
+arithmetic is FLOWS §5: the call loop's lines
+(`pipecat_max_concurrent_calls`, 10 unless changed) and Plivo's (`plivo_max_concurrent_calls`, 50),
 less the lines kept for callers (`inbound_reserved_lines`, else `max(1, ceil(lines ×
 INBOUND_RESERVE_RATIO))`, or what our busiest hour needs if more). At 10 lines that is 7 for calls
 out, shared across ALL tenants. `paused: true` in it means Plivo refused a call for its limit within
@@ -143,10 +143,7 @@ GROUP BY direction, status;
 
 ### 3a. Is the engine's `*_max_concurrent_calls` still the account's real number?
 
-It is OUR typed-in reading of the account's ceiling. On Bolna it is the total concurrency on
-Bolna's Account page (`runbooks/bolna.md`, Set it up, step 5); **Check now** on the set-up page
-shows how many calls Bolna runs at once, and `bolna_call_limit_lower` fires when the account
-runs fewer than the setting says. On our own loop it is the phone carrier account's limit.
+It is OUR typed-in reading of the account's ceiling: on our own loop, the phone carrier account's limit.
 Set too LOW, the platform idles lines the account allows. Set too HIGH, the surplus dial is
 refused or waits at the vendor.
 

@@ -181,7 +181,7 @@ async def test_erasure_removes_the_person_and_writes_a_proof() -> None:
     # The proof must not BE another copy of the data it attests was removed.
     assert phone not in json.dumps(document)
     assert document["subject_hash"] and len(document["scope"]["calls"]) == 1
-    # An honest certificate says what it cannot show (Bolna deletion API is a pilot gate).
+    # An honest certificate says what it cannot show (a voice platform's deletion API).
     assert document["engine_deletion"] == "unconfirmed_pending_vendor_api"
 
 

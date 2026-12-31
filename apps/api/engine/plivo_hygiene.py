@@ -1,6 +1,6 @@
 """Our Plivo account read whole, and the few writes that keep it tidy: each client number labelled
-with our opaque reference, hold applications nothing uses removed, a closed client's papers
-withdrawn. The decisions are `workers/plivo_hygiene.py`'s and `campaigns/papers_withdrawal.py`'s.
+with our opaque reference, a closed client's papers withdrawn. The decisions are
+`workers/plivo_hygiene.py`'s and `campaigns/papers_withdrawal.py`'s.
 
 Vendor facts (plivo.com/docs, read 11 Dec 2026):
 - `GET /Number/` and `GET /Application/` page by `limit` (at most 20) and `offset` and report
@@ -16,6 +16,7 @@ Vendor facts (plivo.com/docs, read 11 Dec 2026):
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Final
 from urllib.parse import quote
@@ -23,8 +24,6 @@ from uuid import UUID
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.engine.agent_lock import writing_agent
-from apps.api.engine.carrier_hold import HOLD_PREFIX, application_id
 from apps.api.engine.carriers import (
     PlivoCarrier,
     calls_application,
@@ -33,13 +32,22 @@ from apps.api.engine.carriers import (
     number_at,
 )
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts
-from apps.api.engine.vendor_http import EngineRejectedError, listed_rows
+from apps.api.engine.vendor_http import listed_rows
 
 log = get_logger(__name__)
 
 #: The application our main account's numbers answer through (`calls_application`).
 OUR_APPLICATION: Final = calls_application(None)
 _PAGE: Final = 20
+_APPLICATION_URI: Final = re.compile(r"/Application/([A-Za-z0-9_-]+)/?$")
+
+
+def application_id(uri: str | None) -> str | None:
+    """The id in a number's `application` URI; None for none, or for a trunk id."""
+    if uri is None:
+        return None
+    matched = _APPLICATION_URI.search(uri)
+    return matched.group(1) if matched else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,31 +196,6 @@ async def label_number(handle: str | None, number_id: UUID) -> bool:
     return True
 
 
-async def delete_stray_hold(application: AccountApplication) -> bool:
-    """Delete a hold application (`engine/carrier_hold.py`) its number does not point at. Under
-    the hold's own lock and read again there, so a hold being placed this moment, whose
-    application exists before the number is moved onto it, is never taken from under it. True
-    when it was deleted."""
-    digits = application.name.removeprefix(HOLD_PREFIX)
-    if not application.name.startswith(HOLD_PREFIX) or not digits.isdigit():
-        return False
-    line = plivo()
-    async with writing_agent("plivo", application.name):
-        found = await line.application_named(application.name, subaccount=application.subaccount)
-        if found is None or str(found.get("app_id")) != application.app_id:
-            return False
-        try:
-            current = application_id(await line.number_application(f"+{digits}"))
-        except EngineRejectedError as exc:
-            if not exc.object_absent:
-                raise
-            current = None
-        if current == application.app_id:
-            return False
-        await line.delete_application(application.app_id)
-    return True
-
-
 async def delete_application(app_id: str) -> None:
     await plivo().delete_application(app_id)
 
@@ -234,7 +217,6 @@ __all__ = [
     "account_applications",
     "account_numbers",
     "delete_application",
-    "delete_stray_hold",
     "label_number",
     "number_alias",
     "our_application_id",

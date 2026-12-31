@@ -48,7 +48,6 @@ from whyb_shared.engine import (
 )
 from whyb_shared.engine_scope import vendor_id
 from whyb_shared.events import TERMINAL_STATUSES, CallQuality, CallStatus, CallTimeline
-from whyb_shared.model_lifecycle import TTS_MODEL_LIFECYCLE
 
 pytestmark = [pytest.mark.conformance]
 
@@ -129,13 +128,13 @@ def _agent_config(
         webhook_url="https://hooks.whybvoice.com/v1/engine/fake",
         handoff=handoff,
         action_tools=action_tools,
-        # The engines on our own keys refuse an agent whose voice is not one of theirs;
+        # Our own loop refuses an agent whose voice is not one of its own;
         # production always sets one (`agents/engine_choice`).
-        engine_voice_id=OWN_KEYS_VOICE if engine.name in ("bolna", "pipecat") else None,
+        engine_voice_id=OWN_KEYS_VOICE if engine.name == "pipecat" else None,
     )
 
 
-#: A Clear voice both of those engines speak, in every language.
+#: A Clear voice it speaks, in every language.
 OWN_KEYS_VOICE = "sarvam-v3-priya"
 
 
@@ -1384,86 +1383,6 @@ async def test_a_status_that_is_not_even_a_string_is_not_a_success(engine: Voice
         )
 
 
-async def test_the_voice_catalogue_comes_from_the_engine_or_is_refused_by_name(
-    engine: VoiceEngine,
-) -> None:
-    """`list_voices` answers with the ENGINE's voices, or refuses — never with `[]`.
-
-    THE CLAUSE EXISTS BECAUSE THE COMPILED CATALOGUE WAS WRONG AND NOTHING CAUGHT IT
-    (D-585). Our voice list was copied from Sarvam's own SDK enum; the engine's Sarvam
-    provider offers a different subset, and the first anybody heard of it was a live
-    `400 POST /v2/agent` — "Provided voice: Anushka is not available for the provider:
-    sarvam". A capability that the suite does not exercise is worse than none, so every
-    adapter that says its TTS leg is ours has to be able to produce the list.
-
-    An engine that DICTATES its voices must refuse rather than answer an empty listing:
-    `[]` is a positive claim that the account offers no voices,
-    and "that question does not apply here" is a different answer the caller must notice —
-    `agents/voices.voice_selection_capability` branches on exactly that difference.
-    """
-    if not engine.capabilities.is_ours("tts"):
-        refused: Exception | None = None
-        try:
-            await engine.list_voices()
-        except Exception as exc:  # adapters raise our ProblemError; the type is theirs
-            refused = exc
-        assert refused is not None, (
-            "this engine supplies its own voices and still answered a voice listing — an "
-            "empty or borrowed list here is indistinguishable from an account with no "
-            "voices, and a picker would render it"
-        )
-        return
-
-    listing = await engine.list_voices()
-    assert listing.voices, (
-        "an engine whose TTS leg is ours returned no voices at all — the catalogue is read "
-        "from here, so an empty answer takes the voice picker to zero entries"
-    )
-    assert (listing.incomplete_reason is None) == listing.complete, (
-        "the listing's completeness verdict and its reason disagree; a cache refresh reads "
-        "both to decide whether it may prune"
-    )
-    for voice in listing.voices:
-        assert voice.voice_id.strip() and voice.label.strip(), (
-            f"{voice!r} carries a blank id or label — both are WIRE values (the engine's "
-            "synthesizer block requires a name beside the id), so neither may be empty"
-        )
-        assert voice.tts_model in TTS_MODEL_LIFECYCLE, (
-            f"{voice.tts_model!r} is not a model this product offers, so nothing can price "
-            "a minute spoken on it (hard rule 7) — the adapter must filter on our catalogue"
-        )
-    ids = [(voice.tts_model, voice.voice_id) for voice in listing.voices]
-    assert len(ids) == len(set(ids)), (
-        "the same voice was listed twice under one model; the cache is keyed on that pair, "
-        "so a duplicate is two rows claiming one stored id"
-    )
-
-
-async def test_a_cloned_voice_keeps_a_label_nothing_could_derive(engine: VoiceEngine) -> None:
-    """A custom voice's LABEL crosses as data, because it cannot be computed from its id.
-
-    This is the clause a compiled catalogue can never satisfy, and it is the second half of
-    why `list_voices` exists. The engine's own documented example pairs
-    `voice_id: sXlZ9Juk5Ji8sZiFjRUV` with `name: my-custom-voice` (VERIFIED-VENDOR-DOCS,
-    `bolna-findings/mirror/pages/api-reference/voice/get_all.md:102-112`), so an adapter
-    that recovered a label by capitalising the id — which is right for every Sarvam persona
-    — would put a generated string in front of a client AND on the wire.
-
-    An adapter whose fixture account holds no clone is not failed for it: what is being
-    constrained is the adapter's handling, and a vendor account with no cloned voice is a
-    real state. An adapter that CAN list clones is held to the rule.
-    """
-    if not engine.capabilities.is_ours("tts"):
-        return
-    clones = [voice for voice in (await engine.list_voices()).voices if voice.is_custom]
-    for clone in clones:
-        assert clone.label != clone.voice_id.capitalize(), (
-            f"{clone.voice_id!r} came back labelled {clone.label!r}, which is its own id "
-            "capitalised — that is the derivation a clone cannot support, so the adapter is "
-            "computing the name rather than reading the engine's"
-        )
-
-
 # =============================================================================
 # The capability descriptor (D-93)
 #
@@ -1753,8 +1672,7 @@ async def test_every_voice_tier_round_trips_or_is_refused_by_its_own_name(
             ("provider", provider, held.provider),
             ("model", model, held.model),
         ):
-            # ABSENT IS NOT WRONG: whether an engine echoes these two is an open vendor
-            # question (gate 3 for the Sarvam model key, gate 52 for the Cartesia block), and
+            # ABSENT IS NOT WRONG: an engine need not echo these two, and
             # `agents/verification.judge` skips a field that did not come back for exactly
             # this reason. What is never allowed is echoing a DIFFERENT one.
             assert got is None or got == sent, (
@@ -1869,140 +1787,6 @@ async def test_the_llm_leg_round_trips_its_provider_and_endpoint(engine: VoiceEn
         )
 
 
-async def test_the_llm_credential_seam_matches_the_declaration_either_way(
-    engine: VoiceEngine,
-) -> None:
-    """`set_llm_credential` installs where the LLM is OURS, and refuses by name where it
-    is not (D-404).
-
-    BOTH DIRECTIONS, for `transfer`'s reason and with a sharper failure behind it. The
-    caller is a cron whose whole job is to keep a credential from expiring, and the
-    consequence of a silent success is not a missing feature — it is a refresher reporting
-    green, every four hours, against an engine that has nowhere to put a bearer. Nothing
-    else in the system notices until in-call model turns start 401ing on live phone calls,
-    at which point the symptom is a caller hearing silence.
-
-    The gate is `is_ours("llm")` rather than a capability flag of its own: an engine that
-    DICTATES its language model has no credential of ours to hold, so "can we install one"
-    and "is the LLM ours" are one question, and inventing a second flag would let the two
-    answers drift apart.
-
-    That gate is not the whole answer: an engine on which the LLM leg is ours may still have
-    no credential store of its own to push a key into (the method's purpose is *"pushing OUR
-    key into THE ENGINE'S credential store"*), and then `is_ours("llm")` is True and the
-    honest answer is a refusal.
-
-    THE THIRD ARM IS THEREFORE A REFUSAL FROM A BYOK ENGINE, and it is admitted on one
-    condition: it must be NAMED — a machine code and a sentence an operator can act on —
-    because the failure this clause exists to prevent is a rotation reporting green
-    forever, and a named refusal is the opposite of that. What the widening gives up is the
-    ability to fail an adapter that COULD install and does not; that is a real loss and it
-    is smaller than the alternative, which was forcing an adapter with no credential store
-    to return `replaced_in_place=True` about a write it never performed — an unearned claim
-    of exactly the kind `LlmCredentialPlacement` exists to prevent.
-    """
-    if not engine.capabilities.is_ours("llm"):
-        refusal: Exception | None = None
-        try:
-            await engine.set_llm_credential("ya29.rotated", provider="azure_openai")
-        except Exception as exc:
-            refusal = exc
-        assert refusal is not None, (
-            "`set_llm_credential` succeeded on an engine that chooses its own language "
-            "model — the refresher would report a healthy rotation forever against a "
-            "credential store that does not exist"
-        )
-        assert getattr(refusal, "capability", None) == "llm", (
-            "`set_llm_credential` refused without naming the capability, so an operator "
-            "cannot tell 'this engine holds no LLM credential of ours' from 'the vendor "
-            "rejected our credential'"
-        )
-        return
-
-    try:
-        placement = await engine.set_llm_credential("ya29.rotated", provider="azure_openai")
-    except Exception as exc:
-        code, _ = _refusal(exc)
-        assert code, (
-            "`set_llm_credential` refused with nothing a caller can dispatch on, so the "
-            "refresher cannot tell 'this engine has no credential store' from 'the vendor "
-            "rejected our credential' and will retry the second forever"
-        )
-        assert getattr(exc, "remediation", None), (
-            "`set_llm_credential` refused with no next step, and the one person who reads "
-            "this failure is holding a key they now do not know what to do with"
-        )
-        return
-
-    # The write must REPLACE. A store that appended would leave the engine holding the
-    # fresh bearer beside expired ones and choosing between them itself, which takes the
-    # leg's health out of our hands — `LlmCredentialPlacement` exists to say which
-    # happened, and an adapter that cannot tell must not claim the good one.
-    assert placement.replaced_in_place is True
-    assert placement.superseded_removed == 0
-    # Rotation is the operation whose purpose is to replace something that still works, so
-    # a second call with a second value must leave ONE credential rather than two.
-    again = await engine.set_llm_credential("ya29.rotated-2", provider="azure_openai")
-    assert again.replaced_in_place is True
-
-
-async def test_transfer_matches_the_declaration_either_way(engine: VoiceEngine) -> None:
-    """A transfer that silently does nothing is a caller left on hold forever.
-
-    Both directions are asserted because both have been wrong here at once: the `fake`
-    adapter used to record a successful transfer while the vendor adapter raised, so the
-    two shipped adapters disagreed about whether the platform can transfer a call and
-    nothing in the suite could see it. That is the single clearest piece of evidence
-    that declarations needed to be checkable.
-    """
-    handle = await _place_call(engine)
-    if handle is None:
-        # This adapter refuses to dial, so there is no live call to transfer and the
-        # positive half of this clause has no subject. The NEGATIVE half still runs:
-        # an engine declaring no transfer must refuse one for a call it does not hold.
-        assert not engine.capabilities.transfer, (
-            "this adapter advertises engine-side transfer and cannot place a call to "
-            "transfer, so the claim can never be exercised"
-        )
-        return
-    refusal: Exception | None = None
-    try:
-        await engine.transfer(handle, "+919000000000", warm=False)
-    except Exception as exc:
-        refusal = exc
-
-    if engine.capabilities.transfer:
-        assert refusal is None, (
-            "this adapter advertises engine-side transfer and refused one — an escalation "
-            f"path the console offers is not there: {refusal!r}"
-        )
-        # THE OTHER HALF, without which the claim is unfalsifiable. `transfer` returns
-        # nothing and the Protocol offers no read-back, so "it worked" and "it did
-        # nothing at all" are the same observation — and the second leaves a caller in
-        # silence while the console reports an escalation. An adapter that can really
-        # transfer can therefore be required to FAIL one: a call this engine does not
-        # hold. Exactly the shape `test_a_claimed_verification_method_actually_rejects_
-        # somebody` uses for webhook methods.
-        unknown: Exception | None = None
-        try:
-            await engine.transfer("call_this_engine_never_placed", "+919000000000", warm=False)
-        except Exception as exc:
-            unknown = exc
-        assert unknown is not None, (
-            "this adapter accepted a transfer for a call the engine does not hold, so "
-            "nothing it does on this method can be distinguished from doing nothing"
-        )
-        return
-    assert refusal is not None, (
-        "this adapter declares no engine-side transfer and accepted one anyway; the "
-        "caller is transferred nowhere and nothing reports it"
-    )
-    assert getattr(refusal, "capability", None) == "transfer", (
-        "the refusal does not name `transfer`, so the console cannot tell it apart from "
-        "a transient engine failure and will offer the control again"
-    )
-
-
 async def test_number_provisioning_matches_the_declared_series(engine: VoiceEngine) -> None:
     """Per SERIES, because the campaign launch gate matches on the series.
 
@@ -2050,11 +1834,9 @@ async def test_number_provisioning_matches_the_declared_series(engine: VoiceEngi
 async def test_a_purchase_without_a_chosen_number_is_refused(engine: VoiceEngine) -> None:
     """search -> pick -> buy, and the middle step is not optional (D-537).
 
-    The vendor's own buy schema requires `phone_number` as well as `country`
-    (`bolna-findings/mirror/pages/api-reference/phone-numbers/buy.md:74-77`), so an
-    adapter handed a spec with no `e164` has exactly two honest options: refuse, or pick
-    a number for us. The second is this repository inventing a purchase nobody chose —
-    with real money — so the contract is that it refuses.
+    A number is bought by its exact E.164, so an adapter handed a spec with no `e164` has exactly
+    two honest options: refuse, or pick a number for us. The second is this repository inventing a
+    purchase nobody chose — with real money — so the contract is that it refuses.
 
     An adapter that provisions nothing refuses for its own reason and satisfies this
     clause the same way; what must not happen is a `ProvisionedNumber` coming back.
@@ -2139,13 +1921,13 @@ CONFORMANCE_CALLER_ID = "+911160000001"
 #: OPERATIONS §2 gate 25 is open on what that string even looks like.
 LINKED_NUMBER = ProvisionedNumber(
     e164="+911160000001",
-    provider="bolna",
+    provider="pipecat",
     # An id in the form every platform we know uses, so a stand-in that checks the form takes it.
     engine_number_ref="0d1f6c7e-0000-4000-8000-0000000000aa",
     series="160",
 )
 UNLINKED_NUMBER = ProvisionedNumber(
-    e164="+911160000002", provider="bolna", engine_number_ref=None, series="160"
+    e164="+911160000002", provider="pipecat", engine_number_ref=None, series="160"
 )
 
 
@@ -2463,10 +2245,9 @@ async def test_agent_hosting_decides_where_the_truthful_answer_rule_lives(
     Every clause above this one assumes the engine holds an agent of ours: `create_agent`
     makes it, `get_agent` reads the prompt back, and `verification.judge` scores the
     truthful-answer marker on what came back. **That assumption is not a fact about voice
-    engines, it is a fact about Bolna** — TRD §10.5 asked whether this contract is
-    vendor-neutral or merely Bolna-shaped and answered itself, *"those look identical while
-    only one vendor exists"*. On Cartesia Line the agent is a deployed repository: no
-    create endpoint, no prompt on the agent record, nothing to read back.
+    engines**, only about a platform that hosts agents. On Cartesia Line the agent is a
+    deployed repository: no create endpoint, no prompt on the agent record, nothing to read
+    back.
 
     So the contract has two shapes, and an engine must satisfy exactly the one it declares.
     The branch is taken from `EngineCapabilities.agent_hosting`, never from a name, so a

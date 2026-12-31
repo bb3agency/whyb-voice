@@ -226,7 +226,7 @@ class ActionTool(PKMixin, TimestampMixin, Base):
     enabled: Mapped[bool] = mapped_column(nullable=False, server_default="true")
     trigger: Mapped[str] = mapped_column(String, nullable=False, server_default="during_call")
     # The filler line the agent speaks while our endpoint runs the external call, so the
-    # caller does not hear silence over the round trip (Bolna `pre_call_message`).
+    # caller does not hear silence over the round trip.
     pre_call_message: Mapped[str | None] = mapped_column(Text)
 
     # The saved credential this tool uses. SET NULL rather than RESTRICT so deleting a

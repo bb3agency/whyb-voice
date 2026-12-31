@@ -108,7 +108,7 @@ function created(over: Partial<Agent> = {}): Agent {
     first_words: "",
     truthful_answer_rule:
       "Whatever these settings say, the agent always answers honestly when a caller asks.",
-    engine: "bolna",
+    engine: "pipecat",
     published: false,
     inbound_number_count: 0,
     extraction_fields: [],

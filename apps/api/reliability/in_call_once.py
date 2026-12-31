@@ -1,7 +1,7 @@
 """Run an in-call action at most once per call, per action, per meaningful arguments.
 
 When the primary model fails mid-turn the turn runs again on a backup model
-(`Settings.bolna_backup_llm_model`), which can call the same action a second time. A booking,
+(`Settings.own_loop_second_model`), which can call the same action a second time. A booking,
 a message or a payment link made twice is not undone, so the second call answers with the
 first one's answer.
 

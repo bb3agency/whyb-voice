@@ -167,7 +167,6 @@ from apps.api.billing.tts_volume import (
 )
 from apps.api.callbacks.on_call import restate_calls
 from apps.api.campaigns.notes import CALL_JOB_FIELDS_SQL, CALL_JOB_JOINS
-from apps.api.campaigns.platform_line_answer import answered_by_platform_line
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.compliance.consent import record_recording_notice
 from apps.api.compliance.deletion import refile_erasure_for_late_records
@@ -718,13 +717,6 @@ async def _ingest_stages(
                 async with untenanted_session() as session:
                     await mark_inbox_processed(session, row_id=UUID(str(inbox_row_id)))
             return "forwarding_test_leg"
-        # Somebody ringing one of our test numbers back, answered by our own agent: no
-        # client's call, so nobody is billed and nothing is filed.
-        if await answered_by_platform_line(engine_name, agent_ref):
-            if inbox_row_id:
-                async with untenanted_session() as session:
-                    await mark_inbox_processed(session, row_id=UUID(str(inbox_row_id)))
-            return "platform_line_call"
         # An event for an agent we do not know: never invent a tenant, never drop it
         # silently. This is how a mis-provisioned agent gets noticed on day one.
         #
@@ -1243,22 +1235,19 @@ async def _copy_recordings(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSn
     rule 7's `unit_cost_paid` is about. So this change does not introduce an unmetered cost
     class; it roughly DOUBLES an existing one, on escalated calls only. The ceiling is real
     and computable: one object is capped at `storage.MAX_RECORDING_BYTES`
-    (`CALL_CAP_MAX_S * 32_000`), so a handed-over call is bounded by twice that. The
-    vendor's OWN charge for the transferred leg is a different and still-open question —
-    `handoff_attempts.leg_cost_reported` and OPERATIONS §2 gate 46c.
+    (`CALL_CAP_MAX_S * 32_000`), so a handed-over call is bounded by twice that. Our
+    own loop reports no separate charge for the transferred leg
+    (`handoff_attempts.leg_cost_reported`).
     """
     # An engine that serves its own recording names the address and the rules for fetching
     # it; for that engine the snapshot's link is not used, because a call settled from the
-    # call list carries none. It may do the same for the leg a person took. A leg the engine
-    # does not describe is fetched from the snapshot's link.
+    # call list carries none. The leg a person took
+    # is fetched from the snapshot's link.
     engine = get_engine()
-    describers = {
-        "call": getattr(engine, "recording_source", None),
-        "transfer": getattr(engine, "transfer_recording_source", None),
-    }
+    describers = {"call": getattr(engine, "recording_source", None)}
     outcomes: list[str] = []
     for leg, column in _RECORDING_LEGS:
-        describe = describers[leg]
+        describe = describers.get(leg)
         if callable(describe):
             engine_source: EngineRecordingSource | None = describe(snapshot)
             outcomes.append(
@@ -1312,22 +1301,12 @@ async def _copy_recording_once(
     silently stopped guaranteeing that call. Skipping the copy we already hold is what
     unblocks it.
 
-    **THE EXPIRY IS NO LONGER HYPOTHETICAL AND THIS PARAGRAPH USED TO SAY IT WAS.** It
-    read "Bolna's are direct S3 links with no documented expiry, TRD §5", which was true
-    of a URL shape the vendor retired on 1 June 2026 (VERIFIED-DOCS,
-    `bolna-findings/mirror/pages/changelog/may-2026.md:87-119`, tagged *Breaking Change*):
-    `https://bolna-recordings-india.s3.amazonaws.com/...` stopped working and
-    `telephony_data.recording_url` now carries
-    `https://api.bolna.ai/recordings/call/{execution-id}`. That endpoint is *"permanent
-    and stable"*, but *"the resolved pre-signed link it returns expires after 24 hours —
-    do not store or cache it"*.
-
-    WE ALREADY DO THE RIGHT THING, WHICH IS WHY THIS IS A COMMENT AND NOT A FIX: nothing
+    A recording's address may lead to a signed link that ends, so nothing
     here parses, stores or re-uses the vendor URL. We fetch through whatever
     `snapshot.recording_url` says at the moment we hold it — `storage._fetch_recording`
     walks the redirect to the pre-signed link itself (`RECORDING_REDIRECT_LIMIT`), never
-    persisting it — and `calls.recording_url` is overwritten with OUR key. The vendor's
-    24-hour window therefore only has to outlive one fetch, not one retention period.
+    persisting it — and `calls.recording_url` is overwritten with OUR key. The link
+    therefore only has to outlive one fetch, not one retention period.
     What DOES land on the expiry is a re-drive of a call older than a day, and the guard
     below is exactly what keeps that from re-fetching at all.
 
@@ -3074,9 +3053,7 @@ async def _persist_transcript(tenant_id: UUID, call_id: UUID, snapshot: Executio
     second run's words under the first run's speaker, and a tail belonging to a reading
     that has been superseded.
 
-    It is reachable through our own parser rather than only through a fickle vendor.
-    Bolna sends one prefix-tagged blob and `bolna.parse_transcript` indexes turns by
-    POSITION, dropping a leading line it cannot attribute — so two fetches that disagree
+    Turns are indexed by POSITION, so two fetches that disagree
     about the opening line are off by one for the whole call, and every turn inherits the
     other reading's speaker. `speaker` is not cosmetic: the extractor is speaker-aware
     (that is why `SAMPLE_TURNS` has the CALLER ask to book), and a mis-attributed turn is
@@ -6147,9 +6124,8 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
         # counts, qty becomes the count and the price divides by it like the rows above.
         #
         # **THAT IS THE SARVAM LEG. THE CARTESIA LEG IS NOT A LEG COST AT ALL (D-547).**
-        # Bolna charges nothing for a component you bring your own key for, and their own
-        # pricing page says so (plan ADDENDUM 3 §3.5) — so on a Cartesia call the figure
-        # below is expected to be ₹0 and recording it would meter a real vendor bill as
+        # The engine charges nothing for a component on our own key, so on a Cartesia call the
+        # figure below is expected to be ₹0 and recording it would meter a real vendor bill as
         # free. What Cartesia actually charges is a MONTHLY PLAN with a character
         # allotment, so the cost of the leg is the operator-attested plan rate times the
         # characters sent to the voice (`spoken_characters`). `_tts_cost_rows` decides
@@ -6664,7 +6640,7 @@ async def _meter_what_came_late(
             )
         ).all()
     }
-    # The call's own instant, not this report's: Bolna dates a call's end by its record's last
+    # The call's own instant, not this report's: a call's end may be dated by its record's last
     # change, so a report from after midnight on the 1st put the call, and its charge, in both
     # months (`billing/service._CALL_IN_MONTH`).
     at: datetime = (
@@ -6982,15 +6958,11 @@ async def _tts_cost_rows(
         return [] if engine_tts_inr is None else [("tts_chars", Decimal(1), engine_tts_inr)]
     rows: list[tuple[str, Decimal, Decimal | None]] = []
     if engine_tts_inr is not None and engine_tts_inr > 0:
-        # WHETHER BOLNA BILLS THE BYOK LEG IS OPERATIONS §2 GATE 51, AND THIS IS THE ONLY
-        # MEASUREMENT OF IT WE WILL EVER GET. Their pricing page says a component you bring
-        # your own key for is not charged, and this branch used to act on that reading by
-        # ignoring `engine_tts_inr` on a Cartesia call entirely — so if the reading is
-        # wrong, a real vendor charge vanished with no row, no alarm, and the gate's one
-        # observation thrown away on every call. Recorded BESIDE ours rather than instead
-        # of it: our `tts_kchars` row is the plan cost we actually pay Cartesia, this is
-        # what the engine additionally charged, and the two are different money. The alarm
-        # is what makes it a measurement rather than a line nobody reads.
+        # AN ENGINE SHOULD CHARGE NOTHING FOR A LEG ON OUR OWN KEY (OPERATIONS §2 gate 51), so a
+        # charge here is a fact somebody must see, not a figure to drop. Recorded BESIDE ours rather
+        # than instead of it: our `tts_kchars` row is the plan cost we actually pay Cartesia, this
+        # is what the engine additionally charged, and the two are different money. The alarm is
+        # what makes it a measurement rather than a line nobody reads.
         alert(
             "WORKER_TERMINAL",
             "engine_billed_byok_tts",
@@ -7396,16 +7368,9 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
         # `reconcile_executions` — this function's one production caller — passes rows
         # from `list_executions`, and nothing promises those carry the cost and the
         # transcript `get_execution` does: the contract calls them summaries
-        # (`VoiceEngine.get_execution`). For Bolna the spec now says they ARE the same
-        # shape — `GET /v2/agent/{id}/executions` returns `data[]` of `AgentExecution`,
-        # the very schema `GET /executions/{id}` returns (VERIFIED-OAS, D-350) — which
-        # makes this belt-and-braces for that engine rather than load-bearing. It stays,
-        # for two reasons: a schema is what the vendor SAYS the server returns and no
-        # captured payload has confirmed it (OPERATIONS §2 gate 6), and this function is
-        # engine-agnostic — Cartesia's listing genuinely is a summary. Both adapters
-        # happen to build listing rows with the same code as fetches, and the Bolna stub
-        # returns whole execution documents, so the conformance suite cannot fail on the
-        # assumption either — which is exactly why it survived as a silent premise.
+        # (`VoiceEngine.get_execution`). Both adapters
+        # happen to build listing rows with the same code as fetches, so the conformance suite
+        # cannot fail on the assumption.
         #
         # If it is wrong the failure is silent and total for one population: a completed
         # call whose pipeline died, on an agent with no extraction schema and a tenant
@@ -7486,15 +7451,12 @@ async def callable_tenants() -> list[UUID]:
 # --- the half of the guarantee the LISTING cannot cover (D-242) ---------------
 #
 # `list_executions` asks the vendor for executions whose `created_at` is at or after
-# `now - 30 minutes` — a filter on when the execution was CREATED (Bolna spells the
-# parameter `from`; D-353 corrected the adapter, which until then sent a `created_after`
-# that does not exist to an endpoint that does not exist). The poller's promise is about
+# `now - 30 minutes` — a filter on when the execution was CREATED. The poller's promise is about
 # when a call FINISHED, and those are the same instant only for calls shorter than the
 # window. For a call that ran 40 minutes, `completed` lands ~43 minutes after creation and
 # every listing from then on excludes it: the execution falls out of the window before its
-# terminal transition ever happens. Bolna's webhook is unsigned and lossy — the hosted
-# platform retries on non-2xx (D-352), but a receiver that was DOWN gets no delivery at
-# all — so ONE lost delivery on a long call left it never transcribed, never
+# terminal transition ever happens. A receiver that was DOWN may get no second delivery,
+# so ONE lost delivery on a long call left it never transcribed, never
 # metered, never invoiced — and invisible to everything else: `report_stalled_pipeline`
 # asks `EXTRACTION_OWED_SQL`, which only sees calls already recorded `completed`, and the
 # row a lost terminal webhook leaves behind is stuck at `in_progress`.
@@ -7510,13 +7472,9 @@ async def callable_tenants() -> list[UUID]:
 # ignore the one alarm that says calls are unrecoverable. It also does nothing at all for
 # a call that never completes.
 #
-# WHY NOT AN `updated_after` FILTER. Because the vendor has none. Its executions listing
-# publishes exactly two time filters, `from` and `to`, and both are documented against
-# `created_at` (VERIFIED-OAS, `bolna-ai/skills@28b24aa references/openapi.yml`). This used
-# to say the parameter would be a GUESS because "Bolna publishes no OpenAPI spec"; they
-# publish one, it has been read, and the answer it gives is that no freshness filter
-# exists. So this job is not a stopgap awaiting a gate — it is the only mechanism that
-# covers a call longer than the window, permanently.
+# WHY NOT AN `updated_after` FILTER. The contract's `since` is anchored on when a call started
+# (`VoiceEngine.list_executions`), the one anchor every listing offers, so this job is the only
+# mechanism that covers a call longer than the window.
 #
 # WHAT THIS DOES INSTEAD is ask the engine about the executions WE ALREADY KNOW ARE
 # OUTSTANDING. A call row exists from its first transition (`_ingest_stages` upserts on
@@ -8178,12 +8136,8 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
     # A LISTING THAT MIGHT HAVE BEEN CUT SHORT IS AN INCIDENT, NOT A DETAIL. Everything
     # this job repairs is a call whose webhook was lost, so an execution missing from the
     # listing is a call that no other mechanism will ever mention: no lead, no usage
-    # event, no recording, and no error anywhere. The adapter cannot always know whether
-    # the vendor truncated — their pagination contract IS published now (`page_number` /
-    # `page_size` up to 50, and a `has_more` flag to loop on:
-    # `bolna-findings/mirror/pages/api-reference/pagination.md:13-14,50`, which this
-    # comment used to say did not exist), but a page that arrives WITHOUT the documented
-    # flag is exactly the shape that could be hiding rows — so it says
+    # event, no recording, and no error anywhere. An adapter that cannot tell whether its
+    # listing was cut short says
     # `complete=False` with a reason and the decision to be loud is taken HERE — this is
     # the only caller, and a signal nobody reads is not a signal. It does NOT abort the
     # tick: the executions we DID get are still worth repairing.
@@ -8214,7 +8168,7 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
         # single tenant's probe error — a connection reset, a pool timeout, an RLS/GUC
         # problem — ended the sweep for every execution BEHIND it in the listing and took
         # the job down with it. The listing is D-31's guarantee of record, the only
-        # mechanism that recovers a webhook Bolna never delivered, and the failure was
+        # mechanism that recovers a report that never arrived, and the failure was
         # silent: the two `alert()` calls above cover the listing FETCH and listing
         # INCOMPLETENESS, neither of which is an exception in here. A transient fault
         # self-heals on the next tick's overlapping window; a persistent one on a tenant

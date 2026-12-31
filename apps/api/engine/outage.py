@@ -5,8 +5,8 @@ asked there, once per dial, for every caller: the campaign tick, the call-back p
 ingest and the "call this lead" button. The dispatch tick also asks it once before it
 claims anybody, so a held tick claims no contact, fires no schedule and spends no line.
 
-WHY A HOLD AT ALL. Calls are never moved to another engine by themselves
-(`runbooks/engine-switch.md` §8), and a dial into an engine that is not answering costs the
+WHY A HOLD AT ALL. There is no other engine to dial on
+(`runbooks/calls-stopped.md` §9), and a dial into an engine that is not answering costs the
 full `vendor_http.REQUEST_TIMEOUT_S` (10 s) and, on a read timeout, leaves a dial whose
 outcome is unknown (`agents.service.DialUnconfirmedError`).
 Without a hold a tick spends its whole `job_timeout` (300 s) timing out one contact after

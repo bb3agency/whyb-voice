@@ -1,7 +1,6 @@
 """The big red switch's recall arm (D-432, closing the halt half of D-428).
 
-`BolnaEngine.end_call` was implemented, conformance-tested and called by nothing, so the
-switch stopped this platform PLACING dials and recalled none the vendor had already
+Switching outbound off stops this platform PLACING dials and recalls those the vendor has already
 accepted. These are the properties that make the recall trustworthy rather than merely
 present, and each one is written as the failure it prevents:
 
@@ -376,7 +375,7 @@ async def test_dials_that_cannot_be_stopped_do_not_keep_the_ones_behind_ringing(
 ) -> None:
     """One press. The first two cannot be stopped, the third is, and the two are named once."""
     stuck = [f"ex-{uuid.uuid4().hex[:8]}" for _ in range(2)]
-    last = f"bolna:{uuid.uuid4().hex[:8]}"
+    last = f"pipecat:{uuid.uuid4().hex[:8]}"
     tenant_id, call_ids = await _tenant_with_dials(
         [{"engine_call_id": ref} for ref in (*stuck, last)]
     )
@@ -385,7 +384,7 @@ async def test_dials_that_cannot_be_stopped_do_not_keep_the_ones_behind_ringing(
     fails = _StubEngine(refuse=set(stuck)) if why == "refused" else _StubEngine(credentials=False)
     monkeypatch.setattr(dial_recall, "get_engine", lambda: fails)
     monkeypatch.setattr(
-        dial_recall, "engine_named", lambda name: stops if name == "bolna" else fails
+        dial_recall, "engine_named", lambda name: stops if name == "pipecat" else fails
     )
     monkeypatch.setattr(dial_recall, "RECALL_SCAN_LIMIT", 1)
 
@@ -587,7 +586,7 @@ async def test_dials_on_an_engine_with_credentials_are_stopped_when_another_has_
     """After a switch (D-1097) the selected engine may have no key while dials still out on
     the previous one can be stopped. Each dial is asked of the engine that holds it, and only
     an engine with no key is skipped."""
-    stuck, stoppable = f"ex-{uuid.uuid4().hex[:8]}", f"bolna:{uuid.uuid4().hex[:8]}"
+    stuck, stoppable = f"ex-{uuid.uuid4().hex[:8]}", f"pipecat:{uuid.uuid4().hex[:8]}"
     tenant_id, _ = await _tenant_with_dials(
         [{"engine_call_id": stuck}, {"engine_call_id": stoppable}]
     )
@@ -595,7 +594,7 @@ async def test_dials_on_an_engine_with_credentials_are_stopped_when_another_has_
     previous = _StubEngine()
     monkeypatch.setattr(dial_recall, "get_engine", lambda: selected)
     monkeypatch.setattr(
-        dial_recall, "engine_named", lambda name: previous if name == "bolna" else selected
+        dial_recall, "engine_named", lambda name: previous if name == "pipecat" else selected
     )
     fired: list[tuple[str, str]] = []
     monkeypatch.setattr(

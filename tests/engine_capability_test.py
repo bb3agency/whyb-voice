@@ -27,7 +27,6 @@ from apps.api.engine import (
     engine_lacks,
     require_capability,
 )
-from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.capabilities import (
     ENGINE_CAPABILITY_ABSENT,
     ENGINE_COMPLIANCE_FLOOR_ABSENT,
@@ -40,6 +39,7 @@ from apps.api.engine.fake import (
     EXTERNAL_DEPLOYMENT_CAPABILITIES,
     FakeEngine,
 )
+from apps.api.engine.pipecat import PipecatEngine
 from whyb_shared.engine import (
     TRUTHFUL_ANSWER_DIRECTIVE,
     TRUTHFUL_ANSWER_MARKER,
@@ -75,7 +75,7 @@ def test_an_absent_capability_refuses_with_an_authored_code_and_names_itself() -
     And no vendor name reaches the client. Which engine we rent is our deployment detail;
     a client cannot act on it, and naming it in a problem body leaks an internal.
     """
-    error = engine_lacks("tts", engine="bolna")
+    error = engine_lacks("tts", engine="pipecat")
 
     assert isinstance(error, EngineCapabilityAbsentError)
     assert error.code == ENGINE_CAPABILITY_ABSENT
@@ -83,44 +83,36 @@ def test_an_absent_capability_refuses_with_an_authored_code_and_names_itself() -
     problem = error.as_problem()
     assert problem["type"].rsplit("/", 1)[-1] == ENGINE_CAPABILITY_ABSENT
     assert problem["remediation"], "a refusal with no remediation is a dead end"
-    assert "bolna" not in str(problem).lower(), "the vendor name must not reach a client"
+    assert "pipecat" not in str(problem).lower(), "the vendor name must not reach a client"
 
 
-async def test_an_engine_without_credentials_refuses_through_the_one_shared_builder(
+async def test_a_vendor_without_credentials_refuses_through_the_one_shared_builder(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The deployment-level answer, derived from the adapter rather than from settings.
-
-    This is the state of a deployment that selected the engine and installed no key:
-    readiness names the environment key an operator must set
-    (`missing_engine_credential_keys`), and the vendor boundary refuses through the ONE
-    shared builder rather than a hand-rolled ProblemError.
-    """
+    """A deployment that installed no key: readiness names the environment key an operator must set
+    (`missing_engine_credential_keys`), and the vendor boundary refuses through the ONE shared
+    builder rather than a hand-rolled ProblemError."""
     from apps.api.core.errors import ProblemError
+    from apps.api.engine import cartesia_voices
 
-    monkeypatch.setattr(get_settings(), "bolna_api_key", None)
-    unconfigured = BolnaEngine(api_key=None)
+    monkeypatch.setattr(get_settings(), "voice_worker_api_token", None)
+    monkeypatch.setattr(get_settings(), "cartesia_api_key", None)
+    unconfigured = PipecatEngine()
     assert unconfigured.holds_credentials() is False
     assert unconfigured.credential_env_keys, "readiness needs a key to name, not a verdict"
 
-    raised: ProblemError | None = None
-    with caplog.at_level("WARNING"):
-        try:
-            # Reading a call reaches the vendor boundary, which is where it must refuse.
-            await unconfigured.get_execution("anything")
-        except ProblemError as exc:
-            raised = exc
-    assert raised is not None, "an adapter with no credential must refuse at the boundary"
-    problem = raised.as_problem()
+    with caplog.at_level("WARNING"), pytest.raises(ProblemError) as raised:
+        await cartesia_voices.list_studio_voices()
+    problem = raised.value.as_problem()
     assert problem["type"].rsplit("/", 1)[-1] == "engine_not_configured"
-    assert "bolna" not in str(problem).lower(), (
+    assert "cartesia" not in str(problem).lower(), (
         "the vendor name reached a client — it belongs in the operator log, which is "
         "exactly what `engine_not_configured` takes its `reason` for"
     )
-    # And it DID reach the operator log, naming which engine. The refusal a client sees
-    # is deliberately identical across engines; the line an operator acts on is not.
+    # And it DID reach the operator log, naming which vendor. The refusal a client sees
+    # is deliberately identical across vendors; the line an operator acts on is not.
     reasons = [getattr(r, "reason", None) for r in caplog.records]
-    assert f"{NO_CREDENTIALS_REASON}:bolna" in reasons, reasons
+    assert f"{NO_CREDENTIALS_REASON}:cartesia" in reasons, reasons
 
     # The capability answer survives the credential answer, and that is deliberate: an
     # engine that records audio and has no API key still records audio. Collapsing the two
@@ -135,7 +127,7 @@ def test_the_capability_selector_answers_about_the_adapter_it_is_given() -> None
     pass it, so the capability they check belongs to the adapter they are about to call.
     A selector that fetched its own would eventually check a different instance.
     """
-    assert engine_capabilities(BolnaEngine(api_key=None)) == BolnaEngine.capabilities
+    assert engine_capabilities(PipecatEngine()) == PipecatEngine().capabilities
     assert engine_capabilities(FakeEngine()).tts == "ours"
     assert (
         engine_capabilities(FakeEngine(capabilities=DICTATED_SPEECH_CAPABILITIES)).tts == "engine"
@@ -157,8 +149,6 @@ def test_every_engine_in_the_webhook_auth_table_is_an_engine_we_ship() -> None:
         "fake",
         "fake-restricted",
         "fake-deployed",
-        # D-1097: neither vendor signs, so the secret in our own address proves a delivery.
-        "bolna",
         "pipecat",
     }
     assert set(WEBHOOK_AUTH_BY_ENGINE) == shipped

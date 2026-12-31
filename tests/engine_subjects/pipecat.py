@@ -12,12 +12,16 @@ from __future__ import annotations
 
 import functools
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Any, Final
 from uuid import UUID
 
+import httpx
+from apps.api.core.settings import get_settings
 from apps.api.engine import voice_records as records
+from apps.api.engine.carriers import PlivoCarrier
 from apps.api.engine.pipecat import PipecatEngine
 from tests.engine_subjects.subject import Subject
 from tests.own_loop_fakes import FakeCarrier, a_report, configured, ensure_tenant
@@ -104,7 +108,6 @@ for _name in (
     "delete_agent",
     "end_call",
     "hang_up_call",
-    "transfer",
     "get_execution",
     "get_call_timeline",
     "find_placed_call",
@@ -135,12 +138,53 @@ def _bare_config() -> AgentConfig:
     )
 
 
-__all__ = ["SUBJECT_VOICE", "PipecatSubject"]
+class CarrierRead(PipecatEngine):
+    """What our loop reaches over HTTP: its phone company. `get_execution` is one read of a call's
+    record there, over a transport the clause writes."""
+
+    def __init__(self, line: PlivoCarrier) -> None:
+        self.line = line
+
+    async def get_execution(self, call_id: str) -> Any:
+        with plivo_account():
+            return await self.line.request("GET", f"/Call/{call_id}/", route="/Call/{id}/")
+
+
+@contextmanager
+def plivo_account() -> Iterator[None]:
+    """An account at Plivo for the block, so its adapter asks rather than says it has no keys."""
+    cfg = get_settings()
+    before = cfg.plivo_auth_id, cfg.plivo_auth_token
+    cfg.plivo_auth_id, cfg.plivo_auth_token = "MATESTACCOUNT", "t" * 40
+    try:
+        yield
+    finally:
+        cfg.plivo_auth_id, cfg.plivo_auth_token = before
+
+
+def over_carrier(
+    handler: Callable[[httpx.Request], httpx.Response], line: type[PlivoCarrier] = PlivoCarrier
+) -> CarrierRead:
+    return CarrierRead(
+        line(
+            httpx.AsyncClient(
+                base_url="https://api.plivo.test", transport=httpx.MockTransport(handler)
+            )
+        )
+    )
 
 
 PIPECAT: Final = Subject(
     engine_id="pipecat",
     make=lambda saturated: PipecatSubject(listing_cap=1 if saturated else None),
+    over=over_carrier,
 )
 
-__all__ = ["PIPECAT", "PipecatSubject"]
+__all__ = [
+    "PIPECAT",
+    "SUBJECT_VOICE",
+    "CarrierRead",
+    "PipecatSubject",
+    "over_carrier",
+    "plivo_account",
+]

@@ -9,7 +9,7 @@ sequentially can double-claim when two transactions overlap, a pool that is ampl
 one request queues for twenty, and an ack that is honest when idle can start lying when
 the thing behind it is saturated.
 
-The stakes are D-31's: Bolna delivers AT MOST ONCE and never retries. So the two ways
+The stakes are D-31's: an engine may deliver AT MOST ONCE and never retries. So the two ways
 this endpoint can be wrong are not symmetrical —
 
 - **acking work that did not land** loses a call permanently (until the 10-minute
@@ -59,7 +59,7 @@ so what grows is queueing — one event loop and a 15-connection pool serving ev
 **And the distribution is FLAT** (p50 ≈ max at every width): that is the signature of a
 convoy, where every delivery waits for every other, rather than of a tail. Hard rule 3's
 500ms is therefore breached somewhere around **~100 concurrent in-flight deliveries per
-process** — which is not a hypothetical width, since D-32 records Bolna at 100 concurrent
+process** — which is not a hypothetical width, since D-32 records an engine at 100 concurrent
 on Pilots and 250+ in production, i.e. one campaign's calls hanging up together.
 
 That is a CAPACITY finding, not a defect, and the difference matters: correctness was
@@ -481,7 +481,7 @@ async def test_a_storm_of_distinct_transitions_loses_nothing(trips: _Trips) -> N
     The invariant is the at-most-once one: **every 202 has durable work behind it.** Not
     "most did", not "eventually" — an acked delivery with no inbox row is a call we told
     the vendor we took and then dropped, and nothing downstream will ever notice, because
-    Bolna does not redeliver and the access log says 202.
+    The engine does not redeliver and the access log says 202.
     """
     storm = _deliveries(STORM_WIDTH, same_transition=False)
 

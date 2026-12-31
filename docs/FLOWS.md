@@ -103,28 +103,14 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
    pre-filled from vertical template, edited per client; voice/language/model picks.
 5. **Knowledge**: paste text → chunk → approved on submission when the account's own people
    add it (D-658; an operator's seed or a view-as submission still waits for an admin) →
-   publish by the `publish_kb_source` worker job, which recompiles
-   T0 and, on an engine with a built-in knowledge base, ATTACHES the new version and only
-   then detaches the superseded one. **That ordering is the product of D-488 and it
-   reversed D-41's**: a real attach is an upload plus an indexing wait no vendor bounds, so
-   detaching first would leave the agent answering "I don't know" for the whole of it on
-   every republish. The window is therefore an OVERLAP, not a gap. D-488 also reversed
-   D-354, which had declared the capability absent because the vendor's create route takes
-   a PDF or a URL and our approved-prose pipeline produced only text
-   (`bolna-findings/mirror/pages/api-reference/knowledgebase/create.md:31-80`): the
-   PUBLISHER now renders the approved prose into the document the route takes
-   (`KBSourceRef.document`, rendered in `apps/api/kb/` where the approval gate can see it),
-   and the agent linkage is written where it lives, on the agent. An adapter handed no
-   document still refuses by name rather than uploading something nobody approved. Same
+   publish by the `publish_kb_source` worker job, which recompiles T0. Same
    path and same limits as §7, which is the one description of it — the PASTE box takes
    text and nothing else (`kb/service.SUPPORTED_SUBMISSION_KINDS`), while files and links
    come in through `POST /v1/kb/uploads` (D-534) and are embedded by
-   `apps/workers/kb_embeddings.py` into the `kb_chunks` pgvector store (D-502, which
-   reversed D-28) — a store that serves the dashboard copilot and the CRM paths and is
-   never on the audio path.
+   `apps/workers/kb_embeddings.py` into the `kb_chunks` pgvector store (D-502), which
+   calls, the dashboard copilot and the CRM all read.
 6. **Number & compliance** (see §10 for the full model): the client buys its numbers through our
-   purchase flow, in its own business name (`campaigns/own_numbers.py`), on Bolna and on our own
-   loop with Plivo. On Plivo its papers are sent by themselves once it has paid and is verified
+   purchase flow, in its own business name (`campaigns/own_numbers.py`), at Plivo. Its papers are sent by themselves once it has paid and is verified
    (`campaigns/papers_by_itself.py`, D-1134), and it is told when it can choose its number.
    Buying needs the account open, a verified KYC record (document review or DigiLocker,
    D-692, D-696), the business's own number application `accepted` there, that account selling
@@ -280,18 +266,16 @@ D-124's mirror race is deleted rather than superseded; there is nothing left to 
 
 ## 3. Inbound Call Lifecycle
 
-The call runs on the engine the agent is on: our own call loop in production (`ENGINE=pipecat`,
-`apps/voice-worker`, on Plivo, or Exotel where Plivo cannot serve a client), or Bolna, the backup
-(D-1097, D-1125; what works on each is
-`docs/ENGINE-PARITY.md`). On both, the call runs on our own keys: Sarvam hears
-(on our own loop Plivo's Mayna once switched on, D-1173), our Gemini
+The call runs on our own call loop (`ENGINE=pipecat`,
+`apps/voice-worker`, on Plivo, or Exotel where Plivo cannot serve a client; D-1125, D-1408), on our
+own keys: Sarvam hears
+(Plivo's Mayna once switched on, D-1173), our Gemini
 answers, and the voice is Sarvam's (Clear) or Cartesia's (Studio). The number is attached to
 the agent by us, and the number answers with the agent it is attached to.
 
 caller dials the client's number → the engine answers with the published agent →
-1. **Knowing the caller.** Before the agent answers, the engine asks our caller lookup
-   (`worker/engine_lookups.py`, D-716): Bolna GETs `/v1/worker/engine-lookups/bolna` with the
-   bearer token every agent we publish there carries; our own loop asks in-process. The
+1. **Knowing the caller.** Before the agent answers, our API looks the caller up as it opens the
+   call (`crm/caller_lookup.py`, D-716). The
    answer, within `ANSWER_BUDGET_S`, is our CRM's variables for that tenant and today's IST
    date, or no caller values, and the call goes ahead either way.
 2. **Opening.** The agent's first words are, verbatim: the script's opening
@@ -318,19 +302,15 @@ caller dials the client's number → the engine answers with the published agent
    (`worker/engine_actions.py`), each run once per call and arguments (D-736). The client's own
    integrations (booking, WhatsApp, payment link, CRM, their API) run as the call's campaign or
    line set them: allowed for the agent, on for that job, its own settings over the shared ones
-   (`actions/jobs.py`, D-1178); a call of neither uses the shared set-up. A hand-over
-   on Bolna is its transfer tool; on our own loop the carrier moves the call
-   (`docs/ENGINE-PARITY.md`, "Hand-over to a person"). There a caller who asks for a person has the
+   (`actions/jobs.py`, D-1178); a call of neither uses the shared set-up. For a hand-over
+   the carrier moves the call. A caller who asks for a person has the
    people who take calls rung one after another while the business is open; an urgent one, through a
    second tool (`connect_urgent_caller`, D-1380), has everybody chosen for it rung at once, day and
    night if the owner said so. Nobody picks up: the caller is back with the agent on the same call,
    and for an urgent one the team is told at once to ring them, with no call-back by the agent.
-4. **After the hangup.** Bolna's webhooks are unsigned: voice-runtime `/hooks/v1/engine/bolna`
-   accepts one only when the secret in the address we gave matches and it comes from Bolna's
-   published sending addresses (`engine_intake.py`), and treats its body as a hint. It
-   dedupes in the inbox, acks under 500 ms and queues the work (hard rule 3); the worker
-   reads the call back from Bolna by its id. Our own loop reports its calls itself, and its
-   carrier's callbacks land on `carrier_routes.py` with a `callback_key` in the address. A
+4. **After the hangup.** Our loop reports its calls itself, and the
+   carrier's callbacks land on voice-runtime (`carrier_routes.py`) with a `callback_key` in the
+   address, acked under 500 ms with the work queued (hard rule 3). A
    delivery is the call's record only when it is content-final (`workers/engine_delivery.py`,
    D-848); an answered call with talk time but no turns waits on the retry ladder, then
    settles with the alarm `engine_call_answered_without_transcript`. The worker writes the
@@ -342,11 +322,9 @@ caller dials the client's number → the engine answers with the published agent
    `recordings/` under the fetch rules of that engine (`engine/recording_source.py`), sets
    `calls.recording_url` and fans out `call.recording_ready` to endpoints opted into
    recording links (WEBHOOKS §1). Our copy is kept 90 days (`workers/retention.py`, seeded
-   `recording` policy). Bolna's own copy follows its retention; an erasure asks Bolna to
-   delete it (§9).
+   `recording` policy). There is no other copy of a call our loop ran.
 6. **Reconciliation.** A webhook can be lost, so a sweep reads the engine's calls we have
-   not settled (`workers/pipeline.reconcile_executions`); on Bolna the execution list is what
-   finds a call whose deliveries were all lost.
+   not settled (`workers/pipeline.reconcile_executions`).
 7. SLO: lead + summary visible in client dashboard < 2 min after hangup.
 
 After-hours: agent runs 24/7 by default; "after_hours" flag set from business_hours →
@@ -421,12 +399,11 @@ Three rules, all of them consequences of things stated elsewhere in this documen
 
 **Concurrency reservation (our dispatcher).** A phone carrier's account counts inbound and
 outbound together, so one client's campaign must never starve another's inbound
-receptionist, and the reserve is ours to hold (D-663). Bolna's own limit is on outbound calls
-only, but its calls can ride our Plivo or Exotel account, so the reserve is taken there too.
+receptionist, and the reserve is ours to hold (D-663).
 The lines are shared by one rule (D-1210, `engine/line_sharing.deal`), worked out from the calls
 themselves each time (`engine/line_pool.read_pool`):
 
-1. **What there is.** The setting named after the acting engine, `bolna_max_concurrent_calls` or
+1. **What there is.** The call loop's limit,
    `pipecat_max_concurrent_calls` (the fake engine uses `carrier_concurrency`; OPERATIONS §2 gate
    E-10), and beside it Plivo's own limit, `plivo_max_concurrent_calls`, each against its own
    count. Plivo counts phone lines, so a caller put through to a person is two, and so is a caller
@@ -836,15 +813,13 @@ ported per client wish.
   stated in the certificate rather than hidden: the append-only ledgers, DNC entries, the
   knowledge base, the client's own users and memberships, and engine-side copies
   (`compliance/tenant_erasure.TENANT_ERASURE_LIMITATIONS`).
-- **The voice platform's copy is deleted by request.** Bolna documents no per-call deletion
-  we may call (OPERATIONS §2 gate E-4), so an erasure opens a `voice_engine_manual` task for
-  its Bolna calls (a tenant erasure for all of the client's, with its agents), and the
-  erasure job writes once to Bolna's published support address with Bolna's own ids and
-  nothing else (D-1108, `workers/engine_erasure_requests.py`). The task is done only when an
-  operator records Bolna's written answer (`compliance/processor_erasure.record_answer`);
-  it is overdue after 30 days. Our own copies are always erased by us. On our own loop the
-  vendor holding the call is the carrier: a `telephony` processor-erasure task is opened for
-  an erased call that carries a carrier call id (`runbooks/processor-erasure.md`). Calls of
+- **What a vendor holds is deleted by request.** Our own copies are always erased by us. The
+  vendor holding a call our loop ran is the carrier: a `telephony` processor-erasure task is opened for
+  an erased call that carries a carrier call id (`runbooks/processor-erasure.md`). A call Bolna
+  ran opens a `voice_engine_manual` task: the erasure job writes once to its published support
+  address with its own ids and nothing else (D-1108, `workers/engine_erasure_requests.py`), and the
+  task is done only when an operator records the written answer
+  (`compliance/processor_erasure.record_answer`); it is overdue after 30 days. Calls of
   the engine retired by D-1124 stay in our records and are erased there like any other;
   nothing is sent to that vendor about them.
 - **A completed tenant erasure releases the account's web address (D-954).** In the same
@@ -857,11 +832,8 @@ ported per client wish.
 
 ## 10. Number Provisioning & DLT Roles (reference)
 
-**No physical SIMs.** A client's numbers are virtual numbers recorded in `phone_numbers`. On
-Bolna a number is bought into our Bolna account under the client's own compliance application
-(business name, GST number, CIN and GST certificates, sent by our team and accepted by
-Bolna), so it is in the client's business name (`campaigns/own_numbers.py`). On our own
-loop a number is on our Plivo or Exotel account, each number staying on its own carrier
+**No physical SIMs.** A client's numbers are virtual numbers recorded in `phone_numbers`. A
+number is on our Plivo or Exotel account, each number staying on its own carrier
 (D-1112); Plivo takes the client's papers by request, sent by themselves (D-1134), and Exotel's
 are recorded by hand (`campaigns/new_number_papers.py`). On Plivo a paying client's papers are filed for its own
 sub-account and its numbers bought into it with our main credentials, so one client's papers
@@ -884,7 +856,7 @@ A document review is decided by an operator (`/admin/kyc-reviews`); the client's
 billing address are emailed the decision (rejected: the reason and a button back to Verify
 your business), and a review waiting more than 24 hours raises `kyc_review_overdue` (D-932).
 The DLT tables, columns and functions stay (hard rule 8). Who is the DLT telemarketer and the
-principal entity of record for a number on Bolna or on our own carrier account is not
+principal entity of record for a number on our own carrier account is not
 established (OPERATIONS §2 gate E-7). `docs/evidence/dlt-roles-and-operating-model-2026-09-18.md` carries
 the regulatory reading behind the earlier role model (the KYC-versus-DLT distinction, and
 the open question of where a Telemarketer ID attaches to a voice call). Two facts from TRAI's

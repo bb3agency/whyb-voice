@@ -107,16 +107,12 @@ export function useNumberAccounts() {
   });
 }
 
-/** Numbers that account holds and no client has, read live, with this client's own numbers that
- *  giving it here would move (`moves`). */
-export function useHeldNumbers(engine: NumberAccount["engine"], tenantId: string) {
+/** Numbers that account holds and no client has, read live. */
+export function useHeldNumbers(engine: NumberAccount["engine"]) {
   return useQuery({
-    queryKey: ["admin", "number-accounts", engine, "held", tenantId],
+    queryKey: ["admin", "number-accounts", engine, "held"],
     queryFn: () =>
-      apiRequest<HeldNumber[]>(
-        adminSession(),
-        `${NUMBER_ACCOUNTS_PATH}/${engine}/held?tenant_id=${encodeURIComponent(tenantId)}`,
-      ),
+      apiRequest<HeldNumber[]>(adminSession(), `${NUMBER_ACCOUNTS_PATH}/${engine}/held`),
   });
 }
 

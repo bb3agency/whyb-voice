@@ -10,20 +10,14 @@ from apps.api.core.platform_config import LIVE_AGENTS, applies_rule
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.ops.config_service import validated_value
-from tests.bolna_published import bolna_cfg, bolna_keys, published, task_config
 from tests.call_handling_test import _tenant
 from tests.hosted_voice_fakes import HostingEngine
+from tests.loop_session import loop_cfg, session_for
 
 
-@pytest.mark.parametrize(("words", "sent"), [(1, 1), (2, 1), (6, 5)])
-async def test_every_write_states_the_console_count(
-    monkeypatch: pytest.MonkeyPatch, words: int, sent: int
-) -> None:
-    """Bolna stops the agent on MORE words than its figure, so a count of n is sent as n-1;
-    its 0 would switch interruptions off, so one word is sent as 1 too."""
-    bolna_keys(monkeypatch)
-    _vendor, _engine, _ref, document = await published(bolna_cfg(interrupt_words=words))
-    assert task_config(document)["number_of_words_for_interruption"] == sent
+@pytest.mark.parametrize("words", [1, 2, 6])
+def test_every_call_states_the_console_count(words: int) -> None:
+    assert session_for(loop_cfg(interrupt_words=words)).manners.interrupt_words == words
 
 
 def test_the_console_defaults_to_two_takes_one_to_six_and_republishes_live_agents() -> None:

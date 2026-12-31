@@ -92,7 +92,6 @@ from apps.api.core.settings import (
 )
 from apps.api.engine import missing_engine_credential_keys
 from apps.api.ops.config_catalog import meta_for
-from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
 
@@ -212,19 +211,6 @@ async def _apply_to_live_agents(
     from apps.api.agents.live_apply import queue_live_apply
 
     return await queue_live_apply(session, scope="platform", reason=key, requested_by=actor_id)
-
-
-#: Puts the agent on our test numbers on Bolna right (`apps/workers/bolna_trial_line.py`).
-CONVERGE_LINE_ANSWER_JOB = "converge_bolna_trial_line"
-
-
-async def _queue_line_answer(session: AsyncSession, key: str) -> None:
-    """Queue the test numbers' answering agent on Bolna to be put right, in the write's
-    transaction, when the save changes whether it exists or which numbers it answers."""
-    from apps.api.campaigns.platform_line_answer import CONVERGE_ON_KEYS
-
-    if key in CONVERGE_ON_KEYS:
-        await enqueue_outbox(session, job=CONVERGE_LINE_ANSWER_JOB, payload={"key": key})
 
 
 async def read_rows(session: AsyncSession) -> dict[str, StoredRow]:
@@ -388,7 +374,7 @@ def validated_value(key: str, raw: Any) -> Any:
     try:
         return validate_value(key, raw)
     except ValidationError as exc:
-        # The model's OWN message, per field. "engine must be one of fake, bolna, pipecat"
+        # The model's OWN message, per field. "engine must be one of fake, pipecat"
         # is a sentence an operator can act on; "invalid value" is not.
         raise ProblemError(
             kind="validation",
@@ -571,19 +557,6 @@ async def _version(session: AsyncSession) -> int:
     return (await read_sentinel(session)).version
 
 
-def _refuse_engine_outside_switch(key: str) -> None:
-    """The engine in use is changed on the engine switch screen, which checks that the new one
-    is ready, shows what moves and moves every agent (D-1097). Saved here it would leave each
-    agent on the engine it was on until somebody happened to edit it."""
-    if key != "engine":
-        return
-    raise ProblemError.conflict(
-        "engine_changed_on_its_own_screen",
-        "This is changed on the Switch engine screen.",
-        remediation="Open Switch engine: it checks the new engine and moves every agent.",
-    )
-
-
 def _refuse_breaking_calls(key: str, value: Any) -> None:
     """Refuse a value that leaves the deployment without something it needs to serve calls.
 
@@ -625,13 +598,11 @@ async def set_value(
     note: str,
     actor_id: uuid.UUID,
     expected_revision: int,
-    through_switch: bool = False,
 ) -> WriteResult:
     """Store one setting, CONDITIONALLY on the revision the caller read.
 
     The caller MUST have step-up confirmed and MUST write the audit row on this same
-    session. `through_switch` is the engine switch (`engine_switch_routes`), the one caller
-    that may write the engine in use.
+    session.
 
     THIS USED TO BE AN UNCONDITIONAL UPSERT, and the comment that defended it said there
     was "no invariant spanning the two writes to protect". There is: the operator decided
@@ -659,13 +630,9 @@ async def set_value(
     that is actually in force, which is the honest answer to "why is this value here".
     """
     _refuse_unmanaged(key)
-    if not through_switch:
-        _refuse_engine_outside_switch(key)
     _refuse_env_shadowed(key)
     stored = await _gated_value(session, key, validated_value(key, value))
-    if not through_switch:
-        # The Switch engine screen asks each engine's own readiness, in its own words.
-        _refuse_breaking_calls(key, typed_strict(key, stored))
+    _refuse_breaking_calls(key, typed_strict(key, stored))
     # The lock comes FIRST — before the read whose result the precondition is checked
     # against — or the check-then-write is not atomic and the precondition is decoration.
     await _lock_key(session, key)
@@ -696,7 +663,6 @@ async def set_value(
         {"k": key, "v": _json(stored), "by": actor_id, "note": note},
     )
     run_id = await _apply_to_live_agents(session, key, actor_id)
-    await _queue_line_answer(session, key)
     # Read AFTER the write and on the same connection, so it reflects the trigger's bump
     # inside this transaction rather than a version another request produced.
     return WriteResult(
@@ -946,7 +912,6 @@ async def clear_value(
     this surface.
     """
     _refuse_unmanaged(key)
-    _refuse_engine_outside_switch(key)
     await _lock_key(session, key)
     current = await _current(session, key)
     await _refuse_stale(session, key, expected=expected_revision, current=current)
@@ -960,7 +925,6 @@ async def clear_value(
     _refuse_breaking_calls(key, getattr(Settings(), key))
     await session.execute(text("DELETE FROM platform_settings WHERE key = :k"), {"k": key})
     run_id = await _apply_to_live_agents(session, key, actor_id)
-    await _queue_line_answer(session, key)
     return WriteResult(
         key=key,
         old=current.value,

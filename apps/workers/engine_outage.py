@@ -1,6 +1,6 @@
 """How a worker tells "the voice platform is not answering" from every other failure.
 
-Work is never moved to another engine by itself (`runbooks/engine-switch.md` §8), so an outage is
+There is no other engine to move work to (`runbooks/calls-stopped.md` §9), so an outage is
 waited out: work that needs the engine is retried later, and nothing is marked failed, abandoned or
 lost because the engine could not be asked. Two things follow, and this
 module holds both so every sweep and job reads one rule rather than its own copy:

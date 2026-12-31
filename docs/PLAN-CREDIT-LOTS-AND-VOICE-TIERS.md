@@ -1,6 +1,6 @@
 # PLAN — Credit lots with per-lot rates, and a second voice tier (Cartesia)
 
-> **The engine is our own call loop on Plivo, with Bolna as the backup (D-1125).** Both run every call
+> **The engine is our own call loop on Plivo (D-1125, D-1408).** It runs every call
 > on our keys: Sarvam hears, our Gemini answers, Clear speaks on Sarvam and Studio on Cartesia.
 > The credit-lot mechanics below are unchanged; the voice vendors, costs and floors described
 > here are those read in Sep 2026, and what a minute costs us today is
@@ -70,7 +70,7 @@ The maps found more already built than the conversation assumed. Read this befor
 - **The ledger** — `credit_ledger` (`alembic/versions/f170dbce6f47`), INSERT-only, per-tenant `pg_advisory_xact_lock` in `record_entry` (`billing/service.py:233-397`), `balance_after` denormalised, unique `(tenant_id, reason, ref)`.
 - **`cartesia_api_key` as an installable platform secret** with a live probe (`ops/secret_probes.py:145-157`), alongside `sarvam_api_key`.
 - **"Credits never expire"** — already published (`pricing/page.tsx:141`), contradicted by no Terms clause (`lib/legal/terms.ts`, `refunds.ts` — read in full).
-- **Cartesia on Bolna** — first-class provider, `sonic-3.5` recommended (`bolna-findings/mirror/pages/providers/voice/cartesia.md:58-66`); credential store takes ONE entry named `CARTESIA` (`providers.md:146-150`).
+- **Cartesia on Bolna** — first-class provider, `sonic-3.5` recommended (Bolna's docs, `providers/voice/cartesia.md:58-66`); credential store takes ONE entry named `CARTESIA` (`providers.md:146-150`).
 
 **What changes:**
 1. The pack discount moves from **bonus credits** (a second `bonus` ledger row, `payments.py:1155-1212`) to **two per-minute rates carried by the lot the pack creates**.
@@ -254,7 +254,7 @@ because ADDENDUM 3 made the wire shape known and that name would now be a lie.
 Files: `agents/voices.py`, `agents/voice_routes.py`, `agents/verification.py`, `engine/bolna.py`, `agents/llm_models.py` (pattern) → `agents/voice_offer.py` (new), `core/platform_config.py`, `packages/shared/.../engine.py`, `packages/shared/.../model_lifecycle.py` (or a TTS twin), tests + conformance.
 1. **Catalogue**: `TtsModel = Literal["bulbul:v3", "sonic-3.5"]`; `Voice.provider: Literal["sarvam","cartesia"]`; Cartesia entries from Q1 with `voice_id_for()` unchanged in shape (`"sonic-3.5:<voice_id>"`). `sonic-3` is deliberately NOT in the catalogue (Bolna: use 3.5 in production, `cartesia.md:66`; a sunset of 20 Oct 2026 for `sonic-3` is REPORTED by Comet from `docs.cartesia.ai` and is NOT on Bolna's page — recorded as REPORTED, not asserted). The `_NOTE` at `voices.py:306` stops hardcoding ₹30/10k.
 2. **Offerability**: `offerable_voices()` mirrors `offerable_models()` (`llm_models.py:452-500`): a Cartesia voice is offered only when `cartesia_api_key` is installed (`secret_probes.py:145`), a Cartesia price is attested (§3.5), AND the `cartesia_agent_cap` (Q10) is not exceeded — each refusal a named reason the picker renders. `GET /v1/agents/voices` (`voice_routes.py:230`) returns the reason per unavailable voice, never a shorter list.
-3. **Adapter**: `_synthesizer_config` (`bolna.py:536-570`) gains a per-provider shape; the Cartesia `provider_config` field names are **ABSENT from the pinned mirror** (OAS `Synthesizer.provider` enum is `[polly, elevenlabs, deepgram, styletts]`, `create.md:640-644`, already narrower than what ships) — so the Cartesia block is written as the best reading of `cartesia.md` and **fails LOUD at publish (422 → `engine_rejected`) until gate 50 (§9) records the real shape**. No guess is silently sent.
+3. **Adapter**: `_synthesizer_config` (`bolna.py:536-570`) gains a per-provider shape; the Cartesia `provider_config` field names are **ABSENT from the pinned mirror** (OAS `Synthesizer.provider` enum is `[polly, elevenlabs, deepgram, styletts]`, `create.md:640-644`, already narrower than what ships) — so the Cartesia block is written as the best reading of `cartesia.md` and **fails LOUD at publish (422 → `engine_rejected`)**. No guess is silently sent.
 4. **Credential**: `set_llm_credential` (`bolna.py:4593-4677`) is `require_capability("llm")`-gated; a `set_tts_credential` twin installs the ONE `CARTESIA` entry (`providers.md:146-150`). `Settings` gains `bolna_tts_credential_name` (`applies: live`, default `CARTESIA`) beside `bolna_llm_credential_name` (`platform_config.py:548`).
 5. **Publish read-back**: `verification.py:169-304` diffs the SPEAKER only; it now diffs `tts_provider` and `tts_model` too (`_agent_models`, `bolna.py:2500-2521`, already reads them back), so a Cartesia agent that the engine holds as Sarvam is `voice_applied=False`. `AgentSnapshot.holds_speech("tts")` (`engine.py:3150-3164`) returns `(provider, model, voice)` for the TTS leg.
 6. **Lifecycle**: `check_model_lifecycle` is LLM-only and closed (`scripts/check_model_lifecycle.py:118-126`). A `TTS_MODEL_LIFECYCLE` table with the same `retirement_stance` field is added for `bulbul:v3` and `sonic-3.5` (both "vendor announced nothing", class VERIFIED-VENDOR-DOCS from the mirror), and the checker gains the second table rather than a second script.
@@ -696,7 +696,7 @@ Phase C's fail-loud design (C.3) stands unchanged. What follows is only what it 
 ## New facts that change a design detail
 - **`sonic-3.6` is STABLE on Cartesia's side with no retirement date**, while Bolna's page
   calls its `sonic-preview` "Sonic 3.6 (Beta)" and tells you to use `sonic-3.5` in
-  production (`bolna-findings/mirror/pages/providers/voice/cartesia.md:58-66`).
+  production (Bolna's docs, `providers/voice/cartesia.md:58-66`).
   **CONTRADICTION, recorded not resolved.** We send the id BOLNA accepts, so the catalogue
   stays on `sonic-3.5`; `TTS_MODEL_LIFECYCLE` carries both with the disagreement in the
   comment. Revisit when gate 52 runs.

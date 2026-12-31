@@ -15,19 +15,15 @@ from apps.api.agents.service import _load_agent, _to_config
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
-from tests.agent_config_fixtures import _cfg
 from tests.call_handling_test import _make_live, _runs, _tenant
-from tests.engine_subjects.bolna import BolnaDouble, over
 from tests.hosted_voice_fakes import HostingEngine
+from tests.loop_session import loop_cfg, session_for
 from tests.studio_voice_tuning_test import (
     VOICE,
     _client_app,
     _studio_client_agent,
-    _voice_configs,
-    bolna_keys,  # noqa: F401  (fixture)
 )
 from whyb_shared.engine import ByokVoiceTuning
-from whyb_shared.engine_scope import vendor_id
 
 pytestmark = [pytest.mark.rls]
 
@@ -61,30 +57,14 @@ def test_a_clear_voice_refuses_a_speed_off_its_range_or_step(speed: str) -> None
     voice_tuning.refuse_invalid_tuning(tuning, studio=True)
 
 
-# --- what Bolna is sent ----------------------------------------------------------------------
+# --- what our loop is sent -------------------------------------------------------------------
 
 
-@pytest.mark.usefixtures("bolna_keys")
-async def test_a_clear_voice_is_sent_its_speed_and_none_when_unset() -> None:
-    vendor = BolnaDouble()
-    engine = over(vendor)
-    base = _cfg(
-        engine_voice_id="sarvam-v3-priya",
-        webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
-    )
-    plain = vendor_id(await engine.create_agent(base))
-    fast = vendor_id(
-        await engine.create_agent(
-            base.model_copy(
-                update={
-                    "agent_id": "0199a0b0-0000-7000-8000-000000000003",
-                    "engine_speaking_speed": Decimal("1.15"),
-                }
-            )
-        )
-    )
-    assert all("speed" not in c for c in _voice_configs(vendor.agents[plain]))
-    assert {c["speed"] for c in _voice_configs(vendor.agents[fast])} == {1.15}
+def test_a_clear_voice_is_sent_its_speed_and_none_when_unset() -> None:
+    base = loop_cfg()
+    fast = base.model_copy(update={"engine_speaking_speed": Decimal("1.15")})
+    assert session_for(base).speaking.speed is None
+    assert session_for(fast).speaking.speed == 1.15
     # Excluded from dumps, so stored configs and their digests do not move.
     assert "engine_speaking_speed" not in base.model_dump()
 

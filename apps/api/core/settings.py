@@ -969,8 +969,7 @@ def _engine_intake_kek_unusable(cfg: Settings) -> bool:
     """On an engine that carries real calls, outside `local`, is the engine intake key absent
     or unusable?
 
-    The api derives from it the secret in the address an unsigned vendor is given (Bolna, the
-    phone carriers) and the
+    The api derives from it the secret in the address the phone carriers are given and the
     signature on each call's claim (our own loop); voice-runtime checks all of them, and the
     worker opens the sealed delivery bodies (`reliability/engine_intake_keys.py`). Without it
     every call result is refused, so it is a

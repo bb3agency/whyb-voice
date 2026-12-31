@@ -319,15 +319,15 @@ async function openDrawer() {
   fireEvent.click(add);
 }
 
-const BOLNA: NumberAccount = {
-  engine: "bolna",
-  label: "Bolna",
+const OURS: NumberAccount = {
+  engine: "pipecat",
+  label: "Our own call loop",
   in_use: true,
   buying_blocked: null,
   answering_blocked: null,
   rent_currency: "USD",
 };
-const HELD_PATH = `${NUMBER_ACCOUNTS_PATH}/bolna/held?tenant_id=${TENANT}`;
+const HELD_PATH = `${NUMBER_ACCOUNTS_PATH}/pipecat/held`;
 const HELD = { e164: "+918045678901", series: "standard", provider: "plivo", monthly_rental_usd: "5.00" };
 
 describe("a number from our own account", () => {
@@ -335,7 +335,7 @@ describe("a number from our own account", () => {
     const calls: unknown[] = [];
     await render({
       ...healthy([]),
-      [NUMBER_ACCOUNTS_PATH]: [BOLNA],
+      [NUMBER_ACCOUNTS_PATH]: [OURS],
       [HELD_PATH]: [HELD],
       [RECORD_PATH]: (call: { body: string | null }) => {
         calls.push(JSON.parse(call.body ?? "null"));
@@ -349,37 +349,19 @@ describe("a number from our own account", () => {
     fireEvent.click(give);
     await waitFor(() =>
       expect(calls).toEqual([
-        { e164: HELD.e164, series: "standard", provider: "bolna", direction: "both" },
+        { e164: HELD.e164, series: "standard", provider: "pipecat", direction: "both" },
       ]),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  it("moves a number the client already has on another engine", async () => {
-    const calls: unknown[] = [];
-    await render({
-      ...healthy([]),
-      [NUMBER_ACCOUNTS_PATH]: [BOLNA],
-      [HELD_PATH]: [{ ...HELD, moves: true }],
-      [RECORD_PATH]: (call: { body: string | null }) => {
-        calls.push(JSON.parse(call.body ?? "null"));
-        return { id: NUMBER, e164: HELD.e164, series: "standard", dlt_status: "pending", answered_by_line: "Front desk" };
-      },
-    });
-    await openDrawer();
-    fireEvent.click(await screen.findByRole("radio", { name: /80456 78901/ }));
-    expect(screen.getByText(/Attach Clinic has it now\. Giving it here moves it/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Move it here" }));
-    await waitFor(() => expect(calls).toHaveLength(1));
   });
 
   it("buys a new one only after the price is confirmed", async () => {
     const calls: unknown[] = [];
     await render({
       ...healthy([]),
-      [NUMBER_ACCOUNTS_PATH]: [BOLNA],
+      [NUMBER_ACCOUNTS_PATH]: [OURS],
       [HELD_PATH]: [],
-      "/v1/admin/numbers/available?engine=bolna": [
+      "/v1/admin/numbers/available?engine=pipecat": [
         { e164: "+918045678999", provider: "plivo", region: "Karnataka", locality: "Bengaluru", monthly_price_usd: "5.00" },
         { e164: "+918045678998", provider: "plivo", region: null, locality: null, monthly_price_usd: null },
       ],
@@ -388,7 +370,7 @@ describe("a number from our own account", () => {
         return {
           id: NUMBER,
           e164: "+918045678999",
-          engine_number_ref: "bolna:n1",
+          engine_number_ref: "pipecat:n1",
           provider: "plivo",
           purchase_price_usd: "5.00",
           monthly_rental_usd: "5.00",
@@ -414,7 +396,7 @@ describe("a number from our own account", () => {
           country: "IN",
           provider: "plivo",
           monthly_price_usd: "5.00",
-          engine: "bolna",
+          engine: "pipecat",
           direction: "both",
         },
       ]),
@@ -428,9 +410,9 @@ describe("a number from our own account", () => {
     await render({
       ...healthy([]),
       [COSTS_PATH]: () => owned,
-      [NUMBER_ACCOUNTS_PATH]: [BOLNA],
+      [NUMBER_ACCOUNTS_PATH]: [OURS],
       [HELD_PATH]: [],
-      "/v1/admin/numbers/available?engine=bolna": () => offers,
+      "/v1/admin/numbers/available?engine=pipecat": () => offers,
       // Bought, and the answer lost.
       [`POST /v1/admin/numbers/tenants/${TENANT}/buy`]: () => {
         offers = [];
@@ -473,9 +455,9 @@ describe("a number from our own account", () => {
     await render({
       ...healthy([number({ provider: "pipecat", engine_owned: true, monthly_rental_usd, monthly_rental_inr, rent_currency })]),
       [NUMBER_ACCOUNTS_PATH]: [
-        { ...BOLNA, engine: "pipecat", label: "our own call loop", rent_currency } satisfies NumberAccount,
+        { ...OURS, label: "our own call loop", rent_currency } satisfies NumberAccount,
       ],
-      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held?tenant_id=${TENANT}`]: [{ ...HELD, monthly_rental_usd, monthly_rental_inr }],
+      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held`]: [{ ...HELD, monthly_rental_usd, monthly_rental_inr }],
     });
     await openDrawer();
     expect(await screen.findByText(said)).toBeTruthy();
@@ -489,16 +471,15 @@ describe("a number from our own account", () => {
         {
           engine: "pipecat",
           label: "our own call loop",
-          in_use: false,
+          in_use: true,
           buying_blocked: "Buy the number in the Exotel dashboard. It then shows here.",
           answering_blocked: "Incoming calls need one answering flow made by hand in Exotel.",
         } satisfies NumberAccount,
       ],
-      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held?tenant_id=${TENANT}`]: [],
+      [`${NUMBER_ACCOUNTS_PATH}/pipecat/held`]: [],
     });
     await openDrawer();
-    expect(await screen.findByText(/starts ringing when you switch/)).toBeTruthy();
-    expect(screen.getByText("Incoming calls are not ready")).toBeTruthy();
+    expect(await screen.findByText("Incoming calls are not ready")).toBeTruthy();
     expect(await screen.findByText("Buy the number in the Exotel dashboard. It then shows here.")).toBeTruthy();
     expect(screen.queryByText("Buy a new one")).toBeNull();
   });

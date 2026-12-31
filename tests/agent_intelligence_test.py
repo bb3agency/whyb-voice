@@ -118,11 +118,10 @@ def test_the_knowledge_tool_is_named_and_searched_before_i_dont_know() -> None:
     assert "win over anything in your knowledge" in prompt
 
 
-@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
-def test_each_live_engine_names_its_knowledge_tool_in_the_prompt(engine: str) -> None:
+def test_our_loop_names_its_knowledge_tool_in_the_prompt() -> None:
     """The tool `agents/service._to_config` takes from the engine's limits is named, so the
     agent searches before it says it does not know."""
-    tool = hosted_agent_limits(engine).knowledge_tool
+    tool = hosted_agent_limits("pipecat").knowledge_tool
     assert tool == "search_knowledge"
     facts = dict(engine_prompt_layers(_cfg(compile_call_script(V2), knowledge_tool=tool)))
     assert f"Search with the {tool} tool" in facts["business_facts"]

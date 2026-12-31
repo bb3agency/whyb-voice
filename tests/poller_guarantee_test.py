@@ -1,6 +1,6 @@
 """D-31's central claim, under test: **the poller is the guarantee of record.**
 
-Bolna delivers at most once and never retries (D-31, TRD §5), so every call record in
+An engine may deliver at most once and never retry (D-31, TRD §5), so every call record in
 this product rests on `reconcile_executions` being able to recover a call the webhook
 layer lost. "Recover" has to mean the whole call — the transcript, the cost, the usage
 row, the lead — because a status line with nothing behind it is a call the client cannot

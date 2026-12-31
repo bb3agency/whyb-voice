@@ -105,9 +105,8 @@ async def _call(
 ) -> uuid.UUID:
     """One completed call with a recording pointer, a transcript turn and a summary.
 
-    `dated=False` writes `ended_at = NULL` — the shape the Bolna adapter produces when
-    the execution payload carries neither `ended_at` nor `updated_at`
-    (`apps/api/engine/bolna.py:_snapshot`), which the pipeline's
+    `dated=False` writes `ended_at = NULL` — the shape an adapter produces when
+    the vendor's record carries no end, which the pipeline's
     `ended_at = COALESCE(EXCLUDED.ended_at, calls.ended_at)` then preserves.
     """
     call_id = uuid.uuid4()
@@ -497,9 +496,8 @@ def test_the_derived_copy_map_still_names_a_category_the_schema_allows() -> None
 async def test_a_call_with_no_ended_at_still_ages_out(s3: FakeS3) -> None:
     """The defect this investigation found.
 
-    `calls.ended_at` is nullable and comes from the vendor: the Bolna adapter takes it
-    from `ended_at` or `updated_at` in the execution payload and yields None when neither
-    is there, and the pipeline's upsert preserves that NULL. Everything else about the
+    `calls.ended_at` is nullable and comes from the vendor: an adapter yields None when it is
+    not there, and the pipeline's upsert preserves that NULL. Everything else about the
     call still lands — recording pointer, transcript turns, summary.
 
     Every predicate in this sweep compared `ended_at` to a cutoff, and NULL compares to

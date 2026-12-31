@@ -325,10 +325,6 @@ def test_a_missing_key_opens_the_first_one_not_saved(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(cfg, "gemini_api_key", None)
     action = board.main_action(held, Facts(), waits="engine_keys")
     assert action is not None and action.target == "gemini_api_key"
-    monkeypatch.setattr(cfg, "engine", "bolna")
-    monkeypatch.setattr(cfg, "bolna_api_key", None)
-    action = board.main_action(held, Facts(), waits="engine_keys")
-    assert action is not None and action.target == "bolna_api_key"
 
 
 def test_a_mistake_that_still_reaches_callers_reads_well_with_no_client() -> None:
@@ -417,11 +413,11 @@ def test_a_checks_window_is_one_line() -> None:
     assert line(runs=48, failed=1, changed=2, looked=True) == (
         "48 runs, 1 failed, found something to fix 2 times"
     )
-    assert wording.check_found("bolna: checked=4 drifted=0; pipecat: checked=1 drifted=2")
+    assert wording.check_found("fake: checked=4 drifted=0; pipecat: checked=1 drifted=2")
     assert wording.check_found("{'vendor': 1, 'ours': 2, 'missing_at_vendor': 1}")
     assert not wording.check_found("checked=4 drifted=0")
-    assert not wording.check_looked("bolna: checked=0 drifted=0; pipecat: checked=0 drifted=0")
-    assert wording.check_looked("bolna: checked=0 drifted=0; pipecat: checked=3 drifted=0")
+    assert not wording.check_looked("fake: checked=0 drifted=0; pipecat: checked=0 drifted=0")
+    assert wording.check_looked("fake: checked=0 drifted=0; pipecat: checked=3 drifted=0")
     assert wording.check_looked("{'vendor': 0}")
 
 

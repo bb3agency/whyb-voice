@@ -263,7 +263,7 @@ def test_a_serialized_snapshot_cannot_carry_the_raw_document() -> None:
     assert "919876500123" not in carrying.model_dump_json()
     assert "919876500123" not in repr(carrying)
     # And it survives the ONE path the pipeline actually uses to receive it.
-    assert carrying.model_copy(update={"engine": "bolna"}).raw_document == carrying.raw_document
+    assert carrying.model_copy(update={"engine": "pipecat"}).raw_document == carrying.raw_document
 
 
 # --- 3. the size bound --------------------------------------------------------------
@@ -279,8 +279,8 @@ def test_an_oversized_vendor_document_is_refused_rather_than_truncated() -> None
     """
     huge = {"transcript": "x" * (MAX_ENGINE_DOCUMENT_BYTES + 1)}
 
-    assert engine_document(huge, engine="bolna") is None
-    ordinary = engine_document({"id": "exec_1", "status": "completed"}, engine="bolna")
+    assert engine_document(huge, engine="pipecat") is None
+    ordinary = engine_document({"id": "exec_1", "status": "completed"}, engine="pipecat")
     assert ordinary is not None and len(ordinary) < MAX_ENGINE_DOCUMENT_BYTES
 
 

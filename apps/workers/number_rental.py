@@ -109,7 +109,7 @@ from apps.api.engine import (
     sweeps_every_engine,
 )
 from apps.api.engine.carriers import stranded_carrier
-from apps.api.engine.number_shapes import digits, listed_handle, renting_carrier
+from apps.api.engine.number_shapes import digits, renting_carrier
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -343,7 +343,7 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
         if here is None
         or (engine_of_handle(row[4], selected=acting) == acting if row[4] else row[2] == here)
     ]
-    ours = {listed_handle(str(row[4])) for row in rows if row[4]}
+    ours = {str(row[4]) for row in rows if row[4]}
     for number_id, tenant_id, *_rest in rows:
         # One given to a client before a monthly price was set is charged from its next renewal.
         try:
@@ -535,8 +535,7 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
         for number_id, *_listed, provider in numbers:
             if not number_holder_in_reach(provider):
                 # Nobody can answer it, so the client is not charged. Nothing is given up for it:
-                # a key put back charges from the next tick, and an engine gone for good is said
-                # on its set-up page, which releases its numbers.
+                # a key put back charges from the next tick.
                 counts["holder_out_of_reach"] += 1
                 continue
             try:

@@ -74,21 +74,6 @@ def test_the_signed_address_of_a_heard_recording_is_in_neither_log() -> None:
     assert "error_log /var/log/nginx/error.log crit;" in hooks
 
 
-def test_a_callers_number_in_the_lookup_address_is_in_neither_log() -> None:
-    """Bolna asks who is calling with the number in the query (hard rule 6)."""
-    from apps.api.engine.bolna import LOOKUP_PATH
-
-    for uri in (
-        f"{LOOKUP_PATH}?contact_number=+919812345678&agent_id=a&execution_id=b",
-        f"{LOOKUP_PATH}?agent_id=a&contact_number=%2B919812345678",
-    ):
-        assert "9812345678" not in _logged("whyb_logged_uri", uri)
-    block = VHOSTS[VHOSTS.index("server_name api.") :].split("\nserver {")[0]
-    quiet = re.search(r"location = " + re.escape(LOOKUP_PATH) + r" \{(.*?)\n    \}", block, re.S)
-    assert quiet and "error_log /var/log/nginx/error.log crit;" in quiet.group(1)
-    assert "limit_req zone=worker_by_net" in quiet.group(1)
-
-
 @pytest.mark.parametrize(
     "host,uri",
     [
@@ -189,7 +174,6 @@ def test_every_tls_vhost_logs_with_the_redacted_format() -> None:
 
 
 def test_an_address_that_holds_our_callback_secret_is_not_in_the_error_log() -> None:
-    from apps.api.engine.bolna import webhook_address
     from apps.api.reliability.call_claims import CARRIERS, callback_address
 
     block = VHOSTS[VHOSTS.index("server_name hooks.") :].split("\nserver {")[0]
@@ -198,8 +182,7 @@ def test_an_address_that_holds_our_callback_secret_is_not_in_the_error_log() -> 
         for pattern, body in re.findall(r"location ~ (\S+) \{(.*?)\n    \}", block, re.S)
         if "error_log /var/log/nginx/error.log crit;" in body
     ]
-    held = [webhook_address("https://hooks.test/hooks/v1/engine/bolna") or ""]
-    held += [callback_address("https://hooks.test", name, "status") for name in CARRIERS]
+    held = [callback_address("https://hooks.test", name, "status") for name in CARRIERS]
     for address in held:
         path = address.removeprefix("https://hooks.test").partition("?")[0]
         assert "callback_key=" in address and any(q.search(path) for q in quiet), path

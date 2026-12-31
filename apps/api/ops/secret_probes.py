@@ -195,15 +195,6 @@ PROBES: Mapping[str, Probe] = {
         source="apps/workers/extraction.py (SARVAM_CHAT_URL host, Bearer auth)",
         verified=False,
     ),
-    # Our own account at Bolna: the read that also gives the balance and the call limit
-    # (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/user/info.md`).
-    "bolna_api_key": Probe(
-        method="GET",
-        url="https://api.bolna.ai/user/me",
-        headers=_bearer,
-        source="Bolna API (GET /user/me, Bearer auth), read 2 Dec 2026",
-        verified=False,
-    ),
     # Our own account at Plivo, which `engine/carriers.py` dials on with the same pair
     # (`own-loop-findings/2026-12-02/plivo/account_api_overview.md`).
     "plivo_auth_token": Probe(

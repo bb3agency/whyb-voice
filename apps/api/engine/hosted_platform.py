@@ -1,9 +1,9 @@
 """What an engine's own limits mean for our product surfaces.
 
-A `control_plane` engine holds our agent in ITS records, so what it does with our text, which
-call settings it follows and where its numbers are bought are vendor facts (hard rule 2 keeps
-them in this package). They are needed OUTSIDE the adapter, so each is collected here keyed by
-the engine's `name`, and business code asks this module instead of an adapter.
+What an engine does with our text, which call settings it follows and where its numbers are bought
+are facts about its adapter (hard rule 2 keeps them in this package). They are needed OUTSIDE it,
+so each is collected here keyed by the engine's `name`, and business code asks this module instead
+of an adapter.
 
 An engine with no entry has no limit we know of: the fake.
 """
@@ -11,19 +11,12 @@ An engine with no entry has no limit we know of: the fake.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Final, Literal
+from typing import Final, Literal
 
 from whyb_shared.config import OWN_KEY_ENGINES, SELECTABLE_ENGINES
 from whyb_shared.engine import TurnDetection, VoiceEngine
 
 from apps.api.core.settings import get_settings
-from apps.api.engine.bolna import (
-    PLATFORM_DOCUMENT_VALUES,
-    BolnaEngine,
-    call_values,
-    number_application_not_accepted,
-    plays_background_sound,
-)
 from apps.api.engine.own_stack import takes_emotion
 
 
@@ -44,8 +37,8 @@ class HostedAgentLimits:
     #: Do we give the model what our own calls with this person said, on an engine that keeps
     #: no memory (`crm/caller_lookup.earlier_calls`, D-1098)?
     recalls_our_calls: bool = False
-    #: How many of a client's own during-call actions one agent may carry. Bolna and our own
-    #: loop publish no limit; this is ours, because every tool is read on every turn and a
+    #: How many of a client's own during-call actions one agent may carry. Our own loop has no
+    #: limit; this is ours, because every tool is read on every turn and a
     #: model picks worse from a long list. The stop, not the advice: the owner is warned from
     #: `Settings.agent_actions_warn_above` (D-1155), which must be reachable below it. 30 is
     #: where Anthropic's tool guidance (read 19 Dec 2026) says accuracy starts to fall.
@@ -63,12 +56,10 @@ NO_HOSTED_LIMITS: Final = HostedAgentLimits(call_opening_required=False)
 OWN_KNOWLEDGE_TOOL: Final = "search_knowledge"
 
 #: Engines whose agents may look public facts up (D-1164). Only our own loop can keep an agent that
-#: has just read a web page from acting on it (`voice_worker/tools.py`); a hosted platform runs the
-#: next tool by itself.
+#: has just read a web page from acting on it (`voice_worker/tools.py`).
 PUBLIC_LOOKUP_ENGINES: Final = frozenset({"pipecat"})
 
-#: Bolna and our own call loop: the opening line spoken exactly as we send it, and knowledge
-#: answered by us.
+#: Our own call loop: the opening line spoken exactly as we send it, and knowledge answered by us.
 OWN_KEYS_LIMITS: Final = HostedAgentLimits(
     call_opening_required=True,
     greeting_is_first_words=True,
@@ -80,15 +71,6 @@ OWN_KEYS_LIMITS: Final = HostedAgentLimits(
 _LIMITS_BY_ENGINE: Final[dict[str, HostedAgentLimits]] = {
     # Every real engine runs calls on our own keys; `fake` runs none.
     **dict.fromkeys(SELECTABLE_ENGINES - {"fake"}, OWN_KEYS_LIMITS),
-}
-
-#: The call-behaviour values every agent of an engine is published with that only a deploy
-#: can change (`bolna.PLATFORM_DOCUMENT_VALUES`). Values the console sets (filler timing,
-#: wording temperature) are republished by saving them (`core/platform_config.LIVE_AGENTS`).
-#: Part of `agents/live_apply.platform_prompt_revision`, so a change reaches every live agent
-#: by the worker-start republish instead of surfacing as drift on each one.
-PLATFORM_AGENT_VALUES: Final[dict[str, dict[str, Any]]] = {
-    BolnaEngine.name: PLATFORM_DOCUMENT_VALUES,
 }
 
 
@@ -118,21 +100,6 @@ CallSetting = Literal[
     "turn_detection",
     "waits_for_hello",
 ]
-#: What Bolna's agent document has no field for (`BolnaEngine._task_config`, `_synthesizer`):
-#: its opening plays at once, it asks "are you still there?" once per silence, and it takes no
-#: filler line, no re-ask, no loudness and no emotion. Nor a turn detection mode: its recogniser
-#: ends the turn after the agent's own pause.
-_BOLNA_LACKS: Final[frozenset[CallSetting]] = frozenset(
-    {
-        "emotion",
-        "filler_lines",
-        "keeps_asking",
-        "loudness",
-        "reask",
-        "turn_detection",
-        "waits_for_hello",
-    }
-)
 #: The modes an operator may choose. An agent saved on `smart`, a model that judges the end of a
 #: turn, is treated as `timer_v2`, which is that on our loop.
 _TURN_DETECTION_MODES: Final[tuple[TurnDetection, ...]] = ("timer", "ear", "timer_v2")
@@ -147,8 +114,6 @@ def settings_not_followed(
     name = engine if isinstance(engine, str) else engine.name
     if name not in OWN_KEY_ENGINES:
         return frozenset()
-    if name == BolnaEngine.name:
-        return _BOLNA_LACKS | (set() if plays_background_sound() else {"background_sound"})
     # Our own loop follows every one of them (`whyb_shared.voice_session`) its voice can.
     if language is not None and not takes_emotion(language):
         return frozenset({"emotion"})
@@ -171,16 +136,9 @@ def remembers_callers(engine: VoiceEngine | str) -> bool:
 
 def runs_our_call_rules(engine: VoiceEngine | str) -> bool:
     """Do calls on `engine` run on our call rules (`engine.call_instructions`) and the agent's
-    own speech-habit block after them? Always on our own keys, where neither engine has rules
-    of its own."""
+    own speech-habit block after them? Always on our own keys."""
     name = engine if isinstance(engine, str) else engine.name
     return name in OWN_KEY_ENGINES
-
-
-def bolna_lookup_values(values: dict[str, str]) -> dict[str, str]:
-    """What Bolna's caller lookup may answer: every value but those Bolna fills on each call
-    itself (`bolna.call_values`)."""
-    return call_values(values)
 
 
 def engine_greeting(engine: VoiceEngine, *, notices: str, first_words: str) -> str:
@@ -198,7 +156,7 @@ def engine_greeting(engine: VoiceEngine, *, notices: str, first_words: str) -> s
 
 
 #: Engines an operator knows by a name of their own and whose numbers need no console step.
-_LABELS: Final[dict[str, str]] = {BolnaEngine.name: "Bolna", "pipecat": "our own call loop"}
+_LABELS: Final[dict[str, str]] = {"pipecat": "our own call loop"}
 
 
 def engine_platform_label(engine: VoiceEngine) -> str:
@@ -214,8 +172,6 @@ def number_buying_place(engine: str) -> str | None:
     """Where a new number is bought when our account there sells none through its API, as one
     sentence for an operator; None where it can be bought from our console."""
     cfg = get_settings()
-    if engine == BolnaEngine.name and cfg.bolna_telephony_provider == "trunk":
-        return "Buy the number from the phone company behind our trunk. It then shows here."
     if engine == "pipecat" and cfg.carrier == "exotel":
         # Its search states a rent in no named currency
         # (`own-loop-findings/2026-12-02/exotel/exophones_api-reference_available-numbers.md`),
@@ -243,12 +199,10 @@ __all__ = [
     "PUBLIC_LOOKUP_ENGINES",
     "CallSetting",
     "HostedAgentLimits",
-    "bolna_lookup_values",
     "engine_greeting",
     "engine_platform_label",
     "hosted_agent_limits",
     "incoming_calls_blocked",
-    "number_application_not_accepted",
     "number_buying_place",
     "settings_not_followed",
     "turn_detection_modes",

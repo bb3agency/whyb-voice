@@ -129,13 +129,9 @@ class SlotRefusal:
     """A time we will not book, and what the agent should offer instead.
 
     `say` is ENGLISH GUIDANCE FOR THE MODEL, not a script. The caller may be speaking
-    Telugu or Hindi; Bolna feeds our response back to the agent's LLM, which "continues
-    the conversation naturally"
-    (`bolna-findings/mirror/pages/tool-calling/custom-function-calls.md:42-44`,
-    VERIFIED-VENDOR-DOCS), so the model renders this into the caller's own language. What
-    we must not do is send back a bare error: the vendor's own troubleshooting section
-    treats an error response as a misconfiguration, and the caller would hear nothing
-    useful.
+    Telugu or Hindi; our answer goes back to the agent's model, so the model renders this into
+    the caller's own language. What we must not do is send back a bare error: the caller would
+    hear nothing useful.
     """
 
     code: str

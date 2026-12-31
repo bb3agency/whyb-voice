@@ -1,28 +1,24 @@
-"""The speech our own keys buy, shared by the engines that run on them (D-1097).
+"""The speech our own keys buy (D-1097).
 
-On Bolna and on our own call loop every agent hears through Sarvam, thinks with our Gemini
-and speaks on one of two rungs: Clear is Sarvam's Bulbul, and on our own loop Gnani's Timbre and
-Plivo's Koyal too while an operator has them switched on; Studio is Cartesia. This module
-holds what does not depend on which of the two engines carries the call: how a voice is
-named in our catalogue, the values a dial fills into the prompt, and which of the two voice
-keys is installed.
+Every agent hears through Sarvam, thinks with our Gemini and speaks on one of two rungs: Clear is
+Sarvam's Bulbul, and Gnani's Timbre and Plivo's Koyal too while an operator has them switched on;
+Studio is Cartesia. This module holds how a voice is named in our catalogue, the values a dial
+fills into the prompt, and which of the two voice keys is installed.
 
 A Clear voice's catalogue id carries its Bulbul generation (`sarvam-v4-kavitha_te_conversation`)
-because a v3 voice fails on v4 Flash and the reverse (`bolna-findings/snapshots/2026-12-02/
-pages/docs/sarvam-voice.md`), so the model is a fact about the voice and not a second choice
-that could disagree with it. A Gnani voice's names its model for the same reason
-(`gnani-v3-lakshmi`). A Koyal voice's carries its one language and its gender
-(`koyal-te-m-<Plivo's id>`), which a call has to know without asking for Plivo's list.
+because a v3 voice fails on v4 Flash and the reverse (Bolna's docs, `sarvam-voice.md`, read 2 Dec
+2026; our copy is `bolna-findings/snapshots/2026-12-02/` at commit 904a6d7c1), so the model is a
+fact about the voice and not a second choice that could disagree with it. A Gnani voice's names
+its model for the same reason (`gnani-v3-lakshmi`). A Koyal voice's carries its one language and
+its gender (`koyal-te-m-<Plivo's id>`), which a call has to know without asking for Plivo's list.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
-from typing import Final, Literal
+from typing import Final
 from uuid import UUID
 
 from whyb_shared import gnani_speech, koyal_speech, spoken_lines
@@ -68,66 +64,10 @@ from apps.api.engine.forwarding_probe import (
     ForwardingLegReport,
 )
 
-#: The zone an engine works out the date and time of a call in, sent with a call's values.
-CALL_CLOCK: Final[dict[str, str]] = {"timezone": "Asia/Kolkata"}
-
-
-@dataclass(frozen=True, slots=True)
-class KeysInstalled:
-    """What putting our keys in an engine's account came to, by setting name."""
-
-    installed: tuple[str, ...]
-    #: Not saved on our side, so the engine's own is used and billed.
-    missing: tuple[str, ...]
-
-
-#: One of our keys in an engine's account: there and ours, there and somebody else's, not there,
-#: or not saved on our side at all.
-KeyHeld = Literal["ours", "another", "absent", "unsaved"]
-
-
-async def read_bolna_keys(values: Mapping[str, str]) -> dict[str, KeyHeld] | None:
-    """`BolnaEngine.own_keys_held` without our values, by Bolna's provider name, for a screen.
-    None on a deployment with no Bolna key."""
-    from apps.api.engine.bolna import BolnaEngine
-
-    key = values.get("bolna_api_key") or get_settings().bolna_api_key
-    if not (key or "").strip():
-        return None
-    held = await BolnaEngine(api_key=key).own_keys_held(values)
-    return {name: state for name, (_value, state) in held.items()}
-
-
-async def install_bolna_keys(
-    values: Mapping[str, str], *, replace_settings: frozenset[str]
-) -> KeysInstalled | None:
-    """`BolnaEngine.install_own_keys` for a worker holding the stored keys, Bolna's own among
-    them. None on a deployment with no Bolna key."""
-    from apps.api.engine.bolna import BolnaEngine
-
-    key = values.get("bolna_api_key") or get_settings().bolna_api_key
-    if not (key or "").strip():
-        return None
-    return await BolnaEngine(api_key=key).install_own_keys(
-        values, replace_settings=replace_settings
-    )
-
-
-async def read_bolna_account(
-    values: Mapping[str, str],
-) -> tuple[Decimal | None, int | None] | None:
-    """`BolnaEngine.account` for the same worker: the wallet in dollars and the calls it runs at
-    once. None on a deployment with no Bolna key."""
-    from apps.api.engine.bolna import BolnaEngine
-
-    key = values.get("bolna_api_key") or get_settings().bolna_api_key
-    return await BolnaEngine(api_key=key).account() if (key or "").strip() else None
-
-
 #: The company behind each rung's voice, as `platform_voice_catalog.provider` spells it.
 CLEAR_PROVIDER: Final = "sarvam"
 STUDIO_PROVIDER: Final = "cartesia"
-#: The other companies whose voices are Clear, on our own call loop only (`clear_companies`).
+#: The other companies whose voices are Clear (`clear_companies`).
 GNANI_PROVIDER: Final = gnani_speech.PROVIDER
 KOYAL_PROVIDER: Final = koyal_speech.PROVIDER
 
@@ -361,8 +301,8 @@ def plain_nudge_line(cfg: AgentConfig) -> str:
 
 
 def with_call_frame(composed: str, cfg: AgentConfig) -> str:
-    """`composed` (`compose_engine_prompt` of `cfg`) with our call rules in it, as both engines
-    on our keys run it: neither has call rules of its own, or a field for ours.
+    """`composed` (`compose_engine_prompt` of `cfg`) with our call rules in it, as our loop runs
+    it.
 
     Our call frame and the agent's speech-habit block (`call_instructions`) go after every
     rule and before this call's values: late enough to weigh, and
@@ -425,15 +365,12 @@ def call_variables(to: str, ctx: CallContext, *, opening: str) -> dict[str, str]
 
 
 __all__ = [
-    "CALL_CLOCK",
     "CLEAR_EVERY_LANGUAGE_MODEL",
     "CLEAR_PROVIDER",
     "GNANI_PROVIDER",
     "KOYAL_PROVIDER",
     "PREVIEW_TEXT_MAX",
     "STUDIO_PROVIDER",
-    "KeyHeld",
-    "KeysInstalled",
     "KoyalParts",
     "SpokenVoice",
     "call_variables",
@@ -442,7 +379,6 @@ __all__ = [
     "gnani_voice_id",
     "gnani_voice_of",
     "in_call_model",
-    "install_bolna_keys",
     "koyal_parts",
     "koyal_voice_id",
     "koyal_voice_of",
@@ -451,7 +387,6 @@ __all__ = [
     "own_key_state",
     "preview_line",
     "ran_on",
-    "read_bolna_keys",
     "second_model",
     "spoken_voice",
     "takes_emotion",

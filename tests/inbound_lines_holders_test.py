@@ -140,14 +140,14 @@ async def test_a_lines_engine_agent_carries_only_the_actions_it_keeps_on() -> No
         await session.execute(
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
-                "inbound_line_id, active, created_at, updated_at) VALUES ('bolna', "
+                "inbound_line_id, active, created_at, updated_at) VALUES ('pipecat', "
                 ":ref, :t, :a, :l, true, now(), now())"
             ),
             {"ref": line_ref, "t": tenant_id, "a": agent_id, "l": line_id},
         )
-        on_line = await engine_actions.client_definitions(session, "bolna", line_ref, agent_id)
+        on_line = await engine_actions.client_definitions(session, "pipecat", line_ref, agent_id)
         on_agent = await engine_actions.client_definitions(
-            session, "bolna", f"{line_ref}_agent", agent_id
+            session, "pipecat", f"{line_ref}_agent", agent_id
         )
 
     assert {d.name for d in on_line} == {"get_status"}

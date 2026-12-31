@@ -57,7 +57,7 @@ Our own compliance rules hand us a fast "yes":
 
 - **Inbound reception is never gated** — it needs only a number answered by the agent. A
   client's own number is put in its business name once its KYC is verified and its
-  business details are approved (`docs/ENGINE-PARITY.md`, numbers in the client's own name).
+  business details are approved (`runbooks/carriers.md`, Numbers in each client's name).
   We can be live in **days**.
 - **Outbound needs two things from the client, both in the dashboard**: a verified KYC
   record (a PAN card reviewed by us, or DigiLocker) and an accepted no-cold-calls pledge

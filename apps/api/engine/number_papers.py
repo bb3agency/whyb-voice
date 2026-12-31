@@ -10,14 +10,7 @@ out checks that business first. Each account of ours takes the documents its own
   (`https://www.plivo.com/docs/numbers/india-kyc-platform-partners.md`, read 19 Dec 2026) "any
   one" of a GST certificate, a Certificate of Incorporation or a Udyam certificate. So what we
   hold of the list is sent, and Plivo decides.
-* **Bolna**'s own numbers: the same by request, always both certificates as PDFs, with the GST
-  number and the owner's first and last name (`bolna-findings/snapshots/2026-12-02/pages/docs/
-  api-reference/compliance/create.md`). The answer names no application, so it is found in the
-  account's list (`BolnaEngine.number_applications`) by the business's GST number alone: that
-  "must exactly match" the certificate, while the name is cut to 50 characters and spelt as
-  typed. The same match finds one an operator filed in Bolna's console, so a business whose
-  application was made there is never asked to file twice.
-* **Exotel**, and a phone company behind our own trunk: no request does it. Exotel checks the
+* **Exotel**: no request does it. Exotel checks the
   ACCOUNT's own company and keeps its numbers in its own name (`own-loop-findings/2026-12-03/
   exotel/kyc-verification.md`, `ownership-of-landline-exophones.md`). A person does what is
   needed there and records the outcome.
@@ -32,11 +25,8 @@ import json
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final, Literal, Protocol
+from typing import Any, Final, Literal, Protocol
 from urllib.parse import quote
-
-from whyb_shared.config import EngineName
-from whyb_shared.engine import NumberApplication
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
@@ -45,11 +35,8 @@ from apps.api.engine.plivo_subaccounts import subaccount_of
 from apps.api.engine.vendor_http import EngineRejectedError, listed_rows, one_record
 from apps.api.reliability.call_claims import callback_address
 
-if TYPE_CHECKING:
-    from apps.api.engine.bolna import BolnaEngine
-
-#: Whose desk a client's documents go to. `other` is the phone company behind our own trunk.
-PapersAccount = Literal["plivo", "bolna", "exotel", "other"]
+#: Whose desk a client's documents go to.
+PapersAccount = Literal["plivo", "exotel"]
 #: `none`: never sent. `sending`: handed over, and the answer has not been read yet.
 PapersStatus = Literal[
     "none", "sending", "submitted", "accepted", "rejected", "suspended", "expired", "unknown"
@@ -63,20 +50,16 @@ CERTIFICATES: Final[dict[CertificateKind, frozenset[str]]] = {
 
 ACCOUNT_NAMES: Final[dict[PapersAccount, str]] = {
     "plivo": "Plivo",
-    "bolna": "Bolna",
     "exotel": "Exotel",
-    "other": "the phone company behind our trunk",
 }
 
 #: The accounts that take documents by request; a person files them with the others.
-TAKES_PAPERS: Final[frozenset[PapersAccount]] = frozenset({"plivo", "bolna"})
+TAKES_PAPERS: Final[frozenset[PapersAccount]] = frozenset({"plivo"})
 
 #: Landline numbers (022, 080, ...): the ones for a business's own service and transactional
 #: calls. 140 is for promotional calls and 160 for banks (`numbers_rent-india-numbers.md`,
 #: "Rent Numbers After Approval").
 PLIVO_NUMBER_TYPE: Final = "local"
-#: `company_name`, "Maximum 50 characters" (`compliance/create.md`).
-BOLNA_NAME_MAX: Final = 50
 
 _STATUSES: Final[dict[str, PapersStatus]] = {
     "submitted": "submitted",
@@ -88,18 +71,9 @@ _STATUSES: Final[dict[str, PapersStatus]] = {
 _NOTE_MAX: Final = 1000
 
 
-def papers_account(engine: EngineName) -> PapersAccount:
-    """Where the documents go for a number on this engine's account, as it is set up now.
-
-    On Bolna it is Bolna itself for every phone company Bolna sells numbers of: its buy names an
-    application whichever company the number comes from (`BolnaEngine.provision_number`)."""
-    cfg = get_settings()
-    if engine == "pipecat":
-        return cfg.carrier
-    sold_by = cfg.bolna_telephony_provider
-    if sold_by == "exotel":
-        return "exotel"
-    return "other" if sold_by == "trunk" else "bolna"
+def papers_account() -> PapersAccount:
+    """Where a client's documents go: the carrier account its new number is rented on."""
+    return get_settings().carrier
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,8 +101,6 @@ class WantedPaper:
 
     name: str
     certificate: CertificateKind
-    #: Sending without it is refused here; otherwise the account decides.
-    must: bool
     #: The documents of ours that are it: `CERTIFICATES[certificate]`, or fewer where the account
     #: asks for one of them by name.
     kinds: frozenset[str]
@@ -147,9 +119,6 @@ class PapersState:
 
 class NumberPapers(Protocol):
     account: PapersAccount
-    #: `find` matches the business itself rather than our filing's marker, so it also finds an
-    #: application somebody filed at the account by hand.
-    matches_business: bool
 
     async def wanted(self) -> Sequence[WantedPaper]: ...
 
@@ -280,7 +249,6 @@ def _kinds_named(name: str) -> frozenset[str]:
 
 class PlivoPapers:
     account: PapersAccount = "plivo"
-    matches_business: bool = False
 
     _PATH: Final = "/PhoneNumber/Compliance/"
 
@@ -321,7 +289,6 @@ class PlivoPapers:
             WantedPaper(
                 name=str(row["name"]),
                 certificate="gst" if kinds == CERTIFICATES["gst"] else "registration",
-                must=False,
                 kinds=kinds,
             )
             for row, kinds in await self._types()
@@ -477,140 +444,6 @@ class PlivoPapers:
         return True
 
 
-class BolnaPapers:
-    account: PapersAccount = "bolna"
-    matches_business: bool = True
-
-    def __init__(self, engine: BolnaEngine) -> None:
-        self._engine = engine
-        self._request = engine.request
-
-    async def wanted(self) -> Sequence[WantedPaper]:
-        return [
-            WantedPaper(
-                name="Certificate of Incorporation",
-                certificate="registration",
-                must=True,
-                kinds=CERTIFICATES["registration"],
-            ),
-            WantedPaper(
-                name="GST certificate", certificate="gst", must=True, kinds=CERTIFICATES["gst"]
-            ),
-        ]
-
-    def _checked(self, business: BusinessPapers) -> tuple[str, str, Paper, Paper]:
-        first, _, last = " ".join(business.owner_name.split()).partition(" ")
-        by_kind = {paper.kind: paper for paper in business.papers}
-        # "CIN certificate" only: Bolna's pages name no Udyam certificate.
-        company, gst = by_kind.get("incorporation"), by_kind.get("gst")
-        if company is None or gst is None or not business.gstin:
-            raise _refused(
-                "Bolna takes a registered company only: its Certificate of Incorporation, its GST "
-                "certificate and its GST number.",
-                "Ask the client for what is missing, or get its number from another account.",
-            )
-        if any(paper.content_type != "application/pdf" for paper in (company, gst)):
-            raise _refused(
-                "Bolna takes PDF files only, and one of these certificates is a picture.",
-                "Ask the client for it as a PDF, then send again.",
-            )
-        if len(business.legal_name) > BOLNA_NAME_MAX:
-            raise _refused(
-                f"Bolna takes a business name of at most {BOLNA_NAME_MAX} characters, and this "
-                "one is longer.",
-                "Ask Bolna's support how to file it, then record it here.",
-            )
-        if not first or not last:
-            raise _refused(
-                "Bolna asks for the owner's first and last name, and we hold one word.",
-                "File this one in Bolna's console, then record it here.",
-            )
-        return first, last, company, gst
-
-    async def find(
-        self, business: BusinessPapers, *, marker: str, account_ref: str | None = None
-    ) -> PapersState | None:
-        """The business's own application: an accepted one, else the one in review, else a
-        rejection, the newest of each."""
-        gstin = _gstin(business.gstin)
-        if gstin is None:
-            return None
-        own = sorted(
-            (
-                a
-                for a in await self._engine.number_applications()
-                if _gstin(a.gst_number) == gstin and a.status in _BOLNA_RANK
-            ),
-            key=lambda a: (
-                _BOLNA_RANK[a.status],
-                -(a.submitted_at.timestamp() if a.submitted_at else 0),
-            ),
-        )
-        return _bolna_state(own[0]) if own else None
-
-    async def send(
-        self,
-        business: BusinessPapers,
-        *,
-        marker: str,
-        rejected_ref: str | None,
-        account_ref: str | None = None,
-    ) -> PapersState:
-        first, last, company, gst = self._checked(business)
-        if rejected_ref is not None:
-            # "Application already exists. Please delete the previous application and submit
-            # again." (`compliance/create.md`, 400)
-            await self._request(
-                "DELETE",
-                f"/compliance/{quote(rejected_ref, safe='')}",
-                route="/compliance/{id}",
-                absent_is_success=True,
-            )
-        try:
-            await self._request(
-                "POST",
-                "/compliance/create",
-                route="/compliance/create",
-                data={
-                    "first_name": first,
-                    "last_name": last,
-                    "company_name": business.legal_name,
-                    "gst_number": business.gstin,
-                },
-                files={
-                    "cin_file": (company.filename, company.data, company.content_type),
-                    "gst_file": (gst.filename, gst.data, gst.content_type),
-                },
-            )
-        except EngineRejectedError as exc:
-            raise _not_taken(exc, self.account) from exc
-        return await self.find(business, marker=marker) or PapersState(status="submitted")
-
-    async def read(self, ref: str, *, account_ref: str | None = None) -> PapersState | None:
-        found = next((a for a in await self._engine.number_applications() if a.ref == ref), None)
-        return _bolna_state(found) if found is not None else None
-
-    async def link(
-        self, e164: str, ref: str, *, account_ref: str | None = None, move: bool = False
-    ) -> bool:
-        """Bolna documents no way to move a number it already rented to another application."""
-        return True
-
-
-#: Which of a business's applications speaks for it.
-_BOLNA_RANK: Final[dict[str, int]] = {"accepted": 0, "submitted": 1, "rejected": 2}
-
-
-def _gstin(value: str | None) -> str | None:
-    cleaned = "".join((value or "").split()).upper()
-    return cleaned or None
-
-
-def _bolna_state(found: NumberApplication) -> PapersState:
-    note = found.rejection_reason if found.status == "rejected" else None
-    return PapersState(status=found.status, ref=found.ref, note=note[:_NOTE_MAX] if note else None)
-
-
 _INSTALLED: dict[PapersAccount, NumberPapers] = {}
 
 
@@ -624,13 +457,6 @@ def number_papers(account: PapersAccount) -> NumberPapers | None:
         plivo = carrier("plivo")
         assert isinstance(plivo, PlivoCarrier)
         return PlivoPapers(plivo.request, plivo.move_into)
-    if account == "bolna":
-        from apps.api.engine import engine_named
-        from apps.api.engine.bolna import BolnaEngine
-
-        bolna = engine_named("bolna")
-        assert isinstance(bolna, BolnaEngine)
-        return BolnaPapers(bolna)
     return None
 
 
@@ -646,7 +472,6 @@ __all__ = [
     "CERTIFICATES",
     "PLIVO_NUMBER_TYPE",
     "TAKES_PAPERS",
-    "BolnaPapers",
     "BusinessPapers",
     "CertificateKind",
     "NumberPapers",

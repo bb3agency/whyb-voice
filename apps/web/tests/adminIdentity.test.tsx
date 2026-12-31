@@ -237,7 +237,7 @@ describe("the admin nav, once the console knows who it is", () => {
     // The founder's ask, at the seam it was asked for: "only super admin has access to
     // ops config panel and it should be added to the sidebar in the super admin login".
     // Before this it had no entry at all — the panel was the bottom third of Operations.
-    pathname = "/admin/ops/engine";
+    pathname = "/admin/ops/call-loop";
     const { container } = renderAdminPage(
       <AdminLayout>
         <p>screen</p>
@@ -260,7 +260,7 @@ describe("the admin nav, once the console knows who it is", () => {
     // deliberately in both directions: this entry is gone, and the other refused entry on
     // the same screen is still there with its reason. A future change that hid every
     // refused entry would pass the first assertion and fail the second.
-    pathname = "/admin/ops/engine";
+    pathname = "/admin/ops/call-loop";
     const { container } = renderAdminPage(
       <AdminLayout>
         <p>screen</p>
@@ -274,7 +274,7 @@ describe("the admin nav, once the console knows who it is", () => {
     expect(operationsEntry(container)?.tagName).toBe("BUTTON");
     expect(navEntry(container, "Configuration")).toBeNull();
     // Its neighbours among the tabs are there, closed.
-    expect(navEntry(container, "Switch engine")?.getAttribute("aria-disabled")).toBe("true");
+    expect(navEntry(container, "Call loop")?.getAttribute("aria-disabled")).toBe("true");
     expect(container.querySelector('a[href="/admin/ops/config"]')).toBeNull();
     // Not hidden AND explained — hidden means hidden. A leftover sentence naming the
     // permission would be the entry back in a costume.

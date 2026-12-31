@@ -227,8 +227,8 @@ class SessionKeys(BaseModel):
     plivo_token: SecretStr | None = None
 
 
-#: What the loop itself lets an agent do on the line. `HAND_OVER` is the name Bolna's adapter gives
-#: the same tool, so a script that mentions it means one thing on either engine.
+#: What the loop itself lets an agent do on the line. A saved script may mention `HAND_OVER`, so
+#: its name is not to change.
 END_CALL: Final = "end_call"
 VOICEMAIL: Final = "voicemail_reached"
 HAND_OVER: Final = "transfer_call_to_team"

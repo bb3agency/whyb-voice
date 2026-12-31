@@ -11,7 +11,7 @@ import { livePoll } from "@/lib/live/liveStatus";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
-import { rereadEngineSteps } from "./engineSwitch";
+import { rereadEngineSteps } from "./engineSetup";
 import { apiRequest } from "./client";
 import type { AttestDataUseInput } from "./opsDashboardDataUse";
 

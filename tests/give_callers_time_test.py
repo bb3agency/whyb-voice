@@ -1,7 +1,7 @@
 """Asking an unanswered question again as a call setting, and the "Patient caller" preset (D-907).
 
 The re-ask wait resolves agent -> account -> WHYB Voice's 5 s like the other call settings (0 is
-never); our own call loop follows it and Bolna has no such field. The preset sets the silence
+never); our own call loop follows it. The preset sets the silence
 settings for a caller who follows along on their phone and raises the longest call, on one
 agent, as ordinary values the owner can change after.
 """

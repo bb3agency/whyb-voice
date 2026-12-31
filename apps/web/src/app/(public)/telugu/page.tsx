@@ -28,7 +28,7 @@ const HUB = HUBS["/telugu"];
  *
  * - the three offered languages, Telugu first: `whyb_shared.languages.OFFERED_LANGUAGE_IDS`;
  * - one agent, several languages, and when it changes: `agents.languages_extra` (D-815) and
- *   `whyb_shared.engine._SWITCH_RULE` (D-988), on both engines (`docs/ENGINE-PARITY.md`);
+ *   `whyb_shared.engine._SWITCH_RULE` (D-988);
  * - the truthful answers in the call's language: `compliance/disclosure.py`, keyed by language;
  * - a Telugu booking among the tested calls: `lib/marketing/compliance.TESTED_SCENARIOS`,
  *   backed by `telugu_script_booking` in the golden transcripts;

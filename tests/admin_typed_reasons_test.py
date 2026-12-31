@@ -19,7 +19,6 @@ from apps.api.billing.platform_fee_routes import (
 from apps.api.compliance.tenant_erasure_routes import TenantErasureIn
 from apps.api.main import app
 from apps.api.ops.config_routes import RateCardCancelIn
-from apps.api.ops.engine_switch_routes import EngineSwitchIn
 from apps.api.ops.loop_place_routes import LoopMoveIn
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel, ValidationError
@@ -36,7 +35,6 @@ from tests.impersonation_grant_test import _make_admin
         (WaiverIn, "reason"),
         (ManualFeePaymentIn, "reference"),
         (RefundIn, "reason"),
-        (EngineSwitchIn, "reason"),
         (LoopMoveIn, "reason"),
     ],
 )

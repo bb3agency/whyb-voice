@@ -559,8 +559,8 @@ def _board_row_out(
 )
 async def list_platform_mistakes(session: AdminSession, _: Operator) -> PlatformMistakesOut:
     """A read, so no step-up: it writes nothing and shows counts, never words."""
-    # Local: the engine switch reads the agents' modules, a cycle at import.
-    from apps.api.ops.engine_switch import ENGINE_LABELS
+    # Local: the set-up steps read the agents' modules, a cycle at import.
+    from apps.api.ops.engine_setup import ENGINE_LABELS
 
     board = await mistake_board.read_board(session)
     settings = get_settings()

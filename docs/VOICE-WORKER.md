@@ -1,7 +1,7 @@
 # The call loop (`apps/voice-worker`)
 
-What answers and places our calls when `ENGINE=pipecat` (D-1097), the production engine, with
-Plivo as the carrier and Bolna as the backup (D-1125). One process takes a phone
+What answers and places our calls (`ENGINE=pipecat`), the one engine we run, with
+Plivo as the carrier (D-1097, D-1125, D-1408). One process takes a phone
 carrier's audio stream, hears through Sarvam, answers with our Gemini, speaks through Sarvam
 (Clear) or Cartesia (Studio), and tells our API what happened. Running it, deploying it and what its
 log lines mean: `runbooks/voice-worker.md`.
@@ -830,7 +830,7 @@ Gates L-1 to L-5.
 3. How well `saaras:v4` hears Telugu at 8 kHz, and what `silence_ms`, `interrupt_words` and the
    waits should be. How often its partial words at the pause are its final ones, which is what makes
    the early answer worth having: the call's page shows **Model asked** before **Wait before
-   decision** when it was. What to listen for: `runbooks/new-engine-go-live.md`, step 5.
+   decision** when it was. What to listen for: `runbooks/new-engine-go-live.md`, step 4.
 4. That the model calls `end_call` and `voicemail_reached` when it should, and only then.
 5. How near the estimate of where a cut-off reply stopped is. Compare it with the recording.
 6. That Cartesia's API version `2026-03-01`, which Pipecat's socket names, takes a locale such as

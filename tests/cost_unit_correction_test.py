@@ -1,6 +1,6 @@
 """Rows metered under the wrong cost-UNIT divisor, restated by APPENDING (D-411).
 
-`engine/bolna.py` now refuses a currency whose unit nothing tells it — so no NEW row can
+`engine/pipecat.py` now refuses a currency whose unit nothing tells it — so no NEW row can
 be metered at a hundredth of cost. Refusing does not reach backwards: rows written before
 the fix are still in the ledger, still wrong, and `usage_events` is INSERT-only (hard rule
 4). The remedy is a compensating row per call, and this file is its contract.
@@ -103,7 +103,7 @@ async def _metered_call(
     call_id = uuid7()
     meta = json.dumps(
         {
-            "engine": "bolna",
+            "engine": "pipecat",
             "source_currency": source_currency,
             "source_amount": "1.80",
             "fx_rate": "1",

@@ -25,12 +25,16 @@ from apps.api.compliance.autodialer import (
 from apps.api.db.session import tenant_session, untenanted_session
 from httpx import AsyncClient
 from sqlalchemy import text
-from tests.bolna_own_numbers_test import _apply, _client, vendor  # noqa: F401 - the fixture
-from tests.engine_subjects.bolna import BolnaDouble
 from tests.numbers_support import attested_price as _attested
 from tests.numbers_support import buy_headers as _buy_headers
 from tests.numbers_support import client_headers as _client_headers
 from tests.numbers_support import http as _http
+from tests.plivo_chain_test import (  # noqa: F401 - the fixtures
+    Phones,
+    _ready,
+    phones,
+    store,
+)
 
 pytestmark = [pytest.mark.rls]
 
@@ -46,7 +50,7 @@ def _tick(numbers: list[str]) -> dict[str, Any]:
 
 
 async def _offered(http: AsyncClient, headers: dict[str, str], index: int = 0) -> dict[str, Any]:
-    page = await http.get("/v1/numbers/own/available?city=Karnataka", headers=headers)
+    page = await http.get("/v1/numbers/own/available?city=Bengaluru", headers=headers)
     assert page.status_code == 200, page.text
     return dict(page.json()["numbers"][index])
 
@@ -72,11 +76,11 @@ async def _declare(tenant_id: UUID, numbers: list[str]) -> None:
 
 
 async def test_a_purchase_with_the_tick_confirms_the_new_number_beside_the_old(
-    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
 ) -> None:
     await _attested()
-    tenant_id = await _client()
-    _apply(vendor, "accepted")
+    tenant_id = await _ready(phones, store)
     await _declare(tenant_id, ["+919848022338"])
     headers = await _client_headers(tenant_id)
     async with _http() as http:
@@ -111,11 +115,11 @@ async def test_a_purchase_with_the_tick_confirms_the_new_number_beside_the_old(
 
 
 async def test_a_purchase_without_the_tick_leaves_the_number_to_confirm(
-    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
 ) -> None:
     await _attested()
-    tenant_id = await _client()
-    _apply(vendor, "accepted")
+    tenant_id = await _ready(phones, store)
     headers = await _client_headers(tenant_id)
     async with _http() as http:
         offer = await _offered(http, headers)
@@ -131,7 +135,8 @@ async def test_a_purchase_without_the_tick_leaves_the_number_to_confirm(
 
 
 async def test_a_number_that_could_not_be_put_on_a_line_is_still_bought(
-    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """It answered an error once the money had gone, which reads as "buy again"."""
@@ -141,8 +146,7 @@ async def test_a_number_that_could_not_be_put_on_a_line_is_still_bought(
 
     monkeypatch.setattr("apps.api.inbound.publish.onto_first_line", fails)
     await _attested()
-    tenant_id = await _client()
-    _apply(vendor, "accepted")
+    tenant_id = await _ready(phones, store)
     headers = await _client_headers(tenant_id)
     async with _http() as http:
         offer = await _offered(http, headers)
@@ -155,11 +159,11 @@ async def test_a_number_that_could_not_be_put_on_a_line_is_still_bought(
 
 
 async def test_a_list_that_is_not_the_confirmed_numbers_plus_the_new_one_buys_nothing(
-    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
 ) -> None:
     await _attested()
-    tenant_id = await _client()
-    _apply(vendor, "accepted")
+    tenant_id = await _ready(phones, store)
     await _declare(tenant_id, ["+919848022338"])
     headers = await _client_headers(tenant_id)
     async with _http() as http:
@@ -187,14 +191,15 @@ async def test_a_list_that_is_not_the_confirmed_numbers_plus_the_new_one_buys_no
             "/v1/numbers/own/purchase", json=stale, headers=_buy_headers(headers)
         )
         assert refused.json()["type"].endswith("/a2p_declaration_version_stale"), refused.text
-    assert vendor.sent("POST", "/phone-numbers/buy") == [], "bought behind a refused tick"
+    assert phones.bought == [], "bought behind a refused tick"
     assert await _rows(tenant_id) == 1
 
 
 async def test_a_number_our_team_records_is_listed_unconfirmed_until_the_business_confirms(
-    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
 ) -> None:
-    tenant_id = await _client()
+    tenant_id = await _ready(phones, store)
     await _declare(tenant_id, ["+919848022338"])
     # Unique per run: a live e164 is unique across every tenant.
     recorded = f"+91804{uuid.uuid4().int % 10_000_000:07d}"
@@ -223,14 +228,14 @@ async def test_a_number_our_team_records_is_listed_unconfirmed_until_the_busines
 
 
 async def test_a_purchase_is_on_record_whatever_fails_after_it(
-    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    phones: Phones,  # noqa: F811 - the fixture
+    store: dict[str, bytes],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Who bought the number is written with the number, not after it: a server stopped in
     between left a rented number nobody was named for, and pressing Buy again never wrote it."""
     await _attested()
-    tenant_id = await _client()
-    _apply(vendor, "accepted")
+    tenant_id = await _ready(phones, store)
     headers = await _client_headers(tenant_id)
 
     async def stopped(*_a: object, **_k: object) -> bool:

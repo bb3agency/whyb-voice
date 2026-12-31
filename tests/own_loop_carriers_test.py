@@ -34,7 +34,6 @@ from apps.api.reliability.call_claims import (
 )
 from apps.api.reliability.engine_intake_keys import engine_callback_secret, open_delivery
 from apps.api.reliability.held_callers import HeldCaller
-from engine_intake import verify_source
 from main import app as voice_app
 from redis.exceptions import ConnectionError as RedisConnectionError
 from tests.own_loop_fakes import (
@@ -426,9 +425,6 @@ async def test_without_a_usable_key_of_ours_nobody_is_answered_and_we_hear_about
     monkeypatch.setattr(carrier_routes, "alert", lambda _stage, code, **_kw: raised.append(code))
     assert (await hooks.post(at, data={"CallUUID": "c"})).status_code >= 500
     assert raised == ["webhook_intake_unavailable"] and queued == []
-    # The same for the engine whose address carries the same kind of key.
-    verdict = verify_source("bolna", "203.0.113.9", "x")
-    assert not verdict.ok and verdict.reason == "engine_intake_kek_unusable"
 
 
 async def test_the_answer_to_exotel_is_an_address(hooks: httpx.AsyncClient) -> None:

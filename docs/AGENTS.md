@@ -7,34 +7,28 @@ authoritative blueprint. Precedence: docs/ > AGENTS.md/CLAUDE.md > code comments
 ## The engine
 
 Clients get AI phone agents (inbound receptionist + outbound campaigns). What carries their calls is
-the **engine**, and `ENGINE` is an operator's console setting: `bolna`, `pipecat` or `fake` (tests
-only). **Production runs on our own call loop** (`pipecat`, `apps/voice-worker` on Pipecat) **with
-Plivo as the carrier** (D-1125, founder, 10 Dec 2026). **Bolna is the backup engine**: built, tested
-and kept ready, so an operator can switch to it (Ops, Switch engine), and the switch either way must
-break nothing (D-1097). The engine before them was removed end to end by D-1124: its old calls,
-transcripts, copied recordings, bills and leads stay readable from our own database, and nothing calls
-it. What only a real account can prove is OPERATIONS §2's E-series.
+the **engine**, and there is one: **our own call loop** (`ENGINE=pipecat`, `apps/voice-worker` on
+Pipecat) **with Plivo as the carrier** (D-1125, D-1408). `ENGINE=fake` is the double the tests run on.
+Two engines were here before, ThinnestAI (removed by D-1124) and Bolna (D-1408): what their old records say
+(calls, transcripts, copied recordings, bills, leads) stays readable from our own database, and nothing
+calls them. What only a real account can prove is OPERATIONS §2's E-series.
 
-| | `pipecat` (production) | `bolna` (backup) |
-|---|---|---|
-| Runs the call | `apps/voice-worker`, on Plivo (`Settings.carrier`, Exotel where Plivo cannot serve a client): a paying client's numbers in its own sub-account, trial test calls from our shared number; on Pipecat Cloud in Mumbai (D-1133), or our server | Bolna, on its numbers or our carrier account |
-| **Clear** | Sarvam hears and speaks, our Gemini answers | The same |
-| **Studio** | Sarvam hears, our Gemini answers, our Cartesia speaks | The same |
-| Knowledge in a call | Our own store, by a lookup tool | The same |
-| Set up by | `runbooks/carriers.md`, `runbooks/voice-worker.md` | `runbooks/bolna.md` |
+| | Our call loop (`pipecat`) |
+|---|---|
+| Runs the call | `apps/voice-worker`, on Plivo (`Settings.carrier`, Exotel where Plivo cannot serve a client): a paying client's numbers in its own sub-account, trial test calls from our shared number; on Pipecat Cloud in Mumbai (D-1133), or our server |
+| **Clear** | Sarvam hears and speaks, our Gemini answers |
+| **Studio** | Sarvam hears, our Gemini answers, our Cartesia speaks |
+| Knowledge in a call | Our own store, by a lookup tool |
+| Set up by | `runbooks/carriers.md`, `runbooks/voice-worker.md` |
 
-`docs/ENGINE-PARITY.md` lists, feature by feature, what works on each engine and what is absent.
-
-On every engine:
-
-- **An existing object goes back to the engine that made it.** Handles read `bolna:<id>` and
-  `pipecat:<tenant>:<id>`; `fake`'s carry no name (`engine_scope.py`). Use `get_engine()` for NEW
-  work only, and `engine_for(handle)` for anything we already hold. A stored handle with neither
-  prefix, outside a `fake` deployment, belongs to the retired engine (D-1124): it resolves to no adapter
+- **A handle says which engine made it.** Ours reads `pipecat:<tenant>:<id>`; `fake`'s carry no name
+  (`engine_scope.py`). Use `get_engine()` for NEW work only, and `engine_for(handle)` for anything we
+  already hold. A stored `bolna:` handle, or one with no name outside a `fake` deployment, belongs to an
+  engine we removed: it resolves to no adapter
   (`engine_scope.is_retired_handle`; `engine_for` returns `None`), so code that would hang up, read,
   publish over, release or delete through a vendor skips it and leaves or closes the record in our
   own books, never raising at a user.
-- **An operator attests what a minute costs us**, never a constant. Both engines run on our own keys
+- **An operator attests what a minute costs us**, never a constant. The loop runs on our own keys
   (`whyb_shared.config.OWN_KEY_ENGINES`): a minute is attested per rung
   (`billing/engine_minutes.py`), beside the vendors' published parts (`billing/own_stack_costs.py`);
   Gemini tokens and Cartesia characters are metered apart.
@@ -57,8 +51,8 @@ On every engine:
 - **Client-facing text names no provider** (D-679). Clients see only Clear and Studio.
 - **A push to `production` IS a release** (D-990, D-991): the VPS runner deploys it at once,
   without waiting for CI, so never push there without the founder's say-so for that push.
-- A bad release is rolled back by redeploying the previous image, and a bad engine by switching back
-  (`runbooks/engine-switch.md`).
+- A bad release is rolled back by redeploying the previous image (`runbooks/deploy-failed.md`), and there is
+  no other engine to move calls to: an outage is met by `runbooks/calls-stopped.md` §9.
 
 ## Project
 
@@ -89,7 +83,7 @@ founder 27 Aug 2026 and relayed; `sarvam.ai` is egress-blocked from this contain
 
 Our code: admin console, client dashboards, schema-driven extraction + mini-CRM, knowledge
 bases (`kb_chunks` + pgvector in our own Postgres for the dashboard copilot, the CRM and, through
-`search_knowledge`, the calls on either engine; D-502, D-1097), metering/billing, TRAI/DLT/DPDP compliance, and
+`search_knowledge`, the calls; D-502, D-1097), metering/billing, TRAI/DLT/DPDP compliance, and
 the call loop and the engine adapters. Stack: FastAPI + Python 3.12, Next.js 15 + TypeScript, Postgres 16 (RLS;
 pgvector — an extension, not a deployable), Redis + ARQ, first-party auth (two realms —
 reaffirmed D-37). Hosting is a general-purpose VPS, Hostinger India (D-25, D-180), set up
@@ -136,11 +130,11 @@ make web-check                # frontend: typecheck + lint + vitest + browser ax
   session modules (`lib/authn/`, D-177) that share no logic; typed
   API client via `pnpm -C apps/web gen:api` (never hand-write fetchers).
 - `apps/api` — modular monolith; modules own their tables; no cross-module SQL.
-- `apps/voice-runtime` — latency-critical: the engine's webhooks and the phone carriers'
+- `apps/voice-runtime` — latency-critical: the phone carriers'
   callbacks. Each is checked by the secret in the address we gave and read back before it is
   believed; Plivo alone also signs, and its signature is checked too; ack <500ms, defer to workers; deployed independently. In-call
-  actions and caller lookups land
-  on the api at `/v1/worker/engine-actions/**` and `/v1/worker/engine-lookups/**`.
+  actions land
+  on the api at `/v1/worker/engine-actions/**`.
 - `apps/workers` — ARQ jobs; idempotent, keyed by call_id; **3 attempts total** (i.e. 2
   retries — `WORKER_MAX_TRIES`; a delivery to a client's own system has its own schedule,
   `integrations/service.WEBHOOK_RETRY_SCHEDULE`) + DLQ. A job
@@ -298,7 +292,7 @@ against the hard rules of `CLAUDE.md`. Terraform changes include `plan` output.
 
 ## Domain terms
 
-tenant (client business) · agent (configured voice AI) · engine (voice runtime `ENGINE` selects; our own call loop in production, Bolna the backup) · Clear/Studio (the two voice rungs) ·
+tenant (client business) · agent (configured voice AI) · engine (voice runtime `ENGINE` names: our own call loop, or the tests' `fake`) · Clear/Studio (the two voice rungs) ·
 extraction schema (per-agent fields → CRM columns) · T0–T4 (RAG latency tiers) ·
 PE/TM (DLT: client is Principal Entity, WHYB Voice is Telemarketer) · 140/160-series
 (promotional vs service numbers) · compliance gate · big red switch (global outbound halt).

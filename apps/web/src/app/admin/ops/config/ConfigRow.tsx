@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type Ref } from "react";
-import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Lock } from "lucide-react";
 
@@ -234,15 +233,6 @@ function RowAction({
   onReset: () => void;
 }) {
   if (!field.editable || tag === null) return null;
-  // The engine in use is changed on its own screen, which checks the new one and moves every
-  // agent; the server refuses it here.
-  if (field.key === "engine") {
-    return (
-      <Link href="/admin/ops/engine" className={`${TEXT_ACTION} -my-[5px] shrink-0 touch:-my-[11px]`}>
-        Switch engine
-      </Link>
-    );
-  }
   return (
     // As tall as the value beside them: the hit areas overlap the lines around instead of taking room.
     <div className="-my-[5px] flex shrink-0 items-baseline gap-4 touch:-my-[11px]">
@@ -346,7 +336,7 @@ function ResetDialog({
 }
 
 
-/** A value in the form the store holds it: `0.3` for 30%, `bolna` for Bolna. */
+/** A value in the form the store holds it: `0.3` for 30%, `pipecat` for our own call loop. */
 function storedForm(value: ConfigValue): string {
   return typeof value === "string" ? value : String(value);
 }

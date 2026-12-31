@@ -204,15 +204,14 @@ PLATFORM_SETTINGS: Final = CallSettings(
 
 def platform_turn_silence_ms() -> int:
     """WHYB Voice's pause: the console's `call_turn_silence_ms`. Our own loop counts it from the
-    caller's last sound in every turn-detection mode, and Bolna's recogniser ends the turn
-    after it whatever the mode, so one pause serves every agent."""
+    caller's last sound in every turn-detection mode, so one pause serves every agent."""
     return get_settings().call_turn_silence_ms
 
 
 def platform_turn_detection() -> TurnDetection:
     """How an agent with no turn detection of its own knows the caller has finished: the
-    console's `own_loop_turn_detection`. Only our own loop follows a mode; Bolna takes none
-    (`engine/hosted_platform.settings_not_followed`)."""
+    console's `own_loop_turn_detection`. Only our own loop follows a mode
+    (`engine/hosted_platform.turn_detection_modes`)."""
     return get_settings().own_loop_turn_detection
 
 

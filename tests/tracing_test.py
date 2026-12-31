@@ -228,7 +228,7 @@ async def test_the_trace_survives_an_http_hop_and_reaches_the_database(spans: An
 
 
 async def test_the_trace_survives_an_outbound_engine_call(spans: Any) -> None:
-    """The engine adapter reaches Bolna over httpx; so does the extractor and so does
+    """An engine adapter reaches its vendor over httpx; so does the extractor and so does
     outbound webhook delivery. One CLIENT span each, host and path only — never
     `url.full`, because an outbound webhook target is a CLIENT-supplied URL and can
     carry a key or a phone in its query."""
@@ -239,11 +239,11 @@ async def test_the_trace_survives_an_outbound_engine_call(spans: Any) -> None:
     with span("test.worker") as root:
         root_trace_id = root.get_span_context().trace_id
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            await client.get(f"https://api.bolna.ai/executions/abc?callee={E164}")
+            await client.get(f"https://api.vendor.example/executions/abc?callee={E164}")
 
     engine_spans = [s for s in named(spans, "HTTP GET") if s.attributes.get("server.address")]
     assert engine_spans, "the engine call produced no span"
-    assert engine_spans[0].attributes["server.address"] == "api.bolna.ai"
+    assert engine_spans[0].attributes["server.address"] == "api.vendor.example"
     assert engine_spans[0].attributes["url.path"] == "/executions/abc"
     assert engine_spans[0].attributes["http.response.status_code"] == 200
     assert engine_spans[0].context.trace_id == root_trace_id
@@ -305,7 +305,7 @@ def test_the_attribute_filter_is_an_allowlist_not_a_denylist() -> None:
         {
             "call_id": "019f0000-0000-7000-8000-000000000004",
             "duration_ms": 41.5,
-            "engine": "bolna",
+            "engine": "pipecat",
             "agent_disposition": "qualified",  # innocent, unlisted -> still dropped
         }
     )
@@ -321,7 +321,7 @@ def test_an_allowlisted_key_handed_prose_or_a_phone_is_still_refused() -> None:
     assert sanitize_attributes({"engine": "x" * 500}) == {}
     # uuid7 ids are digit-dense enough to look phone-shaped; dropping them would defeat
     # the entire trace, so ids are excised before the value is judged.
-    composite = "ingest_engine_event:bolna:019f0000-0000-7000-8000-000000000005:completed"
+    composite = "ingest_engine_event:pipecat:019f0000-0000-7000-8000-000000000005:completed"
     assert sanitize_attributes({"job_id": composite}) == {"job_id": composite}
 
 

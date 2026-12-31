@@ -56,7 +56,7 @@ async def test_fake_read_back_reflects_the_preceding_update() -> None:
 async def test_fake_read_back_carries_the_opening_line_the_way_an_engine_holds_it() -> None:
     """Hard rule 5 is a property of the object the ENGINE holds, not of our config row.
     The fake renders it through `compose_engine_prompt`, exactly as
-    `BolnaEngine._agent_body` does — opening line prepended, platform rules appended
+    an adapter does — opening line prepended, platform rules appended
     (D-163) — so a caller cannot write an equality check that only ever passes against
     the fake, and cannot get a fake-only agent that answers dishonestly.
 

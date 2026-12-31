@@ -123,7 +123,7 @@ async def test_a_refresh_that_renames_the_voice_keeps_its_number(rows: Catalogue
     number = (await _read(voice)).client_number
     engine = HostingEngine(hosted=[HostedVoice(voice_id=vendor, label="New name", source="engine")])
     async with admin_session() as session:
-        await sync_hosted_voices(session, engine, engine_name="bolna")
+        await sync_hosted_voices(session, engine, engine_name="pipecat")
         after = await read_hosted_voice(session, voice)
         # Only this voice's row is of interest: the listing withdrew every other one.
         await session.rollback()
@@ -144,10 +144,9 @@ async def test_adding_a_voice_gives_it_no_number(rows: CatalogueRows) -> None:
         assert (await add_hosted_voice(session, voice_id=voice)).client_number is None
 
 
-@pytest.mark.parametrize("engine", ["pipecat", "bolna"])
-def test_the_name_says_the_tier_the_voice_is_billed_on(engine: str) -> None:
+def test_the_name_says_the_tier_the_voice_is_billed_on() -> None:
     for source in ("engine", "byok"):
-        assert client_voice_name(source, 1).split()[0].lower() == rung_of_source(engine, source)  # type: ignore[arg-type]
+        assert client_voice_name(source, 1).split()[0].lower() == rung_of_source("pipecat", source)
 
 
 async def test_no_client_answer_carries_the_platforms_name_and_an_operators_carries_both(

@@ -119,8 +119,7 @@ ASSISTANT_NAME: Final = "Pip"
 #: keeping a second copy — two spellings of one ban is how the two drift apart, and the
 #: prompt scan and the egress guard have to agree about what a vendor name IS.
 #:
-#: `sarvam` since D-679 — see the module docstring; it is the standby leg's vendor. NOT
-#: `bolna`: that engine is deleted and was never the assistant's identity.
+#: `sarvam` since D-679 — see the module docstring; it is the standby leg's vendor.
 VENDOR_WORDS: Final[tuple[str, ...]] = (
     "anthropic",
     "azure",

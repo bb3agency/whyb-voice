@@ -36,23 +36,11 @@
     },
     "still_on_call": {
       "said_when": "The caller has gone quiet, and neither line above is written in their language.",
-      "use": "'Are you still there?': what an agent on Bolna or on our own call loop asks after the caller goes quiet, when neither the business nor `on_the_line` has a line in the call's language (D-1097). Those engines have no question of their own, so the English line is said.",
+      "use": "'Are you still there?': what an agent on our own call loop asks after the caller goes quiet, when neither the business nor `on_the_line` has a line in the call's language (D-1097). Those engines have no question of their own, so the English line is said.",
       "review": "needs_native_review",
       "reviewed_by": null,
       "by_language": {
         "en-IN": "Hello, are you still there?"
-      }
-    },
-    "platform_line.callback": {
-      "use": "What someone ringing one of WHYB Voice's own test numbers back on Bolna hears, when the console's Answer people who ring our test numbers is on (`apps/api/campaigns/platform_line_answer.py`). Said in each language listed here, one after the other, then the call ends. Says it is an AI (TRAI) and names no voice provider (D-679). The Telugu and Hindi lines are machine drafts, so callers hear English until the founder moves them into by_language.",
-      "review": "needs_native_review",
-      "reviewed_by": null,
-      "by_language": {
-        "en-IN": "This is an AI assistant. This number only places test calls for businesses trying W H Y B Voice, so no one can take your call here. Goodbye."
-      },
-      "drafts": {
-        "te-IN": "ఇది ఏఐ అసిస్టెంట్ మాట్లాడుతోంది. ఈ నంబర్ నుండి వ్యాపారాల కోసం టెస్ట్ కాల్స్ మాత్రమే వెళ్తాయి, ఇక్కడ మీ కాల్ ఎవరూ తీసుకోలేరు. ధన్యవాదాలు అండి.",
-        "hi-IN": "यह एआई असिस्टेंट बोल रहा है। इस नंबर से सिर्फ़ व्यवसायों के लिए टेस्ट कॉल किए जाते हैं, यहाँ आपकी कॉल कोई नहीं ले सकता। धन्यवाद।"
       }
     },
     "on_the_line": {

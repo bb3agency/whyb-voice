@@ -694,7 +694,7 @@ def _snapshot_with_handoff(execution_id: str, *, transfer_url: str | None) -> Ex
         raw_status="completed",
         terminal=True,
         billable_ready=True,
-        recording_url="https://api.bolna.ai/recordings/call/x",
+        recording_url="https://api.vendor.example/recordings/call/x",
         handoff=HandoffLeg(
             outcome="connected",
             raw_status="completed",
@@ -736,7 +736,9 @@ async def test_both_recordings_of_a_handed_over_call_are_copied_to_their_own_key
         outcome = await pipeline._copy_recordings(
             tenant_id,
             call_id,
-            _snapshot_with_handoff(execution_id, transfer_url="https://api.bolna.ai/x/transfer"),
+            _snapshot_with_handoff(
+                execution_id, transfer_url="https://api.vendor.example/x/transfer"
+            ),
         )
     finally:
         pipeline.copy_recording = original  # type: ignore[assignment]
@@ -826,10 +828,9 @@ async def test_an_expired_vendor_link_cannot_block_the_repair_of_a_lost_extracti
     `_pipeline_settled` re-drives a call whose EXTRACTION or USAGE is missing. The
     recording is not one of the artefacts it checks — but the pipeline starts with it, so
     the re-drive had to get past a vendor fetch before it could reach the stage it came
-    to repair. Bolna's recording URLs are direct S3 links with no documented expiry
-    (TRD §5), so an hour later the fetch 403s, `StorageUnavailableError` fails the whole
-    job, and the poller re-drives it again next hour to fail identically: the lead is
-    never repaired and nothing else will ever mention it.
+    to repair. A recording's address may expire, so an hour later the fetch 403s,
+    `StorageUnavailableError` fails the whole job, and the poller re-drives it again next hour to
+    fail identically: the lead is never repaired and nothing else will ever mention it.
 
     Here the recording is already ours, the extraction has been lost, and the vendor link
     now refuses. The repair must still land.
@@ -1080,10 +1081,7 @@ async def test_a_re_driven_transcript_replaces_a_turn_rather_than_half_of_it() -
     it, WHICH LANGUAGE it was in and WHEN. The row that comes out was never spoken by
     anybody: the second run's words under the first run's speaker.
 
-    IT IS REACHABLE THROUGH THE PARSER, not only through a vendor changing its mind.
-    Bolna hands us one prefix-tagged text blob and `parse_transcript` indexes turns by
-    POSITION, dropping a leading line it cannot attribute (`bolna.parse_transcript`: "an
-    unprefixed line arriving BEFORE any turn exists" is counted lost). So a first fetch
+    IT NEEDS NO VENDOR CHANGING ITS MIND. Turns are indexed by POSITION, so a first fetch
     that lost the opening line and a second that did not are off by one for the whole
     call, and every turn keeps the previous run's speaker. `apps/api/engine/fake.py`
     already records what that costs downstream in so many words — the extractor

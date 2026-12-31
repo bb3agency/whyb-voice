@@ -1,5 +1,5 @@
 """A client buying and releasing its own number on the engine in use, under its own application
-(D-1097 on Bolna, D-1134 on our own loop; `own_numbers` is the vendor half).
+(D-1097, D-1134; `own_numbers` is the vendor half).
 
 Who may buy is decided once, by `purchase_readiness`, for the client app and the admin console
 alike:
@@ -85,34 +85,21 @@ class PurchaseReadiness:
     kyc_verified: bool
     business_status: str | None
     business_can_rent: bool
-    business_review_note: str | None
     #: What the client pays a month for a number, when attested.
     client_inr_per_month: Decimal | None
     blockers: list[str] = field(default_factory=list)
     #: When the application being checked was sent.
     business_submitted_at: datetime | None = None
-    #: How long the check usually takes; None where numbers are not on sale.
-    review_takes: own_numbers.ReviewTakes | None = None
 
 
-async def refresh_own_application(tenant_id: UUID) -> bool:
-    """Read the client's application again where it was filed, outside the caller's session; what
-    it returns is `purchase_readiness`'s `application_read`."""
-    return await own_numbers.refresh_application(tenant_id)
-
-
-async def purchase_readiness(
-    session: AsyncSession, *, tenant_id: UUID, application_read: bool = True
-) -> PurchaseReadiness:
-    """Every gate a number purchase passes, read in the caller's tenant session. The
-    application is read as recorded: a screen runs `refresh_own_application` first and passes
-    its answer as `application_read`. The business details are sent for the client
-    (`papers_by_itself`, or our team from New numbers)."""
+async def purchase_readiness(session: AsyncSession, *, tenant_id: UUID) -> PurchaseReadiness:
+    """Every gate a number purchase passes, read in the caller's tenant session. The business
+    details are sent for the client (`papers_by_itself`, or our team from New numbers)."""
     kyc = await read_kyc(session, tenant_id=tenant_id)
     price = await attested_price_inr(session)
     on = clients_buy_on()
     application = (
-        await own_numbers.client_application(session, tenant_id, kyc, on=on, read=application_read)
+        await own_numbers.client_application(session, tenant_id, on=on)
         if kyc.is_verified and on is not None
         else None
     )
@@ -137,10 +124,8 @@ async def purchase_readiness(
         kyc_verified=kyc.is_verified,
         business_status=application.status if application is not None else None,
         business_can_rent=application is not None and application.status == "accepted",
-        business_review_note=application.review_note if application is not None else None,
         business_submitted_at=application.submitted_at if application is not None else None,
         client_inr_per_month=price.inr_per_month if price is not None else None,
-        review_takes=own_numbers.review_takes(on) if on is not None else None,
         blockers=blockers,
     )
 
@@ -305,7 +290,6 @@ async def purchase_engine_number(
     once per purchase however often Buy is pressed."""
     wanted = digits(number)
     on = clients_buy_on()
-    application_read = await refresh_own_application(tenant_id)
     async with tenant_session(tenant_id) as session:
         await assert_account_open(session, tenant_id=tenant_id)
         kyc = await read_kyc(session, tenant_id=tenant_id)
@@ -351,9 +335,7 @@ async def purchase_engine_number(
             resumed = True
             lost_race = False
         else:
-            readiness = await purchase_readiness(
-                session, tenant_id=tenant_id, application_read=application_read
-            )
+            readiness = await purchase_readiness(session, tenant_id=tenant_id)
             if readiness.blocker is not None or on is None:
                 raise _refuse(readiness.blocker or "number_purchase_not_offered")
             await _assert_agent_can_take_it(session, agent_id=agent_id)
@@ -542,7 +524,6 @@ __all__ = [
     "clients_buy_numbers",
     "purchase_engine_number",
     "purchase_readiness",
-    "refresh_own_application",
     "release_engine_number",
     "unfinished_purchase",
 ]

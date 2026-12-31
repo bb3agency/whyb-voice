@@ -1176,7 +1176,7 @@ def _ranked(rows: list[HostedVoiceRow], rung: str, attested: set[str]) -> list[s
         for row in rank_voices(
             rows,
             rung=rung,  # type: ignore[arg-type]
-            engine="bolna",
+            engine="pipecat",
             language="te-IN",
             attested=attested,
             platform="the platform",

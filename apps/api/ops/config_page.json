@@ -7,7 +7,7 @@
     {
      "id": "call-service",
      "label": "Which call service runs calls",
-     "line": "Ours, or the backup",
+     "line": "Our own, or the practice one",
      "shows": "engine",
      "was": [
       "voice-engine"
@@ -16,19 +16,10 @@
       {
        "key": "engine",
        "label": "Call service in use",
-       "description": "It runs every new call: our own service, or Bolna as the backup.",
-       "details": "It is changed on the Switch engine page, which checks that the other one is ready and moves every agent. New calls and newly saved agents go to the one in use. Agents already working stay where they are until that page moves them. The practice service places no real calls.",
+       "description": "It runs every new call: our own service.",
+       "details": "New calls and newly saved agents go to the one in use. The practice service places no real calls.",
        "was": "Active voice engine",
-       "risk": "New calls and newly saved agents go to the service you choose. Agents already working stay where they are until the Switch engine page moves them."
-      },
-      {
-       "key": "closed_engines",
-       "label": "Call services that have closed down",
-       "description": "We stop asking these for anything, even where their key is still saved.",
-       "details": "Filled in by the button This engine is gone, on that service's page. Names separated by commas: bolna, pipecat. Trying a service or switching to it takes it off the list.",
-       "fine": true,
-       "was": "Engines that are gone",
-       "example": "oldengine"
+       "risk": "New calls and newly saved agents go to the service you choose. The practice service places no real calls."
       },
       {
        "key": "agents_hold_engine_agent",
@@ -141,7 +132,7 @@
        "key": "carrier_concurrency",
        "label": "Calls at once on the practice service",
        "description": "Calls in and out together, when we test without real calls.",
-       "details": "The practice service has no limit of its own. Our call service and Bolna each have their own setting for this.",
+       "details": "The practice service has no limit of its own. Our call service has its own setting for this.",
        "fine": true,
        "used_when": "practice",
        "was": "Simultaneous calls on the test engine"
@@ -468,7 +459,7 @@
        "key": "trial_caller_number",
        "label": "Number that test calls come from",
        "description": "People see this number when a client on a free trial makes a test call.",
-       "details": "It is in our own account at the call service in use. A paying client with no number yet uses it too. While it is empty, test calls on a trial are not available. On Bolna, somebody who rings it back hears that it only places test calls, while Answer people who ring our test numbers is on.",
+       "details": "It is in our own account at the phone company. A paying client with no number yet uses it too. While it is empty, test calls on a trial are not available.",
        "heading": "Our test numbers",
        "was": "Shared trial number"
       },
@@ -550,7 +541,6 @@
        "description": "After a question, how long to wait before asking whether the caller is there.",
        "details": "A client can choose its own for one agent or for all its agents. They may also choose never; here it always asks. The question itself is not put again.",
        "heading": "When the caller goes quiet",
-       "used_when": "not_bolna",
        "was": "Wait after a question before asking if they are there"
       },
       {
@@ -569,15 +559,6 @@
        "heading": "When nobody answers the opening",
        "used_when": "own_loop",
        "was": "Nobody answers the opening: ask this often"
-      },
-      {
-       "key": "call_acknowledgements",
-       "label": "Say \"haan ji\" while the caller explains",
-       "description": "On: a short listening word when the caller pauses. Off: the agent waits quietly.",
-       "details": "Only calls on Bolna have this. It is spoken in the agent's voice, and on Studio it is charged as spoken letters. Bolna calls it backchanneling.",
-       "heading": "While the caller explains",
-       "used_when": "bolna",
-       "was": "Agents say \"haan ji\" while callers explain"
       },
       {
        "key": "own_loop_nudge_answer_ms",
@@ -634,7 +615,6 @@
        "description": "On: replies come sooner. Off: the agent starts only when the caller has finished.",
        "details": "A reply thrown away because the caller went on talking is still charged to our Google account, and is counted in what that call used.",
        "heading": "Knowing when they have finished",
-       "used_when": "not_bolna",
        "was": "Agents start replying before the caller has finished"
       },
       {
@@ -783,8 +763,8 @@
       },
       {
        "key": "call_opening_wait_ms",
-       "label": "Wait for hello, for every call service",
-       "description": "The silence before the agent speaks first, on Bolna as well as on our own service.",
+       "label": "Wait for hello",
+       "description": "The silence before the agent speaks first.",
        "details": "For agents that wait for the person's hello. It goes in steps of a tenth of a second. Empty: each call service uses its own time and clients are not offered a time of their own.",
        "fine": true,
        "was": "Silence before a waiting opening plays"
@@ -793,9 +773,8 @@
        "key": "call_thinking_repeat_ms",
        "label": "Gap between two waiting lines",
        "description": "How long after one waiting line the agent may say another.",
-       "details": "1 to 10 seconds. Bolna has no such setting.",
+       "details": "1 to 10 seconds.",
        "fine": true,
-       "used_when": "not_bolna",
        "was": "Gap between filler lines"
       },
       {
@@ -894,7 +873,7 @@
        "description": "Which generation of Sarvam's voices is listed when you add new Clear voices.",
        "details": "Bulbul v4 Flash starts speaking sooner; Bulbul v3 costs half as much again. A voice belongs to one generation, so an agent keeps the one its voice has. The lowest Clear price that covers our cost is worked out from this one's price.",
        "heading": "Every voice",
-       "used_when": "own_keys",
+       "used_when": "own_loop",
        "was": "Sarvam model for Clear voices"
       },
       {
@@ -903,7 +882,7 @@
        "description": "Every Studio agent speaks with this model from its next call.",
        "details": "The name must be exactly as Cartesia writes it. A wrong name leaves those agents silent. An agent with a model of its own keeps it.",
        "heading": "Every voice",
-       "used_when": "own_keys",
+       "used_when": "own_loop",
        "was": "Cartesia model for Studio voices",
        "risk": "Every Studio agent speaks with the model you name, from its next call. A wrong name leaves those agents silent."
       },
@@ -913,7 +892,7 @@
        "description": "Every agent hears callers with this model from its next call.",
        "details": "The name must be exactly as Sarvam writes it. A wrong name leaves agents unable to hear. While Mayna hears calls, this one takes over when Mayna fails.",
        "heading": "Every voice",
-       "used_when": "own_keys",
+       "used_when": "own_loop",
        "risk": "Every agent hears callers with the model you name, from its next call. A wrong name leaves agents unable to hear."
       },
       {
@@ -1152,7 +1131,7 @@
        "description": "On: the client's facts are in each agent's instructions. Off: each fact is looked up.",
        "details": "Knowing a fact skips a search and a second round of the AI, so the answer comes sooner. All of a client's knowledge goes in when it fits; otherwise what callers ask about most.",
        "heading": "The business",
-       "used_when": "own_keys",
+       "used_when": "own_loop",
        "was": "Agents know the business's facts by heart"
       },
       {
@@ -1160,7 +1139,7 @@
        "label": "Pieces read for one question",
        "description": "How many pieces of a client's knowledge an agent may read to answer one question.",
        "heading": "The business",
-       "used_when": "own_keys",
+       "used_when": "own_loop",
        "was": "Passages an agent reads for one question"
       },
       {
@@ -1183,7 +1162,7 @@
        "description": "How many earlier calls with the same caller the agent is told about.",
        "details": "Only for agents that remember callers. Each is the short summary of a call with that agent, and it is read again before every reply.",
        "heading": "Past calls",
-       "used_when": "own_keys"
+       "used_when": "own_loop"
       },
       {
        "key": "caller_rang_recently_hours",
@@ -1191,7 +1170,7 @@
        "description": "When somebody rings back within this time, the agent knows that we called them.",
        "details": "It knows when, whether they took the call and what it was about, and says so only when they bring it up. What was said on a call still needs an agent that remembers callers.",
        "heading": "Past calls",
-       "used_when": "own_keys",
+       "used_when": "own_loop",
        "was": "Tell the agent we rang them"
       },
       {
@@ -1199,7 +1178,7 @@
        "label": "Most letters read for one question",
        "description": "More letters give a fuller answer that comes later.",
        "fine": true,
-       "used_when": "own_keys",
+       "used_when": "own_loop",
        "was": "Length of what an agent reads for one question"
       },
       {
@@ -1208,7 +1187,7 @@
        "description": "More letters answer more questions at once and make every reply cost a little more.",
        "details": "They are read again before every reply.",
        "fine": true,
-       "used_when": "own_keys",
+       "used_when": "own_loop",
        "was": "Most characters of facts known by heart"
       }
      ]
@@ -1633,7 +1612,7 @@
       {
        "key": "llm_tier_standard_model",
        "label": "AI behind Standard",
-       "description": "No effect now: on our call service and on Bolna, clients cannot choose a level.",
+       "description": "No effect now: on our call service, clients cannot choose a level.",
        "details": "Clients see three levels, Standard, Plus and Pro, only where a client may choose its own AI. There this is the model a client gets by choosing Standard. Only new choices move: who has already chosen keeps the model they have.",
        "fine": true,
        "was": "Standard tier model"
@@ -1641,7 +1620,7 @@
       {
        "key": "llm_tier_plus_model",
        "label": "AI behind Plus",
-       "description": "No effect now: on our call service and on Bolna, clients cannot choose a level.",
+       "description": "No effect now: on our call service, clients cannot choose a level.",
        "details": "Clients see three levels, Standard, Plus and Pro, only where a client may choose its own AI. There this is the model a client gets by choosing Plus. Only new choices move: who has already chosen keeps the model they have.",
        "fine": true,
        "was": "Plus tier model"
@@ -1649,7 +1628,7 @@
       {
        "key": "llm_tier_pro_model",
        "label": "AI behind Pro",
-       "description": "No effect now: on our call service and on Bolna, clients cannot choose a level.",
+       "description": "No effect now: on our call service, clients cannot choose a level.",
        "details": "Clients see three levels, Standard, Plus and Pro, only where a client may choose its own AI. There this is the model a client gets by choosing Pro. Only new choices move: who has already chosen keeps the model they have.",
        "fine": true,
        "was": "Pro tier model"
@@ -2336,7 +2315,6 @@
       "minute price",
       "per minute",
       "voice platform",
-      "bolna",
       "attest",
       "rung",
       "gnani",
@@ -2396,7 +2374,7 @@
        "key": "balance_low_inr",
        "label": "Low: rupees left",
        "description": "You are told when less than this is left, even if it would last longer.",
-       "details": "Rupees or days, whichever comes first. 0 turns it off. Plivo has two amounts of its own below, and Bolna one.",
+       "details": "Rupees or days, whichever comes first. 0 turns it off. Plivo has two amounts of its own below.",
        "heading": "Every service",
        "was": "Low: rupees left at an outside service"
       },
@@ -2447,15 +2425,6 @@
        "heading": "Plivo",
        "used_when": "own_loop",
        "was": "Page us when the Plivo balance is nearly gone"
-      },
-      {
-       "key": "bolna_low_wallet_usd",
-       "label": "Bolna: low below",
-       "description": "An alarm when fewer dollars than this are left in our Bolna wallet.",
-       "details": "Checked every hour. 0 turns it off. With nothing left, Bolna makes no call and answers none. Set it to a few days of calls, so there is time to add money. A quarter of it counts as very low.",
-       "heading": "Bolna",
-       "used_when": "bolna",
-       "was": "Tell us when the Bolna wallet is low"
       },
       {
        "key": "service_ask_every_minutes",
@@ -4079,70 +4048,6 @@
        "description": "For searches on clients' pages; calls always search our own database.",
        "details": "Compiled facts only: no search store, only the facts prepared in advance. Postgres search: our own database.",
        "was": "Knowledge search store"
-      }
-     ]
-    },
-    {
-     "id": "bolna",
-     "label": "Bolna, the backup",
-     "line": "Used if our call service is off",
-     "settings": [
-      {
-       "key": "bolna_telephony_provider",
-       "label": "Phone company Bolna uses",
-       "description": "The one that carries every agent's calls on Bolna.",
-       "details": "First connect our own account with that company on Bolna's website; without it Bolna charges us for the line itself. SIP trunk is for a line of our own. Saving it moves every agent on Bolna.",
-       "used_when": "bolna",
-       "was": "Phone carrier Bolna uses",
-       "risk": "Every agent on Bolna is moved to the phone company you choose."
-      },
-      {
-       "key": "bolna_max_concurrent_calls",
-       "label": "Calls at once on Bolna",
-       "description": "Calls out for all clients together.",
-       "details": "Set what Bolna's website shows as total concurrency. 10 on a paid account to start with, rising with use (Bolna's page on it, 2 Dec 2026). Bolna makes calls above its own limit wait. It has no limit on calls in.",
-       "used_when": "bolna",
-       "was": "Simultaneous calls on the Bolna account"
-      },
-      {
-       "key": "bolna_trial_line_answers",
-       "label": "Answer people who ring our test numbers",
-       "description": "On: they hear a short note, then the call ends. Off: nobody answers on Bolna.",
-       "details": "They hear that the number only places test calls. It covers the number that test calls come from and the second number for the forwarding test. Every call answered costs us Bolna's fee for a minute, the phone line and our speech and AI, and no client pays for it.",
-       "used_when": "bolna",
-       "was": "Answer callers who ring our test numbers back",
-       "risk": "Changes what people hear who ring our test numbers back on Bolna. On, every such call is answered and paid for by us."
-      },
-      {
-       "key": "bolna_backup_stt_model",
-       "label": "If hearing fails: Google's model",
-       "description": "Takes over when Sarvam cannot hear callers during a call.",
-       "details": "Used in the languages it knows, and only when our Gemini key is saved. Saving it updates every agent on Bolna. A wrong name is refused by Bolna, or leaves calls with no backup.",
-       "fine": true,
-       "used_when": "bolna",
-       "was": "Backup model that hears callers",
-       "risk": "Every working agent on Bolna is saved there again. A wrong name is refused by Bolna, or leaves calls with no backup when hearing fails."
-      },
-      {
-       "key": "bolna_backup_llm_model",
-       "label": "If thinking fails: Sarvam's model",
-       "description": "Takes over when Google's AI cannot answer during a call.",
-       "details": "Bolna takes no backup from the same company as the AI it stands in for. Saving it updates every agent on Bolna. A wrong name is refused by Bolna, or leaves calls with no backup.",
-       "fine": true,
-       "used_when": "bolna",
-       "was": "Backup model that answers",
-       "risk": "Every working agent on Bolna is saved there again. A wrong name is refused by Bolna, or leaves calls with no backup when thinking fails."
-      },
-      {
-       "key": "bolna_webhook_source_ips",
-       "label": "Bolna's own internet addresses",
-       "description": "News about calls is believed only when it comes from one of these.",
-       "details": "With commas between. Bolna also asks for bookings and look-ups from them. Bolna signs nothing, so we also check the secret in the address we gave it. Change this when Bolna announces new ones, or call results stop arriving at once and are read later.",
-       "fine": true,
-       "used_when": "bolna",
-       "was": "Where Bolna's call events come from",
-       "risk": "News about calls from an address not listed here is refused.",
-       "example": "203.0.113.10"
       }
      ]
     },

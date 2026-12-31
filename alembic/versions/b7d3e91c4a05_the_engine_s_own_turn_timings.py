@@ -13,7 +13,7 @@ write it honestly then and nothing can now, and this migration does not bring it
 
 What lands here is a DIFFERENT quantity with a real source: the engine's own view of its
 own pipeline, per turn, which it publishes on every execution
-(`bolna-findings/mirror/pages/concepts/call-latencies.md:22-45,57-155` — VERIFIED-VENDOR-DOCS)
+(`bolna-findings@904a6d7c1/mirror/pages/concepts/call-latencies.md:22-45,57-155` — VERIFIED-VENDOR-DOCS)
 and which `apps/api/engine/bolna.py` read and discarded until today.
 
 **WHY IT IS WORTH A TABLE, AND WHY NOW.** D-410 put the language model in an Azure

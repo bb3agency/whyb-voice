@@ -1024,7 +1024,7 @@ async def test_a_lost_recording_copy_is_retried(monkeypatch: pytest.MonkeyPatch)
     with the comment "Re-raise so ARQ retries". Under arq 0.28 neither is true.
 
     This one is the most expensive to get wrong: the recording copy runs FIRST precisely
-    because Bolna's URLs have no documented expiry — a copy we do not retry is a call
+    because the vendor's URL may expire — a copy we do not retry is a call
     recording that is simply gone, against a 90-day TRAI floor.
     """
     from apps.api.core.queue import WORKER_MAX_TRIES, redis_settings

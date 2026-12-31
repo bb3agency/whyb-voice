@@ -456,7 +456,7 @@ async def test_an_item_a_person_closed_opens_again_only_for_newer_calls(
     # The engine is switched: those calls are history, and nothing says the mistake is gone.
     # Other tests leave calls on that engine, so only this kind's item is read and no number of
     # them is enough.
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    monkeypatch.setattr(get_settings(), "engine", "fake")
     monkeypatch.setattr(get_settings(), "call_mistake_enough_calls", 1_000_000)
     await call_mistake_watch.watch_call_mistakes({})
     key = f"call_mistake_reaching:{KIND}"

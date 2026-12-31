@@ -208,7 +208,7 @@ async def test_a_shown_caller_still_gets_the_recording_artefact() -> None:
 
 
 async def test_a_rerun_over_changed_words_drops_the_old_english_and_the_old_reading() -> None:
-    """FAILS IF: a re-drive whose transcript reading differs from the stored one (Bolna's
+    """FAILS IF: a re-drive whose transcript reading differs from the stored one (the vendor's
     positional parse off by one line) keeps the first reading's English under the new words,
     leaves the call `ready` so nothing translates them, or reuses the extraction that was
     read from the old words."""

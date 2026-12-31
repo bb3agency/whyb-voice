@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, vi } from "vitest";
 
 import { pageMemory } from "@/lib/pageMemory";
 
+import "./suiteClock";
 import { takeUnanswered } from "./unansweredRoutes";
 
 /**

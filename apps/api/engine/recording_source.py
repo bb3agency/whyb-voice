@@ -1,8 +1,8 @@
 """Where an ENGINE's recording is fetched from, and the rules that fetch must obey.
 
-An engine that keeps the recording itself (Bolna) describes its own here, because the vendor's
-host, its "not ready yet" and "deleted" answers and its audio type are vendor facts (hard rule
-2), and `workers/storage.copy_recording` enforces them without knowing whose they are.
+An engine describes its own here, because the host that holds the recording, its "not ready yet"
+and "deleted" answers and its audio type are vendor facts (hard rule 2), and
+`workers/storage.copy_recording` enforces them without knowing whose they are.
 """
 
 from __future__ import annotations

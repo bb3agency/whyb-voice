@@ -1,6 +1,6 @@
 """Where each transcript line falls in the recording on the call page (`crm/turn_times`).
 
-Calls taken on the engine before Bolna stored each line with the time it was written down: a
+Calls taken on the engine D-1124 removed stored each line with the time it was written down: a
 caller line once the caller had stopped and the agent's answer just after, so on the calls of
 28 Oct and 19 Nov 2026 every agent line showed the time of the caller line before it
 (0:03/0:03, 0:12/0:12 ...). The call timeline (D-902) says when each answer was heard. Those

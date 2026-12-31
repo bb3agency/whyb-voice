@@ -45,11 +45,9 @@ async def _startup() -> AsyncIterator[None]:
     what may run beside the webhook path — in a file this service's owner does not read.
 
     The reason to say yes here is that the values that matter most to this service are
-    exactly the ones an operator needs to change without a deploy: the engine source-IP
-    allowlist, which is the ENTIRE authenticity control for an unsigned engine and which
-    the vendor can renumber without telling us, and the selected engine itself. Before
-    this, a stale allowlist meant every webhook 401'd until someone edited `.env` on the
-    VPS and restarted the latency-critical service.
+    exactly the ones an operator needs to change without a deploy: the selected engine and
+    the phone company, without editing `.env` on the VPS and restarting the
+    latency-critical service.
 
     The cost is bounded and is not on the request path: one Redis GET of a single integer
     every 3s in a background task, and a Postgres read only when that integer moves. The

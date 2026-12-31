@@ -189,6 +189,9 @@ const MOVED_ADMIN: Record<string, string> = {
   "ops/call-lines": "ops/how-agents-speak#lines",
   "ops/call-words": "ops/how-agents-speak#listening",
   "ops/spoken-style": "ops/how-agents-speak#words",
+  // The one engine left to set up is our own call loop (D-1408).
+  "ops/engine": "ops/call-loop",
+  "ops/engine/:engine": "ops/call-loop",
 };
 
 const nextConfig: NextConfig = {

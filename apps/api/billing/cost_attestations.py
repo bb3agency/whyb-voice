@@ -7,11 +7,10 @@ the cost was incurred, never as a code constant:
   FRACTION of the sale, counted in the per-minute cost floor (founder, 20 Oct 2026). Not
   seeded: the gateway's rate for this account has not been read off a statement here, so
   until an operator attests it the floor omits it and says so.
-* `bolna_number_month`, `carrier_number_month` — what a number rented at Bolna, and at the
-  phone carrier our own call loop runs on, costs us a month in RUPEES (D-1097). Not seeded:
-  Plivo publishes ₹200 a month for a domestic number (https://www.plivo.com/voice/pricing/in/,
-  read 2 Dec 2026) and Bolna's number search quotes its own, and an operator attests what the
-  invoice says.
+* `carrier_number_month` — what a number rented at the phone carrier our own call loop runs on
+  costs us a month in RUPEES (D-1097). Not seeded: Plivo publishes ₹200 a month for a domestic
+  number (https://www.plivo.com/voice/pricing/in/, read 2 Dec 2026), and an operator attests what
+  the invoice says.
 
 * `pipecat_cloud_session_usd_min`, `pipecat_cloud_warm_usd_min` — what Pipecat Cloud charges
   for a minute one instance of our call loop carries a session, and for a minute one is held
@@ -24,8 +23,8 @@ the cost was incurred, never as a code constant:
   call is metered at it: a month's rent is the same for one call and for ten thousand. The ops
   page says what it comes to per minute (`billing/loop_hosting`).
 * `sarvam_voice_inr_kchar` — what Sarvam's voice costs us per thousand characters, in RUPEES.
-  It prices the stand-in voice that speaks for a Studio voice that failed (and a Bolna voice
-  backup on Sarvam), a leg no minute rate covers. It is not a voice price
+  It prices the stand-in voice that speaks for a Studio voice that failed, a leg no minute rate
+  covers. It is not a voice price
   (`ops/model_pricing.TTS_PROVIDERS`): Sarvam's voice is no rung a client picks (D-629).
 * `gnani_voice_inr_kchar` — what a Gnani voice costs us per thousand characters, in RUPEES: a
   Clear voice our own loop pays for by the character, apart from the minute (`own_stack.ran_on`).
@@ -39,9 +38,8 @@ the cost was incurred, never as a code constant:
   Plivo's Mayna heard is costed at that minute, less Sarvam's for as long as the call was billed,
   plus Mayna's for the time it was connected (`workers/pipeline`).
 
-No engine has a wallet top-up fee subject: only Bolna's part of a minute passes through a
-wallet, so what loading it costs belongs in the attested rate. Rows of the subjects a
-retired engine used stay in the table as history and are not read (D-1124).
+Rows of the subjects a retired engine used stay in the table as history and are not read (D-1124,
+D-1408).
 
 An absent subject is UNPRICED, never zero: the meter writes a NULL cost and alarms, and the
 floor names the missing input (hard rule 7).
@@ -67,7 +65,6 @@ from apps.api.core.errors import ProblemError
 
 CostSubject = Literal[
     "razorpay_topup_fee",
-    "bolna_number_month",
     "carrier_number_month",
     "pipecat_cloud_session_usd_min",
     "pipecat_cloud_warm_usd_min",
@@ -115,16 +112,9 @@ LOOP_WARM_SUBJECT: Final[CostSubject] = "pipecat_cloud_warm_usd_min"
 LOOP_SERVER_SUBJECT: Final[CostSubject] = "own_server_month"
 
 
-def _number_rent_subject(engine: str) -> CostSubject:
-    if engine == "bolna":
-        return "bolna_number_month"
-    # Our own call loop rents from the phone carrier it runs on.
-    return "carrier_number_month"
-
-
-#: The monthly rent of a number rented for each engine: in its own console, or from the carrier.
+#: The monthly rent of a number rented for each engine: our loop's, from the carrier it runs on.
 ENGINE_NUMBER_RENT_SUBJECTS: Final[Mapping[str, CostSubject]] = MappingProxyType(
-    {engine: _number_rent_subject(engine) for engine in sorted(SELECTABLE_ENGINES - {"fake"})}
+    dict.fromkeys(sorted(SELECTABLE_ENGINES - {"fake"}), "carrier_number_month")
 )
 
 
@@ -141,7 +131,6 @@ GATEWAY_FEE_SUBJECT: Final[CostSubject] = "razorpay_topup_fee"
 SUBJECT_LABELS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "razorpay_topup_fee": "Razorpay fee on a client's top-up",
-        "bolna_number_month": "Bolna number rent, per month",
         "carrier_number_month": "Phone carrier number rent, per month",
         "pipecat_cloud_session_usd_min": "Pipecat Cloud, a minute with a call on it",
         "pipecat_cloud_warm_usd_min": "Pipecat Cloud, a minute held warm",

@@ -108,8 +108,7 @@ That is the voice platform not answering or not answering in a shape our adapter
 It does not alert, and it should not: it is a vendor availability signal, not a fleet of
 drifted agents. Check `engine_unreachable` / `engine_rejected` in the API logs. A
 persistent non-zero `undetermined` with no vendor outage means the adapter's read-back
-shape has drifted from what the vendor now returns — that is our bug, and it is the same
-class OPERATIONS §2 gate 2 exists to catch.
+shape has drifted from what is now returned — that is our bug.
 
 ## 5. If "Oldest check" stops moving
 

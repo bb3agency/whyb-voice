@@ -156,15 +156,11 @@ WRITE_ONLY_BASELINE: dict[str, str] = {
         "that function's body ever moves into Python"
     ),
     "HandoffAttempt.leg_cost_reported": (
-        "an UNANSWERED VENDOR QUESTION held as a column rather than as a guess (D-533). "
-        "The voice platform reports a cost for the transferred leg separately from the "
-        "execution's own, and whether that figure is already inside `total_cost` or is a "
-        "second charge is not answerable from the pinned mirror — so the boolean records "
-        "only that one was stated. It deliberately has no CLIENT reader: hard rule 7 "
-        "meters `unit_cost_paid`, and putting an unclassified vendor figure on a screen "
-        "would be exactly the guess this column exists instead of. Closes with OPERATIONS "
-        "§2 gate 46c, which is one live call and one execution read; the metering it "
-        "implies lands in the same change"
+        "whether an engine reported a cost for the transferred leg separately from the "
+        "call's own (D-533). Our own call loop never does, so it is true only on a call an "
+        "engine we removed ran. It deliberately has no CLIENT reader: hard rule 7 "
+        "meters `unit_cost_paid`, and whether that figure was already inside the call's cost "
+        "was never established. Closes when the column is dropped (hard rule 8, two steps)"
     ),
 }
 

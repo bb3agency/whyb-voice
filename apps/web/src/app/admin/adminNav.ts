@@ -399,12 +399,12 @@ export const ADMIN_NAV: NavGroup[] = [
         hideUnlessAllowed: true,
       },
       {
-        // D-1097: which voice engine runs, and moving every agent to another one or back.
-        // `platform:config`, as every route on the surface (`apps/api/ops/engine_switch_routes.py`).
-        href: "/admin/ops/engine",
-        label: "Switch engine",
+        // Where our own call loop runs, and its keys, voices and prices. `platform:config`, as every
+        // route on the surface (`apps/api/ops/engine_setup_routes.py`).
+        href: "/admin/ops/call-loop",
+        label: "Call loop",
         permission: "platform:config",
-        action: "switch the voice engine",
+        action: "change the call loop",
       },
       {
         // Not a panel on Operations: an operator about to take the platform down follows

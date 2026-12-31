@@ -839,8 +839,7 @@ class FieldScore:
                 if not self.invented
                 else f"{self.restrained}/{self.withheld} withheld · **{self.invented} INVENTED**"
             )
-        # An empty cell means NOT MEASURED and never zero — the rule
-        # `docs/evidence/bolna-pilot-scorecard.md` states about its own cost table.
+        # An empty cell means NOT MEASURED and never zero.
         return " · ".join(parts) or "_not measured_"
 
 
@@ -870,10 +869,10 @@ class ProviderRun:
 def render_comparison(runs: Sequence[ProviderRun], meta: Mapping[str, Any]) -> str:
     """The evidence artefact: per provider, then PER FIELD, then what it cannot decide.
 
-    Shape follows `docs/evidence/bolna-pilot-scorecard.md` — the generated-file banner
-    with its regenerate command, the sources that authorise the claim, then tables whose
-    blank cells mean NOT MEASURED. It is committed, so it holds counts and field names
-    and no transcript text (hard rule 6); `_safe` masks every value on the way in and
+    The generated-file banner with its regenerate command, the sources that authorise the
+    claim, then tables whose blank cells mean NOT MEASURED. It is committed, so it holds
+    counts and field names and no transcript text (hard rule 6); `_safe` masks every value on
+    the way in and
     `write_evidence` re-scans the whole document on the way out.
     """
     fields = sorted({key for run in runs for key in field_scorecard(run.results)})

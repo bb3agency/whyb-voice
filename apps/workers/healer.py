@@ -50,7 +50,6 @@ from apps.api.db.session import admin_session, tenant_session, untenanted_sessio
 from apps.api.engine import acting_engine_name, acting_for, acting_on, engine_for, engine_named
 from apps.api.engine.health import SPIKE_THRESHOLD
 from apps.api.healer import (
-    carrier_forwards,
     health,
     incidents,
     ledger,
@@ -586,14 +585,14 @@ async def _engine_failures(minutes: int, engine: str) -> int:
 
 async def _watched_engines(also: Iterable[str]) -> list[str]:
     """The engines an outage is judged on: the selected one, every engine an agent, line or
-    campaign of ours has not been moved off (D-1097), any that failed a request inside the
+    campaign of ours is on, any that failed a request inside the
     outage window, and any a broken line was found on. Selected first."""
     selected = get_settings().engine
     async with untenanted_session() as session:
         found = (
             await session.execute(
                 text(
-                    "SELECT engine FROM engine_agent_routes WHERE active AND left_at IS NULL "
+                    "SELECT engine FROM engine_agent_routes WHERE active "
                     "UNION SELECT engine FROM platform_engine_health WHERE bucket_start >= "
                     "date_trunc('minute', now()) - make_interval(mins => :minutes)"
                 ),
@@ -704,8 +703,8 @@ async def _detect_engine_outage(engine: str, broken: set[UUID], tally: Counter[s
             detail=(
                 f"{len(broken)} client(s) with broken lines on this engine and {failures} failed "
                 f"requests to it in {OUTAGE_WINDOW_MIN} minutes. "
-                "Calls are never moved to another engine by "
-                "themselves: if it will be hours, Switch engine shows whether another is ready. "
+                "Call loop, in Settings, says what is missing or not answering, and can send "
+                "calls to the loop's other place. "
                 "Every line on this engine is being protected and the status page is posted."
             ),
             engine=engine,
@@ -965,7 +964,6 @@ async def _give_back(
             return await protection.restore_agent(
                 session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
             )
-        await carrier_forwards.restore_own_numbers(session, tenant_id=tenant_id, agent_id=agent_id)
         lifted = await session.execute(
             text(
                 "UPDATE agents SET inbound_silenced_at = NULL, inbound_silence_reason = NULL, "

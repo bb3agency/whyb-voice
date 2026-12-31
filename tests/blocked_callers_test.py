@@ -128,8 +128,6 @@ async def test_a_stopped_number_is_refused_while_it_rings_and_leaves_only_a_coun
 async def test_the_businesss_own_phone_does_not_ring_for_a_stopped_number(
     place: Place, owner: httpx.AsyncClient, hooks: httpx.AsyncClient, standing: Any
 ) -> None:
-    from apps.api.reliability.call_claims import forward_claim, sign_call_claim
-
     await _give_a_phone(place)
     await _block(owner)
     await _loop_is(standing)
@@ -138,32 +136,6 @@ async def test_the_businesss_own_phone_does_not_ring_for_a_stopped_number(
     assert await _over(place, call) == "turned_away" and await _calls_of(place) == []
     _, fallback = await _rings_in(hooks, place, path="plivo/answer-fallback")
     assert BUSY in fallback and "<Speak" not in fallback
-    # A number held while its agent is broken puts its callers through without our loop.
-    claim = forward_claim(to=STAFF)
-    signed = {"claim": claim, "signature": sign_call_claim(claim)}
-    held = await hooks.post(
-        _asks("plivo/forward", **signed), data=_comes_in(place, f"in-{uuid.uuid4()}")
-    )
-    assert BUSY in held.text and "<Dial" not in held.text
-
-
-async def test_a_held_numbers_caller_is_put_through_without_a_call_id_and_nothing_is_noted(
-    place: Place, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from apps.api.reliability.call_claims import forward_claim, sign_call_claim
-
-    noted: list[str] = []
-
-    async def note(call_id: str, _number: str) -> None:
-        noted.append(call_id)
-
-    monkeypatch.setattr("carrier_routes._note_relayed", note)
-    claim = forward_claim(to=STAFF)
-    signed = {"claim": claim, "signature": sign_call_claim(claim)}
-    for call in ("", f"in-{uuid.uuid4()}"):
-        said = await hooks.post(_asks("plivo/forward", **signed), data=_comes_in(place, call))
-        assert "<Dial" in said.text and STAFF.lstrip("+") in said.text
-        assert noted == ([call] if call else [])
 
 
 async def test_a_call_that_was_ringing_while_the_number_was_stopped_is_refused_by_our_api(

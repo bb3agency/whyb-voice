@@ -15,7 +15,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { adminSession, confirmedAdminRequest } from "./admin";
-import { rereadEngineSteps } from "./engineSwitch";
+import { rereadEngineSteps } from "./engineSetup";
 import { OPS_RATE_CARD_QUERY_KEY } from "./opsRateCard";
 import { apiRequest } from "./client";
 import type { components } from "./schema";

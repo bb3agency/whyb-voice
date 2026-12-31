@@ -74,12 +74,3 @@ def test_a_statement_revision_never_written_is_refused() -> None:
 
     with pytest.raises(ValueError, match="no statement revision"):
         statements.statement_for("9+pre-review")
-
-
-def test_a_bolna_call_placed_before_the_rename_is_still_ours() -> None:
-    """FAILS IF: a call dialled just before the switch stops matching its row."""
-    from apps.api.engine import bolna
-
-    ours = str(uuid.uuid4())
-    assert bolna._our_call_id(f'{{"calevate_call_id":"{ours}"}}'.encode()) == ours
-    assert bolna._our_call_id(f'{{"whyb_call_id":"{ours}"}}'.encode()) == ours

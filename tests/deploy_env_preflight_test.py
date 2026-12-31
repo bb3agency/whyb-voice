@@ -176,14 +176,15 @@ MUTATIONS: tuple[tuple[str, Callable[[dict[str, str]], None]], ...] = (
     # The field's own default: every engine callback would point at the container.
     (
         "webhook_base_url_not_public",
-        _both(_set("ENGINE", "bolna"), _set("WEBHOOK_BASE_URL", "http://localhost:8100")),
+        _both(_set("ENGINE", "pipecat"), _set("WEBHOOK_BASE_URL", "http://localhost:8100")),
     ),
-    # An engine this release no longer has (D-1124): refused with the line to change.
+    # An engine this release no longer has (D-1124, D-1408): refused with the line to change.
     ("engine_retired", _set("ENGINE", "thinnest")),
+    ("engine_retired", _set("ENGINE", "bolna")),
     # Production carries real calls on whichever engine the console holds, so the intake key
     # is wanted with no ENGINE line as much as with one naming a calling engine.
     ("engine_intake_kek_missing", _drop("ENGINE_INTAKE_KEK")),
-    ("engine_intake_kek_missing", _both(_set("ENGINE", "bolna"), _drop("ENGINE_INTAKE_KEK"))),
+    ("engine_intake_kek_missing", _both(_set("ENGINE", "pipecat"), _drop("ENGINE_INTAKE_KEK"))),
     ("engine_intake_kek_unusable", _set("ENGINE_INTAKE_KEK", PUBLISHED_INTAKE_KEK)),
     ("engine_intake_kek_unusable", _set("ENGINE_INTAKE_KEK", "not-base64-at-all!")),
 )

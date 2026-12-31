@@ -363,18 +363,9 @@ function AlarmsReachYou({ paging }: { paging: Paging }) {
 /** What limits the repairs right now; draws nothing when nothing does. */
 function RepairLimits({ data }: { data: HealerOverview }) {
   const titleOf = (key: string) => data.playbooks.find((p) => p.key === key)?.title ?? key;
-  const forwarding = data.line_forwarding === "best_effort";
-  if (!forwarding && data.unknown_paused.length === 0 && data.shadow.length === 0) return null;
+  if (data.unknown_paused.length === 0 && data.shadow.length === 0) return null;
   return (
     <div className="mb-4 flex flex-col gap-3">
-      {forwarding && (
-        <NoticeBox tone="warn" title="A held line is passed on by the agent itself">
-          <p>
-            Only our own Plivo numbers on Bolna forward to the backup phone. Others rely on the
-            agent handing callers over, which a broken agent may not do.
-          </p>
-        </NoticeBox>
-      )}
       {data.unknown_paused.length > 0 && (
         <NoticeBox
           tone="warn"
@@ -415,9 +406,7 @@ function Playbooks({ data }: { data: HealerOverview }) {
       ? "Look"
       : data.shadow.length > 0
         ? `${formatCount(data.shadow.length)} only record`
-        : data.line_forwarding === "best_effort"
-          ? "Look"
-          : null;
+        : null;
   return (
     <FoldSection
       id="healer-playbooks"

@@ -522,11 +522,11 @@ def test_the_added_instrumentation_costs_microseconds_when_tracing_is_off() -> N
     iterations = 2000
     started = time.process_time()
     for _ in range(iterations):
-        with span("webhook.fastpath", engine="bolna"):
+        with span("webhook.fastpath", engine="pipecat"):
             pass
-        with span("webhook.inbox_claim", kind="client", engine="bolna"):
+        with span("webhook.inbox_claim", kind="client", engine="pipecat"):
             pass
-        observability.set_span_attributes(_server_span(), ack_ms=1.0, engine="bolna")
+        observability.set_span_attributes(_server_span(), ack_ms=1.0, engine="pipecat")
     per_request_us = (time.process_time() - started) / iterations * 1_000_000
 
     # Printed so the number is in the test output, not only in a commit message.

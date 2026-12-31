@@ -201,7 +201,7 @@ async def test_a_failed_claim_does_not_leave_a_key_that_swallows_the_retry(
     Redis being down degrades correctly — that path was already covered. The hole is the
     other direction: if the claim or the enqueue then fails, the transaction rolls back
     and the key survives for its full hour, so every retry of that event is answered
-    `duplicate` with no inbox row and no job behind it. Bolna delivers at most once, so
+    `duplicate` with no inbox row and no job behind it. An engine may deliver at most once, so
     the 10-minute reconciliation poller becomes the only recovery for an event we already
     told the vendor we had accepted.
 

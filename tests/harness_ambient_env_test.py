@@ -125,7 +125,7 @@ def test_the_strip_reaches_the_vendor_keys_a_dev_env_file_carries() -> None:
     `AMBIENT_CREDENTIALS` was written for shell-exported names; `_no_ambient_credentials`
     now also strips `engine.all_credential_env_keys()`. That matters because pydantic
     reads this repo's `.env` into the same `os.environ` the strip clears, so a developer
-    holding a real `BOLNA_API_KEY` — which is the normal state of a machine doing vendor
+    holding a real `PLIVO_AUTH_TOKEN` — which is the normal state of a machine doing vendor
     work — was running a suite in which two tests asserting a key is ABSENT could not
     pass. Same class as the `COHERE_API_KEY` case above, one layer wider.
 

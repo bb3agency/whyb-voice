@@ -734,14 +734,14 @@ KEK_RETIRED_KEY = "PLATFORM_KEK_RETIRED"
 #: Engines an older release could run and this one cannot, each with the decision that took it
 #: out. Never a Settings field, so `ENGINE=<one of these>` is otherwise only pydantic's
 #: "Input should be ..." under `settings_unbuildable`.
-RETIRED_ENGINES: Mapping[str, str] = {"thinnest": "D-1124"}
+RETIRED_ENGINES: Mapping[str, str] = {"thinnest": "D-1124", "bolna": "D-1408"}
 
 
 def retired_engine(env: Mapping[str, str]) -> list[Finding]:
     """`ENGINE` names an engine this release no longer has (D-1124).
 
     Refused before the swap with the line to change, rather than as a container that boots
-    on no engine at all. The engine saved on Switch engine, which wins over this line
+    on no engine at all. The engine saved in the console, which wins over this line
     (D-1121), is read from the database by `scripts/check_engine_retired`."""
     engine = _present(env, "ENGINE")
     if engine not in RETIRED_ENGINES:
@@ -751,9 +751,8 @@ def retired_engine(env: Mapping[str, str]) -> list[Finding]:
             "engine_retired",
             ("ENGINE",),
             f"is {engine}, an engine this release no longer has ({RETIRED_ENGINES[engine]}). "
-            "Change the line to the engine production runs on (ENGINE=pipecat or ENGINE=bolna) "
-            "in the .env this deploy reads, once the switch to it has finished on the release "
-            "now running.",
+            "Change the line to the engine production runs on (ENGINE=pipecat) in the .env this "
+            "deploy reads, once every agent works there on the release now running.",
         )
     ]
 
@@ -765,8 +764,8 @@ def voice_engine(env: Mapping[str, str]) -> list[Finding]:
     The engine is console-managed and this gate cannot read the console. In production that
     does not matter: the test double never runs there (`engine_not_chosen`), so whatever engine
     the console holds carries real calls, and an `.env` with no `ENGINE` line needs the key as
-    much as one naming Bolna. Elsewhere only an `ENGINE` the environment declares is judged.
-    Bolna's key, the carriers' and our call loop's are saved in the console, so
+    much as one naming our loop. Elsewhere only an `ENGINE` the environment declares is judged.
+    The carriers' keys and our call loop's are saved in the console, so
     `/healthz/ready` answers for them.
     """
     findings: list[Finding] = []

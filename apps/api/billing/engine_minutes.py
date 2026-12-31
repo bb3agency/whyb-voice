@@ -1,10 +1,8 @@
 """Minutes of an engine that reports no cost, priced at an operator-attested rate (D-678).
 
-Neither engine we run states what a call cost us as one figure we may meter: Bolna bills its
-platform fee and the phone line it rents (`bolna-findings/snapshots/2026-12-02/pages/docs/
-pricing/call-pricing.md`), and our own call loop pays the carrier and each speech vendor on our
-own keys (D-1097). So the operator attests what one minute costs us per rung, and a call's cost
-is
+Nobody states what a call cost us as one figure we may meter: our own call loop pays the carrier
+and each speech vendor on our own keys (D-1097). So the operator attests what one minute costs us
+per rung, and a call's cost is
 
     billed minutes = ceil(seconds / pulse) x pulse / 60
     cost           = billed minutes x the ₹/min attested for that call's rate key, at `MONEY_Q`
@@ -76,15 +74,9 @@ CARRIER_RATE_KEY: Final = "carrier"
 #: Every key a per-minute price may be attested for: the route keys and the carrier's fee.
 PRICED_RATE_KEYS: Final[tuple[str, ...]] = (*ENGINE_RATE_KEYS, CARRIER_RATE_KEY)
 
-#: Engines metered by attested minute, and their billing pulse in seconds. Bolna rounds the
-#: phone line to whole minutes (`bolna-findings/snapshots/2026-12-02/pages/docs/pricing/
-#: call-pricing.md`, "Telephony provider") and bills its own fee by the duration, so one step for
-#: both can overstate a short call's cost and never understate it. Our own loop is stepped by
-#: the carrier: Plivo's pulse is 30 seconds (https://www.plivo.com/voice/pricing/in/, read
-#: 2 Dec 2026).
-PULSE_SECONDS: Final[dict[str, int]] = {
-    engine: 60 if engine == "bolna" else 30 for engine in sorted(SELECTABLE_ENGINES - {"fake"})
-}
+#: Engines metered by attested minute, and their billing pulse in seconds: the carrier's. Plivo's
+#: is 30 seconds (https://www.plivo.com/voice/pricing/in/, read 2 Dec 2026).
+PULSE_SECONDS: Final[dict[str, int]] = dict.fromkeys(sorted(SELECTABLE_ENGINES - {"fake"}), 30)
 ATTESTED_MINUTE_ENGINES: Final = frozenset(PULSE_SECONDS)
 
 

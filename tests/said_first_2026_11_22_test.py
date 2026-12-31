@@ -7,10 +7,15 @@ first words as THIS CALL's "Said first", and START OF THE CALL says those replac
 
 from __future__ import annotations
 
+import uuid
+from typing import Any
+
 import pytest
+from apps.api.engine import pipecat
+from apps.api.engine.pipecat import PipecatEngine
 from tests.agent_config_fixtures import _cfg as _base_cfg
-from tests.engine_subjects.bolna import BolnaDouble, over
-from tests.studio_voice_tuning_test import bolna_keys  # noqa: F401  (fixture)
+from tests.engine_subjects.pipecat import PipecatSubject
+from tests.own_loop_fakes import configured
 from whyb_shared.engine import (
     SAID_FIRST_LINE,
     SAID_FIRST_RULE,
@@ -25,40 +30,42 @@ from whyb_shared.engine import (
 SECOND = "Namaskaram Asha garu, a quick call about the offer you asked for. Is now a good time?"
 
 
-async def _dial(ctx: CallContext) -> dict[str, str]:
-    """The values one Bolna dial filled, from an agent greeting with its own words."""
-    vendor = BolnaDouble()
-    engine = over(vendor)
-    ref = await engine.create_agent(
+async def _dial(monkeypatch: pytest.MonkeyPatch, **ctx: str) -> dict[str, str]:
+    """The values one dial of our loop filled, from an agent greeting with its own words."""
+    subject = PipecatSubject()
+    ref = await subject.create_agent(
         _base_cfg(
+            tenant_id=str(uuid.uuid4()),
+            agent_id=str(uuid.uuid4()),
             opening_line="Namaskaram, Sunrise nunchi.",
-            engine_voice_id="sarvam-v3-priya",
-            webhook_url="https://hooks.whyb.example/hooks/v1/engine/bolna",
         )
     )
-    await engine.start_outbound_call(
-        ref,
-        "+919876543210",
-        ctx.model_copy(
-            update={"call_id": "0199a0b0-0000-7000-8000-0000000000aa", "from_e164": "+918035739222"}
-        ),
-    )
-    (body,) = vendor.sent("POST", "/call")
-    values: dict[str, str] = body["user_data"]
-    return values
+    filled: list[dict[str, str]] = []
+    real = pipecat.call_variables
+
+    def seen(*args: Any, **kwargs: Any) -> dict[str, str]:
+        filled.append(real(*args, **kwargs))
+        return filled[-1]
+
+    monkeypatch.setattr(pipecat, "call_variables", seen)
+    context = CallContext(call_id=str(uuid.uuid4()), from_e164="+918035739222", **ctx)
+    with configured(subject.carrier):
+        await PipecatEngine.start_outbound_call(subject, ref, "+919876543210", context)
+    return filled[-1]
 
 
-@pytest.mark.usefixtures("bolna_keys")
-async def test_a_dial_with_its_own_first_words_sends_them_as_said_first() -> None:
-    values = await _dial(CallContext(lead_name="Asha", opening=SECOND))
-    assert values["first_words"] == SECOND
+async def test_a_dial_with_its_own_first_words_sends_them_as_said_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    values = await _dial(monkeypatch, lead_name="Asha", opening=SECOND)
     assert values["said"] == SECOND
     assert not values.get("said_2")
 
 
-@pytest.mark.usefixtures("bolna_keys")
-async def test_a_dial_on_the_agents_own_greeting_sends_no_said_first() -> None:
-    values = await _dial(CallContext())
+async def test_a_dial_on_the_agents_own_greeting_sends_no_said_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    values = await _dial(monkeypatch)
     assert not values.get("said") and not values.get("said_2")
 
 

@@ -21,7 +21,7 @@ from apps.api.core.settings import (
     webhook_receiver_missing_keys,
 )
 from apps.api.engine import engine_named, get_engine, reset_engine_cache
-from apps.api.ops.engine_switch import switchable_engines
+from apps.api.ops.config_service import _refuse_breaking_calls
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -73,15 +73,17 @@ async def test_a_database_that_does_not_answer_at_start_leaves_the_servers_own(
     _refused()
 
 
-def test_the_test_double_is_refused_by_name_and_the_screen_offers_the_real_ones(
+def test_the_test_double_is_refused_by_name_and_when_it_is_saved(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     with pytest.raises(ProblemError):
         engine_named("fake")
+    with pytest.raises(ProblemError) as unsaved:
+        _refuse_breaking_calls("engine", "fake")
+    assert unsaved.value.code == "config_value_stops_service"
     monkeypatch.setenv("ENGINE", "fake")
     apply_platform_overrides({})
     _refused()
-    assert set(switchable_engines()) == {"bolna", "pipecat"}
 
 
 def test_a_staging_server_may_run_on_it(monkeypatch: pytest.MonkeyPatch) -> None:

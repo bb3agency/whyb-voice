@@ -96,9 +96,9 @@ _PIN_CARD = BoundedByConstruction(
 #: The promo check (D-943): one report, its findings cut to `call_purpose.MAX_FINDINGS`.
 _ONE_JOURNEY = BoundedByConstruction(
     by=(
-        "one client's numbers, read with LIMIT `campaigns/new_numbers.MAX_NUMBERS`; its forwarded "
-        "lines, capped at `forwarding.models.MAX_LINES`; and its certificates and the phone "
-        "company's list of them, one per slot of `kyc_documents` and one per certificate kind."
+        "one client's numbers, read with LIMIT `campaigns/new_numbers.MAX_NUMBERS`; and its "
+        "certificates and the phone company's list of them, one per slot of `kyc_documents` and "
+        "one per certificate kind."
     )
 )
 _PROMO_FINDINGS = BoundedByConstruction(
@@ -298,12 +298,6 @@ _API_KEY = BoundedByConstruction(
         "most MAX_CIDRS, each a CHECK on api_keys and a max_length on ApiKeyOut."
     )
 )
-_ENGINE_SWITCH = BoundedByConstruction(
-    by="the engines this build has, a fixed set of checks for each, and one short entry for each "
-    "published agent that one press could not move: all of them, since each is still on the "
-    "engine being left and is tried again from this list."
-)
-
 _SETUP_VOICES = BoundedByConstruction(
     by="the voices one provider publishes, held in `platform_voice_catalog`, and the languages "
     "in `whyb_shared.languages`."
@@ -359,21 +353,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/ops/healer/incidents/{incident_id}/retry": _HEALER_INCIDENT,
     "PUT /v1/ops/healer/incidents/{incident_id}/status": _HEALER_INCIDENT,
     "POST /v1/ops/healer/status-posts": _HEALER_INCIDENT,
-    "GET /v1/ops/engine-switch": _ENGINE_SWITCH,
-    "POST /v1/ops/engine-switch": _ENGINE_SWITCH,
-    "POST /v1/ops/engine-switch/pause": _ENGINE_SWITCH,
-    "POST /v1/ops/engine-switch/resume": _ENGINE_SWITCH,
-    "GET /v1/ops/engine-switch/preview": BoundedByConstruction(
-        by="one short row per published agent still to move, which an operator chooses from."
+    "GET /v1/ops/engine-setup/{engine}": BoundedByConstruction(
+        by="the fixed set of steps `ops/engine_setup.readiness` writes out."
     ),
     "GET /v1/ops/engine-setup/{engine}/voices": _SETUP_VOICES,
     "PUT /v1/ops/engine-setup/{engine}/voices": _SETUP_VOICES,
     "POST /v1/ops/engine-setup/{engine}/voices/refresh": _SETUP_VOICES,
     "POST /v1/ops/engine-setup/{engine}/check": BoundedByConstruction(
         by="one answer per account the engine runs on, written out in the route."
-    ),
-    "GET /v1/ops/engine-setup/{engine}/agents": BoundedByConstruction(
-        by="one short row per published agent on that engine, each with its Move back."
     ),
     "GET /v1/admin/numbers/accounts": BoundedByConstruction(
         by="one row per voice platform this deployment holds a key for (`number_accounts`)."
@@ -861,15 +848,10 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     # --- forwarded lines (D-746) ------------------------------------------------------------
     # --- D-1117: one client's way to its new number --------------------------------------
-    "GET /v1/new-number": _ONE_JOURNEY,
-    "POST /v1/new-number/start": _ONE_JOURNEY,
-    "POST /v1/new-number/callers-told": _ONE_JOURNEY,
     "GET /v1/admin/new-numbers/{tenant_id}": _ONE_JOURNEY,
     "POST /v1/admin/new-numbers/{tenant_id}/application": _ONE_JOURNEY,
     "PUT /v1/admin/new-numbers/{tenant_id}/application": _ONE_JOURNEY,
     "POST /v1/admin/new-numbers/{tenant_id}/application/check": _ONE_JOURNEY,
-    "POST /v1/admin/new-numbers/{tenant_id}/numbers/{number_id}/release": _ONE_JOURNEY,
-    "PUT /v1/admin/new-numbers/{tenant_id}/engine": _ONE_JOURNEY,
     "GET /v1/forwarding": BoundedByConstruction(
         by=(
             "lines capped at `forwarding.models.MAX_LINES` per client, refused at create; "
@@ -1104,8 +1086,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/ops/trial-number": BoundedByConstruction(
         by=(
             "the numbers our ONE engine account holds that no client has recorded: what we rent "
-            "on that account, read in one listing (Bolna `GET /phone-numbers/all`; the trunk "
-            "and our own loop list the carrier numbers we configured)."
+            "on that account, read in one listing of the carrier numbers we configured."
         )
     ),
     # --- D-699 Razorpay payments ----------------------------------------------------------
@@ -1177,9 +1158,8 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "GET /v1/numbers/own/cities": BoundedByConstruction(
         by=(
             "one entry per region among one search's Indian numbers "
-            "(`campaigns/own_numbers.available_cities`): India's states and union "
-            "territories on Bolna, and at most `own_numbers.READ_MAX` (200) numbers read on "
-            "our own loop's phone company."
+            "(`campaigns/own_numbers.available_cities`): at most "
+            "`own_numbers.READ_MAX` (200) numbers read on our own loop's phone company."
         )
     ),
     "POST /v1/admin/engine-agents/tenants/{tenant_id}/agent-engine-retirement": (

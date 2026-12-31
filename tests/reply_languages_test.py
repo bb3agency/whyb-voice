@@ -3,8 +3,7 @@
 Up to four languages per agent, its main language first; a new agent starts from the business
 profile's languages, else Telugu then English. The list is the agent's own
 (`agents.language_primary` then `agents.languages_extra`) and is shown on the roster. It
-shapes the prompt and what the engine is sent; what Bolna is sent is
-`tests/bolna_adapter_test.py`'s.
+shapes the prompt and what the engine is sent.
 """
 
 from __future__ import annotations

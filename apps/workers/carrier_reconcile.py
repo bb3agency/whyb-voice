@@ -16,7 +16,7 @@ queue, and yesterday's record of every call on the account.
 WHAT IS NEVER HUNG UP. A call our records hold open, and any call that shares a number with one:
 a person put through by `<Dial>` is a second Plivo call whose number is the first's, and Plivo's
 live list does not say which call a leg belongs to. A call on a number another engine answers
-(Bolna on our Plivo account) is that engine's. A call on one of our numbers with no record of ours
+is that engine's. A call on one of our numbers with no record of ours
 may be one our call service never saw (it was down and the business's phone was rung), so it is
 left for the longest a call can last before it is hung up.
 
@@ -35,7 +35,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from whyb_shared.calling_window import IST
-from whyb_shared.engine_scope import engine_of_handle
+from whyb_shared.engine_scope import engine_of_handle, retired_engine_named
 
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.engine_numbers import platform_lines
@@ -139,9 +139,12 @@ class _Numbers:
         if held is not None:
             ref = str(held[0] or "")
             engine = engine_of_handle(ref, selected=get_settings().engine) if ref else None
-            # An unnamed handle is our own loop's or the fake's: only another engine's name
-            # makes the call that engine's.
-            return "other_engine" if engine not in (None, "fake", records.ENGINE) else "ours"
+            # An unnamed handle is our own loop's or the fake's: only another engine's name, one
+            # we removed included, makes the call that engine's.
+            named = retired_engine_named(ref) is not None
+            return (
+                "other_engine" if named or engine not in (None, "fake", records.ENGINE) else "ours"
+            )
         if self.lines is None:
             async with untenanted_session() as session:
                 self.lines = await platform_lines(session)

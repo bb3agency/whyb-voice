@@ -843,7 +843,7 @@ RLS_EXEMPT_TENANT_COLUMNS = {
     ),
     "platform_secrets": (
         "platform-scoped, admin realm only (PLATFORM-CONFIG §5). Vendor credentials for "
-        "the whole deployment — one Bolna key, one Sarvam key — so there is no tenant "
+        "the whole deployment — one Plivo key, one Sarvam key — so there is no tenant "
         "whose row this could be and it carries no tenant_id. Reachable only behind "
         "`platform:secrets` in the admin realm, and NO route returns plaintext on any "
         "surface: a session gives write access, never read access. What stops PII "
@@ -1291,12 +1291,10 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "agent's display name."
     ),
     "engine_switch_runs": (
-        "platform-scoped, admin realm only (D-1097). One switch of the deployment's voice "
-        "engine and the walk that moves every client's agents across. It carries no tenant_id "
-        "because the engine is one platform fact and the walk crosses every client from an "
-        "untenanted worker session; each agent is moved under its own tenant session. No "
-        "personal data: engine names, counts, and for an agent that could not be moved its "
-        "ids, its display name and our own refusal code and words."
+        "platform-scoped (D-1097). The switches of the deployment's voice engine made while there "
+        "was more than one (D-1408). It carries no tenant_id because the engine is one platform "
+        "fact. No personal data: engine names, counts, and for an agent that could not be moved "
+        "its ids, its display name and our own refusal code and words."
     ),
     "platform_alerts": (
         "platform-scoped, admin realm only (D-591). ONE EPISODE OF ONE ALARM: what "

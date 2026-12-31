@@ -14,7 +14,7 @@ import { problem, renderAdminPage, type RouteAnswer } from "./harness";
  */
 
 const FIELD: ConfigField = {
-  key: "bolna_max_concurrent_calls",
+  key: "pipecat_max_concurrent_calls",
   env_var: "BOLNA_MAX_CONCURRENT_CALLS",
   value: 5,
   source: "default",
@@ -31,9 +31,9 @@ const FIELD: ConfigField = {
   updated_at: null,
   note: null,
   ...SELF_SERVE_PRICE_META,
-  label: "Simultaneous calls on our Bolna account",
-  description: "Calls at once across every client, inbound and outbound. Set what Bolna granted.",
-  details: "The figure Bolna confirmed for our account, with its date (VENDOR-STATED).",
+  label: "Simultaneous calls on our own call loop",
+  description: "Calls at once across every client, inbound and outbound. Set what Plivo granted.",
+  details: "The figure Plivo confirmed for our account, with its date (VENDOR-STATED).",
 };
 
 describe("a console setting", () => {

@@ -25,8 +25,8 @@ log = get_logger(__name__)
 
 #: The largest vendor document an adapter will carry out to the archive.
 #:
-#: DERIVED FROM WHAT THE DOCUMENT IS, not picked: a Bolna execution is its metadata plus
-#: one call's transcript, and the platform refuses to run a call longer than
+#: DERIVED FROM WHAT THE DOCUMENT IS, not picked: a call's record is its metadata plus
+#: one transcript, and the platform refuses to run a call longer than
 #: `CALL_CAP_MAX_S` (one hour). An hour of two-party speech is a few tens of thousands of
 #: characters; Telugu in UTF-8 is three bytes a character, so 1 MiB is roughly an order of
 #: magnitude of headroom over the longest call this platform can produce. Anything past it

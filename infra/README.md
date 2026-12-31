@@ -115,8 +115,8 @@ expiration deletes recordings just as effectively as a rule that names them, and
 exactly the edit someone makes while tidying up storage costs.
 
 **This module does not resolve the erasure-vs-floor tension** in SECURITY-COMPLIANCE §4.
-It cannot: that is an open decision that needs the Bolna erasure commitment from pilot
-gate 12(f). What it does is make the tension *true* rather than aspirational — the
+It cannot: that is an open decision that needs each vendor's deletion terms in writing
+(OPERATIONS §2 gates 12(f) and 36). What it does is make the tension *true* rather than aspirational — the
 certificate's "removed by the object-store lifecycle rule, floored at 90 days" now
 describes something that exists. Note that this makes the erasure position **weaker on
 paper and stronger in fact**: previously the bytes were never deleted at all, so the

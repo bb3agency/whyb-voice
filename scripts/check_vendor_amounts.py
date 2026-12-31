@@ -85,7 +85,6 @@ UNIT_WORDS: Final = frozenset({"inr", "usd", "paise", "cents", "pct"})
 NAMING: Final[Mapping[str, str]] = {
     "vendor_amount": "the currency passed to it",
     "paise_to_inr": "Razorpay's paise, after the payload's own currency was checked",
-    "_usd": "Bolna's dollars (`engine/bolna`)",
 }
 
 #: `(file, key)` read without a naming reader: how many times, and what it is. The count is exact,
@@ -94,9 +93,6 @@ ACCEPTED: Final[Mapping[tuple[str, str], tuple[int, str]]] = {
     # Razorpay: paise, held in fields that say so, with the payment's own currency beside them.
     ("apps/api/billing/payments.py", "amount"): (2, "paise echoed back, compared with paise sent"),
     ("apps/api/billing/razorpay_api.py", "amount"): (3, "paise, kept as `amount_paise`"),
-    # Bolna: what a call was billed is only asked whether it is above nothing.
-    ("apps/api/engine/bolna.py", "cost_breakdown"): (1, "the block; its parts go to `_usd`"),
-    ("apps/api/engine/bolna.py", "cost"): (1, "whether a part was billed at all, never how much"),
     # Cartesia: credits are its own unit, about one a character, and never money.
     ("apps/api/ops/balance_reading.py", "credits"): (1, "credits used, counted against the plan's"),
     # Plivo: the name of a setting's figure, not a field of an answer.

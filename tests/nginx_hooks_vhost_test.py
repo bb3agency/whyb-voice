@@ -1,7 +1,7 @@
 """`hooks.` must not expose a health route, and deleting two lines would not have done it.
 
 The webhook receiver's `/healthz/ready` handler resolves the engine adapter, which imports
-`apps.api.engine.bolna` and `httpx` — measured at 381-435ms on the first call, on the
+`apps.api.engine.pipecat` and `httpx` — measured at 381-435ms on the first call, on the
 service whose entire ack budget is 500ms and whose vendor delivers at most once with no
 retry (D-31). Nothing needs that route on the public hostname: the deploy polls
 `127.0.0.1:8100/healthz` and compose's healthcheck runs inside the container, so both

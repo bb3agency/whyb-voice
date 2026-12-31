@@ -303,34 +303,18 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         "each live agent carries this address at the call service, so saving it "
         f"updates every live agent{_NOW}",
     ),
-    # `get_engine()` sends NEW work to the new engine at once. An agent made on the old one
-    # keeps answering there (`engine.engine_for` reads the engine off its handle) until it is
-    # made again on the new one.
-    # OPERATOR_STEP rather than LIVE_AGENTS: republishing the fleet onto another vendor creates
-    # every agent there afresh while each number still answers at the old one, so it is a move
-    # somebody runs and watches, not a side effect of a save (runbooks/engine-switch.md).
+    # `get_engine()` sends NEW work to it at once. An agent another one made is made again here by
+    # its next publish (`agents.service._on_another_engine`), which a save does not press for it.
     "engine": AppliesRule(
         OPERATOR_STEP,
-        "each live agent stays on the call service that made it. Move them, and their numbers, on "
-        "the Switch engine page.",
+        "each agent the other call service made has to be put live again before it takes calls.",
     ),
-    # Asked wherever an engine other than the selected one would be reached (`engine.in_reach`).
-    "closed_engines": AppliesRule(LIVE),
     "engine_recording_keep_days": AppliesRule(LIVE),
     "rate_floor_assumed_prompt_chars": AppliesRule(LIVE),
     "call_cost_rise_pct": AppliesRule(LIVE),  # workers/call_costs, per check
     "call_cost_rise_min_minutes": AppliesRule(LIVE),
-    # --- Bolna and our own call loop (D-1097) ---
-    # Written into each agent's telephony block at publish.
-    "bolna_telephony_provider": AppliesRule(
-        LIVE_AGENTS, f"saving it moves every live agent on Bolna onto that company{_NOW}"
-    ),
+    # --- our own call loop (D-1097) ---
     # Read inside each dial's intent transaction and per dispatch tick (`engine/dial_lines`).
-    "bolna_max_concurrent_calls": AppliesRule(LIVE),
-    "bolna_low_wallet_usd": AppliesRule(LIVE),
-    # Saving it queues the line's convergence in the save's transaction, and the job reads the
-    # value as committed (`campaigns/platform_line_answer`).
-    "bolna_trial_line_answers": AppliesRule(LIVE),
     "pipecat_max_concurrent_calls": AppliesRule(LIVE),
     "own_loop_places_per_business_pct": AppliesRule(LIVE),
     # Read per dial (`engine/pipecat`) and per transfer (voice-runtime's `carrier_routes`).
@@ -376,13 +360,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "plivo_orphan_grace_minutes": AppliesRule(LIVE),
     "plivo_queued_max_minutes": AppliesRule(LIVE),
     "stopped_agent_silence_seconds": AppliesRule(LIVE),
-    # Written into each agent's document at publish (`engine/bolna`).
-    "bolna_backup_stt_model": AppliesRule(
-        LIVE_AGENTS, f"saving it gives every live agent on Bolna that backup{_NOW}"
-    ),
-    "bolna_backup_llm_model": AppliesRule(
-        LIVE_AGENTS, f"saving it gives every live agent on Bolna that backup{_NOW}"
-    ),
     # Read per search (`worker/in_call_knowledge`).
     "in_call_knowledge_passages": AppliesRule(LIVE),
     "in_call_knowledge_chars": AppliesRule(LIVE),
@@ -463,8 +440,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_second_request_share_pct": AppliesRule(LIVE),
     "own_loop_second_model": AppliesRule(LIVE),
     "own_loop_lookup_filler_ms": AppliesRule(LIVE),
-    # `whyb_shared.config.source_addresses`, per delivery in voice-runtime.
-    "bolna_webhook_source_ips": AppliesRule(LIVE),
     # `engine/carriers.py` reads these per request, and rebuilds its client when the key changed.
     "carrier": AppliesRule(LIVE),
     "plivo_auth_id": AppliesRule(LIVE),
@@ -526,9 +501,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "voice_worker_runs_on": AppliesRule(LIVE),
     "pipecat_cloud_private_key": AppliesRule(LIVE),
     "pipecat_cloud_env_set": AppliesRule(LIVE),
-    "bolna_api_key": AppliesRule(LIVE),
-    # On Bolna these are written into each agent at publish; our own loop is handed them when a
-    # call opens, so there the next call has them.
+    # Our own loop is handed these when a call opens, so the next call has them.
     "own_stack_stt_model": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
     ),
@@ -935,9 +908,6 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         "saving it moves every live agent that waits for hello and has no wait of its own "
         f"onto it; unset, the engine's own wait applies{_NOW}",
     ),
-    "call_acknowledgements": AppliesRule(
-        LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
-    ),
     # Stamped on every agent at publish (`agents/call_handling.platform_settings`).
     "call_nudge_after_seconds": AppliesRule(
         LIVE_AGENTS,
@@ -1071,8 +1041,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # They are classified here, in the SAME table, because there is one question and it
     # should not have two answers in two places.
     #
-    # Read per use by the voice adapters (`engine/own_stack`); a rotation reaches Bolna through
-    # `workers/bolna_keys`.
+    # Read per use by the voice adapters (`engine/own_stack`).
     "cartesia_api_key": AppliesRule(LIVE),
     "sarvam_voice_api_key": AppliesRule(LIVE),
     "gnani_api_key": AppliesRule(LIVE),
@@ -1389,7 +1358,7 @@ def validate_value(field: str, raw: Any) -> Any:
     the `Decimal` exactly.
 
     Raises `ValidationError` — the caller turns it into problem+json with the field's own
-    message, because "engine must be one of fake, bolna" is a sentence an
+    message, because "engine must be one of fake, pipecat" is a sentence an
     operator can act on and "invalid value" is not.
     """
     adapter = _adapter(field)

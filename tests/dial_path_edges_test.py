@@ -25,7 +25,7 @@ from sqlalchemy import text
 from tests.campaign_engine_agents_test import _campaign
 from tests.conftest import create_org_with_receptionist
 from tests.paid_test_call_fixtures import SCRIPT, own_number, paid_account
-from tests.publish_fixtures import bolna_fake
+from tests.publish_fixtures import loop_fake
 from tests.trial_call_placement_test import Line, line  # noqa: F401
 from tests.trial_test_calls_test import _end_trial_calls_of, _trial_tenant, open_hours  # noqa: F401
 from whyb_shared.engine import CallContext
@@ -64,9 +64,9 @@ async def test_the_test_loop_judges_against_the_model_the_agent_answers_calls_on
         own_model, "offerable_own_models", lambda: (chosen, get_settings().in_call_model_default)
     )
     tenant_id, agent_id = await _tenant()
-    bolna = bolna_fake()
+    ours = loop_fake()
 
-    assert await agent_in_call_model(tenant_id, agent_id, bolna) == (
+    assert await agent_in_call_model(tenant_id, agent_id, ours) == (
         get_settings().in_call_model_default
     )
     async with tenant_session(tenant_id) as session:
@@ -74,7 +74,7 @@ async def test_the_test_loop_judges_against_the_model_the_agent_answers_calls_on
             text("UPDATE agents SET engine_model_id = :m WHERE id = :a"),
             {"m": own_model_choice_id(chosen), "a": agent_id},
         )
-    assert await agent_in_call_model(tenant_id, agent_id, bolna) == chosen
+    assert await agent_in_call_model(tenant_id, agent_id, ours) == chosen
     assert await agent_in_call_model(tenant_id, agent_id, FakeEngine()) is None
 
 

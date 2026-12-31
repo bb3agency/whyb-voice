@@ -1,7 +1,7 @@
 """What a publish refuses before the vendor write, and what its read-back refuses after it.
 
 `agents/engine_limits.refuse_over_engine_limits` refuses an agent that dials with no first
-words (Bolna and our own loop need an opening to place a call), and
+words (our own loop needs an opening to place a call), and
 `refuse_unpriced_engine` refuses a publish on an engine whose base minute has no attested
 rate (hard rule 7). Both run before any vendor call. `agents/verification.judge` refuses an
 agent the engine holds without the confidentiality rule or the truthful-answer rule.
@@ -22,7 +22,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine.fake import FakeEngine
 from tests.agent_config_fixtures import _cfg
 from tests.hosted_voice_fakes import selected
-from tests.publish_fixtures import _agent_with_script, bolna_fake
+from tests.publish_fixtures import _agent_with_script, loop_fake
 from whyb_shared.engine import (
     CONFIDENTIALITY_MARKER,
     TRUTHFUL_ANSWER_MARKER,
@@ -47,8 +47,8 @@ class _CountingEngine(FakeEngine):
         await super().update_agent(ref, cfg)
 
 
-def _counting_bolna() -> _CountingEngine:
-    return _CountingEngine(name="bolna", capabilities=bolna_fake().capabilities)
+def _counting_loop() -> _CountingEngine:
+    return _CountingEngine(name="pipecat", capabilities=loop_fake().capabilities)
 
 
 async def _unpriced(session: Any, *, engine: str, rate_key: str, at: Any) -> bool:
@@ -62,17 +62,17 @@ async def _unpriced(session: Any, *, engine: str, rate_key: str, at: Any) -> boo
 def test_an_agent_that_dials_with_no_opening_line_cannot_publish(direction: str) -> None:
     cfg = _cfg(direction=direction, opening_line="")
     with pytest.raises(ProblemError) as caught:
-        refuse_over_engine_limits(bolna_fake(), cfg)
+        refuse_over_engine_limits(loop_fake(), cfg)
     assert caught.value.code == OPENING_REQUIRED
     assert "Bolna" not in f"{caught.value.title} {caught.value.detail}"
 
 
 def test_an_inbound_agent_with_no_opening_line_publishes() -> None:
-    refuse_over_engine_limits(bolna_fake(), _cfg(direction="inbound", opening_line=""))
+    refuse_over_engine_limits(loop_fake(), _cfg(direction="inbound", opening_line=""))
 
 
 def test_a_prompt_of_any_length_publishes_where_the_engine_sets_no_ceiling() -> None:
-    refuse_over_engine_limits(bolna_fake(), _cfg(system_prompt="word " * 10_000))
+    refuse_over_engine_limits(loop_fake(), _cfg(system_prompt="word " * 10_000))
 
 
 # --- an unpriced minute refuses before the vendor --------------------------------------
@@ -83,7 +83,7 @@ async def test_publish_refuses_while_the_platform_minute_is_unpriced(
 ) -> None:
     monkeypatch.setattr(engine_limits, "engine_minute_is_billable", _unpriced)
     tenant_id, agent_id = await _agent_with_script("Greet in Telugu, then book.")
-    engine = _counting_bolna()
+    engine = _counting_loop()
     with selected(engine), pytest.raises(ProblemError) as caught:
         async with tenant_session(tenant_id) as session:
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
@@ -105,7 +105,7 @@ async def test_an_unpriced_minute_tells_the_client_plainly_and_the_operator_by_a
     monkeypatch.setattr(engine_limits, "alert", _alert)
     with pytest.raises(ProblemError) as caught:
         async with tenant_session(uuid.uuid4()) as session:
-            await engine_limits.refuse_unpriced_engine(session, _counting_bolna())
+            await engine_limits.refuse_unpriced_engine(session, _counting_loop())
 
     client_text = " ".join(
         str(part) for part in (caught.value.title, caught.value.detail, caught.value.remediation)
@@ -123,7 +123,7 @@ async def test_an_unpriced_minute_tells_the_client_plainly_and_the_operator_by_a
 
 def _snapshot(cfg: AgentConfig, prompt: str) -> AgentSnapshot:
     return AgentSnapshot(
-        engine_agent_ref="bolna:ag_test",
+        engine_agent_ref="pipecat:ag_test",
         system_prompt=prompt,
         system_prompt_readable=True,
         greeting=cfg.opening_line,
@@ -134,7 +134,7 @@ def _snapshot(cfg: AgentConfig, prompt: str) -> AgentSnapshot:
 
 def test_a_held_prompt_with_both_rules_is_applied() -> None:
     cfg = _cfg(direction="inbound")
-    verdict = judge(bolna_fake(), cfg, _snapshot(cfg, compose_engine_prompt(cfg)))
+    verdict = judge(loop_fake(), cfg, _snapshot(cfg, compose_engine_prompt(cfg)))
     assert verdict.state == "applied"
 
 
@@ -143,5 +143,5 @@ def test_instructions_read_back_without_a_rule_are_refused(marker: str) -> None:
     cfg = _cfg(direction="inbound")
     held = compose_engine_prompt(cfg)
     assert marker in held
-    verdict = judge(bolna_fake(), cfg, _snapshot(cfg, held.replace(marker, "")))
+    verdict = judge(loop_fake(), cfg, _snapshot(cfg, held.replace(marker, "")))
     assert verdict.state == "not_applied"

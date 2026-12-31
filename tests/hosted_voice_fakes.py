@@ -14,9 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from apps.api.agents.hosted_voices import STUDIO_VOICE_PROVIDER, hosted_voice_id
-from apps.api.core.errors import ProblemError
 from apps.api.db.session import admin_session
-from apps.api.engine.bolna import BOLNA_CAPABILITIES
 from apps.api.engine.catalogue import (
     HostedVoice,
     HostedVoiceListing,
@@ -26,6 +24,7 @@ from apps.api.engine.catalogue import (
 )
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.own_stack import CLEAR_PROVIDER, clear_voice_id
+from apps.api.engine.pipecat import PIPECAT_CAPABILITIES
 from sqlalchemy import text
 from whyb_shared.engine import AgentConfig, AgentSnapshot, ByokVoiceTuning, EngineAgentRef
 
@@ -36,7 +35,7 @@ OFF_KEY = OwnVoiceKeyState(enabled=False, scope=None, complete=False, using="non
 
 
 class HostingEngine(FakeEngine):
-    """A `HostsVoices` engine named `bolna`, recording what it was sent, with each agent's
+    """A `HostsVoices` engine named `pipecat`, recording what it was sent, with each agent's
     own-voice-key switch held as the vendor would hold it."""
 
     def __init__(
@@ -49,7 +48,7 @@ class HostingEngine(FakeEngine):
         key_state: OwnVoiceKeyState = READY_KEY,
         **kw: Any,
     ) -> None:
-        super().__init__(name="bolna", capabilities=BOLNA_CAPABILITIES, **kw)
+        super().__init__(name="pipecat", capabilities=PIPECAT_CAPABILITIES, **kw)
         self.hosted = hosted or []
         #: Voices listed in a tier the adapter does not read, by the vendor's word.
         self.unread_bands: dict[str, int] = {}
@@ -66,10 +65,6 @@ class HostingEngine(FakeEngine):
         self.own_keys_listed = 0
         #: Each agent's `byok`, as ours: True on our voice key. Unset agents read as None.
         self.own_voice_key: dict[str, bool] = {}
-        #: Refs whose switch the vendor refuses to change (a failed PATCH).
-        self.refuse_switch: set[str] = set()
-        #: Refs whose switch reads back unchanged however it is set.
-        self.stuck_switch: set[str] = set()
 
     async def create_agent(self, cfg: AgentConfig) -> EngineAgentRef:
         self.sent.append(cfg)
@@ -87,14 +82,6 @@ class HostingEngine(FakeEngine):
     async def get_agent(self, ref: EngineAgentRef) -> AgentSnapshot:
         snapshot = await super().get_agent(ref)
         return snapshot.model_copy(update={"engine_own_voice_key": self.own_voice_key.get(ref)})
-
-    async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
-        if ref in self.refuse_switch:
-            raise ProblemError(
-                kind="dependency", code="engine_rejected", title="refused", detail="refused"
-            )
-        if ref not in self.stuck_switch:
-            self.own_voice_key[ref] = on
 
     async def delete_agent(self, ref: EngineAgentRef) -> None:
         self.deleted.append(ref)

@@ -491,9 +491,6 @@ async def test_the_set_up_page_shows_the_last_reading(
         assert (body["warning"], body["critical"]) == (2000, 500)
         assert body["read_at"] is not None and body["failures"] == 0
 
-        other = await http.get("/v1/ops/engine-setup/bolna/carrier-balance", headers=headers)
-        assert other.status_code == 404
-
 
 # --- each call's charge ---------------------------------------------------------------------
 

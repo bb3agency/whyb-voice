@@ -4,8 +4,8 @@ Two defects, one seam. `whyb_shared.languages` declared what the SPEECH STACK ca
 — 23 languages Sarvam's STT can transcribe, 11 its TTS can speak — and nothing consumed
 it, so the three tags the product actually sells were spelled independently in seven
 places (`agents/voices.Language`, `agents/voice_sync._PRODUCT_LANGUAGES`,
-`copilot/agent_actions._LANGUAGES` plus a second label table, `engine/bolna.
-_VOICE_LANGUAGES`, `admin/routes.CreateOrgIn.language`, `tenancy/signup_routes.Language`,
+`copilot/agent_actions._LANGUAGES` plus a second label table, an engine adapter's,
+`admin/routes.CreateOrgIn.language`, `tenancy/signup_routes.Language`,
 and three tables of labels across the frontend), none derived from another. Meanwhile
 `agents.language_primary` was a bare `Text` column with no CHECK and a `str` on the wire,
 so the API would accept and store `xx-IN`.
@@ -210,11 +210,6 @@ TAG_SPELLING_ALLOWED: dict[str, str] = {
     "apps/api/agents/languages.py": (
         "the `Literal` Pydantic turns into the OpenAPI enum, which cannot be computed — "
         "pinned to `offered_language_tags()` by the first test in this file"
-    ),
-    "apps/api/engine/fake.py": (
-        "the fake engine's stand-in for a VENDOR's voice listing. Those strings belong to "
-        "the simulated vendor payload (hard rule 2), not to our offer — a fake that read "
-        "our declaration could not model a vendor whose list disagrees with it"
     ),
     "apps/api/tenancy/models.py": (
         "the languages OUR SCREENS are written in, which are the ones somebody has written the "

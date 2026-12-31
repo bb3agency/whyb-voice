@@ -1,6 +1,5 @@
-"""Our call rules (D-850): the call frame `CALL_INSTRUCTIONS`, which every agent on Bolna and on
-our own call loop runs on, and the opening rule our composed prompt carries. That the frame
-reaches a Bolna call is `tests/bolna_adapter_test.py`'s."""
+"""Our call rules (D-850): the call frame `CALL_INSTRUCTIONS`, which every agent on our own
+call loop runs on, and the opening rule our composed prompt carries."""
 
 from __future__ import annotations
 

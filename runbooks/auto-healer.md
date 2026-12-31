@@ -73,10 +73,7 @@ Most of an agent's recent real calls failed or ended inside ten seconds. The pla
 
 1. repairs the agent's own settings and in-call actions once;
 2. if calls still fail fifteen minutes later, holds the line: callers are handed to the
-   client's backup phone where the line can do it (on Bolna a number of our own Plivo
-   account is pointed at that phone by Plivo and given back as it was on restore,
-   `healer_carrier_forward_refused` if Plivo will not; every other Bolna number reaches the
-   agent, told to hand each caller over; `docs/ENGINE-PARITY.md`),
+   client's backup phone where the line can do it,
    otherwise they hear the neutral can't-take-your-call sentence; the agent's running
    campaigns are paused under `campaigns.paused_by_heal_id`; the client is told by
    dashboard notice, email and (once H-1 is closed) WhatsApp;
@@ -265,32 +262,25 @@ each replay showed, and one proposed rule:
   every client's agents, which are published again at once. Its calls are watched like any other's.
 - **Dismiss** changes no agent. If callers hear it again after that, the repairs start over.
 
-It closes by itself once nothing is left to decide. After an engine switch it closes as
-`no_longer_judged`, because the calls it was opened for say nothing about the new engine. Pause it with
+It closes by itself once nothing is left to decide. Pause it with
 `healer_paused_playbooks=call_mistake_reaching`. A rule given to every agent is listed under "Rules
 every agent has" on the same page, with **Take it out** (step-up), which publishes them all again.
 
-## 3. Every line on one engine (`engine_platform_outage`)
+## 3. Every line at once (`engine_platform_outage`)
 
-Several clients' lines on one engine broke together, that engine failed twice its spike
-threshold of requests in ten minutes.
-Each engine is judged apart: the selected one, every engine an agent, line or campaign has not
-been moved off yet (D-1097), and any engine that failed a request in the window. Calls are
-never moved to another engine by themselves (`engine-switch.md` §8). The playbook
-`engine_outage` opens one incident per engine (`engine_outage:<engine>`; the healer screen
-names the engine beside the problem), posts "Calls are not connecting for some customers" on
-the status page, holds the answering lines of the agents on that engine only, pauses their
-running campaigns and pages. Every five minutes it retries the holds the engine refused and
-checks that same engine for fifteen quiet minutes; then it gives back the lines it held and
-marks the status post resolved. Dials are held per engine too (`engine/outage.py`), so
-campaigns on a healthy engine keep dialling. An incident opened before outages were kept per
-engine (`engine_outage:platform`) is read as the engine selected when it opened.
+Several clients' lines broke together, or our call loop failed twice its spike threshold of
+requests in ten minutes. The playbook `engine_outage` opens one incident
+(`engine_outage:pipecat`), posts "Calls are not connecting for some customers" on
+the status page, holds the answering lines, pauses their
+running campaigns and pages. Every five minutes it retries the holds that were refused and
+checks the loop for fifteen quiet minutes; then it gives back the lines it held and
+marks the status post resolved. Dials are held meanwhile (`engine/outage.py`).
 
-What you do: confirm with that engine's own status, and keep the status page title
+What you do: find which part failed and what mends it (`calls-stopped.md` §9), and keep the status page title
 honest: on `/admin/ops/healer`, the outage problem's **Change what the public reads** (or **Take it off the status page**). Do not resolve it by hand while the
 platform is still failing: the holds would be lifted onto a dead platform.
 
-### 3a. The same engine, when it is our own call loop
+### 3a. What counts as a failure of the loop
 
 A loop that is down fails no request we could count, so every look at it that finds it down
 (`read_voice_loop`, six a minute) counts as one failure of `pipecat`, as does a call it never took,
@@ -346,7 +336,6 @@ Do these once on production with an agent of our own, and write the date beside 
 | L-4 | Stop the loop for five minutes and ring | The backup phone rings or the line is busy, never silence; the outage opens, and closes fifteen minutes after the loop is back |
 | L-5 | Save a wrong Cartesia key, then call a Studio agent | The caller hears the stand-in voice; the agent moves to a Clear voice; with the right key saved it goes back |
 | L-6 | Save a wrong loop secret in the Pipecat Cloud secret set and ring | The problem opens within five minutes, the healer sends the right one, and the next call is answered |
-| L-7 | On Bolna, hold a line whose number is on our Plivo account | Plivo rings the backup phone; after the restore the number is on Bolna's application again |
 
 ## 4. An incident needs a person (`healer_needs_person`)
 

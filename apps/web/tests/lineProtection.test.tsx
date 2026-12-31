@@ -70,7 +70,6 @@ function routes(over: Routes = {}): Routes {
       phone_e164: null,
       updated_at: null,
       forwarding_supported: true,
-      forwarding_best_effort: false,
     },
     "/v1/healer/proposals?days=30&limit=20": { pending: 1, items: [PROPOSAL] },
     ...over,
@@ -120,22 +119,6 @@ describe("the client's line protection screen", () => {
     );
   });
 
-  it("says when callers are passed on by the agent itself, which a broken one may not do", async () => {
-    await renderClientPage(
-      <LineProtectionPage />,
-      routes({
-        "/v1/healer/fallback-phone": {
-          phone_e164: null,
-          updated_at: null,
-          forwarding_supported: true,
-          forwarding_best_effort: true,
-        },
-      }),
-    );
-    expect(await screen.findByText(/it tries to pass callers to/)).toBeTruthy();
-    expect(screen.queryByText(/calls ring/)).toBeNull();
-  });
-
   it("refuses a number that is not an Indian mobile before sending it", async () => {
     const { calls } = await renderClientPage(<LineProtectionPage />, routes());
     fireEvent.click(await backupPhone());
@@ -158,7 +141,6 @@ describe("the client's line protection screen", () => {
           phone_e164: "+919876543210",
           updated_at: "2026-10-09T05:00:00Z",
           forwarding_supported: true,
-          forwarding_best_effort: false,
         },
       }),
     );
@@ -177,7 +159,6 @@ describe("the client's line protection screen", () => {
       phone_e164: "+919000000010",
       updated_at: "2026-10-09T05:00:00Z",
       forwarding_supported: true,
-      forwarding_best_effort: false,
     };
     const { calls } = await renderClientPage(
       <ToastProvider>

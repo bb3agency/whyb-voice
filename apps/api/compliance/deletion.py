@@ -335,14 +335,14 @@ COMPLAINT_OUTCOME: Final = "retained_until_complaint_closed"
 #: request can locate at all.
 UNIDENTIFIED_OUTCOME: Final = "unidentified_caller_not_matchable"
 
-#: A VOICE PLATFORM THAT RAN THE CALL. Our record of the call (call row, turns, outcome)
-#: is in our database and the erasure reaches it, and a call on our own loop has no other.
-#: Bolna documents no deletion of one call:
-#: its only deletion is a whole agent with "ALL agent data including all batches, all
-#: executions" (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/agent/v2/
-#: delete.md`), which would erase every other caller of that agent. So each erasure writes
-#: to its support address quoting the call ids (`processor_erasure.MANUAL_ERASURE_ENGINES`),
-#: and the `voice_engine_manual` task carries the answer.
+#: A VOICE PLATFORM THAT RAN THE CALL. Our record of the call (call row, turns, outcome) is in our
+#: database and the erasure reaches it, and a call on our own loop has no other. Bolna, which may
+#: have run an old call, documents no deletion of one call: its only deletion is a whole agent with
+#: "ALL agent data including all batches, all executions" (its docs,
+#: `api-reference/agent/v2/delete.md`, read 2 Dec 2026; our copy is `bolna-findings/` at commit
+#: 904a6d7c1), which would erase every other caller of that agent. So each erasure writes to its
+#: support address quoting the call ids (`processor_erasure.MANUAL_ERASURE_ENGINES`), and the
+#: `voice_engine_manual` task carries the answer.
 #:
 #: The PROOF's `engine_deletion: "unconfirmed_pending_vendor_api"` is a separate, durable
 #: wire token and is not renamed (hard rule 4 forbids back-filling proofs already issued).
@@ -735,8 +735,7 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
             "until the task for this request records the platform's confirmation."
         ),
         # `apps/web/src/lib/legal/subprocessors.ts` is the client-facing copy this entry
-        # must agree with. Bolna's deletion: bolna-findings/snapshots/2026-12-02/pages/docs/
-        # api-reference/agent/v2/delete.md; its support address: getting-help.md:49.
+        # must agree with.
         authority=(
             "DPDP §8(7) storage limitation and §12(3) erasure, read against the voice "
             "platform's published API documentation, which offers no deletion of one call. "

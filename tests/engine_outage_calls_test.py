@@ -24,7 +24,6 @@ from apps.api.crm import live_calls
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import vendor_http
-from apps.api.engine.bolna import BASE_URL, BolnaEngine
 from apps.api.engine.fake import FakeEngine
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.workers import call_timeline, engine_outage, pipeline
@@ -34,6 +33,7 @@ from arq import Retry
 from arq.worker import Function
 from sqlalchemy import text
 from tests.call_fixtures import routed_tenant as _routed_tenant
+from tests.engine_subjects.pipecat import over_carrier
 from whyb_shared.engine import ExecutionListing, ExecutionSnapshot
 
 RUN = uuid.uuid4().hex[:10]
@@ -64,17 +64,6 @@ class _Alerts:
 # --- the adapter: a timeout and a refused connection are the platform not answering --------
 
 
-def _bolna(handler: Any) -> BolnaEngine:
-    return BolnaEngine(
-        api_key="bn_test",
-        client=httpx.AsyncClient(
-            base_url=BASE_URL,
-            headers={"Authorization": "Bearer bn_test"},
-            transport=httpx.MockTransport(handler),
-        ),
-    )
-
-
 @pytest.mark.parametrize(
     "failure",
     [httpx.ReadTimeout("slow"), httpx.ConnectError("refused")],
@@ -92,7 +81,7 @@ async def test_a_request_the_platform_never_answers_reads_as_an_outage(
         raise failure
 
     with pytest.raises(ProblemError) as raised:
-        await _bolna(handler).get_execution("bolna:out_live1")
+        await over_carrier(handler).get_execution("out_live1")
 
     assert raised.value.code == "engine_unreachable"
     assert engine_outage.engine_unavailable(raised.value) is True

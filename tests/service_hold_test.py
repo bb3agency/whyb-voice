@@ -137,7 +137,6 @@ def test_a_word_of_credit_alone_is_believed_only_where_statuses_are_shared() -> 
 
 def test_what_a_call_needs_is_what_has_no_stand_in() -> None:
     assert needed_for_calls("pipecat") == {"gemini", "sarvam", "plivo"}
-    assert needed_for_calls("bolna") == {"gemini", "sarvam", "bolna"}
     assert needed_for_calls("fake") == frozenset()
 
 

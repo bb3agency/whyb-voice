@@ -36,8 +36,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine.bolna import BolnaEngine
 from apps.api.engine.own_stack import ran_on
+from apps.api.engine.pipecat import PipecatEngine
 from apps.api.ops.engine_minute_routes import _row
 from apps.workers import pipeline
 from sqlalchemy import text
@@ -53,7 +53,7 @@ from whyb_shared.engine import ExecutionSnapshot, HandoffLeg, PhoneLeg
 from whyb_shared.events import CallBackupUsage, CallBilling, CallLlmUsage
 
 _NOTE = "own-key-engine-money-test fixture"
-OWN_KEY = ("bolna", "pipecat")
+OWN_KEY = ("pipecat",)
 MODEL = "gemini-3.1-flash-lite"
 
 
@@ -142,7 +142,7 @@ def test_both_rungs_are_sold_and_the_platform_minute_is_not(engine: str) -> None
 
 
 def test_the_new_engines_always_answer_on_our_model() -> None:
-    assert own_model_on(BolnaEngine(api_key="x"))
+    assert own_model_on(PipecatEngine())
 
 
 # --- metering -------------------------------------------------------------------------------
@@ -151,8 +151,7 @@ def test_the_new_engines_always_answer_on_our_model() -> None:
 @pytest.mark.parametrize(
     ("engine", "rate_key", "minutes", "cost"),
     [
-        # 65 seconds: two whole minutes at Bolna, three 30-second steps on our own loop.
-        ("bolna", "studio", "2", "7.80"),
+        # 65 seconds: three 30-second steps.
         ("pipecat", "studio", "1.5", "5.85"),
         ("pipecat", "byok_llm_voice", "1.5", "5.85"),
     ],
@@ -265,8 +264,8 @@ async def _unpriced_rows(tenant_id: UUID) -> int:
 
 
 async def test_an_unattested_minute_is_unpriced_and_never_free(clean_prices: None) -> None:
-    tenant_id, call_id, ref = await _call_on("bolna", "studio")
-    await pipeline._meter(tenant_id, call_id, _no_tokens(_snapshot("bolna", ref, call_id, 65)))
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    await pipeline._meter(tenant_id, call_id, _no_tokens(_snapshot("pipecat", ref, call_id, 65)))
     _qty, unit, meta = (await _usage(tenant_id, call_id))["platform_min"]
     assert unit is None
     assert meta["inr_per_min"] is None
@@ -306,9 +305,9 @@ async def test_a_caller_told_that_the_call_cannot_be_taken_costs_the_client_noth
 ) -> None:
     """An account out of credit has its callers turned away. Charged for each, it would go
     deeper into debt with every caller it turns away, without end."""
-    await _attest("bolna", "studio", "3.90")
-    tenant_id, call_id, ref = await _call_on("bolna", "studio")
-    snapshot = _snapshot("bolna", ref, call_id, 12)
+    await _attest("pipecat", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+    snapshot = _snapshot("pipecat", ref, call_id, 12)
     if how == "the engine says so":
         snapshot = snapshot.model_copy(update={"turned_away": True})
     else:
@@ -324,7 +323,7 @@ async def test_a_caller_told_that_the_call_cannot_be_taken_costs_the_client_noth
     assert await _debits(tenant_id) == 0
     rows = await _usage(tenant_id, call_id)
     qty, unit, meta = rows["platform_min"]
-    assert unit is not None and (qty * unit).quantize(Decimal("0.01")) == Decimal("3.90")
+    assert unit is not None and (qty * unit).quantize(Decimal("0.01")) == Decimal("1.95")
     assert meta["turned_away"] is True
     async with tenant_session(tenant_id) as session:
         used = (
@@ -338,8 +337,8 @@ async def test_a_caller_told_of_maintenance_costs_the_client_nothing(
     clean_prices: None, engine_says: bool | None, charged: bool
 ) -> None:
     """Our record of the window places the call only where the engine does not say who answered."""
-    await _attest("bolna", "studio", "3.90")
-    tenant_id, call_id, ref = await _call_on("bolna", "studio")
+    await _attest("pipecat", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
     async with tenant_session(tenant_id) as session:
         await session.execute(text("UPDATE calls SET direction = 'inbound'"))
     # In a year of its own: the table is the whole platform's.
@@ -358,7 +357,7 @@ async def test_a_caller_told_of_maintenance_costs_the_client_nothing(
                 "to": began + timedelta(seconds=1),
             },
         )
-    snapshot = _snapshot("bolna", ref, call_id, 12).model_copy(
+    snapshot = _snapshot("pipecat", ref, call_id, 12).model_copy(
         update={
             "started_at": began,
             "ended_at": began + timedelta(seconds=12),
@@ -376,8 +375,8 @@ async def test_a_caller_told_of_maintenance_costs_the_client_nothing(
 
 
 async def test_a_call_from_before_the_agent_was_stopped_is_charged(clean_prices: None) -> None:
-    await _attest("bolna", "studio", "3.90")
-    tenant_id, call_id, ref = await _call_on("bolna", "studio")
+    await _attest("pipecat", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
     async with tenant_session(tenant_id) as session:
         await session.execute(text("UPDATE calls SET direction = 'inbound'"))
         await session.execute(
@@ -385,7 +384,7 @@ async def test_a_call_from_before_the_agent_was_stopped_is_charged(clean_prices:
                 "UPDATE agents SET inbound_silenced_at = now(), inbound_silence_reason = 'credits'"
             )
         )
-    assert await pipeline._meter(tenant_id, call_id, _snapshot("bolna", ref, call_id, 65)) > 0
+    assert await pipeline._meter(tenant_id, call_id, _snapshot("pipecat", ref, call_id, 65)) > 0
     assert await _debits(tenant_id) < 0
 
 
@@ -428,7 +427,7 @@ BACKUPS = [
 async def test_what_a_backup_served_is_our_cost_at_its_attested_price_and_not_the_clients(
     clean_prices: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await _attest("bolna", "studio", "3.90")
+    await _attest("pipecat", "studio", "3.90")
     alarms: list[str] = []
     monkeypatch.setattr(pipeline, "alert", lambda _stage, code, **_: alarms.append(code))
     rates.install_inr_llm_price_attestations(
@@ -446,8 +445,8 @@ async def test_what_a_backup_served_is_our_cost_at_its_attested_price_and_not_th
     billed: list[object] = []
     try:
         for backups in ([], BACKUPS):
-            tenant_id, call_id, ref = await _call_on("bolna", "studio")
-            snapshot = _snapshot("bolna", ref, call_id, 65)
+            tenant_id, call_id, ref = await _call_on("pipecat", "studio")
+            snapshot = _snapshot("pipecat", ref, call_id, 65)
             snapshot = snapshot.model_copy(update={"backup_usage": backups})
             assert await pipeline._meter(tenant_id, call_id, snapshot) > 0
             # A second settlement writes nothing more.
@@ -588,15 +587,15 @@ async def test_what_the_stand_in_voice_said_is_its_own_leg_never_at_the_studio_v
 async def test_publishing_opens_on_the_clear_rate_and_takes_no_platform_rate(
     clean_prices: None,
 ) -> None:
-    engine = BolnaEngine(api_key="x")
+    engine = PipecatEngine()
     async with untenanted_session() as session:
         with pytest.raises(ProblemError) as refused:
             await refuse_unpriced_engine(session, engine)
     assert refused.value.code == "engine_minute_unpriced"
     with pytest.raises(ProblemError) as unknown:
-        await _attest("bolna", "platform", "1.00")
+        await _attest("pipecat", "platform", "1.00")
     assert unknown.value.code == "engine_minute_price_unknown_rate_key"
-    await _attest("bolna", "studio", "3.90")
+    await _attest("pipecat", "studio", "3.90")
     async with untenanted_session() as session:
         await refuse_unpriced_engine(session, engine)
 
@@ -620,17 +619,13 @@ def test_the_price_screen_lists_the_parts_of_each_minute(engine: str) -> None:
 def test_the_floors_are_the_published_parts_plus_our_model() -> None:
     inputs = _inputs()
     model = own_model_floor_inr_per_min(MODEL, prompt_tokens=4000)
-    bolna, loop = (
-        cost_floor_inr_per_min(
-            "clear", engine=engine, own_model=MODEL, own_model_prompt_tokens=4000, inputs=inputs
-        )
-        for engine in OWN_KEY
+    loop = cost_floor_inr_per_min(
+        "clear", engine="pipecat", own_model=MODEL, own_model_prompt_tokens=4000, inputs=inputs
     )
-    # Bolna: $0.02 at 95 + line 0.376 + hearing 0.49 + 540 characters at 2.00 a thousand.
-    assert bolna == (Decimal("3.846") + model).quantize(Decimal("0.0001"))
-    # On our own server the loop's minute has no hosting part: the server is a monthly bill.
-    assert bolna - loop == Decimal("1.9000")
-    # On Pipecat Cloud it is the operator's attested minute with a call on it.
+    # Line 0.376 + hearing 0.49 + 540 characters at 2.00 a thousand. On our own server the minute
+    # has no hosting part: the server is a monthly bill.
+    assert loop == (Decimal("1.946") + model).quantize(Decimal("0.0001"))
+    # On Pipecat Cloud it is the operator's attested minute with a call on it, in dollars at 95.
     hosted = cost_floor_inr_per_min(
         "clear",
         engine="pipecat",
@@ -638,7 +633,7 @@ def test_the_floors_are_the_published_parts_plus_our_model() -> None:
         own_model_prompt_tokens=4000,
         inputs=replace(inputs, loop_hosted=True, loop_session_usd_min=Decimal("0.01")),
     )
-    assert bolna - hosted == Decimal("0.9500")
+    assert hosted - loop == Decimal("0.9500")
 
 
 @pytest.mark.parametrize("engine", OWN_KEY)
@@ -781,14 +776,14 @@ async def test_what_a_late_report_adds_is_our_cost_once_and_never_the_clients(
 async def test_a_late_report_after_midnight_on_the_first_leaves_a_call_in_its_own_month(
     clean_prices: None,
 ) -> None:
-    """Bolna dates a call's end by its record's last change. A report from the new month, of a
+    """A call's end may be dated by its record's last change. A report from the new month, of a
     call whose charge was written after midnight too, showed that one charge in both months."""
-    await _attest("bolna", "studio", "3.90")
-    tenant_id, call_id, ref = await _call_on("bolna", "studio")
+    await _attest("pipecat", "studio", "3.90")
+    tenant_id, call_id, ref = await _call_on("pipecat", "studio")
     this_month = current_billing_month()
     begins = ist_month_window(this_month)[0]
     last_month = ist_billing_month(begins - timedelta(seconds=1))
-    base = _snapshot("bolna", ref, call_id, 65)
+    base = _snapshot("pipecat", ref, call_id, 65)
     first = base.model_copy(update={"ended_at": begins - timedelta(seconds=20), "llm_usage": None})
     later = base.model_copy(update={"ended_at": begins + timedelta(seconds=90)})
 

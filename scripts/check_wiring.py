@@ -177,6 +177,10 @@ UNWIRED_BASELINE: dict[str, str] = {
     "EngineAgentRoute.call_start_secret_dek_wrapped": _D1124_REASON,
     "EngineAgentRoute.call_start_secret_kek_version": _D1124_REASON,
     "EngineAgentRoute.call_start_secret_nonce": _D1124_REASON,
+    "EngineAgentRoute.left_at": (
+        "D-1408: when an agent moved to another engine, of which there is none now. Kept with its "
+        "rows under hard rule 8's two-step; closes with the next release's migration that drops it"
+    ),
     "EngineAgentRoute.facts_digest": _D1124_REASON,
     "EngineAgentRoute.facts_kb_ref": _D1124_REASON,
     "EngineAgentRoute.kb_drift_checked_at": _D1124_REASON,
@@ -211,6 +215,7 @@ UNWIRED_BASELINE: dict[str, str] = {
     "TenantEngineWorkspace.agent_allowance": _D1124_REASON,
     "TenantEngineWorkspace.business_checked_at": _D1124_REASON,
     "TenantEngineWorkspace.business_document_id": _D1124_REASON,
+    "TenantEngineWorkspace.business_review_note": _D1124_REASON,
     "TenantEngineWorkspace.external_ref": _D1124_REASON,
     "TenantEngineWorkspace.last_error_code": _D1124_REASON,
     "TenantEngineWorkspace.own_model_checked_at": _D1124_REASON,
@@ -308,7 +313,7 @@ UNWIRED_BASELINE: dict[str, str] = {
         "adapter gains a staging clone (pilot gate 5)"
     ),
     "Campaign.engine_campaign_ref": (
-        "the id Bolna's own campaign object would carry. TRD §5 lists engine campaigns "
+        "the id an engine's own campaign object would carry. TRD §5 lists engine campaigns "
         "as UNVERIFIED, so dispatch runs in our layer and writes nothing here; closes "
         "with the campaign built-in verification or is dropped in a two-step (rule 8)"
     ),

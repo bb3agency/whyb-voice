@@ -254,8 +254,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # burst of them on old references is a signing-secret question.
     "kyc_webhook_expired_run": "attention",
     "engine_number_not_linked": "attention",
-    # The old engine has let the number go and the new one has not taken it.
-    "number_not_moved": "page",
     "engine_number_purchase_unusable": "attention",
     "engine_publish_not_applied": "attention",
     "number_provisioning_not_configured": "attention",
@@ -341,11 +339,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A line or campaign left on its previous config while its agent's change went out:
     # after a notice switch, its calls may say a notice that is off or miss one that is on.
     "holder_republish_failed": "attention",
-    # An engine switch stopped itself because the new engine does not answer (D-1097). Every
-    # agent not moved still works on its old engine; a person resumes or goes back.
-    "engine_switch_paused": "page",
-    # Callers of one number still on a moved agent's old engine hear its previous script.
-    "left_engine_agent_not_refreshed": "attention",
     # An agent's own engine agent the adoption job could not hand over (D-1019): its legacy
     # paths keep working, so an operator acts on it during the day.
     "agent_engine_agent_held": "attention",
@@ -525,28 +518,16 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "number_holds_truncated": "attention",
     "number_hold_notice_undelivered": "attention",
     "engine_agent_retire_failed": "attention",
-    # Nothing is lost while the agent stands; its call has not reached us.
-    "engine_agent_calls_not_kept": "attention",
     # A cost of ours that stands until a bank decides (D-1220): to be seen, nothing to repair.
     "number_rent_paid_by_us": "attention",
     # Money taken back from an account that has paid: a human decision, made in the day.
     "paid_account_payment_reversed": "attention",
-    # An authenticated in-call action from an address the engine did not name (D-743): served,
-    # because the secret is the credential; an operator confirms the move or rotates.
-    "engine_action_source_unexpected": "attention",
     # A forwarded number that normally brings calls has had none for three days (D-746): one
     # client, and the client is told in the product too. Once per episode.
     "forwarded_line_quiet": "attention",
     # The hourly forwarded-line walk could not check some clients (D-746); it runs again
     # within the hour.
     "forwarded_lines_sweep_incomplete": "attention",
-    # The healer's number forward (D-743), done by the phone company on our own account
-    # (`engine/carrier_hold.py`). A refusal leaves the agent's own hand-over in place; a number
-    # not put back keeps callers from the restored agent, and so does a hold whose record of
-    # the number's answering was deleted in the phone company's console.
-    "healer_carrier_forward_refused": "attention",
-    "healer_carrier_forward_not_restored": "page",
-    "carrier_hold_record_lost": "page",
     # A purchase the vendor did not answer clearly. Nothing charged; the client's repeat of the
     # same request finishes it or says it did not happen. A trend, not a page.
     "engine_number_purchase_unconfirmed": "record",
@@ -563,8 +544,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # D-690. A dial refused for our own set-up at the vendor (the agent, its number, the
     # phone provider): every such dial fails until an operator acts, nobody is rung.
     "engine_dial_setup_refused": "page",
-    # Our own provider keys run every call on Bolna and on our own loop (D-1097).
-    "engine_own_key_failed": "page",
+    # Our own loop's calls (D-1097).
     "carrier_not_configured": "page",
     "carrier_transfer_not_left": "attention",
     "voice_worker_not_configured": "page",
@@ -580,13 +560,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_server_disk": "attention",
     "voice_server_steal": "attention",
     "voice_server_certificate": "page",
-    # D-1097. An agent saved without its backup models still takes calls.
-    "engine_backups_refused": "attention",
-    # Two changes to one agent at once; the second is refused and its caller tries again.
-    "engine_agent_busy": "record",
-    # A key that did not reach Bolna's account: calls go on, on an old key or on Bolna's own at
-    # its rates, until the old one is revoked.
-    "bolna_keys_not_installed": "page",
     # The loop on Pipecat Cloud holds a secret our API no longer takes: every call is refused.
     "pipecat_cloud_secret_not_synced": "page",
     "pipecat_cloud_loop_not_restarted": "page",
@@ -599,12 +572,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "pipecat_cloud_secret_pending": "record",
     "pipecat_cloud_secret_failed": "record",
     "pipecat_cloud_api_address_missing": "record",
-    "bolna_keys_missing": "attention",
-    # The call still ran, on Bolna's account and its bill.
-    "engine_own_key_not_used": "attention",
-    # Calls still run; with nothing left every one is refused, which pages on its own.
-    "bolna_wallet_low": "attention",
-    "bolna_call_limit_lower": "attention",
     # Our Plivo balance (`workers/carrier_balance`). Low is a day's warning; critical pages
     # because at nothing every call of our own loop stops at once. Unread is two readings
     # blind: calls still run, and the next reading may close it.
@@ -645,10 +612,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A call costed on a count the provider's own disagrees with; nobody's call is affected.
     "voice_count_variance": "attention",
     "carrier_charges_unchecked": "attention",
-    "bolna_keys_repaired": "attention",
-    # No client's call is affected: only what a stranger ringing our test number back hears,
-    # or a few minutes of ours paid for while the agent is not removed.
-    "bolna_trial_line_failed": "attention",
     # An engine stopped saying which call a tool request is about, so no opt-out and no booking
     # is done on any of its calls.
     "engine_action_call_unnamed": "page",
@@ -666,8 +629,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # live agent's callers cannot opt out mid-call (the post-call transcript pass still
     # can), which is the compliance tool, so it pages.
     "engine_actions_repaired": "attention",
-    # D-688: a live agent's own-voice-key switch did not match its rung and was put back.
-    "engine_agent_voice_key_repaired": "attention",
     "engine_actions_unreachable": "page",
     # D-687: a live agent speaks a voice the platform no longer has (a deleted clone), so its
     # callers hear the platform's standard voice. The call works; the voice is wrong.
@@ -1442,7 +1403,6 @@ ONE_MAIL_EACH: dict[str, str] = {
     "agent_line_broken": "agent_id",
     "healer_line_relapsed": "agent_id",
     "healer_line_hold_failed": "agent_id",
-    "healer_carrier_forward_not_restored": "number_id",
     "healer_needs_person": "incident_id",
     # One client's data and what the law asks of us about it.
     "retention_below_trai_floor": "tenant_id",

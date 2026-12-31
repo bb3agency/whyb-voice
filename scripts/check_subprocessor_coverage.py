@@ -113,7 +113,7 @@ VENDOR_OF: dict[str, str | None] = {
     # The Sarvam key calls hear and speak on where our keys run them (D-1097); also held in the
     # admin voice-comparison workspace (D-946).
     "sarvam_voice": "Sarvam",
-    # The phone carriers our own call loop, and Bolna, dial and answer on (D-1097).
+    # The phone carriers our own call loop dials and answers on (D-1097).
     "plivo": "Plivo",
     "exotel": "Exotel",
     # Our Cartesia key, the Studio voice (D-688).
@@ -228,6 +228,11 @@ REGISTER_ONLY: dict[str, str] = {
         "transcripts and numbers of the calls it ran, so it stays on the register until its "
         "deletion of them is recorded, then the row and this entry go together."
     ),
+    "Bolna": (
+        "The backup voice engine D-1408 removed; no code reaches it. The register and the public "
+        "page are legal text, changed only with the founder's words, so the row stays until that "
+        "change is made, then the row and this entry go together."
+    ),
     "Interakt": (
         "The alternative Solution Provider beside AiSensy, on the same client-supplied "
         "credential and built by the same module. Same reason, same file."
@@ -255,8 +260,6 @@ def _engine_vendor(engine: str) -> str | None:
     """
     if engine == "fake":
         return None  # an in-process double; there is no company behind it.
-    if engine == "bolna":
-        return "Bolna"
     if engine == "pipecat":
         # Our own program (`apps/voice-worker`). The company is the one whose cloud can run it;
         # on our own server the host is the register's hosting row.

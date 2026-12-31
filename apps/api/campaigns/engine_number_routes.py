@@ -34,12 +34,11 @@ from apps.api.campaigns.engine_number_purchase import (
     clients_buy_numbers,
     purchase_engine_number,
     purchase_readiness,
-    refresh_own_application,
     release_engine_number,
     unfinished_purchase,
 )
 from apps.api.campaigns.number_catalog import NumberDirection
-from apps.api.campaigns.own_numbers import BoughtForClient, ReviewTakes
+from apps.api.campaigns.own_numbers import BoughtForClient
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.autodialer import (
     MAX_DECLARED_CLIS,
@@ -112,15 +111,11 @@ class OwnNumbersStatusOut(BaseModel):
     step: PurchaseStep | None
     blocker: str | None
     kyc_status: str | None
-    #: The business-details application, sent for the account: `none`, `needs_gst` (no GST
-    #: registration on record, which the application needs), `submitted`, `accepted`,
+    #: The business-details application, sent for the account: `none`, `submitted`, `accepted`,
     #: `rejected` or `unknown`; None before the business is verified.
     business_status: str | None
-    #: On a rejected application, what to correct.
-    business_review_note: str | None
+    #: When the application being checked, or turned down, was sent.
     business_submitted_at: datetime | None
-    #: How long that check usually takes: `minutes` or `a_day`.
-    business_review_takes: ReviewTakes | None = None
     #: What a number costs this account each month, in rupees, when numbers are on sale.
     inr_per_month: str | None
     #: A number this account pressed Buy on whose purchase was never confirmed. Pressing Buy on
@@ -147,15 +142,10 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
             blocker=None,
             kyc_status=None,
             business_status=None,
-            business_review_note=None,
             business_submitted_at=None,
             inr_per_month=None,
         )
-    readiness = await purchase_readiness(
-        session,
-        tenant_id=principal.tenant_id,
-        application_read=await refresh_own_application(principal.tenant_id),
-    )
+    readiness = await purchase_readiness(session, tenant_id=principal.tenant_id)
     unconfirmed = await unfinished_purchase(session, tenant_id=principal.tenant_id)
     return OwnNumbersStatusOut(
         available=True,
@@ -165,9 +155,7 @@ async def own_numbers_status(session: Session, principal: NumberViewer) -> OwnNu
         blocker=readiness.blocker,
         kyc_status=readiness.kyc_status,
         business_status=readiness.business_status,
-        business_review_note=readiness.business_review_note,
         business_submitted_at=readiness.business_submitted_at,
-        business_review_takes=readiness.review_takes,
         inr_per_month=(
             str(readiness.client_inr_per_month)
             if readiness.client_inr_per_month is not None
@@ -231,11 +219,7 @@ async def own_numbers_available(
     assert principal.tenant_id is not None
     if not clients_buy_numbers():
         raise _off()
-    readiness = await purchase_readiness(
-        session,
-        tenant_id=principal.tenant_id,
-        application_read=await refresh_own_application(principal.tenant_id),
-    )
+    readiness = await purchase_readiness(session, tenant_id=principal.tenant_id)
     page = await own_numbers.search_available(city=city, pattern=pattern)
     price = (
         str(readiness.client_inr_per_month) if readiness.client_inr_per_month is not None else None

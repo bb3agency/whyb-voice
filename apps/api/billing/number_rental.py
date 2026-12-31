@@ -24,7 +24,7 @@ MONEY (hard rule 7)
 * **NUMERIC INR, never float.** The vendor quotes dollars; `phone_numbers
   .monthly_rental_usd` holds the dollars as `NUMERIC(12,4)`, and the rupee is computed
   here, once, and stored in `unit_cost_paid`.
-* **THE RATE IS THE MONTH'S, NOT THE PURCHASE'S.** Bolna debits its wallet in dollars on
+* **THE RATE IS THE MONTH'S, NOT THE PURCHASE'S.** A rent stated in dollars is charged on
   the renewal date, so our rupee cost genuinely differs month to month. Freezing the
   purchase-day rate onto the row would produce a ledger that disagrees with the bank by a
   little, for ever, in a direction nobody could reconstruct. `core/fx.usd_inr_rate_now` is
@@ -87,8 +87,7 @@ it is decided, for the purchase and the daily renewal alike:
 
 ⚠ **THE PRICE IS THE VENDOR'S QUOTE AT PURCHASE, AND A VENDOR PRICE RISE IS NOT SEEN BY
 THIS MODULE.** `monthly_rental_usd` is whatever the search result the operator accepted
-said (`bolna-findings/mirror/pages/api-reference/phone-numbers/search.md:126-133`). Their
-listing endpoint reports a current `price` per number (`get_all.md:103-106`) and
+said. The account's listing reports a current price per number and
 `workers/number_rental.py::reconcile_engine_numbers` compares the two and alarms —
 this module deliberately does not fetch, because a meter that makes a vendor call cannot
 run inside the caller's transaction and a rate limit must never be able to skip a charge.

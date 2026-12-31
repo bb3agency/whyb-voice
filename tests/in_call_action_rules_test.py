@@ -30,14 +30,14 @@ def _action(**overrides: object) -> ActionDefinition:
     fields: dict[str, object] = {
         "name": "book_visit",
         "description": "Call this when the caller wants to book a visit.",
-        "url": "https://api.whybvoice.com/v1/actions/bolna/client?agent=ag_1",
+        "url": "https://api.whybvoice.com/v1/actions/pipecat/client?agent=ag_1",
         "parameters": (ActionParam("visit_time", "The time they asked for.", True),),
     }
     fields.update(overrides)
     return ActionDefinition(**fields)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("engine", ["bolna", "pipecat"])
+@pytest.mark.parametrize("engine", ["pipecat"])
 def test_the_platform_actions_meet_every_rule(public_base: None, engine: str) -> None:
     for definition in engine_actions.definitions(engine, f"{engine}:ag_f469b456"):
         assert action_problems(definition) == [], definition.name

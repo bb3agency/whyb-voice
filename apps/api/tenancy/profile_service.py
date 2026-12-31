@@ -9,7 +9,7 @@ knowledge publish uses (`kb/service._refresh_agents`' shape):
 * each agent's [T0 FACTS] block is recompiled from the profile (`agents/t0.recompile_t0`),
   which mints a prompt version only when the block changed and re-publishes a live agent.
   Behind a staged script edit it re-publishes only where the prompt is the only place the
-  facts are (Bolna), onto the applied script, never applying the edit;
+  facts are, onto the applied script, never applying the edit;
 * hours and contacts are agent CONFIGURATION too (the handover rota and the after-hours
   flag), so a live agent whose block did
   not change is re-published when one of them did;

@@ -88,12 +88,12 @@ def _past() -> datetime:
 
 def test_a_fee_is_typed_in_percent_and_refused_at_a_hundred() -> None:
     assert parse_cost_value("razorpay_topup_fee", "2.36") == Decimal("0.0236")
-    assert parse_cost_value("bolna_number_month", "349.00") == Decimal("349.00")
+    assert parse_cost_value("carrier_number_month", "349.00") == Decimal("349.00")
     for subject, raw in (
         ("razorpay_topup_fee", "100"),
         ("razorpay_topup_fee", "-1"),
-        ("bolna_number_month", "0"),
-        ("bolna_number_month", "abc"),
+        ("carrier_number_month", "0"),
+        ("carrier_number_month", "abc"),
     ):
         with pytest.raises(ProblemError) as caught:
             parse_cost_value(subject, raw)
@@ -141,7 +141,7 @@ async def test_the_route_attests_a_fee_behind_step_up_and_audits_it() -> None:
             "/v1/ops/cost-attestations/razorpay_topup_fee",
             headers={
                 "Authorization": f"Bearer {token}",
-                "X-Confirm-Action": cost_confirmation("bolna_number_month"),
+                "X-Confirm-Action": cost_confirmation("carrier_number_month"),
             },
             json=body,
         )
@@ -177,11 +177,11 @@ async def test_the_route_attests_a_fee_behind_step_up_and_audits_it() -> None:
 
 async def test_the_floor_names_the_gateway_fee_until_it_is_attested_and_then_counts_it() -> None:
     async with untenanted_session() as session:
-        before = await floor_inputs(session, engine="bolna", at=datetime.now(UTC))
+        before = await floor_inputs(session, engine="pipecat", at=datetime.now(UTC))
     assert "razorpay_topup_fee" in before.unattested
     await _attest("razorpay_topup_fee", "2", at=_past())
     async with untenanted_session() as session:
-        after = await floor_inputs(session, engine="bolna", at=datetime.now(UTC))
+        after = await floor_inputs(session, engine="pipecat", at=datetime.now(UTC))
     assert after.gateway_fee == Decimal("0.02")
     assert after.unattested == ()
 
@@ -195,7 +195,7 @@ async def _rented_number(tenant_id: uuid.UUID) -> uuid.UUID:
         await session.execute(
             text(
                 "INSERT INTO phone_numbers (id, tenant_id, e164, provider, engine_number_ref, "
-                "engine_owned, created_at, updated_at) VALUES (:id, :tid, :e164, 'bolna', "
+                "engine_owned, created_at, updated_at) VALUES (:id, :tid, :e164, 'pipecat', "
                 ":ref, true, now(), now())"
             ),
             {
@@ -224,7 +224,7 @@ async def test_an_engine_rented_number_is_metered_at_the_attested_rent(
     mine = [code for code, fields in alarms if fields.get("number_id") == str(number_id)]
     assert mine == ["number_rental_price_missing"], "an unattested rent must alarm, not skip"
 
-    await _attest("bolna_number_month", "349.00", at=_past())
+    await _attest("carrier_number_month", "349.00", at=_past())
     await number_rental.meter_number_rentals({})
     second = await number_rental.meter_number_rentals({})
     assert "'failed': 0" in second
@@ -245,12 +245,12 @@ async def test_an_engine_rented_number_is_metered_at_the_attested_rent(
 
 async def test_the_rent_in_force_is_the_newest_attestation_before_now() -> None:
     first = _past()
-    await _attest("bolna_number_month", "300", at=first)
-    await _attest("bolna_number_month", "349", at=first + timedelta(microseconds=1))
+    await _attest("carrier_number_month", "300", at=first)
+    await _attest("carrier_number_month", "349", at=first + timedelta(microseconds=1))
     async with untenanted_session() as session:
         found = await attested_cost(
             session,
-            subject="bolna_number_month",
+            subject="carrier_number_month",
             at=first + timedelta(microseconds=2),
         )
     assert found is not None and found.value == Decimal("349")
@@ -272,8 +272,8 @@ async def test_a_rent_too_small_for_the_ledger_column_is_refused_before_it_is_re
         with pytest.raises(ProblemError) as caught:
             await attest_cost(
                 session,
-                subject="bolna_number_month",
-                value=parse_cost_value("bolna_number_month", "0.000001"),
+                subject="carrier_number_month",
+                value=parse_cost_value("carrier_number_month", "0.000001"),
                 effective_from=_past(),
                 source_note=_NOTE,
                 actor_id=actor,
@@ -290,7 +290,7 @@ async def test_the_number_rent_meter_refuses_a_rent_that_is_not_a_price() -> Non
                 number_id=uuid.uuid4(),
                 month=ist_billing_month(datetime.now(UTC)),
                 inr_per_month=Decimal("0"),
-                provider="bolna",
+                provider="pipecat",
             )
 
 
@@ -299,7 +299,7 @@ async def test_a_rate_card_saved_with_every_floor_input_attested_raises_no_alarm
 ) -> None:
     await _attest("razorpay_topup_fee", "2", at=_past())
     async with untenanted_session() as session:
-        inputs = await floor_inputs(session, engine="bolna", at=datetime.now(UTC))
+        inputs = await floor_inputs(session, engine="pipecat", at=datetime.now(UTC))
     assert inputs.unattested == ()
     alarms: list[str] = []
     monkeypatch.setattr(config_routes, "alert", lambda _stage, code, **_: alarms.append(code))
@@ -322,7 +322,7 @@ async def test_a_rate_card_saved_with_every_floor_input_attested_raises_no_alarm
 def test_a_recorded_figure_is_served_in_plain_digits(recorded: str, fee: str, minute: str) -> None:
     """Production showed the rent as "₹2E+2 a month" (19 Dec 2026)."""
     now = datetime.now(UTC)
-    for subject in ("carrier_number_month", "pipecat_cloud_warm_usd_min", "bolna_number_month"):
+    for subject in ("carrier_number_month", "pipecat_cloud_warm_usd_min"):
         cost = AttestedCost(subject, Decimal(recorded), now, now, "ops", _NOTE)
         assert _cost_row(subject, cost).value == fee
     price = EngineMinutePrice("pipecat", "carrier", Decimal(recorded), now, now, "ops", _NOTE)

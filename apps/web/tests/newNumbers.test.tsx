@@ -12,9 +12,9 @@ import {
 } from "@/lib/api/newNumbers";
 
 import { expectNoA11yViolations } from "./a11y";
-import { NO_FORWARDING_ROUTES, PHONE_NUMBERS_SETTINGS_ROUTES, WITH_LINE } from "./fixtures/forwarding";
+import { NO_FORWARDING_ROUTES, PHONE_NUMBERS_SETTINGS_ROUTES } from "./fixtures/forwarding";
 import { JOURNEYS, REJECTED, detailOf, journey, newNumber } from "./fixtures/newNumbers";
-import { problem, renderAdminPage, renderClientPage, type Routes } from "./harness";
+import { renderAdminPage, renderClientPage, type Routes } from "./harness";
 
 /**
  * A client's way to its new number (D-1117). `tests/new_number_test.py` owns the steps; here: each
@@ -66,28 +66,8 @@ describe("the operator's list of new numbers", () => {
   it("keeps each client's numbers, and when it was told, on its line", async () => {
     renderAdminPage(<NewNumbersPage />, board());
     const kiran = (await screen.findByText("Kiran Estates")).closest("li")!;
-    expect(kiran.textContent).toMatch(/Old number \+91/);
-    expect(kiran.textContent).toMatch(/New number \+91/);
+    expect(kiran.textContent).toMatch(/Number \+91/);
     expect(within(kiran).getByText(/^Told \d+ \w+/)).toBeTruthy();
-  });
-
-  it("offers the backup beside the engine in use, and says which it is behind the (i)", async () => {
-    renderAdminPage(
-      <NewNumbersPage />,
-      board(JOURNEYS, {
-        "/v1/admin/numbers/accounts": [{ ...account("pipecat", "our own call loop"), in_use: true }, account("bolna", "Bolna")],
-        [`${NEW_NUMBERS_PATH}?engine=bolna`]: { clients: [], total: 0 },
-      }),
-    );
-    const choice = await screen.findByRole("radiogroup", { name: "Get new numbers on" });
-    // Beside the tabs only from 1536 px: at 1280 it lay over the last of the six.
-    expect(choice.closest('[class*="absolute"]')?.className).toMatch(/(^|\s)2xl:absolute/);
-    expect(choice.closest('[class*="absolute"]')?.className).not.toMatch(/(^|\s)(sm|md|lg|xl):absolute/);
-    expect(within(choice).getByRole("radio", { name: "Our own call loop" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "About new numbers" }));
-    expect(await screen.findByText(/The backup is Bolna\./)).toBeTruthy();
-    fireEvent.click(within(choice).getByRole("radio", { name: "Backup" }));
-    expect(await screen.findByText("No client has a number to replace.")).toBeTruthy();
   });
 
   it("writes to the clients not told yet, by their ids, after a confirmation", async () => {
@@ -105,23 +85,6 @@ describe("the operator's list of new numbers", () => {
         tenant_ids: ["t2", "t4"],
         engine: "pipecat",
       });
-    });
-  });
-
-  it("moves a client planned on the other platform to this one, while nothing is filed", async () => {
-    const elsewhere = journey("t9", "Om Foods", "business", {
-      engine: "bolna",
-      can_change_engine: true,
-    });
-    const { calls } = renderAdminPage(
-      <NewNumbersPage />,
-      board([elsewhere], { [`PUT ${NEW_NUMBERS_PATH}/t9/engine`]: elsewhere }),
-    );
-    expect(await screen.findByText(/Planned for Bolna/)).toBeTruthy();
-    fireEvent.click(await ready("Plan it here instead: Om Foods"));
-    await waitFor(() => {
-      const sent = calls.find((call) => call.path.endsWith("/t9/engine"));
-      expect(JSON.parse(sent?.body ?? "null")).toEqual({ engine: "pipecat" });
     });
   });
 
@@ -179,7 +142,7 @@ describe("the operator's list of new numbers", () => {
 
   it("opens the documents of a client that has no number yet, from its address", async () => {
     window.history.pushState({}, "", "/admin/new-numbers?client=t8");
-    const unlisted = journey("t8", "Vani Schools", "send", { old_numbers: [] });
+    const unlisted = journey("t8", "Vani Schools", "send");
     renderAdminPage(
       <NewNumbersPage />,
       board([], { [`${NEW_NUMBERS_PATH}/t8?engine=pipecat`]: detailOf(unlisted) }),
@@ -191,7 +154,7 @@ describe("the operator's list of new numbers", () => {
 
   it("says the business is not verified yet, and opens where that is done", async () => {
     window.history.pushState({}, "", "/admin/new-numbers?client=t8");
-    const unlisted = journey("t8", "Vani Schools", "business", { old_numbers: [] });
+    const unlisted = journey("t8", "Vani Schools", "business");
     renderAdminPage(
       <NewNumbersPage />,
       board([], { [`${NEW_NUMBERS_PATH}/t8?engine=pipecat`]: detailOf(unlisted, { papers: [] }) }),
@@ -238,23 +201,6 @@ describe("the operator's list of new numbers", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Put it right: Lakshmi Traders" }));
     expect(await screen.findByText(says)).toBeTruthy();
-  });
-
-  it("holds the send where the account must have a certificate we lack", async () => {
-    const client = journey("t1", "Sri Clinic", "send", { account: "bolna", account_label: "Bolna" });
-    renderAdminPage(
-      <NewNumbersPage />,
-      board([client], {
-        [`${NEW_NUMBERS_PATH}/t1?engine=pipecat`]: detailOf(client, {
-          wanted: [
-            { name: "Certificate of Incorporation", certificate: "registration", must: true, on_file: false },
-          ],
-        }),
-      }),
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Send documents: Sri Clinic" }));
-    const send = await screen.findByRole("button", { name: "Send to Bolna" });
-    expect(send.matches(":disabled")).toBe(true);
   });
 
   it("gives the values to type and records the result where nothing is sent from here", async () => {
@@ -309,7 +255,6 @@ const NOT_SOLD_HERE = {
   blocker: null,
   kyc_status: null,
   business_status: null,
-  business_review_note: null,
   business_submitted_at: null,
   inr_per_month: null,
 };
@@ -336,7 +281,6 @@ const SOLD_HERE = {
   kyc_status: "verified",
   business_status: "submitted",
   business_submitted_at: "2026-12-19T05:30:00Z",
-  business_review_takes: "minutes",
   inr_per_month: "499.00",
 };
 
@@ -346,8 +290,7 @@ describe("a business that buys its own number", () => {
       <PhoneNumberPage />,
       phone(newNumber("waiting"), { "/v1/numbers/own/status": SOLD_HERE }),
     );
-    expect(await screen.findByText("Being checked. Usually a few minutes.")).toBeTruthy();
-    expect(screen.getByText(/keeps working until the new one is ready/)).toBeTruthy();
+    expect(await screen.findByText("Being checked.")).toBeTruthy();
     expect(screen.queryByText("Your new number")).toBeNull();
     expect(container.textContent).not.toMatch(/Plivo|Exotel|Bolna/);
     await expectNoA11yViolations(container, "its papers being checked");
@@ -356,7 +299,7 @@ describe("a business that buys its own number", () => {
   it("goes straight to choosing once approved, and keeps our note", async () => {
     await renderClientPage(
       <PhoneNumberPage />,
-      phone(newNumber("choose", { old_numbers: [], note: "Pick a Hyderabad one." }), {
+      phone(newNumber("choose", { note: "Pick a Hyderabad one." }), {
         "/v1/numbers/own/status": { ...SOLD_HERE, step: "ready", blocker: null, business_status: "accepted" },
         "/v1/numbers/own/cities": [{ name: "Hyderabad", available: 4 }],
       }),
@@ -385,41 +328,20 @@ describe("the client's new number", () => {
   it("asks for one where none is sold on the screen, and the task starts", async () => {
     const { calls } = await renderClientPage(
       <PhoneNumberPage />,
-      phone(newNumber("not_started", { old_numbers: [] }), {
-        [`POST ${NEW_NUMBER_PATH}/start`]: newNumber("business", { old_numbers: [] }),
+      phone(newNumber("not_started"), {
+        [`POST ${NEW_NUMBER_PATH}/start`]: newNumber("business"),
       }),
     );
     fireEvent.click(await ready("Ask for a number"));
     expect(await screen.findByRole("link", { name: "Verify your business" })).toBeTruthy();
-    expect(screen.getByText("Step 1 of 4: your papers")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 3: your papers")).toBeTruthy();
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Ask for a number" })).toBeNull();
   });
 
-  it("offers the new one to a business whose numbers are where calls no longer run", async () => {
-    const old = {
-      id: "num-1",
-      e164: "+918035001234",
-      series: "standard",
-      dlt_status: "pending",
-      supplied_by_us: true,
-      answerable: false,
-    };
-    await renderClientPage(
-      <PhoneNumberPage />,
-      phone(newNumber("not_started"), { "/v1/campaigns/numbers": [old] }),
-    );
-    expect(await ready("Ask for a number")).toBeTruthy();
-    expect(screen.queryByText("Need another number?")).toBeNull();
-  });
-
   it.each<[string, NewNumber, RegExp]>([
-    ["waits, and says the old number works", newNumber("waiting"), /keeps working until the new one is ready/],
-    [
-      "has its number, and keeps giving out the old one",
-      newNumber("waiting", { e164: "+918047110001" }),
-      /Keep giving people/,
-    ],
+    ["waits, with nothing to do", newNumber("waiting"), /We are getting it for you/],
+    ["has its number, which does not answer yet", newNumber("waiting", { e164: "+918047110001" }), /We will write when it starts answering/],
     ["shows our own words", newNumber("certificate", { certificate: "gst", note: "The 2026 one." }), /The 2026 one/],
   ])("%s", async (_what, task, says) => {
     const { container } = await renderClientPage(<PhoneNumberPage />, phone(task));
@@ -466,60 +388,5 @@ describe("the client's new number", () => {
     expect(await screen.findByText("Anjali is not switched on, so callers hear nothing.")).toBeTruthy();
     expect(screen.queryByText("Nobody answers it until its line is live.")).toBeNull();
     expect(screen.getByRole("link", { name: "Switch it on" }).getAttribute("href")).toMatch(/^\/c\/acme\/go-live/);
-  });
-
-  it("moves an existing number first, and only then takes the client's word", async () => {
-    const line = WITH_LINE.lines[0]!;
-    const fresh = { id: "new-1", e164: "+918047110001", answering: true };
-    const { calls } = await renderClientPage(
-      <PhoneNumberPage />,
-      phone(
-        newNumber("callers", {
-          e164: fresh.e164,
-          forwarded: [{ id: line.id, e164: line.e164, reaches_new: false }],
-        }),
-        {
-          "/v1/forwarding": { ...WITH_LINE, whyb_numbers: [fresh, ...WITH_LINE.whyb_numbers] },
-          [`PATCH /v1/forwarding/lines/${line.id}`]: { ...line, whyb_number_id: fresh.id },
-        },
-      ),
-    );
-    const told = await screen.findByRole("button", { name: /My callers have it/ });
-    expect(told.matches(":disabled, [aria-disabled=true]")).toBe(true);
-    fireEvent.click(await ready("Send it to the new number"));
-    await waitFor(() => {
-      const sent = calls.find((call) => call.method === "PATCH");
-      expect(JSON.parse(sent?.body ?? "null").whyb_number_id).toBe(fresh.id);
-    });
-  });
-
-  it("says so when the existing number it waits for could not be read", async () => {
-    const line = WITH_LINE.lines[0]!;
-    await renderClientPage(
-      <PhoneNumberPage />,
-      phone(
-        newNumber("callers", {
-          e164: "+918047110001",
-          forwarded: [{ id: line.id, e164: line.e164, reaches_new: false }],
-        }),
-        { "/v1/forwarding": problem(500, { title: "Not now", detail: "We could not read your number.", kind: "internal", retryable: true }) },
-      ),
-    );
-    expect(await screen.findByText("We could not read your number.", undefined, { timeout: 9_000 })).toBeTruthy();
-  }, 15_000);
-
-  it("asks once more before the old number stops", async () => {
-    const { calls } = await renderClientPage(
-      <PhoneNumberPage />,
-      phone(newNumber("callers", { e164: "+918047110001" }), {
-        [`POST ${NEW_NUMBER_PATH}/callers-told`]: newNumber("done", { e164: "+918047110001" }),
-      }),
-    );
-    fireEvent.click(await ready("My callers have it"));
-    const dialog = await screen.findByRole("dialog");
-    expect(calls.some((call) => call.method === "POST")).toBe(false);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Yes, they have it" }));
-    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/callers-told"))).toBe(true));
-    await waitFor(() => expect(screen.queryByText("Your new number")).toBeNull());
   });
 });

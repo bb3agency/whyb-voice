@@ -67,9 +67,6 @@ _PLACED: Final = 1
 _INBOUND: Final = 2
 _HAND_OVER: Final = 3
 _CAME_BACK: Final = 4
-#: Live forward addresses outlast `CLAIM_FRESH_S` (a hold lasts until lifted), so the kind they
-#: were written with stays 5 and the reconnect claim takes the next one.
-_FORWARD: Final = 5
 _AGAIN: Final = 6
 _ALSO: Final = 7
 
@@ -92,9 +89,6 @@ class CallClaim:
     again: bool = False
     #: Who a live caller is being put through to: the document that dials them, never a stream.
     hands_over: bool = False
-    #: Every call to a number goes to `to_number` while a broken agent's line is held
-    #: (`engine/carrier_hold.py`). Not about one call, so it is never judged by `fresh`.
-    forwards: bool = False
     #: Who is rung beside or after the one the hand-over claim names (`also_claim`).
     also: tuple[str, ...] = ()
 
@@ -220,12 +214,6 @@ def also_claim(ref: str, *, to: Sequence[str]) -> str:
     return _claim(_ALSO, ref, numbers=to)
 
 
-def forward_claim(*, to: str) -> str:
-    """Where every caller of a held number is put through. The address it rides in lives as long
-    as the hold and is withdrawn with it."""
-    return _claim(_FORWARD, "", numbers=("", to))
-
-
 def read_claim(claim: str, signature: str) -> CallClaim | None:
     """The claim, or None for one we did not write."""
     key = call_claim_key(claim, signature)
@@ -244,7 +232,7 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
                 came_back=kind == _CAME_BACK,
                 again=kind == _AGAIN,
             )
-        if kind not in (_INBOUND, _HAND_OVER, _FORWARD, _ALSO):
+        if kind not in (_INBOUND, _HAND_OVER, _ALSO):
             return None
         head = raw[: len(raw) - len(rest)]
         show = _numbers_mask(key, head, rest[:_NONCE]).decryptor()
@@ -261,7 +249,6 @@ def read_claim(claim: str, signature: str) -> CallClaim | None:
         from_number=from_number,
         to_number=to_number,
         hands_over=kind == _HAND_OVER,
-        forwards=kind == _FORWARD,
     )
 
 
@@ -414,7 +401,6 @@ __all__ = [
     "also_claim",
     "callback_address",
     "came_back_claim",
-    "forward_claim",
     "hand_over_address",
     "hand_over_claim",
     "hand_over_query",

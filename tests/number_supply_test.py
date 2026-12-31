@@ -996,12 +996,12 @@ async def test_a_handle_that_names_its_engine_says_who_holds_the_number() -> Non
             purpose=None,
         )
         await agents_service.set_number_engine_ref(
-            session, number_id=number_id, engine_number_ref=f"bolna:{uuid.uuid4()}"
+            session, number_id=number_id, engine_number_ref=f"pipecat:{uuid.uuid4()}"
         )
         holder = await session.scalar(
             text("SELECT provider FROM phone_numbers WHERE id = :id"), {"id": number_id}
         )
-    assert holder == "bolna"
+    assert holder == "pipecat"
 
 
 @pytest.fixture(autouse=True)

@@ -249,24 +249,20 @@ async def test_a_copy_days_from_deletion_pages(monkeypatch: pytest.MonkeyPatch) 
 async def test_a_copy_is_not_waited_for_from_an_engine_that_is_gone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An unnamed handle on a deployment not running the fake is a retired engine's, and
-    an engine on `closed_engines` is gone too: neither has audio left to copy."""
+    """A handle that is not our own loop's, on a deployment not running the fake, is a retired
+    engine's, with its name or without one: neither has audio left to copy."""
     tenant_id, agent_id = await _tenant("recgone")
-    retired = await _call(tenant_id, agent_id, ended_ago=timedelta(days=3))
-    new = await _call(
-        tenant_id, agent_id, ended_ago=timedelta(days=3), engine_call_id=f"bolna:{uuid.uuid4()}"
-    )
-    assert await _missing(tenant_id) == {retired, new}
-
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
-    assert await _missing(tenant_id) == {new}
-    async with tenant_session(tenant_id) as session:
-        target = await recording_watch.recopy_target(session, retired)
-    assert target.refusal == "engine_retired"
+    ago = timedelta(days=3)
+    unnamed = await _call(tenant_id, agent_id, ended_ago=ago)
+    named = await _call(tenant_id, agent_id, ended_ago=ago, engine_call_id=f"bolna:{uuid.uuid4()}")
+    assert unnamed in await _missing(tenant_id)
 
     monkeypatch.setattr(get_settings(), "engine", "pipecat")
-    monkeypatch.setattr(get_settings(), "closed_engines", "bolna")
     assert await _missing(tenant_id) == set()
+    async with tenant_session(tenant_id) as session:
+        for call_id in (unnamed, named):
+            target = await recording_watch.recopy_target(session, call_id)
+            assert target.refusal == "engine_retired"
 
 
 async def test_the_at_risk_alarm_names_each_call_with_its_own_tenant(

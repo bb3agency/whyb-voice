@@ -67,9 +67,8 @@ docs
 infra
 *.md
 !README.md
-# Vendor documentation mirrors (evidence for docs/evidence/, ~8 MB each); nothing reads
-# them at runtime.
-bolna-findings
+# Copies of vendors' documentation (evidence for docs/evidence/); nothing reads them at
+# runtime.
 own-loop-findings
 
 # `runbooks/` IS SHIPPED, and it is the one documentation tree that is (D-499). The admin

@@ -529,9 +529,9 @@ def outage_key(engine: str) -> str:
 
 
 async def selected_engine_at(session: AsyncSession, at: datetime) -> str:
-    """The engine that was selected at `at`. A switch run is opened in the transaction that
-    selects its engine (`ops/engine_switch.open_run`), so the newest run before `at` names it,
-    else the oldest run after names the one it switched away from, else none ever ran."""
+    """The engine that was selected at `at`. Engines could be switched until D-1408, and
+    `engine_switch_runs` kept each switch: the newest before `at` names it, else the oldest after
+    names the one it switched away from, else none ever ran."""
     row = (
         await session.execute(
             text(

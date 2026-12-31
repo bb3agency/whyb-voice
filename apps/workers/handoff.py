@@ -137,14 +137,9 @@ async def _book_callback_for(
 ) -> bool:
     """Nobody picked up, so the caller gets a call-back. Decision 3's second half.
 
-    **THIS IS THE ONLY FAILOVER THIS ENGINE LEAVES AVAILABLE, and it is worth being exact
-    about why it is not the one that was asked for.** The brief asked to try the next
-    number and then fall back to a call-back. Trying the next number would have to happen
-    while the caller is still on the line, and the engine latches after one handover and
-    answers every later attempt with "Call transfer already in progress" (VERIFIED-OSS:
-    `bolna-ai/bolna@cd2e192`, `bolna/agent_manager/task_manager.py:3116-3126`). So the
-    hunt list is honoured by CHOOSING before the call (`agents/handoff.on_duty`) and the
-    miss is caught after it, here.
+    Trying the next person happens while the caller is still on the line
+    (`agents/handoff.ordinary_takers`); the caller nobody picked up for is caught after the
+    call, here.
 
     **IT DEFERS TO A CALL-BACK THE CALLER ACTUALLY ASKED FOR.** `callbacks.book` upserts on
     the execution and takes the LATER `booked_at`, so booking here unconditionally would

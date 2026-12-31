@@ -20,9 +20,9 @@ from apps.workers import carrier_accounts as carrier_jobs
 from apps.workers import new_numbers as jobs
 from apps.workers.fleet_walk import resumed_walk
 from sqlalchemy import text
-from tests.engine_switch_test import Account, NamedEngine, _select
-from tests.engine_switch_test import account as account
-from tests.engine_switch_test import engines as engines
+from tests.loop_account_test import Account, NamedEngine, _select
+from tests.loop_account_test import account as account
+from tests.loop_account_test import engines as engines
 from tests.new_number_test import (
     PlivoWithSubaccounts,
     _http,

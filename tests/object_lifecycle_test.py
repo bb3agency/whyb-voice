@@ -210,7 +210,7 @@ def test_rule_prefixes_match_the_keys_storage_actually_writes(policy: dict) -> N
     disagree the lifecycle rule matches nothing and reports itself healthy."""
     written_recording = recording_key(uuid4(), uuid4())
     written_payload = payload_key(
-        tenant_id=uuid4(), call_id=uuid4(), engine="bolna", execution_id="exec-1"
+        tenant_id=uuid4(), call_id=uuid4(), engine="pipecat", execution_id="exec-1"
     )
     written_body = delivery_body_key(
         tenant_id=uuid4(), subject_type="lead", subject_id=str(uuid4()), delivery_id=uuid4()
@@ -263,7 +263,7 @@ def test_every_written_prefix_is_covered_by_some_rule(policy: dict) -> None:
     }
     for written in (
         recording_key(uuid4(), uuid4()),
-        payload_key(tenant_id=uuid4(), call_id=uuid4(), engine="bolna", execution_id="exec-1"),
+        payload_key(tenant_id=uuid4(), call_id=uuid4(), engine="pipecat", execution_id="exec-1"),
         kb_object_key(tenant_id=uuid4(), upload_id=uuid4(), slot="original", suffix="pdf"),
     ):
         assert any(written.startswith(prefix) for prefix in covered), (

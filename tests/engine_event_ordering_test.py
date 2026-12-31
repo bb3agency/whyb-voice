@@ -4,7 +4,7 @@
 before the commit, the inbox row closed before the job was queued. This file is about the
 order the ENGINE delivers in, which is a different thing and not under our control:
 
-- Bolna fires one webhook per status change with no ordering guarantee and no retry
+- An engine fires one webhook per status change with no ordering guarantee and no retry
   (D-31, TRD §5), so `completed` can arrive before `in-progress`;
 - the reconciliation poller enqueues its own ingest for the same execution under a
   DIFFERENT job id (`...:reconcile`), so a poller re-drive and a webhook-driven ingest

@@ -132,10 +132,10 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         title="Plivo account check",
         triggers=(),
         action="Point each client number whose agent answers back at our own answering "
-        "application on Plivo where something moved it; label it; delete hold applications no "
-        "number uses. Never deletes an application we did not make.",
+        "application on Plivo where something moved it; label it. Never deletes an application "
+        "we did not make.",
         verify="The next daily read of the account finds the number on our application.",
-        undo="None needed: a number the healer holds for a client is left on its hold.",
+        undo="None needed.",
         max_attempts=1,
         cooldown_s=24 * 60 * 60,
         blast_radius="tenant",
@@ -282,8 +282,7 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
         title="Voice engine outage",
         triggers=(ENGINE_PLATFORM_OUTAGE,),
         action="Post on the status page, protect the line of every agent on the failing "
-        "engine, pause their campaigns and page the founder. Calls are never moved to "
-        "another engine by themselves.",
+        "engine, pause their campaigns and page the founder.",
         verify="No failures on that engine for fifteen minutes, and it does not report calls down.",
         undo="Give back the lines it held, resume the campaigns it paused, re-queue failed "
         "attempts.",

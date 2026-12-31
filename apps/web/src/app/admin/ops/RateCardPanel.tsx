@@ -524,7 +524,7 @@ function StudioVolume({ volume }: { volume: CartesiaVolume }) {
 }
 
 /** The engines whose calls run on our own provider keys (`whyb_shared.config`). */
-const OWN_KEY_ENGINES: ReadonlySet<string> = new Set(["bolna", "pipecat"]);
+const OWN_KEY_ENGINES: ReadonlySet<string> = new Set(["pipecat"]);
 
 /**
  * How much an agent talks turns a price per character into a cost per minute (D-557). On the

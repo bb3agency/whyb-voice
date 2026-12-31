@@ -179,8 +179,6 @@ from apps.workers.balances import (
 )
 from apps.workers.billing import FEE_SWEEP_MINUTE, issue_platform_fees
 from apps.workers.billing_address_code import send_billing_address_code
-from apps.workers.bolna_keys import check_bolna_keys, push_bolna_keys
-from apps.workers.bolna_trial_line import check_bolna_trial_line, converge_bolna_trial_line
 from apps.workers.booking_messages import send_booking_message
 from apps.workers.business_copy import (
     generate_business_copy,
@@ -321,13 +319,6 @@ from apps.workers.email_events import (
 )
 from apps.workers.engine_erasure_requests import send_engine_erasure_request
 from apps.workers.engine_reconciliation import SWEEP_MINUTES, sweep_engine_drift
-from apps.workers.engine_switch import (
-    move_agent_to_engine,
-    move_agents_to_engine,
-    refresh_left_engine_agent,
-    resume_engine_switch,
-    settle_left_engine_agents,
-)
 from apps.workers.extraction_reread import (
     REREAD_SWEEP_MINUTES,
     reread_call_extraction,
@@ -360,8 +351,6 @@ from apps.workers.handoff_messages import (
     send_hand_over_whatsapp,
     tell_urgent_missed,
 )
-from apps.workers.handover_shifts import PUSH_MINUTES as HANDOVER_PUSH_MINUTES
-from apps.workers.handover_shifts import push_handover_shifts
 from apps.workers.healer import SCORE_MINUTES, healer_sweep, run_healer, score_agent_health
 from apps.workers.held_events import HELD_SECOND, queue_held_events
 from apps.workers.hot_facts import SWEEP_HOUR as HOT_FACTS_SWEEP_HOUR
@@ -777,15 +766,8 @@ FUNCTIONS: list[Any] = [
         # (`agents/live_apply.queue_live_apply`).
         apply_live_settings,
         apply_live_agent,
-        # D-1097. Every agent moved to the engine just selected, one at a time, one that could
-        # not be moved asked for again, and what a moved agent left answering a number on its
-        # old engine kept current. All from the outbox (`ops/engine_switch`,
-        # `agents/engine_moves`).
-        move_agents_to_engine,
-        move_agent_to_engine,
-        refresh_left_engine_agent,
         # An engine agent nothing of ours uses any more, deleted once no call needs it: owed by
-        # a publish that recreated it, a holder or test copy given back, and an engine switch
+        # a publish that recreated it, a holder or test copy given back, and an erased account
         # (`agents/service.RETIRE_MOVED_AGENT_JOB`).
         retire_moved_engine_agent,
         # A stopped client's rented numbers held, resumed or released, and the owner told
@@ -996,8 +978,6 @@ FUNCTIONS: list[Any] = [
         notify_rate_card_withdrawn,
         # One client told that an agreement it accepted has changed (D-1230).
         notify_terms_change,
-        # A key saved in the console, put in Bolna's account (D-1097).
-        push_bolna_keys,
         # The call loop's secret, put in its Pipecat Cloud secret set and redeployed; published
         # by `ops/secret_routes` and the ops Pipecat Cloud panel.
         push_pipecat_cloud_secrets,
@@ -1008,9 +988,6 @@ FUNCTIONS: list[Any] = [
         # (`engine/pipecat`) and from a call that found none (`worker/voice_service`).
         make_opening_sound,
         sync_koyal_dictionary,
-        # The agent that answers our test numbers on Bolna, after a save of its switch or of
-        # a test number; published by `ops/config_service`.
-        converge_bolna_trial_line,
         # D-551. THE CREDIT CUTOVER ON THE INBOUND LEG. Published by
         # `billing.service.record_entry` on BOTH crossings of zero, in the same transaction
         # as the ledger row that earned them, and by the post-call meter as its backstop.
@@ -1296,12 +1273,12 @@ CRON_JOBS = [
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-31: the guarantee of record, not a safety net. 10 minutes matches the window
-    # in which a Bolna execution reaches `completed` plus margin.
+    # in which a call's record is whole, plus margin.
     #
     # `max_tries` EXPLICIT, for its neighbours' reason and with the sharpest version of
     # it (R-4): `cron()` defaults `max_tries` to 1 and `WorkerSettings.max_tries` does not
     # reach a function carrying its own, so this job — the ONLY mechanism that recovers a
-    # webhook Bolna never delivered — was finished on its first attempt by any error the
+    # report that never arrived — was finished on its first attempt by any error the
     # tick met, including a container swap cancelling it mid-sweep. The sweep itself now
     # isolates per execution, so what reaches this ladder is the tick-wide failure (the
     # engine listing, Redis, the pool) rather than one tenant's, and re-running it is free:
@@ -1915,22 +1892,6 @@ CRON_JOBS = [
         second={50},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # D-1097. An engine switch that stopped moving is put back on the queue, and what moved
-    # agents left on another engine is cleared up once nothing answers there.
-    _cron(
-        traced_job(resume_engine_switch),
-        walk=bounded("one read of the open run, one enqueue"),
-        minute=set(range(4, 60, 5)),
-        second={20},
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    _cron(
-        traced_job(settle_left_engine_agents),
-        walk=bounded("one read of at most 100 routes, one enqueue each"),
-        minute={37},
-        second={40},
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # D-1003. A campaign's engine agent it no longer needs is retired, and an agent a campaign
     # put its script on before D-1003 gets its own back once that campaign has its own.
     _cron(
@@ -1984,22 +1945,6 @@ CRON_JOBS = [
         traced_job(measure_own_model_prompts),
         walk=fleet_wide("one tenant_session per organization, one prompt per live agent"),
         minute={PROMPT_MEASURE_MINUTE},
-        second={20},
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    # D-1097. Our keys in Bolna's account, verified and put back; nothing without a Bolna key.
-    _cron(
-        traced_job(check_bolna_keys),
-        walk=bounded("one vendor GET, and two requests for each key that is not ours"),
-        minute={47},
-        second={50},
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    # The agent on our test numbers on Bolna, as the console says; nothing without a Bolna key.
-    _cron(
-        traced_job(check_bolna_trial_line),
-        walk=bounded("two vendor GETs, and one write per test number or agent out of place"),
-        minute={53},
         second={20},
         max_tries=WORKER_MAX_TRIES,
     ),
@@ -2436,19 +2381,6 @@ CRON_JOBS = [
         minute=set(SWEEP_MINUTES),
         max_tries=WORKER_MAX_TRIES,
     ),
-    # WHO TAKES A HANDED-OVER CALL, pushed when a shift begins or ends to a platform that holds
-    # the number itself. Opening hours are written to the minute and almost always on a multiple
-    # of five, so it runs just after each; the sweep above is what is left if it fails.
-    _cron(
-        traced_job(push_handover_shifts),
-        walk=every_tick(
-            "nothing while no platform in reach holds the number; else one tenant_session per "
-            "account with an agent there, and a save per agent whose shift just changed"
-        ),
-        minute=set(HANDOVER_PUSH_MINUTES),
-        second={5},
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # OWNER-ID FILES PAST THEIR 30-DAY HOLD (D-692). A person's ID image held after its
     # stated life is a broken promise, so `max_tries` is explicit for its neighbours'
     # reason and the job alerts on give-up.
@@ -2777,14 +2709,17 @@ ARQ_TERMINAL_MESSAGES: dict[str, str] = {
 }
 
 #: Jobs and crons this release no longer runs, because the engine they served is retired
-#: (D-1124) or another job does their work. A job of one of these names queued by the release
-#: before is dropped by arq as `function not found` without a retry; it is logged here
+#: (D-1124, D-1408) or another job does their work. A job of one of these names queued by the
+#: release before is dropped by arq as `function not found` without a retry; it is logged here
 #: rather than alarmed, because an operator can do nothing about it and every one of them is
 #: expected once, right after the deploy. A name not on this list still alarms: that is a producer
 #: ahead of its worker. Outbox rows for these names are dead-lettered, payload kept, by
 #: `reliability.service.claim_outbox_batch` after `OUTBOX_UNKNOWN_JOB_GRACE`.
 RETIRED_JOBS: Final[frozenset[str]] = frozenset(
     {
+        "check_bolna_keys",
+        "check_bolna_trial_line",
+        "converge_bolna_trial_line",
         "delete_engine_call_content",
         "erase_engine_contact",
         "erase_tenant_at_engine",
@@ -2792,12 +2727,16 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "ingest_engine_opt_out",
         "ingest_engine_problem",
         "ingest_engine_workspace_event",
+        "move_agent_to_engine",
+        "move_agents_to_engine",
         "move_agents_to_workspace",
         "move_engine_number",
         "offboard_engine_workspace",
         "poll_business_details_in_review",
         "provision_engine_workspace",
+        "push_bolna_keys",
         "push_engine_dnc",
+        "push_handover_shifts",
         "push_own_model_key",
         "push_own_model_key_to_workspace",
         "push_studio_voice_key",
@@ -2805,10 +2744,13 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "push_voice_comparison_key",
         "reconcile_engine_charges",
         "reconcile_engine_webhooks",
+        "refresh_left_engine_agent",
         "remove_engine_dnc",
+        "resume_engine_switch",
         "retry_engine_workspaces",
         # A saved test runs with the agent's other tests (`run_agent_test_conversations`).
         "run_agent_test_cases",
+        "settle_left_engine_agents",
         "submit_engine_business_details",
         "sweep_agent_moves",
         "sweep_engine_retention",

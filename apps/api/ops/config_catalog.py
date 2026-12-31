@@ -21,7 +21,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
-from whyb_shared.config import OWN_KEY_ENGINES
 from whyb_shared.engine import EngineCapabilities
 
 from apps.api.core.console_links import DOMAIN
@@ -46,21 +45,9 @@ _SCOPES: Final[dict[str, EngineScope]] = {
         "Works only on the practice service, which places no real calls.",
         lambda name, _caps: name == "fake",
     ),
-    "bolna": EngineScope(
-        "Works only while Bolna carries the calls.",
-        lambda name, _caps: name == "bolna",
-    ),
     "own_loop": EngineScope(
         "Works only while our own call service carries the calls.",
         lambda name, _caps: name == "pipecat",
-    ),
-    "not_bolna": EngineScope(
-        "Does nothing while Bolna carries the calls.",
-        lambda name, _caps: name != "bolna",
-    ),
-    "own_keys": EngineScope(
-        "Works on our own call service and on Bolna, whose calls use our own keys.",
-        lambda name, _caps: name in OWN_KEY_ENGINES,
     ),
 }
 
@@ -284,7 +271,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- labelled closed choices ----------------------------------------------------
     "engine": ControlHint(
         options=(
-            OptionLabel("bolna", "Bolna", "The backup. It runs the calls for us, on our own keys."),
             OptionLabel(
                 "pipecat",
                 "Our own call service",
@@ -299,13 +285,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
             OptionLabel("bulbul:v4-flash", "Bulbul v4 Flash", "Starts speaking sooner."),
             OptionLabel("bulbul:v3", "Bulbul v3", "Costs half as much again."),
         ),
-    ),
-    "bolna_telephony_provider": ControlHint(
-        options=(
-            OptionLabel("plivo", "Plivo"),
-            OptionLabel("exotel", "Exotel"),
-            OptionLabel("trunk", "SIP trunk", "A line of our own, connected on Bolna's website."),
-        )
     ),
     "voice_worker_runs_on": ControlHint(
         options=(
@@ -555,8 +534,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "paid_test_daily_call_cap": ControlHint(unit="calls a day"),
     "own_number_test_max_seconds": ControlHint(kind="duration", unit="seconds"),
     "forwarding_test_daily_cap": ControlHint(unit="tests a day"),
-    "bolna_max_concurrent_calls": ControlHint(unit="calls at once"),
-    "bolna_low_wallet_usd": ControlHint(unit="dollars"),
     "pipecat_max_concurrent_calls": ControlHint(unit="calls at once"),
     "plivo_balance_currency": _RUPEES_OR_DOLLARS,
     "plivo_rent_currency": _RUPEES_OR_DOLLARS,
@@ -764,8 +741,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "voice_server_steal_percent": ControlHint(unit="percent"),
     "voice_server_certificate_days": ControlHint(unit="days"),
     "pipecat_cloud_env_set": ControlHint(placeholder="whyb-voice-worker-secrets"),
-    "bolna_webhook_source_ips": ControlHint(help="Comma separated."),
-    "closed_engines": ControlHint(help="Comma separated. Empty means none."),
     "plivo_known_applications": ControlHint(help="Their IDs at Plivo, comma separated."),
     "exotel_api_host": ControlHint(placeholder="api.in.exotel.com"),
     "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),
@@ -824,7 +799,6 @@ _BRAND_SPELLINGS: Final[tuple[tuple[str, str], ...]] = (
     ("openai", "OpenAI"),
     ("plivo", "Plivo"),
     ("exotel", "Exotel"),
-    ("bolna", "Bolna"),
     ("pipecat", "Pipecat"),
     ("cartesia", "Cartesia"),
     ("sarvam", "Sarvam"),

@@ -45,7 +45,7 @@ function incident(over: Partial<HealerIncident>): HealerIncident {
     id: MONEY,
     ref: "000000m1",
     playbook: "money_review",
-    trigger_code: "bolna_wallet_low",
+    trigger_code: "carrier_balance_low",
     scope: "platform",
     tenant_id: null,
     agent_id: null,
@@ -61,10 +61,10 @@ function incident(over: Partial<HealerIncident>): HealerIncident {
     escalated_at: "2026-10-10T12:48:00Z",
     resolved_at: null,
     kind: {
-      code: "bolna_wallet_low",
+      code: "carrier_balance_low",
       title: "The voice platform wallet is low",
-      meaning: "Bolna's wallet will run out soon, and calls stop when it does.",
-      next_step: "Top up the Bolna wallet.",
+      meaning: "Plivo's balance will run out soon, and calls stop when it does.",
+      next_step: "Top up the Plivo balance.",
     },
     group: "Money: needs your review",
     automatic: false,
@@ -237,7 +237,7 @@ const OVERVIEW: HealerOverview = {
     {
       key: "money_review",
       title: "Money: needs your review",
-      triggers: ["bolna_wallet_low"],
+      triggers: ["carrier_balance_low"],
       woken_by: [INCIDENTS[0]!.kind],
       action: "Open an incident and page. The healer never moves money.",
       verify: "A person resolves the incident.",
@@ -276,7 +276,7 @@ const ACTIONS: HealerAction[] = [
     attempt: 0,
     tenant_id: null,
     agent_id: null,
-    alarm_code: "bolna_wallet_low",
+    alarm_code: "carrier_balance_low",
     detail: null,
     actor_type: "healer",
   },
@@ -449,7 +449,7 @@ describe("the problems", () => {
     expect(at("open_mistakes", "said_again")?.href).toBe("/admin/ops/call-mistakes#said_again");
     expect(at("open_mistakes")?.href).toBe("/admin/ops/call-mistakes");
     expect(at("open_jobs")?.href).toBe("/admin/ops#stuck");
-    expect(at("open_engine")?.href).toBe("/admin/ops/engine");
+    expect(at("open_engine")?.href).toBe("/admin/ops/call-loop");
     expect(at("open_voices")?.href).toBe("/admin/ops/voices");
     expect(at("open_credential")?.href).toBe("/admin/ops/config?topic=keys");
     expect(at("open_setting", "healer_enabled")?.href).toBe(
@@ -493,8 +493,8 @@ describe("the problems", () => {
     const money = row("The voice platform wallet is low");
     const why = within(money).getByText("Details").closest("details")!;
     expect(why.open).toBe(false);
-    expect(why.textContent).toContain("bolna_wallet_low");
-    expect(why.textContent).toContain("Top up the Bolna wallet.");
+    expect(why.textContent).toContain("carrier_balance_low");
+    expect(why.textContent).toContain("Top up the Plivo balance.");
     expect(calls.some((c) => c.path.includes("/actions"))).toBe(false);
     fireEvent.click(within(money).getByRole("button", { name: "Show every step" }));
     expect(await within(money).findByText(/Handed it to you/)).toBeTruthy();
@@ -657,15 +657,6 @@ describe("what came of the healer's work", () => {
 });
 
 describe("the healer's set-up", () => {
-  it("says when a held line is passed on by the agent itself, and only then", async () => {
-    await renderAdminRoute(
-      <OpsHealerPage />,
-      routes({ "/v1/ops/healer": { ...OVERVIEW, line_forwarding: "best_effort" } }),
-    );
-    await settle();
-    expect(screen.getByText("A held line is passed on by the agent itself")).toBeTruthy();
-  });
-
   it("says a switched-off healer first, above every problem", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes({ "/v1/ops/healer": { ...OVERVIEW, enabled: false } }));
     await settle();
@@ -784,7 +775,7 @@ describe("an open problem's status page notice", () => {
     group: "Voice platform outage",
     automatic: true,
     problem: "Calls are failing for many clients",
-    action: { kind: "open_engine", label: "Open the voice engine", target: null },
+    action: { kind: "open_engine", label: "Open Call loop", target: null },
   });
   const withOutage = (extra: Record<string, unknown> = {}) =>
     routes({

@@ -1,7 +1,6 @@
-"""Stand-ins for the two accounts that take a business's documents by request (D-1117), answering
-only what their pages describe: `own-loop-findings/2026-12-03/plivo/numbers_compliance.md`,
-`numbers_phone-numbers.md`, and `bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/
-compliance/`. Anything else they are asked is the end of the test."""
+"""A stand-in for the account that takes a business's documents by request (D-1117), answering only
+what its pages describe: `own-loop-findings/2026-12-03/plivo/numbers_compliance.md` and
+`numbers_phone-numbers.md`. Anything else it is asked is the end of the test."""
 
 from __future__ import annotations
 
@@ -237,61 +236,4 @@ class PlivoAccount:
         )
 
 
-class BolnaCompliance:
-    """`/compliance/*`."""
-
-    def __init__(self) -> None:
-        self.rows: dict[str, dict[str, Any]] = {}
-        self.filed: list[dict[str, tuple[str | None, bytes]]] = []
-
-    def client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(
-            transport=httpx.MockTransport(self.answer), base_url="https://api.bolna.ai"
-        )
-
-    def decide(self, status: str, reason: str | None = None) -> None:
-        for row in self.rows.values():
-            row |= {"status": status, "rejection_reason": reason}
-
-    def answer(self, request: httpx.Request) -> httpx.Response:
-        path, method = request.url.path, request.method
-        if (method, path) == ("GET", "/compliance/list"):
-            return httpx.Response(200, json=list(self.rows.values()))
-        if (method, path) == ("POST", "/compliance/create"):
-            return self._create(parts(request))
-        ref = path.removeprefix("/compliance/")
-        if method == "GET" and ref in self.rows:
-            return httpx.Response(200, json=self.rows[ref])
-        if method == "DELETE" and self.rows.pop(ref, None) is not None:
-            return httpx.Response(200, json={"message": "success"})
-        if method in ("GET", "DELETE"):
-            return httpx.Response(404, json={"message": "No compliance application found."})
-        raise AssertionError(f"Bolna's pages describe no {method} {path}")
-
-    def _create(self, form: dict[str, tuple[str | None, bytes]]) -> httpx.Response:
-        wanted = {"first_name", "last_name", "company_name", "gst_number", "cin_file", "gst_file"}
-        if set(form) != wanted or not all(form[name][1] for name in wanted):
-            return httpx.Response(400, json={"message": "all fields are mandatory."})
-        company, gst = form["company_name"][1].decode(), form["gst_number"][1].decode()
-        if len(company) > 50:
-            return httpx.Response(400, json={"message": "Business name should have 50 characters."})
-        if not all(form[name][1].startswith(b"%PDF-") for name in ("cin_file", "gst_file")):
-            return httpx.Response(400, json={"message": "CIN file must be a PDF."})
-        if any(r["company_name"] == company for r in self.rows.values()):
-            return httpx.Response(400, json={"message": "Application already exists."})
-        self.filed.append(form)
-        ref = str(uuid.uuid4())
-        self.rows[ref] = {
-            "id": ref,
-            "first_name": form["first_name"][1].decode(),
-            "last_name": form["last_name"][1].decode(),
-            "company_name": company,
-            "gst_number": gst,
-            "status": "submitted",
-            "created_at": "2026-12-03T09:15:42.123456",
-            "rejection_reason": None,
-        }
-        return httpx.Response(200, json={"message": "submitted"})
-
-
-__all__ = ["GST", "PLIVO_AUTH", "REGISTRATION", "BolnaCompliance", "PlivoAccount", "parts"]
+__all__ = ["GST", "PLIVO_AUTH", "REGISTRATION", "PlivoAccount", "parts"]

@@ -1,25 +1,27 @@
-"""Preflight: refuse to deploy onto a database still using the engine D-1124 retired (`thinnest`).
+"""Preflight: refuse to deploy onto a database that still uses an engine this release removed.
 
-This release has no adapter for it (D-1124): a handle it issued resolves to no engine
-(`whyb_shared.engine_scope.is_retired_handle`) and is left alone in our records. That is
-safe only once nothing of ours still runs there, so the deploy stops, before migrations and
+No adapter reaches one (`whyb_shared.engine_scope.RETIRED_HANDLE_PATTERNS`: `thinnest`, D-1124;
+`bolna`, D-1408): a handle it issued resolves to no engine and is left alone in our records. That
+is safe only once nothing of ours still runs there, so the deploy stops, before migrations and
 before any container is swapped (the `migrate` service of `compose.prod.yml` runs it first),
-while the database says otherwise:
+while the database says otherwise of any of them:
 
-* the engine saved on Switch engine is `thinnest` (it wins over `.env`, D-1121): every new call
-  would be refused;
-* it left records and nobody has pressed "This engine is gone" for it
-  (`closed_engines`, `ops/engine_gone`): an agent, a live inbound line, a going campaign or a
-  number still on it would reach nobody, and its number would go on being charged;
+* it is the engine saved in the console (which wins over `.env`, D-1121): every new call would be
+  refused;
+* a live or paused agent, a live inbound line, a going campaign or a number is still on it: its
+  callers would reach nobody, and a number goes on being charged to us and not to the client
+  (`ALREADY_GONE` names the engine whose remains earlier deploys already accepted);
 * one of its calls has not settled: its results would never be read.
 
-`ENGINE=thinnest` in `.env` is `check_deploy_env`'s refusal (`engine_retired`); this one reads
+Settled calls never stop a deploy: they are read from our own records.
+
+`ENGINE=<one of them>` in `.env` is `check_deploy_env`'s refusal (`engine_retired`); this one reads
 the database, which that pure gate cannot. Whether each of its recordings was copied to our
 own store cannot be read from our records (a call with no copy may simply not have been
 recorded), so it is counted and printed for the operator, never decided here.
 
 Tenant tables are read tenant by tenant under their own policy; the directory is the only
-admin-role read, as in `ops/engine_gone`. It changes nothing.
+admin-role read. It changes nothing.
 
     uv run python -m scripts.check_engine_retired
 
@@ -31,6 +33,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Final
 from uuid import UUID
@@ -38,17 +41,17 @@ from uuid import UUID
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from sqlalchemy import text
-from whyb_shared.engine_scope import UNNAMED_HANDLE_PATTERN
+from whyb_shared.engine_scope import RETIRED_HANDLE_PATTERNS, RETIRED_NAMED_ENGINES
 
-RETIRED: Final = "thinnest"
+#: Removed by a release already live: an operator said the engine was gone (D-1124) and every deploy
+#: since has gone out with what it left, so what still names it is printed, not refused.
+ALREADY_GONE: Final = frozenset({"thinnest"})
 #: False on a database no migration has reached: a first deploy, with nothing to have left.
 _MIGRATED: Final = text("SELECT to_regclass('public.platform_settings') IS NOT NULL")
 _DIRECTORY: Final = text("SELECT id FROM organizations ORDER BY id")
-_SAVED: Final = text(
-    "SELECT key, value FROM platform_settings WHERE key IN ('engine', 'closed_engines')"
-)
-#: What the retired engine still holds for one tenant in our records: anything that would ring
-#: there, calls still open, and finished calls with no copy of a recording.
+_SAVED: Final = text("SELECT value FROM platform_settings WHERE key = 'engine'")
+#: What one retired engine still holds for one tenant in our records: anything that would ring
+#: there, calls still open, and answered calls with no copy of a recording.
 _LEFT: Final = text(
     "SELECT "
     "(SELECT count(*) FROM agents WHERE engine_agent_ref ~ :mine AND deleted_at IS NULL "
@@ -58,7 +61,6 @@ _LEFT: Final = text(
     "+ (SELECT count(*) FROM campaigns WHERE engine_agent_ref ~ :mine AND archived_at IS NULL "
     "AND status IN ('running', 'paused')) "
     "+ (SELECT count(*) FROM phone_numbers WHERE provider = :retired AND released_at IS NULL), "
-    "(SELECT count(*) FROM calls WHERE engine_call_id ~ :mine), "
     "(SELECT count(*) FROM calls WHERE engine_call_id ~ :mine "
     "AND status IN ('queued', 'ringing', 'in_progress')), "
     "(SELECT count(*) FROM calls WHERE engine_call_id ~ :mine AND status = 'completed' "
@@ -69,14 +71,12 @@ _LEFT: Final = text(
 @dataclass(frozen=True, slots=True)
 class Left:
     working: int = 0
-    calls: int = 0
     open_calls: int = 0
     uncopied_recordings: int = 0
 
     def __add__(self, other: Left) -> Left:
         return Left(
             self.working + other.working,
-            self.calls + other.calls,
             self.open_calls + other.open_calls,
             self.uncopied_recordings + other.uncopied_recordings,
         )
@@ -98,57 +98,63 @@ async def is_migrated() -> bool:
         return bool((await session.execute(_MIGRATED)).scalar_one())
 
 
-async def saved_settings() -> dict[str, str]:
+async def saved_engine() -> str:
+    """The engine saved in the console; empty where none is."""
     async with untenanted_session() as session:
-        rows = (await session.execute(_SAVED)).all()
-    return {str(key): _text(value) for key, value in rows}
+        return _text((await session.execute(_SAVED)).scalar_one_or_none())
 
 
-async def what_is_left() -> Left:
+async def what_is_left(engines: Collection[str]) -> dict[str, Left]:
+    """What each of `engines` still holds, over every account."""
     async with admin_session() as directory:
         tenants = [UUID(str(t)) for t in (await directory.execute(_DIRECTORY)).scalars()]
-    total = Left()
+    total = dict.fromkeys(engines, Left())
     for tenant_id in tenants:
         async with tenant_session(tenant_id) as session:
-            row = (
-                await session.execute(_LEFT, {"mine": UNNAMED_HANDLE_PATTERN, "retired": RETIRED})
-            ).one()
-            total += Left(*(int(value) for value in row))
+            for engine in engines:
+                row = (
+                    await session.execute(
+                        _LEFT, {"mine": RETIRED_HANDLE_PATTERNS[engine], "retired": engine}
+                    )
+                ).one()
+                total[engine] += Left(*(int(value) for value in row))
     return total
 
 
-def counts_records(saved: dict[str, str], configured: str) -> bool:
-    """Whether unnamed handles in this database can be the retired engine's. Where the test double
-    runs (the engine saved on Switch engine, else `.env`'s, D-1121) they are its own
-    (`is_retired_handle`), so a CI or local database is not read as one the retired engine left
-    behind."""
-    return (saved.get("engine") or configured) != "fake"
+def engines_counted(selected: str) -> list[str]:
+    """The retired engines whose records can be told apart. One whose handles carry no name is
+    not, where the test double runs: unnamed handles are its own there (`is_retired_handle`), so
+    a CI or local database is not read as one that engine left behind."""
+    return [
+        name
+        for name in RETIRED_HANDLE_PATTERNS
+        if name in RETIRED_NAMED_ENGINES or selected != "fake"
+    ]
 
 
-def refusals(saved: dict[str, str], left: Left) -> list[str]:
+def refusals(selected: str, left: Mapping[str, Left]) -> list[str]:
     """Every reason this deploy must stop, as a sentence naming what to do. Pure."""
     found: list[str] = []
-    if saved.get("engine") == RETIRED:
+    if selected in RETIRED_HANDLE_PATTERNS:
         found.append(
-            f"The engine saved on Switch engine is {RETIRED}, which this release no longer has. "
-            "Switch to our own loop or Bolna on the release now running, then deploy again."
+            f"The engine saved in the console is {selected}, which this release no longer has. "
+            "Switch to our own loop on the release now running, then deploy again."
         )
-    closed = RETIRED in saved.get("closed_engines", "").split(",")
-    if (left.working or left.calls) and not closed:
-        found.append(
-            f"The retired engine ({RETIRED}) still has {left.working} agent(s), line(s), "
-            f"campaign(s) or number(s) in our records and {left.calls} call(s), and nobody has "
-            "said it is gone. Move every agent and number to our own loop or Bolna, then press "
-            f"This engine is gone for {RETIRED} on the release now running. Where that button is "
-            "not shown, nothing is left to close: add "
-            f"{RETIRED} to Platform configuration, Call services that have closed down, instead."
-        )
-    if left.open_calls:
-        found.append(
-            f"{left.open_calls} call(s) of the retired engine ({RETIRED}) have not settled, so "
-            "their results would never be read. Let the release now running settle them, then "
-            "deploy again."
-        )
+    for engine, held in left.items():
+        if held.working and engine not in ALREADY_GONE:
+            found.append(
+                f"{held.working} live agent(s), line(s), going campaign(s) or number(s) are "
+                f"still on {engine}, which this release no longer has, so their callers would "
+                "reach nobody. On the release now running, publish or move each to our own loop, "
+                "archive the agents and stop the campaigns nobody needs, and release the "
+                "numbers, then deploy again."
+            )
+        if held.open_calls:
+            found.append(
+                f"{held.open_calls} call(s) on {engine} have not settled, so their results "
+                "would never be read. Let the release now running settle them, then deploy "
+                "again."
+            )
     return found
 
 
@@ -156,18 +162,26 @@ async def main_async() -> int:
     if not await is_migrated():
         print("check_engine_retired: OK (an empty database)")
         return 0
-    saved = await saved_settings()
-    left = await what_is_left() if counts_records(saved, get_settings().engine) else Left()
-    found = refusals(saved, left)
+    selected = await saved_engine() or get_settings().engine
+    left = await what_is_left(engines_counted(selected))
+    found = refusals(selected, left)
     for sentence in found:
         print(f"[engine_retired] {sentence}", file=sys.stderr)
-    if left.uncopied_recordings:
-        print(
-            f"check_engine_retired: {left.uncopied_recordings} answered call(s) of the retired "
-            f"engine ({RETIRED}) have no recording in our store. It recorded them only if their "
-            "notices said so; any it kept can no longer be copied.",
-            file=sys.stderr,
-        )
+    for engine, held in left.items():
+        if held.working and engine in ALREADY_GONE:
+            print(
+                f"check_engine_retired: {held.working} live or paused agent(s), line(s), "
+                f"campaign(s) or number(s) still name {engine}, which is gone. An agent's next "
+                "publish makes it again on our own loop; archive or release what nobody needs.",
+                file=sys.stderr,
+            )
+        if held.uncopied_recordings:
+            print(
+                f"check_engine_retired: {held.uncopied_recordings} answered call(s) on {engine} "
+                "have no recording in our store. It recorded them only if their notices said so; "
+                "any it kept can no longer be copied.",
+                file=sys.stderr,
+            )
     if found:
         return 1
     print("check_engine_retired: OK")

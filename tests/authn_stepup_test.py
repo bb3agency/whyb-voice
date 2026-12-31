@@ -526,13 +526,10 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # ONE MORE runs the adoption job for a client (D-1019,
     # `admin/engine_retirement_routes.py::run_retirement`, `retirement_confirmation`, bound to
     # the client; a dry run takes no gate): it changes what answers the client's numbers.
-    # SIX MORE are the engine switch (D-1097). Three on the run itself
-    # (`ops/engine_switch_routes.py`): start, pause and resume decide where every client's
-    # calls run. Three on an engine's set-up page (`ops/engine_setup_routes.py`): making the
-    # answer address changes what our phone carrier calls, trying one agent moves a client's
-    # agent to another engine, and "This engine is gone" closes its records for good.
-    # TWO MORE are on the new-numbers board (D-1117, `campaigns/new_number_routes.py`): sending a
-    # business's papers to a phone company, and giving up a client's old number.
+    # ONE MORE is on the Call loop page (`ops/engine_setup_routes.py`): making the answer address
+    # changes what our phone carrier calls.
+    # ONE MORE is on the new-numbers board (D-1117, `campaigns/new_number_routes.py`): sending a
+    # business's papers to a phone company.
     # TWO MORE answer a phone company's complaint about a client's call (TRAI's UCC process,
     # `compliance/carrier_complaint_routes.py`): sending the opt-in proof
     # (`complaint_proof_confirmation`, bound to the complaint) speaks for the client to the
@@ -561,7 +558,7 @@ def test_every_dangerous_mutation_takes_the_composed_gate_rather_than_half_of_it
     # `tenancy/client_request_routes.py`, `answer_confirmation`, bound to the request).
     # TWO MORE are a client's commitment to a monthly amount (`billing/commitment_routes.py`,
     # D-1326): sending the offer, bound to the client and every figure, and ending one.
-    assert sites == 106, f"found {sites} step-up call sites, expected 106; the census went stale"
+    assert sites == 100, f"found {sites} step-up call sites, expected 100; the census went stale"
 
 
 #: Mutating handlers under `apps/api/ops/` that deliberately take NO step-up, and why.
@@ -587,10 +584,6 @@ _OPS_WRITES_WITHOUT_STEP_UP = {
     ("apps/api/ops/engine_setup_routes.py", "check_engine_setup"): (
         "asks each account whether it answers. It places no call and stores nothing but its "
         "audit row."
-    ),
-    ("apps/api/ops/engine_switch_routes.py", "retry_engine_switch"): (
-        "tries again the agents that a switch could not move. The switch itself took the code, "
-        "and this moves no agent that was not in it."
     ),
     ("apps/api/ops/secret_routes.py", "test_secret"): (
         "probes a candidate credential against the vendor and stores nothing"

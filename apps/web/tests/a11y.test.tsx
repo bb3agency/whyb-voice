@@ -1,12 +1,6 @@
 import { act } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import {
-  CARRIER_BALANCE,
-  ENGINE_SWITCH,
-  SETUP_AGENTS,
-  SETUP_VOICES,
-  SWITCH_NUMBERS,
-} from "./engineSwitchFixture";
+import { CALL_LOOP_TO_DO, CARRIER_BALANCE, SETUP_VOICES } from "./fixtures/callLoop";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 import { STYLE_LIST, TELUGU_STYLE } from "./fixtures/spokenStyle";
 import { TELUGU_REVIEW } from "./fixtures/speaking";
@@ -166,8 +160,7 @@ import ClientRealmLayout from "@/app/c/[slug]/layout";
 import DashboardPage from "@/app/c/[slug]/page";
 import PerformancePage from "@/app/c/[slug]/performance/page";
 import QualityPage from "@/app/c/[slug]/quality/page";
-import EngineSetupPage from "@/app/admin/ops/engine/[engine]/page";
-import EngineSwitchPage from "@/app/admin/ops/engine/page";
+import CallLoopPage from "@/app/admin/ops/call-loop/page";
 import MaintenancePage from "@/app/admin/ops/maintenance/page";
 import QaSamplingPage from "@/app/admin/qa-sampling/page";
 import QaSampleReviewPage from "@/app/admin/qa-sampling/[sampleId]/page";
@@ -2317,7 +2310,6 @@ const CLIENT_SCREENS: Screen[] = [
         phone_e164: "+919000000071",
         updated_at: "2026-10-09T03:00:00Z",
         forwarding_supported: true,
-        forwarding_best_effort: false,
       },
       "/v1/healer/proposals?days=30&limit=20": HEALER_PROPOSALS,
     },
@@ -4114,11 +4106,8 @@ const CLIENT_SCREENS: Screen[] = [
     element: () => <PhoneNumberPage />,
     routes: {
       "/v1/me": ME,
-      // D-1117: the new number's callers step, with an existing number still to move.
-      "/v1/new-number": newNumber("callers", {
-        e164: "+918047110001",
-        forwarded: [{ id: "l1", e164: "+919812345678", reaches_new: false }],
-      }),
+      // D-1117: a new number that still has to be confirmed.
+      "/v1/new-number": newNumber("confirm", { e164: "+918047110001" }),
       "/v1/forwarding": {
         ...WITH_LINE,
         whyb_numbers: [{ id: "new-1", e164: "+918047110001", answering: true }],
@@ -5340,34 +5329,17 @@ const ADMIN_SCREENS: Screen[] = [
     },
   },
   {
-    // The engine switch (D-1097) with the most on it: the engine in use not answering, a
-    // paused run with an agent it could not move, one engine ready and one that is not.
-    file: "admin/ops/engine/page.tsx",
+    // The call loop with the most on it: not answering, and steps still to do.
+    file: "admin/ops/call-loop/page.tsx",
     realm: "admin",
-    element: () => <EngineSwitchPage />,
-    routes: {
-      "/v1/admin/me": {
-        ...ADMIN_ME,
-        permissions: [...ADMIN_ME.permissions, "ops:manage", "platform:config"],
-        mfa_verified: true,
-      },
-      "/v1/ops/engine-switch": ENGINE_SWITCH,
-      "/v1/ops/engine-switch/numbers": SWITCH_NUMBERS,
-    },
-  },
-  {
-    file: "admin/ops/engine/[engine]/page.tsx",
-    realm: "admin",
-    element: () => <EngineSetupPage params={Promise.resolve({ engine: "pipecat" })} />,
+    element: () => <CallLoopPage />,
     routes: {
       "/v1/admin/me": {
         ...ADMIN_ME,
         permissions: [...ADMIN_ME.permissions, "platform:config", "platform:secrets"],
       },
-      "/v1/ops/engine-switch": ENGINE_SWITCH,
+      "/v1/ops/engine-setup/pipecat": { ...CALL_LOOP_TO_DO, held: true, held_since: "2026-12-02T10:00:00Z" },
       "/v1/ops/engine-setup/pipecat/voices": SETUP_VOICES,
-      "/v1/ops/engine-setup/pipecat/agents": SETUP_AGENTS,
-      "/v1/ops/engine-setup/pipecat/left": { working: 0, routes: 2, numbers: 1 },
       "/v1/ops/engine-setup/pipecat/carrier-balance": CARRIER_BALANCE,
       "/v1/ops/config": OPS_CONFIG,
       "/v1/ops/secrets": OPS_SECRETS,
@@ -5521,8 +5493,8 @@ const ADMIN_SCREENS: Screen[] = [
       "/v1/ops/engine-minute-prices": {
         as_of: "2026-10-02T06:30:00Z",
         prices: [
-          { engine: "bolna", rate_key: "byok_llm_voice", inr_per_min: null, effective_from: null, attested_at: null, source_note: null, billable: false, billed_in_seconds: 30, sold_as: "Studio", topup_fee_percent: "0", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
-          { engine: "bolna", rate_key: "studio", inr_per_min: "2.000000", effective_from: "2026-10-01T00:00:00Z", attested_at: "2026-10-01T00:00:00Z", source_note: "Bolna and Plivo invoices, Oct 2026", billable: true, billed_in_seconds: 30, sold_as: "Clear", topup_fee_percent: "0", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
+          { engine: "pipecat", rate_key: "byok_llm_voice", inr_per_min: null, effective_from: null, attested_at: null, source_note: null, billable: false, billed_in_seconds: 30, sold_as: "Studio", topup_fee_percent: "0", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
+          { engine: "pipecat", rate_key: "studio", inr_per_min: "2.000000", effective_from: "2026-10-01T00:00:00Z", attested_at: "2026-10-01T00:00:00Z", source_note: "Sarvam and Plivo invoices, Oct 2026", billable: true, billed_in_seconds: 30, sold_as: "Clear", topup_fee_percent: "0", inr_per_min_with_fee: null, published_parts: [], published_total_inr: null },
         ],
         costs: [
           { subject: "razorpay_topup_fee", label: "Razorpay fee on a client's top-up", unit: "percent", value: null, effective_from: null, attested_at: null, source_note: null },

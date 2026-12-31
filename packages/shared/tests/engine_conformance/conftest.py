@@ -2,8 +2,8 @@
 
 The suite lives in `packages/shared` on purpose — it tests the CONTRACT, not an
 implementation, so it belongs next to the Protocol rather than inside `apps/api`.
-Bolna is exercised against a double of its documented REST surface and our own loop against
-its records (`tests/engine_subjects/`); the fake engine runs as itself. None touches the network —
+Our own loop is exercised against its records (`tests/engine_subjects/`); the fake engine runs as
+itself. Neither touches the network —
 `make conformance` must be runnable on a plane.
 
 Adding an engine = adding one entry to `ENGINE_IDS` and a factory below. If the new
@@ -21,18 +21,17 @@ from apps.api.engine.fake import (
     EXTERNAL_DEPLOYMENT_CAPABILITIES,
     FakeEngine,
 )
-from tests.engine_subjects.bolna import BOLNA
-from tests.engine_subjects.pipecat import PIPECAT, PipecatSubject
+from tests.engine_subjects.pipecat import PIPECAT
 from tests.engine_subjects.subject import Subject
 from whyb_shared.engine import VoiceEngine
 
-#: The engines on our own keys (D-1097), each over a double of its vendor in a module of its
-#: own under `tests/engine_subjects/`. Adding one is its import and its name here.
-OWN_KEY_SUBJECTS: dict[str, Subject] = {subject.engine_id: subject for subject in (BOLNA, PIPECAT)}
+#: The engine on our own keys (D-1097), over its records in a module of its own under
+#: `tests/engine_subjects/`. Adding one is its import and its name here.
+OWN_KEY_SUBJECTS: dict[str, Subject] = {subject.engine_id: subject for subject in (PIPECAT,)}
 
 #: THE SUBJECTS.
 #:
-#: `OWN_KEY_SUBJECTS` are the production adapters, each over a double of its vendor.
+#: `OWN_KEY_SUBJECTS` is the production adapter.
 #:
 #: `fake-restricted` is the `FakeEngine` class running an engine-dictates-speech descriptor
 #: with a signed-webhook verifier, so the speech-control refusals and the `hmac` branch stay
@@ -67,8 +66,8 @@ VendorHandler = Callable[[httpx.Request], httpx.Response]
 #: answers, a 200 carrying a WAF challenge — are what these recipes let a clause write
 #: (D-240).
 #:
-#: A RECIPE PER ADAPTER rather than one generic builder, because the credential, the base
-#: URL and the version pin are exactly the per-vendor half `engine/vendor_http.py`
+#: A RECIPE PER ADAPTER rather than one generic builder, because the credential and the base
+#: URL are exactly the per-vendor half `engine/vendor_http.py`
 #: deliberately does not hold. Each call builds a FRESH adapter, so a transport wired to
 #: answer 429 forever cannot leak into the next clause's subject.
 TRANSPORT_RECIPES: dict[str, Callable[[VendorHandler], VoiceEngine]] = {
@@ -96,10 +95,11 @@ def transport_recipe_ids() -> frozenset[str]:
 def http_speaking_engine_ids() -> frozenset[str]:
     """Which adapters in the roster reach their vendor over HTTP.
 
-    Every real adapter does, by definition. `FakeEngine` is the one subject that does not,
-    because it IS the vendor — so it is identified by its TYPE rather than by its name,
-    and a third vendor added to `ENGINE_IDS` lands in this set automatically. That is what
-    makes the roster clause in `contract_test.py` bite rather than pass vacuously.
+    Our own loop does: its phone company (`tests/engine_subjects/pipecat.CarrierRead`).
+    `FakeEngine` is the one subject that does not, because it IS the vendor — so it is identified
+    by its TYPE rather than by its name, and another engine added to `ENGINE_IDS` lands in this set
+    automatically. That is what makes the roster clause in `contract_test.py` bite rather than
+    pass vacuously.
     """
     return frozenset(
         eid for eid in ENGINE_IDS if not isinstance(make_engine(eid), _IN_PROCESS_ADAPTERS)
@@ -107,11 +107,10 @@ def http_speaking_engine_ids() -> frozenset[str]:
 
 
 #: THE ADAPTERS THAT REACH NO VENDOR OVER HTTP, so the transport ladder has nothing to
-#: measure on them. `FakeEngine` IS the vendor, and our own loop's records are our tables. A
-#: tuple rather than a name check, so
+#: measure on them: `FakeEngine` IS the vendor. A tuple rather than a name check, so
 #: `test_every_adapter_that_speaks_http_is_held_to_the_transport_clauses` still refuses an
 #: HTTP-speaking adapter that simply forgot to add a recipe.
-_IN_PROCESS_ADAPTERS: tuple[type, ...] = (FakeEngine, PipecatSubject)
+_IN_PROCESS_ADAPTERS: tuple[type, ...] = (FakeEngine,)
 
 
 def make_engine(engine_id: str, *, listing_rows: int = 1) -> VoiceEngine:

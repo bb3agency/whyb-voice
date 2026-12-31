@@ -60,7 +60,7 @@ def _gates(monkeypatch: pytest.MonkeyPatch, gate: Gate) -> None:
     # An engine that calls only from numbers on its own account, so the client's number, which
     # is not one, is no caller id (`agents.service.resolve_caller_id`) and the message names
     # the line called.
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
+    monkeypatch.setattr(get_settings(), "engine", "pipecat")
 
     async def _gate(
         session: Any, *, tenant_id: UUID, phone_e164: str, **_: Any

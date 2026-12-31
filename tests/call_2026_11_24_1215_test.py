@@ -19,7 +19,7 @@ from apps.api.agents.turn_checks import turn_problems
 from apps.api.db.session import tenant_session
 from tests.hosted_voice_fakes import selected
 from tests.notes_per_job_test import _campaign
-from tests.publish_fixtures import _agent_with_script, bolna_fake
+from tests.publish_fixtures import _agent_with_script, loop_fake
 from whyb_shared.call_script import CallScript, ConversationStage
 from whyb_shared.engine import (
     CALL_INSTRUCTIONS,
@@ -156,7 +156,7 @@ async def test_a_te_in_campaigns_engine_agent_carries_the_word_list_and_no_fille
     campaign_id = await _campaign(uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id)))
     style = style_for("te-IN")
     assert style is not None
-    with selected(bolna_fake()):
+    with selected(loop_fake()):
         async with tenant_session(tenant_id) as session:
             config = await agents_service.campaign_config(
                 session,

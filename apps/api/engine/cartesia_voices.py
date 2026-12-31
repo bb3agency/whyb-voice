@@ -1,6 +1,6 @@
 """Cartesia's voice library and one spoken line, on our own key (D-1097).
 
-The Studio rung speaks here on Bolna and on our own call loop. A call's speech goes from the
+The Studio rung speaks here. A call's speech goes from the
 engine to Cartesia directly; this module is what our screens need around it: which voices
 there are, and what one sounds like before it is chosen.
 

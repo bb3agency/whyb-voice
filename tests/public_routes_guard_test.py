@@ -289,8 +289,10 @@ class TestWiring:
         and joins a business that invited their own verified address. Session cookie only.
 
         RAISED 79 -> 80 for `POST /hooks/v1/google/calendar`: Google's notice that a client's
-        calendar changed. Believed only with the secret of a channel we made."""
-        assert len(exempt) <= 80, sorted(exempt)
+        calendar changed. Believed only with the secret of a channel we made.
+
+        LOWERED 80 -> 79 (D-1408): our loop asks who is calling through the door it already has."""
+        assert len(exempt) <= 79, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

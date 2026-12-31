@@ -12,7 +12,7 @@ import httpx
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.engine.vendor_http import assert_safe_vendor_path
-from tests.engine_subjects.bolna import over
+from tests.engine_subjects.pipecat import over_carrier
 
 
 @pytest.mark.parametrize(
@@ -55,7 +55,7 @@ def test_ids_that_would_reach_another_endpoint_are_refused(path: str) -> None:
 
 
 async def test_an_adapter_never_sends_a_call_id_that_climbs_out_of_its_route() -> None:
-    """A call id holding a dot segment would turn `GET /executions/{id}` into a read of some
+    """A call id holding a dot segment would turn `GET /Call/{id}/` into a read of some
     other object of the account; the adapter's request is refused before anything leaves."""
     sent: list[str] = []
 
@@ -64,6 +64,6 @@ async def test_an_adapter_never_sends_a_call_id_that_climbs_out_of_its_route() -
         return httpx.Response(200, json={})
 
     with pytest.raises(ProblemError) as refused:
-        await over(handler).get_execution("bolna:../agent/x")
+        await over_carrier(handler).get_execution("../../Number")
     assert refused.value.code == "engine_path_refused"
     assert sent == []

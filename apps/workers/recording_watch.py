@@ -2,7 +2,7 @@
 
 We keep our own copy of every call recording for the TRAI 90-day floor
 (docs/SECURITY-COMPLIANCE.md). A copy we never made cannot be made once the voice platform has
-deleted its own, and how long Bolna keeps one is not documented, so an operator sets it
+deleted its own, and how long it keeps one is an operator's figure
 (`engine_recording_keep_days`).
 
 The pipeline alarms on the failures it sees (`recording_copy_failed`, `recording_source_gone`)
@@ -24,14 +24,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, Literal, get_args
+from typing import Any, Final, Literal
 from uuid import UUID
 
 from arq import Retry
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
-from whyb_shared.config import EngineName, engine_is_closed
 from whyb_shared.engine import PIPECAT_REF_PREFIX
 from whyb_shared.engine_scope import UNNAMED_HANDLE_PATTERN, is_retired_handle
 
@@ -41,7 +40,6 @@ from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine import acting_for, get_engine
-from apps.api.engine.acting import handle_pattern
 from apps.workers.engine_delivery import post_call_truth
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.pipeline import (
@@ -105,8 +103,7 @@ PAST_DELETION_DAYS: Final = 3
 #: * A call of our own loop (a `pipecat:` ref) has a copy to point at only when its record says
 #:   one was put away (`voice_calls.recorded`); a call of the runtime removed by D-763 has no
 #:   such record, and no platform holds its audio.
-#: * A call of an engine an operator has said is gone, or of a retired engine
-#:   (`engine_scope.is_retired_handle`): its audio went with it.
+#: * A call of a retired engine (`engine_scope.is_retired_handle`): its audio went with it.
 #: * `engine_content_deleted_at`: the platform has said this call's content is gone.
 #: * `erased_subject_ref`, or a whole-engagement erasure on file: the pointer is null because
 #:   an erasure cleared it, not because a copy is missing.
@@ -160,12 +157,7 @@ async def missing_copies(session: AsyncSession, *, now: datetime) -> list[Missin
                 "settled_before": now - COPY_GRACE,
                 "past_days": PAST_DELETION_DAYS,
                 "now": now,
-                "gone": [
-                    handle_pattern(name)
-                    for name in get_args(EngineName)
-                    if engine_is_closed(settings, name)
-                ]
-                + ([UNNAMED_HANDLE_PATTERN] if settings.engine != "fake" else []),
+                "gone": [UNNAMED_HANDLE_PATTERN] if settings.engine != "fake" else [],
             },
         )
     ).all()

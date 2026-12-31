@@ -1,6 +1,6 @@
 """A stopped client's rented numbers: held, resumed, released before the next renewal (D-860).
 
-The engine is the in-memory fake, holding a number recorded as Bolna's.
+The engine is the in-memory fake, holding a number recorded as our own loop's.
 """
 
 from __future__ import annotations
@@ -171,7 +171,7 @@ async def _rented(tenant_id: UUID, agent_id: UUID) -> UUID:
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
-                "UPDATE agents SET status = 'live', engine = 'bolna', engine_agent_ref = :ref, "
+                "UPDATE agents SET status = 'live', engine = 'pipecat', engine_agent_ref = :ref, "
                 "direction = 'inbound' WHERE id = :aid"
             ),
             {"ref": f"ag_{uuid.uuid4().hex[:8]}", "aid": agent_id},
@@ -180,7 +180,7 @@ async def _rented(tenant_id: UUID, agent_id: UUID) -> UUID:
             text(
                 "INSERT INTO phone_numbers (id, tenant_id, agent_id, e164, series, provider, "
                 "engine_number_ref, engine_owned, client_inr_per_month, direction, created_at, "
-                "updated_at) VALUES (:id, :tid, :aid, :e164, 'standard', 'bolna', :ref, true, "
+                "updated_at) VALUES (:id, :tid, :aid, :e164, 'standard', 'pipecat', :ref, true, "
                 "500, 'both', now(), now())"
             ),
             {
@@ -188,7 +188,7 @@ async def _rented(tenant_id: UUID, agent_id: UUID) -> UUID:
                 "tid": tenant_id,
                 "aid": agent_id,
                 "e164": f"+{number}",
-                "ref": f"bolna:{number}",
+                "ref": f"pipecat:{number}",
             },
         )
     return number_id
@@ -387,8 +387,8 @@ def holds_top_up() -> Any:
 
 def test_a_held_number_answers_nothing() -> None:
     kwargs: dict[str, Any] = {
-        "engine_number_ref": "bolna:918012345678",
-        "agent_ref": "bolna:ag_1",
+        "engine_number_ref": "pipecat:918012345678",
+        "agent_ref": "pipecat:ag_1",
         "agent_status": "live",
         "agent_direction": "inbound",
         "agent_deleted": False,

@@ -484,16 +484,22 @@ async def test_a_caller_put_through_to_a_person_holds_two_lines_until_each_leg_e
 async def test_a_caller_the_businesss_own_phone_takes_holds_two_lines(
     monkeypatch: pytest.MonkeyPatch, world: World
 ) -> None:
-    """A number held while its agent is broken: no call of ours is on it, and Plivo counts both."""
-    from apps.api.reliability.call_claims import callback_address, forward_claim, sign_call_claim
+    """Our loop could not take the caller: no call of ours is on it, and Plivo counts both."""
+    from apps.api.reliability.call_claims import callback_address
 
     tenant = await _business(monkeypatch, people=1)
     only_these_clients(monkeypatch, {tenant: 0})
     async with tenant_session(tenant) as session:
         await session.execute(text("UPDATE campaigns SET status = 'cancelled'"))
         number = str((await session.execute(text("SELECT e164 FROM phone_numbers"))).scalar())
+        await session.execute(
+            text(
+                "INSERT INTO heal_fallback_phones (id, tenant_id, phone_e164, created_at, "
+                "updated_at) VALUES (gen_random_uuid(), :t, :p, now(), now())"
+            ),
+            {"t": tenant, "p": f"+{STAFF}"},
+        )
     base = get_settings().webhook_base_url
-    claim = forward_claim(to=f"+{STAFF}")
     call_id = world.plivo.rings_in()
     said = {
         "CallUUID": call_id,
@@ -502,10 +508,7 @@ async def test_a_caller_the_businesss_own_phone_takes_holds_two_lines(
         "Direction": "inbound",
         "CallStatus": "ringing",
     }
-    await world.tell(
-        callback_address(base, "plivo", "forward", claim=claim, signature=sign_call_claim(claim)),
-        said,
-    )
+    await world.tell(callback_address(base, "plivo", "answer-fallback"), said)
     await world.run_jobs()
     assert await _lines() == 2
     over = {**said, "CallStatus": "completed", "Duration": "30", "HangupCauseName": "Normal Hangup"}
@@ -553,14 +556,13 @@ async def test_two_dials_racing_for_the_last_line_place_one(
 async def test_a_switch_in_the_middle_strands_no_line_and_counts_none_twice(
     monkeypatch: pytest.MonkeyPatch, world: World
 ) -> None:
-    """Two calls are on our own loop when Bolna is selected. Its own lines are all free, the phone
-    lines stay counted, and a hang-up from the engine left still frees them."""
+    """Two calls are on our own loop when another engine is selected. Its own lines are all free,
+    the phone lines stay counted, and a hang-up from the engine left still frees them."""
     tenant = await _business(monkeypatch, people=2)
     only_these_clients(monkeypatch, {tenant: 0})
     await world.tick()
     assert world.plivo.on == 2
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
-    monkeypatch.setattr(get_settings(), "bolna_max_concurrent_calls", 10)
+    monkeypatch.setattr(get_settings(), "engine", "fake")
     async with untenanted_session() as session:
         pool = await line_pool.read_pool(session, outbound=9)
     assert (pool.calls_on, pool.phone_lines, pool.free) == (0, 2, 9)

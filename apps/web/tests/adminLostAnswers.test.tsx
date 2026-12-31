@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { focusManager } from "@tanstack/react-query";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { AdminCommandPalette } from "@/app/admin/AdminCommandPalette";
 import CallingNumbersPage from "@/app/admin/calling-numbers/page";
-import NewNumbersPage from "@/app/admin/new-numbers/page";
 import AdminClientsPage from "@/app/admin/page";
 import ClosurePage from "@/app/admin/tenants/[tenantId]/closure/page";
 import TenantLayout from "@/app/admin/tenants/[tenantId]/layout";
@@ -15,11 +14,9 @@ import type { TenantSummary } from "@/lib/api/admin";
 import { FILING_BOARD_PATH, markFiledPath, type FilingBoard } from "@/lib/api/callingNumberFilings";
 import type { Closure } from "@/lib/api/closure";
 import { tenantStatusPath } from "@/lib/api/commercials";
-import { NEW_NUMBERS_PATH } from "@/lib/api/newNumbers";
 
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { NO_UNFINISHED } from "./businessProfileFixture";
-import { journey } from "./fixtures/newNumbers";
 import { noReply, problem, renderAdminPage, stillLoading } from "./harness";
 
 /**
@@ -163,32 +160,6 @@ describe("suspending an account whose answer was lost", () => {
     expect(back.getAttribute("data-status")).toBe("idle");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
-  });
-});
-
-describe("giving up an old number", () => {
-  it("asks about the number that was pressed, whatever the list says since", async () => {
-    const one = { id: "old-1", e164: "+918035001234", held_by: "Exotel", answers: true };
-    const two = { id: "old-2", e164: "+918035009999", held_by: "Exotel", answers: true };
-    let old = [one, two];
-    const board = () => ({ clients: [journey("t1", "Sri Clinic", "release", { old_numbers: old })], total: 1 });
-    const { calls } = renderAdminPage(<NewNumbersPage />, {
-      "/v1/admin/me": { user_id: "a1", realm: "admin", role: "operator", impersonating: false, permissions: ["org:read", "admin:tenants"] },
-      "/v1/admin/numbers/accounts": [{ engine: "pipecat", label: "our own call loop", in_use: true, buying_blocked: null, answering_blocked: null }],
-      [NEW_NUMBERS_PATH]: board,
-      [`${NEW_NUMBERS_PATH}?engine=pipecat`]: board,
-      [`POST ${NEW_NUMBERS_PATH}/t1/numbers/old-1/release`]: noReply(),
-    });
-    const press = await screen.findByRole("button", { name: "Give up the old number: Sri Clinic" });
-    await waitFor(() => expect(press.matches(":disabled")).toBe(false));
-    fireEvent.click(press);
-    const dialog = await screen.findByRole("dialog", { name: "Give up +91 80350 01234 for good?" });
-    old = [two];
-    await comeBack();
-    expect(screen.getByRole("dialog", { name: "Give up +91 80350 01234 for good?" })).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Give it up" }));
-    await waitFor(() => expect(calls.some((call) => call.method === "POST" && call.path.includes("old-1"))).toBe(true));
-    expect(calls.some((call) => call.path.includes("old-2"))).toBe(false);
   });
 });
 

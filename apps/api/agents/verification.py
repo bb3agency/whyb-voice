@@ -151,10 +151,8 @@ class PublishVerification:
     #:
     #: Every other property here asks "did our write take effect". This one also asks "is
     #: there something on the engine we did not write", because the failure it catches is
-    #: a number that rings. The vendor ships the transfer tool as a form in its own console
-    #: (`bolna-findings/mirror/pages/agent-setup/tools-tab.md`), so a client or an operator
-    #: with a login can point a published agent's escalation at anybody — and a containment
-    #: check would report that agent perfectly applied. The two directions of the equality
+    #: a number that rings — and a containment check would report an agent that also hands
+    #: callers to somebody else perfectly applied. The two directions of the equality
     #: are both real: a MISSING destination is an agent that will tell a caller it is
     #: putting them through to nobody, and an EXTRA one is a stranger receiving a
     #: customer's business.
@@ -230,9 +228,8 @@ def _voice_verdict(engine: VoiceEngine, cfg: AgentConfig, snapshot: AgentSnapsho
 
     * **A field we sent and the engine echoed DIFFERENTLY is a mismatch** — `False`, the
       publish is refused. This is the case D-547 adds: `cartesia` published, `sarvam` held.
-    * **A field we sent and the engine did not echo at all is not evidence** — skipped. It
-      is an unanswered vendor question (gate 3 for the Sarvam model key, gate 52 for the
-      whole Cartesia block), and convicting on it would fail every correct publish.
+    * **A field we sent and the engine did not echo at all is not evidence** — skipped. An
+      engine need not echo every field, and convicting on it would fail every correct publish.
     * **A field we did not send** is nothing we can be wrong about — skipped.
 
     `None` — "we could not tell" — is reserved for the two states that really are unreadable:
@@ -397,9 +394,9 @@ def judge(engine: VoiceEngine, cfg: AgentConfig, snapshot: AgentSnapshot) -> Pub
         if cfg.opening_line.strip()
         else None
     )
-    # EVERY prompt the engine will run, not only the one we published. On Bolna a
-    # console-added language carries its own `system_prompt` that the platform switches to
-    # mid-call, and nothing in this tree ever wrote the floor into it — so scoring the base
+    # EVERY prompt the engine will run, not only the one we published. A
+    # language added beside the base may carry a prompt of its own that the engine switches to
+    # mid-call, and nothing in this tree wrote the floor into it — so scoring the base
     # prompt alone answered `True` about a string that is not in the path for the language
     # the caller switched into (`AgentSnapshot.alternate_prompts`). The script and
     # disclosure checks deliberately stay on `carries_prompt_marker`: a translated prompt is
@@ -592,11 +589,10 @@ class EngineDrift:
     #: instead of never.
     handoff_applied: bool | None
     detail: str
-    #: Same meaning as on `PublishVerification`; and what the agent's rung requires, so the
-    #: sweep can put it back (`engine_reconciliation`). None where the engine has no switch.
+    #: Same meaning as on `PublishVerification`.
     own_voice_key_applied: bool | None = None
-    own_voice_key_expected: bool | None = None
-    #: The model of our own key the agent's settings require (D-764), for the same repair.
+    #: The model of our own key the agent's settings require (D-764), so the sweep can put it back
+    #: (`engine_reconciliation`).
     own_model_expected: str | None = None
 
     @property

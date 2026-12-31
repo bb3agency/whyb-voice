@@ -16,13 +16,9 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
-from apps.api.reliability.engine_intake_keys import callback_secret_matches, intake_ring
-from whyb_shared.config import source_addresses
 from whyb_shared.engine import WEBHOOK_AUTH_BY_ENGINE, WebhookAuthMethod
-from whyb_shared.engine_scope import named_handle
 
 log = get_logger(__name__)
 
@@ -101,9 +97,8 @@ class IntakeEvent:
     engine_agent_ref: str | None
 
 
-def verify_source(engine: str, source_ip: str | None, secret: str | None = None) -> IntakeVerdict:
-    """`source_ip` is None when `whyb_shared.client_address.client_ip` could not
-    establish one (see there); `secret` is what the address the caller posted to carried.
+def verify_source(engine: str) -> IntakeVerdict:
+    """Whether a delivery for `engine` may be believed at all.
 
     WHICH METHOD APPLIES IS LOOKED UP, NOT HARD-CODED (D-93). A vendor name compiled into
     the latency-critical receiver means adopting an engine is an edit to this service,
@@ -129,9 +124,7 @@ def verify_source(engine: str, source_ip: str | None, secret: str | None = None)
         # derives the forensic row's `signature_valid` from `verdict.method == "hmac"`, so
         # a wave-through here would not merely accept a forgery — it would FILE one as
         # signed, and a later investigation would read the strongest evidence we can
-        # record next to a payload nobody checked. Falling back to the source-IP allowlist
-        # would be the same defect in a friendlier shape: an allowlist is evidence about
-        # one engine's egress and says nothing about another's.
+        # record next to a payload nobody checked.
         #
         # The cost of refusing is bounded and known: every delivery 401s and the 10-minute
         # reconciliation poller stays the guarantee of record (D-31). The cost of the other
@@ -139,33 +132,10 @@ def verify_source(engine: str, source_ip: str | None, secret: str | None = None)
         return IntakeVerdict(
             ok=False, method="hmac", reason="signature verification not implemented"
         )
-    if method == "shared_secret":
-        # Both, with the secret first: an address proves only which machine sent it, and any
-        # of that vendor's other customers' agents can be pointed at our address. The secret
-        # is only in the agents we published. A refusal says which half failed, because the
-        # two fixes are in different places (a renumbered vendor; a rotated intake key).
-        try:
-            ring = intake_ring()
-        except ProblemError as exc:
-            return IntakeVerdict(ok=False, method="shared_secret", reason=exc.code)
-        if not callback_secret_matches(engine, secret, ring=ring):
-            return IntakeVerdict(
-                ok=False, method="shared_secret", reason="callback secret does not match"
-            )
-        allowed = source_addresses(get_settings(), engine)
-        if allowed and source_ip not in allowed:
-            return IntakeVerdict(
-                ok=False,
-                method="shared_secret",
-                reason="source ip not allowlisted"
-                if source_ip is not None
-                else "client ip not established",
-            )
-        return IntakeVerdict(ok=True, method="shared_secret")
     if method == "none":
         # An engine that declares NO authenticity control at all. Which makes this route an
         # unauthenticated write endpoint, and the route table is identical in every
-        # environment: on a prod box running ENGINE=bolna, `/hooks/v1/engine/fake` would
+        # environment: on a prod box running ENGINE=pipecat, `/hooks/v1/engine/fake` would
         # hand any stranger who found the URL an inbox claim, a forensic row and an ARQ job.
         #
         # TWO GATES (D-615). The first is that the engine IS this deployment's engine —
@@ -349,17 +319,6 @@ def extract(payload: dict[str, Any], *, engine: str) -> IntakeEvent | None:
     # — otherwise a junk field could suppress a real call's event entirely.
     agent_ref = scalar_hint(payload.get("agent_id"))
     ref = _keyable(agent_ref) if agent_ref else None
-    if engine == "bolna":
-        if keyed_id.startswith("bolna:") or (ref or "").startswith("bolna:"):
-            # Bolna's ids are its own; one wearing our prefix is not a call of theirs.
-            return None
-        # The ids as we hold them (`engine_scope.named_handle`), so the inbox, the job and the
-        # stored call are keyed on one spelling.
-        return IntakeEvent(
-            execution_id=named_handle("bolna", keyed_id),
-            raw_status=raw_status,
-            engine_agent_ref=named_handle("bolna", ref) if ref else None,
-        )
     return IntakeEvent(execution_id=keyed_id, raw_status=raw_status, engine_agent_ref=ref)
 
 

@@ -97,7 +97,7 @@ In scope v1:
    spelled out and symbols the font lacks are left out (D-925).
 10. Account closure and erasure: erasing a client account also deletes its agents, its
     callers' contact records that only its calls reached, and asks the voice platform to delete
-    its calls (Bolna by one written request to its support, D-1108); it waits while a call inside the 90-day recording floor has no
+    its calls (an engine we removed by one written request to its support, D-1108); it waits while a call inside the 90-day recording floor has no
     recording copy in our own storage (D-922). A stopped account's rented number is held, not renewed,
     and released before the next monthly renewal unless the client tops up or reopens
     (D-860).
@@ -124,7 +124,7 @@ used only for follow-up notifications); building our own STT/TTS/LLM; GPU self-h
   (`api.outpero.com`). **TTS vendors read directly from their shipped JS (11 Aug 2026):
   `value→sarvam_per_min`, `standard→smallest_per_min`, `premium→cartesia_per_min`** — i.e.
   their ₹3 tier is **Sarvam**, ₹5 is **Smallest.ai**, and the ₹7 "exclusive native Telugu"
-  tier is **Cartesia**. Every one of those three is also on Bolna's supported-TTS list, so
+  tier is **Cartesia**. Every one of those three is also on a rented orchestrator's supported-TTS list (Bolna's), so
   **whether they self-orchestrate or rent an orchestrator is NOT established** — do not assert
   it either way. Consequence for us: every model they use is available to us at published
   rates, so their tiering is a packaging choice, not a moat; whether Cartesia genuinely beats
@@ -198,13 +198,13 @@ used only for follow-up notifications); building our own STT/TTS/LLM; GPU self-h
   program; 3,500-token prompt guidance; USD/US entity. We deliberately do NOT build on it
   (competitor's supplier; no differentiation; usage visible to their ecosystem).
 - **Supplier pool / price anchors** (verified Aug 2026, D-31/D-32): **Bolna** 6.00¢→4.51¢
-  bundled, BYOK platform fee unpublished — selected by D-31 and deleted by D-639; Trikon ₹5/min
+  bundled, BYOK platform fee unpublished — selected by D-31, deleted by D-639, built again by D-1097 and removed by D-1408; Trikon ₹5/min
   all-in (no public API, no BYOK); Bolti ₹6/min; Ringg ₹6/min (no BYOK); ThinnestAI ₹1.5/min —
   retired on vendor risk by D-31, adopted as the engine by D-678 (6 Oct 2026), and taken out
-  when it closed (D-1124); our own call loop on Plivo is the production engine and Bolna the backup (D-1125). Non-India platforms are not competitive for us:
+  when it closed (D-1124); our own call loop on Plivo is the one engine (D-1125, D-1408). Non-India platforms are not competitive for us:
   **Vapi** eliminated (₹4.40/min hosting fee survives BYOK + no India region),
   Retell ₹8–12, Bland unusable in India, ElevenLabs ₹7–10.5. Our own orchestration loop was
-  built (D-592), removed (D-763) and built again beside Bolna when ThinnestAI announced its end (D-1097).
+  built (D-592), removed (D-763) and built again when ThinnestAI announced its end (D-1097).
   Risk: any supplier going direct to SMBs (Risk R-03).
 - **US platforms** (Vapi, Retell, Bland): strong tech, India telephony surcharges + USD
   billing make them uncompetitive for our segment.
@@ -260,16 +260,15 @@ effective-₹/min rule in TRD §10.2 applies to our own copy as much as to a com
 
 ### 6.2 What a minute costs us
 
-On Bolna and on our own call loop the call runs on our own keys: Sarvam hears
-(on our own loop Plivo's Mayna once switched on, D-1173), our Gemini
+A call runs on our own keys: Sarvam hears
+(Plivo's Mayna once switched on, D-1173), our Gemini
 answers, Clear speaks with Sarvam's voices and Studio with Cartesia's. Nobody sells us a whole
 minute, so a minute is its parts (`apps/api/billing/own_stack_costs.py`, every figure
 VENDOR-PUBLISHED, read 2 Dec 2026):
 
 | Part | Published price | Source |
 |---|---|---|
-| Bolna's platform fee, with hearing, model and voice all on our keys | $0.02/min | bolna.ai/docs/frequently-asked-questions |
-| Our own loop's hosting | $0.01/min on Pipecat Cloud's smallest machine, or our server's bill over its minutes | daily.co/pricing/pipecat-cloud |
+| Our call loop's hosting | $0.01/min on Pipecat Cloud's smallest machine, or our server's bill over its minutes | daily.co/pricing/pipecat-cloud |
 | The phone line (Plivo, India) | ₹0.38/min, in 30-second steps | plivo.com/voice/pricing/in |
 | Sarvam's hearing | ₹0.49/min | sarvam.ai/api-pricing |
 | Clear's voice (Sarvam Bulbul) | ₹2.00 per 1,000 characters (`bulbul:v4-flash`) | sarvam.ai/api-pricing |
@@ -303,8 +302,7 @@ copy.
 
 ### 6.4 Fixed costs and burn
 
-- Fixed: whether Bolna charges our account a monthly fee is not established from its published
-  pages (gate E-9 settles it from the first invoices); infra ₹7–10k/month (ESTIMATE); numbers and misc.
+- Fixed: infra ₹7–10k/month (ESTIMATE); numbers and misc.
 - Recommended burn ceiling despite "whatever it takes": **₹35k/month** pre-revenue
   (infra + platform minimums + DLT + one paid tool). Spending above this before client #1 buys
   nothing; the constraint is build time and sales, not money.
@@ -346,7 +344,7 @@ suite, transcription error rate on names/numbers (Telugu), escalation correctnes
 | ID | Risk | Likelihood | Impact | Mitigation |
 |----|------|-----------|--------|------------|
 | R-01 | ~~**No legal entity decided**~~ **AMENDED (D-461): the entity is DECIDED and this row is now about the REGISTRATIONS.** `docs/legal/LEGAL-OPS-PLAYBOOK.md` §0/§3 (24 Aug 2026, the legal source of truth) fixes it: a **sole proprietor** trading under the product name WHYB Voice — no company, no LLP, no CIN, and the playbook is explicit that incorporating would make it stale. What still blocks outbound is WHYB Voice's own **DLT Telemarketer registration**, which follows **Udyam**. Note the correction the old text also carried: **PE registration is the CLIENT's**, in their own name (playbook §10.4) — we are the TM they bind, and we cannot file a PE for them. | Certain until the TM registration exists | Critical | Udyam (MSME) → DLT TM registration under the proprietor's PAN. Each client takes their own PE registration (₹5,900 first TSP) and binds our TM-ID; we accept the chain. Inbound-only launch is the fallback while pending. |
-| R-02 | Engine vendor risk — REALIZED three times: ThinnestAI retired by D-31, Bolna deleted by D-639, and ThinnestAI, the production engine from D-678, closing on 31 Dec 2026 and taken out (D-1124) | Medium | High | The VoiceEngine adapter (TRD §5) and its conformance suite keep a replacement adapter cheap; we store only our normalized schemas and copy recordings to our own storage, so a retired engine's calls stay readable in our records. Bolna and our own call loop are both built, and an operator switches with one setting (D-1097, `runbooks/engine-switch.md`); OPERATIONS §2 E-series gates come before client traffic. Neither has carried a real call yet. |
+| R-02 | Engine vendor risk — REALIZED three times: ThinnestAI retired by D-31, Bolna deleted by D-639, and ThinnestAI, the production engine from D-678, closed and taken out (D-1124) | Medium | High | The VoiceEngine adapter (TRD §5) and its conformance suite keep a replacement adapter cheap; we store only our normalized schemas and copy recordings to our own storage, so a retired engine's calls stay readable in our records. The engine is now our own code (D-1125, D-1408): what is left is the phone carrier and the speech and model companies, each behind its own seam (Exotel beside Plivo, Sarvam behind a failed Studio voice). There is no second engine to switch to: an outage is met by `runbooks/calls-stopped.md` §9. OPERATIONS §2 E-series gates come before client traffic. |
 | R-03 | Platform goes direct to SMBs / commoditization | Medium | Medium | Moat = service layer, Telugu GTM, schema-driven CRM, eval process, switchable engine. |
 | R-04 | ~~Gemini 2.5 family retirement 16 Oct 2026~~ **WITHDRAWN: the date belonged to preview snapshots, and the GA ids carry no announced shutdown** | n/a | None outstanding | Gemini is on offer again (D-456) and `gemini-2.5-flash-lite` is the platform's own default (`PLATFORM_DEFAULT_LLM_MODEL`); the 16 Oct 2026 date was propagated from our own `model_lifecycle.py` as if it were a vendor fact, which is what hard rule 11 now forbids. `ModelLifecycle.retirement_stance` separates "the vendor announced nothing" from "nobody looked", and `scripts/check_model_lifecycle.py` is the mechanism if a retirement is announced for any selectable model: the date held as data in one place and a test that fails the build before it, never a calendar reminder or a widened runway constant. The first extraction pass stays on Sarvam permanently (`GEMINI_EXTRACTION_DEFAULT is False`). |
 | R-05 | TRAI enforcement (5 complaints/10 days ⇒ TSP action; 15-day suspension first offense; blacklist on repeat) | Low if compliant | Critical | Correct 140/160 classification, template registration, DNC scrub, calling-hours discipline; compliance gate in campaign launcher (FLOWS.md §5). |
@@ -359,18 +357,15 @@ suite, transcription error rate on names/numbers (Telugu), escalation correctnes
 
 ## 10. Assumptions Log (all remaining assumptions — everything else is decided/verified)
 
-A-1 WITHDRAWN with Bolna (D-639). Bolna is an engine again, the backup to our own loop (D-1097, D-1125); the published
+A-1 WITHDRAWN with Bolna (D-639, D-1408); the published
     parts of a minute reach money only through an operator's attestation (§6.2).
 A-2 WITHDRAWN with the rented engine (D-639): it was about that vendor's bundled voices.
 A-3 WITHDRAWN: the Telugu ear test is now OPERATIONS §2 gate T-6 (R-10).
-A-4 WITHDRAWN with Bolna (D-639). On Bolna a webhook is a hint: the worker reads the call back
-    by its id, and we copy the recording to our own storage.
+A-4 WITHDRAWN with Bolna (D-639, D-1408).
 A-5 Measured voice-to-voice latency ≤ ~1.1s p50 on a real PSTN call — measure.
 A-6 The attested minute rates match what the vendors bill — checked against the first
     invoices (OPERATIONS §2 gate E-9) once real calls are placed.
 A-7 Entity choice does not delay DLT beyond 4 weeks.
-A-8 Concurrency is Bolna's account limit (`bolna_max_concurrent_calls`, default 10, its
-    published starting figure, `bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/limits.md`)
-    or, on our own loop, `pipecat_max_concurrent_calls` and the carrier's; the console figures
+A-8 Concurrency is `pipecat_max_concurrent_calls` and the carrier's limit; the console figures
     are checked against each vendor in OPERATIONS §2 gate E-10.
 Each assumption has an owner (Sri) and is closed by the verification session (OPERATIONS.md §2) or week-1 admin tasks.

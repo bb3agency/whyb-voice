@@ -1,6 +1,6 @@
 """Trying an agent by typing, on an engine that has no test chat of its own (D-1097).
 
-On Bolna and on our own loop an agent thinks with our Gemini, so the same model answering the
+On our own loop an agent thinks with our Gemini, so the same model answering the
 same prompt here IS the agent, without the phone. The prompt is read back from the engine, not
 composed again: the owner is talking to what callers get, and an agent the engine does not hold
 cannot be rehearsed.

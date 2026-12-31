@@ -65,7 +65,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.engine_scope import engine_of_handle, is_retired_handle, vendor_id
+from whyb_shared.engine_scope import is_retired_handle, retired_engine_named, vendor_id
 
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -116,25 +116,26 @@ __all__ = [
 #: and both erasures quote them in a `telephony` task; the "telephone carrier" entry in
 #: `deletion.ERASURE_EXCEPTIONS` is the certificate's side of the same obligation.
 #:
-#: `voice_engine` is the retired platform (D-1124), which may still hold the calls it ran. No code
+#: `voice_engine` is the platform D-1124 retired, which may still hold the calls it ran. No code
 #: of ours reaches it, so a person writes to it, quoting its ids, and records the answer.
 #: Calls our own runtime ran (`OWN_RUNTIME_ENGINES`) have no vendor record to ask for: the
 #: call row, the turns and the outcome are ours and the erasure reaches them.
 #:
 #: `voice_engine_manual` is a voice platform with no way to delete one call (`MANUAL_ERASURE_
 #: ENGINES`): a person writes to it, quoting its call ids, and records its answer. No code ever
-#: confirms one of these. Its own role because an erasure may reach calls on two platforms
-#: after an engine switch, and there is one task per (erasure, role).
+#: confirms one of these. Its own role because an erasure may reach calls on two platforms, and
+#: there is one task per (erasure, role).
 PROCESSORS: Final = ("voice_engine", "voice_engine_manual", "speech", "llm", "telephony")
 
 #: Engines asked in writing. Bolna's API documents no deletion of one call: what it offers is
 #: the whole agent with "ALL agent data including all batches, all executions"
-#: (`bolna-findings/snapshots/2026-12-02/pages/docs/api-reference/agent/v2/delete.md`), which
-#: would erase every other caller of that agent too.
+#: (`api-reference/agent/v2/delete.md`), which would erase every other caller of that agent too.
+#: Its docs were read on 2 Dec 2026; our copy is `bolna-findings/snapshots/2026-12-02/` at commit
+#: 904a6d7c1.
 MANUAL_ERASURE_ENGINES: Final = frozenset({"bolna"})
 #: Where each of them takes a written request. Bolna: "General Support | support@bolna.ai"
-#: (`bolna-findings/snapshots/2026-12-02/pages/docs/getting-help.md:49`); its retention is a
-#: matter for support (`concepts/security.md:19`).
+#: (`getting-help.md:49` of the same copy); its retention is a matter for support
+#: (`concepts/security.md:19`).
 MANUAL_ERASURE_ADDRESSES: Final[dict[str, str]] = {"bolna": "support@bolna.ai"}
 #: The letters: one person's calls, and every agent of a client that left.
 MANUAL_ERASURE_ASK_CALLS: Final = (
@@ -235,8 +236,9 @@ def assert_vendor_refs_are_id_shaped(refs: list[str]) -> None:
 
 
 def erased_by_hand(handle: str) -> bool:
-    """Does this call or agent live on a platform that must be asked in writing?"""
-    return engine_of_handle(handle, selected=get_settings().engine) in MANUAL_ERASURE_ENGINES
+    """Does this call or agent live on a platform that must be asked in writing? Told by the name
+    its handle carries: no adapter reaches such a platform."""
+    return retired_engine_named(handle) in MANUAL_ERASURE_ENGINES
 
 
 def manual_erasure_refs(handles: Iterable[str]) -> list[str]:
@@ -245,13 +247,16 @@ def manual_erasure_refs(handles: Iterable[str]) -> list[str]:
 
 
 def retired_erasure_refs(handles: Iterable[str]) -> list[str]:
-    """The ids of the calls or agents the retired platform may still hold. The placeholder of a
-    dial whose vendor id never came is not one of them, nor is it id-shaped."""
+    """The ids of the calls or agents the platform D-1124 retired may still hold: the unnamed ones
+    (a named one is `manual_erasure_refs`'). The placeholder of a dial whose vendor id never came
+    is not one of them, nor is it id-shaped."""
     selected = get_settings().engine
     return [
         handle
         for handle in handles
-        if is_retired_handle(handle, selected=selected) and quotable_ref(handle)
+        if is_retired_handle(handle, selected=selected)
+        and retired_engine_named(handle) is None
+        and quotable_ref(handle)
     ]
 
 

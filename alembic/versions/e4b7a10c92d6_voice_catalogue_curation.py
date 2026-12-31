@@ -8,7 +8,7 @@ Create Date: 2026-09-11
 "add, delete and archive voices end to end", and where only the voices they add there are
 selectable by clients and by admins. Half of that cannot be built: **Bolna's voice API is
 READ-ONLY** — two GET routes and nothing else (VERIFIED-VENDOR-DOCS, hash-pinned mirror,
-`bolna-findings/mirror/pages/api-reference/voice/overview.md:17-18`, every documented method
+`bolna-findings@904a6d7c1/mirror/pages/api-reference/voice/overview.md:17-18`, every documented method
 in `pages/api-reference/` enumerated 11 Sep 2026) — so ADDING a voice happens in their
 Playground, by import or by clone (`pages/import-voices.md`, `pages/clone-voices.md`).
 

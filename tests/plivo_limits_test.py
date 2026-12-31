@@ -110,7 +110,7 @@ async def test_any_other_403_stays_a_refusal_an_operator_hears_about() -> None:
 
 
 async def test_a_vendor_without_a_reader_keeps_its_403_as_a_rejection() -> None:
-    """Bolna's path passes no reader, so Plivo's words mean nothing there."""
+    """A path that passes no reader is another vendor's, so Plivo's words mean nothing there."""
     client = httpx.AsyncClient(
         transport=httpx.MockTransport(
             lambda _r: httpx.Response(403, json={"error": "Concurrency Limit Breached"})
@@ -118,7 +118,7 @@ async def test_a_vendor_without_a_reader_keeps_its_403_as_a_rejection() -> None:
         base_url="https://vendor.test",
     )
     with pytest.raises(EngineRejectedError):
-        await vendor_request(client, "POST", "/call", engine="bolna", route="/call")
+        await vendor_request(client, "POST", "/call", engine="pipecat", route="/call")
 
 
 def test_a_reader_ignores_a_body_without_a_sentence() -> None:

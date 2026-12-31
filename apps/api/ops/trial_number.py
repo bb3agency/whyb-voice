@@ -144,17 +144,6 @@ async def trial_number_candidates(*, with_names: bool = False) -> list[TrialNumb
     ]
 
 
-async def trial_number_held(e164: str) -> bool:
-    """Does our own account on the engine being acted on hold this number, given to no client?
-    False when it does not answer: the switch then says so rather than staying quiet."""
-    try:
-        candidates = await trial_number_candidates()
-    except ProblemError as exc:
-        log.warning("trial_number_unread", extra={"reason": exc.code})
-        return False
-    return any(_digits(candidate.e164) == _digits(e164) for candidate in candidates)
-
-
 async def assert_trial_number_selectable(e164: str | None) -> None:
     """Refuse a trial number our account on the platform in use does not hold, or that a client
     has recorded. Clearing the setting (None) is always allowed."""
@@ -164,7 +153,7 @@ async def assert_trial_number_selectable(e164: str | None) -> None:
         raise ProblemError.business_rule(
             "trial_number_engine_places_no_calls",
             "The voice platform in use places no calls, so it has no shared trial number.",
-            remediation="Switch the engine first, or leave this setting empty.",
+            remediation="Choose a call service that places calls, or leave this setting empty.",
         )
     wanted = _digits(e164)
     candidates = await trial_number_candidates()
@@ -207,8 +196,7 @@ class TrialNumberOut(BaseModel):
     #: The number set now, or null.
     current: str | None
     #: Whether our account on the platform in use still holds the current number unrecorded.
-    #: False after a switch to another platform, until a number held there is chosen. Null
-    #: when nothing is set.
+    #: Null when nothing is set.
     current_held: bool | None
     #: False on an engine that places no calls: no number is read, and none may be chosen
     #: (`assert_trial_number_selectable`).

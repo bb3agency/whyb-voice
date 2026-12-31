@@ -3,7 +3,7 @@ the shapes an engine's answer is read into.
 
 What crosses out of this package is OURS: `VendorAction` and `LiveCall` carry ids, our own url
 and the customer's number for matching, never a vendor error sentence. Each engine's client
-(`bolna_actions`, `pipecat_actions`, behind `in_call_client`) turns these into its own wire.
+(`pipecat_actions`, behind `in_call_client`) turns these into its own wire.
 
 WHICH CALL. Every body of ours carries the call it was made on as `call_id`, filled by the
 engine, never the model, so a caller cannot talk the agent into a different value.

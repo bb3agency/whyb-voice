@@ -25,7 +25,6 @@ import httpx
 import psycopg
 import pytest
 import webhook_routes
-from apps.api.agents.engine_moves import leave_engine_agent
 from apps.api.agents.handoff import HANDOFF_CAME_BACK_SAY, HANDOFF_DEGRADED_SAY
 from apps.api.agents.service import (
     CREDIT_STOP_MESSAGE,
@@ -75,7 +74,6 @@ from apps.api.reliability import (
 )
 from apps.api.reliability.call_claims import (
     came_back_claim,
-    forward_claim,
     hand_over_claim,
     inbound_claim,
     placed_claim,
@@ -687,40 +685,6 @@ async def test_a_forwarding_tests_arrival_is_counted_by_the_phone_companys_id(
     assert counted == [row.carrier_call_id] and row.carrier_call_id
 
 
-async def test_a_number_our_carrier_holds_goes_on_answering_after_its_agent_moved(
-    place: Place, loop: httpx.AsyncClient
-) -> None:
-    """Moved to Bolna, the agent keeps what it had here for the numbers that did not move."""
-    moved_to = f"bolna:{uuid.uuid4()}"
-    async with tenant_session(place.tenant) as session:
-        await session.execute(
-            text(
-                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
-                "active, created_at, updated_at) VALUES ('bolna', :ref, :t, :a, true, now(), now())"
-            ),
-            {"ref": moved_to, "t": place.tenant, "a": place.agent},
-        )
-        await session.execute(
-            text("UPDATE agents SET engine_agent_ref = :ref WHERE id = :a"),
-            {"ref": moved_to, "a": place.agent},
-        )
-        await leave_engine_agent(
-            session,
-            tenant_id=place.tenant,
-            agent_id=place.agent,
-            ref=place.ref,
-        )
-    opened = await rings(loop, place.e164)
-    assert (await records.read_call(opened["engine_call_id"])).engine_agent_ref == place.ref
-    # Every reason not to answer still applies to it.
-    await PipecatEngine().override_call_script(
-        place.ref, opening_line="We are closed.", system_prompt="Say the shop is closed."
-    )
-    assert (await rings(loop, place.e164))["first_words"] == "We are closed."
-    await _tenant_sql(place, "UPDATE agents SET status = 'paused' WHERE id = :a")
-    assert (await rings(loop, place.e164))["reason"] == "agent_off"
-
-
 async def _tenant_sql(place: Place, statement: str, **values: Any) -> None:
     async with tenant_session(place.tenant) as session:
         await session.execute(
@@ -877,9 +841,6 @@ async def test_a_forged_or_moved_claim_opens_nothing(place: Place, loop: httpx.A
         == "claim_not_ours"
     )
     assert await asked(carrier_call_id="somebody-elses") == "claim_not_ours"
-    # A held number's forward document is ours, and opens no call.
-    forward = forward_claim(to="+919876500099")
-    assert await asked(claim=forward, signature=sign_call_claim(forward)) == "claim_not_ours"
     assert (await records.read_call(theirs)).opened_at is None
 
 

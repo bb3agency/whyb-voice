@@ -408,8 +408,6 @@ async def prompt_layers(
     tenant_id: UUID, agent_id: UUID, request: Request, principal: Operator
 ) -> AgentPromptLayersOut:
     async with tenant_session(tenant_id) as scoped:
-        # Where it works: one being tried on another engine, or not moved yet, has nothing on
-        # the engine in use.
         with on_engine(await engine_of_agent(scoped, agent_id=agent_id)):
             anatomy = await prompt_anatomy.read_anatomy(
                 scoped, tenant_id=tenant_id, agent_id=agent_id, engine=get_engine()

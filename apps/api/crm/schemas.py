@@ -80,7 +80,7 @@ class TranscriptTurnOut(Strict):
     #: of the line before it, which comes before its words. NULL when it cannot be played.
     play_from_ms: int | None = None
     #: `start_ms` is the voice platform's rough position, not a point in the audio (a call on
-    #: the engine before Bolna). Shown as "~0:21".
+    #: the engine D-1124 removed). Shown as "~0:21".
     start_approximate: bool = False
     #: An agent turn longer to say than the time before the caller's next turn: the caller
     #: probably spoke over it and may not have heard all of it (`whyb_shared.cut_off`,
@@ -306,7 +306,7 @@ class CallMomentOut(Strict):
     moment, and a model moment's is its kind's, never the model's own words (2 Dec 2026).
     `precision` says how much to trust the
     TIME: `approximate` when the turn's time is the voice platform's rough position (a call
-    on the engine before Bolna), shown as "~0:21" and played from a couple of seconds earlier.
+    on the engine D-1124 removed), shown as "~0:21" and played from a couple of seconds earlier.
     """
 
     #: Null when the voice platform gives its transcript lines no times: the moment is then

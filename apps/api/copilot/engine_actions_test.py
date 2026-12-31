@@ -1,6 +1,5 @@
-"""Pip's actions on an agent, its calls and its numbers, with the account on Bolna and on our own
-call loop, and on one while the account is being moved to the other. Both are stand-ins, each of
-which refuses a handle that is not its own."""
+"""Pip's actions on an agent, its calls and its numbers, with the account on our own call loop: a
+stand-in that refuses a handle that is not its own."""
 
 from __future__ import annotations
 
@@ -13,25 +12,19 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 from tests.conftest import declare_calling_numbers_for_tests, fund_wallet
-from tests.engine_switch_test import (
+from tests.loop_account_test import (
     Account,
     NamedEngine,
     _number_on,
-    _select,
     account,
     engines,
 )
-from whyb_shared.config import SELECTABLE_ENGINES
 
 from apps.api.copilot import write_tools
 from apps.api.copilot.write_tools_test import _confirm, _principal
 from apps.api.db.session import tenant_session
 
 __all__ = ["account", "engines"]
-
-#: The engine the agent is on, and the one selected.
-_NEW = sorted(n for n in SELECTABLE_ENGINES if n != "fake")
-_PLACES = [*((name, name) for name in _NEW), (_NEW[0], _NEW[1])]
 
 
 async def _one(tenant_id: UUID, sql: str, **params: Any) -> Any:
@@ -46,22 +39,11 @@ async def _approve(place: Account, name: str, args: dict[str, Any]) -> Any:
     return await _confirm(place.tenant_id, user_id, proposal.token)
 
 
-async def _put_on(monkeypatch: pytest.MonkeyPatch, place: Account, on: str, selected: str) -> None:
-    _select(monkeypatch, on)
-    if on != "bolna":
-        await place.move(on)
-    _select(monkeypatch, selected)
-
-
-@pytest.mark.parametrize(("on", "selected"), _PLACES)
 async def test_settings_reach_the_engine_the_agent_is_on(
     monkeypatch: pytest.MonkeyPatch,
     engines: dict[str, NamedEngine],
     account: Account,
-    on: str,
-    selected: str,
 ) -> None:
-    await _put_on(monkeypatch, account, on, selected)
     updated: list[str] = []
     for name, engine in engines.items():
         before = engine.update_agent
@@ -81,21 +63,17 @@ async def test_settings_reach_the_engine_the_agent_is_on(
         },
     )
     assert done.applied is True, done.detail
-    assert updated and set(updated) == {on}
-    assert all(ref.startswith(f"{on}:") for ref in (await account.refs()).values())
+    assert updated and set(updated) == {"pipecat"}
+    assert all(ref.startswith("pipecat:") for ref in (await account.refs()).values())
 
 
-@pytest.mark.parametrize(("on", "selected"), _PLACES)
 async def test_a_call_pip_places_goes_out_where_the_agent_is(
     monkeypatch: pytest.MonkeyPatch,
     engines: dict[str, NamedEngine],
     account: Account,
-    on: str,
-    selected: str,
 ) -> None:
-    await _put_on(monkeypatch, account, on, selected)
     await fund_wallet(account.tenant_id)
-    await _number_on(account, on, line=False)
+    await _number_on(account, "pipecat", line=False)
     await declare_calling_numbers_for_tests(account.tenant_id, account.agent_id)
 
     async def allows(*_a: Any, **_k: Any) -> Any:
@@ -120,18 +98,14 @@ async def test_a_call_pip_places_goes_out_where_the_agent_is(
     call = await _one(
         account.tenant_id, "SELECT engine_call_id FROM calls WHERE lead_id IS NOT NULL"
     )
-    assert call is not None and str(call[0]).startswith(f"{on}:")
+    assert call is not None and str(call[0]).startswith("pipecat:")
 
 
-@pytest.mark.parametrize(("on", "selected"), _PLACES)
 async def test_switching_an_agent_off_reaches_the_engine_it_is_on(
     monkeypatch: pytest.MonkeyPatch,
     engines: dict[str, NamedEngine],
     account: Account,
-    on: str,
-    selected: str,
 ) -> None:
-    await _put_on(monkeypatch, account, on, selected)
     done = await _approve(account, "agent_deactivate", {"agent_id": str(account.agent_id)})
     assert done.applied is True, done.detail
     row = await _one(
@@ -140,12 +114,10 @@ async def test_switching_an_agent_off_reaches_the_engine_it_is_on(
     assert row[0] == "paused"
 
 
-@pytest.mark.parametrize("on", _NEW)
 async def test_pip_offers_no_number_it_cannot_buy_or_give_up_there(
-    monkeypatch: pytest.MonkeyPatch, engines: dict[str, NamedEngine], account: Account, on: str
+    engines: dict[str, NamedEngine], account: Account
 ) -> None:
-    await _put_on(monkeypatch, account, on, on)
-    ref = await _number_on(account, on, line=False)
+    ref = await _number_on(account, "pipecat", line=False)
     number = await _one(
         account.tenant_id, "SELECT id FROM phone_numbers WHERE engine_number_ref = :r", r=ref
     )

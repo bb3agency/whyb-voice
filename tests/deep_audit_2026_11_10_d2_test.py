@@ -38,7 +38,7 @@ async def _route(
             text(
                 "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, "
                 "agent_id, active, engine_rate_key, created_at, updated_at) VALUES "
-                "('bolna', :r, :t, :a, :active, :k, now(), now())"
+                "('pipecat', :r, :t, :a, :active, :k, now(), now())"
             ),
             {"r": ref, "t": tenant_id, "a": agent_id, "active": active, "k": rate_key},
         )
@@ -52,7 +52,7 @@ async def test_a_late_call_of_a_retired_route_is_metered_at_that_routes_rate() -
         microseconds=uuid.uuid4().int % 86_400_000_000
     )
     tenant_id, agent_id = await _seed_tenant(f"d2rate_{uuid.uuid4().hex[:10]}")
-    old_ref, new_ref = f"bolna:d2old_{uuid.uuid4().hex}", f"bolna:d2new_{uuid.uuid4().hex}"
+    old_ref, new_ref = f"pipecat:d2old_{uuid.uuid4().hex}", f"pipecat:d2new_{uuid.uuid4().hex}"
     await _route(tenant_id, agent_id, ref=old_ref, active=False, rate_key="studio")
     await _route(tenant_id, agent_id, ref=new_ref, active=True, rate_key="byok_llm_voice")
     now = datetime.now(UTC)
@@ -74,7 +74,7 @@ async def test_a_late_call_of_a_retired_route_is_metered_at_that_routes_rate() -
         async with tenant_session(tenant_id) as session:
             priced = await engine_minute_cost(
                 session,
-                engine="bolna",
+                engine="pipecat",
                 tenant_id=tenant_id,
                 call_id=call_id,
                 seconds=Decimal(60),

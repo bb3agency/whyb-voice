@@ -159,6 +159,16 @@ DATA_ONLY_REPAIRS: dict[str, str] = {
         "a saved knowledge store of supermemory to pgvector; no DDL, a no-op once done, and "
         "earlier code reads a missing row as its own default"
     ),
+    "b6d3f1a8e592": (
+        "deletes the platform_settings rows stored under bolna_* and call_acknowledgements, which "
+        "Settings no longer declares since D-1408; no DDL, the DELETE is a no-op once done, and "
+        "the release they belong to reads its own defaults without them"
+    ),
+    "c7e4a2b9f603": (
+        "deletes the one platform_settings row stored under closed_engines, which Settings no "
+        "longer declares since D-1408; no DDL, the DELETE is a no-op once done, and the release "
+        "it belongs to holds no key of an engine it could name"
+    ),
     "d9e2b4f7a160": (
         "deletes the platform_settings rows stored under cartesia_agent_cap and "
         "stt_autodetect_language, which Settings no longer declares since D-939; no DDL, the "

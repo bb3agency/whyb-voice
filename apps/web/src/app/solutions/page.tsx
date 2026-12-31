@@ -77,7 +77,7 @@ const solutions = (cost: string | null): readonly Solution[] => [
       "It speaks Telugu, Hindi or English. A new agent starts in Telugu.",
       // apps/api/crm/call_results.py call_results -> after_hours.
       "Your dashboard counts the enquiries that came in outside your opening hours.",
-      // Hand-over to a person works on every engine (docs/ENGINE-PARITY.md): the
+      // Hand-over to a person (`engine/pipecat_actions`): the
       // agent puts the caller through to the on-duty person from the handover list, the one
       // phone `built_in_tools_body` fixes at publish. With nobody on duty the hand-over tool
       // answers `not_available` (`worker/in_call_tools.request_handoff_unplaced`) and the

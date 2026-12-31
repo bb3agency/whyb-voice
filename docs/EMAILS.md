@@ -135,7 +135,7 @@ company's support desk.
 | O3 | Complimentary grant made | a super admin grants credit, or a partner reward is paid | every super admin | `workers/comp_notices.py` |
 | O7 | A service is running out, has run out or is fine again | `ops/service_changes` owes it | every admin with email on | `workers/service_warnings.py` |
 | O4 | Backup alarms | the host's backup checks fail | `/etc/whyb/alerts.env` | `scripts/backup/`, not the app transport |
-| O5 | Erasure request to a voice platform: Data deletion request: {n} calls / agents | an erasure reaches calls or agents Bolna holds, which it deletes only on a written request; at most once per task, its own ids only | Bolna's support address (`processor_erasure.MANUAL_ERASURE_ADDRESSES`) | `workers/engine_erasure_requests.py` |
+| O5 | Erasure request to a voice platform: Data deletion request: {n} calls / agents | an erasure reaches calls or agents an engine we removed may hold (Bolna, D-1408), which deletes only on a written request; at most once per task, its own ids only | Bolna's support address (`processor_erasure.MANUAL_ERASURE_ADDRESSES`) | `workers/engine_erasure_requests.py` |
 | O9 | A client asks us for anything else (D-1225) | a client presses an "Ask us" and says yes | every super admin and admin | `workers/client_requests.py` |
 | O8 | Call mistakes the healer could not settle (D-1224) | an item opens on Call mistakes, or a script's opening causes one; one email for all that are new that hour | every super admin and admin | `workers/mistake_notices.py` |
 | O10 | A client signed up (D-1301) | a person opens a business on the sign-up page; at most 20 in an India day | every super admin and admin | `workers/team_news.py` |

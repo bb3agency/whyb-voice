@@ -20,7 +20,7 @@ A marker's `at_ms` is its turn's `start_ms`. A turn whose time is when it was wr
 rather than where it falls in the audio carries `start_approximate`, and its marker carries
 `precision: "approximate"`. The founder chose that over paying to
 re-transcribe (11 Oct 2026): show "~0:21" and seek a couple of seconds early. A turn with no
-time at all (every turn on Bolna) carries its markers on the line alone.
+time at all carries its markers on the line alone.
 
 ## PII
 
@@ -300,7 +300,7 @@ def moment(
 
     `label_redacted` defaults to `label` because a derived or field label carries no value.
     Every marker has every key, so the read path never asks which kind it holds. `at_ms` is
-    None on an engine whose transcript has no times (Bolna): the marker then names its line
+    None on an engine whose transcript has no times: the marker then names its line
     and cannot be played from.
     """
     return {

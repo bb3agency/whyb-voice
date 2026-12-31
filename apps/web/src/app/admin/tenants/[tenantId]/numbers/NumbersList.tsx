@@ -94,10 +94,9 @@ export function NumbersList({ tenantId }: { tenantId: string }) {
     release.reset();
     setReleasing(null);
   });
-  // `?add=<account>` opens the drawer on that account: how another screen says "give this
-  // client a number there".
-  const addOn = useSearchParams()?.get("add") ?? null;
-  const [adding, setAdding] = useState(addOn !== null);
+  // `?add=` opens the drawer: how another screen says "give this client a number".
+  const asked = useSearchParams()?.has("add") ?? false;
+  const [adding, setAdding] = useState(asked);
 
   const inUse = held.data?.filter((number) => !number.released);
 
@@ -169,7 +168,6 @@ export function NumbersList({ tenantId }: { tenantId: string }) {
           clientName={tenant.data?.name ?? "this client"}
           accounts={accounts.data}
           owned={inUse?.map((number) => number.e164)}
-          startOn={addOn}
           canWrite={write.allowed}
           onClose={() => setAdding(false)}
         />
