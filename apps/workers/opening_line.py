@@ -414,7 +414,7 @@ class WrittenOpening:
 
     def notices(self, before: str = "") -> OpeningNotices:
         """The record kept beside the line in the script (`CallScript.opening_notices`);
-        `before`: the line it replaced, shown with the Undo. Empty when there is nothing to
+        `before`: the line it replaced. Empty when there is nothing to
         keep, so a script with no woven notice reads as it always did."""
         if not (self.said.ai or self.said.recording or before):
             return OpeningNotices()

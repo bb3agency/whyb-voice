@@ -2,11 +2,10 @@
 
 An agent has no script for the owner to edit (D-997, D-1000, D-1005, D-1009): what a call says
 is the script of its Inbound line or campaign. The writes left here are the opening line
-(`/opening-line`, and its notice Undo `/opening-line/put-back`, D-971) and putting live or
-discarding a version the admin console staged (`/apply`, `/undo`; `write_prompt_version`'s
-slow lane). A practice test's script fix is a Pip draft on the agent's line or campaign
-(`agents/test_fixes`, D-1017); the routes that wrote the agent's own draft, put it live and
-restored a version are retired.
+(`/opening-line`) and putting live or discarding a version the admin console staged (`/apply`,
+`/undo`; `write_prompt_version`'s slow lane). A practice test's script fix is a Pip draft on
+the agent's line or campaign (`agents/test_fixes`, D-1017); the routes that wrote the agent's
+own draft, put it live and restored a version are retired.
 
 WHY IT IS ONE ROUTER WITH NO SHARED PREFIX. Every path here is client-realm `/v1/agents/...`
 and tenant-scoped through `Depends(db)` + `requires(...)` (the principal's own tenant), so a
@@ -1217,58 +1216,6 @@ async def replace_opening_line(
                     "engine_synced": done.engine_synced,
                 },
             )
-    return OpeningLineOut(
-        opening_line=done.opening_line,
-        when=payload.when,
-        version=done.version,
-        engine_synced=done.engine_synced,
-    )
-
-
-class PutBackOpeningIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    when: Literal["answers", "calls"] = "answers"
-
-
-@router.post(
-    "/opening-line/put-back",
-    response_model=OpeningLineOut,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Put back the opening line Pip rewrote to say the notices, and put it live",
-    description=(
-        "The Undo for the notice writer (D-971): the opening line it replaced goes live "
-        "again and is not rewritten on the next publish; the stored notice sentences are said "
-        "beside it. Refused when the line has changed since it was rewritten, or while other "
-        "script changes are waiting to go live."
-    ),
-)
-async def put_back_opening_line(
-    agent_id: UUID, payload: PutBackOpeningIn, request: Request, principal: ScriptWriter
-) -> OpeningLineOut:
-    assert principal.tenant_id is not None
-    async with tenant_session(principal.tenant_id) as session:
-        done = await script_builder.put_back_opening_line(
-            session,
-            tenant_id=principal.tenant_id,
-            agent_id=agent_id,
-            created_by=principal.user_id,
-            placed=payload.when == "calls",
-        )
-        await write_audit(
-            session,
-            action="agent.opening_line_put_back",
-            actor=principal,
-            tenant_id=principal.tenant_id,
-            object_type="agent",
-            object_id=str(agent_id),
-            ip=client_request_ip(request),
-            summary={
-                "version": done.version,
-                "when": payload.when,
-                "engine_synced": done.engine_synced,
-            },
-        )
     return OpeningLineOut(
         opening_line=done.opening_line,
         when=payload.when,

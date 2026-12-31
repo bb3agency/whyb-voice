@@ -370,19 +370,6 @@ export function useReplaceOpeningLine(
   });
 }
 
-/** The opening Pip rewrote to say the notices, and the owner's line it replaced, or null. */
-export function rewrittenOpening(
-  script: CallScript,
-  when: OpeningWhen,
-): { before: string; after: string } | null {
-  const line = (when === "calls" ? script.outbound_opening_line : script.opening_line) ?? "";
-  const record = when === "calls" ? script.outbound_opening_notices : script.opening_notices;
-  const before = (record?.before ?? "").trim();
-  const flat = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
-  if (!before || !line.trim() || flat(record?.line ?? "") !== flat(line)) return null;
-  return { before, after: line.trim() };
-}
-
 // --- test conversations that improve the agent (D-724) ----------------------------------
 
 export type TestVerdict = "passed" | "needs_fix" | "failed" | "unjudged";

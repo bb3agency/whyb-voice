@@ -115,7 +115,7 @@ class OpeningNotices(BaseModel):
 
     `ai` and `recording` are the exact words of `line` that say each notice, as the writer
     returned them; they count only while the opening is still `line` (`said_in`). `before` is
-    the line the writer replaced, shown with an Undo; `kept_own` is a line the owner put back
+    the line the writer replaced; `kept_own` is a line the owner put back
     over the writer's, which is not rewritten again."""
 
     model_config = ConfigDict(extra="forbid")
@@ -158,7 +158,7 @@ def said_in(notices: OpeningNotices, line: str) -> SaidNotices:
 
 
 def kept_by_owner(notices: OpeningNotices, line: str) -> bool:
-    """Did the owner put `line` back over the writer's (Undo), so it is not woven again?"""
+    """Did the owner put `line` back over the writer's so it is not woven again?"""
     return bool(line.strip()) and _flat(notices.kept_own) == _flat(line)
 
 

@@ -99,8 +99,6 @@ const PLAYED = "played by the voice preview button, which is handed the address 
 const UNCALLED: Record<string, string> = {
   "GET /v1/ops/voices/hosted/preview": PLAYED,
   "GET /v1/ops/engine-setup/{engine}/voices/sample": PLAYED,
-  "POST /v1/agents/{agent_id}/script/opening-line/put-back":
-    "the Undo of the notice writer (D-971), kept by D-1017 when the agent's own script left the client's screens",
 };
 
 /**

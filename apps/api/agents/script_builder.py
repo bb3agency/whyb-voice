@@ -994,60 +994,6 @@ async def replace_opening_line(
     )
 
 
-#: The history note when the owner puts their own opening back over the notice writer's.
-PUT_BACK_NOTE: Final = "Your own opening line put back"
-
-
-async def put_back_opening_line(
-    session: AsyncSession,
-    *,
-    tenant_id: UUID,
-    agent_id: UUID,
-    created_by: UUID | None,
-    placed: bool = False,
-) -> ReplacedOpening:
-    """Put back the opening line the notice writer replaced (D-971's Undo, founder 5 Nov
-    2026) and put it live. The line is marked as the owner's choice (`kept_own`), so it is
-    not rewritten on the next publish; the stored notice sentences are said beside it."""
-    # Locked before it is compared: a line saved by somebody else in between is theirs, and
-    # this would write over it.
-    await lock_agent_row(session, agent_id)
-    stored = (
-        await session.execute(
-            text(
-                "SELECT pv.structured_script FROM agents a "
-                "JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
-                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR NO KEY UPDATE OF a"
-            ),
-            {"aid": agent_id},
-        )
-    ).scalar()
-    if stored is None:
-        raise ProblemError.not_found("Agent")
-    record, line = OpeningNotices(), ""
-    if isinstance(stored, dict):
-        script = CallScript.model_validate(stored)
-        record = script.outbound_opening_notices if placed else script.opening_notices
-        line = script.outbound_opening_line if placed else script.opening_line
-    before = record.before.strip()
-    if not before or " ".join(record.line.split()) != " ".join(line.split()):
-        raise ProblemError.conflict(
-            "nothing_to_put_back",
-            "The opening line has changed since Pip rewrote it.",
-            remediation="Change the opening line by hand instead.",
-        )
-    return await replace_opening_line(
-        session,
-        tenant_id=tenant_id,
-        agent_id=agent_id,
-        opening_line=before,
-        created_by=created_by,
-        placed=placed,
-        notes=PUT_BACK_NOTE,
-        notices=OpeningNotices(kept_own=before),
-    )
-
-
 __all__ = [
     "CALL_BACK_KEYS",
     "CORE_ASKED_WHEN",
@@ -1070,7 +1016,6 @@ __all__ = [
     "line_details",
     "list_versions",
     "load_agent_script",
-    "put_back_opening_line",
     "read_draft",
     "recompile_collect",
     "recompile_own_script",
