@@ -506,6 +506,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:3dd67446b326cabe21d9190fb329ddbb7ebd909f0a69368ee1b6d20b9036b9c2",
       },
+      // D-1378: sections 4.3 and 10 say that our staff can make changes when they view a client's
+      // screens; section 12.3 names bookings and team notes in a person's copy; section 12.4 says that an
+      // erasure searches the assistant's notes by number; section 13 no longer says that a date is at the
+      // top. MATERIAL: what the client is assured of about our staff is narrower.
+      {
+        revision: "45",
+        material: true,
+        contentHash: "sha256:8f5268ccb729cc9bf5225393111ed377e9b50a6347ec2905d257cd7f94098fbc",
+      },
     ],
     effectiveDate: "2026-12-31",
   },
@@ -755,8 +764,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:d5a48238bc871af5d9f944236182af779cf58862b31f5a7ff56de2182bf420cc",
       },
+      // D-1378: clause 6.1 says how a call that plays a recorded message is charged. MATERIAL: it changes
+      // how those calls are said to be charged.
+      {
+        revision: "32",
+        material: true,
+        contentHash: "sha256:b851ca3a0be9f5f7a16aaaa82210aa190362f7432b67a6180d5a8f0d53a87f7f",
+      },
     ],
-    effectiveDate: "2026-12-30",
+    effectiveDate: "2026-12-31",
   },
   "acceptable-use": {
     title: "Acceptable Use",
@@ -1088,8 +1104,17 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash: "sha256:58dad35c3a2f329a4f2e1aa88e277e6841ae6644d03811e639fee3fcae1b3a8a",
       },
+      // D-1378: clause 3 and Annex B say that our staff can make changes when they view the client's
+      // screens; Annex A names bookings and calendar entries, and what is not masked before the language
+      // model provider reads it. MATERIAL: what the client is assured of is narrower, and an existing
+      // company receives more.
+      {
+        revision: "29",
+        material: true,
+        contentHash: "sha256:f8ea053c0c71eb19e9e325ae031b6811ec165432a2d92dbb6cfb753e74233334",
+      },
     ],
-    effectiveDate: "2026-12-30",
+    effectiveDate: "2026-12-31",
   },
   subprocessors: {
     title: "Sub-processors",
@@ -1448,6 +1473,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         revision: "38",
         material: true,
         contentHash: "sha256:25a50c9240f99f1579493bb69c80e5ac6468b17e5436e016f11ea7d6a0c3d4c7",
+      },
+      // D-1378: the language-models row says which of a client's own words are not masked first.
+      // MATERIAL: an existing company receives more.
+      {
+        revision: "39",
+        material: true,
+        contentHash: "sha256:a393f4e780cd495b986942773fef27fa0d41beb6d1b4a594f11ec77f09acdefb",
       },
     ],
     effectiveDate: "2026-12-31",

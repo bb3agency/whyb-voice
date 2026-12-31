@@ -1080,16 +1080,15 @@ describe("what each document must contain", () => {
     // stated in the same table as every other category rather than in a footnote.
     expect(privacy).toMatch(/What the in-app assistant remembers/);
     expect(privacy).toMatch(/180 days/);
-    // The ERASURE LIMIT (privacy §12.4). Since D-788 an erasure deletes stored conversation
-    // turns holding the number; the distilled notes are still not searched, and that half
-    // is disclosed BEFORE the certificate carries it (FOLLOW-UP-12). If somebody adds the
-    // `ERASURE_LIMITATIONS` entry, this assertion is what tells them to drop the marker.
+    // The ERASURE LIMIT (privacy §12.4): conversations and notes are searched by number
+    // (`retention._erase_copilot_memories`), and a first name is not found.
     expect(privacy).toMatch(
       /conversations with the in-app assistant are searched for\s+the number/,
     );
     expect(privacy).toMatch(
-      /The notes the assistant distils from those conversations are\s+not searched/,
+      /The notes the assistant distils from those conversations are\s+searched for the number too, and every note that contains it is deleted\./,
     );
+    expect(privacy).toMatch(/A note that holds only a first name is not found this way/);
 
     // PROPOSES, NEVER PERFORMS — the promise the write tools have to keep, in the two
     // documents a client is bound by. `write_tools.confirm()` is the only code there that
@@ -1107,6 +1106,32 @@ describe("what each document must contain", () => {
         `/legal/${slug} says the assistant stores nothing — it stores copilot_memories`,
       ).not.toMatch(
         /assistant (?:never saves|saves nothing|stores nothing|keeps nothing)/i,
+      );
+    }
+  });
+
+  /** The founder's sentences (D-1378), word for word. */
+  it("says what our staff may do, what a copy holds, what is not masked and what a message costs", () => {
+    const flat = (slug: string) => textOf(bySlug(slug)).replace(/\s+/g, " ");
+    const count = (text: string, words: string) => text.split(words).length - 1;
+    const staff = "lets them look and, to support you, make changes, each recorded under their own name";
+    for (const slug of ["privacy", "dpa"]) {
+      expect(count(flat(slug), staff), slug).toBe(2);
+      expect(flat(slug), slug).not.toMatch(/own screens[^.]*read-only|cannot make changes/);
+    }
+    expect(flat("dpa")).not.toContain("we can change nothing");
+    expect(flat("privacy")).toContain(
+      "call-backs promised to you, your bookings, the notes a team wrote about you,",
+    );
+    expect(flat("privacy")).toContain("The version in force is always the one published here.");
+    expect(flat("privacy")).not.toContain("shown at the top");
+    expect(flat("terms")).toContain(
+      "A call that plays a recorded message is charged for each started 30 seconds, at the price on our pricing page.",
+    );
+    expect(flat("dpa")).toContain("lead records and their history; bookings and calendar entries;");
+    for (const slug of ["dpa", "subprocessors"]) {
+      expect(flat(slug), slug).toContain(
+        "are masked first, except in what you type for the assistant to learn and in a campaign's own instructions",
       );
     }
   });

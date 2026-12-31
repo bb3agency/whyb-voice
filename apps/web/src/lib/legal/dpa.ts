@@ -250,21 +250,19 @@ export const DPA: LegalDocument = {
               "use it only to run, support, secure and fix the service. The map from " +
               "every endpoint to the permission it requires is asserted when the service " +
               "starts rather than reviewed by eye.",
-            "Viewing your own screens as you see them is read-only, in order to support " +
-              "you. It requires multi-factor authentication enforced by the server, plus " +
-              "a short-lived signed grant naming that one person and your account, and " +
-              "it cannot make changes. Two audit entries are written: one when the " +
-              "authority is issued, one when data is actually read.",
+            "For our staff, viewing your own screens as you see them lets them look and, to " +
+              "support you, make changes, each recorded under their own name. It requires " +
+              "multi-factor authentication enforced by the server, plus a short-lived signed " +
+              "grant naming that one person and your account. Two audit entries are written: " +
+              "one when the authority is issued, one when data is actually read.",
             "Reading an unredacted transcript, or the exact body delivered to your own " +
               "system, is a higher permission and always writes an audit entry.",
             "Setting your account up and administering it is a different thing from that " +
               "access, and it does change your configuration: we build your agents with " +
               "you, and an operator can set your plan, your limits and which of the AI " +
               "models your agents run. That is done on your instruction or with your " +
-              "agreement, never through the support access above, and each of those " +
-              "changes writes an audit entry naming the operator, your account and what " +
-              "changed. It is stated here because the bullet above, read on its own, " +
-              "would tell you we can change nothing on your account.",
+              "agreement, and each of those changes writes an audit entry naming the " +
+              "operator, your account and what changed.",
           ],
         },
       ],
@@ -791,7 +789,8 @@ export const DPA: LegalDocument = {
                 "reads what the Client tells us about its business, and the files, web pages " +
                 "and websites the Client adds, to say them in short and to write the Client's " +
                 "agents' training and scripts; phone numbers and email addresses in that text " +
-                "are masked first, and a photo or scanned page is read as it is. " +
+                "are masked first, except in what you type for the assistant to learn and in " +
+                "a campaign's own instructions, and a photo or scanned page is read as it is. " +
                 "It also includes the in-app assistant inside the " +
                 "Client's dashboard, which reads the Client's own records — leads, " +
                 "calls, campaigns, agents and knowledge content — to answer the " +
@@ -816,8 +815,8 @@ export const DPA: LegalDocument = {
                 "transcripts; call summaries; timestamped key moments; the fields the " +
                 "Client's extraction schema defines (which may include name, location, " +
                 "budget, stated requirement, preferred time, callback number and " +
-                "anything else the Client chooses); lead records and their history; consent " +
-                "and opt-out records; contact rows uploaded by the Client, including any " +
+                "anything else the Client chooses); lead records and their history; bookings " +
+                "and calendar entries; consent and opt-out records; contact rows uploaded by the Client, including any " +
                 "additional columns in the Client's file. Whatever a Client's user types into the " +
                 "in-app assistant or puts in a file they attach to it, which the Client " +
                 "decides, and the assistant's answers.",
@@ -902,7 +901,8 @@ export const DPA: LegalDocument = {
                   "viewing the account cannot turn it on either.",
                 "Every WHYB Voice administrator and staff member who works on the service " +
                   "can see all of a Client's data (clause 3). Viewing a Client's own screens " +
-                  "is read-only, requires a short-lived signed grant bound to that person " +
+                  "lets them look and, to support you, make changes, each recorded under their " +
+                  "own name. It requires a short-lived signed grant bound to that person " +
                   "and that Client, is revoked instantly by sign-out or role change, and is " +
                   "audited twice.",
                 "Invitations are single-use, expire in 72 hours, are stored hashed, and are " +

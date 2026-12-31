@@ -373,8 +373,9 @@ export const TERMS_OF_SERVICE: LegalDocument = {
                 "each agent uses. The rate is the same whatever amount you buy, unless we have " +
                 "agreed a lower rate with you. Credit is drawn down as calls are metered. Call time is " +
                 "billed in 30-second steps, each part-step rounded up to the next, and a " +
-                "call that is never answered is not charged. There is no setup fee. All " +
-                "prices are in Indian Rupees.",
+                "call that is never answered is not charged. A call that plays a recorded " +
+                "message is charged for each started 30 seconds, at the price on our pricing " +
+                "page. There is no setup fee. All prices are in Indian Rupees.",
             },
             {
               kind: "para",
