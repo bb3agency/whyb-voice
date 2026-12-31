@@ -29,6 +29,7 @@ import { OpeningTestCard } from "@/components/improve/OpeningTestCard";
 import { RetrySpreadCard } from "@/components/improve/RetrySpreadCard";
 import { TestCallsPausedNote, useTestCallsPaused } from "@/components/phoneService";
 import { OwnNumberTick, useOwnNumberTick } from "@/components/ownNumberTick";
+import { ScriptFixActions } from "@/components/scriptChecks/ScriptNeedsFix";
 import {
   FIELD,
   FIELD_LABEL,
@@ -57,6 +58,7 @@ import {
 } from "@/lib/api/followUps";
 import { useActAccess } from "@/lib/api/hooks";
 import { TEST_CALLS_PAUSED } from "@/lib/api/phoneService";
+import { SCRIPT_NEEDS_FIX } from "@/lib/api/scriptChecks";
 import { useClientRealm } from "@/lib/api/session";
 import { useTestRingsFrom, type RingsFrom } from "@/lib/api/trialCalls";
 import { whatsappConnectPath } from "@/lib/api/whatsapp";
@@ -163,6 +165,7 @@ type SavedTestNumbers = Pick<
 type TestCallAnswer = {
   status: "queued" | "blocked";
   blocked_reason?: string | null;
+  blocked_rule?: string | null;
   call_id?: string | null;
 };
 
@@ -425,6 +428,12 @@ export function TestCallForm({
                 "The test call could not be placed right now."}
             </p>
           )}
+          {/* On calls with an older script while the newest was refused: the reason names its lines. */}
+          {result?.status === "blocked" && result.blocked_rule === SCRIPT_NEEDS_FIX && hearWork ? (
+            <div role="group" aria-label="The script needs fixing" className="mt-2">
+              <ScriptFixActions holder={hearWork} canWrite={canWrite} refusal={refusal} quiet />
+            </div>
+          ) : null}
         </OpenUnder>
       </SentenceRow>
     </SentenceList>

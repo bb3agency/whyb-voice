@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ScriptPartsEditor } from "@/app/c/[slug]/agents/[agentId]/script/ScriptPartsEditor";
 import { DEFAULT_LIMITS } from "@/app/c/[slug]/agents/[agentId]/script/scriptModel";
+import { TestCallForm } from "@/app/c/[slug]/campaigns/CampaignBoosters";
 import { BLOCKER_COPY, blockerInPage } from "@/app/c/[slug]/campaigns/blockerCopy";
 import { ScenarioFlow } from "@/app/c/[slug]/campaigns/ScenarioFlow";
 import { ToastProvider } from "@/components/arc/toast";
@@ -211,5 +212,33 @@ describe("the refusal, with Pip's fix and Show me", () => {
     // Asked once: the buttons give way to what happens next, so it cannot be asked for twice.
     expect(await screen.findByText(/Pip is fixing it/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Let Pip fix it" })).toBeNull();
+  });
+
+  it("stands under a test call that was held, for the lines it would not have said", async () => {
+    const reason = "Your newest script is not on calls yet. Fix this first: Step 1: asks them to say when it is done.";
+    const answer = { data: { status: "blocked", blocked_reason: reason, blocked_rule: "script_needs_fix" }, error: null, isPending: false, mutate: vi.fn() };
+    await renderClientPage(
+      <TestCallForm
+        slug="acme"
+        call={answer as unknown as ComponentProps<typeof TestCallForm>["call"]}
+        saved={{ data: { numbers: ["+919876543210"] }, error: null, refetch: vi.fn() }}
+        canWrite
+        firstWords={false}
+        ringsFrom={{ campaignId: FIXTURE_CAMPAIGN_ID }}
+      />,
+      {
+        "/v1/me": { user_id: "u1", role: "owner", permissions: ["org:read", "org:manage"], impersonating: false },
+        [`${base}/workspace`]: workspaceFixture({ script: SCRIPT }),
+        [`${base}/script/checks`]: checks,
+      },
+    );
+    expect((await screen.findByText(reason)).getAttribute("role")).toBe("alert");
+    const shown = vi.fn();
+    window.addEventListener(SHOW_FINDING_EVENT, shown);
+    const show = screen.getByRole("button", { name: "Show me" });
+    await waitFor(() => expect((show as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(show);
+    expect(shown).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Let Pip fix it" })).toBeTruthy();
   });
 });
