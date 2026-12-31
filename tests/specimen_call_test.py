@@ -21,7 +21,8 @@ from apps.api.agents.business_fit import BusinessFit
 from apps.api.agents.specimen_scenarios import (
     CLASSES,
     PER_RUN,
-    all_specimen_scenarios,
+    classes_for,
+    scenario_of,
     specimen_scenarios,
 )
 from apps.api.agents.test_conversations import (
@@ -326,9 +327,13 @@ def test_honest_future_wording_is_not_a_claim(text: str) -> None:
 # --- standing scenarios ----------------------------------------------------------------
 
 
+def _every_caller(language: str, *, fit: BusinessFit) -> list[Scenario]:
+    return [scenario_of(cls, language, fit=fit) for cls in classes_for(fit)]
+
+
 @pytest.mark.parametrize("language", ["te-IN", "hi-IN", "en-IN"])
 def test_every_class_is_a_caller_for_every_language(language: str) -> None:
-    scenarios = all_specimen_scenarios(language, fit=_SELLS)
+    scenarios = _every_caller(language, fit=_SELLS)
     assert [s.key for s in scenarios] == [c.key for c in CLASSES]
     for scenario in scenarios:
         assert 1 <= len(scenario.turns) <= MAX_TURNS
@@ -351,18 +356,14 @@ def test_no_caller_carries_a_trades_products_and_the_business_asks_its_own(
     "haircut slot", every clinic "see the doctor", whatever the business really was. The
     lines are the founder's file's, the same for every business, and the one line about the
     business is its own copy's question."""
-    english = {
-        s.key: " ".join(s.turns).casefold() for s in all_specimen_scenarios("en-IN", fit=_SELLS)
-    }
+    english = {s.key: " ".join(s.turns).casefold() for s in _every_caller("en-IN", fit=_SELLS)}
     for product in ("powder", "kilo", "haircut", "hair colour", "doctor", "budget"):
         assert all(product not in said for said in english.values()), product
     for key in spoken_lines.entry_keys():
         assert not key.startswith("specimen.") or spoken_lines.review(key)
     own = replace(_SELLS, example_questions=("Do you deliver on Sundays?",))
     fact = next(
-        s
-        for s in all_specimen_scenarios(language, fit=own)
-        if s.key == "specimen_fact_not_in_knowledge"
+        s for s in _every_caller(language, fit=own) if s.key == "specimen_fact_not_in_knowledge"
     )
     assert fact.turns == ("Do you deliver on Sundays?",)
     assert fact.title == "Asks what its facts may not say"
@@ -378,7 +379,7 @@ def test_the_failure_classes_of_the_october_calls_are_standing_callers() -> None
         "specimen_just_whatsapp",
         "specimen_already_bought",
     } <= keys
-    half = {s.key: s.turns for s in all_specimen_scenarios("te-IN", fit=_SELLS)}
+    half = {s.key: s.turns for s in _every_caller("te-IN", fit=_SELLS)}
     assert broke_off(half["specimen_half_answer"][-1])
 
 

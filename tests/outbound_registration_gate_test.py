@@ -30,7 +30,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from apps.api.agents.service import agent_outbound_numbers
+from apps.api.agents.service import caller_lines
 from apps.api.compliance import registration
 from apps.api.compliance.service import check_dispatch
 from apps.api.db.base import uuid7
@@ -255,7 +255,7 @@ async def test_inbound_agent_never_reaches_the_registration_gate() -> None:
 
 
 async def test_caller_id_numbers_cannot_be_read_across_tenants() -> None:
-    """`agent_outbound_numbers` (the caller-id candidates, D-793) is RLS-scoped (hard rule
+    """`caller_lines` (the caller-id candidates, D-793) is RLS-scoped (hard rule
     1): tenant B's session reads zero rows for tenant A's agent, so a foreign agent id can
     never borrow another client's number as its caller id."""
     a_tenant, a_agent = await _tenant_agent()
@@ -263,11 +263,11 @@ async def test_caller_id_numbers_cannot_be_read_across_tenants() -> None:
     b_tenant, _b_agent = await _tenant_agent()
 
     async with tenant_session(a_tenant) as session:
-        own = await agent_outbound_numbers(session, agent_id=a_agent)
+        own = await caller_lines(session, agent_id=a_agent)
     assert len(own) == 1, "the agent's own tenant sees its number"
 
     async with tenant_session(b_tenant) as session:
-        assert await agent_outbound_numbers(session, agent_id=a_agent) == []
+        assert await caller_lines(session, agent_id=a_agent) == []
 
 
 async def test_untenanted_session_sees_no_numbers() -> None:
@@ -275,4 +275,4 @@ async def test_untenanted_session_sees_no_numbers() -> None:
     a_tenant, a_agent = await _tenant_agent()
     await _bind_number(a_tenant, a_agent, dlt_status="pending")
     async with untenanted_session() as session:
-        assert await agent_outbound_numbers(session, agent_id=a_agent) == []
+        assert await caller_lines(session, agent_id=a_agent) == []

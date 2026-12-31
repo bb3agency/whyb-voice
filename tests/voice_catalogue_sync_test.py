@@ -17,7 +17,6 @@ from apps.api.agents.models import PlatformVoiceCatalogEntry
 from apps.api.agents.voice_sync import load_voice_catalogue, read_cached_catalogue, voice_from_row
 from apps.api.agents.voices import (
     catalogue,
-    catalogue_source,
     install_voice_catalogue,
     voice_tier,
 )
@@ -98,18 +97,15 @@ def test_a_row_in_no_product_language_is_dropped() -> None:
 
 @pytest.mark.parametrize("installed", [None, ()])
 def test_nothing_is_in_force_until_something_is_installed(installed: tuple[()] | None) -> None:
-    """NO COMPILED FALLBACK (D-588). A process that has installed nothing offers nothing,
-    and says which of the two empty states it is in."""
+    """NO COMPILED FALLBACK (D-588): a process that has installed nothing offers nothing."""
     install_voice_catalogue(installed)
     assert catalogue() == ()
-    assert catalogue_source() == "unsynced"
 
 
 def test_an_unrecognised_id_still_reads_back_as_itself() -> None:
     """`agents.tts_voice` is free text and a value we no longer offer must read back as
     itself rather than be dropped or guessed at."""
     install_voice_catalogue(TEST_VOICES)
-    assert catalogue_source() == "engine"
     assert voices_module.speech_for_voice_id("some-legacy-value") == (None, "some-legacy-value")
 
 
@@ -124,7 +120,6 @@ async def test_the_cached_rows_become_the_process_catalogue() -> None:
         installed = await load_voice_catalogue(session)
 
     assert installed >= len(TEST_VOICES)
-    assert catalogue_source() == "engine"
     assert {voice.id for voice in TEST_VOICES} <= {voice.id for voice in catalogue()}
 
 
@@ -145,9 +140,8 @@ async def test_a_withdrawn_voice_still_resolves_for_the_agent_speaking_it() -> N
     assert withdrawn in {voice.id for voice in cached}
 
 
-async def test_a_deployment_that_never_synced_offers_nothing_and_says_so() -> None:
-    """An empty table installs NOTHING and reports `"unsynced"`, so every picker can say
-    which of the two empty states it is in."""
+async def test_a_deployment_that_never_synced_offers_nothing() -> None:
+    """An empty table installs NOTHING."""
     async with untenanted_session() as session:
         await session.execute(delete(PlatformVoiceCatalogEntry))
         await session.commit()
@@ -155,5 +149,4 @@ async def test_a_deployment_that_never_synced_offers_nothing_and_says_so() -> No
         installed = await load_voice_catalogue(session)
 
     assert installed == 0
-    assert catalogue_source() == "unsynced"
     assert catalogue() == ()

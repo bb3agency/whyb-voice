@@ -38,17 +38,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import (
     CallScript,
     CollectField,
-    call_backs_withheld,
     compile_call_script,
-    splice_quick_facts,
 )
 from whyb_shared.call_words import LivePattern, say
-from whyb_shared.engine import (
-    AgentConfig,
-    DisclosurePosture,
-    compose_engine_prompt,
-    notice_fields,
-)
 from whyb_shared.extraction import ExtractionField, whole_call_detail
 from whyb_shared.lead_fields import CORE_KEYS, core_fields
 from whyb_shared.opening_notices import OpeningNotices
@@ -64,8 +56,7 @@ from apps.api.agents.write_guard import archived_refusal, lock_agent_row
 from apps.api.compliance.call_backs import call_backs_off
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.core.errors import ProblemError
-from apps.api.engine import engine_capabilities, get_engine
-from apps.api.engine.hosted_platform import hosted_agent_limits
+from apps.api.engine import get_engine
 from apps.api.teach import pinned as pinned_facts
 from apps.api.tenancy.core_labels import core_labels
 
@@ -133,17 +124,6 @@ async def assert_agent_visible(session: AsyncSession, agent_id: UUID) -> None:
     script path answers a stranger's id the same way.
     """
     await _agent_or_404(session, agent_id)
-
-
-def _posture(row: Any) -> DisclosurePosture:
-    return DisclosurePosture(
-        ai_disclosure_line=str(row.ai_disclosure_line),
-        ai_disclosure_enabled=bool(row.ai_notice_on),
-        recording_notice_line=str(row.recording_notice_line),
-        recording_notice_enabled=bool(row.recording_notice_on),
-        caller_memory_notice_line=str(row.caller_memory_notice_line),
-        caller_memory_enabled=bool(row.caller_memory_enabled),
-    )
 
 
 #: The core details a call ASKS, each with the one case it is asked in (founder, 23 Nov 2026:
@@ -506,99 +486,6 @@ async def save_agent_script(
     return SavedScript(version=version, staged=staged)
 
 
-@dataclass(frozen=True, slots=True)
-class Preview:
-    """The compiled script as the engine will hold it, and how long it is."""
-
-    compiled: str
-    #: The length of the instructions text.
-    instructions_chars: int
-    #: The same count by layer and script section.
-    size: prompt_size.PromptSize
-
-
-async def compiled_preview(session: AsyncSession, agent_id: UUID, script: CallScript) -> Preview:
-    """The EXACT engine prompt this script would produce — opening, body, platform rules.
-
-    "View compiled prompt" in the builder. It runs the real composer
-    (`compose_engine_prompt`) over the real disclosure posture, so what the author sees is
-    what the engine holds, INCLUDING the non-removable `TRUTHFUL_ANSWER_DIRECTIVE` appended
-    last — which is the point of showing it: a client can watch the platform rules ride
-    underneath their own script and cannot make them disappear from the preview.
-
-    The config is the publish's own (`prompt_size.publish_config`, over `service._to_config`)
-    with this unsaved script standing in for the applied one, so the length meter counts the
-    text a publish sends (D-752). A minimal config built from the agent row serves only an
-    agent a publish would refuse anyway, such as one with no script yet.
-
-    Asked of the engine the agent works on."""
-    with await acting_where_it_works(session, agent_id=agent_id):
-        return await _compiled_preview(session, agent_id, script)
-
-
-async def _compiled_preview(session: AsyncSession, agent_id: UUID, script: CallScript) -> Preview:
-    row = await _agent_or_404(session, agent_id)
-    body = compile_call_script(script.model_copy(update={"faqs": []}))
-    # The business's pinned facts, plus any quick facts this unsaved script still carries,
-    # which a save would move into them (`save_agent_script`).
-    pairs = pinned_facts.pairs_of(await pinned_facts.list_pinned(session))
-    known = {(q.casefold(), a.casefold()) for q, a in pairs}
-    pairs += [
-        (f.question.strip(), f.answer.strip())
-        for f in script.faqs
-        if (f.question.strip().casefold(), f.answer.strip().casefold()) not in known
-    ]
-    body = splice_quick_facts(body, pairs)
-    limits = hosted_agent_limits(get_engine())
-    tenant_id = (
-        await session.execute(
-            text("SELECT tenant_id FROM agents WHERE id = :aid"), {"aid": agent_id}
-        )
-    ).scalar_one()
-    can_call_back = await call_backs_available(session, tenant_id) and not call_backs_withheld(body)
-    # THE PREVIEW SHOWS WHAT THIS DEPLOYMENT'S ENGINE WILL ACTUALLY HOLD — the opening's
-    # recording sentence and clause 2 of the truthful-answer floor both follow this fact. A
-    # preview that showed the recorded wording on a leg that records nothing would be the
-    # one screen a reviewer trusts, lying in the same direction as the bug it guards.
-    call_is_recorded = engine_capabilities().records_audio
-    fallback = AgentConfig(
-        tenant_id="preview",
-        agent_id=str(agent_id),
-        name=str(row.name),
-        direction=row.direction,
-        language_primary=str(row.language_primary),
-        system_prompt=body,
-        **notice_fields(_posture(row), call_is_recorded=call_is_recorded),
-        call_is_recorded=call_is_recorded,
-        knowledge_tool=limits.knowledge_tool,
-        callbacks_offered=can_call_back,
-        # The hand-over destination is decided at publish from who is on duty then, so the
-        # preview shows the wording for nobody on duty.
-    )
-    # The meter counts what a publish sends, built the way a publish builds it (languages,
-    # caller memory, a forwarded line, who is on duty); `fallback` serves only an agent a
-    # publish would refuse for another reason, such as an empty script.
-    engine = get_engine()
-    try:
-        config = await prompt_size.publish_config(
-            session,
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            engine=engine,
-            body=body,
-            structured_script=script.model_dump(mode="json"),
-        )
-    except ProblemError:
-        config = fallback
-    prompt = compose_engine_prompt(config)
-    size = prompt_size.measure_config(config, engine)
-    return Preview(
-        compiled=prompt,
-        instructions_chars=len(prompt),
-        size=size,
-    )
-
-
 #: What `line_config` / `campaign_config` refuse with when a job has no script to measure.
 _NOTHING_TO_MEASURE: Final = frozenset({"line_has_no_script", "agent_has_no_script"})
 
@@ -936,13 +823,6 @@ async def save_draft(
     return saved
 
 
-async def clear_draft(session: AsyncSession, agent_id: UUID) -> None:
-    await session.execute(
-        text("UPDATE agents SET script_draft = NULL, script_draft_saved_at = NULL WHERE id = :aid"),
-        {"aid": agent_id},
-    )
-
-
 @dataclass(frozen=True, slots=True)
 class VersionEntry:
     version: int
@@ -1176,7 +1056,6 @@ __all__ = [
     "Draft",
     "JobDetails",
     "LoadedScript",
-    "Preview",
     "ReplacedOpening",
     "SavedScript",
     "VersionEntry",
@@ -1185,9 +1064,7 @@ __all__ = [
     "call_backs_available",
     "campaign_collect_fields",
     "campaign_details",
-    "clear_draft",
     "clear_example_lines",
-    "compiled_preview",
     "job_details",
     "line_collect_fields",
     "line_details",

@@ -31,6 +31,7 @@ import pytest
 from apps.api.agents import t0
 from apps.api.agents.lifecycle import create_agent, first_body_from_facts
 from apps.api.agents.service import line_config
+from apps.api.agents.t0_block import intake_lines
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
@@ -483,9 +484,7 @@ def test_a_clients_own_words_can_never_end_the_section() -> None:
         KNOWN_FACTS_LEAD,
         "[T0 FACTS]",
     ]
-    assert t0.intake_half(t0.compile_block(["Hours: mon 09:30-18:00"])) == [
-        "Hours: mon 09:30-18:00"
-    ]
+    assert intake_lines(t0.compile_block(["Hours: mon 09:30-18:00"])) == ["Hours: mon 09:30-18:00"]
 
 
 # --- the other writer of the block ----------------------------------------------------

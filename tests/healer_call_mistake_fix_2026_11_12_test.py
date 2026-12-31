@@ -712,7 +712,13 @@ async def test_a_draft_asked_for_before_and_never_written_is_repaired_instead() 
 async def _legacy_live_fix(tenant_id: UUID, agent_id: UUID) -> tuple[mistake_fixes.MistakeFix, int]:
     """A fix the healer put live on the agent's own script before D-1005: two versions."""
     async with tenant_session(tenant_id) as session:
-        await script_builder.clear_draft(session, agent_id)
+        await session.execute(
+            text(
+                "UPDATE agents SET script_draft = NULL, script_draft_saved_at = NULL "
+                "WHERE id = :aid"
+            ),
+            {"aid": agent_id},
+        )
         before = await script_builder.save_agent_script(
             session,
             tenant_id=tenant_id,

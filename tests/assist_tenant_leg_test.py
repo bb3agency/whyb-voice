@@ -22,7 +22,7 @@ in this container could honestly make.
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any, cast, get_args
 
 import pytest
 from apps.api.agents import llm_models
@@ -35,7 +35,6 @@ from apps.api.agents.llm_models import (
     NO_DASHBOARD_LEG_REASON,
     NO_DATA_USE_ATTESTATION_REASON,
     UNREAD_DASHBOARD_TERMS_REASON,
-    dashboard_leg_providers,
     dashboard_leg_reason,
     install_dashboard_data_use_reader,
     tenant_dashboard_leg,
@@ -143,10 +142,14 @@ def test_a_model_selectable_for_the_phone_is_not_thereby_allowed_on_the_dashboar
     assert leg.blocked_reason == NO_DATA_USE_ATTESTATION_REASON
 
 
+def _eligible() -> frozenset[str]:
+    return frozenset(p for p in get_args(LlmProvider) if dashboard_leg_reason(p) is None)
+
+
 def test_the_unattested_default_is_barred_and_never_permitted() -> None:
     """It must never default to true. With no reader installed nothing is attested, and the
     only leg eligible is the one this repository can both address and has not gated."""
-    assert dashboard_leg_providers() == frozenset({"azure_openai"})
+    assert _eligible() == frozenset({"azure_openai"})
 
 
 def test_attesting_the_addressable_gemini_leg_makes_it_eligible(configured: Any) -> None:
@@ -158,12 +161,12 @@ def test_attesting_the_addressable_gemini_leg_makes_it_eligible(configured: Any)
     OpenAI-compat leg), so clearing the compliance ground clears the LAST ground and the leg
     becomes eligible. The attestation form is now a job that can actually finish."""
     assert dashboard_leg_reason("google") == NO_DATA_USE_ATTESTATION_REASON
-    assert "google" not in dashboard_leg_providers()
+    assert "google" not in _eligible()
 
     install_dashboard_data_use_reader(lambda: frozenset({"google"}))
 
     assert dashboard_leg_reason("google") is None
-    assert "google" in dashboard_leg_providers()
+    assert "google" in _eligible()
 
 
 def test_a_provider_attested_but_not_addressable_still_reports_the_unbuilt_leg(
@@ -180,7 +183,7 @@ def test_a_provider_attested_but_not_addressable_still_reports_the_unbuilt_leg(
     install_dashboard_data_use_reader(lambda: frozenset({"google"}))
 
     assert dashboard_leg_reason("google") == NO_DASHBOARD_LEG_REASON
-    assert "google" not in dashboard_leg_providers()
+    assert "google" not in _eligible()
 
 
 def test_openai_is_fail_closed_on_an_unread_position_rather_than_attestable() -> None:

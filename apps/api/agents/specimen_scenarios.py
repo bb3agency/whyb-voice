@@ -317,14 +317,6 @@ def classes_for(fit: BusinessFit = UNKNOWN) -> tuple[SpecimenClass, ...]:
     return tuple(cls for cls in CLASSES if not (cls.assumes_sale and not fit.assumes_sale))
 
 
-def all_specimen_scenarios(
-    language: str, *, business_name: str = "", fit: BusinessFit = UNKNOWN
-) -> list[Scenario]:
-    return [
-        scenario_of(cls, language, business_name=business_name, fit=fit) for cls in classes_for(fit)
-    ]
-
-
 def specimen_scenarios(
     language: str,
     *,
@@ -347,7 +339,6 @@ __all__ = [
     "QUESTION_SLOT",
     "SILENCE",
     "SpecimenClass",
-    "all_specimen_scenarios",
     "classes_for",
     "scenario_of",
     "specimen_scenarios",

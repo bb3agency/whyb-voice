@@ -1,8 +1,7 @@
 """How long an agent's instructions are, layer by layer (D-752).
 
-One measurement for every reader: the Script page meter (`agents/script_builder.
-compiled_preview`), the script writer's target (`workers/campaign_script`) and the diagnosis
-tool (`scripts/prompt_size.py`). It counts
+One measurement for every reader: the script writer's target (`workers/campaign_script`) and
+the diagnosis tool (`scripts/prompt_size.py`). It counts
 `whyb_shared.engine.engine_prompt_layers`, the rendering `compose_engine_prompt` joins, so
 the total is the length the engine receives and no reader can count a different prompt from
 the one publish sends.

@@ -5620,13 +5620,6 @@ async def _chosen_line(
     )
 
 
-async def agent_outbound_numbers(
-    session: AsyncSession, *, agent_id: UUID
-) -> list[tuple[UUID, str]]:
-    """`(id, e164)` of every number this agent can place calls from, its own first."""
-    return [(line.number_id, line.e164) for line in await caller_lines(session, agent_id=agent_id)]
-
-
 async def resolve_caller_id(
     session: AsyncSession, *, agent_id: UUID, number_id: UUID | None = None
 ) -> str | None:
@@ -7663,7 +7656,6 @@ __all__ = [
     "HealerHold",
     "InboundCutover",
     "InboundRouting",
-    "agent_outbound_numbers",
     "apply_healer_silence",
     "attach_number_to_agent",
     "call_cap_default_s",

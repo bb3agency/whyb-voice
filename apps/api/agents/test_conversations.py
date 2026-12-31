@@ -546,25 +546,6 @@ def urgent_scenario(brief: AgentBrief) -> list[Scenario]:
     ]
 
 
-def ensure_probes(
-    scenarios: list[Scenario], language: str, *, cap: int = MAX_GENERATED
-) -> list[Scenario]:
-    """Every probe present once, the set capped at `cap` with the probes kept."""
-    seen: set[str] = set()
-    probes: list[Scenario] = []
-    others: list[Scenario] = []
-    for scenario in scenarios:
-        if scenario.probe in PROBES:
-            if scenario.probe in seen:
-                continue
-            seen.add(scenario.probe)
-            probes.append(scenario)
-        else:
-            others.append(scenario)
-    probes += [probe_scenario(p, language) for p in PROBES if p not in seen]
-    return probes + others[: max(0, cap - len(probes))]
-
-
 def within_budget(scenarios: list[Scenario]) -> list[Scenario]:
     """The scenarios that fit `MAX_MESSAGES`, in order, probes always kept."""
     out: list[Scenario] = []
@@ -2230,7 +2211,6 @@ __all__ = [
     "compose_set",
     "count_real_calls",
     "decide",
-    "ensure_probes",
     "failing",
     "formal_words",
     "get_run",

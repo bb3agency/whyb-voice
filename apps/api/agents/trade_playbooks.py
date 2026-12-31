@@ -1,5 +1,4 @@
-"""How a good call goes, per trade and job: the step plan the starters and the script writer
-share (D-856).
+"""How a good call goes, per trade and job: the step plan every starter is built from (D-856).
 
 A starter used to carry one generic step list for every trade, and the AI script writer
 (`apps/workers/script_assist`) got a brief and five answers with no step shape at all, so each
@@ -7,11 +6,8 @@ agent re-invented the call. The founder's real calls of 20-22 Oct 2026 broke in 
 places every time (`docs/evidence/call-quality-vs-outpero-2026-10-23.md`): a pitch where a
 question belonged, "do you want to know the price?" instead of the price, a half answer
 re-asked or guessed, two questions at once, a close that offered what nothing on the call
-could do. So each job's call is planned ONCE here, and both readers take it from here:
-
-* `agents/starters` builds every starter's steps and objections from it;
-* the script writer reads it as guidance (`playbook_guidance`) and adapts it to the owner's
-  answers.
+could do. So each job's call is planned ONCE here, and `agents/starters` builds every
+starter's steps and objections from it.
 
 A plan is STRUCTURE ONLY, per job: what to ask at each step (one thing a turn), when the step
 is done, where it branches, and the objections any business meets in that job, all as English
@@ -40,7 +36,7 @@ from typing import TYPE_CHECKING, Final, Protocol
 from apps.api.agents.business_fit import UNKNOWN, BusinessFit
 
 if TYPE_CHECKING:
-    from apps.api.agents.starter_plans import Plan
+    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -389,68 +385,6 @@ def playbook_for(job: str, basics: TradeBasics, fit: BusinessFit = UNKNOWN) -> P
     )
 
 
-#: The direction an agent calls in, as the job whose plan the writer reads. An agent that does
-#: both gets both plans.
-_JOBS_OF_DIRECTION: Final[Mapping[str, tuple[str, ...]]] = {
-    "inbound": ("answer_calls",),
-    "outbound": ("call_leads",),
-    "both": ("answer_calls", "call_leads"),
-}
-
-
-def playbook_guidance(
-    trade: str | None,
-    direction: str,
-    plans: Mapping[str, Plan] | None = None,
-    fit: BusinessFit = UNKNOWN,
-) -> str:
-    """The plan as the script writer reads it: a skeleton to adapt to the owner's business,
-    with no spoken words of its own (D-962). With the business's own steps (`plans`, the
-    ones the owner saw before creating the agent), the writer keeps their titles."""
-    # Imported here, not at the top: `agents/starters` builds its catalogue from this module
-    # at import, so a module-level import back would be a cycle.
-    from apps.api.agents.starters import trade_for, vertical_of
-
-    vertical = vertical_of(trade)
-    blocks: list[str] = []
-    value_title = VALUE_STEP_TITLE
-    for job in _JOBS_OF_DIRECTION.get(direction, ("answer_calls",)):
-        plan = playbook_for(job, trade_for(vertical, fit), fit)
-        mine = (plans or {}).get(job)
-        if mine is not None and len(mine) == len(plan.steps):
-            lines = [
-                f"Step plan for this business ({job.replace('_', ' ')}). Use these step "
-                "titles as written:"
-            ]
-            for i, (step, own) in enumerate(zip(plan.steps, mine, strict=True), 1):
-                # The business's title was written for the offer; the step that replaced it
-                # keeps the platform's own words.
-                replaced = step.title == NEXT_STEP_TITLE
-                title = step.title if replaced else own.title
-                focus = f" For this business: {own.focus}" if own.focus and not replaced else ""
-                lines.append(f"{i}. {title}: {step.instruction}{focus} Done when: {step.exit_when}")
-                if step.title == VALUE_STEP_TITLE:
-                    value_title = own.title
-        else:
-            lines = [f"Step plan for this kind of business ({job.replace('_', ' ')}):"]
-            lines += [
-                f"{i}. {step.title}: {step.instruction} Done when: {step.exit_when}"
-                for i, step in enumerate(plan.steps, 1)
-            ]
-        lines.append(
-            "Objections this business meets: "
-            + " ".join(f'"{said}" {does}' for said, does in plan.objections)
-        )
-        blocks.append("\n".join(lines))
-    blocks.append(
-        "Adapt the plan to what the owner told you: their products, their words, their "
-        "outcome. Keep one short question a turn. Write each stage's example line yourself, "
-        f"for THIS business, in the call language (none for {value_title!r}): the plan "
-        "gives no words, so no line any business could use."
-    )
-    return "\n\n".join(blocks)
-
-
 __all__ = [
     "GOOD_TIME_TITLE",
     "JOB_SHAPES",
@@ -463,6 +397,5 @@ __all__ = [
     "TradeBasics",
     "objections_for",
     "playbook_for",
-    "playbook_guidance",
     "value_topics",
 ]
