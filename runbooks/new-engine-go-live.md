@@ -5,7 +5,7 @@ is done when its last line is true. `founder-go-live.md` is the list to tick; th
 step proves.
 
 Calls run on our own call loop (`ENGINE=pipecat`, `apps/voice-worker`) with **Plivo** as the
-carrier (D-1125, D-1408). The loop, the carriers and every provider have been proved only against doubles
+carrier (D-1125, D-1408). The loop, the carrier and every provider have been proved only against doubles
 (`voice-worker.md`); what only a real account shows is written in OPERATIONS §2, the E-series.
 
 | | Step | Waits for |
