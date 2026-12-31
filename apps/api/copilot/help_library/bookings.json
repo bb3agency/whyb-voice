@@ -23,16 +23,15 @@
   "answer": "The bookings page shows who is coming each day. Your agent calls each person before their time and asks if they are coming, or sends them a WhatsApp. The page is in your menu under your own word for it, like Appointments or Site visits. Not there? Turn it on in [[Settings]].",
   "steps": [
     "Press [[Add]] to add one person, or [[Add a list]] to give a whole day at once.",
-    "Press the bell on that page to choose how people hear from you: [[When they book]], [[Before the time]], [[If they do not come]] and [[After the visit]]. Each can be a call or a WhatsApp.",
+    "Press the bell there to choose how people hear from you: [[When they book]], [[Before the time]], [[If they do not come]] and [[After the visit]]. Each can be a call or a WhatsApp.",
     "Press the tick beside a person when they arrive.",
     "Tap a person to see what they said, change the time, call them now or cancel."
   ],
   "notes": [
     "Everybody in your team can add people and tick who has arrived. Only the owner can move, cancel or call now.",
     "[[Need you]] lists who asked for another time, did not answer, or is booked on a day you are closed. Those are not reminded until you press [[Keep it]].",
-    "[[If they do not come]] reaches a person who has not come. It works only on a day when somebody is marked as arrived. Calling hours and do-not-call are checked before every call and message.",
-    "WhatsApp goes from your own number, and Meta charges your card for each message. Only people who agreed to WhatsApp get one: your agent asks them on the call. Nobody is reminded right after they book.",
-    "With Google Calendar connected, bookings stay the same in both. An event you type there with a phone number is added here."
+    "[[If they do not come]] works only on a day when somebody is marked as arrived. Calling hours and do-not-call are checked before every call and message.",
+    "WhatsApp goes from your own number, only to people who agreed to it, and Meta charges your card for each message. With Google Calendar connected, bookings stay the same in both."
   ],
   "screen": "/c/{slug}/appointments",
   "permission": "bookings:desk",
