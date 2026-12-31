@@ -53,6 +53,7 @@ from voice_worker.ambience import Ambience
 from voice_worker.announced import Announcements
 from voice_worker.api_client import REPORT_BUDGET_S, ApiClient, ApiUnavailableError
 from voice_worker.carrier import (
+    OUT_STEPS,
     CarrierStream,
     LateAudio,
     NotACallError,
@@ -199,8 +200,8 @@ class Call:
         self._late = LateAudio()
         #: What is true of the caller's line now (`line.line_now()`), and over the call.
         self.line = CallerLine(session.line)
-        #: What the phone company says it played of the agent; None where it is not asked.
-        self.played = Played(stream.stream_id) if stream.carrier == "plivo" else None
+        #: What the phone company says it played of the agent.
+        self.played = Played(stream.stream_id)
         self._prompt = ""
         self._thinking: Thinking | None = None
         self._checked_for_a_machine = False
@@ -282,14 +283,12 @@ class Call:
                 audio_out_enabled=True,
                 audio_in_sample_rate=SAMPLE_RATE,
                 audio_out_sample_rate=SAMPLE_RATE,
-                audio_out_10ms_chunks=self._stream.out_steps,
+                audio_out_10ms_chunks=OUT_STEPS,
                 audio_out_end_silence_secs=0,
                 audio_out_mixer=Ambience(manners.background_sound, manners.background_volume_pct)
                 if manners.background_sound is not None
                 else None,
-                serializer=framing(
-                    self._stream, conductor.caller_gone, self._late, self.line, self.played
-                ),
+                serializer=framing(self._stream, self._late, self.line, self.played),
                 # A carrier sends no Origin, and what may connect is decided by the claim.
                 allowed_origins=[],
             ),
@@ -664,12 +663,12 @@ async def talk(
     try:
         stream = await shake_hands(websocket)
         signed = carrier_signature(websocket) if sees_the_carrier else None
-        request = open_request(stream, body, websocket.query_params, signed=signed)
+        request = open_request(stream, body, signed=signed)
     except NotACallError:
         logger.warning("not_a_call")
         await _close(websocket)
         return None
-    log = logger.bind(carrier=stream.carrier, carrier_call_id=stream.call_id)
+    log = logger.bind(carrier_call_id=stream.call_id)
     if not on_arrived():
         log.warning("call_refused_full")
         await _close(websocket)
@@ -713,7 +712,7 @@ async def settle(call: Call, api: ApiClient) -> None:
             failed=report.failed_provider,
             recorded=report.recorded,
         ).info("call_ended")
-        if (played := call.played) is not None and played.asked:
+        if (played := call.played).asked:
             told = logger.bind(
                 asked=played.asked, answered=played.answered, slowest_ms=played.slowest_ms
             )

@@ -1,10 +1,10 @@
 """The agent's sound on its way to the carrier, kept a little ahead of what the caller hears.
 
-Both carriers keep what they are sent and play it in order, and drop it when told to (Plivo's
-`clearAudio`, Exotel's `clear`). Pipecat 1.18.0 stays one 20 ms piece ahead, so a piece the network
-holds up for longer than that is a hole in the middle of a word: on TCP one lost packet holds up
-everything behind it until it is sent again. A few pieces ahead cost nobody anything: the first
-sound goes out no later, and a caller who cuts in has the rest dropped as before.
+Plivo keeps what it is sent and plays it in order, and drops it when told to (`clearAudio`). Pipecat
+1.18.0 stays one 20 ms piece ahead, so a piece the network holds up for longer than that is a hole
+in the middle of a word: on TCP one lost packet holds up everything behind it until it is sent
+again. A few pieces ahead cost nobody anything: the first sound goes out no later, and a caller who
+cuts in has the rest dropped as before.
 
 Only speech runs ahead. The office sound is made without end, and an answer queued behind a stretch
 of it already sent would begin that much later.

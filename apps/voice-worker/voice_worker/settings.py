@@ -13,7 +13,7 @@ from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from whyb_shared import mayna_hearing
 
-#: Both carriers stream telephone audio at this rate, and so do we to every provider: a
+#: Telephone audio comes at this rate, and so do we to every provider: a
 #: conversion in between would cost delay and sound for nothing.
 SAMPLE_RATE: Final = 8000
 #: Bytes in a second of one side of the call, as 16-bit samples.

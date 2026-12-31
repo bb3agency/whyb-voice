@@ -224,15 +224,6 @@ async def test_a_call_that_could_not_be_put_together_lets_the_caller_go_before_i
     assert (await report_of(broken))["end_reason"] == "provider_failed"
 
 
-async def test_exotels_stop_ends_the_call_with_the_socket_open(stand: Stand) -> None:
-    key, call = stand.call()
-    phone = await stand.phone(key, "exotel")
-    await phone.until_agent_stops()
-    await phone.stop_message()
-    await asyncio.wait_for(phone.closed.wait(), 5)
-    assert (await report_of(call))["end_reason"] == "caller_hung_up"
-
-
 async def test_the_report_is_tried_until_the_api_takes_it(stand: Stand) -> None:
     key, call = stand.call()
     call.report_failures = 2

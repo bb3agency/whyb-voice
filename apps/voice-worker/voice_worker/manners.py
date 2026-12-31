@@ -50,7 +50,7 @@ REPLY_LOST_S: Final = 12.0
 #: Speech sent to the voice with no sound by now, and no error either.
 SPEECH_LOST_S: Final = 7.0
 REPLY_WRITTEN_S: Final = 1.0
-#: Both carriers stream the caller without a pause, silence included, so this long with
+#: The carrier streams the caller without a pause, silence included, so this long with
 #: nothing means the line is gone and the socket has not noticed.
 STREAM_LOST_S: Final = 20.0
 #: The carrier still holds a moment of sound when our last piece has been sent (`line_out.AHEAD_S`).

@@ -9,7 +9,7 @@ import random
 import socket
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -146,18 +146,14 @@ class Stand:
     async def phone(
         self,
         key: str,
-        carrier: Literal["plivo", "exotel"] = "plivo",
         query: str | None = None,
-        parameters: dict[str, str] | None = None,
         headers: dict[str, str] | None = None,
         waited_s: float = 0.0,
     ) -> FakePhone:
         phone = FakePhone(
             self.address,
             key,
-            carrier=carrier,
             query=query,
-            parameters=parameters,
             headers=headers,
             waited_s=waited_s,
         )
