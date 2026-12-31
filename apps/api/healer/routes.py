@@ -837,7 +837,7 @@ class IncidentsOut(_Out):
 
 
 async def _outage_labels(session: AsyncSession, rows: list[incidents.Incident]) -> dict[UUID, str]:
-    from apps.api.ops.engine_switch import ENGINE_LABELS
+    from apps.api.ops.engine_setup import ENGINE_LABELS
 
     labels: dict[UUID, str] = {}
     for i in rows:

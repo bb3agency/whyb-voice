@@ -7,10 +7,10 @@ from typing import Any
 import pytest
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
-from tests.engine_switch_test import Account, NamedEngine, _select
-from tests.engine_switch_test import account as account
-from tests.engine_switch_test import engines as engines
-from tests.new_number_test import _http, _old_only, _owner, _verify
+from tests.loop_account_test import Account, NamedEngine, _select
+from tests.loop_account_test import account as account
+from tests.loop_account_test import engines as engines
+from tests.new_number_test import _http, _nothing_yet, _owner, _verify
 from tests.new_number_test import plivo as plivo
 from tests.new_number_test import store as store
 from tests.number_papers_fakes import PlivoAccount
@@ -27,8 +27,7 @@ async def test_the_go_live_guide_says_who_gets_the_number_where_clients_do_not_b
     """There is no calling account of its own to wait for there: the owner asks for the number,
     sends what is wanted, and is told when the rest is with us."""
     _select(monkeypatch, "pipecat")
-    # The number on the platform being left is still theirs, and answers nobody here.
-    await _old_only(account)
+    await _nothing_yet(account)
 
     async with _http(await _owner(account)) as owner:
 

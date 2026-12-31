@@ -229,7 +229,7 @@ async def _on_the_loop() -> list[tuple[UUID, str]]:
         rows = await session.execute(
             text(
                 "SELECT tenant_id, engine_agent_ref FROM engine_agent_routes "
-                "WHERE engine = 'pipecat' AND left_at IS NULL AND active"
+                "WHERE engine = 'pipecat' AND active"
             )
         )
         return [(UUID(str(row[0])), str(row[1])) for row in rows.all()]

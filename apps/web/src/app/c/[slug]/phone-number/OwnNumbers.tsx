@@ -61,7 +61,6 @@ import {
   type OwnNumbersStatus,
   type PurchasedOwnNumber,
 } from "@/lib/api/ownNumbers";
-import { useNewNumber } from "@/lib/api/newNumbers";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { activeTrial, useShellWallet } from "@/lib/api/wallet";
@@ -715,17 +714,16 @@ function BuyOwnNumber({
 
 /**
  * What pressing Buy costs. A prepaid account is debited the first month on the spot
- * (`billing/number_rental.py`). An invoiced one is not, and neither is one whose old number this
- * replaces, so they are told the monthly price alone.
+ * (`billing/number_rental.py`). An invoiced one is not, so it is told the monthly
+ * price alone.
  */
 function BuyPrice({ inrPerMonth }: { inrPerMonth: string }) {
   const { session } = useClientRealm();
   const wallet = useShellWallet(session);
-  const replaces = (useNewNumber(session).data?.old_numbers.length ?? 0) > 0;
   const price = formatPayableINR(inrPerMonth);
   // A trial's months are on us (`number_rental.collect_number_rental`), as the receipt then says.
   if (activeTrial(wallet) !== null) return <p className="text-ink">{firstPeriodSentence("trial", inrPerMonth)}</p>;
-  if (!wallet?.prepaid || replaces) return <p className="text-ink">{price} a month while you keep it.</p>;
+  if (!wallet?.prepaid) return <p className="text-ink">{price} a month while you keep it.</p>;
   return (
     <>
       <p className="text-ink">{price} from your credit now, then every month you keep it.</p>

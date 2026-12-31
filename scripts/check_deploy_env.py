@@ -741,7 +741,7 @@ def retired_engine(env: Mapping[str, str]) -> list[Finding]:
     """`ENGINE` names an engine this release no longer has (D-1124).
 
     Refused before the swap with the line to change, rather than as a container that boots
-    on no engine at all. The engine saved on Switch engine, which wins over this line
+    on no engine at all. The engine saved in the console, which wins over this line
     (D-1121), is read from the database by `scripts/check_engine_retired`."""
     engine = _present(env, "ENGINE")
     if engine not in RETIRED_ENGINES:

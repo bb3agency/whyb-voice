@@ -245,8 +245,8 @@ def agent_out(r: Any) -> AgentOut:
 
 
 async def _as_heard(session: AsyncSession, out: AgentOut) -> AgentOut:
-    """`out` with the voice its callers hear on the engine it works on: after an engine switch
-    that is the stand-in its own voice is paired with there (`engine_voices.spoken_voice_id`)."""
+    """`out` with the voice its callers hear on the engine it works on: its own, or the
+    stand-in it was paired with there (`engine_voices.spoken_voice_id`)."""
     from apps.api.agents.engine_voices import spoken_voice_id
 
     heard = await spoken_voice_id(session, agent_id=out.id, voice_id=out.engine_voice_id)

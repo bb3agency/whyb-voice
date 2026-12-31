@@ -589,11 +589,10 @@ class EngineDrift:
     #: instead of never.
     handoff_applied: bool | None
     detail: str
-    #: Same meaning as on `PublishVerification`; and what the agent's rung requires, so the
-    #: sweep can put it back (`engine_reconciliation`). None where the engine has no switch.
+    #: Same meaning as on `PublishVerification`.
     own_voice_key_applied: bool | None = None
-    own_voice_key_expected: bool | None = None
-    #: The model of our own key the agent's settings require (D-764), for the same repair.
+    #: The model of our own key the agent's settings require (D-764), so the sweep can put it back
+    #: (`engine_reconciliation`).
     own_model_expected: str | None = None
 
     @property

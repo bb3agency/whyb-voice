@@ -1,8 +1,7 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH } from "@/app/admin/access";
-import EngineSwitchPage from "@/app/admin/ops/engine/page";
 import MaintenancePage from "@/app/admin/ops/maintenance/page";
 import OpsPage from "@/app/admin/ops/page";
 import { Providers } from "@/app/providers";
@@ -17,7 +16,6 @@ import { capacityFixture } from "./fixtures/callCapacity";
 import { VENDOR_DELETIONS_PATH } from "@/lib/api/vendorDeletions";
 import { WEBHOOKS_PATH } from "@/lib/api/vendorWebhooks";
 
-import { ENGINE_SWITCH, PIPECAT_READY, SWITCH_NUMBERS, SWITCH_PREVIEW } from "./engineSwitchFixture";
 import { noReply, problem, renderAdminPage, type ApiCall, type Routes } from "./harness";
 
 /**
@@ -27,7 +25,6 @@ import { noReply, problem, renderAdminPage, type ApiCall, type Routes } from "./
  */
 
 const PLATFORM = "/v1/ops/platform";
-const SWITCH = "/v1/ops/engine-switch";
 
 const SUPERADMIN = {
   user_id: "11111111-1111-4111-8111-111111111111",
@@ -163,60 +160,6 @@ describe("the big red switch", () => {
   });
 });
 
-describe("an engine switch", () => {
-  const routes = (over: Routes): Routes => ({
-    [ADMIN_ME_PATH]: SUPERADMIN,
-    [`${SWITCH}/numbers`]: SWITCH_NUMBERS,
-    [`${SWITCH}/preview?to=pipecat`]: SWITCH_PREVIEW,
-    ...over,
-  });
-
-  it("is sent once by a double-click", async () => {
-    const { calls } = renderAdminPage(
-      <EngineSwitchPage />,
-      routes({ [SWITCH]: { ...PIPECAT_READY, run: null }, [`POST ${SWITCH}`]: { ...PIPECAT_READY, run: null } }),
-    );
-    fireEvent.click((await screen.findAllByRole("button", { name: "Switch to our own call loop" }))[0]!);
-    const drawer = await screen.findByRole("dialog");
-    fireEvent.change(within(drawer).getByRole("textbox", { name: /Why are you switching/ }), { target: { value: "Testing" } });
-    const go = within(drawer).getByRole<HTMLButtonElement>("button", { name: "Switch to our own call loop" });
-    await waitFor(() => expect(go.disabled).toBe(false));
-    fireEvent.click(go);
-    fireEvent.click(go);
-    await waitFor(() => expect(calls.some((call) => call.method === "POST")).toBe(true));
-    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
-  });
-
-  it("does not offer to undo a pause whose answer was lost", async () => {
-    const running = { ...ENGINE_SWITCH, run: { ...ENGINE_SWITCH.run!, status: "running" as const, failures: [] } };
-    let paused = false;
-    renderAdminPage(
-      <Providers>
-        <EngineSwitchPage />
-      </Providers>,
-      routes({
-        [SWITCH]: () => (paused ? { ...running, run: { ...running.run, status: "paused" } } : running),
-        [`POST ${SWITCH}/pause`]: () => {
-          paused = true;
-          return noReply();
-        },
-      }),
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Pause" }));
-    const resume = await screen.findByRole("button", { name: "Resume" });
-    await waitFor(() => expect(resume.getAttribute("data-status")).toBe("idle"));
-    expect(screen.queryByText(/was not (paused|resumed)/)).toBeNull();
-  });
-
-  it("shows a run in a state this build does not know", async () => {
-    renderAdminPage(
-      <EngineSwitchPage />,
-      routes({ [SWITCH]: { ...ENGINE_SWITCH, run: { ...ENGINE_SWITCH.run, status: "rolling_back" } } }),
-    );
-    expect(await screen.findByText("Rolling back")).toBeTruthy();
-  });
-});
-
 describe("a planned window", () => {
   const WINDOW = {
     id: "33333333-3333-4333-8333-333333333333",
@@ -276,15 +219,15 @@ describe("a notice under a write", () => {
   const lost = new TransportProblem(new TypeError("Failed to fetch"), { method: "POST", path: "/x", correlationId: "c1" });
 
   it("does not say it did not happen when nobody knows", () => {
-    render(<ProblemNotice error={lost} what="Nothing was switched" />);
-    expect(screen.queryByText("Nothing was switched")).toBeNull();
+    render(<ProblemNotice error={lost} what="Nothing was moved" />);
+    expect(screen.queryByText("Nothing was moved")).toBeNull();
     expect(screen.getByText("We could not confirm that went through.")).toBeTruthy();
   });
 
   it("says so when the server refused it, and names a read that ran out of time", () => {
-    render(<ProblemNotice error={new ApiProblem(409, { detail: "Agents are moving." })} what="Nothing was switched" />);
-    expect(screen.getByText("Nothing was switched")).toBeTruthy();
-    render(<ProblemNotice error={new TimeoutProblem(1000)} what="The engines did not load." onRetry={() => undefined} />);
-    expect(screen.getByText("The engines did not load.")).toBeTruthy();
+    render(<ProblemNotice error={new ApiProblem(409, { detail: "Agents are moving." })} what="Nothing was moved" />);
+    expect(screen.getByText("Nothing was moved")).toBeTruthy();
+    render(<ProblemNotice error={new TimeoutProblem(1000)} what="The call loop did not load." onRetry={() => undefined} />);
+    expect(screen.getByText("The call loop did not load.")).toBeTruthy();
   });
 });

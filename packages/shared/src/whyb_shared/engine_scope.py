@@ -73,8 +73,8 @@ def is_retired_handle(handle: str, *, selected: EngineName) -> bool:
       handle is the fake's own, so tests keep minting bare ids.
     * A retired handle resolves to no adapter (`engine_of_handle` returns None). Whatever would
       ask a vendor about it (hang up, read the call, publish over it, release a number, delete a
-      document) is skipped, and the record is left or closed in our records exactly as for an
-      engine on `closed_engines`; nothing is raised at a user. Reading the row from our own
+      document) is skipped, and the record is left or closed in our records;
+      nothing is raised at a user. Reading the row from our own
       database (calls, transcripts, copied recordings, bills, leads) is unaffected.
     """
     if retired_engine_named(handle) is not None:

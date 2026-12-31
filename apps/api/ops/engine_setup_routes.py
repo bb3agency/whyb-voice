@@ -1,5 +1,7 @@
-"""Getting an engine ready before anything is switched to it (D-1097).
+"""What our call loop runs on: its keys, voices and prices, and whether each account answers.
 
+    GET  /v1/ops/engine-setup/{engine}                 each step, what is missing, and since when
+                                                       it has not answered
     GET  /v1/ops/engine-setup/{engine}/voices          its Clear voices, offered or not
     POST /v1/ops/engine-setup/{engine}/voices/refresh  read them from it again (audited)
     PUT  /v1/ops/engine-setup/{engine}/voices          offer one voice, or stop (audited)
@@ -8,19 +10,10 @@
                                                        by hand (step-up, audited)
     POST /v1/ops/engine-setup/{engine}/check           does each of its accounts answer (audited)
     GET  /v1/ops/engine-setup/{engine}/carrier-balance our Plivo balance as last read (own loop)
-    GET  /v1/ops/engine-setup/{engine}/agents          the agents working on it
-    POST /v1/ops/engine-setup/{engine}/agents          move ONE agent to it (step-up, audited)
-    GET  /v1/ops/engine-setup/{engine}/left            what our records still say is on it
-    POST /v1/ops/engine-setup/{engine}/gone            it will never answer again: close all of
-                                                       that in our records (step-up, audited)
 
-The voices screen acts on the engine in use, and a switch needs the next engine's voices on
-offer first, so these act on the engine named in the path (`engine.on_engine`).
-
-TRYING ONE AGENT is the ordinary move of a switch for a single agent, with the selection left
-alone: its calls run on the new engine while every other agent's stay where they are. Moving it
-back is the same request naming the engine in use. Refused while a switch is moving agents,
-which would move it again behind the operator's back.
+Each acts on the engine named in the path (`engine.on_engine`), so our loop is set up and checked
+before a server that runs the practice engine is told to use it. Where the loop runs is
+`loop_place_routes`.
 """
 
 from __future__ import annotations
@@ -29,10 +22,9 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Annotated, Final
-from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES, EngineName, Settings
@@ -55,6 +47,7 @@ from apps.api.core.deps import global_db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
+from apps.api.core.schemas import Instant
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.engine import engine_named, on_engine
@@ -63,11 +56,9 @@ from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.clear_companies import COMPANIES
 from apps.api.engine.loop_health import read_loop_health
 from apps.api.engine.mayna_calls import MAYNA
-from apps.api.ops import engine_switch as switch
+from apps.api.engine.outage import hold_is_on, hold_started_at
+from apps.api.ops import engine_setup as setup
 from apps.api.ops.carrier_balance import BalanceReading, BalanceStanding, kept_balance, standing
-from apps.api.ops.config_service import propagate
-from apps.api.ops.engine_gone import ask_again, close_records, stop_asking, what_is_left
-from apps.api.ops.engine_switch_routes import operator_id
 from apps.api.ops.secret_probes import ProbeOutcome, probe_credential
 
 log = get_logger(__name__)
@@ -84,26 +75,43 @@ def answer_address_confirmation(engine: str) -> str:
     return f"show_answer_address:{engine}"
 
 
-def move_one_confirmation(engine: str) -> str:
-    """Names the engine, so a captured header cannot move an agent anywhere else."""
-    return f"move_agent_to_engine:{engine}"
-
-
-def gone_confirmation(engine: str) -> str:
-    return f"engine_is_gone:{engine}"
-
-
-def gone_knowingly_confirmation(engine: str) -> str:
-    """The same, by an operator who was told that clients are left without a number."""
-    return f"engine_is_gone_leaving_clients:{engine}"
-
-
 class _Out(BaseModel):
     model_config = ConfigDict(extra="forbid", from_attributes=True)
 
 
 class _In(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class SetupStepOut(_Out):
+    code: setup.CheckCode
+    label: str
+    ok: bool
+    missing: str | None
+    #: The stored keys and settings this step is made of, in the order they are filled in.
+    credentials: list[str]
+    settings: list[str]
+    #: The step's own panel, for one that is more than keys and settings.
+    panel: setup.CheckPanel | None
+    #: The model a `model_price` panel prices.
+    model: str | None
+    #: Our answer address has to be pasted into the phone carrier's own console.
+    gives_address: bool
+    #: Worth doing and never in the way of a call.
+    optional: bool
+
+
+class EngineSetupOut(_Out):
+    engine: EngineName
+    label: str
+    #: New calls run on it now.
+    selected: bool
+    #: Nothing a call needs is missing.
+    ready: bool
+    checks: list[SetupStepOut]
+    #: It is not answering, so calls on it are held.
+    held: bool
+    held_since: Instant | None
 
 
 class SetupVoiceOut(_Out):
@@ -170,35 +178,6 @@ class CarrierBalanceOut(_Out):
     critical: int
 
 
-class SetupAgentOut(_Out):
-    tenant_id: UUID
-    client: str
-    agent_id: UUID
-    agent: str
-
-
-class SetupAgentsOut(_Out):
-    agents: list[SetupAgentOut]
-
-
-class MoveOneIn(_In):
-    tenant_id: UUID
-    agent_id: UUID
-
-
-class EngineLeftOut(_Out):
-    #: Agents, live lines and going campaigns whose calls still run there.
-    working: int
-    #: Engine agents recorded there, those working included.
-    routes: int
-    numbers: int
-
-
-class MoveOneOut(_Out):
-    #: False when the agent is not published, so there was nothing to move.
-    moved: bool
-
-
 async def _audit(
     session: AsyncSession,
     request: Request,
@@ -220,6 +199,33 @@ async def _audit(
     )
 
 
+# --- the steps ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/{engine}",
+    response_model=EngineSetupOut,
+    openapi_extra=permission_meta("platform:config"),
+    summary="Each step of an engine's set-up, what is missing, and whether it is answering",
+)
+async def read_engine_setup(
+    session: GlobalSession, _: Operator, engine: EngineId
+) -> EngineSetupOut:
+    ready = await setup.readiness(session, engine)
+    with on_engine(engine):
+        held = await hold_is_on()
+        since = await hold_started_at() if held else None
+    return EngineSetupOut(
+        engine=engine,
+        label=ready.label,
+        selected=engine == get_settings().engine,
+        ready=ready.ready,
+        checks=[SetupStepOut.model_validate(check) for check in ready.checks],
+        held=held,
+        held_since=since,
+    )
+
+
 # --- voices -----------------------------------------------------------------------------
 
 
@@ -228,7 +234,7 @@ def _hosting(engine: EngineName) -> HostsVoices:
     if not isinstance(adapter, HostsVoices) or adapter.capabilities.is_ours("tts"):
         raise ProblemError.business_rule(
             "voice_hosting_not_here",
-            f"{switch.ENGINE_LABELS[engine]} has no voices of its own to offer.",
+            f"{setup.ENGINE_LABELS[engine]} has no voices of its own to offer.",
         )
     return adapter
 
@@ -393,7 +399,7 @@ async def show_answer_address(
 ) -> AnswerAddressOut:
     step_up.require(x_confirm_action, answer_address_confirmation(engine))
     cfg = get_settings()
-    if not switch.gives_address(cfg, engine):
+    if not setup.gives_address(cfg, engine):
         raise ProblemError.business_rule(
             "answer_address_not_needed",
             "The phone carrier in use is given our address automatically.",
@@ -537,7 +543,7 @@ async def check_engine_setup(
         summary={"engine": engine},
     )
     cfg = get_settings()
-    ready = await switch.readiness(session, engine)
+    ready = await setup.readiness(session, engine)
     unset = {check.code: check.missing for check in ready.checks if not check.ok}
     if engine == "pipecat":
         missing = unset.get("carrier")
@@ -547,7 +553,7 @@ async def check_engine_setup(
             else await _answers("Phone carrier", carrier(cfg.carrier).ping)
         )
         return SetupCheckOut(results=[line, await _loop_health(cfg), *await _own_accounts(cfg)])
-    label = f"{switch.ENGINE_LABELS[engine]} account"
+    label = f"{setup.ENGINE_LABELS[engine]} account"
     ours = await _own_accounts(cfg) if engine in OWN_KEY_ENGINES else []
     if missing := unset.get("engine_key"):
         return SetupCheckOut(results=[SetupProbeOut(label=label, ok=False, said=missing), *ours])
@@ -592,150 +598,4 @@ async def carrier_balance(_: Operator, engine: EngineId) -> CarrierBalanceOut:
     )
 
 
-# --- trying one agent -------------------------------------------------------------------
-
-
-@router.get(
-    "/{engine}/agents",
-    response_model=SetupAgentsOut,
-    openapi_extra=permission_meta("platform:config"),
-    summary="The agents working on one engine now",
-)
-async def agents_on_engine(_: Operator, engine: EngineId) -> SetupAgentsOut:
-    found = await switch.agents_on(engine)
-    return SetupAgentsOut(agents=[SetupAgentOut.model_validate(agent) for agent in found])
-
-
-async def _its_voices_read(_: Operator, engine: EngineId) -> None:
-    """The engine's own voice list, read before the route holds a database session of its own."""
-    if engine != get_settings().engine:
-        await switch.read_its_voices(engine)
-
-
-@router.post(
-    "/{engine}/agents",
-    response_model=MoveOneOut,
-    openapi_extra=permission_meta("platform:config"),
-    summary="Move one agent to this engine, every other left where it is (step-up, audited)",
-    description=(
-        "The agent is made and checked on this engine before its calls go there, and its calls "
-        "in progress finish where they are. Requires "
-        "`X-Confirm-Action: move_agent_to_engine:<engine>`."
-    ),
-)
-async def move_one_agent(
-    payload: MoveOneIn,
-    principal: Operator,
-    _voices: Annotated[None, Depends(_its_voices_read)],
-    session: GlobalSession,
-    request: Request,
-    tasks: BackgroundTasks,
-    step_up: StepUpGate,
-    engine: EngineId,
-    x_confirm_action: Annotated[str | None, Header()] = None,
-) -> MoveOneOut:
-    step_up.require(x_confirm_action, move_one_confirmation(engine))
-    run = await switch.latest_run(session)
-    if run is not None and run.status in ("running", "paused"):
-        raise ProblemError.conflict(
-            "engine_switch_open",
-            "A switch is already moving agents.",
-            remediation="Wait for it to finish, then move this agent.",
-        )
-    switch.require_switchable(engine)
-    if engine != get_settings().engine:
-        switch.require_ready(await switch.readiness(session, engine))
-    if await ask_again(session, engine, actor_id=operator_id(principal)):
-        tasks.add_task(propagate)
-    moved = await switch.move_one(tenant_id=payload.tenant_id, agent_id=payload.agent_id, to=engine)
-    await _audit(
-        session,
-        request,
-        principal,
-        action="platform.agent_moved_to_engine",
-        object_type="agent",
-        object_id=str(payload.agent_id),
-        summary={"engine": engine, "tenant_id": str(payload.tenant_id), "moved": str(moved)},
-    )
-    return MoveOneOut(moved=moved)
-
-
-# --- an engine that is gone -------------------------------------------------------------
-
-
-@router.get(
-    "/{engine}/left",
-    response_model=EngineLeftOut,
-    openapi_extra=permission_meta("platform:config"),
-    summary="What our records still say is on one engine",
-)
-async def left_on_engine(_: Operator, engine: EngineId) -> EngineLeftOut:
-    return EngineLeftOut.model_validate(await what_is_left(engine))
-
-
-@router.post(
-    "/{engine}/gone",
-    response_model=EngineLeftOut,
-    openapi_extra=permission_meta("platform:config"),
-    summary="This engine is gone: close everything of it in our records (step-up, audited)",
-    description=(
-        "Retires what agents left there, the knowledge copies and the numbers, whose monthly "
-        "charge stops. Nothing is asked of the engine, so a number it still rents us goes on "
-        "being charged there. Cannot be undone. Refused for the engine in use and while any "
-        "agent, line or campaign works there, and with `number_is_the_last_that_answers` while a "
-        "client has no other number that answers, unless the confirmation is "
-        "`engine_is_gone_leaving_clients:<engine>`. Answers with what was closed. Requires "
-        "`X-Confirm-Action: engine_is_gone:<engine>`."
-    ),
-)
-async def engine_is_gone(
-    session: GlobalSession,
-    request: Request,
-    tasks: BackgroundTasks,
-    principal: Operator,
-    step_up: StepUpGate,
-    engine: EngineId,
-    x_confirm_action: Annotated[str | None, Header()] = None,
-) -> EngineLeftOut:
-    knowingly = x_confirm_action == gone_knowingly_confirmation(engine)
-    step_up.require(
-        x_confirm_action,
-        gone_knowingly_confirmation(engine) if knowingly else gone_confirmation(engine),
-    )
-    run = await switch.latest_run(session)
-    if run is not None and run.status in ("running", "paused"):
-        raise ProblemError.conflict(
-            "engine_switch_open",
-            "A switch is still moving agents.",
-            remediation="Wait for it to finish first.",
-        )
-    closed = await close_records(
-        engine,
-        label=switch.ENGINE_LABELS[engine],
-        actor=principal,
-        ip=client_request_ip(request),
-        knowingly=knowingly,
-    )
-    await stop_asking(session, engine, actor_id=operator_id(principal))
-    tasks.add_task(propagate)
-    await _audit(
-        session,
-        request,
-        principal,
-        action="platform.engine_gone",
-        object_type="engine",
-        object_id=engine,
-        summary={
-            "routes": closed.routes,
-            "numbers": closed.numbers,
-        },
-    )
-    return EngineLeftOut.model_validate(closed)
-
-
-__all__ = [
-    "answer_address_confirmation",
-    "gone_confirmation",
-    "move_one_confirmation",
-    "router",
-]
+__all__ = ["answer_address_confirmation", "router"]

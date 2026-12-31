@@ -32,7 +32,7 @@ export function actionHref(action: HealerActionTarget, about: About): { href: st
     case "open_jobs":
       return admin("/admin/ops#stuck");
     case "open_engine":
-      return admin(`/admin/ops/engine${action.target ? `/${action.target}` : ""}`);
+      return admin("/admin/ops/call-loop");
     case "open_voices":
       return admin("/admin/ops/voices");
     case "open_credential":

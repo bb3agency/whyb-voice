@@ -82,8 +82,7 @@ describe("the Configuration page", () => {
         const row = drawer.querySelector<HTMLElement>(`#${settingAnchor(field.key)}`);
         expect(row, field.key).not.toBeNull();
         expect(row!.textContent).toContain(field.description);
-        const change = field.key === "engine" ? { role: "link", name: "Switch engine" } : { role: "button", name: `Change ${field.label}` };
-        expect(within(row!).getByRole(change.role, { name: change.name })).toBeTruthy();
+        expect(within(row!).getByRole("button", { name: `Change ${field.label}` })).toBeTruthy();
         expect(within(row!).getByRole("button", { name: `Details: ${field.label}` })).toBeTruthy();
         expect(row!.closest("[hidden]"), field.key).toBeNull();
         reached.push(field.key);

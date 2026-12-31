@@ -2284,9 +2284,7 @@ class DltRegistrationOut(BaseModel):
         "credentials. `dlt_status` starts `pending` and is a separate, deliberate step. A "
         "number held in an engine's account must be one that account holds and no other "
         "client has, and a rented one is priced from the attested monthly rate with its "
-        "first month collected. One this client already has on our own carrier account, answered "
-        "by another platform, is moved to this one instead: same record, line, price and renewal "
-        "day. Refused with `number_agent_elsewhere` while its agent does not work there."
+        "first month collected."
     ),
 )
 async def provision_number(
@@ -2372,7 +2370,7 @@ async def provision_number(
     line: str | None = None
     if holder is not None and payload.agent_id is None:
         line = await number_accounts.put_on_first_line(
-            tenant_id=tenant_id, number_id=number_id, engine=holder, direction=payload.direction
+            tenant_id=tenant_id, number_id=number_id, direction=payload.direction
         )
     return NumberCreatedOut(
         id=number_id,

@@ -319,13 +319,6 @@ from apps.workers.email_events import (
 )
 from apps.workers.engine_erasure_requests import send_engine_erasure_request
 from apps.workers.engine_reconciliation import SWEEP_MINUTES, sweep_engine_drift
-from apps.workers.engine_switch import (
-    move_agent_to_engine,
-    move_agents_to_engine,
-    refresh_left_engine_agent,
-    resume_engine_switch,
-    settle_left_engine_agents,
-)
 from apps.workers.extraction_reread import (
     REREAD_SWEEP_MINUTES,
     reread_call_extraction,
@@ -773,15 +766,8 @@ FUNCTIONS: list[Any] = [
         # (`agents/live_apply.queue_live_apply`).
         apply_live_settings,
         apply_live_agent,
-        # D-1097. Every agent moved to the engine just selected, one at a time, one that could
-        # not be moved asked for again, and what a moved agent left answering a number on its
-        # old engine kept current. All from the outbox (`ops/engine_switch`,
-        # `agents/engine_moves`).
-        move_agents_to_engine,
-        move_agent_to_engine,
-        refresh_left_engine_agent,
         # An engine agent nothing of ours uses any more, deleted once no call needs it: owed by
-        # a publish that recreated it, a holder or test copy given back, and an engine switch
+        # a publish that recreated it, a holder or test copy given back, and an erased account
         # (`agents/service.RETIRE_MOVED_AGENT_JOB`).
         retire_moved_engine_agent,
         # A stopped client's rented numbers held, resumed or released, and the owner told
@@ -1906,22 +1892,6 @@ CRON_JOBS = [
         second={50},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # D-1097. An engine switch that stopped moving is put back on the queue, and what moved
-    # agents left on another engine is cleared up once nothing answers there.
-    _cron(
-        traced_job(resume_engine_switch),
-        walk=bounded("one read of the open run, one enqueue"),
-        minute=set(range(4, 60, 5)),
-        second={20},
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    _cron(
-        traced_job(settle_left_engine_agents),
-        walk=bounded("one read of at most 100 routes, one enqueue each"),
-        minute={37},
-        second={40},
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # D-1003. A campaign's engine agent it no longer needs is retired, and an agent a campaign
     # put its script on before D-1003 gets its own back once that campaign has its own.
     _cron(
@@ -2739,8 +2709,8 @@ ARQ_TERMINAL_MESSAGES: dict[str, str] = {
 }
 
 #: Jobs and crons this release no longer runs, because the engine they served is retired
-#: (D-1124) or another job does their work. A job of one of these names queued by the release
-#: before is dropped by arq as `function not found` without a retry; it is logged here
+#: (D-1124, D-1408) or another job does their work. A job of one of these names queued by the
+#: release before is dropped by arq as `function not found` without a retry; it is logged here
 #: rather than alarmed, because an operator can do nothing about it and every one of them is
 #: expected once, right after the deploy. A name not on this list still alarms: that is a producer
 #: ahead of its worker. Outbox rows for these names are dead-lettered, payload kept, by
@@ -2757,6 +2727,8 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "ingest_engine_opt_out",
         "ingest_engine_problem",
         "ingest_engine_workspace_event",
+        "move_agent_to_engine",
+        "move_agents_to_engine",
         "move_agents_to_workspace",
         "move_engine_number",
         "offboard_engine_workspace",
@@ -2772,10 +2744,13 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "push_voice_comparison_key",
         "reconcile_engine_charges",
         "reconcile_engine_webhooks",
+        "refresh_left_engine_agent",
         "remove_engine_dnc",
+        "resume_engine_switch",
         "retry_engine_workspaces",
         # A saved test runs with the agent's other tests (`run_agent_test_conversations`).
         "run_agent_test_cases",
+        "settle_left_engine_agents",
         "submit_engine_business_details",
         "sweep_agent_moves",
         "sweep_engine_retention",

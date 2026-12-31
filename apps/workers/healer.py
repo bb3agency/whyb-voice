@@ -585,14 +585,14 @@ async def _engine_failures(minutes: int, engine: str) -> int:
 
 async def _watched_engines(also: Iterable[str]) -> list[str]:
     """The engines an outage is judged on: the selected one, every engine an agent, line or
-    campaign of ours has not been moved off (D-1097), any that failed a request inside the
+    campaign of ours is on, any that failed a request inside the
     outage window, and any a broken line was found on. Selected first."""
     selected = get_settings().engine
     async with untenanted_session() as session:
         found = (
             await session.execute(
                 text(
-                    "SELECT engine FROM engine_agent_routes WHERE active AND left_at IS NULL "
+                    "SELECT engine FROM engine_agent_routes WHERE active "
                     "UNION SELECT engine FROM platform_engine_health WHERE bucket_start >= "
                     "date_trunc('minute', now()) - make_interval(mins => :minutes)"
                 ),
@@ -703,8 +703,8 @@ async def _detect_engine_outage(engine: str, broken: set[UUID], tally: Counter[s
             detail=(
                 f"{len(broken)} client(s) with broken lines on this engine and {failures} failed "
                 f"requests to it in {OUTAGE_WINDOW_MIN} minutes. "
-                "Calls are never moved to another engine by "
-                "themselves: if it will be hours, Switch engine shows whether another is ready. "
+                "Call loop, in Settings, says what is missing or not answering, and can send "
+                "calls to the loop's other place. "
                 "Every line on this engine is being protected and the status page is posted."
             ),
             engine=engine,

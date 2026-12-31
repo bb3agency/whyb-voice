@@ -48,7 +48,7 @@ const SCREENS: [href: string, label: string, permission: string, hidden?: true][
   ["/admin/ops/voice-comparison", "Voice comparison", "ops:manage", true],
   ["/admin/ops/how-agents-speak", "How agents speak", "ops:manage"],
   ["/admin/ops/maintenance", "Planned maintenance", "ops:manage"],
-  ["/admin/ops/engine", "Switch engine", "platform:config"],
+  ["/admin/ops/call-loop", "Call loop", "platform:config"],
   ["/admin/ops/dnc", "Do-not-call list", "ops:manage"],
   ["/admin/ops/alerts", "Alerts", "ops:manage"],
   ["/admin/spend/cost-per-minute", "Cost per minute", "billing:read"],
@@ -220,9 +220,9 @@ describe("an account that may not use a screen", () => {
   });
 
   it("still sees which page it is on", async () => {
-    pathname = "/admin/ops/engine";
+    pathname = "/admin/ops/call-loop";
     await renderShell(OPERATOR);
-    const here = tabs("Settings").getByRole("button", { name: "Switch engine" });
+    const here = tabs("Settings").getByRole("button", { name: "Call loop" });
     expect(here.getAttribute("aria-current")).toBe("page");
     expect(here.getAttribute("aria-disabled")).toBe("true");
     expect(menu().getByRole("button", { name: "Settings" }).getAttribute("aria-current")).toBe("page");

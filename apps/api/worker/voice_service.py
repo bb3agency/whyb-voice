@@ -58,7 +58,6 @@ from whyb_shared.voice_session import (
 
 from apps.api.actions.ready import make_ready_soon
 from apps.api.agents import handoff_attempts
-from apps.api.agents.engine_moves import kept_ref
 from apps.api.agents.handoff import (
     HANDOFF_CAME_BACK_SAY,
     HANDOFF_DEGRADED_SAY,
@@ -194,8 +193,8 @@ _ALARMED: Final[dict[Refusal, str]] = {
     "number_unknown": "a number reached our call service that no account holds. Point it away "
     "or release it with the phone company",
     "no_agent": "a number that reaches our call service has no live agent or inbound line",
-    "agent_elsewhere": "a number rings our call service while its agent still lives on another "
-    "engine. Move the agent, or point the number back",
+    "agent_elsewhere": "a number rings our call service while its agent was last put live on a "
+    "call service we no longer run. Put the agent live again",
     "not_published": "a live agent has no record on our call service. Publish it again",
     "not_set_up": "our call service answered a call without the keys or the voice it needs. "
     "Check the speech and model keys in the ops console",
@@ -509,11 +508,9 @@ async def answering(session: AsyncSession, number_id: UUID) -> Answering:
         )
     ).one()
     held = str(row.line_ref or row.agent_ref or "")
-    ours: str | None = held or None
-    if held and engine_of_handle(held, selected=get_settings().engine) != records.ENGINE:
-        # The agent or line moved to another engine and this number, held by our carrier, did
-        # not. What it left here goes on answering it (`agents/engine_moves`).
-        ours = await kept_ref(session, engine=records.ENGINE, like=held)
+    # A handle a retired engine issued: its holder has not been put live here yet.
+    here = engine_of_handle(held, selected=get_settings().engine) == records.ENGINE
+    ours = held if held and here else None
     refusal: Refusal | None = None
     if row.deleted_at is not None or row.account == "churned" or row.erasing:
         refusal = "account_closed"

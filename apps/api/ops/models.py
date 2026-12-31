@@ -1194,9 +1194,9 @@ __all__ = [
 
 
 class EngineSwitchRun(PKMixin, Base):
-    """One switch of the voice engine and the walk that moves every agent across (D-1097,
-    `ops/engine_switch`, `workers/engine_switch`). `failures` holds the newest refusal per
-    agent: our ids, its display name and our own code and words."""
+    """One switch of the voice engine while there was more than one to choose from (D-1097, ended by
+    D-1408). Nothing writes it any more; the healer reads which engine an old incident was about
+    (`healer/incidents.selected_engine_at`)."""
 
     __tablename__ = "engine_switch_runs"
     __table_args__ = (

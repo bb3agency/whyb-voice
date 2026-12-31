@@ -279,7 +279,8 @@ class NewNumberTask(PKMixin, TimestampMixin, Base):
     #: The step the client was last written to about, and when.
     told_step: Mapped[str | None] = mapped_column(Text)
     told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    #: The client said its callers have the new number.
+    #: The client said its callers had left an old number for this one. Nothing writes or reads it
+    #: since D-1408: no client has a number on another engine.
     callers_told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

@@ -102,7 +102,6 @@ export function AddNumberDrawer({
   clientName,
   accounts,
   owned,
-  startOn,
   canWrite,
   onClose,
 }: {
@@ -110,20 +109,10 @@ export function AddNumberDrawer({
   clientName: string;
   accounts: NumberAccount[];
   owned: readonly string[] | undefined;
-  /** The account to open on (`?add=`), when the address names one. */
-  startOn: string | null;
   canWrite: boolean;
   onClose: () => void;
 }) {
-  const giving = accounts.filter(givesOn);
-  const places = giving.map((account) => ({
-    value: account.engine as string,
-    label: sentence(account.label),
-  }));
-  const asked = places.find((place) => place.value === startOn)?.value;
-  const [picked, setPicked] = useState<string | null>(null);
-  const place = picked ?? asked ?? places[0]?.value ?? "";
-  const account = giving.find((one) => one.engine === place);
+  const account = accounts.find(givesOn);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
 
   return (
@@ -144,7 +133,7 @@ export function AddNumberDrawer({
       <Owned.Provider value={owned}>
       <Foot.Provider value={foot}>
         <div className="space-y-6">
-          {places.length === 0 && (
+          {!account && (
             <NoticeBox tone="warn" title="No phone-number account is set up">
               Save the voice platform&apos;s key in{" "}
               <Link href={configHref({ topic: "keys" })} className="underline underline-offset-4">
@@ -153,15 +142,8 @@ export function AddNumberDrawer({
               first.
             </NoticeBox>
           )}
-          {places.length > 1 && (
-            <div>
-              <p aria-hidden className={FIELD_LABEL}>Held by</p>
-              <SegmentedControl label="Held by" options={places} value={place} onValueChange={setPicked} fill />
-            </div>
-          )}
           {account && (
             <FromAccount
-              key={account.engine}
               tenantId={tenantId}
               clientName={clientName}
               account={account}
@@ -174,10 +156,6 @@ export function AddNumberDrawer({
       </Owned.Provider>
     </Drawer>
   );
-}
-
-function sentence(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function FromAccount({
@@ -206,11 +184,6 @@ function FromAccount({
           See its documents
         </Link>
       </p>
-      {!account.in_use && (
-        <NoticeBox tone="neutral">
-          Calls do not run here yet. The number starts ringing when you switch to it.
-        </NoticeBox>
-      )}
       {account.answering_blocked && (
         <NoticeBox tone="warn" title="Incoming calls are not ready">
           {account.answering_blocked}{" "}
@@ -299,7 +272,7 @@ function HeldNumbers({
   onDone: () => void;
   onBuy: () => void;
 }) {
-  const held = useHeldNumbers(account.engine, tenantId);
+  const held = useHeldNumbers(account.engine);
   const give = useProvisionNumber(tenantId);
   // The drawer closes on success, so what happened is said in a toast.
   const feedback = useActionFeedback(give, {

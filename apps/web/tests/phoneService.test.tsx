@@ -180,7 +180,7 @@ describe("the operator's engine-health panel", () => {
   it("shows since when, the run, the last error and its route", async () => {
     const view = renderAdminPage(<EngineHealthPanel />, {
       "/v1/ops/engine-health": {
-        engine: "bolna",
+        engine: "pipecat",
         held: true,
         held_since: "2026-11-25T18:53:00Z",
         hold_after_dial_failures: 2,

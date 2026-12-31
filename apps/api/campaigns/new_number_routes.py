@@ -21,11 +21,6 @@ from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import OWN_KEY_ENGINES, OwnKeyEngineName
 
-from apps.api.admin.number_routes import (
-    release_confirmation,
-    release_number_confirmation,
-    release_where_held,
-)
 from apps.api.admin.service import tenant_exists
 from apps.api.campaigns import new_number_papers, new_numbers
 from apps.api.campaigns.carrier_accounts import read_carrier_account
@@ -53,7 +48,7 @@ from apps.api.engine.number_papers import (
     WantedPaper,
     number_papers,
 )
-from apps.api.ops.engine_switch import ENGINE_LABELS
+from apps.api.ops.engine_setup import ENGINE_LABELS
 
 router = APIRouter(prefix="/v1/new-number", tags=["campaigns"])
 admin_router = APIRouter(prefix="/v1/admin/new-numbers", tags=["admin"])
@@ -86,7 +81,6 @@ ClientStep = Literal[
     "choose",
     "confirm",
     "line",
-    "callers",
     "done",
 ]
 _CLIENT_STEP: Final[dict[Step, ClientStep]] = {
@@ -98,33 +92,18 @@ _CLIENT_STEP: Final[dict[Step, ClientStep]] = {
     "fix": "waiting",
     "number": "waiting",
     "confirm": "confirm",
-    "switch": "waiting",
     "line": "line",
-    "callers": "callers",
-    "release": "done",
     "done": "done",
 }
-
-
-class ForwardedOut(Strict):
-    """A number this business's callers already ring."""
-
-    id: UUID
-    e164: str
-    #: It sends callers to the new number, and a test has shown it where one can be made.
-    reaches_new: bool
 
 
 class NewNumberOut(Strict):
     step: ClientStep
     #: The new number, once there is one.
     e164: str | None
-    #: The numbers it stands in for, while the business still has them.
-    old_numbers: list[str]
     #: Our words to this client, when we asked for something.
     note: str | None
     certificate: CertificateKind | None
-    forwarded: list[ForwardedOut]
     #: What a number costs this account each month; null until a price is set.
     inr_per_month: str | None
 
@@ -137,17 +116,12 @@ async def client_view(session: AsyncSession, journey: Journey) -> NewNumberOut:
     return NewNumberOut(
         step=step if started else "not_started",
         e164=new.e164 if new and started else None,
-        old_numbers=[number.e164 for number in journey.old_numbers],
         note=journey.task.ask_note
         if journey.task and journey.turn == "client" and journey.task.told_step == journey.step
         else None,
         certificate=journey.task.certificate_wanted
         if journey.task and journey.step == "certificate"
         else None,
-        forwarded=[
-            ForwardedOut(id=line.id, e164=line.e164, reaches_new=journey.reaches_new(line))
-            for line in journey.forwarded
-        ],
         inr_per_month=str(price.inr_per_month) if price is not None else None,
     )
 
@@ -186,32 +160,6 @@ async def start_new_number(session: Session, principal: Writer, request: Request
         summary={},
     )
     return await read_new_number(session, principal)
-
-
-@router.post(
-    "/callers-told",
-    response_model=NewNumberOut,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Say that callers have the new number, so the old one may go",
-    description=(
-        "Refused with `new_number_still_forwards` while an existing number of this business still "
-        "forwards to the old one, or its forward to the new one has not been tested."
-    ),
-)
-async def callers_have_it(session: Session, principal: Writer, request: Request) -> NewNumberOut:
-    assert principal.tenant_id is not None
-    journey = await new_numbers.callers_told(session, tenant_id=principal.tenant_id)
-    await write_audit(
-        session,
-        action="new_number.callers_told",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="organization",
-        object_id=str(principal.tenant_id),
-        ip=client_request_ip(request),
-        summary={},
-    )
-    return await client_view(session, journey)
 
 
 # --- the operator ----------------------------------------------------------------------------
@@ -259,15 +207,12 @@ class JourneyOut(Strict):
     #: Its number is, or will be, rented under its own accepted application.
     in_own_name: bool
     new_numbers: list[JourneyNumberOut]
-    old_numbers: list[JourneyNumberOut]
     certificate_wanted: CertificateKind | None
     #: The one asked for came, and no documents were sent since.
     certificate_came: bool
     note: str | None
     #: When the client was last written to about the step it is on now.
     told_at: datetime | None
-    #: Nothing of it is with a phone company yet, so its number can be planned on another platform.
-    can_change_engine: bool
 
 
 class JourneysOut(Strict):
@@ -357,12 +302,10 @@ def _journey_out(journey: Journey) -> JourneyOut:
         else None,
         in_own_name=journey.in_own_name,
         new_numbers=_numbers_out(journey.new_numbers),
-        old_numbers=_numbers_out(journey.old_numbers),
         certificate_wanted=task.certificate_wanted if task else None,
         certificate_came=journey.certificate_came,
         note=task.ask_note if task else None,
         told_at=task.told_at if task and task.told_step == journey.step else None,
-        can_change_engine=journey.can_change_engine,
     )
 
 
@@ -533,42 +476,6 @@ async def read_one_new_number(
     )
 
 
-class ChangeEngineIn(Strict):
-    engine: OwnKeyEngineName
-
-
-@admin_router.put(
-    "/{tenant_id}/engine",
-    response_model=JourneyOut,
-    openapi_extra=permission_meta("admin:tenants"),
-    summary="Plan this client's number on another platform, before anything was filed (audited)",
-    description=(
-        "Refused with `new_number_already_under_way` once its documents were sent or it has a "
-        "number. The client is told nothing: no message to it names a platform."
-    ),
-)
-async def change_number_engine(
-    tenant_id: UUID, payload: ChangeEngineIn, request: Request, principal: Operator
-) -> JourneyOut:
-    engine = new_numbers.engine_choice(payload.engine)
-    assert engine is not None
-    async with tenant_session(tenant_id) as scoped:
-        if not await tenant_exists(scoped, tenant_id):
-            raise ProblemError.not_found("Client")
-        journey = await new_numbers.change_engine(scoped, tenant_id=tenant_id, engine=engine)
-        await write_audit(
-            scoped,
-            action="new_number.engine_changed",
-            actor=principal,
-            tenant_id=tenant_id,
-            object_type="organization",
-            object_id=str(tenant_id),
-            ip=client_request_ip(request),
-            summary={"engine": engine},
-        )
-        return _journey_out(journey)
-
-
 class SendPapersIn(Strict):
     engine: OwnKeyEngineName
 
@@ -694,46 +601,6 @@ async def record_application(
             summary={"status": payload.status, "account": journey.account},
         )
         return _journey_out(journey)
-
-
-@admin_router.post(
-    "/{tenant_id}/numbers/{number_id}/release",
-    response_model=JourneyOut,
-    openapi_extra=permission_meta("admin:tenants"),
-    summary="Give the old number up, once the new one has taken over",
-    description=(
-        "Refused with `number_is_the_last_that_answers` until the new number answers and the "
-        "client said its callers have it, as every release is. Its rent stops."
-    ),
-)
-async def release_old_number(
-    tenant_id: UUID,
-    number_id: UUID,
-    request: Request,
-    principal: Operator,
-    step_up: StepUpGate,
-    x_confirm_action: ConfirmAction = None,
-) -> JourneyOut:
-    knowingly, confirmation = release_confirmation(
-        x_confirm_action, tenant_id, number_id, release_number_confirmation
-    )
-    step_up.require(x_confirm_action, confirmation)
-    async with tenant_session(tenant_id) as scoped:
-        if not await tenant_exists(scoped, tenant_id):
-            raise ProblemError.not_found("Client")
-        await new_numbers.assert_replaced(scoped, tenant_id=tenant_id, number_id=number_id)
-        await release_where_held(scoped, tenant_id, number_id, keep=False, knowingly=knowingly)
-        await write_audit(
-            scoped,
-            action="number.released",
-            actor=principal,
-            tenant_id=tenant_id,
-            object_type="phone_number",
-            object_id=str(number_id),
-            ip=client_request_ip(request),
-            summary={"kept": "False", "replaced": "True", "last": str(knowingly)},
-        )
-        return _journey_out(await new_numbers.read_journey(scoped, tenant_id=tenant_id))
 
 
 __all__ = ["admin_router", "client_view", "router", "send_papers_confirmation"]

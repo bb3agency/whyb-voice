@@ -1335,7 +1335,7 @@ async def engine_drift_of_holders(*, tenant_id: UUID, agent_id: UUID) -> Holders
         )
     drifts = []
     for ref in refs:
-        # Each where it is held: a line not moved yet is still on the old engine (D-1097).
+        # Each where it is held.
         with acting_for(ref):
             drifts.append(
                 await engine_drift_for(tenant_id=tenant_id, agent_id=agent_id, engine_agent_ref=ref)
@@ -1399,7 +1399,6 @@ async def _drift_of(
         handoff_applied=verdict.handoff_applied,
         detail=_drift_detail(verdict),
         own_voice_key_applied=verdict.own_voice_key_applied,
-        own_voice_key_expected=config.engine_own_voice_key,
         own_model_expected=config.engine_own_model,
     )
 

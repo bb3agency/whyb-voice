@@ -17,7 +17,7 @@ from apps.api.db.session import tenant_session
 from apps.workers import engine_delivery, engine_reconciliation, storage
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
-from tests.hosted_voice_fakes import CatalogueRows, HostingEngine, selected
+from tests.hosted_voice_fakes import CatalogueRows, HostingEngine
 from whyb_shared.engine import ExecutionSnapshot
 
 # --- the worker reads a delivered document as it is --------------------------------------
@@ -87,7 +87,6 @@ async def test_the_drift_sweep_alarms_on_a_withdrawn_voice(
             state="in_sync",
             truthful_answer_applied=True,
             own_voice_key_applied=True,
-            own_voice_key_expected=None,
             own_model_expected=None,
         )
 
@@ -153,47 +152,6 @@ def _candidate(ref: str = "ag_1") -> DriftCandidate:
     return DriftCandidate(
         tenant_id=uuid.uuid4(), agent_id=uuid.uuid4(), engine_agent_ref=ref, drift_checked_at=None
     )
-
-
-@pytest.mark.parametrize("expected", [False, True])
-async def test_the_drift_sweep_puts_an_agents_own_voice_key_switch_back(
-    monkeypatch: pytest.MonkeyPatch, expected: bool
-) -> None:
-    raised: list[str] = []
-    drift = SimpleNamespace(
-        state="not_applied",
-        truthful_answer_applied=True,
-        own_voice_key_applied=False,
-        own_voice_key_expected=expected,
-        own_model_expected=None,
-    )
-    _sweep_doubles(monkeypatch, drift, raised)
-    engine = HostingEngine()
-    engine.own_voice_key["ag_1"] = not expected
-    with selected(engine):
-        await engine_reconciliation._reconcile_one("pipecat", _candidate())
-    assert engine.own_voice_key["ag_1"] is expected
-    assert raised == ["engine_agent_voice_key_repaired"]
-
-
-async def test_a_switch_repair_the_platform_refuses_is_left_to_the_next_tick(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    raised: list[str] = []
-    drift = SimpleNamespace(
-        state="not_applied",
-        truthful_answer_applied=True,
-        own_voice_key_applied=False,
-        own_voice_key_expected=False,
-        own_model_expected=None,
-    )
-    _sweep_doubles(monkeypatch, drift, raised)
-    engine = HostingEngine()
-    engine.own_voice_key["ag_1"] = True
-    engine.refuse_switch.add("ag_1")
-    with selected(engine):
-        await engine_reconciliation._reconcile_one("pipecat", _candidate())
-    assert engine.own_voice_key["ag_1"] is True and raised == []
 
 
 async def test_a_judged_switch_mismatch_is_not_applied_and_names_the_expectation() -> None:

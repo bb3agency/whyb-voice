@@ -110,7 +110,6 @@ WHATSAPP_STEP: Final[dict[str, str]] = {
     "number": "Choose your number",
     "confirm": "Confirm your new number",
     "line": "Choose who answers it",
-    "callers": "Send your callers to it",
 }
 
 
@@ -144,13 +143,12 @@ def compose(journey: Journey) -> tuple[str, list[str], str] | None:
     """`(subject, lines, button)` for the client's turn; None when it is not its turn. Short lines,
     no company's name but ours."""
     number = spoken(journey.new_numbers[0].e164) if journey.new_numbers else ""
-    keep = "Your number now keeps working until the new one is ready."
     match journey.step:
         case "business":
-            lines = ["Your business needs a new phone number, rented in its own name."]
-            if journey.old_numbers:
-                lines.append(keep)
-            lines.append("To start, we have to check your business.")
+            lines = [
+                "Your business needs a new phone number, rented in its own name.",
+                "To start, we have to check your business.",
+            ]
             return "Your business needs a new phone number", lines, "Start"
         case "certificate":
             assert journey.task is not None and journey.task.certificate_wanted is not None
@@ -162,32 +160,18 @@ def compose(journey: Journey) -> tuple[str, list[str], str] | None:
             )
         case "number" if journey.buys_for_itself:
             lines = ["Your business is approved for a phone number.", "Choose the one you want."]
-            if journey.old_numbers:
-                lines.append(keep)
             return "Choose your phone number", lines, "Choose a number"
         case "confirm":
             lines = [
                 f"Your new number is {number}.",
                 "Confirm it, so your agents may call from it.",
             ]
-            if journey.old_numbers:
-                lines.append("Keep giving people your old number until we write again.")
             return "Your new phone number is here", lines, "Confirm it"
         case "line":
             return (
                 "Choose who answers your new number",
                 [f"Nobody answers {number} yet."],
                 "Choose who answers",
-            )
-        case "callers":
-            return (
-                "Your new number is answering",
-                [
-                    f"{number} is answering calls.",
-                    "Point your existing number and your listings to it, then tell us. Your old "
-                    "number stops after that.",
-                ],
-                "Move your callers",
             )
         case _:
             return None

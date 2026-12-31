@@ -27,7 +27,7 @@ from functools import wraps
 from typing import Any, Final, cast, get_args
 
 from whyb_shared.carrier import RETIRED_NUMBER_PROVIDERS, engine_holding
-from whyb_shared.config import SELECTABLE_ENGINES, EngineName, Settings, engine_is_closed
+from whyb_shared.config import SELECTABLE_ENGINES, EngineName, Settings
 from whyb_shared.engine import EngineCapabilities, VoiceEngine
 from whyb_shared.engine_scope import engine_of_handle
 
@@ -112,7 +112,7 @@ def engine_for(handle: str) -> VoiceEngine | None:
 
     None for a handle of a retired engine (`engine_scope.is_retired_handle`): no adapter
     can reach it, so the caller skips whatever it would have asked the vendor and leaves or
-    closes the record in our own, as for an engine on `closed_engines`."""
+    closes the record in our own."""
     issuer = engine_of_handle(handle, selected=get_settings().engine)
     return None if issuer is None else engine_named(issuer)
 
@@ -139,12 +139,8 @@ def known_engine(name: str) -> VoiceEngine | None:
 
 
 def in_reach(name: EngineName) -> bool:
-    """Can anything of ours still ask this engine: the selected one, or another we hold a key to
-    and nobody has said is gone?"""
-    cfg = get_settings()
-    return name == cfg.engine or (
-        not engine_is_closed(cfg, name) and engine_named(name).holds_credentials()
-    )
+    """Can anything of ours ask this engine: the selected one, or another we hold a key to?"""
+    return name == get_settings().engine or engine_named(name).holds_credentials()
 
 
 def engines_holding_credentials() -> list[VoiceEngine]:

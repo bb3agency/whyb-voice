@@ -55,7 +55,7 @@ const seconds = field({
 });
 const yesNo = field({ key: "healer_enabled", kind: "boolean", value: true, default: true, control: control("switch") });
 const carrier = field({
-  key: "bolna_telephony_provider",
+  key: "carrier",
   kind: "enum",
   value: "plivo",
   default: "plivo",

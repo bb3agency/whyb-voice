@@ -73,7 +73,6 @@ SEGMENTED_MAX: Final = 3
 FREE_TEXT: Final[dict[str, str]] = {
     "emergency_number": "a number the country's authorities set, which no list here holds",
     "commitment_prices": "amounts with a price for each voice, checked as they are saved",
-    "closed_engines": "written by This engine is gone; a list, which no control here takes",
     "plivo_known_applications": "a list of ids the phone company gave applications made by hand",
     "voice_worker_service_host": "a name chosen when the call loop was deployed",
     "pipecat_cloud_env_set": "a name chosen when the call loop was deployed",

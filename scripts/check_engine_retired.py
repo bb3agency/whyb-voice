@@ -12,8 +12,7 @@ while the database says otherwise of any of them:
   callers would reach nobody, and a number goes on being charged to us and not to the client;
 * one of its calls has not settled: its results would never be read.
 
-Settled calls never stop a deploy: they are read from our own records. Nor does it matter whether
-anybody said the engine is gone (`closed_engines`): what is still there is counted.
+Settled calls never stop a deploy: they are read from our own records.
 
 `ENGINE=<one of them>` in `.env` is `check_deploy_env`'s refusal (`engine_retired`); this one reads
 the database, which that pure gate cannot. Whether each of its recordings was copied to our
@@ -21,7 +20,7 @@ own store cannot be read from our records (a call with no copy may simply not ha
 recorded), so it is counted and printed for the operator, never decided here.
 
 Tenant tables are read tenant by tenant under their own policy; the directory is the only
-admin-role read, as in `ops/engine_gone`. It changes nothing.
+admin-role read. It changes nothing.
 
     uv run python -m scripts.check_engine_retired
 

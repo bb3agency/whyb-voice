@@ -24,7 +24,7 @@ import {
   type EngineVerification,
   type PendingState,
 } from "@/lib/api/publishing";
-import { useEngineSwitch } from "@/lib/api/engineSwitch";
+import { useEngineSetup } from "@/lib/api/engineSetup";
 import { engineInSentence } from "@/lib/engineLabel";
 
 import { notHeardYet } from "../notHeardYet";
@@ -36,14 +36,13 @@ import { notHeardYet } from "../notHeardYet";
  * switch (UX-DOCTRINE §8.7).
  */
 
-/** The engine by name for someone who may read the engine list, and "the voice platform" for
+/** The engine by name for someone who may read its set-up, and "the voice platform" for
  *  everyone else. Asked only once the permission is known, so nobody sends a sure refusal. */
 function useEngineName(engine: string | undefined): string {
   const known = useAdminMe().data !== undefined;
-  const { allowed } = useAdminAccess("platform:config", "see the voice engines");
-  const engines = useEngineSwitch({ enabled: known && allowed }).data?.engines;
-  const label = engines?.find((one) => one.engine === engine)?.label;
-  return label ? engineInSentence(label) : "the voice platform";
+  const { allowed } = useAdminAccess("platform:config", "see the call loop");
+  const loop = useEngineSetup({ enabled: known && allowed }).data;
+  return loop && loop.engine === engine ? engineInSentence(loop.label) : "the voice platform";
 }
 
 /**

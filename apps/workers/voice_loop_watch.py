@@ -39,7 +39,7 @@ async def _carries_agents() -> bool:
         row = await session.execute(
             text(
                 "SELECT EXISTS (SELECT 1 FROM engine_agent_routes "
-                "WHERE active AND left_at IS NULL AND engine = 'pipecat')"
+                "WHERE active AND engine = 'pipecat')"
             )
         )
         return bool(row.scalar_one())

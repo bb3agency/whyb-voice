@@ -75,7 +75,7 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "/admin/new-numbers",
         "New numbers",
         "To review",
-        "Clients moving to a new number.",
+        "Clients on the way to their number.",
         "admin:tenants",
     ),
     AdminScreen(
@@ -216,10 +216,10 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         "platform:config",
     ),
     AdminScreen(
-        "/admin/ops/engine",
-        "Switch engine",
+        "/admin/ops/call-loop",
+        "Call loop",
         "Settings",
-        "Change the calling system.",
+        "Where calls run, its keys, voices and prices.",
         "platform:config",
     ),
     AdminScreen(

@@ -5,7 +5,7 @@
 
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Blocks, Cloud, CreditCard, ExternalLink, Mail, MessageCircle, Mic, Phone, PhoneCall, Server, Sparkles, AudioLines, Wallet, type LucideIcon } from "lucide-react";
+import { Blocks, Cloud, CreditCard, ExternalLink, Mail, MessageCircle, Mic, Phone, Server, Sparkles, AudioLines, Wallet, type LucideIcon } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { configHref } from "@/app/admin/ops/config/configTopics";
@@ -65,7 +65,6 @@ const LOOK: Record<string, { tone: FoldTone; icon: LucideIcon }> = {
   cartesia: { tone: "test", icon: AudioLines },
   resend: { tone: "task", icon: Mail },
   server: { tone: "settings", icon: Server },
-  bolna: { tone: "materials", icon: PhoneCall },
   pipecat_cloud: { tone: "materials", icon: Cloud },
   whatsapp: { tone: "settings", icon: MessageCircle },
   razorpay: { tone: "details", icon: CreditCard },

@@ -204,7 +204,7 @@ async def test_a_number_already_asked_for_is_not_offered_again() -> None:
     async with tenant_session(tenant_id) as session:
         await new_numbers.start(session, tenant_id=tenant_id)
     result = await _read("numbers_list", tenant_id)
-    assert "Moving to a new phone number" in result
+    assert "Getting its phone number" in result
     assert "Ask for a number" not in result
 
 

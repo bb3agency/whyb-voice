@@ -1,9 +1,5 @@
-"""While two engines are in use, everything acts on the engine that holds it (D-1097).
-
-`engine_switch_test` moves agents. This is the time in between: one agent tried on the next
-engine while the rest stay, agents not moved yet, numbers that stayed behind, and an engine that
-is gone for good. The selected engine answers for none of them.
-"""
+"""An account's calls and repairs act on the engine that holds each thing (D-1097), and a number of
+a retired engine is released and never charged for."""
 
 from __future__ import annotations
 
@@ -22,12 +18,10 @@ from apps.api.engine import acting_engine_name, get_engine, number_holder_in_rea
 from apps.api.inbound.publish import put_line_live
 from apps.workers import healer, number_rental
 from sqlalchemy import text
-from tests.engine_switch_test import (  # noqa: F401  (pytest fixtures)
+from tests.loop_account_test import (  # noqa: F401  (pytest fixtures)
     Account,
     NamedEngine,
-    _all_on,
     _number_on,
-    _select,
     account,
     engines,
 )
@@ -84,9 +78,6 @@ async def _presented(account: Account) -> str | None:  # noqa: F811
     return numbers[0] if numbers else None
 
 
-# --- a campaign's number (1, 2) ---------------------------------------------------------
-
-
 async def test_a_call_in_a_shared_account_always_names_one_of_the_clients_numbers(
     account: Account,  # noqa: F811
     engines: dict[str, NamedEngine],  # noqa: F811
@@ -103,15 +94,11 @@ async def test_a_call_in_a_shared_account_always_names_one_of_the_clients_number
     assert line is not None and line.e164 == await _e164(account, first)
 
 
-# --- nothing moves an agent but a move (3) ----------------------------------------------
-
-
 async def test_the_healer_repairs_each_engine_agent_on_its_own_engine(
     account: Account,  # noqa: F811
     engines: dict[str, NamedEngine],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    await account.move("pipecat")
     acted: set[tuple[str, str]] = set()
 
     async def settings(**_kw: Any) -> None:
@@ -125,27 +112,6 @@ async def test_the_healer_repairs_each_engine_agent_on_its_own_engine(
     monkeypatch.setattr(healer, "check_agent_actions", actions)
     await healer.repair_agent_plumbing(account.tenant_id, account.agent_id)
     assert acted == {(what, "pipecat") for what in ("settings", "actions")}
-
-
-# --- an engine that stopped answering (4) -----------------------------------------------
-
-
-async def _silenced(account: Account) -> str | None:  # noqa: F811
-    async with tenant_session(account.tenant_id) as session:
-        return await session.scalar(
-            text("SELECT inbound_silence_reason FROM agents WHERE id = :a"),
-            {"a": account.agent_id},
-        )
-
-
-async def _credit(account: Account, *, exhausted: bool) -> None:  # noqa: F811
-    async with tenant_session(account.tenant_id) as session:
-        await agents_service.reconcile_inbound_answering(
-            session, get_engine(), tenant_id=account.tenant_id, exhausted=exhausted
-        )
-
-
-# --- numbers on an engine not in use (5, 6, 7) ------------------------------------------
 
 
 async def _retired_number(account: Account) -> UUID:  # noqa: F811
@@ -202,25 +168,20 @@ async def test_a_number_whose_engine_we_cannot_reach_is_released_and_not_charged
         )
 
 
-async def test_a_number_on_the_engine_being_tried_is_answered_by_what_is_tried(
+async def test_a_number_given_from_the_console_is_answered_by_the_clients_first_line(
     account: Account,  # noqa: F811
     engines: dict[str, NamedEngine],  # noqa: F811
 ) -> None:
-    await account.move("pipecat")
     line_ref = (await account.refs())["line"]
     theirs = await _number_on(account, "pipecat", line=True)
     await put_line_live(tenant_id=account.tenant_id, line_id=account.line_id)
     assert engines["pipecat"].inbound_agent_for(theirs) == line_ref
 
-    # Given from the admin console while the trial is on.
+    # Given from the admin console.
     given = await _number_on(account, "pipecat", line=False)
     assert await number_accounts.put_on_first_line(
         tenant_id=account.tenant_id,
         number_id=await _number_id(account, given),
-        engine="pipecat",
         direction="both",
     )
     assert engines["pipecat"].inbound_agent_for(given) == line_ref
-
-
-# --- a dial whose answer was lost (8) ---------------------------------------------------

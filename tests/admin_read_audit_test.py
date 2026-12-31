@@ -253,25 +253,22 @@ async def test_waiting_for_the_markers_ends_when_a_closed_loop_left_one() -> Non
 #: client's tenant-scoped rows — otherwise the entry is an exemption for exactly the case
 #: SEC-COMP §5 asks the ledger to hold.
 _NOT_A_PER_TENANT_READ: dict[str, str] = {
-    # The four below name an ENGINE in the path, not a client (D-1097). Founder, 3 Dec 2026:
-    # opening them is not logged, though two show client names beside an agent or a number.
+    # The four below name an ENGINE in the path, not a client (D-1097).
+    "GET /v1/ops/engine-setup/{engine}": (
+        "each step of our own set-up and what is missing, which belongs to no tenant"
+    ),
     "GET /v1/ops/engine-setup/{engine}/voices": (
         "that engine's voices in the platform catalogue, which belongs to no tenant"
     ),
     "GET /v1/ops/engine-setup/{engine}/voices/sample": (
         "one catalogue voice speaking our own sample sentence on our own key"
     ),
-    "GET /v1/ops/engine-setup/{engine}/agents": (
-        "which agents work on that engine, across clients: agent and client names, as the "
-        "client directory shows, and nothing said on a call"
-    ),
-    "GET /v1/ops/engine-setup/{engine}/left": (
-        "what our records still hold on an engine that closed, across clients: names, numbers "
-        "and counts, and nothing said on a call"
-    ),
     "GET /v1/ops/engine-setup/{engine}/carrier-balance": (
         "our own phone-carrier account's balance as the watch last read it, which belongs to "
         "no tenant and names no client"
+    ),
+    "GET /v1/admin/numbers/accounts/{engine}/held": (
+        "the path names an account of OURS: the numbers it holds that no client has"
     ),
     "GET /v1/ops/spoken-style/{language}": (
         "the path names a LANGUAGE, not a client: it reads the platform's spoken-style "

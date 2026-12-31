@@ -7,7 +7,7 @@
     {
      "id": "call-service",
      "label": "Which call service runs calls",
-     "line": "Ours, or the backup",
+     "line": "Our own, or the practice one",
      "shows": "engine",
      "was": [
       "voice-engine"
@@ -19,16 +19,7 @@
        "description": "It runs every new call: our own service.",
        "details": "New calls and newly saved agents go to the one in use. The practice service places no real calls.",
        "was": "Active voice engine",
-       "risk": "New calls and newly saved agents go to the service you choose. Agents already working stay where they are until the Switch engine page moves them."
-      },
-      {
-       "key": "closed_engines",
-       "label": "Call services that have closed down",
-       "description": "We stop asking these for anything, even where their key is still saved.",
-       "details": "Filled in by the button This engine is gone, on that service's page. Names separated by commas. Trying a service or switching to it takes it off the list.",
-       "fine": true,
-       "was": "Engines that are gone",
-       "example": "oldengine"
+       "risk": "New calls and newly saved agents go to the service you choose. The practice service places no real calls."
       },
       {
        "key": "agents_hold_engine_agent",

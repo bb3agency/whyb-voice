@@ -737,7 +737,6 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "voice_server_steal_percent": ControlHint(unit="percent"),
     "voice_server_certificate_days": ControlHint(unit="days"),
     "pipecat_cloud_env_set": ControlHint(placeholder="whyb-voice-worker-secrets"),
-    "closed_engines": ControlHint(help="Comma separated. Empty means none."),
     "plivo_known_applications": ControlHint(help="Their IDs at Plivo, comma separated."),
     "exotel_api_host": ControlHint(placeholder="api.in.exotel.com"),
     "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),

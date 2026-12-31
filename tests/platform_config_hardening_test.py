@@ -308,13 +308,13 @@ def test_the_webhook_url_reaches_live_agents_and_the_engine_needs_an_operator() 
     existing agent still routed to the previous vendor.
 
     Since D-720 the webhook URL is `live_agents`: saving it republishes every live agent at
-    once. The engine switch is `operator_step`: moving the fleet to another vendor is a
-    migration somebody runs, never a side effect of a save.
+    once. The engine is `operator_step`: an agent the other one made is made again by a publish
+    somebody presses, never as a side effect of a save.
     """
     assert pc.applies_rule("webhook_base_url").applies == pc.LIVE_AGENTS
     engine = pc.applies_rule("engine")
     assert engine.applies == pc.OPERATOR_STEP
-    assert "switch engine" in (engine.caveat or "").lower()
+    assert "put live again" in (engine.caveat or "")
 
 
 def test_a_string_field_with_a_pattern_is_not_rendered_as_money() -> None:

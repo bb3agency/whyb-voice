@@ -535,8 +535,7 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
         for number_id, *_listed, provider in numbers:
             if not number_holder_in_reach(provider):
                 # Nobody can answer it, so the client is not charged. Nothing is given up for it:
-                # a key put back charges from the next tick, and an engine gone for good is said
-                # on its set-up page, which releases its numbers.
+                # a key put back charges from the next tick.
                 counts["holder_out_of_reach"] += 1
                 continue
             try:

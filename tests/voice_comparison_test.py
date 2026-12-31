@@ -79,9 +79,6 @@ class OwnKeysEngine(FakeEngine):
             enabled=True, scope="voice", complete=True, using="own", voice_provider="cartesia"
         )
 
-    async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
-        return None
-
 
 @contextmanager
 def selected(instance: FakeEngine) -> Iterator[FakeEngine]:

@@ -8,7 +8,7 @@
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
-import { adminSession, confirmedAdminRequest, lastNumberConfirmation, releaseNumberConfirmation } from "./operatorSession";
+import { adminSession, confirmedAdminRequest } from "./operatorSession";
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 
@@ -91,19 +91,6 @@ export function useSendPapers(tenantId: string) {
   });
 }
 
-/** Before anything was filed: plan this client's number on `engine` instead. */
-export function useChangeNumberEngine() {
-  const reread = useReread();
-  return useMutation({
-    mutationFn: ({ tenantId, engine }: { tenantId: string; engine: NumberEngine }) =>
-      apiRequest<ClientJourney>(adminSession(), `${NEW_NUMBERS_PATH}/${tenantId}/engine`, {
-        method: "PUT",
-        body: { engine },
-      }),
-    onSuccess: reread,
-  });
-}
-
 export function useCheckPapers() {
   const reread = useReread();
   return useMutation({
@@ -129,26 +116,6 @@ export function useRecordPapers(tenantId: string) {
   });
 }
 
-export function useReleaseOldNumber() {
-  const client = useQueryClient();
-  const reread = useReread();
-  return useMutation({
-    mutationFn: ({ tenantId, numberId, knowingly }: { tenantId: string; numberId: string; knowingly: boolean }) =>
-      confirmedAdminRequest<ClientJourney>(
-        `${NEW_NUMBERS_PATH}/${tenantId}/numbers/${numberId}/release`,
-        {
-          method: "POST",
-          confirmAction: (knowingly ? lastNumberConfirmation : releaseNumberConfirmation)(tenantId, numberId),
-        },
-        "Giving the old number up.",
-      ),
-    onSuccess: () => {
-      reread();
-      void client.invalidateQueries({ queryKey: ["admin", "number-costs"] });
-    },
-  });
-}
-
 // --- the client's own ------------------------------------------------------------------------
 
 export function useNewNumber(session: Session): UseQueryResult<NewNumber> {
@@ -158,14 +125,10 @@ export function useNewNumber(session: Session): UseQueryResult<NewNumber> {
   });
 }
 
-function useStep(session: Session, path: "start" | "callers-told") {
+export function useAskForNumber(session: Session) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () =>
-      apiRequest<NewNumber>(session, `${NEW_NUMBER_PATH}/${path}`, { method: "POST" }),
+    mutationFn: () => apiRequest<NewNumber>(session, `${NEW_NUMBER_PATH}/start`, { method: "POST" }),
     onSuccess: (state) => client.setQueryData(newNumberKey(session.orgSlug), state),
   });
 }
-
-export const useAskForNumber = (session: Session) => useStep(session, "start");
-export const useCallersTold = (session: Session) => useStep(session, "callers-told");

@@ -2377,7 +2377,7 @@ async def _dials_out_on(engine: str) -> bool:
         used = await session.execute(
             text(
                 "SELECT EXISTS (SELECT 1 FROM engine_agent_routes WHERE engine = :engine "
-                "AND active AND left_at IS NULL)"
+                "AND active)"
             ),
             {"engine": engine},
         )
@@ -2386,7 +2386,7 @@ async def _dials_out_on(engine: str) -> bool:
 
 async def _another_engine_dials() -> bool:
     """Is some engine other than the selected one still placing calls: in reach, with an agent
-    or campaign of ours not moved off it, and not held?"""
+    or campaign of ours on it, and not held?"""
     for engine in engines_holding_credentials()[1:]:
         if not await _dials_out_on(engine.name):
             continue

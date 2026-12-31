@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 
 import { adminSession, confirmedAdminRequest } from "./admin";
 import { apiRequest } from "./client";
-import { rereadEngineSteps } from "./engineSwitch";
+import { rereadEngineSteps } from "./engineSetup";
 import { OPS_CONFIG_QUERY_KEY } from "./opsConfig";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";

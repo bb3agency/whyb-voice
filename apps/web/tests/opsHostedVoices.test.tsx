@@ -161,7 +161,7 @@ const PERSON_CLONE = voice({
 function hosted(over: Partial<HostedVoices> = {}): HostedVoices {
   return {
     available: true,
-    platform: "Bolna",
+    platform: "Our own call loop",
     scope: "added",
     voices: [voice(), CLONE, STOCK_NO_PREVIEW, STUDIO],
     cached: 37,
@@ -591,7 +591,7 @@ describe("the offered voices list", () => {
   });
 
   it("prints the server's refresh sentence as written", async () => {
-    const sentence = "Bolna listed 2 voice(s).";
+    const sentence = "Our own call loop listed 2 voice(s).";
     const { calls } = renderAdminPage(
       <ToastProvider>
         <VoicesPage />

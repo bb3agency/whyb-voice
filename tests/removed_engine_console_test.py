@@ -1,5 +1,6 @@
 """What the engine D-1408 removed left in the console's stores: its saved settings go with
-b6d3f1a8e592, and its sealed key is never opened."""
+b6d3f1a8e592, the list of engines that were gone with c7e4a2b9f603, and its sealed key is never
+opened."""
 
 from __future__ import annotations
 
@@ -26,15 +27,24 @@ async def _operator(session: AsyncSession) -> uuid.UUID:
     return operator
 
 
-async def test_the_migration_deletes_only_the_settings_nothing_declares() -> None:
+@pytest.mark.parametrize(
+    ("revision", "gone"),
+    [
+        ("b6d3f1a8e592", ("bolna_telephony_provider", "call_acknowledgements")),
+        ("c7e4a2b9f603", ("closed_engines",)),
+    ],
+)
+async def test_the_migration_deletes_only_the_settings_nothing_declares(
+    revision: str, gone: tuple[str, ...]
+) -> None:
     config = Config(str(ROOT / "alembic.ini"))
     config.set_main_option("script_location", str(ROOT / "alembic"))
-    script = ScriptDirectory.from_config(config).get_revision("b6d3f1a8e592")
+    script = ScriptDirectory.from_config(config).get_revision(revision)
     assert script is not None
     async with untenanted_session() as session:
         operator = await _operator(session)
         await session.execute(text("DELETE FROM platform_settings"))
-        for key in ("bolna_telephony_provider", "call_acknowledgements", "call_turn_silence_ms"):
+        for key in (*gone, "call_turn_silence_ms"):
             await session.execute(
                 text(
                     "INSERT INTO platform_settings (key, value, updated_by) "
