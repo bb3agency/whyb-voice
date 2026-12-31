@@ -1184,7 +1184,6 @@ def test_a_model_no_call_runs_on_republishes_no_agent_and_asks_for_no_step() -> 
     builders = [
         *(root / "apps/api/engine").glob("*.py"),
         root / "apps/api/agents/service.py",
-        root / "apps/workers/bolna_keys.py",
     ]
     carried = {
         f"{path.name}: {key}"

@@ -232,8 +232,7 @@ async def _repair_own_voice_key(engine_name: str, candidate: DriftCandidate, *, 
 
 async def reconcile_settings(engine_name: str, candidate: DriftCandidate) -> bool:
     """One live agent's call settings put back where they drifted, and the alarm naming them.
-    A hand-over moved by a shift that just began or ended is put right without an alarm: nobody
-    changed it. True when something was put back."""
+    True when something was put back."""
     checked = await check_agent_settings(
         tenant_id=candidate.tenant_id,
         agent_id=candidate.agent_id,
@@ -241,11 +240,7 @@ async def reconcile_settings(engine_name: str, candidate: DriftCandidate) -> boo
     )
     if checked is None or not checked.drifted:
         return False
-    moved = [one for one in checked.drifted if not (checked.shift and one == "hand_over")]
-    if checked.repaired and not moved:
-        log.info("engine_handover_shift_applied", extra={"agent_id": str(candidate.agent_id)})
-        return True
-    named = ", ".join(moved if checked.repaired else checked.drifted)
+    named = ", ".join(checked.drifted)
     if checked.repaired:
         alert(
             "WORKER_STALL",

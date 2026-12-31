@@ -32,7 +32,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.engine import carrier_hold
 from apps.api.engine.carrier_refusals import plivo_papers_refusal
 from apps.api.engine.carriers import PlivoCarrier, install_carrier, line_of_number
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, subaccount_of
@@ -348,21 +347,6 @@ async def test_a_sub_account_is_read_from_an_id_or_a_uri() -> None:
     assert subaccount_of({"subaccount": "/"}) is None
 
 
-async def test_a_number_held_while_its_agent_is_broken_is_held_inside_its_sub_account(
-    plivo: PlivoReseller,
-) -> None:
-    sub = plivo.make_subaccount("whyb-x")
-    number = plivo.sold
-    plivo.numbers[number] = {"number": number, "subaccount": sub, "application": None}
-    e164 = f"+{number}"
-    assert await carrier_hold.hold_number(e164, to="+919000000001")
-    (held,) = plivo.voice_apps.values()
-    assert held["subaccount"] == sub and held["app_name"] == carrier_hold.hold_name(e164)
-    assert await carrier_hold.hold_number(e164, to="+919000000002")
-    assert await carrier_hold.release_number(e164)
-    assert plivo.voice_apps == {} and plivo.numbers[number]["application"] is None
-
-
 @pytest.mark.parametrize("says_whose", [True, False])
 async def test_a_clients_own_application_is_found_again_whether_or_not_the_list_says_whose_it_is(
     plivo: PlivoReseller, says_whose: bool
@@ -379,23 +363,6 @@ async def test_a_clients_own_application_is_found_again_whether_or_not_the_list_
     assert await accounts.applications(sub) == [first]
     ours = await carrier._application()
     assert await carrier._application() == ours != first
-
-
-async def test_a_number_held_before_it_moved_can_be_held_again_in_the_sub_account(
-    plivo: PlivoReseller,
-) -> None:
-    sub, e164 = plivo.make_subaccount("whyb-x"), f"+{plivo.sold}"
-    carrier = PlivoCarrier(plivo.client())
-    plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": None, "application": None}
-    await carrier.answer_here(e164, plivo.sold, on=True)
-    assert await carrier_hold.hold_number(e164, to="+919000000001")
-    await carrier.move_into(e164, sub)
-
-    assert await carrier_hold.hold_number(e164, to="+919000000001")
-
-    holds = [a for a in plivo.voice_apps.values() if a["app_name"] == carrier_hold.hold_name(e164)]
-    assert [a["subaccount"] for a in holds] == [sub]
-    assert plivo.answering_of(plivo.sold) is holds[0]
 
 
 async def test_a_number_our_main_account_holds_moves_into_the_client_before_it_is_linked(

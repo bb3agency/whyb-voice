@@ -21,9 +21,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import carriers, plivo_hygiene
-from apps.api.engine.carrier_hold import hold_name
 from apps.api.engine.carriers import PlivoCarrier, calls_application, number_handle
-from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.tenancy import closure
 from apps.workers import number_holds as hold_jobs
 from apps.workers import plivo_hygiene as sweep
@@ -277,45 +275,6 @@ async def test_label_number_does_nothing_without_plivo_keys(
     assert plivo.sent == []
 
 
-async def test_a_hold_application_is_deleted_only_when_its_number_has_left_it(
-    plivo: PlivoAccount,
-) -> None:
-    held, left, gone = _digits(), _digits(), _digits()
-    held_app = plivo.app(hold_name(f"+{held}"))
-    left_app = plivo.app(hold_name(f"+{left}"))
-    gone_app = plivo.app(hold_name(f"+{gone}"))
-    plivo.number(held, app_id=held_app)
-    plivo.number(left, app_id=None)
-
-    def one(app_id: str) -> plivo_hygiene.AccountApplication:
-        return plivo_hygiene.AccountApplication(app_id, plivo.apps[app_id]["app_name"])
-
-    assert not await plivo_hygiene.delete_stray_hold(one(held_app))
-    assert await plivo_hygiene.delete_stray_hold(one(left_app))
-    # Its number is no longer on the account at all.
-    assert await plivo_hygiene.delete_stray_hold(one(gone_app))
-    assert set(plivo.apps) == {held_app}
-    # Not a name our hold makes, or one that changed since it was listed.
-    assert not await plivo_hygiene.delete_stray_hold(
-        plivo_hygiene.AccountApplication("1", "calevate-hold-abc")
-    )
-    assert not await plivo_hygiene.delete_stray_hold(
-        plivo_hygiene.AccountApplication("2", hold_name(f"+{held}"))
-    )
-
-
-async def test_a_hold_application_whose_number_cannot_be_read_is_kept(plivo: PlivoAccount) -> None:
-    digits = _digits()
-    app_id = plivo.app(hold_name(f"+{digits}"))
-    plivo.number(digits)
-    plivo.refuse = ("GET", f"/Number/{digits}/")
-    with pytest.raises(EngineRejectedError):
-        await plivo_hygiene.delete_stray_hold(
-            plivo_hygiene.AccountApplication(app_id, hold_name(f"+{digits}"))
-        )
-    assert app_id in plivo.apps
-
-
 # --- where a number points ---------------------------------------------------------------
 
 
@@ -328,8 +287,6 @@ def _ours(e164: str, *, answers: bool) -> sweep.OurNumber:
     [
         ("ours", True, "ok"),
         ("ours", False, "ok"),
-        ("own_hold", True, "ok"),
-        ("other_hold", True, "reattach"),
         ("foreign", True, "reattach"),
         (None, True, "reattach"),
         (None, False, "ok"),
@@ -339,21 +296,15 @@ def _ours(e164: str, *, answers: bool) -> sweep.OurNumber:
 )
 def test_where_a_number_should_point(application: str | None, answers: bool, expected: str) -> None:
     e164 = "+918040000001"
-    holds = {
-        "h1": plivo_hygiene.AccountApplication("h1", hold_name(e164)),
-        "h2": plivo_hygiene.AccountApplication("h2", hold_name("+918040000002")),
-    }
     written = {
         "ours": _uri("ours1"),
-        "own_hold": _uri("h1"),
-        "other_hold": _uri("h2"),
-        "foreign": _uri("bolna1"),
+        "foreign": _uri("other1"),
         "trunk": f"{ACCOUNT}/Trunk/abc",
         None: None,
     }[application]
     number = plivo_hygiene.AccountNumber("918040000001", written, None)
     mine = _ours(e164, answers=answers)
-    assert sweep.routing(number, mine, ours="ours1", holds=holds, sub_calls={}) == expected
+    assert sweep.routing(number, mine, ours="ours1", sub_calls={}) == expected
 
 
 @pytest.mark.parametrize(
@@ -377,18 +328,15 @@ def test_a_number_on_a_sub_account_is_right_only_on_that_accounts_calls(
     }[application]
     number = plivo_hygiene.AccountNumber("918040000001", written, None, subaccount=SA1)
     mine = _ours("+918040000001", answers=answers)
-    got = sweep.routing(number, mine, ours="ours1", holds={}, sub_calls={SA1: {"s1"}, SA2: {"s2"}})
+    got = sweep.routing(number, mine, ours="ours1", sub_calls={SA1: {"s1"}, SA2: {"s2"}})
     assert got == expected
 
 
-async def test_a_sub_accounts_numbers_are_labelled_repointed_and_its_stray_holds_tidied(
-    plivo: PlivoAccount,
-) -> None:
+async def test_a_sub_accounts_numbers_are_labelled_and_repointed(plivo: PlivoAccount) -> None:
     tenant, agent = await _client()
     plivo.app(plivo_hygiene.OUR_APPLICATION)
     sub_calls = plivo.app(calls_application(SA1), sub=SA1)
     spare = plivo.app(calls_application(SA1), sub=SA1)
-    sub_hold = plivo.app(hold_name(f"+{_digits()}"), sub=SA1)
     on_sub, astray = _digits(), _digits()
     plivo.number(on_sub, app_id=sub_calls, sub=SA1)
     plivo.number(astray, sub=SA1)
@@ -398,7 +346,7 @@ async def test_a_sub_accounts_numbers_are_labelled_repointed_and_its_stray_holds
     with alert_scope() as raised:
         await sweep.sweep_plivo_account({})
 
-    assert {sub_calls, spare} <= set(plivo.apps) and sub_hold not in plivo.apps
+    assert {sub_calls, spare} <= set(plivo.apps)
     assert plivo.numbers[astray]["application"] in (_uri(sub_calls), _uri(spare))
     assert plivo.numbers[on_sub]["alias"] is not None
     assert set(raised) == {"plivo_number_reattached"}
@@ -411,22 +359,19 @@ async def test_the_sweep_labels_repoints_and_tidies_applications(plivo: PlivoAcc
     tenant, agent = await _client()
     ours = plivo.app(plivo_hygiene.OUR_APPLICATION)
     duplicate = plivo.app(plivo_hygiene.OUR_APPLICATION)
-    bolnas = plivo.app("bolna-app")
+    foreign = plivo.app("somebody-elses-app")
     accepted = plivo.app("known-app")
-    answering, moved, held, idle, idle_foreign = (_digits() for _ in range(5))
-    stray = plivo.app(hold_name(f"+{_digits()}"))
-    own_hold = plivo.app(hold_name(f"+{held}"))
+    answering, moved, idle, idle_foreign = (_digits() for _ in range(4))
 
     plivo.number(answering, app_id=ours)
-    plivo.number(moved, app_id=bolnas)
-    plivo.number(held, app_id=own_hold)
+    plivo.number(moved, app_id=foreign)
     plivo.number(idle)
-    plivo.number(idle_foreign, app_id=bolnas)
+    plivo.number(idle_foreign, app_id=foreign)
     bolna_number, unknown = _digits(), _digits()
-    plivo.number(bolna_number, app_id=bolnas)
+    plivo.number(bolna_number, app_id=foreign)
     plivo.number(unknown)
 
-    ids = {d: await _our_number(tenant, agent, d) for d in (answering, moved, held)}
+    ids = {d: await _our_number(tenant, agent, d) for d in (answering, moved)}
     idle_tenant, idle_agent = await _client(answers=False)
     ids[idle] = await _our_number(idle_tenant, idle_agent, idle)
     ids[idle_foreign] = await _our_number(idle_tenant, idle_agent, idle_foreign)
@@ -441,18 +386,17 @@ async def test_the_sweep_labels_repoints_and_tidies_applications(plivo: PlivoAcc
     assert plivo.numbers[bolna_number]["alias"] is None
     assert plivo.numbers[unknown]["alias"] is None
     assert plivo.numbers[moved]["application"] == _uri(ours)
-    assert plivo.numbers[held]["application"] == _uri(own_hold)
     assert plivo.numbers[idle]["application"] is None
-    assert plivo.numbers[idle_foreign]["application"] == _uri(bolnas)
-    assert plivo.numbers[bolna_number]["application"] == _uri(bolnas)
-    assert set(plivo.apps) == {ours, bolnas, accepted, own_hold}
-    assert duplicate not in plivo.apps and stray not in plivo.apps
+    assert plivo.numbers[idle_foreign]["application"] == _uri(foreign)
+    assert plivo.numbers[bolna_number]["application"] == _uri(foreign)
+    assert set(plivo.apps) == {ours, foreign, accepted}
+    assert duplicate not in plivo.apps
     assert set(raised) == {
         "plivo_number_reattached",
         "plivo_number_foreign_application",
         "plivo_application_unknown",
     }
-    assert "'reattached': 1" in summary and "'labelled': 5" in summary
+    assert "'reattached': 1" in summary and "'labelled': 4" in summary
 
     # Everything is in order now: the second run changes nothing and raises only what is left.
     plivo.sent.clear()
@@ -487,7 +431,6 @@ async def test_what_could_not_be_put_right_is_retried_then_alarmed(plivo: PlivoA
     digits = _digits()
     plivo.number(digits)
     await _our_number(tenant, agent, digits)
-    plivo.app(hold_name(f"+{_digits()}"))
     plivo.refuse = ("POST", f"/Number/{digits}/")
 
     with pytest.raises(Retry):

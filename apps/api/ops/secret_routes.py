@@ -350,14 +350,6 @@ async def test_secret(
     )
 
 
-#: The keys Bolna's calls run on, which its account holds (Cartesia for Studio, Gemini for the
-#: model, Sarvam for hearing and Clear), and its own, which says which account that is. Saving
-#: any of them puts ours there through the outbox (D-1097, `apps/workers/bolna_keys.py`;
-#: `check_job_wiring` holds the job name).
-BOLNA_HELD_SECRETS = frozenset(
-    {"bolna_api_key", "cartesia_api_key", "gemini_api_key", "sarvam_voice_api_key"}
-)
-PUSH_BOLNA_KEYS_JOB = "push_bolna_keys"
 #: On Pipecat Cloud the loop's secret lives in its secret set, which a new value replaces and
 #: then redeploys (`apps/workers/pipecat_cloud_secrets.py`).
 PUSH_PIPECAT_CLOUD_SECRETS_JOB = "push_pipecat_cloud_secrets"
@@ -460,13 +452,6 @@ async def install_secret(
         config_key=key,
         actor_id=str(principal.user_id),
     )
-    if key in BOLNA_HELD_SECRETS:
-        await enqueue_outbox_once(
-            session,
-            job=PUSH_BOLNA_KEYS_JOB,
-            payload={"key": key, "version": record.version},
-            dedupe_key=f"bolna-keys:{key}:{record.version}",
-        )
     if key == LOOP_SECRET and uses_pipecat_cloud(get_settings()):
         await enqueue_outbox_once(
             session,

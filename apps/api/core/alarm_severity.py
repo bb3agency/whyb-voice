@@ -540,13 +540,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # The hourly forwarded-line walk could not check some clients (D-746); it runs again
     # within the hour.
     "forwarded_lines_sweep_incomplete": "attention",
-    # The healer's number forward (D-743), done by the phone company on our own account
-    # (`engine/carrier_hold.py`). A refusal leaves the agent's own hand-over in place; a number
-    # not put back keeps callers from the restored agent, and so does a hold whose record of
-    # the number's answering was deleted in the phone company's console.
-    "healer_carrier_forward_refused": "attention",
-    "healer_carrier_forward_not_restored": "page",
-    "carrier_hold_record_lost": "page",
     # A purchase the vendor did not answer clearly. Nothing charged; the client's repeat of the
     # same request finishes it or says it did not happen. A trend, not a page.
     "engine_number_purchase_unconfirmed": "record",
@@ -582,11 +575,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_server_certificate": "page",
     # D-1097. An agent saved without its backup models still takes calls.
     "engine_backups_refused": "attention",
-    # Two changes to one agent at once; the second is refused and its caller tries again.
-    "engine_agent_busy": "record",
-    # A key that did not reach Bolna's account: calls go on, on an old key or on Bolna's own at
-    # its rates, until the old one is revoked.
-    "bolna_keys_not_installed": "page",
     # The loop on Pipecat Cloud holds a secret our API no longer takes: every call is refused.
     "pipecat_cloud_secret_not_synced": "page",
     "pipecat_cloud_loop_not_restarted": "page",
@@ -599,11 +587,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "pipecat_cloud_secret_pending": "record",
     "pipecat_cloud_secret_failed": "record",
     "pipecat_cloud_api_address_missing": "record",
-    "bolna_keys_missing": "attention",
     # The call still ran, on Bolna's account and its bill.
     "engine_own_key_not_used": "attention",
-    # Calls still run; with nothing left every one is refused, which pages on its own.
-    "bolna_wallet_low": "attention",
     "bolna_call_limit_lower": "attention",
     # Our Plivo balance (`workers/carrier_balance`). Low is a day's warning; critical pages
     # because at nothing every call of our own loop stops at once. Unread is two readings
@@ -645,10 +630,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A call costed on a count the provider's own disagrees with; nobody's call is affected.
     "voice_count_variance": "attention",
     "carrier_charges_unchecked": "attention",
-    "bolna_keys_repaired": "attention",
-    # No client's call is affected: only what a stranger ringing our test number back hears,
-    # or a few minutes of ours paid for while the agent is not removed.
-    "bolna_trial_line_failed": "attention",
     # An engine stopped saying which call a tool request is about, so no opt-out and no booking
     # is done on any of its calls.
     "engine_action_call_unnamed": "page",
@@ -1456,7 +1437,6 @@ ONE_MAIL_EACH: dict[str, str] = {
     "agent_line_broken": "agent_id",
     "healer_line_relapsed": "agent_id",
     "healer_line_hold_failed": "agent_id",
-    "healer_carrier_forward_not_restored": "number_id",
     "healer_needs_person": "incident_id",
     # One client's data and what the law asks of us about it.
     "retention_below_trai_floor": "tenant_id",

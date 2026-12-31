@@ -1232,19 +1232,15 @@ class PlivoCarrier:
             "POST", f"/Number/{number}/", route="/Number/{number}/", json={"app_id": app_id}
         )
 
-    # --- a number's answering, read and put back (`engine/carrier_hold.py`) ------------------
+    # --- what a number answers through --------------------------------------------------------
     # "Get an Account Phone Number" and "Update an Account Phone Number"
     # (`plivo/numbers_account-phone-numbers.md`); the application routes are
     # `plivo/account_api_application.md`.
 
-    async def number_application(self, e164: E164) -> str | None:
-        """The `application` a number on this account answers through, as Plivo writes it (a URI
-        naming the application's id), or None for none. Raises `EngineRejectedError` with
-        `object_absent` for a number this account does not hold."""
-        return (await self.number_record(e164))[0]
-
     async def number_record(self, e164: E164) -> tuple[str | None, str | None]:
-        """`(application, sub-account)` of a number: the second is None on the main account."""
+        """`(application, sub-account)` of a number: the URI of the application it answers through,
+        or None for none, and None for a number on the main account. Raises `EngineRejectedError`
+        with `object_absent` for a number this account does not hold."""
         number = _digits(e164)
         row = await self.request("GET", f"/Number/{number}/", route="/Number/{number}/")
         value = row.get("application")
@@ -1262,12 +1258,6 @@ class PlivoCarrier:
             route="/Number/{number}/",
             refusal=plivo_papers_refusal,
             json={"subaccount": subaccount, "app_id": await self._application(subaccount)},
-        )
-
-    async def point_number(self, e164: E164, app_id: str | None) -> None:
-        number = _digits(e164)
-        await self.request(
-            "POST", f"/Number/{number}/", route="/Number/{number}/", json={"app_id": app_id}
         )
 
     async def application_named(

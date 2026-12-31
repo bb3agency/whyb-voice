@@ -179,8 +179,6 @@ from apps.workers.balances import (
 )
 from apps.workers.billing import FEE_SWEEP_MINUTE, issue_platform_fees
 from apps.workers.billing_address_code import send_billing_address_code
-from apps.workers.bolna_keys import check_bolna_keys, push_bolna_keys
-from apps.workers.bolna_trial_line import check_bolna_trial_line, converge_bolna_trial_line
 from apps.workers.booking_messages import send_booking_message
 from apps.workers.business_copy import (
     generate_business_copy,
@@ -360,8 +358,6 @@ from apps.workers.handoff_messages import (
     send_hand_over_whatsapp,
     tell_urgent_missed,
 )
-from apps.workers.handover_shifts import PUSH_MINUTES as HANDOVER_PUSH_MINUTES
-from apps.workers.handover_shifts import push_handover_shifts
 from apps.workers.healer import SCORE_MINUTES, healer_sweep, run_healer, score_agent_health
 from apps.workers.held_events import HELD_SECOND, queue_held_events
 from apps.workers.hot_facts import SWEEP_HOUR as HOT_FACTS_SWEEP_HOUR
@@ -997,8 +993,6 @@ FUNCTIONS: list[Any] = [
         notify_rate_card_withdrawn,
         # One client told that an agreement it accepted has changed (D-1230).
         notify_terms_change,
-        # A key saved in the console, put in Bolna's account (D-1097).
-        push_bolna_keys,
         # The call loop's secret, put in its Pipecat Cloud secret set and redeployed; published
         # by `ops/secret_routes` and the ops Pipecat Cloud panel.
         push_pipecat_cloud_secrets,
@@ -1009,9 +1003,6 @@ FUNCTIONS: list[Any] = [
         # (`engine/pipecat`) and from a call that found none (`worker/voice_service`).
         make_opening_sound,
         sync_koyal_dictionary,
-        # The agent that answers our test numbers on Bolna, after a save of its switch or of
-        # a test number; published by `ops/config_service`.
-        converge_bolna_trial_line,
         # D-551. THE CREDIT CUTOVER ON THE INBOUND LEG. Published by
         # `billing.service.record_entry` on BOTH crossings of zero, in the same transaction
         # as the ledger row that earned them, and by the post-call meter as its backstop.
@@ -1988,22 +1979,6 @@ CRON_JOBS = [
         second={20},
         max_tries=WORKER_MAX_TRIES,
     ),
-    # D-1097. Our keys in Bolna's account, verified and put back; nothing without a Bolna key.
-    _cron(
-        traced_job(check_bolna_keys),
-        walk=bounded("one vendor GET, and two requests for each key that is not ours"),
-        minute={47},
-        second={50},
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    # The agent on our test numbers on Bolna, as the console says; nothing without a Bolna key.
-    _cron(
-        traced_job(check_bolna_trial_line),
-        walk=bounded("two vendor GETs, and one write per test number or agent out of place"),
-        minute={53},
-        second={20},
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # THE CLIENT'S HALF (D-665): debit each client-priced number's current rental period.
     # Daily so a missed tick costs a day, not a month; which period is due is computed in
     # IST from the number's own anchor, never from this host-local schedule. :46 shares
@@ -2437,19 +2412,6 @@ CRON_JOBS = [
         minute=set(SWEEP_MINUTES),
         max_tries=WORKER_MAX_TRIES,
     ),
-    # WHO TAKES A HANDED-OVER CALL, pushed when a shift begins or ends to a platform that holds
-    # the number itself. Opening hours are written to the minute and almost always on a multiple
-    # of five, so it runs just after each; the sweep above is what is left if it fails.
-    _cron(
-        traced_job(push_handover_shifts),
-        walk=every_tick(
-            "nothing while no platform in reach holds the number; else one tenant_session per "
-            "account with an agent there, and a save per agent whose shift just changed"
-        ),
-        minute=set(HANDOVER_PUSH_MINUTES),
-        second={5},
-        max_tries=WORKER_MAX_TRIES,
-    ),
     # OWNER-ID FILES PAST THEIR 30-DAY HOLD (D-692). A person's ID image held after its
     # stated life is a broken promise, so `max_tries` is explicit for its neighbours'
     # reason and the job alerts on give-up.
@@ -2811,6 +2773,9 @@ ARQ_TERMINAL_MESSAGES: dict[str, str] = {
 #: `reliability.service.claim_outbox_batch` after `OUTBOX_UNKNOWN_JOB_GRACE`.
 RETIRED_JOBS: Final[frozenset[str]] = frozenset(
     {
+        "check_bolna_keys",
+        "check_bolna_trial_line",
+        "converge_bolna_trial_line",
         "delete_engine_call_content",
         "erase_engine_contact",
         "erase_tenant_at_engine",
@@ -2823,7 +2788,9 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "offboard_engine_workspace",
         "poll_business_details_in_review",
         "provision_engine_workspace",
+        "push_bolna_keys",
         "push_engine_dnc",
+        "push_handover_shifts",
         "push_own_model_key",
         "push_own_model_key_to_workspace",
         "push_studio_voice_key",

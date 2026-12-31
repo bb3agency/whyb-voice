@@ -43,7 +43,6 @@ from apps.api.db.session import (
 from apps.api.engine.acting import handle_pattern
 from apps.api.engine.number_shapes import renting_carrier
 from apps.api.ops.config_service import current_revision, set_value
-from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
 
@@ -213,13 +212,10 @@ async def stop_asking(session: AsyncSession, engine: EngineName, *, actor_id: UU
 
 
 async def ask_again(session: AsyncSession, engine: EngineName, *, actor_id: UUID) -> bool:
-    """An engine said to be gone is used again. False when nobody had said so. Bolna runs our
-    calls on the keys it holds for us, and was sent none saved meanwhile."""
+    """An engine said to be gone is used again. False when nobody had said so."""
     names, revision = await _closed_now(session)
     if engine not in names:
         return False
-    if engine == "bolna":
-        await enqueue_outbox(session, job="push_bolna_keys", payload={"key": ""})
     await _store_closed(
         session, names - {engine}, revision=revision, actor_id=actor_id, note="Used again"
     )

@@ -92,7 +92,6 @@ from apps.api.core.settings import (
 )
 from apps.api.engine import missing_engine_credential_keys
 from apps.api.ops.config_catalog import meta_for
-from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
 
@@ -212,19 +211,6 @@ async def _apply_to_live_agents(
     from apps.api.agents.live_apply import queue_live_apply
 
     return await queue_live_apply(session, scope="platform", reason=key, requested_by=actor_id)
-
-
-#: Puts the agent on our test numbers on Bolna right (`apps/workers/bolna_trial_line.py`).
-CONVERGE_LINE_ANSWER_JOB = "converge_bolna_trial_line"
-
-
-async def _queue_line_answer(session: AsyncSession, key: str) -> None:
-    """Queue the test numbers' answering agent on Bolna to be put right, in the write's
-    transaction, when the save changes whether it exists or which numbers it answers."""
-    from apps.api.campaigns.platform_line_answer import CONVERGE_ON_KEYS
-
-    if key in CONVERGE_ON_KEYS:
-        await enqueue_outbox(session, job=CONVERGE_LINE_ANSWER_JOB, payload={"key": key})
 
 
 async def read_rows(session: AsyncSession) -> dict[str, StoredRow]:
@@ -696,7 +682,6 @@ async def set_value(
         {"k": key, "v": _json(stored), "by": actor_id, "note": note},
     )
     run_id = await _apply_to_live_agents(session, key, actor_id)
-    await _queue_line_answer(session, key)
     # Read AFTER the write and on the same connection, so it reflects the trigger's bump
     # inside this transaction rather than a version another request produced.
     return WriteResult(
@@ -958,7 +943,6 @@ async def clear_value(
     _refuse_breaking_calls(key, getattr(Settings(), key))
     await session.execute(text("DELETE FROM platform_settings WHERE key = :k"), {"k": key})
     run_id = await _apply_to_live_agents(session, key, actor_id)
-    await _queue_line_answer(session, key)
     return WriteResult(
         key=key,
         old=current.value,

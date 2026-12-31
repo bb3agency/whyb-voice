@@ -50,7 +50,6 @@ from apps.api.db.session import admin_session, tenant_session, untenanted_sessio
 from apps.api.engine import acting_engine_name, acting_for, acting_on, engine_for, engine_named
 from apps.api.engine.health import SPIKE_THRESHOLD
 from apps.api.healer import (
-    carrier_forwards,
     health,
     incidents,
     ledger,
@@ -965,7 +964,6 @@ async def _give_back(
             return await protection.restore_agent(
                 session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
             )
-        await carrier_forwards.restore_own_numbers(session, tenant_id=tenant_id, agent_id=agent_id)
         lifted = await session.execute(
             text(
                 "UPDATE agents SET inbound_silenced_at = NULL, inbound_silence_reason = NULL, "

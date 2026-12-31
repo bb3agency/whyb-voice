@@ -484,16 +484,22 @@ async def test_a_caller_put_through_to_a_person_holds_two_lines_until_each_leg_e
 async def test_a_caller_the_businesss_own_phone_takes_holds_two_lines(
     monkeypatch: pytest.MonkeyPatch, world: World
 ) -> None:
-    """A number held while its agent is broken: no call of ours is on it, and Plivo counts both."""
-    from apps.api.reliability.call_claims import callback_address, forward_claim, sign_call_claim
+    """Our loop could not take the caller: no call of ours is on it, and Plivo counts both."""
+    from apps.api.reliability.call_claims import callback_address
 
     tenant = await _business(monkeypatch, people=1)
     only_these_clients(monkeypatch, {tenant: 0})
     async with tenant_session(tenant) as session:
         await session.execute(text("UPDATE campaigns SET status = 'cancelled'"))
         number = str((await session.execute(text("SELECT e164 FROM phone_numbers"))).scalar())
+        await session.execute(
+            text(
+                "INSERT INTO heal_fallback_phones (id, tenant_id, phone_e164, created_at, "
+                "updated_at) VALUES (gen_random_uuid(), :t, :p, now(), now())"
+            ),
+            {"t": tenant, "p": f"+{STAFF}"},
+        )
     base = get_settings().webhook_base_url
-    claim = forward_claim(to=f"+{STAFF}")
     call_id = world.plivo.rings_in()
     said = {
         "CallUUID": call_id,
@@ -502,10 +508,7 @@ async def test_a_caller_the_businesss_own_phone_takes_holds_two_lines(
         "Direction": "inbound",
         "CallStatus": "ringing",
     }
-    await world.tell(
-        callback_address(base, "plivo", "forward", claim=claim, signature=sign_call_claim(claim)),
-        said,
-    )
+    await world.tell(callback_address(base, "plivo", "answer-fallback"), said)
     await world.run_jobs()
     assert await _lines() == 2
     over = {**said, "CallStatus": "completed", "Duration": "30", "HangupCauseName": "Normal Hangup"}

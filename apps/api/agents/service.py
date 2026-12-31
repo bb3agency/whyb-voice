@@ -2454,13 +2454,6 @@ async def apply_healer_silence(
                 await speaker.override_call_script(target, **_credit_stop_words(speaker, row))
 
         await _tell_answering(session, row=row, tell=forward)
-        from apps.api.healer.carrier_forwards import forward_own_numbers
-
-        # The agent's hand-over depends on the agent; a number the phone company forwards does
-        # not, so each one that can be is forwarded there too.
-        await forward_own_numbers(
-            session, tenant_id=tenant_id, agent_id=agent_id, phone_e164=forward_to
-        )
         held = "forwarded"
     elif engine.capabilities.has("script_override"):
         await _override_answering(session, engine, row=row, **_credit_stop_words(engine, row))
@@ -2483,11 +2476,7 @@ async def lift_healer_silence(session: AsyncSession, *, tenant_id: UUID, agent_i
     whose wallet emptied meanwhile keeps a credit silence: the stamp is handed over rather
     than cleared, so the publish's own settle re-applies the credit stop."""
     from apps.api.compliance.service import credits_exhausted
-    from apps.api.healer.carrier_forwards import restore_own_numbers
 
-    # Before the stamp is read: a hold whose stamp was rolled back after the phone company moved
-    # the number is still given back, and a failure here raises before anything is changed.
-    await restore_own_numbers(session, tenant_id=tenant_id, agent_id=agent_id)
     next_reason = (
         INBOUND_SILENCE_CREDITS if await credits_exhausted(session, tenant_id=tenant_id) else None
     )

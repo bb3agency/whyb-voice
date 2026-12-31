@@ -319,10 +319,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Our call loop was not restarted with its new secret",
         "Every client whose calls run on Pipecat Cloud. Each call is refused until it restarts.",
     ),
-    "bolna_keys_not_installed": _s(
-        "Our keys did not reach the Bolna account",
-        "Calls on Bolna use the previous keys, or Bolna's own at its rates.",
-    ),
     "engine_action_call_unnamed": _s(
         "Agents' actions arrive without saying which call they are for",
         "Callers asking not to be called, or to be called back, are told it could not be done.",
@@ -488,10 +484,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Every client with agents on it: their lines are held and campaigns paused until it "
         "recovers.",
     ),
-    "healer_carrier_forward_not_restored": _s(
-        "A restored agent's number still rings the backup phone",
-        "One client's callers ring the client's own phone instead of the agent.",
-    ),
     "call_cost_rose": _s(
         "A minute of call costs us more than usual",
         "No client is affected: what we keep of each minute is smaller until it is put right.",
@@ -503,10 +495,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     "carrier_account_missing": _s(
         "A client's phone-company account is gone",
         "One client's numbers may have moved to our main account or been deleted with it.",
-    ),
-    "carrier_hold_record_lost": _s(
-        "A held number cannot be given back by itself",
-        "One client's callers ring the client's own phone until the number is put back by hand.",
     ),
     "healer_needs_person": _s(
         "The auto-healer needs a person",

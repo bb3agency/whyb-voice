@@ -331,13 +331,12 @@ async def _claim(request: OpenSession) -> CallClaim:
     nothing (a stream set up once in its console)."""
     if request.claim:
         claim = read_claim(request.claim, request.signature)
-        # A hand-over or forward claim rides an address the phone company fetches to dial the
+        # A hand-over claim rides an address the phone company fetches to dial the
         # person; it is ours, but it was never written to open a stream, and would open one as
         # the call.
         if (
             claim is None
             or claim.hands_over
-            or claim.forwards
             or claim.also
             or claim.carrier_call_id not in ("", request.carrier_call_id)
         ):

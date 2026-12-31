@@ -1,9 +1,8 @@
-"""Saving a key a vendor account holds puts ours there, once per stored version (D-1097).
+"""Saving the call loop's token puts it in the loop's Pipecat Cloud secret set, once per stored
+version (D-1097).
 
-`ops/secret_routes.set_secret_route` enqueues through the outbox, in the transaction that
-stores the version: `push_bolna_keys` for each of `BOLNA_HELD_SECRETS`, and
-`push_pipecat_cloud_secrets` for the call loop's token while the loop is hosted on Pipecat
-Cloud. Nothing else is pushed.
+`ops/secret_routes.set_secret_route` enqueues `push_pipecat_cloud_secrets` through the outbox, in
+the transaction that stores the version, while the loop is hosted there. Nothing else is pushed.
 """
 
 from __future__ import annotations
@@ -81,14 +80,6 @@ async def _save(monkeypatch: pytest.MonkeyPatch, key: str) -> tuple[int, list[tu
     return version, [(row[0], row[1]) for row in jobs]
 
 
-@pytest.mark.parametrize("key", sorted(secret_routes.BOLNA_HELD_SECRETS))
-async def test_saving_a_key_bolna_holds_enqueues_one_push_per_version(
-    monkeypatch: pytest.MonkeyPatch, key: str
-) -> None:
-    version, jobs = await _save(monkeypatch, key)
-    assert jobs == [(f"bolna-keys:{key}:{version}", secret_routes.PUSH_BOLNA_KEYS_JOB)]
-
-
 async def test_the_loop_token_is_pushed_to_pipecat_cloud_while_the_loop_runs_there(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -104,4 +95,10 @@ async def test_the_loop_token_stays_here_while_the_loop_runs_on_our_server(
 ) -> None:
     monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "own_server")
     _, jobs = await _save(monkeypatch, secret_routes.LOOP_SECRET)
+    assert jobs == []
+
+
+async def test_no_other_key_is_pushed_anywhere(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "voice_worker_runs_on", "pipecat_cloud")
+    _, jobs = await _save(monkeypatch, "cartesia_api_key")
     assert jobs == []

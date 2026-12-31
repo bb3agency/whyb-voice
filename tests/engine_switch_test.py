@@ -1249,8 +1249,4 @@ async def test_gone_is_written_down_and_taken_back_when_the_engine_is_used_again
         monkeypatch.setattr(get_settings(), "closed_engines", "bolna,pipecat")
         await engine_gone.stop_asking(session, "pipecat", actor_id=admin)
         assert await stored(session) == "pipecat"
-        owed = await session.scalar(
-            text("SELECT count(*) FROM outbox_messages WHERE job = 'push_bolna_keys'")
-        )
-        assert owed >= 1, "Bolna was sent no key saved meanwhile"
         await session.rollback()
