@@ -870,8 +870,8 @@ def render_comparison(runs: Sequence[ProviderRun], meta: Mapping[str, Any]) -> s
     """The evidence artefact: per provider, then PER FIELD, then what it cannot decide.
 
     The generated-file banner with its regenerate command, the sources that authorise the
-    claim, then tables whose blank cells mean NOT MEASURED. It is committed, so it holds counts and field names
-    and no transcript text (hard rule 6); `_safe` masks every value on the way in and
+    claim, then tables whose blank cells mean NOT MEASURED. It is committed, so it holds
+    counts and field names and no transcript text (hard rule 6); `_safe` masks every value on the way in and
     `write_evidence` re-scans the whole document on the way out.
     """
     fields = sorted({key for run in runs for key in field_scorecard(run.results)})

@@ -142,8 +142,8 @@ def test_symbol_citations_are_never_read_as_prices() -> None:
 def test_reordering_the_legs_changes_nothing() -> None:
     """The leg is found by the separator, not by position in the sentence."""
     reordered = TRD_TEXT.replace(
-        "platform 1.5–2.0 (the Bolna BYOK fee, never\nverified) · STT 0.50 ·",
-        "STT 0.50 · platform 1.5–2.0 (the Bolna BYOK fee, never\nverified) ·",
+        "platform 1.5–2.0 (a rented engine's fee, as first modelled, never\nverified) · STT 0.50 ·",
+        "STT 0.50 · platform 1.5–2.0 (a rented engine's fee, as first modelled, never\nverified) ·",
         1,
     )
     assert reordered != TRD_TEXT

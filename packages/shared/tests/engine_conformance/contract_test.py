@@ -2246,10 +2246,9 @@ async def test_agent_hosting_decides_where_the_truthful_answer_rule_lives(
     Every clause above this one assumes the engine holds an agent of ours: `create_agent`
     makes it, `get_agent` reads the prompt back, and `verification.judge` scores the
     truthful-answer marker on what came back. **That assumption is not a fact about voice
-    engines, it is a fact about Bolna** — TRD §10.5 asked whether this contract is
-    vendor-neutral or merely Bolna-shaped and answered itself, *"those look identical while
-    only one vendor exists"*. On Cartesia Line the agent is a deployed repository: no
-    create endpoint, no prompt on the agent record, nothing to read back.
+    engines**, only about a platform that hosts agents. On Cartesia Line the agent is a
+    deployed repository: no create endpoint, no prompt on the agent record, nothing to read
+    back.
 
     So the contract has two shapes, and an engine must satisfy exactly the one it declares.
     The branch is taken from `EngineCapabilities.agent_hosting`, never from a name, so a

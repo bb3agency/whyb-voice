@@ -183,9 +183,9 @@ SpeechControl = Literal["ours", "engine"]
 #: `PATCH /agents/{id}` accepts exactly `{description, name, tts_language, tts_voice}`
 #: (VERIFIED-SDK, `docs/vendor/cartesia/agents-control-plane.md`).
 #:
-#: WHY THIS IS A CAPABILITY AND NOT A BRANCH IN THE PUBLISH PATH. TRD §10.5 opened by
-#: asking whether this contract is vendor-neutral or merely shaped like one vendor, and answered
-#: itself: *"those look identical while only one vendor exists"*. The shape is not a field
+#: WHY THIS IS A CAPABILITY AND NOT A BRANCH IN THE PUBLISH PATH. Whether this
+#: contract is vendor-neutral or merely shaped like one vendor looks the same while only one
+#: vendor exists. The shape is not a field
 #: name — it is the ASSUMPTION that an engine will host an agent
 #: of ours at all. An assumption cannot be refused by name, cannot be declared by an
 #: adapter, and cannot be exercised by the conformance suite. A capability member can be
