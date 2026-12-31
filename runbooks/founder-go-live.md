@@ -17,7 +17,7 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
 - [ ] **3. Plivo keys.** From Plivo's home page: Auth ID into the call loop's page, Auth Token into
       `plivo_auth_token` (Keys), then Test.
 - [ ] **4. Sarvam key.** Into `sarvam_voice_api_key`: it hears callers on every call and speaks the Clear voice.
-- [ ] **5. Gemini key.** Switch engine named only the Sarvam key as missing on 19 Dec 2026, so `gemini_api_key` is
+- [ ] **5. Gemini key.** The console named only the Sarvam key as missing on 19 Dec 2026, so `gemini_api_key` is
       already in. Check that it shows as installed; type nothing if so.
 - [ ] **6. Cartesia key**, only to sell Studio: `cartesia_api_key`. Check whether it shows as installed first.
 - [ ] **6b. Gnani key**, only to sell its Clear voices (after the next release): `gnani_api_key`, then Test. The steps after

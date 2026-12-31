@@ -118,8 +118,9 @@ build or built and cannot read a usable environment.
   memory: builds are serial precisely because parallel ones OOM a 4GB host
   (DEPLOYMENT §10), and an OOM kills the runner rather than the build, so a build that
   "just stops" with no error is the signature. `free -m`, confirm 2GB swap exists.
-- **`engine_retired` or `retired_env_key`**: `.env` still names ThinnestAI. `engine-switch.md` section 9,
-  step 6.
+- **`engine_retired` or `retired_env_key`**: `.env` still names an engine we removed (ThinnestAI or
+  Bolna). `sudo -u whyb nano /var/www/whyb/.env`: set `ENGINE=pipecat`, delete the lines the
+  refusal names, and deploy again.
 - **`validate_bootstrap_env` failure**: the message names the variable. Fix `.env` on the
   host from the secrets manager and re-run. This step exists so that a missing `APP_ENV`
   is a refusal here rather than a container that boots into `local` mode and accepts a
@@ -134,9 +135,9 @@ build or built and cannot read a usable environment.
 > commit has no script for, i.e. you are rolling back, and the schema was deliberately left
 > where it is (§4). Nothing below applies to that case.
 
-**`[engine_retired] …` above the banner is not a failed migration.** The step asks first whether ThinnestAI
-still holds anything (`scripts/check_engine_retired.py`), and nothing was migrated. Do what the sentence
-says on the release that is running (`engine-switch.md` section 9), then run the deploy again.
+**`[engine_retired] …` above the banner is not a failed migration.** The step asks first whether an engine
+we removed still holds anything (`scripts/check_engine_retired.py`), and nothing was migrated. Do what the
+sentence says on the release that is running, then run the deploy again.
 
 What is true at this moment:
 
@@ -393,13 +394,9 @@ paragraph above states, made executable. If the checker cannot answer, the deplo
 rather than guessing, because guessing "rollback" on a forward deploy would swap new code
 onto an old schema.
 
-**If `voice-runtime` is the unhealthy one**, that is the urgent case: it receives our own
-loop's carrier callbacks (answer, hand-over, status) and Bolna's call events, so while it is
-down the numbers of our own loop, which runs production (D-1125), cannot be answered, and no
-finished Bolna call is recorded. Calls on Bolna, the backup engine, are themselves unaffected
-(Bolna runs them). A lost Bolna event is settled later by
-the reconciliation poller, which reads the call back by id, so expect transcripts, leads and
-costs to land late rather than go missing. Roll back rather than debug forward.
+**If `voice-runtime` is the unhealthy one**, that is the urgent case: it receives the phone
+company's callbacks (answer, hand-over, status), so while it is down no number can be answered.
+Roll back rather than debug forward.
 
 ### 4a. What a rollback does to queued work
 
@@ -427,12 +424,12 @@ Each entry is `<job>:<key>`; the job name is the part before the first colon.
 
 ### 4b. The voice engine, when you go back past 0.11.0
 
-From 0.11.0 an engine chosen on Switch engine wins over `ENGINE` in `.env`. **An older release does the
+From 0.11.0 an engine saved in the console wins over `ENGINE` in `.env`. **An older release does the
 opposite**, so before you roll back make the line name the engine in use:
 
 ```
 grep ^ENGINE= /var/www/whyb/.env
-sudo -u whyb nano /var/www/whyb/.env      # ENGINE=bolna or pipecat
+sudo -u whyb nano /var/www/whyb/.env      # ENGINE=pipecat
 ```
 
 From 0.12.0 go back to 0.11.0 (`7045cf5ce`) and no further: before it there is no list of engines that are

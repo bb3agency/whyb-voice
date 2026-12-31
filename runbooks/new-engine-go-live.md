@@ -1,23 +1,12 @@
-# Go live on our own call loop, before 31 Dec 2026
+# Go live on our own call loop
 
-ThinnestAI switches off on **31 December 2026**, and an agent still on it then answers nobody. This
-is everything left, in order, and who it waits for. Each step is done when its last line is true.
+Everything between an account and the first client's calls, in order, and who it waits for. Each step
+is done when its last line is true. `founder-go-live.md` is the list to tick; this page says what each
+step proves.
 
-**State on 18 Dec 2026.** ThinnestAI is already closed on our side and the WHYB Voice release
-(`84416235b`) is live (`whyb-cutover.md`, record), so no agent answers a call until our loop does.
-`call-loop-progress.md` is the live checklist; where this runbook names 0.11.0 and 0.12.0 it was
-written before that.
-
-**Which engine.** Our own call loop (`ENGINE=pipecat`, `apps/voice-worker`) with **Plivo** as the
-carrier, the founder's choice (10 Dec 2026, D-1125). Bolna stays built and tested as the backup:
-switching to it is one button (step 7). Nothing has run on a real account yet: the loop, both
-carriers and every provider have been proved only against doubles (`voice-worker.md`).
-
-**Two releases.** Steps 1 to 6 are done on **0.11.0**, which the server does not have yet, and 0.12.0 comes
-after them. `engine-switch.md` section 9 has the order of the two deploys and why. Until 0.12.0 there are no
-Plivo sub-accounts: papers and numbers are filed on the main account, and work there after it too.
-
-**Start steps 1 and 2 today.** They wait for other companies, and nobody here can say for how long.
+Calls run on our own call loop (`ENGINE=pipecat`, `apps/voice-worker`) with **Plivo** as the
+carrier (D-1125, D-1408). The loop, the carriers and every provider have been proved only against doubles
+(`voice-worker.md`); what only a real account shows is written in OPERATIONS §2, the E-series.
 
 | | Step | Waits for |
 |---|---|---|
@@ -25,9 +14,7 @@ Plivo sub-accounts: papers and numbers are filed on the main account, and work t
 | 2 | Agreements | Sarvam, your lawyer |
 | 3 | Keys and prices | You, about an hour |
 | 4 | First real calls | You, half a day |
-| 5 | Switch | You, and each client whose number changes |
-| 6 | Close ThinnestAI | After the last call there |
-| 7 | The backup engine | You, when there is time |
+| 5 | Open it to clients | You, and each client's number |
 
 ## 1. Accounts, papers and where the loop runs
 
@@ -38,9 +25,8 @@ Plivo sub-accounts: papers and numbers are filed on the main account, and work t
   must be signed and carry the company seal. File it from **New numbers** with such a copy of the
   certificate, and rent our own number under it for the tests (gate E-7).
 - **The clients' numbers.** An Indian number is rented in the name of the business that uses it, with its
-  documents. ThinnestAI's numbers do not come with us, so **every client needs a new number**. Start it
-  now, calls stay where they are: **New numbers** in the ops console, from top to bottom (`carriers.md`,
-  Numbers in each client's name). Each paying client's papers are filed for its own Plivo sub-account
+  documents, so **every client needs its own**: **New numbers** in the ops console, from top to bottom
+  (`carriers.md`, Numbers in each client's name). Each paying client's papers are filed for its own Plivo sub-account
   and its numbers bought into it (D-1126); the sub-account is made when the client first pays, or
   before its first filing.
 - **Audio streaming.** Our loop takes each call as a Plivo audio stream. We make the application it
@@ -74,13 +60,11 @@ New numbers shows no client waiting for us.
   privacy 29, DPA 19, sub-processors 26, terms 20, whose sign-off record is
   `docs/legal/DRAFT-engine-switch.md` (gate E-6).
 
-Done when the founder has signed them off. They ship with 0.12.0, so steps 5 and 6 and that deploy belong
-close together.
+Done when the founder has signed them off.
 
 ## 3. Keys and prices
 
-In the ops console: **Switch engine**, then **Set up** beside our own call loop, from top to bottom
-(`engine-switch.md`, section 1):
+In the ops console: **Call loop**, from top to bottom (`voice-worker.md`, "Keys, voices and prices"):
 
 - **Plivo account ID** and `plivo_auth_token` (`carriers.md`, Plivo, step 3); **Phone company for new numbers** stays Plivo.
 - `sarvam_voice_api_key`, `gemini_api_key` and `cartesia_api_key`.
@@ -94,7 +78,7 @@ In the ops console: **Switch engine**, then **Set up** beside our own call loop,
   Platform configuration, What a minute costs us. No price for our loop is established yet: each is attested
   from the first invoices (gate E-9).
 
-- **Agents find answers by meaning** (optional, never holds the switch back): the price of Gemini
+- **Agents find answers by meaning** (optional, never holds the calls back): the price of Gemini
   embeddings and the dashboard data use. Without it agents search a client's knowledge by words alone.
 
 Test each key before saving it.
@@ -104,9 +88,9 @@ Google and Cartesia.
 
 ## 4. First real calls
 
-On the same page, **Try it with one agent**, with an agent of our own account and the number from step 1.
+Publish one agent of our own account on the number from step 1.
 
-0. On our own loop, first ask the real model whether it takes every request a call can make:
+0. First ask the real model whether it takes every request a call can make:
    the measure with `--shapes --yes` (`voice-worker.md`, "Measure the delay"). One it
    refuses ends every call that makes it, so none may be refused. Then give that account one file or a few taught facts, and turn Pip
    on there: its agents then also find answers said in other words or another language.
@@ -133,38 +117,19 @@ Write the results in OPERATIONS §2 beside each gate, with the rest of what only
 (`docs/VOICE-WORKER.md`, the last section). Fix what is wrong before step 5. Nothing so far touches a
 client.
 
-Done when E-1 to E-3 have passed on our own loop.
+Done when E-1 to E-3 have passed.
 
-## 5. Switch
+## 5. Open it to clients
 
-Aim for **a quiet morning before 24 December**, so a week is left for what turns up.
+1. **New numbers**: every client has its number and has confirmed it.
+2. The client publishes its agent. A first real call in and one out for each, heard from start to end.
+3. In the first hour:
+   - Calls arrive and finish: the Calls list, and `calls-stopped.md` if they do not.
+   - Call results land within a few minutes. `GET /healthz/ready` is green on api and voice-runtime.
+   - No `engine_minute_rate_unattested` alarm. One means a rate from step 3 is missing: record it, and
+     know that the calls already metered keep no cost.
 
-1. Tell every client of the new companies behind its calls, as DPA clause 5 promises (step 2).
-2. **New numbers**: every client has its number and has confirmed it ("It answers after the switch"). One
-   that has not keeps its old number, which works until 31 December and not a day longer.
-3. `engine-switch.md`, sections 4 and 5: start the switch to our own call loop, watch the agents move,
-   then the first hour.
-4. **New numbers** again: *Write to all*. Each client sends its callers to the new number, forwarding tested,
-   and says so.
-5. Give up each old number where the list says so. Its rent stops.
+If the loop goes down, nothing moves the calls to another company: `calls-stopped.md` §9 says what
+the healer does by itself and what mends each part.
 
-Going back is the same button (section 6), and it works only until 31 December.
-
-Done when no agent is left on ThinnestAI and two recordings have been heard from start to end.
-
-## 6. Close ThinnestAI
-
-`engine-switch.md`, sections 7 and 9: copy the recordings and call results of ThinnestAI's calls, then
-press **This engine is gone** for it, edit `.env` and deploy 0.12.0, which takes ThinnestAI out of the code
-(D-1124) and refuses to deploy before both. Copy what you want to keep of its invoices first, and ask about the wallet's balance.
-
-Done when 0.12.0 is on the server and a call in and a call out have worked on it.
-
-## 7. The backup engine
-
-Bolna is the place to go if our loop fails (D-1125). Get it ready once our loop carries the calls:
-`bolna.md`, Keep it ready. Before it carries a client's call, Bolna's support must answer two questions
-in writing: how it deletes one call (gate E-4) and whether calls on Indian numbers may be carried on its
-United States servers (gate E-8).
-
-Done when E-1 to E-3 have passed on Bolna too, with one test agent, and it has been moved back.
+Done when every client's number answers and two recordings have been heard from start to end.

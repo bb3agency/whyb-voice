@@ -1,7 +1,6 @@
 # Phone carriers: Plivo and Exotel
 
-Our own call loop (`ENGINE=pipecat`) places and answers calls on a phone carrier account of ours, and Bolna
-can use the same account (D-1097). Vendor facts are from `own-loop-findings/2026-12-02/{plivo,exotel}/`,
+Our own call loop (`ENGINE=pipecat`) places and answers calls on a phone carrier account of ours. Vendor facts are from `own-loop-findings/2026-12-02/{plivo,exotel}/`,
 read on 2 Dec 2026 (putting a caller through on Exotel: `own-loop-findings/2026-12-03/exotel/`). The code is `apps/api/engine/carriers.py`, and the addresses the carrier calls are on
 voice-runtime under `/hooks/v1/carrier/`.
 
@@ -251,7 +250,7 @@ the phone line alone) makes of the same calls at our 30-second step.
    - deletes a `calevate-hold-<digits>` application its number no longer points at (the healer's
      forwarding left behind), and a second calls application on the main account that no number uses;
    - raises `plivo_application_unknown`, with their names, for every other application. It never deletes
-     one. Once you know what an application is for (Bolna connected to this account makes its own),
+     one. Once you know what an application is for,
      add its id to **Set-ups at Plivo that we know about** (`plivo_known_applications`, comma separated).
 
    Each client's own Plivo sub-account is checked per account: a number there is right on
@@ -320,7 +319,7 @@ hours and each record placed by its own stated time).
 2. In our console set **Exotel account ID** and **Address of Exotel's system**, and save `exotel_api_key` and
    `exotel_api_token`. They are checked as a pair, so save the first and press **Test with the vendor** on the
    second before saving it.
-3. **Make the flow by hand.** Its API cannot. On Switch engine, open **Our own call loop**, then Phone
+3. **Make the flow by hand.** Its API cannot. On Ops, Call loop, open Phone
    carrier, choose Exotel there, and press **Show our addresses**. They hold a secret, so paste them into Exotel and nowhere
    else.
 
@@ -380,18 +379,18 @@ Everywhere else, and whenever you want to step in, by hand:
 The old number works all along, and the client pays one rent while it has both.
 
 **A client's last number stays.** Every way of giving a number up (New numbers, the client's Numbers page,
-its own Phone numbers page, Pip, **This engine is gone**) refuses a number its callers ring until another
+its own Phone numbers page, Pip) refuses a number its callers ring until another
 one answers and the client has said its callers have it. An operator can go on with **Give it up anyway**,
 which asks for its own confirmation and is marked in the audit log. A client cannot.
 
-| | Plivo | Bolna's own numbers | Exotel |
-|---|---|---|---|
-| Documents | Any one of GST, incorporation or Udyam by its guide for our kind of account (`plivo.com/docs/numbers/india-kyc-platform-partners`, read 19 Dec 2026); its request page lists a registration certificate **and** GST. We send what we hold of the list, each file once, and it decides | Certificate of incorporation **and** GST certificate, as PDFs, GST number, owner's first and last name. No sole proprietor without a company | Its check is of **our account's** company. Numbers stay Exotel's and cannot be put in a client's name |
-| From our console | Yes | Yes | No: file there, then record the result |
-| How long, by their pages | Usually 5 minutes for 080 and 022 numbers | 12 to 24 hours | 1 to 3 working days |
-| Numbers for service calls | 080, 022 and other landlines. Not 140 (promotions) or 160 (banks) | The same, through Plivo | Landline or mobile. Toll-free cannot call out |
+| | Plivo | Exotel |
+|---|---|---|
+| Documents | Any one of GST, incorporation or Udyam by its guide for our kind of account (`plivo.com/docs/numbers/india-kyc-platform-partners`, read 19 Dec 2026); its request page lists a registration certificate **and** GST. We send what we hold of the list, each file once, and it decides | Its check is of **our account's** company. Numbers stay Exotel's and cannot be put in a client's name |
+| From our console | Yes | No: file there, then record the result |
+| How long, by their pages | Usually 5 minutes for 080 and 022 numbers | 1 to 3 working days |
+| Numbers for service calls | 080, 022 and other landlines. Not 140 (promotions) or 160 (banks) | Landline or mobile. Toll-free cannot call out |
 
-Read on 3 Dec 2026: `own-loop-findings/2026-12-03/{plivo,exotel}/` and `bolna-findings/snapshots/2026-12-02/`.
+Read on 3 Dec 2026: `own-loop-findings/2026-12-03/{plivo,exotel}/`.
 Because Exotel rents nothing in the client's own name, use it only when Plivo cannot serve a client.
 
 **Turned down.** The drawer has the phone company's reason. Usual ones: the name differs from the
@@ -488,9 +487,9 @@ the old one. The next request uses it. Calls in progress are not touched: the lo
 
 ## Changing the intake key
 
-`ENGINE_INTAKE_KEK` makes the secret in every address a carrier or Bolna calls. After a rotation, keep the
-old value in `ENGINE_INTAKE_KEK_RETIRED` until every number has been attached again, every Bolna agent
-published again and the Exotel flow's address corrected. Events carrying the old secret are refused as soon
+`ENGINE_INTAKE_KEK` makes the secret in every address a carrier calls. After a rotation, keep the
+old value in `ENGINE_INTAKE_KEK_RETIRED` until every number has been attached again
+and the Exotel flow's address corrected. Events carrying the old secret are refused as soon
 as it is removed. Before that, make sure no number is on the healer's hold (Ops shows
 no forwarded agents): a held number rings the client's fallback phone through an address signed with the key
 of the day the hold began, and its callers are refused once that key is gone.

@@ -4,9 +4,6 @@ Everything here is a step only a person can take: in Plivo's console, in our adm
 writing to Plivo. The code does the rest (`carriers.md`, Plivo). Tick each one off as it is done.
 Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation, free trial).
 
-**(0.12.0)** marks what the release before it does not have. The switch is made on 0.11.0
-(`engine-switch.md` section 9), so leave those until 0.12.0 is on the server; the switch needs none of them.
-
 ## 1. The Plivo account
 
 - [ ] **Business KYC, not individual.** Phone Numbers > Start KYC > Verify as a business. Individual
@@ -16,7 +13,7 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
 - [ ] **Add credit.** Billing > Overview > Add credit. Indian accounts never top up by themselves:
       when the balance reaches nothing, every call stops.
 - [ ] **Plivo's own balance emails.** Alerts > Balance alerts > Add threshold (up to three). Do it
-      before the switch: until 0.12.0, whose own balance alarm they then back up, nothing else tells us.
+      before the first client: they back up our own balance alarm.
 - [ ] **Recordings private.** Organization settings > Voice settings > switch on
       **Enable basic auth for recording URLs** > Save settings. We never ask Plivo to record, but any
       recording it holds is otherwise public to anyone with its link.
@@ -36,7 +33,7 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
   - the line minute, `carrier`: **₹0.376 a minute**, 30-second steps;
   - number rent, `carrier_number_month`: **₹200 a month**.
 - [ ] **Plivo balance: rupees or dollars?**: **US dollars**, and **Plivo's rupees for one dollar**:
-      **80** (Switch engine > our own call loop > Phone carrier). Reason: "API 12.5, console ₹1,000,
+      **80** (Ops > Call loop > Phone carrier). Reason: "API 12.5, console ₹1,000,
       19 Dec 2026". Until both are saved our balance alarm is off.
 - [ ] **Plivo number rent: rupees or dollars?**: **US dollars**. Reason: "API 2.50, console ₹200,
       19 Dec 2026".
@@ -44,15 +41,15 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
       screen with Plivo's console first. The same figure is rupees; an eightieth is US dollars. This list
       used to say INR; check it again if you set it.
 - [ ] **Plivo call charges: rupees or dollars?**: only after the first real call (OPERATIONS E-14).
-- [ ] (0.12.0) **Calls Plivo lets us start each second**: **2** (Organization settings > Account limits shows the plan's
+- [ ] **Calls Plivo lets us start each second**: **2** (Organization settings > Account limits shows the plan's
       figure; change ours if Plivo raises it).
 - [ ] **Most calls at once on our call service**: the smaller of what Plivo allows (50 on Professional with
       business KYC, 5 on individual KYC) and what the loop takes, which **Check now** shows ("0 of 10
       calls in use"). On today's server that is **10**, which is already set.
-- [ ] (0.12.0) **Set-ups at Plivo that we know about**: after the first `plivo_application_unknown` alarm, add the ids
-      of any application on the account that we knowingly keep (for example Bolna's).
+- [ ] **Set-ups at Plivo that we know about**: after the first `plivo_application_unknown` alarm, add the ids
+      of any application on the account that we knowingly keep.
 
-## 3. Complaints about calls (UCC) (0.12.0)
+## 3. Complaints about calls (UCC)
 
 - [ ] Admin console > **Call complaints** > **Show the callback address** > copy it into Plivo's
       console under Phone Numbers > UCC as the callback URL. Set it again after any rotation of the
@@ -64,7 +61,7 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
       main account, then choose it in Platform configuration > Free trials and test calls.
       Until then, trial test calls cannot ring.
 
-## 5. Before turning on the landline check (0.12.0)
+## 5. Before turning on the landline check
 
 - [ ] Look up one Indian number in Plivo's console Lookup. Only if it answers with a line type,
       switch on **Check campaign numbers for landlines**. It costs USD 0.004 a number.

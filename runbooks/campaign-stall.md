@@ -112,8 +112,8 @@ All strings from `dispatch_campaign_tick` in `apps/workers/campaign_dispatch.py`
 ## 3. Platform pool exhaustion
 
 What there is, who has it and who waits is on **Operations > Phone lines** (`GET /v1/ops/call-capacity`). The
-arithmetic is FLOWS §5: the engine's lines (`bolna_max_concurrent_calls` or
-`pipecat_max_concurrent_calls`, 10 unless changed) and Plivo's (`plivo_max_concurrent_calls`, 50),
+arithmetic is FLOWS §5: the call loop's lines
+(`pipecat_max_concurrent_calls`, 10 unless changed) and Plivo's (`plivo_max_concurrent_calls`, 50),
 less the lines kept for callers (`inbound_reserved_lines`, else `max(1, ceil(lines ×
 INBOUND_RESERVE_RATIO))`, or what our busiest hour needs if more). At 10 lines that is 7 for calls
 out, shared across ALL tenants. `paused: true` in it means Plivo refused a call for its limit within

@@ -30,8 +30,7 @@ row per number):
   Whether the vendor refunds any of the month is not established; we count on no refund.
 
 **When `release_at` falls.** 24 hours before the earliest instant the number's next monthly
-rent could be charged, and never more than 30 days after the hold began. On Bolna and our own
-loop the day is read from our own `created_at`, as a UTC date and as an IST date; the earlier
+rent could be charged, and never more than 30 days after the hold began. The day is read from our own `created_at`, as a UTC date and as an IST date; the earlier
 renewal of the two is the one we release before, the day clamped to a short month's last.
 `anchor_source` on the row says `recorded` for these; `vendor` appears only on holds of numbers
 whose engine reported when it was rented (the retired engine's, before D-1124). The day is not known

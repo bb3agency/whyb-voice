@@ -131,7 +131,7 @@ Last, Settings, Secrets and variables, Actions, Variables: `VOICE_SERVER_ENABLED
 push to `production` reaches it through `.github/workflows/deploy-voice.yml`, and deploys only when the loop
 or its nginx site changed. That run is apart from the application's: it can neither slow nor fail it.
 
-**10. Prove it, with no caller.** Console, Switch engine, Our own call loop, **Where our call loop runs**:
+**10. Prove it, with no caller.** Console, Ops, Call loop, **Where our call loop runs**:
 save `wss://voice.whybvoice.com` as the address of the other place, then press **Check** beside Our own
 server. It opens a call nobody is on, signed as Plivo signs. All six lines must pass. Then
 "Before the first real call" below, steps 1 to 4 and 7.
@@ -218,7 +218,7 @@ cd /var/www/whyb && T=$(openssl rand -hex 32) && printf 'WORKER_API_BASE_URL=htt
 ```
 
 While it waits, copy the line of 64 characters (Ctrl+Shift+C: Ctrl+C would stop it) into the console's
-Ops, Switch engine, Set up, the secret's own row, and save; do not press **Make one**. Then press Enter.
+Ops, Call loop, the secret's own row, and save; do not press **Make one**. Then press Enter.
 `our API takes the loop's secret` says both sides match. With a loop already running, deploy
 `voice-worker` again after it, between calls.
 
@@ -239,7 +239,7 @@ when it is left out.
 loop's own secret, which `scripts/voice-loop-check.sh` does.
 `api` is what our API said to the loop's secret: `refused` is a wrong one, `unreachable` no answer.
 
-**4. The console.** Ops, Switch engine, Our own call loop, **Set up**: set "Address of our call service" to
+**4. The console.** Ops, Call loop: set "Address of our call service" to
 `wss://voice.whybvoice.com` and press Check now.
 
 Nothing of it needs a backup: it stores nothing, and `.env.voice` is written again from the console.
@@ -257,6 +257,31 @@ sudo -u whyb docker compose -f compose.voice.yml kill -s SIGTERM voice-a voice-b
 sudo rm /etc/nginx/conf.d/whyb-voice.conf && sudo nginx -t && sudo systemctl reload nginx
 sudo -u whyb mv .env.voice .env.voice.off
 ```
+
+## Keys, voices and prices
+
+Ops, **Call loop**. Each thing the calls need is a step on that page, with the keys and settings
+that finish it:
+
+1. **Account keys of the phone company, and where the loop runs** (`carriers.md`, and above). Press
+   **Test with the vendor** before saving a key.
+2. **Hearing, thinking and voice keys**: `sarvam_voice_api_key`, `gemini_api_key` and, for Studio,
+   `cartesia_api_key`.
+3. **What Google may do with callers' speech.** Every call is answered through that key.
+4. **Language model.** The model calls answer with needs its price: publishing refuses one without.
+5. **Our address for call results.** Both addresses are public `https://` ones. On the server,
+   `ENGINE_INTAKE_KEK` is set, and the same for api, workers and voice-runtime.
+6. **Price per minute.** Under each rate the vendors' published parts are listed with their price
+   pages: add up what **your** invoices or quotes say and record it. `Clear minute` is needed before
+   any agent can be published, `Studio minute` before a Studio one, and `Phone line only` before a call
+   that ends before the agent speaks can be costed. It is also what the line costs after a person takes
+   a call over. The number rent is on Platform configuration, What a minute costs us.
+7. **Clear voices switched on.** Get the voices, then switch on at least one in every language an agent
+   speaks: without one the agent speaks it with another language's accent.
+
+Then press **Check now**: it asks the phone company, the loop, Sarvam, Google and Cartesia whether each
+answers with the key saved here. A tick on a step says only that something is saved. How many calls at
+once is the smallest of what the carrier, the loop, Sarvam and Cartesia allow.
 
 ## Before the first real call
 
@@ -300,7 +325,7 @@ certificate on nginx, `voice.conf`, then `voice-a` on 8200 or `voice-b` on 8201.
    ```
 7. **A measured call with no carrier**: "Measure the delay" below, steps 1 to 4. It runs the real
    call in the loop's own container with our real keys, and spends on them.
-8. **The console**: Switch engine, our own call loop, **Check now** says "It is running: 0 of 10
+8. **The console**: Ops, Call loop, **Check now** says "It is running: 0 of 10
    calls in use."
 
 **What only a real Plivo call shows**, so the first one is listened to with these in mind:
@@ -589,9 +614,9 @@ sees it.
 
 ## Mayna hearing
 
-Plivo's Mayna hears callers in Sarvam's place, on Clear and on Studio, on our own call loop only (D-1173).
+Plivo's Mayna hears callers in Sarvam's place, on Clear and on Studio (D-1173).
 Sarvam stays behind it: it takes over inside a call when Mayna fails, and hears the calls Mayna has no
-room or language for. So Sarvam's key and credit stay needed. Bolna always hears with Sarvam.
+room or language for. So Sarvam's key and credit stay needed.
 
 Every step is on the **Mayna hearing** card, at the foot of the Voices page. Each one counts from the next
 call, within about ten seconds of the save, and none needs a deploy.

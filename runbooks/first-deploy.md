@@ -53,8 +53,6 @@ Nothing below can be improvised, and each is somebody else's to provide:
 - [ ] **A Plivo account in the India data region, with money and its checks done**
       (`runbooks/carriers.md`, Plivo): the carrier of our own call loop, which runs production
       (D-1125). Its keys are saved in the ops console, never in `.env`.
-- [ ] **A Bolna account with money in its wallet and an API key** (`runbooks/bolna.md`, Set it
-      up), for the backup engine. The key is saved in the ops console at §9a, never in `.env`.
 - [ ] ~~A non-Cloudflare offsite target for the nightly dump~~ — not used: production keeps
       one backup chain on R2 (D-927).
 - [ ] A secrets manager holding, generated there and never typed from memory:
@@ -251,7 +249,7 @@ IDEMPOTENCY_SCOPE_SECRET=<32 random bytes>
 IMPERSONATION_GRANT_SECRET=<32 random bytes>
 # The engine (DEPLOYMENT §12). ENGINE is where this server starts; one chosen in the console
 # wins over it, and the pre-swap check cannot read the console, so .env declares it too.
-# The intake key is env-only; the carrier's and Bolna's keys are saved in the console (§9a).
+# The intake key is env-only; the carrier's keys are saved in the console (§9a).
 ENGINE=pipecat
 ENGINE_INTAKE_KEK=<32 random bytes, base64; back it up with PLATFORM_KEK>
 ```
@@ -453,10 +451,9 @@ scripts/vps-deploy.sh nginx
 
 ---
 
-## 9a. The Bolna engine, and the values that point it at us — **[unrun]**
+## 9a. The values that point the phone company and the call loop at us — **[unrun]**
 
-Bolna hosts the call; nothing else is deployed for it. Its call events and in-call actions
-need the hooks and API hosts reachable over https, so do this after step 9. Every variable
+Both need the hooks and API hosts reachable over https, so do this after step 9. Every variable
 is described in DEPLOYMENT §12.
 
 **1. Set the console half** (Platform configuration, after step 7 gives you an operator).
@@ -465,8 +462,8 @@ declares it (§3), and the console shows it as set in the environment.
 
 | Key | Value |
 |---|---|
-| `WEBHOOK_BASE_URL` | `https://hooks.<ROOT_DOMAIN>`. Bolna posts its call events to `<WEBHOOK_BASE_URL>/hooks/v1/engine/bolna`, with a secret in the address. It must be https and a public host. |
-| `ENGINE_ACTIONS_BASE_URL` | `https://api.<ROOT_DOMAIN>`. Each agent's in-call actions call `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/bolna/<tool>`; publish refuses while it is unset or not public. |
+| `WEBHOOK_BASE_URL` | `https://hooks.<ROOT_DOMAIN>`. The phone company asks `<WEBHOOK_BASE_URL>/hooks/v1/carrier/…` how to answer each call, with a secret in the address. It must be https and a public host. |
+| `ENGINE_ACTIONS_BASE_URL` | `https://api.<ROOT_DOMAIN>`. Each agent's in-call actions call `<ENGINE_ACTIONS_BASE_URL>/v1/worker/engine-actions/…`; publish refuses while it is unset or not public. |
 
 **2. Check readiness on both services.** It names, by key, whatever is still missing:
 
@@ -476,9 +473,9 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8100/healthz/ready   #
 ```
 
 A 503 writes `health_not_ready` to the service's log with `missing_config_keys`, which is
-where the names are. Then set up our own call loop, the production engine (D-1125), with
-`runbooks/carriers.md` and `runbooks/voice-worker.md`, place the first calls with
-`runbooks/new-engine-go-live.md`, and keep Bolna ready as the backup with `runbooks/bolna.md`.
+where the names are. Then set up our own call loop with
+`runbooks/carriers.md` and `runbooks/voice-worker.md`, and place the first calls with
+`runbooks/new-engine-go-live.md`.
 
 ---
 
@@ -554,7 +551,7 @@ The same deploy a push to `production` runs, by hand, for when that cannot.
    sudo /usr/local/sbin/whyb-predeploy-backup
    ```
 
-2. **Add any new `.env` keys** the release needs, as `whyb` (`sudo -u whyb nano /var/www/whyb/.env`). `.env` declares `ENGINE=pipecat` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks. An engine chosen later on Switch engine wins over it (D-1121).
+2. **Add any new `.env` keys** the release needs, as `whyb` (`sudo -u whyb nano /var/www/whyb/.env`). `.env` declares `ENGINE=pipecat` itself (§3): the pre-swap check cannot read the console, and without that line it skips the engine checks. An engine saved in the console wins over it (D-1121).
 
 3. **Switch to the service account, export the four nginx variables** (§4, never in `.env`), and update the checkout:
 

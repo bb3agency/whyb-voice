@@ -11,11 +11,11 @@ Two things decide most of it before you run anything.
 outbound-only by design (`check_dispatch` — "inbound calls never reach this function"),
 and load-shedding does not touch `apps/voice-runtime` at all, which is the service the
 engine calls on an inbound ring. So *"nobody is answering our number"* is an engine or
-telephony problem and belongs in the engine-outage procedure (OPERATIONS §7), not here.
+telephony problem and belongs in §9 below, not in the checks before it.
 *"our campaign has stopped"* or *"the call-back button does nothing"* is this runbook.
-For an inbound silence on Bolna, Bolna answers the call itself, so check first
-whether the healer is holding the line (`runbooks/auto-healer.md`) and whether the account is
-closed or erased (its agents answer nothing, D-671).
+For an inbound silence, check first whether the healer is holding the line
+(`runbooks/auto-healer.md`) and whether the account is closed or erased (its agents answer
+nothing, D-671).
 On the outbound side, one cause sits outside the gate: a dial refused before it left
 because every outbound line in the pool is in use (`carrier_lines_busy`, D-663) — that is
 `runbooks/campaign-stall.md` §3.
@@ -481,6 +481,23 @@ Read the two columns apart — they are different incidents wearing one alarm:
 
 ### 9.3 If it is sustained
 
+There is one engine, our own call loop, and nothing to switch to. What can move is where the loop
+runs, and what can be put right is one of the parts it needs.
+
+1. **What is already done for you.** The healer opens one incident, `engine_outage:pipecat`, holds
+   the answering lines, pauses their campaigns and posts on the status page (`auto-healer.md` §3).
+   A held line rings the business's backup phone, or says it cannot take the call. Every line is
+   given back by itself after fifteen clean minutes.
+2. **Which part failed.** Ops, **Call loop**, **Check now** asks the phone company, the loop,
+   Sarvam, Google and Cartesia in turn, each with the key saved here, and names the one that does
+   not answer.
+3. **The loop itself**: `voice-worker.md`, "When our server is down". It has two homes, our own
+   server and Pipecat Cloud, and **Move calls here** on the same page moves new calls to the other.
+   After a deploy, roll it back (`voice-worker.md`, "Roll back").
+4. **Plivo or a speech or model company**: read its status page. Out of money or a refused key:
+   `service-balances.md`. Nothing of ours mends a company that is down, so tell clients what the
+   status page says and do not resolve the incident by hand while it lasts.
+
 The dial hold already stops campaigns spending attempts against a dead vendor, so the big
 red switch is not needed for that. Throw it only if the vendor itself tells you calls may be
 placed late or twice. Inbound is unaffected by the switch and by definition already broken
@@ -506,7 +523,7 @@ the call log and reads "Ended — details coming" once it is past the longest a 
   calls, and nothing needs replaying by hand. Minutes are metered once per call whatever
   re-drives it.
 - **A call still unfinished after 24 hours** is reported once as `calls_never_finished`,
-  with its ids. Check it in the engine console.
+  with its ids. Check it in the phone company's console.
 
 ## What NOT to do
 

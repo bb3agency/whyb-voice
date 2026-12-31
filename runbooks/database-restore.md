@@ -87,8 +87,7 @@ sudo -iu whyb pm2 stop whyb-web
 
 **From here nobody's phone is answered and no page opens.** Our own call loop asks the API for each
 call and Plivo asks `hooks.whybvoice.com` how to answer, its fallback included, and both are
-stopped. A call already under way goes on, and what it leaves is lost with it. (On Bolna the calls
-go on; the API reads them back from Bolna afterwards.) Tell the clients.
+stopped. A call already under way goes on, and what it leaves is lost with it. Tell the clients.
 
 ## 2. Pick the recovery target, and write it in a format PostgreSQL accepts
 
@@ -477,10 +476,9 @@ platform's personal data.
 - **Confirm archiving resumed**: `SELECT * FROM pg_stat_archiver;` — `archived_count`
   moving, `last_failed_time` not after `last_archived_time`. Or just
   `sudo -u postgres /var/www/whyb/scripts/backup/backup-health.sh` and expect exit 0.
-- **Calls since the target are gone from the dashboard** on our own loop: their transcripts, leads
+- **Calls since the target are gone from the dashboard**: their transcripts, leads
   and charges existed only in the lost half of the database. Plivo's console still lists them, and
-  the daily comparison with Plivo says how many (`plivo_call_unrecorded`): expected once. On
-  Bolna the poller reads them back whole (`runbooks/webhook-delivery-failures.md`).
+  the daily comparison with Plivo says how many (`plivo_call_unrecorded`): expected once.
 - **Record actual RTO and RPO**, measured, in the postmortem. Not the target — the number
   you got. If it missed OPERATIONS §5, that is the finding.
 - **Fix this runbook** where it was wrong.

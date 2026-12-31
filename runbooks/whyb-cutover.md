@@ -454,7 +454,7 @@ certificate or origin pulls), and that is settled before anything on the host is
 ## 11a. The old addresses keep arriving
 
 Lead-source addresses clients pasted into forms and portals, Meta lead-ad subscriptions, and
-Razorpay, KYC, Bolna and Plivo callbacks, and public-API integrations still name `calevate.tech`.
+Razorpay, KYC and Plivo callbacks, and public-API integrations still name `calevate.tech`.
 A redirect does not carry a POST, so a Worker on the old zone forwards them unchanged
 (`infra/cloudflare/legacy-hooks-worker.js`). The same Worker answers the old consoles' `sw.js` with
 one that switches off old phone-alert subscriptions, so nobody gets every alert twice.
@@ -498,13 +498,10 @@ only those.
 the old address.
 
 1. Admin console: "Address for news about calls" is `https://hooks.whybvoice.com`, "Address for what agents do on a call"
-   is `https://api.whybvoice.com`, and in Ops > Switch engine > Set up, "Address of our call service"
+   is `https://api.whybvoice.com`, and in Ops > Call loop, "Address of our call service"
    is `wss://voice.whybvoice.com`. Press **Check now**.
 
-   Saving either base URL republishes every live agent (`agents/live_apply`): those on the
-   selected engine, and those on every other engine whose key is in the console and that is not
-   marked closed (`engine.engines_holding_credentials`). Bolna agents are covered while the Bolna
-   key is installed. Ops shows the run and any agent it could not update; republish those by hand.
+   Saving either base URL republishes every live agent (`agents/live_apply`). Ops shows the run and any agent it could not update; republish those by hand.
 2. Tell Plivo the new address, for our account and every client's:
 
 ```sh
@@ -711,7 +708,7 @@ until the call-loop keys under "Still open" are in.
   `hubspot_oauth_client_secret`, `meta_app_secret`, `whatsapp_webhook_verify_token` (the same
   value goes into the Meta app's webhook). Until then the Zoho, HubSpot and WhatsApp connect
   buttons say the service is not available.
-- Call-loop keys (Ops > Switch engine > our own call loop): Plivo Auth ID and Auth Token (after the
+- Call-loop keys (Ops > Call loop): Plivo Auth ID and Auth Token (after the
   Plivo KYC, C1), Sarvam voice key, Gemini key, the voice worker token, the per-minute price and
   the Clear voices. `/healthz/ready` stays 503 until they are in.
 - D4 callbacks held by others (Razorpay, Meta WhatsApp, Plivo). The step 11a Worker carries them
