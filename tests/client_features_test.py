@@ -244,6 +244,18 @@ async def test_a_choice_of_whatsapp_stays_the_clients_when_its_whatsapp_goes(
 
 
 @pytest.mark.parametrize("master", ["client_booking_reminder_on", "client_bookings_on"])
+async def test_a_starting_wait_always_leaves_time_for_the_call() -> None:
+    """FAILS IF: the console's wait for a reply, set for a long notice, leaves a client with a short
+    one no call after its WhatsApp."""
+    usual = get_settings().appointment_reply_wait_minutes
+    tenant_id, _, _ = await clinic(reminder_by="both", reminder_minutes=30)
+    async with tenant_session(tenant_id) as session:
+        figures = (await own.resolve(session, tenant_id=tenant_id)).figures
+        assert usual > figures.reply_wait_minutes == figures.longest_wait > 0
+        await own.save(session, tenant_id=tenant_id, changes={"reminder_minutes": 240})
+        assert (await own.resolve(session, tenant_id=tenant_id)).figures.reply_wait_minutes == usual
+
+
 async def test_a_planned_reminder_is_not_made_and_is_planned_again(
     meta: Meta, switch: Any, monkeypatch: pytest.MonkeyPatch, master: str
 ) -> None:

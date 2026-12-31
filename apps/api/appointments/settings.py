@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, time, timedelta
 from functools import cache
 from importlib import resources
@@ -174,26 +174,30 @@ async def resolve(session: AsyncSession, *, tenant_id: UUID) -> Resolved:
         if row["credential_id"] is not None
         else await _booking_calendar(session)
     )
+    figures = Figures(
+        reminder_on=offered.reminder and of("reminder_on", platform.appointment_reminder_on),
+        reminder_minutes=of("reminder_minutes", platform.appointment_reminder_minutes),
+        evening_at=of("evening_at", time(platform.appointment_evening_hour)),
+        tries=of("tries", platform.appointment_tries),
+        retry_minutes=of("retry_minutes", platform.appointment_retry_minutes),
+        late_on=offered.late and of("late_on", platform.appointment_late_on),
+        late_minutes=of("late_minutes", platform.appointment_late_minutes),
+        after_talk_minutes=platform.appointment_after_talk_minutes,
+        least_notice_percent=platform.appointment_least_notice_percent,
+        late_lasts_minutes=platform.appointment_late_lasts_minutes,
+        reminder_by=of("reminder_by", starts["reminder_by"]),
+        reply_wait_minutes=of("reply_wait_minutes", platform.appointment_reply_wait_minutes),
+        late_by=of("late_by", starts["late_by"]),
+        after_on=offered.after and of("after_on", starts["after_on"]),
+        after_by=after_by,
+        after_days=of("after_days", platform.appointment_after_days),
+        after_at=of("after_at", time(platform.appointment_after_hour)),
+    )
+    if row["reply_wait_minutes"] is None and figures.reply_wait_minutes > figures.longest_wait:
+        # The console's wait was set for another notice than this client's: the call still comes.
+        figures = replace(figures, reply_wait_minutes=figures.longest_wait)
     return Resolved(
-        figures=Figures(
-            reminder_on=offered.reminder and of("reminder_on", platform.appointment_reminder_on),
-            reminder_minutes=of("reminder_minutes", platform.appointment_reminder_minutes),
-            evening_at=of("evening_at", time(platform.appointment_evening_hour)),
-            tries=of("tries", platform.appointment_tries),
-            retry_minutes=of("retry_minutes", platform.appointment_retry_minutes),
-            late_on=offered.late and of("late_on", platform.appointment_late_on),
-            late_minutes=of("late_minutes", platform.appointment_late_minutes),
-            after_talk_minutes=platform.appointment_after_talk_minutes,
-            least_notice_percent=platform.appointment_least_notice_percent,
-            late_lasts_minutes=platform.appointment_late_lasts_minutes,
-            reminder_by=of("reminder_by", starts["reminder_by"]),
-            reply_wait_minutes=of("reply_wait_minutes", platform.appointment_reply_wait_minutes),
-            late_by=of("late_by", starts["late_by"]),
-            after_on=offered.after and of("after_on", starts["after_on"]),
-            after_by=after_by,
-            after_days=of("after_days", platform.appointment_after_days),
-            after_at=of("after_at", time(platform.appointment_after_hour)),
-        ),
+        figures=figures,
         duration_minutes=of("duration_minutes", platform.appointment_duration_minutes),
         shown=bool(shown),
         agent_id=await _agent(session, row["agent_id"]),
