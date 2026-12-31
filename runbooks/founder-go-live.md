@@ -20,10 +20,6 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
 - [ ] **5. Gemini key.** The console named only the Sarvam key as missing on 19 Dec 2026, so `gemini_api_key` is
       already in. Check that it shows as installed; type nothing if so.
 - [ ] **6. Cartesia key**, only to sell Studio: `cartesia_api_key`. Check whether it shows as installed first.
-- [ ] **6b. Gnani key**, only to sell its Clear voices (after the next release): `gnani_api_key`, then Test. The steps after
-      it are in order on the Gnani card of the Voices page (`voice-worker.md`, "Gnani voices"). Keep the Sarvam key.
-- [ ] **6c. Hear Gnani on your own phone.** Gnani card, **Test on chosen accounts**: choose an account you own, give one
-      of its agents a Gnani voice, publish, ring it. No notice to clients is needed for this, and no other client sees it.
 - [ ] **6e. Hear Koyal (Pavan) on your own phone.** In Plivo, Account, Subaccounts: make one called `whyb-speech`, with no
       number in it. Then the Koyal card of the Voices page, in order (`voice-worker.md`, "Koyal voices").
 - [ ] **6d. Then, if you want it for everyone**: email clients 30 days before, with the wording waiting for you to approve.

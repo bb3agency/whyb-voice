@@ -128,8 +128,8 @@ before a release", says what it covers.
   is played as the pipeline starts, whatever the voice's socket is doing. It is kept under a digest
   of the exact words and every voice setting, so any change leaves nothing to play, and the loop
   checks the words, the language and the length again (`voice_worker/opening.py`). Spoken live
-  instead, with no gap: an opening with a value of the call in it (a name), a stopped agent's, a
-  Gnani voice's, and one not made yet, which the call asks for. In the transcript, the recording
+  instead, with no gap: an opening with a value of the call in it (a name), a stopped
+  agent's, and one not made yet, which the call asks for. In the transcript, the recording
   and an interruption it is a line like any other; its characters are charged once, when it is
   made, and to no call. `own_loop_opening_ahead` turns it off.
 - **Every voice is as loud as the next** (D-1242). A voice's level is measured from one spoken line
@@ -371,9 +371,9 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | Hearing cannot be reached | An apology and the end |
 | The voice drops or makes no sound | The sentence again, on a new socket |
 | The voice cannot be reached | An apology over plain HTTP in the same voice, else a stand-in Sarvam voice, then the end |
-| Gnani refuses, errors or makes no sound in 1.2 seconds | The same sentence in a Sarvam voice of the same gender, which speaks for the rest of the call ("A Gnani voice", below) |
-| Gnani drops part-way through a sentence | The rest of the sentence in that Sarvam voice, from about a word before it broke |
-| Our Gnani account has no connection free | Sarvam's voice from the first word |
+| Koyal refuses, errors or makes no sound in 1.2 seconds | The same sentence in a Sarvam voice of the same gender, which speaks for the rest of the call ("A Koyal voice", below) |
+| Koyal drops part-way through a sentence | The rest of the sentence in that Sarvam voice, from about a word before it broke |
+| Our Plivo speech account has no connection free | Sarvam's voice from the first word |
 | Both voices fail | As "The voice cannot be reached" |
 | A tool fails or takes over 8.5 seconds | The agent says it did not work; it is told never to say it was done |
 | The caller speaks while a tool runs | An "okay" changes nothing. Anything more is answered, and the tool still finishes and the model learns what came of it |
@@ -421,29 +421,18 @@ doubles refuse what Google is known to (`doubles.refused_by_google`, each rule w
 the measure with `--shapes` (`runbooks/voice-worker.md`, "Measure the delay") asks the real model
 about every request a call can make.
 
-### A Gnani voice
-
-Gnani speaks some Clear voices (D-1141). The call opens two sockets,
-Gnani's and the Sarvam stand-in's, so a sentence moves across with no connection to wait for
-(`voice_worker/gnani.py`, `voice_links.py`).
-
-- One change of voice a call at the most. It comes back to Gnani only if the stand-in fails too, and a
-  caller connected again stays with the stand-in. A Studio stand-in is of the same gender as the voice.
-- The wait for a first sound is **Wait for a Gnani voice to start** (`own_loop_first_sound_ms`, 1200 unless
-  changed). While earlier words are still being heard, the wait runs to just before they end, so
-  nothing is given up that nobody would have noticed.
-- Gnani has no way to cancel a sentence, so an interruption drops the socket and opens the next one
-  behind it. On the doubles it was open in about 3 ms and first needed some 600 ms later, so no
-  spare is kept: a spare would take a second of our 20 connections for every call.
-- Once a call is on the stand-in its Gnani socket is closed, which frees the place for another call.
-- Our own code adds the same to either voice: on the doubles, 11 to 12 ms from a sentence to its
-  first sound for Gnani and 13 to 17 ms for Sarvam (medians of two runs).
-
 ### A Koyal voice
 
-Plivo's Koyal speaks some Clear voices (D-1151) the way Gnani does, with the same stand-in, the same
-wait for a first sound and one change of voice a call (`voice_links.KoyalLink`). What differs:
+Plivo's Koyal speaks some Clear voices (D-1151). The call opens two sockets, Koyal's and the Sarvam
+stand-in's, so a sentence moves across with no connection to wait for (`voice_worker/linked_voice.py`,
+`voice_links.py`).
 
+- One change of voice a call at the most. It comes back to Koyal only if the stand-in fails too, and a
+  caller connected again stays with the stand-in. A Studio stand-in is of the same gender as the voice.
+- The wait for a first sound is **Wait for a Koyal voice to start** (`own_loop_first_sound_ms`, 1200 unless
+  changed). While earlier words are still being heard, the wait runs to just before they end, so
+  nothing is given up that nobody would have noticed.
+- Once a call is on the stand-in its Koyal socket is closed, which frees the place for another call.
 - Koyal can cancel a sentence, and names each sentence its sound belongs to. An interruption cancels
   it and keeps the socket; sound still on its way is known by its name and dropped.
 - Plivo charges all the text it took, cancelled or not, so the report counts text when it is sent.

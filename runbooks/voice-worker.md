@@ -509,44 +509,6 @@ Parts that ring somebody are walked between 09:00 and 21:00 IST only, as for a c
 the last lines name them as not walked. What it cannot
 show is in `docs/VOICE-WORKER.md`, "What only a real account can show".
 
-## Gnani voices
-
-Gnani speaks more voices on the Clear level, on our own call loop only. They are off until you switch
-them on. Sarvam speaks if Gnani fails, so its key stays needed.
-
-1. **Key.** Platform configuration, Keys: save `gnani_api_key`, then Test. Nothing goes to Pipecat
-   Cloud: the loop is sent the key with each call.
-2. **Price.** Billing and pricing, engine minute prices: record Gnani's voice per 1,000 characters,
-   GST on their bill included. Their page said ₹18 per 10,000 characters before GST on 19 Dec 2026.
-   The Clear and Studio minutes of our own call loop must be recorded too.
-3. **Voices.** Voices: Refresh, Add voices, press play, switch on the ones to sell. A client sees only
-   the name.
-4. **Compare.** Voice comparison: Gnani beside Sarvam, blind, before choosing.
-5. **Make real test calls, before clients are told.** On the Gnani card of the Voices page, **Test on
-   chosen accounts**, Choose accounts: pick them by name. Only accounts we own or that agreed, because
-   their agents' words go to Gnani. Within a few seconds those accounts can choose and hear the Gnani
-   voices, and no other client sees them. Give one agent a Gnani voice, publish it, and ring it.
-   Listen for: a phone number, an amount, a date and a name; cutting in while it talks; and whether
-   the voice ever changes part-way.
-   Taking an account off is safe at any time: its next call speaks in Sarvam, and the card lists the
-   agents whose voice to change.
-6. **Tell clients.** A new company that receives agents' words needs 30 days' notice by email (data
-   agreement) and the legal pages changed. Then turn on **Clients have been told about Gnani**.
-7. **Measure**, from where the loop runs, with the line in "Measure the delay" and
-   `--voice engine:gnani-v3-lakshmi`. It also times both companies side by side: connecting, first
-   sound (median and worst), a run of sentences, and reopening after an interruption. This works
-   before the switch is on.
-8. **Switch on** for every client. The Gnani card says **Switch on** when nothing is missing.
-
-| What you see | What it means | What to do |
-|---|---|---|
-| Alarm `gnani_voice_stood_in` | A call changed to the Sarvam voice. Once a day for each reason | `key`: save a working key. `busy`: the next row. `credit`: add credit at Gnani. `slow`, `lost`, `error`: Gnani's side; if it goes on, switch Gnani off |
-| Alarm `gnani_places_short` | Calls at once are close to, or past, the connections our Gnani account has | Ask Gnani for more, then raise **Gnani calls at once**. Calls past it speak in Sarvam meanwhile |
-| Every Gnani call speaks in Sarvam | The switch is off and the account is not a test account, the key is gone, or the loop running is older than this release | The Gnani card; then deploy the loop |
-
-**To stop using Gnani at once**, turn the switch off and take every test account off. The next call speaks in Sarvam; nothing is
-republished. Set another voice on the agents when there is time.
-
 ## Koyal voices
 
 Plivo's Koyal speaks more voices on the Clear level, on our own call loop only. They are off until you
@@ -560,15 +522,20 @@ switch them on. Sarvam speaks if Koyal fails.
 2. **Price.** Engine minute prices: record Koyal per 1,000 characters WITH GST. Plivo said ₹0.65 plus
    18% on 19 Dec 2026, which is ₹0.767. The Clear and Studio minutes of our own call loop must be
    recorded too.
-3. **Voices.** Voices: Refresh, Add voices, press play, switch on the ones to sell. Telugu had two, Pavan
-   and Abhiram, both men. A voice speaks one language: a caller who moves to Hindi on a Telugu voice is
+3. **Voices.** Voices: Refresh, Add voices, press play, switch on the ones to sell. A client sees only
+   the name. Telugu had two, Pavan and Abhiram, both men. A voice speaks one language: a caller who moves to Hindi on a Telugu voice is
    answered in Sarvam's from then on.
-4. **Make real test calls, before clients are told.** Koyal card, **Test on chosen accounts**: pick an
-   account we own. Give one agent the voice, publish it, ring it. Listen for a phone number, an amount, a
-   date, English words inside Telugu, and cutting in while it talks.
+4. **Make real test calls, before clients are told.** On the Koyal card of the Voices page, **Test on
+   chosen accounts**: only accounts we own or that agreed, because their agents' words go to Plivo as
+   text. Within a few seconds they can choose and hear these voices, and no other client sees them. Give
+   one agent the voice, publish it, ring it. Listen for a phone number, an amount, a date, English words
+   inside Telugu, cutting in while it talks, and whether the voice ever changes part-way. Taking an
+   account off is safe at any time: its next call speaks in Sarvam, and the card lists the agents whose
+   voice to change.
 5. **Check the bill.** Spend, Voice cost model: each morning's row sets Plivo's count of characters beside
    ours. The second morning after the first call is the first with a gap.
-6. **Tell clients**, then turn on **Clients have been told about Koyal**, then **Switch on**.
+6. **Tell clients** by email, 30 days before, with the legal pages changed. Then turn on **Clients have
+   been told about Koyal**, then **Switch on**.
 
 | What you see | What it means | What to do |
 |---|---|---|
@@ -579,6 +546,13 @@ switch them on. Sarvam speaks if Koyal fails.
 | Alarm `koyal_model_gone` | Plivo stopped listing `koyal-v1` | Calls go to Sarvam when it stops answering. The developers change the model |
 | Alarm `koyal_dictionary_failed` or `koyal_dictionaries_full` | One client's names are not taught to Plivo | Calls go on and names are still written the way they are said. `full`: ask Plivo for more than 100 dictionaries |
 | Every Koyal call speaks in Sarvam | The switch is off and the account is not a test account, the token is gone, the agent's main language is not the voice's, or the loop running is older than this release | The Koyal card; then deploy the loop |
+
+**To stop using Koyal at once**, turn the switch off and take every test account off. The next call speaks
+in Sarvam; nothing is republished. Set another voice on the agents when there is time.
+
+**A voice whose id begins `gnani-`** is of the company we removed (D-1409). It is withdrawn: nobody is
+offered one. An agent, or an old version somebody restores, that still names one speaks in the Sarvam
+voice of the same gender, as an ordinary Clear call, and its next publish gives it a voice on offer.
 
 **Names.** Nothing to set up. The names an agent's script teaches ("Say these names exactly like this")
 go to Plivo by themselves, one dictionary for each client, named `whyb-<environment>-<client id>`.
@@ -664,7 +638,7 @@ image; only the far end is a stand-in: a phone on the same machine streams Plivo
 frames in real time, saying a few fixed lines (`apps/voice-worker/voice_worker/measure_lines.json`)
 in the agent's own voice. The agent belongs to a made-up business (`apps/api/worker/voice_measure.json`)
 and is composed by the publish's own code. Nothing is stored: no call, no report, no charge to a
-client. It does spend on our Sarvam, Google, Cartesia and Gnani keys, and says how much at the most before
+client. It does spend on our Sarvam, Google and Cartesia keys and our Plivo speech account, and says how much at the most before
 it runs.
 
 **1. Let it use the keys.** Platform configuration: turn on **Let our speed test use our keys**. Turn it off again when the measure is done (step 4);
@@ -934,7 +908,7 @@ What to do: pay at the address the alarm names. The company is asked again every
 themselves. Then open Balances in the admin console and type the new balance, because Gemini's and Sarvam's is
 our estimate. **Check now** asks at once.
 
-A voice company that runs out (Cartesia, Gnani) stops no call: a stand-in speaks.
+A voice company that runs out (Cartesia, or Plivo for Koyal) stops no call: a stand-in speaks.
 
 The estimate is what was last typed less what our ledgers say we used since, Google's 18% tax counted. It never
 stops a call. If it reads nothing left while calls go on, the typed figure was wrong: type it again.
@@ -965,7 +939,7 @@ Start from the call, not the log: open its page as an operator and read **How it
 | `loop_stuck`, then a start | The process stopped turning for half a minute and ended itself so Docker would start it again. The calls on it were lost | Keep the lines above it and open an issue |
 | `api_standing`, `said=refused` or `unreachable` | What our API said to the loop's secret has changed | `scripts/voice-loop-check.sh` |
 | `not_a_call` | Something opened the socket and did not speak as a carrier | A few are scanners. Every call: the carrier changed its first message |
-| `provider_failed`, `part=hearing` or `speaking`, `usable=false` | Sarvam, Cartesia or Gnani refused us or stayed down | Check that key in the console and the provider's status page. The caller was told and let go |
+| `provider_failed`, `part=hearing` or `speaking`, `usable=false` | Sarvam, Cartesia or Plivo refused us or stayed down | Check that key in the console and the provider's status page. The caller was told and let go |
 | `provider_failed`, `part=thinking`; calls end `provider_failed` | Gemini failed twice in a row, twice | The Gemini key, its quota, then Google's status page. With `category=invalid_request` Google refused the request itself: `--shapes` under "Measure the delay" says what |
 | `model_asked_beside`, often | Gemini is slow to begin, and the question is asked again beside it. `why` is `slow`, `late`, or what it failed with | Nothing: the caller did not wait. On most turns for hours: Google's status page |
 | `recording_failed`, then `gave_up` for `recording` | The store did not take the audio | The signed address has expired or the store is down. The call is billed and its transcript kept |
