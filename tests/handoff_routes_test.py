@@ -591,6 +591,36 @@ async def test_nobody_is_messaged_until_a_save_said_they_agreed() -> None:
         assert await agreed(client, members=[ravi, priya]) == [False, False]
 
 
+async def test_the_same_answer_saved_again_is_not_written_down_twice() -> None:
+    """The page sends the box with every save, so each later change of hours would add an entry for
+    everybody listed. Somebody new on the list is still written down."""
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001")
+    priya = await _member(tenant_id, "Priya", "+919000000002")
+    path = f"/v1/agents/{agent_id}/handoff"
+
+    async def entries(client: AsyncClient, *members: dict[str, Any]) -> int:
+        save = {"enabled": True, "members": list(members), "whatsapp_agreed": True}
+        saved = await client.put(path, json={**save, "whatsapp_notice": notice}, headers=headers)
+        assert saved.status_code == 200, saved.text
+        assert all(m["whatsapp_agreed"] for m in saved.json()["members"])
+        async with tenant_session(tenant_id) as session:
+            count = await session.scalar(
+                text(
+                    "SELECT count(*) FROM audit_log WHERE tenant_id = :t "
+                    "AND action = 'handoff.whatsapp_agreed'"
+                ),
+                {"t": tenant_id},
+            )
+        return int(count or 0)
+
+    async with _client() as client:
+        notice = (await client.get(path, headers=headers)).json()["whatsapp_notice"]["version"]
+        assert await entries(client, ravi) == 1
+        assert await entries(client, ravi) == 1
+        assert await entries(client, ravi, priya) == 2
+
+
 async def test_a_past_urgent_call_says_who_was_rung_and_who_took_it() -> None:
     tenant_id, agent_id, headers = await _account()
     people = [
