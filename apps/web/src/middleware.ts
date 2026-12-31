@@ -71,12 +71,12 @@ export function middleware(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  // Every document, but not the static/image asset paths (which are immutable and served
-  // without a nonce) or the favicon — matching Next's own recommended matcher so the nonce
-  // is generated once per real navigation, not per asset.
+  // Every document, but not the folders that hold only files, so the nonce is generated once per
+  // real navigation. By folder and not by a file's ending, as Next's own example does it: a page
+  // whose address ends in `.png` (`/c/<slug>/leads/x.png`) is still a page.
   matcher: [
     {
-      source: "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp)$).*)",
+      source: "/((?!_next/static/|_next/image|brand/|icons/|favicon\\.ico$).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
