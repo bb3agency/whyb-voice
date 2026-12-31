@@ -921,11 +921,8 @@ describe("one campaign's page", () => {
     await screen.findByText("What people said");
     // How the counts are made sits behind the heading's info button, not on the page.
     expect(screen.getByRole("button", { name: "About What people said" })).toBeTruthy();
-    expect(container.textContent).toContain("How it ended, per person");
-    expect(container.textContent).toContain("Onboarded");
-    expect(container.textContent).toContain("None of these");
-    expect(container.textContent).toContain("Registered on the app");
-    expect(container.textContent).toContain("Not given");
+    expect(screen.getByRole("region", { name: "How it ended" }).textContent).toBe("How it endedOnboardedAll 2 people1 ended as none of these");
+    expect(screen.getByRole("region", { name: "Registered on the app" }).textContent).toBe("Registered on the appYesAll 2 who said1 did not say");
     expect(screen.getByRole("button", { name: "All its leads" })).toBeTruthy();
     // Counted as the Leads tab beside it counts them, not everybody the campaign called.
     expect(container.textContent).toContain("Showing 1 of 3, goals reached first.");

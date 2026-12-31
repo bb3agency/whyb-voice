@@ -21,6 +21,7 @@ import { formatWholeINR } from "@/lib/numberDisplay";
 import { useFromHere } from "@/lib/useWayBack";
 
 import { FoldSection } from "./FoldSection";
+import { AnswerCards, ResultTiles, type Question } from "./OutcomeCards";
 
 /** The outcome of one person, in the owner's words. Shared with the people table. */
 export const OUTCOME_WORDS: Record<ContactOutcome, string> = {
@@ -222,7 +223,9 @@ export function CampaignResults({
     );
   }
   const r = results.data;
-  const tags = Object.entries(r.outcome_tags).sort((a, b) => b[1] - a[1]);
+  const tags = Object.entries(r.outcome_tags)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1]);
   const sentiment = Object.entries(r.sentiment).filter(([, n]) => n > 0);
   return (
     <>
@@ -266,16 +269,13 @@ export function CampaignResults({
           ) : (
             <div className="space-y-4">
               {tags.length > 0 && (
-                <dl className="gap-x-10 divide-y divide-line border-y border-line">
-                  {tags.map(([tag, count]) => (
-                    <div key={tag} className="flex items-baseline justify-between gap-3 py-2 text-body">
-                      <dt className="text-ink">{outcomeLabel(tag)}</dt>
-                      <dd className="tabular-nums text-ink-muted">{formatCount(count)}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <ResultTiles
+                  tags={r.outcome_tags}
+                  callsHref={(outcome) => href(`/c/${slug}/calls?campaign_id=${campaignId}&outcome=${encodeURIComponent(outcome)}`)}
+                />
               )}
-              {sentiment.length > 0 && (
+              {/* One mood for everybody tells nobody anything. */}
+              {sentiment.length > 1 && (
                 <p className="text-meta text-ink-muted">
                   Mood:{" "}
                   {sentiment.map(([s, n]) => `${sentimentWord(s)} ${formatCount(n)}`).join(" · ")}
@@ -324,67 +324,42 @@ export function CampaignResults({
 /**
  * WHAT PEOPLE SAID (D-905): the agent's own outcomes and each choice the agent asks about,
  * counted over the people it spoke to. Each person counts once, by their latest answered
- * call (D-913), so a call-back does not count them twice. "Not given" is shown beside the
- * choices so a short list of answers is not read as everyone's answer.
+ * call (D-913), so a call-back does not count them twice. Each card also says how many did not
+ * answer, so that a few answers are not read as everyone's.
  */
 function Answers({ results }: { results: Results }) {
   const outcomes = results.business_outcomes;
   const fields = results.fields.filter((field) => field.values.some((v) => v.count > 0) || field.not_captured > 0);
   if (outcomes.length === 0 && fields.length === 0) return null;
+  const questions: Question[] = [
+    ...(outcomes.length > 0
+      ? [
+          {
+            // Apart from the fields' own keys, which a business may name anything.
+            key: "ending:",
+            title: "How it ended",
+            answers: outcomes,
+            silent: { count: results.business_outcomes_unset, words: "ended as none of these" },
+            about: "ending" as const,
+          },
+        ]
+      : []),
+    ...fields.map((field) => ({
+      key: `field:${field.key}`,
+      title: field.label,
+      answers: field.values.map(({ value, count }) => ({ key: value, label: value, count })),
+      silent: { count: field.not_captured, words: "did not say" },
+      about: "answer" as const,
+    })),
+  ];
   return (
     <Section
       title="What people said"
       headingLevel={3}
       info={<p>Each person counts once, by their latest answered call.</p>}
     >
-      <div className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2">
-        {outcomes.length > 0 && (
-          <CountList
-            title="How it ended, per person"
-            rows={outcomes.map((o) => ({ key: o.key, label: o.label, count: o.count }))}
-            rest={{ label: "None of these", count: results.business_outcomes_unset }}
-          />
-        )}
-        {fields.map((field) => (
-          <CountList
-            key={field.key}
-            title={field.label}
-            rows={field.values.map((v) => ({ key: v.value, label: v.value, count: v.count }))}
-            rest={{ label: "Not given", count: field.not_captured }}
-          />
-        ))}
-      </div>
+      <AnswerCards questions={questions} />
     </Section>
-  );
-}
-
-function CountList({
-  title,
-  rows,
-  rest,
-}: {
-  title: string;
-  rows: { key: string; label: string; count: number }[];
-  rest: { label: string; count: number };
-}) {
-  return (
-    <div className="min-w-0 space-y-2">
-      <h4 className="text-body font-semibold text-ink">{title}</h4>
-      <dl className="divide-y divide-line border-y border-line">
-        {rows.map((row) => (
-          <div key={row.key} className="flex items-baseline justify-between gap-3 py-2 text-body">
-            <dt className="min-w-0 break-words text-ink">{row.label}</dt>
-            <dd className="shrink-0 tabular-nums text-ink-muted">{formatCount(row.count)}</dd>
-          </div>
-        ))}
-        {rest.count > 0 && (
-          <div className="flex items-baseline justify-between gap-3 py-2 text-body">
-            <dt className="min-w-0 text-ink-muted">{rest.label}</dt>
-            <dd className="shrink-0 tabular-nums text-ink-muted">{formatCount(rest.count)}</dd>
-          </div>
-        )}
-      </dl>
-    </div>
   );
 }
 
