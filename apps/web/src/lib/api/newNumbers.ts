@@ -17,7 +17,6 @@ type Schemas = components["schemas"];
 export type ClientJourney = Schemas["JourneyOut"];
 export type ClientJourneys = Schemas["JourneysOut"];
 export type JourneyDetail = Schemas["JourneyDetailOut"];
-export type JourneyNumber = Schemas["JourneyNumberOut"];
 export type JourneyStep = ClientJourney["step"];
 export type NumberEngine = NonNullable<ClientJourney["engine"]>;
 export type CertificateKind = NonNullable<ClientJourney["certificate_wanted"]>;

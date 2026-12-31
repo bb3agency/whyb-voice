@@ -36,11 +36,6 @@ export type DraftFrame = components["schemas"]["CopilotDraftEvent"];
 /** Stop's answer: the same for every run id. */
 export type StopOut = components["schemas"]["CopilotStopOut"];
 
-/** `event: stopped`: the last frame after a Stop; no `done` follows it. */
-export interface StoppedFrame {
-  reason: string;
-}
-
 /** One row a read tool listed (`step.results.items`). */
 export interface StepResultItem {
   title: string;

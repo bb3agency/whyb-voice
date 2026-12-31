@@ -12,11 +12,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CopilotDock } from "@/components/copilot/CopilotDock";
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
-import { ToggleSwitch } from "@/components/ui";
 import { type Session } from "@/lib/api/client";
-import { clickByAccessibleName, fillById } from "@/lib/copilot/dom";
 import { fallbackRoute, fallbackTitle } from "@/lib/copilot/fallback";
-import { applyByPaths, setByPath } from "@/lib/copilot/paths";
 import { redactForWire } from "@/lib/copilot/redaction";
 import {
   useCopilotSurface,
@@ -97,8 +94,12 @@ function DraftScreen({
     ],
     apply: (items) =>
       setDraft((current) =>
-        applyByPaths(current, items, (id) =>
-          id.startsWith("t-") ? id.slice(2) : null,
+        items.reduce(
+          (next, item) => ({
+            ...next,
+            [item.field_id.slice("t-".length)]: String(item.value),
+          }),
+          current,
         ),
       ),
   });
@@ -433,70 +434,6 @@ describe("applying a fill", () => {
     expect((screen.getByLabelText("Opens") as HTMLInputElement).value).toBe(
       "10:30",
     );
-  });
-
-  it("lands through the NATIVE-SETTER path on a controlled input", async () => {
-    // The last resort (`lib/copilot/dom.ts`): a plain `el.value = x` updates nothing,
-    // because React skips the change when its own tracker already matches.
-    render(<DraftScreen />);
-    const input = screen.getByLabelText("Business name") as HTMLInputElement;
-    await act(async () => {
-      expect(fillById("t-name", "Front desk")).toBe(true);
-    });
-    expect(input.value).toBe("Front desk");
-  });
-
-  it("reports a miss rather than throwing when the control is not on the page", () => {
-    render(<DraftScreen />);
-    expect(fillById("t-nothing", "x")).toBe(false);
-  });
-
-  it("DRIVES A ToggleSwitch BY `.click()`, found by its accessible name", () => {
-    // `ToggleSwitch` is an `sr-only` checkbox whose label WRAPS it with no `htmlFor`, so
-    // there is no id to look up — and React delegates a checkbox's `onChange` from a
-    // `click`, so dispatching `input` on it would update nothing.
-    function Switches() {
-      const [recording, setRecording] = useState(false);
-      const [disclosure, setDisclosure] = useState(false);
-      return (
-        <>
-          <ToggleSwitch
-            label="Recording notice"
-            checked={recording}
-            onChange={setRecording}
-          />
-          <ToggleSwitch
-            label="AI disclosure"
-            checked={disclosure}
-            onChange={setDisclosure}
-          />
-          <p>{`recording=${recording} disclosure=${disclosure}`}</p>
-        </>
-      );
-    }
-    render(<Switches />);
-    expect(clickByAccessibleName("AI disclosure", true)).toBe(true);
-    // The OTHER switch is untouched: matching is by the label's leading text, so two
-    // switches on one screen cannot be confused for each other.
-    expect(screen.getAllByText("recording=false disclosure=true").length).toBe(
-      1,
-    );
-    // Already in the wanted state: reported as landed, and nothing is clicked.
-    expect(clickByAccessibleName("AI disclosure", true)).toBe(true);
-    expect(screen.getAllByText("recording=false disclosure=true").length).toBe(
-      1,
-    );
-  });
-});
-
-describe("setByPath", () => {
-  it("returns the ORIGINAL object when the path does not exist, so nothing re-renders", () => {
-    const draft = { services: [{ name: "Consultation" }] };
-    expect(setByPath(draft, "services.9.name", "x")).toBe(draft);
-    expect(setByPath(draft, "constructor", "x")).toBe(draft);
-    expect(setByPath(draft, "services.0.name", "Scan")).toEqual({
-      services: [{ name: "Scan" }],
-    });
   });
 });
 

@@ -300,81 +300,15 @@ export function assertScreenRendered(container: Element, screen: string): void {
  * router, which is the failure mode a hand-written sweep always has.
  */
 export const UNSWEPT_SCREENS: Record<string, string> = {
-  // CLOSED BY: deleting the page once every screen is converted.
-  "look-kit/page.tsx":
-    "a development-only sample of the WHYB kit (D-1129) that answers 404 in a build; the pieces are swept on the screens that use them",
-  ...Object.fromEntries(
-    ["credits", "usage", "spend", "invoice"].map((retired) => [
-      `c/[slug]/${retired}/page.tsx`,
-      // D-525 folded the four money screens into `c/[slug]/billing` and left these four
-      // files as SERVER REDIRECTS (`lib/billingRedirect.ts`) so that every link already
-      // in the world still lands on the tab it meant. A redirect renders no markup at
-      // all — `redirect()` answers the request — so there is no subtree for axe to scan,
-      // and rendering one under jsdom throws `NEXT_REDIRECT` rather than producing a
-      // page. What they redirect TO is swept: `c/[slug]/billing/page.tsx`.
-      // CLOSED BY: deleting these files, which is a decision about old links and not
-      // about accessibility.
-      "a server redirect into c/[slug]/billing (D-525) — it renders no markup to scan",
-    ]),
-  ),
-  ...Object.fromEntries(
-    ["test", "script"].map((tab) => [
-      `c/[slug]/agents/[agentId]/${tab}/page.tsx`,
-      // D-748 folded the Test page and D-825 the script builder into the agent page, and
-      // left these files as server redirects to its tabs (`[agentId]/tabRedirect.ts`).
-      // CLOSED BY: deleting these files, a decision about old links.
-      "a server redirect into a tab of the agent page (D-825) — it renders no markup to " +
-        "scan, and under jsdom `redirect()` throws `NEXT_REDIRECT`. What it redirects TO is " +
-        "swept: the agent page under `section=training` and `section=opening`.",
-    ]),
-  ),
-  ...Object.fromEntries(
-    ["spoken-style", "call-words", "call-lines"].map((old) => [
-      `admin/ops/${old}/page.tsx`,
-      // CLOSED BY: deleting these files, a decision about old links.
-      "a server redirect into admin/ops/how-agents-speak (D-1137) — it renders no markup to " +
-        "scan, and under jsdom `redirect()` throws `NEXT_REDIRECT`. What it redirects TO is swept.",
-    ]),
-  ),
   // CLOSED BY: nothing to close while it only calls `notFound()`.
   "c/[slug]/[...missing]/page.tsx":
     "an address that names no screen: it answers with app/c/[slug]/not-found.tsx, which tests/clientFrame.test.tsx scans",
   "admin/[...missing]/page.tsx":
     "an address that names no screen: it answers with app/admin/not-found.tsx, which tests/routeLoading.test.tsx scans",
-  "c/[slug]/verification/page.tsx": (
-    "a server redirect into c/[slug]/verify-business (D-875), where what we hold about the " +
-    "business sits beside the steps that change it — it renders no markup to scan, and " +
-    "under jsdom `redirect()` throws `NEXT_REDIRECT`. What it redirects TO is swept. " +
-    "CLOSED BY: deleting the file, a decision about old links."
-  ),
   "login/page.tsx": (
     "a server redirect into auth/sign-in for the address people and old links guess — it " +
     "renders no markup to scan, and under jsdom `permanentRedirect()` throws. What it " +
     "redirects TO is swept. CLOSED BY: deleting the file, a decision about old links."
-  ),
-  "c/[slug]/setup/page.tsx": (
-    "a server redirect into c/[slug]/settings/business?mode=steps: Business setup is the " +
-    "business profile asked one question at a time, a mode of that screen — it renders no " +
-    "markup to scan, and under jsdom `redirect()` throws `NEXT_REDIRECT`. What it redirects " +
-    "TO is swept under `mode=steps`. CLOSED BY: deleting the file, a decision about old links."
-  ),
-  "c/[slug]/setup/existing-number/page.tsx": (
-    "a server redirect into c/[slug]/phone-number/existing-number, where the existing-number " +
-    "guide lives beside Phone numbers — it renders no markup to scan. What it redirects TO is " +
-    "swept. CLOSED BY: deleting the file, a decision about old links."
-  ),
-  "c/[slug]/settings/phone-numbers/page.tsx": (
-    "a server redirect into c/[slug]/phone-number?section=existing: forwarding the client's " +
-    "own number is a section of Phone numbers — it renders no markup to scan. What it " +
-    "redirects TO is swept under `section=existing`. CLOSED BY: deleting the file, a " +
-    "decision about old links."
-  ),
-  "c/[slug]/settings/call-handling/page.tsx": (
-    "a server redirect into c/[slug]/agents (founder, 27 Oct 2026: call handling is set on " +
-    "each agent's Settings, for that agent or all of them) — it renders no markup to scan, " +
-    "and under jsdom `permanentRedirect()` throws `NEXT_REDIRECT`. What it redirects TO is " +
-    "swept: the agents list and the agent page under `section=settings`. CLOSED BY: " +
-    "deleting the file, a decision about old links."
   ),
   // One client's tab with every row folded. The same tab is scanned at the address of each of its rows,
   // where the folded ones stand beside the open one.

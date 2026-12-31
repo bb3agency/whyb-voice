@@ -2,7 +2,7 @@
 
 The look is already built and switched off. A route wears it once it is listed in `CONVERTED`
 (`apps/web/src/lib/look.ts`): canvas, white menu, short bar, colours, chips, buttons, dialogs and tables then
-change by themselves. You do the layout. See every piece at `/look-kit` (development only) and the picture in
+change by themselves. You do the layout. The pieces are in `docs/design/KIT.md` and the picture in
 `reference.png`.
 
 ## What must never change

@@ -48,5 +48,3 @@ export const HUBS = {
       "request needs.",
   },
 } as const;
-
-export type HubPath = keyof typeof HUBS;

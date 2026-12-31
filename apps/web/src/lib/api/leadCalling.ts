@@ -18,7 +18,6 @@ type Schemas = components["schemas"];
 
 export type LeadCalling = Schemas["LeadCallingOut"];
 export type LeadCallingInput = Schemas["LeadCallingIn"];
-export type HeldLead = Schemas["HeldLeadOut"];
 export type HeldLeads = Schemas["HeldLeadsOut"];
 export type Released = Schemas["ReleasedOut"];
 

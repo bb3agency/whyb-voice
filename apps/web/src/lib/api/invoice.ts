@@ -56,7 +56,6 @@ type Schemas = components["schemas"];
 export type Invoice = Schemas["InvoiceOut"];
 /** The operator's copy: `Invoice` plus `document_blockers`. Admin realm only. */
 export type AdminInvoice = Schemas["AdminInvoiceOut"];
-export type InvoiceLineItem = Schemas["InvoiceLineItemOut"];
 
 
 /** The month query string both realms share, so neither can key its cache differently. */

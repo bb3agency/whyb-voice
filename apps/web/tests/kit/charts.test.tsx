@@ -5,9 +5,7 @@ import { ActivityHeatmap } from "@/components/arc/activity-heatmap";
 import { BarChart } from "@/components/arc/bar-chart";
 import { BrushChart } from "@/components/arc/brush-chart";
 import { formatCompact, istShortDay, niceTicks } from "@/components/arc/chart-core";
-import { Countdown, formatRemaining } from "@/components/arc/countdown";
 import { DonutChart } from "@/components/arc/donut-chart";
-import { Gauge } from "@/components/arc/gauge";
 import { LineChart } from "@/components/arc/line-chart";
 import { Ridgeline } from "@/components/arc/ridgeline";
 import { Sparkline } from "@/components/arc/sparkline";
@@ -15,13 +13,12 @@ import { StatsBand } from "@/components/arc/stats-band";
 import { Timeline, TimelineItem } from "@/components/arc/timeline";
 import { UsageMeter } from "@/components/arc/usage-meter";
 import { Metric } from "@/components/console/metric";
-import { ChartsSection } from "@/app/admin/ops/kit/sections/charts";
 
 /**
  * The kit's charts and figures (docs/design/KIT.md, "Charts and figures"). What is held
  * here is what a screen relies on without restating it: the data is readable as a table,
- * every state says something in words, money and counts read the Indian way, and a score
- * or allowance is a real meter with its value in words.
+ * every state says something in words, money and counts read the Indian way, and an
+ * allowance is a real meter with its value in words.
  */
 
 describe("chart helpers", () => {
@@ -189,24 +186,6 @@ describe("Ridgeline", () => {
   });
 });
 
-describe("Gauge", () => {
-  it("is a meter whose value is said with its band", () => {
-    render(<Gauge value={64} label="Readiness" fixes={[{ id: "q", label: "Answer 3 questions", points: 12, href: "/x" }]} />);
-    const meter = screen.getByRole("meter", { name: "Readiness" });
-    expect(meter.getAttribute("aria-valuenow")).toBe("64");
-    expect(meter.getAttribute("aria-valuetext")).toBe("64 out of 100, Nearly there");
-    expect(screen.getByRole("link", { name: /Answer 3 questions/ }).getAttribute("href")).toBe("/x");
-  });
-
-  it("never shows a missing score as zero", () => {
-    render(<Gauge value={null} label="Readiness" pendingText="Run a practice test to get a score" fixes={[]} allDoneText="Nothing left to fix." />);
-    // Not a meter at all until there is a reading: an image named by why there is none.
-    expect(screen.queryByRole("meter")).toBeNull();
-    expect(screen.getByRole("img", { name: "Readiness: Run a practice test to get a score" })).toBeTruthy();
-    expect(screen.getByText("Nothing left to fix.")).toBeTruthy();
-  });
-});
-
 describe("UsageMeter", () => {
   it("reads the caller's own figures and caps the bar at the limit", () => {
     render(<UsageMeter label="Spending cap" used={5200} limit={5000} usedText="₹5,200.00" limitText="₹5,000.00" overTone="danger" />);
@@ -257,29 +236,6 @@ describe("Timeline", () => {
   });
 });
 
-describe("Countdown", () => {
-  it("words the time left and drops seconds past an hour", () => {
-    expect(formatRemaining(45)).toBe("45 s");
-    expect(formatRemaining(125)).toBe("2 min 5 s");
-    expect(formatRemaining(2 * 3600 + 14 * 60 + 9)).toBe("2 h 14 min");
-    expect(formatRemaining(90000)).toBe("1 d 1 h");
-  });
-
-  it("corrects a device clock that is wrong by the server's own now", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-10-24T10:00:00Z"));
-    // The server says it is already 10:50, so a 11:00 target is ten minutes away, not an hour.
-    render(<Countdown target="2026-10-24T11:00:00Z" serverNow="2026-10-24T10:50:00Z" />);
-    expect(screen.getByRole("timer").textContent).toBe("10 min 0 s");
-    vi.useRealTimers();
-  });
-
-  it("says the caller's done sentence once the target has passed", () => {
-    render(<Countdown target="2020-01-01T00:00:00Z" doneText="Trial has ended" />);
-    expect(screen.getByRole("timer").textContent).toBe("Trial has ended");
-  });
-});
-
 describe("BrushChart", () => {
   it("moves its window from the keyboard and shows only that window in detail", () => {
     const onRangeChange = vi.fn();
@@ -303,13 +259,5 @@ describe("BrushChart", () => {
     expect(rows).toHaveLength(5);
     fireEvent.keyDown(screen.getByRole("slider", { name: "End of the shown period" }), { key: "End" });
     expect(onRangeChange).toHaveBeenLastCalledWith([0, 4]);
-  });
-});
-
-describe("the kit page's charts section", () => {
-  it("renders every specimen without throwing", () => {
-    render(<ChartsSection />);
-    expect(screen.getByRole("heading", { name: "Charts and figures" })).toBeTruthy();
-    expect(screen.getAllByRole("figure").length).toBeGreaterThan(8);
   });
 });

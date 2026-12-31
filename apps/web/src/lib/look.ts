@@ -51,9 +51,6 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/oauth" },
 ];
 
-/** The kit on one page (`app/look-kit`), which answers 404 outside development. */
-const DEVELOPMENT_ONLY: readonly LookRoute[] = process.env.NODE_ENV === "development" ? [{ path: "/look-kit" }] : [];
-
 const segments = (path: string) => path.split("/").filter(Boolean);
 
 // Segment by segment, never `includes()`: an account may be called what a screen is called.
@@ -70,7 +67,7 @@ export function lookIn(routes: readonly LookRoute[], pathname: string | null | u
 }
 
 export function lookFor(pathname: string | null | undefined): Look | undefined {
-  return lookIn([...CONVERTED, ...DEVELOPMENT_ONLY], pathname);
+  return lookIn(CONVERTED, pathname);
 }
 
 export function useLook(): Look | undefined {

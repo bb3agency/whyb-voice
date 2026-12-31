@@ -487,8 +487,7 @@ function ChoiceForm({
    *
    * ONE fillable control — the radio group — applied through `setChoice`, the same
    * setter every row already calls. The DOM is not touched: these rows are `sr-only`
-   * radios inside choice cards, which is exactly the shape `lib/copilot/dom.ts` warns
-   * about, and there is no reason to go near it when the state is right here.
+   * radios inside choice cards, which a value written onto the node does not change.
    *
    * `""` IS THE PLATFORM DEFAULT, not an empty answer: the API's two-way choice is a
    * model id or `null`, and `null` means "follow whatever the platform is on". The

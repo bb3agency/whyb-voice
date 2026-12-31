@@ -60,7 +60,6 @@ export type ClearCompanyKey = "gnani" | "koyal";
 export type MaynaHearing = Schemas["MaynaHearingOut"];
 export type FetchPreviewIn = Schemas["FetchPreviewIn"];
 export type HostedVoiceAgents = Schemas["HostedVoiceAgentsOut"];
-export type CloneConsentRecord = Schemas["CloneConsentOut"];
 export type VoiceTagsIn = Schemas["SetVoiceTagsIn"];
 export type VoiceTone = HostedVoice["tones"][number];
 export type VoiceGenderTag = NonNullable<HostedVoice["gender_tag"]>;

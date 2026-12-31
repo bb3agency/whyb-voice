@@ -23,7 +23,6 @@ type Schemas = components["schemas"];
 
 export type AdminComplaint = Schemas["AdminComplaintOut"];
 export type AdminComplaintDetail = Schemas["AdminComplaintDetailOut"];
-export type ConsentEvidence = Schemas["ConsentEvidenceOut"];
 export type Complaint = Schemas["ComplaintOut"];
 
 const ADMIN_BASE = "/v1/admin/call-complaints";

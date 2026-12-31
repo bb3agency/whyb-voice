@@ -41,7 +41,6 @@ export type AgentCallHandling = Schemas["AgentCallHandlingOut"];
 export type AgentCallHandlingIn = Schemas["AgentCallHandlingIn"];
 export type OrganizationCallHandling = Schemas["OrganizationCallHandlingOut"];
 export type OrganizationCallHandlingIn = Schemas["OrganizationCallHandlingIn"];
-export type AgentOwnCallHandling = Schemas["AgentOwnCallHandlingOut"];
 export type CallHandlingSource = AgentCallHandling["turn_silence_source"];
 export type AllAgentsCallHandlingIn = Schemas["AllAgentsCallHandlingIn"];
 export type AllAgentsCallHandling = Schemas["AllAgentsCallHandlingOut"];

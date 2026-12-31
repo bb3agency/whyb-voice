@@ -29,7 +29,6 @@ type Schemas = components["schemas"];
 export type Knows = Schemas["KnowsOut"];
 export type PinnedNotYetOn = Schemas["PinnedNotYetOut"];
 export type Fact = Schemas["FactOut"];
-export type KnownItem = Schemas["KnownItemOut"];
 export type Teaching = Schemas["TeachingOut"];
 export type TeachItem = Schemas["TeachItemIO"];
 export type TestCase = Schemas["TestCaseOut"];

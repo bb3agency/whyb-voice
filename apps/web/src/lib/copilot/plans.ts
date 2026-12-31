@@ -19,7 +19,6 @@ import { formatINR } from "@/lib/numberDisplay";
 type Schemas = components["schemas"];
 
 export type CopilotPlanOut = Schemas["CopilotPlanOut"];
-export type CopilotPlanTargetOut = Schemas["CopilotPlanTargetOut"];
 export type CopilotPlanTargetPageOut = Schemas["CopilotPlanTargetPageOut"];
 export type CopilotPlanPageOut = Schemas["CopilotPlanPageOut"];
 export type PlanStatus = CopilotPlanOut["status"];

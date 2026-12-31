@@ -44,7 +44,6 @@ type Schemas = components["schemas"];
 export type DeletionRequest = Schemas["DeletionRequestOut"];
 export type DeletionRequestAccepted = Schemas["DeletionRequestAcceptedOut"];
 export type ErasureProof = Schemas["ErasureProofOut"];
-export type ErasureLimitation = Schemas["ErasureLimitationOut"];
 
 /**
  * The subject access document, and one row of the erasure register.

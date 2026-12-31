@@ -359,7 +359,7 @@ and it is the half a test can drive without a render.
 
 `components/interior/**` — the behavioural primitives, each with a headless hook and a
 rendered component: `Tabs`, `Dropdown`, `Pagination`, `LoadMore`, `ShowMore`,
-`CollapsibleBanner`, `StickyHeader`, `WizardSteps`, `TaskSteps`, `TreeView`, `OtpInput`,
+`CollapsibleBanner`, `StickyHeader`, `TaskSteps`, `TreeView`, `OtpInput`,
 `FloatingLabelInput`, `LoadingButton`, `ProgressBar`, `SkeletonSwap`, `StreamingText`,
 `LiveActivity`, `NewItemsPill`, `ToastProvider`/`useToast`.
 

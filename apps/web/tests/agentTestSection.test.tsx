@@ -8,7 +8,7 @@ import {
   headlineOf,
   isFixable,
   languageOf,
-  lastRunLine,
+  lastRunScore,
   nextStepOf,
   progressOf,
   triesLine,
@@ -602,12 +602,6 @@ describe("the Training tab's default view stays short", () => {
     expect(shownLines(container)).toEqual([long, "Open"]);
   });
 
-  it("keeps the folded Practice callers line short", () => {
-    const counts = countsOf([PRICE, FLAKY, OFF, STOP, PERSON, HOURS]);
-    expect(lastRunLine(counts, true)).toBe("1 of 4 OK, 1 to check, fixes ready");
-    expect(lastRunLine(counts, true).length).toBeLessThanOrEqual(LINE_MAX);
-  });
-
   it("shows fixes ready under the limit too, apart from the review the owner opened", async () => {
     const { container } = await page(tests(run({ improvement })), { "/v1/agents/agent-1/script": noReply() });
     await screen.findByText("Pip's fixes are below.");
@@ -632,8 +626,8 @@ describe("test copy", () => {
     const onlyRules = run({ results: [HOURS_RULE, STOP] });
     expect(headlineOf(onlyRules).title).toBe("1 of 1 OK");
     expect(headlineOf(onlyRules).tone).toBe("ok");
-    expect(lastRunLine(countsOf(onlyRules.results), true)).toBe("1 of 1 OK, fixes ready");
-    expect(lastRunLine(countsOf([STOP]), false)).toBe("Nothing to score");
+    expect(lastRunScore(countsOf(onlyRules.results))).toEqual({ right: 1, of: 1 });
+    expect(lastRunScore(countsOf([STOP]))).toEqual({ right: 0, of: 0 });
   });
 
   it("counts the owner's score without the rules or our side", () => {
@@ -669,7 +663,7 @@ describe("test copy", () => {
     const check = { ...HOURS, key: "rule-check", probe: "partial_number", counted: false };
     expect(headlineOf(run({ results: [HOURS, check] })).title).toBe("All 2 OK");
     // The folded row says the same number as the card it opens to.
-    expect(lastRunLine(countsOf([HOURS, check]), false)).toBe("All 2 OK");
+    expect(lastRunScore(countsOf([HOURS, check]))).toEqual({ right: 2, of: 2 });
     const same = run({ comparison: { with_run: "a", with_version: 12, fixed: 0, broken: 0, still: 1, same: 1, new: 0, same_script: true } });
     // Nothing moved: the score leads and "Same as last time" is said once, underneath.
     expect(headlineOf(same).title).toBe("1 of 2 OK");

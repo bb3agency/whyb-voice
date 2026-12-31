@@ -48,8 +48,8 @@ Two things are NOT derived, deliberately, and each is checked in the way it can 
   from. What the guard enforces is that every screen HAS the field, so a new screen cannot
   arrive with an empty vocabulary and be undiscoverable by the only words a client uses.
 * **The permission.** A screen refuses a role in its own page component, not in the nav
-  (the sidebar shows every entry to everybody — see `spend/page.tsx`, which says so). The
-  guard reads the one shape that IS decidable: the whole-screen refusal
+  (the sidebar shows every entry to everybody). The guard reads the one shape that IS
+  decidable: the whole-screen refusal
   `const refused = me.data !== undefined && !me.data.permissions.includes("X")`, which is
   how the seven gated screens in this console spell it. A screen with that line must
   declare X here; a screen without it must declare none. A control INSIDE a screen

@@ -3,19 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Agent } from "@/lib/api/agents";
 
-const permanentRedirect = vi.fn((to: string) => {
-  throw new Error(`NEXT_REDIRECT ${to}`);
-});
 const replace = vi.fn();
 let search = new URLSearchParams("");
 
 vi.mock("next/navigation", () => ({
-  permanentRedirect: (to: string) => permanentRedirect(to),
   useSearchParams: () => search,
   useRouter: () => ({ replace }),
 }));
 
-const { default: CallHandlingRedirect } = await import("@/app/c/[slug]/settings/call-handling/page");
 const { useOpenOnlyAgentSettings } = await import("@/app/c/[slug]/agents/openSettings");
 
 /**
@@ -23,28 +18,8 @@ const { useOpenOnlyAgentSettings } = await import("@/app/c/[slug]/agents/openSet
  * agent's Settings. Old links land on the agents list, which steps straight to the agent's
  * Settings when there is only one.
  */
-async function landing(query: Record<string, string | string[] | undefined>): Promise<string> {
-  permanentRedirect.mockClear();
-  await expect(
-    CallHandlingRedirect({ params: Promise.resolve({ slug: "acme" }), searchParams: Promise.resolve(query) }),
-  ).rejects.toThrow("NEXT_REDIRECT");
-  return permanentRedirect.mock.calls[0][0];
-}
-
 const agent = (id: string): Pick<Agent, "id"> => ({ id });
 const plain = (path: string) => path;
-
-describe("the retired call handling page", () => {
-  it("lands, permanently, on the agents list asking for call handling", async () => {
-    expect(await landing({})).toBe("/c/acme/agents?open=call-handling");
-  });
-
-  it("carries the view-as marker and every other parameter", async () => {
-    expect(await landing({ view: "admin", tag: ["a", "b"] })).toBe(
-      "/c/acme/agents?view=admin&tag=a&tag=b&open=call-handling",
-    );
-  });
-});
 
 describe("the agents list asked for call handling", () => {
   it("opens the only agent's Settings", () => {

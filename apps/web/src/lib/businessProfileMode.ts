@@ -1,3 +1,3 @@
-/** Business details's `?mode=` value that asks its questions one at a time. A module of its
- *  own, with no "use client", so the retired `/setup` route's server redirect can read it. */
+/** Business details's `?mode=` value that asks its questions one at a time. The retired
+ *  `/setup` address opens it (`MOVED` in `next.config.ts`). */
 export const STEPS_MODE = "steps";

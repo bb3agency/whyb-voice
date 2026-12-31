@@ -22,11 +22,8 @@ type Schemas = components["schemas"];
 export type Digest = Schemas["DigestOut"];
 export type DigestTopic = Digest["points"][number]["topic"];
 export type SiteOut = Schemas["SiteOut"];
-export type SitePageOut = Schemas["SitePageOut"];
 /** `no_allowance`: the month's AI help is used up, so the full words stand alone. */
 export type DigestState = NonNullable<SiteOut["digest_state"]>;
-/** The owner's answer to "Should agents use it on calls?"; null where it was never asked. */
-export type CallsUse = NonNullable<Schemas["UploadOut"]["calls_use"]>;
 
 /** Often enough for "3 pages read" to be seen moving. */
 const SITE_POLL_MS = 3_000;

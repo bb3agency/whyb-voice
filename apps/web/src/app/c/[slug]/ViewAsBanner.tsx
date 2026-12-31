@@ -29,7 +29,7 @@ export function ViewAsBanner({ slug }: { slug: string }) {
             assign was a not-found screen for every operator who finished looking. The
             exact mirror of the view-as bug that produced `clientConsoleUrl`.
 
-            A hard navigation, for `SidebarSignOut`'s reason: the in-memory grant cache
+            A hard navigation, for `useSignOut`'s reason: the in-memory grant cache
             (`admin.ts::grantCache`) and this tab's TanStack cache both hold another
             account's data, and a client-side route change would carry both into the admin
             console. It lands on this client's own page, where nearly every visit starts:

@@ -21,7 +21,6 @@ type Schemas = components["schemas"];
 
 export type Review = Schemas["ReviewOut"];
 export type ReviewItem = Schemas["ReviewItemOut"];
-export type ReviewProgress = Schemas["ReviewProgressOut"];
 export type ReviewDecision = Schemas["DecisionIn"];
 export type Decided = Schemas["DecisionOut"];
 

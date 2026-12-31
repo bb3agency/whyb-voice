@@ -2,12 +2,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { SearchField } from "@/components/arc/search-field";
-import { TagInput } from "@/components/arc/tag-input";
 import { isImeComposing } from "@/lib/imeEnter";
 
 /**
  * Telugu and Hindi are typed through an IME whose Enter picks a candidate word. That Enter
- * must not also add the tag, run the search or send the message.
+ * must not also run the search or send the message.
  */
 
 describe("isImeComposing", () => {
@@ -19,18 +18,6 @@ describe("isImeComposing", () => {
 });
 
 describe("Enter that commits an IME candidate", () => {
-  it("does not add a half-typed tag", () => {
-    const onChange = vi.fn();
-    render(<TagInput label="Words" value={[]} onChange={onChange} />);
-    const box = screen.getByRole("combobox", { name: "Words" });
-    fireEvent.change(box, { target: { value: "namaskaram" } });
-    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
-    fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
-    expect(onChange).not.toHaveBeenCalled();
-    fireEvent.keyDown(box, { key: "Enter" });
-    expect(onChange).toHaveBeenCalledWith(["namaskaram"]);
-  });
-
   it("does not run a search mid-word", () => {
     const onSearch = vi.fn();
     render(<SearchField label="Find" value="rama" onValueChange={() => {}} onSearch={onSearch} />);
