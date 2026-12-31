@@ -1,6 +1,6 @@
 """What an agent may know about an inbound caller before it answers (D-716).
 
-The answer to the voice platform's caller lookup (`worker/engine_lookups.py`): a handful of
+What our call loop is told as a call opens (`worker/voice_service._caller_values`): a handful of
 short values that fill `{{name}}` and the like in the agent's greeting and instructions.
 Read from THIS tenant's records only, with reads only and no network calls, because the
 caller hears ringing while the engine waits for the answer.

@@ -31,20 +31,11 @@ import time
 import urllib.request
 from pathlib import Path
 
-from scripts.walk_bolna import (
-    _BUCKET,
-    _CERTIFICATE,
-    _PREPARE,
-    NGINX,
-    POSTGRES,
-    REDIS,
-    ROOT,
-    UV,
-    _flags,
-    docker,
-    environment,
-)
-
+ROOT = Path(__file__).resolve().parents[1]
+UV = "ghcr.io/astral-sh/uv:python3.12-bookworm-slim"
+NGINX = "nginx:mainline"
+POSTGRES = "pgvector/pgvector:pg16"
+REDIS = "redis:7-alpine"
 #: Containers, networks and volume of one walk are named after this, and only those are removed.
 NAME = "whyb-whatsapp-walk"
 INSIDE, OUTSIDE, TLS = f"{NAME}-inside", f"{NAME}-outside", f"{NAME}-tls"
@@ -80,6 +71,75 @@ ENV = {
     "PYTHONUNBUFFERED": "1",
     "SSL_CERT_FILE": "/tls/ca.pem",
 }
+
+
+_CERTIFICATE = """
+import datetime, sys
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
+names, now = sys.argv[1:], datetime.datetime.now(datetime.UTC)
+def made(subject, issuer, key, signer, *extensions):
+    built = x509.CertificateBuilder().subject_name(subject).issuer_name(issuer)
+    built = built.public_key(key.public_key()).serial_number(x509.random_serial_number())
+    built = built.not_valid_before(now - datetime.timedelta(days=1))
+    built = built.not_valid_after(now + datetime.timedelta(days=30))
+    for extension, critical in extensions:
+        built = built.add_extension(extension, critical)
+    return built.sign(signer, hashes.SHA256())
+def called(name):
+    return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
+root, leaf = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
+authority = called("whyb walk")
+usage = x509.KeyUsage(True, False, False, False, False, True, True, False, False)
+ca = made(authority, authority, root, root, (x509.BasicConstraints(True, 0), True), (usage, True),
+          (x509.SubjectKeyIdentifier.from_public_key(root.public_key()), False))
+cert = made(called("walk"), authority, leaf, root,
+            (x509.SubjectAlternativeName([x509.DNSName(n) for n in names]), False),
+            (x509.AuthorityKeyIdentifier.from_issuer_public_key(root.public_key()), False))
+pem = serialization.Encoding.PEM
+open("/tls/ca.pem", "wb").write(ca.public_bytes(pem))
+open("/tls/cert.pem", "wb").write(cert.public_bytes(pem))
+open("/tls/key.pem", "wb").write(leaf.private_bytes(
+    pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+# The guarded outbound client reads no SSL_CERT_FILE, only certifi's list.
+open("/tls/sitecustomize.py", "w").write(
+    'import certifi; certifi.where = lambda: "/tls/ca.pem"')
+"""
+
+_BUCKET = """
+from apps.api.core.settings import get_settings
+from apps.workers.storage import _client
+_client().create_bucket(Bucket=get_settings().object_store_bucket)
+"""
+
+_PREPARE = "alembic upgrade head && python -m scripts.seed && python -c '{bucket}'"
+
+
+def docker(*args: str, check: bool = True, stdin: str | None = None) -> str:
+    done = subprocess.run(
+        ["docker", *args], capture_output=True, text=True, encoding="utf-8", input=stdin
+    )
+    if check and done.returncode:
+        sys.exit(f"docker {' '.join(args[:6])}\n{done.stdout}{done.stderr}")
+    return done.stdout.strip()
+
+
+def _flags(env: dict[str, str]) -> list[str]:
+    return [part for key, value in env.items() for part in ("-e", f"{key}={value}")]
+
+
+def environment(venv: str) -> None:
+    """Fill the volume once. The walk's own networks have no way out, so this one does."""
+    here = ["run", "--rm", "-v", f"{venv}:/opt/venv"]
+    python = ["test", "-x", "/opt/venv/bin/python"]
+    if subprocess.run(["docker", *here, UV, *python], capture_output=True).returncode == 0:
+        return
+    print(f"making the Python environment in the volume {venv}", flush=True)
+    env = {"UV_PROJECT_ENVIRONMENT": "/opt/venv", "UV_LINK_MODE": "copy"}
+    tree = ["-v", f"{ROOT.as_posix()}:/app", "-w", "/app"]
+    docker(*here, *tree, *_flags(env), UV, "sh", "-c", "uv sync --frozen --all-packages")
 
 
 def _front() -> str:

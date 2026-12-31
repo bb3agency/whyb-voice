@@ -560,8 +560,8 @@ async def _held_agent(ref: str, session: AsyncSession) -> HeldAgent:
 
 
 async def _caller_values(answerer: _Answerer, person: str, carrier_call_id: str) -> dict[str, str]:
-    """Who is calling, from the client's own records (`worker/engine_lookups` for the engines
-    that ask over HTTP). Never the reason a call is not answered.
+    """Who is calling, from the client's own records (`crm/caller_lookup`). Never the reason a call
+    is not answered.
 
     A forwarding test counts its arrivals by the phone company's id: our loop may ask for one
     call twice, and each asking mints an id of its own until the first is recorded."""

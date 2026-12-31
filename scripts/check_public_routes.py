@@ -646,16 +646,6 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="verify_agent_secret",
     ),
-    "GET /v1/worker/engine-lookups/bolna": PublicRoute(
-        why=(
-            "The same caller lookup as Bolna asks it (D-1097): a GET with the number, the "
-            "agent and the call in the query, and a bearer token. READ-ONLY. The token is "
-            "derived from the intake key, is written only into the agents we publish, and is "
-            "compared in constant time; a wrong or missing one is a 401 before anything is "
-            "read. The answer is the same few short values from that agent's tenant only."
-        ),
-        credential="verify_lookup_bearer",
-    ),
     "POST /v1/worker/engine-actions/{engine}/client/{name}": PublicRoute(
         why=(
             "A CLIENT's own in-call action (D-700: calendar, WhatsApp, payment link, sheet, "

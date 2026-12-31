@@ -3717,8 +3717,7 @@ DAYS_RULE: Final = (
 
 
 #: Filled with `yes` when a forwarded call shows the client's own published number instead of the
-#: caller's (D-746, `worker/engine_lookups.py`), and on our own loop when the caller withheld
-#: theirs (`worker/voice_service`).
+#: caller's (D-746), and when the caller withheld theirs (`worker/voice_service`).
 CALLER_HIDDEN_VARIABLE: Final = "caller_number_hidden"
 
 #: The one line an agent of a client with a forwarded number carries (D-746). Composed only
@@ -3756,11 +3755,10 @@ THIS_CALL_HEADER: Final = "--- THIS CALL ---"
 CALLER_HIDDEN_LINE: Final = f"Caller number hidden: {{{{{CALLER_HIDDEN_VARIABLE}}}}}"
 
 #: Today's date and weekday in IST, filled per call by us (D-888): an outbound dial sends it
-#: as a call variable (`call_variables`) and an inbound call gets it from the caller lookup
-#: (`worker/engine_lookups.py`), the two ways an engine fills a `{{name}}` in the
-#: instructions. The engine docs read when this was added (25 Oct 2026) did not say what the
-#: engine's own date line holds or in which zone, and on 25 Oct 2026 (a Sunday evening) an
-#: agent offered "this weekend, Saturday or Sunday" and agreed that tomorrow was Thursday.
+#: as a call variable (`call_variables`) and an inbound call gets it as it opens
+#: (`worker/voice_service`), the two ways an engine fills a `{{name}}` in the instructions. On
+#: 25 Oct 2026 (a Sunday evening), before this was sent, an agent offered "this weekend, Saturday
+#: or Sunday" and agreed that tomorrow was Thursday.
 TODAY_VARIABLE: Final = "today"
 TODAY_LINE: Final = f"Today: {{{{{TODAY_VARIABLE}}}}}"
 

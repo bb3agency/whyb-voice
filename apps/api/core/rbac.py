@@ -739,11 +739,11 @@ PUBLIC_PREFIXES: tuple[str, ...] = (
     # a credential rather than pretending otherwise. The trailing slash keeps the
     # exemption to the reporting surface; there is exactly one route under it.
     "/reports/v1/",
-    # THE VOICE ENGINE'S IN-CALL ACTIONS AND CALLER LOOKUPS (D-678). Unauthenticated in the
-    # registry's sense — the engine holds no WHYB Voice session and has no membership to
-    # check a permission against — and gated per request by the secret minted for each
-    # vendor agent (`worker/engine_actions.py`) or the engine's signature
-    # (`worker/engine_lookups.py`). The trailing slash keeps the exemption to this surface;
+    # THE CALL LOOP'S DOOR AND ITS IN-CALL ACTIONS (D-678, D-1097). Unauthenticated in the
+    # registry's sense — the loop holds no WHYB Voice session and has no membership to
+    # check a permission against — and gated per request by the loop's own secret
+    # (`worker/voice_routes.py`) or the one minted for each engine agent
+    # (`worker/engine_actions.py`). The trailing slash keeps the exemption to this surface;
     # every route under it is declared in `scripts/check_public_routes.UNAUTHENTICATED_ROUTES`.
     "/v1/worker/",
     # The public SELF-SERVE RATE CARD (D-545): the list rate and the credit-pack ladder,

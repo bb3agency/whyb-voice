@@ -3,9 +3,9 @@ call is told about the person's earlier ones, and every reason it is told nothin
 
 from __future__ import annotations
 
-import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -18,7 +18,7 @@ from apps.api.engine.hosted_platform import hosted_agent_limits, remembers_calle
 from apps.api.engine.own_stack import call_variables
 from apps.api.engine.voice_records import HeldAgent
 from apps.api.engine.voice_sessions import call_prompt
-from apps.api.worker.engine_lookups import _bolna_body, lookup_answer
+from apps.api.worker import voice_service
 from sqlalchemy import text
 from tests.remembered_callers_test import _call, _phone, _tenant
 from whyb_shared.calling_window import ist_wall_clock
@@ -123,7 +123,7 @@ async def test_the_switch_and_the_statement_count_from_the_next_call(off: str) -
     assert await _told(tenant_id, agent_id, phone) == ""
 
 
-async def test_only_an_engine_without_its_own_memory_is_told() -> None:
+async def test_our_loop_is_told_as_a_call_opens() -> None:
     tenant_id, agent_id, _ = await _tenant()
     phone = _phone()
     await _said(tenant_id, agent_id, phone, "Wants {{cotton}} seed.")
@@ -133,19 +133,9 @@ async def test_only_an_engine_without_its_own_memory_is_told() -> None:
     assert EARLIER_CALLS_VARIABLE not in kept
     assert "cotton" in ours[EARLIER_CALLS_VARIABLE]
 
-    async def asked(engine: str) -> dict[str, str]:
-        return await lookup_answer(
-            engine,
-            f"{engine}:a",
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            caller_e164=phone,
-            call_id=None,
-        )
-
-    body = json.loads(bytes(_bolna_body(await asked("bolna")).body))
-    assert "cotton" in body[EARLIER_CALLS_VARIABLE]
-    assert json.loads(bytes(_bolna_body({}).body))[EARLIER_CALLS_VARIABLE] == ""
+    answerer: Any = SimpleNamespace(tenant_id=tenant_id, agent_id=agent_id)
+    asked = await voice_service._caller_values(answerer, phone, "call-1")
+    assert "cotton" in asked[EARLIER_CALLS_VARIABLE]
 
 
 def _config(**changes: Any) -> AgentConfig:

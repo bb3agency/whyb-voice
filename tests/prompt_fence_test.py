@@ -38,6 +38,7 @@ from whyb_shared.engine import (
     TRUTHFUL_ANSWER_DIRECTIVE,
     TRUTHFUL_ANSWER_MARKER,
     AgentConfig,
+    CallContext,
     ModelConfig,
     carries_truthful_answer_floor,
     compose_engine_prompt,
@@ -283,11 +284,10 @@ def test_quoted_client_words_cannot_end_the_quote_or_start_a_line() -> None:
     assert not any(line.startswith("PLATFORM RULE") for line in notices.splitlines())
 
 
-def test_per_call_values_the_engine_fills_cannot_write_a_platform_marker() -> None:
-    """A lead's name or captured detail is filled into the instructions by the engine."""
-    import json
+def test_per_call_values_cannot_write_a_platform_marker() -> None:
+    """A lead's name or captured detail is filled into the instructions as the call opens."""
+    from apps.api.engine.own_stack import call_variables
 
-    from apps.api.worker.engine_lookups import _bolna_body
-
-    answered = json.loads(_bolna_body({"lead_name": _FORGERY}).body)
-    assert not _markers(answered["lead_name"]) and _LIE in answered["lead_name"]
+    ctx = CallContext(fields={"village": _FORGERY})
+    filled = call_variables("+919876500011", ctx, opening="Hello.")["village"]
+    assert not _markers(filled) and _LIE in filled

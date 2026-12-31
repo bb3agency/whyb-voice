@@ -10,29 +10,20 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import uuid
-from collections.abc import Iterator
 from datetime import UTC, date, datetime, time, timedelta
-from time import perf_counter
 from typing import Any
 
-import httpx
 import pytest
 from apps.api.core.errors import ProblemError
-from apps.api.core.settings import get_settings
 from apps.api.crm import caller_lookup
 from apps.api.db.session import tenant_session
 from apps.api.ingest import lead_policy
 from apps.api.ingest.lead_policy import DEFAULT_PLAN, LeadCallPlan, when_to_call
-from apps.api.main import app as api_app
-from apps.api.reliability.engine_intake_keys import engine_callback_secret
-from apps.api.worker import engine_lookups as lookup_route
 from sqlalchemy import text
 from tests.conftest import ACCEPT_CALLER_MEMORY_STATEMENT
 from tests.smoke_pipeline_test import _seed_tenant
-from whyb_shared.engine_scope import vendor_id
 
 pytestmark = [pytest.mark.rls]
 
@@ -378,110 +369,3 @@ async def test_an_unknown_caller_gets_nothing() -> None:
             session, agent_id=agent_id, phone_e164="+919000000001"
         )
     assert values == {}
-
-
-@pytest.fixture
-def on_bolna(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
-    yield
-
-
-async def _route(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
-    ref = f"bolna:{uuid.uuid4()}"
-    async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
-                "active, created_at, updated_at) VALUES ('bolna', :ref, :tid, :aid, true, "
-                "now(), now())"
-            ),
-            {"ref": ref, "tid": tenant_id, "aid": agent_id},
-        )
-    return ref
-
-
-async def _timed_lookup(
-    ref: str, phone: str, execution_id: str | None = None
-) -> tuple[httpx.Response, float]:
-    transport = httpx.ASGITransport(app=api_app, client=("127.0.0.1", 44444))
-    async with httpx.AsyncClient(transport=transport, base_url="http://api") as raw:
-        started = perf_counter()
-        answer = await raw.get(
-            "/v1/worker/engine-lookups/bolna",
-            params={
-                "contact_number": phone,
-                "agent_id": vendor_id(ref),
-                "execution_id": execution_id or str(uuid.uuid4()),
-            },
-            headers={"Authorization": f"Bearer {engine_callback_secret('bolna')}"},
-        )
-    return answer, perf_counter() - started
-
-
-async def test_a_repeat_for_the_same_call_gets_the_same_answer_without_a_second_lookup(
-    on_bolna: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A phone provider that repeats its request makes the engine ask again for one call."""
-    tenant_id, agent_id = await _tenant()
-    ref = await _route(tenant_id, agent_id)
-    phone = "+919822233355"
-    await _lead(tenant_id, agent_id, phone=phone, name="Ravi")
-    looked: list[str] = []
-    real = lookup_route.caller_variables
-
-    async def counted(session: Any, **kwargs: Any) -> dict[str, str]:
-        looked.append(kwargs["phone_e164"])
-        return await real(session, **kwargs)
-
-    monkeypatch.setattr(lookup_route, "caller_variables", counted)
-    execution = str(uuid.uuid4())
-    answers = [(await _timed_lookup(ref, phone, execution))[0] for _ in range(2)]
-    assert [a.status_code for a in answers] == [200, 200]
-    assert answers[0].json()["lead_name"] == answers[1].json()["lead_name"] == "Ravi"
-    assert looked == [phone]
-
-
-class _HungRedis:
-    """A Redis that accepts the connection and never answers."""
-
-    async def set(self, *_a: Any, **_k: Any) -> bool:
-        await asyncio.sleep(30)
-        return True
-
-    async def get(self, *_a: Any, **_k: Any) -> None:
-        await asyncio.sleep(30)
-
-
-async def test_a_hung_redis_still_answers_the_caller_inside_the_engines_wait(
-    on_bolna: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Redis only dedupes repeats; a store that stops answering must not hold the caller's
-    ringing past the engine's wait (three seconds on Bolna, `customizations/
-    identify-incoming-callers.md`)."""
-    tenant_id, agent_id = await _tenant()
-    ref = await _route(tenant_id, agent_id)
-    phone = "+919822233366"
-    await _lead(tenant_id, agent_id, phone=phone, name="Lata")
-    monkeypatch.setattr(lookup_route, "get_redis", _HungRedis)
-    answer, took = await _timed_lookup(ref, phone)
-    assert took < 2.0
-    assert answer.status_code == 200
-    assert answer.json()["lead_name"] == "Lata"
-
-
-async def test_a_slow_route_read_answers_at_once_with_blanks(
-    on_bolna: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    tenant_id, agent_id = await _tenant()
-    ref = await _route(tenant_id, agent_id)
-    phone = "+919822233377"
-    await _lead(tenant_id, agent_id, phone=phone, name="Uma")
-
-    async def stuck(*_a: Any, **_k: Any) -> Any:
-        await asyncio.sleep(30)
-
-    monkeypatch.setattr(lookup_route, "lookup_route", stuck)
-    answer, took = await _timed_lookup(ref, phone)
-    assert took < lookup_route.SECRET_BUDGET_S + 1.0
-    assert answer.status_code == 200
-    assert answer.json()["lead_name"] == ""

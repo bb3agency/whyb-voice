@@ -390,7 +390,6 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.whatsapp.hook_routes import router as whatsapp_hook_router
     from apps.api.whatsapp.routes import router as whatsapp_router
     from apps.api.worker.engine_actions import router as engine_actions_router
-    from apps.api.worker.engine_lookups import router as engine_lookups_router
     from apps.api.worker.voice_routes import router as voice_worker_router
 
     application.include_router(tenancy_router)
@@ -567,12 +566,10 @@ def _mount_routers(application: FastAPI) -> None:
     # There is no route on it that CREATES one: a call-back exists because a caller asked
     # for it mid-call, through the engine's in-call action (`worker/engine_actions.py`).
     application.include_router(callbacks_router)
-    # The engine's in-call actions and caller lookups (D-678), under the literal
+    # The engine's in-call actions (D-678), under the literal
     # `/v1/worker` prefix declared in `core.rbac.PUBLIC_PREFIXES`: the engine holds no
     # WHYB Voice session and each request is authenticated per vendor agent.
     application.include_router(engine_actions_router)
-    # The caller lookup the same engine asks before its agent answers (D-716).
-    application.include_router(engine_lookups_router)
     # Our own call loop's door (D-1097), under the same prefix: it authenticates with its
     # one standing secret, and the call with a claim we signed.
     application.include_router(voice_worker_router)

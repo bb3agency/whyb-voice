@@ -87,7 +87,6 @@ GUARDED = (
     "apps/api/reliability/agent_calls.py",
     "apps/api/reliability/call_claims.py",
     "apps/api/worker/engine_actions.py",
-    "apps/api/worker/engine_lookups.py",
     "apps/api/worker/in_call_knowledge.py",
     "apps/api/worker/in_call_tools.py",
     "apps/api/worker/voice_routes.py",

@@ -8,12 +8,8 @@ per call per read, only while the row is live and young enough to still be a cal
 row, an inbound row, a row whose dial was never confirmed and a row past the horizon are
 answered from the row and never cost a vendor read.
 
-Inbound calls have no row while they ring. One is written mid-call only when the agent runs
-an in-call action (`worker/engine_actions.call_locator`, `in_progress`); otherwise the first
-row is the one the pipeline writes when the call ends. The pre-answer caller lookup
-(`worker/engine_lookups`) is not used to write one: whether its `callId` is the id the
-completed call carries is unverified (OPERATIONS F-5), and a mismatch would leave a second,
-never-finished row beside the real one.
+An inbound call gets its row as our loop opens it (`worker/voice_service.record_inbound_call`),
+never while it rings.
 """
 
 from __future__ import annotations
