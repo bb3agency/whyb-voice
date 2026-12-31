@@ -116,24 +116,18 @@ function BackupPhone({ session, allowed }: { session: Realm["session"]; allowed:
       </SentenceRow>
     );
   }
-  const { forwarding_best_effort: tries, forwarding_supported: rings } = phone.data;
+  const { forwarding_supported: rings } = phone.data;
   return (
     <SentenceRow icon={Shield} place="green">
-      {tries
-        ? "If an agent stops, it tries to pass callers to "
-        : rings
-          ? "If an agent stops, calls ring "
-          : "Backup phone, not in use yet: "}
+      {rings ? "If an agent stops, calls ring " : "Backup phone, not in use yet: "}
       <EditableSetting
         name="Backup phone"
         hint={
-          tries
-            ? "If your agent stops, it tries to pass callers to this phone."
-            : rings
-              ? "If your agent stops or is busy, callers ring this phone."
-              : "Not in use yet: callers hear “try again later”."
+          rings
+            ? "If your agent stops or is busy, callers ring this phone."
+            : "Not in use yet: callers hear “try again later”."
         }
-        value={saved ? formatPhone(saved) : tries || rings ? "no one yet" : "none yet"}
+        value={saved ? formatPhone(saved) : rings ? "no one yet" : "none yet"}
         canChange={allowed}
         editing={editing}
         changed={changed}

@@ -657,15 +657,6 @@ describe("what came of the healer's work", () => {
 });
 
 describe("the healer's set-up", () => {
-  it("says when a held line is passed on by the agent itself, and only then", async () => {
-    await renderAdminRoute(
-      <OpsHealerPage />,
-      routes({ "/v1/ops/healer": { ...OVERVIEW, line_forwarding: "best_effort" } }),
-    );
-    await settle();
-    expect(screen.getByText("A held line is passed on by the agent itself")).toBeTruthy();
-  });
-
   it("says a switched-off healer first, above every problem", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes({ "/v1/ops/healer": { ...OVERVIEW, enabled: false } }));
     await settle();

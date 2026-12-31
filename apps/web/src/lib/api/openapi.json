@@ -37613,10 +37613,6 @@
       "FallbackPhoneOut": {
         "additionalProperties": false,
         "properties": {
-          "forwarding_best_effort": {
-            "title": "Forwarding Best Effort",
-            "type": "boolean"
-          },
           "forwarding_supported": {
             "title": "Forwarding Supported",
             "type": "boolean"
@@ -37648,8 +37644,7 @@
         "required": [
           "phone_e164",
           "updated_at",
-          "forwarding_supported",
-          "forwarding_best_effort"
+          "forwarding_supported"
         ],
         "title": "FallbackPhoneOut",
         "type": "object"
@@ -43145,7 +43140,6 @@
           "line_forwarding": {
             "enum": [
               "forwarded",
-              "best_effort",
               "message"
             ],
             "title": "Line Forwarding",

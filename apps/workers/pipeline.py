@@ -6958,15 +6958,11 @@ async def _tts_cost_rows(
         return [] if engine_tts_inr is None else [("tts_chars", Decimal(1), engine_tts_inr)]
     rows: list[tuple[str, Decimal, Decimal | None]] = []
     if engine_tts_inr is not None and engine_tts_inr > 0:
-        # WHETHER BOLNA BILLS THE BYOK LEG IS OPERATIONS §2 GATE 51, AND THIS IS THE ONLY
-        # MEASUREMENT OF IT WE WILL EVER GET. Their pricing page says a component you bring
-        # your own key for is not charged, and this branch used to act on that reading by
-        # ignoring `engine_tts_inr` on a Cartesia call entirely — so if the reading is
-        # wrong, a real vendor charge vanished with no row, no alarm, and the gate's one
-        # observation thrown away on every call. Recorded BESIDE ours rather than instead
-        # of it: our `tts_kchars` row is the plan cost we actually pay Cartesia, this is
-        # what the engine additionally charged, and the two are different money. The alarm
-        # is what makes it a measurement rather than a line nobody reads.
+        # AN ENGINE SHOULD CHARGE NOTHING FOR A LEG ON OUR OWN KEY (OPERATIONS §2 gate 51), so a
+        # charge here is a fact somebody must see, not a figure to drop. Recorded BESIDE ours rather
+        # than instead of it: our `tts_kchars` row is the plan cost we actually pay Cartesia, this
+        # is what the engine additionally charged, and the two are different money. The alarm is
+        # what makes it a measurement rather than a line nobody reads.
         alert(
             "WORKER_TERMINAL",
             "engine_billed_byok_tts",
@@ -7372,16 +7368,9 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
         # `reconcile_executions` — this function's one production caller — passes rows
         # from `list_executions`, and nothing promises those carry the cost and the
         # transcript `get_execution` does: the contract calls them summaries
-        # (`VoiceEngine.get_execution`). For Bolna the spec now says they ARE the same
-        # shape — `GET /v2/agent/{id}/executions` returns `data[]` of `AgentExecution`,
-        # the very schema `GET /executions/{id}` returns (VERIFIED-OAS, D-350) — which
-        # makes this belt-and-braces for that engine rather than load-bearing. It stays,
-        # for two reasons: a schema is what the vendor SAYS the server returns and no
-        # captured payload has confirmed it (OPERATIONS §2 gate 6), and this function is
-        # engine-agnostic — Cartesia's listing genuinely is a summary. Both adapters
-        # happen to build listing rows with the same code as fetches, and the Bolna stub
-        # returns whole execution documents, so the conformance suite cannot fail on the
-        # assumption either — which is exactly why it survived as a silent premise.
+        # (`VoiceEngine.get_execution`). Both adapters
+        # happen to build listing rows with the same code as fetches, so the conformance suite
+        # cannot fail on the assumption.
         #
         # If it is wrong the failure is silent and total for one population: a completed
         # call whose pipeline died, on an agent with no extraction schema and a tenant
@@ -7462,15 +7451,12 @@ async def callable_tenants() -> list[UUID]:
 # --- the half of the guarantee the LISTING cannot cover (D-242) ---------------
 #
 # `list_executions` asks the vendor for executions whose `created_at` is at or after
-# `now - 30 minutes` — a filter on when the execution was CREATED (Bolna spells the
-# parameter `from`; D-353 corrected the adapter, which until then sent a `created_after`
-# that does not exist to an endpoint that does not exist). The poller's promise is about
+# `now - 30 minutes` — a filter on when the execution was CREATED. The poller's promise is about
 # when a call FINISHED, and those are the same instant only for calls shorter than the
 # window. For a call that ran 40 minutes, `completed` lands ~43 minutes after creation and
 # every listing from then on excludes it: the execution falls out of the window before its
-# terminal transition ever happens. Bolna's webhook is unsigned and lossy — the hosted
-# platform retries on non-2xx (D-352), but a receiver that was DOWN gets no delivery at
-# all — so ONE lost delivery on a long call left it never transcribed, never
+# terminal transition ever happens. A receiver that was DOWN may get no second delivery,
+# so ONE lost delivery on a long call left it never transcribed, never
 # metered, never invoiced — and invisible to everything else: `report_stalled_pipeline`
 # asks `EXTRACTION_OWED_SQL`, which only sees calls already recorded `completed`, and the
 # row a lost terminal webhook leaves behind is stuck at `in_progress`.
@@ -7486,13 +7472,9 @@ async def callable_tenants() -> list[UUID]:
 # ignore the one alarm that says calls are unrecoverable. It also does nothing at all for
 # a call that never completes.
 #
-# WHY NOT AN `updated_after` FILTER. Because the vendor has none. Its executions listing
-# publishes exactly two time filters, `from` and `to`, and both are documented against
-# `created_at` (VERIFIED-OAS, `bolna-ai/skills@28b24aa references/openapi.yml`). This used
-# to say the parameter would be a GUESS because "Bolna publishes no OpenAPI spec"; they
-# publish one, it has been read, and the answer it gives is that no freshness filter
-# exists. So this job is not a stopgap awaiting a gate — it is the only mechanism that
-# covers a call longer than the window, permanently.
+# WHY NOT AN `updated_after` FILTER. The contract's `since` is anchored on when a call started
+# (`VoiceEngine.list_executions`), the one anchor every listing offers, so this job is the only
+# mechanism that covers a call longer than the window.
 #
 # WHAT THIS DOES INSTEAD is ask the engine about the executions WE ALREADY KNOW ARE
 # OUTSTANDING. A call row exists from its first transition (`_ingest_stages` upserts on
@@ -8190,7 +8172,7 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
         # single tenant's probe error — a connection reset, a pool timeout, an RLS/GUC
         # problem — ended the sweep for every execution BEHIND it in the listing and took
         # the job down with it. The listing is D-31's guarantee of record, the only
-        # mechanism that recovers a webhook Bolna never delivered, and the failure was
+        # mechanism that recovers a report that never arrived, and the failure was
         # silent: the two `alert()` calls above cover the listing FETCH and listing
         # INCOMPLETENESS, neither of which is an exception in here. A transient fault
         # self-heals on the next tick's overlapping window; a persistent one on a tenant

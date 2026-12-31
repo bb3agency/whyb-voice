@@ -33065,8 +33065,6 @@ export interface components {
         };
         /** FallbackPhoneOut */
         FallbackPhoneOut: {
-            /** Forwarding Best Effort */
-            forwarding_best_effort: boolean;
             /** Forwarding Supported */
             forwarding_supported: boolean;
             /** Phone E164 */
@@ -34922,7 +34920,7 @@ export interface components {
              * Line Forwarding
              * @enum {string}
              */
-            line_forwarding: "forwarded" | "best_effort" | "message";
+            line_forwarding: "forwarded" | "message";
             metrics: components["schemas"]["HealerMetricsOut"];
             /** Open Incidents */
             open_incidents: number;

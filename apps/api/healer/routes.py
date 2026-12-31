@@ -40,7 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.indian_mobile import INDIAN_MOBILE_E164_PATTERN, is_indian_mobile_e164
 
 from apps.api.agents.handoff import india_handoff_number
-from apps.api.agents.service import can_forward_line, line_forward_best_effort
+from apps.api.agents.service import can_forward_line
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -332,9 +332,6 @@ class FallbackPhoneOut(_Out):
     updated_at: datetime | None
     #: Whether the calling service can pass callers to this phone, or only play a message.
     forwarding_supported: bool
-    #: The agent itself passes callers on, so a broken one may not: callers who are not passed
-    #: on hear the agent instead.
-    forwarding_best_effort: bool
 
 
 async def _fallback_out(session: AsyncSession) -> FallbackPhoneOut:
@@ -345,7 +342,6 @@ async def _fallback_out(session: AsyncSession) -> FallbackPhoneOut:
         phone_e164=row[0] if row else None,
         updated_at=row[1] if row else None,
         forwarding_supported=can_forward_line(get_engine()),
-        forwarding_best_effort=line_forward_best_effort(get_engine()),
     )
 
 
@@ -611,7 +607,7 @@ class HealerOverviewOut(_Out):
     #: How a held line's callers reach the client's backup phone on the engine in use: the
     #: phone company or platform forwards the number, the agent hands each caller over (best
     #: effort: a broken agent may not), or nobody does and callers hear a message.
-    line_forwarding: Literal["forwarded", "best_effort", "message"]
+    line_forwarding: Literal["forwarded", "message"]
     paused: list[str]
     unknown_paused: list[str]
     #: Playbooks in dry run right now: named in the console, or shipped too recently.
@@ -688,11 +684,7 @@ async def healer_overview(session: GlobalSession, principal: Operator) -> Healer
     engine = get_engine()
     return HealerOverviewOut(
         enabled=settings.healer_enabled,
-        line_forwarding="best_effort"
-        if line_forward_best_effort(engine)
-        else "forwarded"
-        if can_forward_line(engine)
-        else "message",
+        line_forwarding="forwarded" if can_forward_line(engine) else "message",
         paused=sorted(paused),
         unknown_paused=list(unknown_paused_keys()),
         shadow=sorted(p.key for p in PLAYBOOKS if in_shadow(p.key)),

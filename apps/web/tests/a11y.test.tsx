@@ -2270,7 +2270,6 @@ const CLIENT_SCREENS: Screen[] = [
         phone_e164: "+919000000071",
         updated_at: "2026-10-09T03:00:00Z",
         forwarding_supported: true,
-        forwarding_best_effort: false,
       },
       "/v1/healer/proposals?days=30&limit=20": HEALER_PROPOSALS,
     },

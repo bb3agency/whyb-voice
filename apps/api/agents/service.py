@@ -2376,12 +2376,6 @@ def can_forward_line(engine: VoiceEngine) -> bool:
     return isinstance(engine, ForwardsLine) and engine.capabilities.has("in_call_handoff")
 
 
-def line_forward_best_effort(engine: VoiceEngine) -> bool:
-    """Is the forward the agent's own hand-over rather than the phone company's? Then it works
-    only while the agent can still follow an instruction, and the screens say so."""
-    return getattr(engine, "forwards_line_by_agent", False) is True and can_forward_line(engine)
-
-
 def healer_forward_greeting(posture: DisclosurePosture, *, call_is_recorded: bool) -> str:
     """The notices the agent has switched on (D-163), then the hand-over line. Not the
     script's opening line (D-708): this call is handed to a person at once, so the agent's
@@ -7665,7 +7659,6 @@ __all__ = [
     "in_call_model",
     "lift_healer_silence",
     "line_config",
-    "line_forward_best_effort",
     "number_inbound_line",
     "number_on_inbound_line",
     "number_stayed_behind",
