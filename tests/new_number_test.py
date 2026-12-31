@@ -49,9 +49,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import verify_kyc_and_pledge_for_tests
 from tests.decision_notices_test import Mailbox
-from tests.engine_switch_test import Account, NamedEngine, _number_on, _select
-from tests.engine_switch_test import account as account
-from tests.engine_switch_test import engines as engines
+from tests.loop_account_test import Account, NamedEngine, _number_on, _select
+from tests.loop_account_test import account as account
+from tests.loop_account_test import engines as engines
 from tests.number_accounts_test import _e164, _headers, _hold
 from tests.number_papers_fakes import PLIVO_AUTH, PlivoAccount, parts
 from tests.plivo_subaccount_fakes import SubaccountRoutes

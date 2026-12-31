@@ -339,11 +339,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A line or campaign left on its previous config while its agent's change went out:
     # after a notice switch, its calls may say a notice that is off or miss one that is on.
     "holder_republish_failed": "attention",
-    # An engine switch stopped itself because the new engine does not answer (D-1097). Every
-    # agent not moved still works on its old engine; a person resumes or goes back.
-    "engine_switch_paused": "page",
-    # Callers of one number still on a moved agent's old engine hear its previous script.
-    "left_engine_agent_not_refreshed": "attention",
     # An agent's own engine agent the adoption job could not hand over (D-1019): its legacy
     # paths keep working, so an operator acts on it during the day.
     "agent_engine_agent_held": "attention",
@@ -634,8 +629,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # live agent's callers cannot opt out mid-call (the post-call transcript pass still
     # can), which is the compliance tool, so it pages.
     "engine_actions_repaired": "attention",
-    # D-688: a live agent's own-voice-key switch did not match its rung and was put back.
-    "engine_agent_voice_key_repaired": "attention",
     "engine_actions_unreachable": "page",
     # D-687: a live agent speaks a voice the platform no longer has (a deleted clone), so its
     # callers hear the platform's standard voice. The call works; the voice is wrong.

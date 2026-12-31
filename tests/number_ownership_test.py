@@ -27,9 +27,9 @@ from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.forwarding.service import whyb_numbers
 from apps.workers import number_rental
 from sqlalchemy import text
-from tests.engine_switch_test import Account, NamedEngine
-from tests.engine_switch_test import account as account
-from tests.engine_switch_test import engines as engines
+from tests.loop_account_test import Account, NamedEngine
+from tests.loop_account_test import account as account
+from tests.loop_account_test import engines as engines
 from tests.number_accounts_test import _e164, _headers, _http
 from tests.plivo_subaccount_fakes import MAIN_AUTH, PlivoReseller
 from tests.plivo_subaccounts_test import plivo as plivo

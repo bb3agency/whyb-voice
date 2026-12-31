@@ -7,9 +7,9 @@ from typing import Any
 import pytest
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
-from tests.engine_switch_test import Account, NamedEngine, _select
-from tests.engine_switch_test import account as account
-from tests.engine_switch_test import engines as engines
+from tests.loop_account_test import Account, NamedEngine, _select
+from tests.loop_account_test import account as account
+from tests.loop_account_test import engines as engines
 from tests.new_number_test import _http, _old_only, _owner, _verify
 from tests.new_number_test import plivo as plivo
 from tests.new_number_test import store as store

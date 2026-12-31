@@ -14,7 +14,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from apps.api.agents.hosted_voices import STUDIO_VOICE_PROVIDER, hosted_voice_id
-from apps.api.core.errors import ProblemError
 from apps.api.db.session import admin_session
 from apps.api.engine.catalogue import (
     HostedVoice,
@@ -66,10 +65,6 @@ class HostingEngine(FakeEngine):
         self.own_keys_listed = 0
         #: Each agent's `byok`, as ours: True on our voice key. Unset agents read as None.
         self.own_voice_key: dict[str, bool] = {}
-        #: Refs whose switch the vendor refuses to change (a failed PATCH).
-        self.refuse_switch: set[str] = set()
-        #: Refs whose switch reads back unchanged however it is set.
-        self.stuck_switch: set[str] = set()
 
     async def create_agent(self, cfg: AgentConfig) -> EngineAgentRef:
         self.sent.append(cfg)
@@ -87,14 +82,6 @@ class HostingEngine(FakeEngine):
     async def get_agent(self, ref: EngineAgentRef) -> AgentSnapshot:
         snapshot = await super().get_agent(ref)
         return snapshot.model_copy(update={"engine_own_voice_key": self.own_voice_key.get(ref)})
-
-    async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
-        if ref in self.refuse_switch:
-            raise ProblemError(
-                kind="dependency", code="engine_rejected", title="refused", detail="refused"
-            )
-        if ref not in self.stuck_switch:
-            self.own_voice_key[ref] = on
 
     async def delete_agent(self, ref: EngineAgentRef) -> None:
         self.deleted.append(ref)

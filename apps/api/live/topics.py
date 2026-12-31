@@ -292,7 +292,6 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "platform_list_rate_cancellations": "platform",
     "platform_list_rates": "platform",
     "platform_maintenance_windows": "platform",
-    # The operator's engine switch (D-1097), beside the other platform controls.
     "engine_switch_runs": "platform",
     "platform_model_prices": "platform",
     "platform_secrets": "platform",

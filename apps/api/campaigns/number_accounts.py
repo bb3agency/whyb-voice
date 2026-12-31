@@ -18,7 +18,6 @@ from whyb_shared.config import EngineName
 from whyb_shared.engine import ProvisionedNumber
 
 from apps.api.agents import service as agents_service
-from apps.api.agents.where_it_works import engine_of_holder
 from apps.api.billing.number_rental import RentalOutcome, collect_number_rental, ist_date
 from apps.api.campaigns.carrier_accounts import read_carrier_account
 from apps.api.campaigns.engine_numbers import is_platform_line, platform_lines
@@ -65,7 +64,7 @@ class NumberAccount:
 
     engine: EngineName
     label: str
-    #: New calls run here now. False: an engine we may move to, or are leaving.
+    #: New calls run here now. False only where a server runs the practice engine beside it.
     in_use: bool
     #: Why a new number cannot be bought from this screen, and what to do; None: it can.
     buying_blocked: str | None
@@ -294,31 +293,15 @@ async def record_held_number(
     return HeldNumberRecorded(number_id=number_id, price=price)
 
 
-async def put_on_first_line(
-    *, tenant_id: UUID, number_id: UUID, engine: str, direction: str
-) -> str | None:
+async def put_on_first_line(*, tenant_id: UUID, number_id: UUID, direction: str) -> str | None:
     """Put a number just given to the client on its first inbound line, since only a line answers
     a number (D-1019), and say which. None for a number that only makes calls, or while the
-    client has no line yet.
-
-    A number on a platform new calls do not run on yet is answered there at once when the line
-    already works there (one agent being tried on it, or not moved off it). Otherwise it is put on
-    the line without telling that platform anything: nothing of this client's is there to answer
-    it until the switch, which makes the line there and routes its numbers."""
-    from apps.api.inbound import lines
+    client has no line yet."""
     from apps.api.inbound.publish import onto_first_line
 
     if direction == "outbound":
         return None
-    if engine == get_settings().engine:
-        line_id = await onto_first_line(tenant_id=tenant_id, number_id=number_id)
-    else:
-        async with tenant_session(tenant_id) as session:
-            line_id = await lines.first_line(session)
-            if line_id is not None:
-                await lines.assign_number(session, line_id, number_id)
-                if await engine_of_holder(session, line_id=line_id) == engine:
-                    await agents_service.route_number(session, number_id=number_id)
+    line_id = await onto_first_line(tenant_id=tenant_id, number_id=number_id)
     return None if line_id is None else await line_of(tenant_id, number_id)
 
 

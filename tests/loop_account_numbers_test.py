@@ -1,14 +1,8 @@
-"""What stays on the engine an agent moved off, and what its calls and numbers do meanwhile
-(D-1098, over `engine_switch_test`'s two engines).
+"""Who answers an account's numbers, and which of them its campaign calls from (D-1098, over
+`loop_account_test`'s account).
 
-1. A number is pointed at whoever answers it now, or at nobody, on the engine that holds it.
-2. Once an agent has moved, what its test calls rang through on the old engine is given back.
-3. A change that the old engine accepts but does not run is never reported as reaching the
-   callers of a number left there.
-4. A campaign whose number stayed behind calls from another of the client's numbers, and waits
-   on the holds of the engine its next dial would go out on.
-5. The dial tick goes on for an engine being left, unless that one is held too.
-6. Moving there and back leaves nothing behind, and every agent is listed where it works.
+1. A number is pointed at whoever answers it now, or at nobody.
+2. A campaign whose number was given up calls from another of the client's numbers.
 """
 
 from __future__ import annotations
@@ -24,15 +18,13 @@ from apps.api.agents.service import InboundRouting
 from apps.api.campaigns import service as campaigns
 from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, on_engine, outage
-from apps.api.ops import engine_switch
 from sqlalchemy import text
-from tests.engine_switch_test import (  # noqa: F401 - pytest fixtures
+from tests.loop_account_test import (  # noqa: F401 - pytest fixtures
     Account,
     NamedEngine,
     _number_on,
-    _retire,
     _select,
     account,
     engines,
@@ -147,20 +139,6 @@ async def test_a_number_on_an_engine_that_attaches_its_own_is_left_to_that_engin
     assert await _route(account, await _number_id(account, ref)) == InboundRouting(0, 0, 0, 0)
 
 
-# --- 2. what test calls rang through -------------------------------------------------------
-
-
-def _new_agent(create: Any, taken: str) -> Any:
-    async def made(cfg: Any) -> Any:
-        ref = await create(cfg)
-        return f"{ref}x" if ref == taken else ref
-
-    return made
-
-
-# --- 3. a change for callers of a number left behind ---------------------------------------
-
-
 async def test_a_lines_config_is_composed_as_its_publish_sent_it(
     account: Account,  # noqa: F811
     engines: dict[str, NamedEngine],  # noqa: F811
@@ -186,7 +164,7 @@ async def test_a_line_deleted_since_is_worked_on_the_selected_engine(
         assert await agents_service.engine_of_holder(session, line_id=uuid7()) == "pipecat"
 
 
-# --- 4. the campaign's number, and its holds -----------------------------------------------
+# --- 2. the campaign's number -----------------------------------------------
 
 
 async def _e164(mine: Account, ref: str) -> str:
@@ -275,39 +253,3 @@ async def test_a_campaign_with_no_number_at_all_is_told_to_get_one(
     before, running, listed = await about_numbers()
     assert before == running == listed
     assert before and before[0].startswith("a2p_"), "now there is one to confirm"
-
-
-# --- 5. the tick ---------------------------------------------------------------------------
-
-
-# --- 6. going there and back, and who is still there ---------------------------------------
-
-
-async def _alone(account: Account, *holders: str) -> None:  # noqa: F811
-    """Leave the account's agent only those of its engine agents named in `holders`."""
-    refs = await account.refs()
-    for holder, table, key in (
-        ("agent", "agents", account.agent_id),
-        ("line", "inbound_lines", account.line_id),
-        ("campaign", "campaigns", account.campaign_id),
-    ):
-        if holder in holders:
-            continue
-        if holder != "agent":
-            await _exec(account, f"UPDATE {table} SET archived_at = now() WHERE id = :i", i=key)
-        await _exec(account, f"UPDATE {table} SET engine_agent_ref = NULL WHERE id = :i", i=key)
-        await _exec(
-            account,
-            "UPDATE engine_agent_routes SET active = false WHERE engine_agent_ref = :r",
-            r=refs[holder],
-        )
-
-
-async def _on(engine: str, account: Account) -> int:  # noqa: F811
-    here = await engine_switch.agents_on(engine)  # type: ignore[arg-type]
-    return sum(one.agent_id == account.agent_id for one in here)
-
-
-async def _counted(engine: str) -> int:
-    async with untenanted_session() as session:
-        return sum(s.agents for s in await engine_switch.standing(session) if s.engine == engine)

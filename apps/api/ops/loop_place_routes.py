@@ -16,6 +16,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Final
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -43,7 +44,6 @@ from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUpGate
 from apps.api.engine.loop_check import CheckStep, Step, check_place
 from apps.api.ops.config_service import audit_config_write, current_revision, propagate, set_value
-from apps.api.ops.engine_switch_routes import operator_id
 from apps.api.reliability.loop_reading import ANSWER_READING_S, kept_reading, place_for
 from apps.api.reliability.voice_server import ServerReport, kept_report
 
@@ -54,6 +54,17 @@ Operator = Annotated[Principal, Depends(requires("platform:config", realm="admin
 
 _PAISA: Final = Decimal("0.01")
 _PLACES: Final[tuple[LoopPlace, ...]] = ("own_server", "pipecat_cloud")
+
+
+def _operator_id(principal: Principal) -> UUID:
+    if principal.user_id is None:
+        raise ProblemError(
+            kind="auth",
+            code="config_actor_unknown",
+            title="This session has no admin identity",
+            detail="Moving calls has to be attributable to an operator.",
+        )
+    return principal.user_id
 
 
 def move_confirmation(to: LoopPlace) -> str:
@@ -355,7 +366,7 @@ async def move_loop(
             key=key,
             value=value,
             note=payload.reason,
-            actor_id=operator_id(principal),
+            actor_id=_operator_id(principal),
             expected_revision=await current_revision(session, key),
         )
         if result.recorded:

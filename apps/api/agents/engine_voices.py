@@ -13,7 +13,6 @@ voice the engine it is for can speak.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
 from uuid import UUID
@@ -37,7 +36,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.engine import acting_engine_name, get_engine, on_engine
-from apps.api.engine.acting import moving_engine
 from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.hosted_platform import engine_platform_label
 
@@ -113,11 +111,6 @@ async def spoken_voice_id(
         return await voice_here(session, agent_id=agent_id, voice_id=voice_id)
 
 
-async def keeps_voice(session: AsyncSession, *, voice_id: str) -> bool:
-    """Can the acting engine go on with this voice, for an agent about to be moved to it?"""
-    return bool(await _usable_here(session, [voice_id], engine=acting_engine_name()))
-
-
 def nearest(
     rows: Iterable[HostedVoiceRow], like: HostedVoiceRow | None, *, language: str
 ) -> HostedVoiceRow | None:
@@ -140,24 +133,6 @@ def nearest(
     )[1]
 
 
-@dataclass(frozen=True, slots=True)
-class VoicesHere:
-    """What any agent is given a voice from on the acting engine. The same for every client but
-    for which voices are open to it (`offered_to`), so a walk over many agents reads it once."""
-
-    attested: frozenset[str]
-    catalogue: dict[str, HostedVoiceRow]
-
-
-async def voices_here(session: AsyncSession) -> VoicesHere:
-    return VoicesHere(
-        attested=await attested_rate_keys(
-            session, engine=acting_engine_name(), at=datetime.now(UTC)
-        ),
-        catalogue={row.voice_id: row for row in await list_hosted_voices(session, scope="all")},
-    )
-
-
 async def choose_voice_here(
     session: AsyncSession,
     *,
@@ -165,32 +140,26 @@ async def choose_voice_here(
     agent_id: UUID,
     voice_id: str,
     language: str,
-    known: VoicesHere | None = None,
 ) -> str:
     """The voice to give an agent that speaks `voice_id` on an engine that cannot: the one it
     was paired with last time, while it is still usable, else the nearest one on offer. Reads
-    only. `known` is `voices_here`, from a caller that asks for many agents."""
+    only."""
     engine = acting_engine_name()
-    here = await voices_here(session) if known is None else known
+    catalogue = {row.voice_id: row for row in await list_hosted_voices(session, scope="all")}
     paired = await _paired(session, agent_id=agent_id, voice_id=voice_id, engine=engine)
-    if paired is not None and (held := here.catalogue.get(paired)) is not None and held.keepable:
+    if paired is not None and (held := catalogue.get(paired)) is not None and held.keepable:
         return paired
-    offered = (
-        await offered_hosted_voices(session, tenant_id=tenant_id)
-        if known is None
-        else tuple(row for row in known.catalogue.values() if row.offered_to(tenant_id))
-    )
     found = nearest(
         rank_voices(
-            offered,
+            await offered_hosted_voices(session, tenant_id=tenant_id),
             rung="clear",
             engine=engine,
             language=language,
-            attested=here.attested,
+            attested=await attested_rate_keys(session, engine=engine, at=datetime.now(UTC)),
             platform=engine_platform_label(get_engine()),
             voice_key_priced=tts_price_is_billable(STUDIO_VOICE_PROVIDER),
         ),
-        here.catalogue.get(voice_id),
+        catalogue.get(voice_id),
         language=language,
     )
     if found is None:
@@ -208,15 +177,12 @@ async def settle_voice(
     session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, voice_id: str | None, language: str
 ) -> str | None:
     """`choose_voice_here` for a publish: recorded in its transaction, so a publish that fails
-    records nothing. `voice_id` unchanged where the acting engine has it. A voice its list
-    dropped is replaced only for an agent being moved there: any other publish is refused by
-    name, and a person chooses."""
+    records nothing. `voice_id` unchanged where the acting engine speaks it: one its list dropped
+    is refused by name by the publish, and a person chooses."""
     engine = acting_engine_name()
     if voice_id is None or parse_hosted_voice_id(voice_id) is None:
         return voice_id
-    if speaks_here(engine, voice_id) and (
-        moving_engine() is None or await keeps_voice(session, voice_id=voice_id)
-    ):
+    if speaks_here(engine, voice_id):
         return voice_id
     chosen = await choose_voice_here(
         session, tenant_id=tenant_id, agent_id=agent_id, voice_id=voice_id, language=language
@@ -282,14 +248,11 @@ async def record_voice_move(
 
 __all__ = [
     "NO_VOICE_HERE",
-    "VoicesHere",
     "choose_voice_here",
-    "keeps_voice",
     "nearest",
     "record_voice_move",
     "replace_gone_voice",
     "settle_voice",
     "spoken_voice_id",
     "voice_here",
-    "voices_here",
 ]

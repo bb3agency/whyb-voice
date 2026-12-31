@@ -1219,18 +1219,6 @@ async def test_an_unfinished_purchase_is_refused_once_the_papers_are_no_longer_a
     assert phones.bought == []
 
 
-async def test_its_number_stays_the_clients_to_give_up_after_an_engine_switch(
-    phones: Phones, store: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await attested_price()
-    tenant_id = await _ready(phones, store)
-    bought = await _buy(tenant_id, phones.on_sale("MUMBAI"))
-    monkeypatch.setattr(get_settings(), "engine", "fake")
-    async with tenant_session(tenant_id) as session:
-        assert await release_engine_number(session, tenant_id=tenant_id, number_id=bought.number_id)
-    assert phones.numbers == {}
-
-
 # --- told once, and whose turn it is ------------------------------------------------------------
 
 

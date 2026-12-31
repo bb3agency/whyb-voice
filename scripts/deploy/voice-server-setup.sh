@@ -396,7 +396,7 @@ settings() {
   if [[ -z "$token" ]]; then
     token="$(openssl rand -hex 32)"
     printf '\n%s\n\n' "$token"
-    say "Save that line in the console: Switch engine, our own call loop, Set up, the secret's own row."
+    say "Save that line in the console: Settings, Call loop, Where our call loop runs, the secret's own row."
     say "Saving it there also sends it to Pipecat Cloud and restarts the loop there, so do it between calls."
     read -rp 'Saved it? Press Enter: ' again; : "$again"
     clear 2>/dev/null || true

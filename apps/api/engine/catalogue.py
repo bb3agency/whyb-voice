@@ -123,8 +123,6 @@ class HostsVoices(Protocol):
 
     async def own_key_state(self) -> OwnVoiceKeyState: ...
 
-    async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None: ...
-
 
 __all__ = [
     "HostedVoice",

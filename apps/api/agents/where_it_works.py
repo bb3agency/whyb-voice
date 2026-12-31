@@ -1,8 +1,8 @@
 """Which engine an agent, a line or a campaign works on now (D-1097).
 
-An operator selects one engine, and while agents are being moved, or one is being tried, some
-work on another. Whatever is written for an agent, refused of it or shown about it is asked of
-the engine it works on: that one's limits, the settings it follows, what it can do.
+Whatever is written for an agent, refused of it or shown about it is asked of the engine it works
+on: that one's limits, the settings it follows, what it can do. It is the selected one, but for an
+agent whose handle a server's other engine issued.
 """
 
 from __future__ import annotations
@@ -70,10 +70,7 @@ def engine_of_ref(ref: object) -> EngineName:
 async def engine_of_agent(session: AsyncSession, *, agent_id: UUID) -> EngineName:
     """The engine this agent is on now: the issuer of the engine agent it, or else one of its
     lines or campaigns, holds. The selected engine for one that holds none yet, or whose engine
-    we can no longer reach.
-
-    An agent stays where it is whoever publishes it, so one being tried on another engine, or
-    not moved yet, is moved only by the switch or the trial (`acting.moving_to`, D-1097)."""
+    we can no longer reach."""
     ref = (await session.execute(_AGENT_REF_SQL, {"aid": agent_id})).scalar_one_or_none()
     return engine_of_ref(ref)
 
@@ -86,7 +83,7 @@ async def engine_of_holder(
     campaign_id: UUID | None = None,
 ) -> EngineName:
     """Where this agent, line or campaign works: a live line and a going campaign have an engine
-    of their own, which after a half-finished move may not be their agent's."""
+    of their own, which may not be their agent's."""
     if line_id is not None or campaign_id is not None:
         found: Any = (
             await session.execute(
@@ -115,8 +112,8 @@ async def acting_where_it_works(
 
 
 async def engines_of_account(session: AsyncSession) -> tuple[EngineName, ...]:
-    """The engines the session's account answers and calls from: two while some of its agents
-    have moved. The selected one for an account with nothing at work."""
+    """The engines the session's account answers and calls from. The selected one for an
+    account with nothing at work."""
     refs = (await session.execute(_ACCOUNT_REFS_SQL)).scalars()
     return tuple(sorted({engine_of_ref(ref) for ref in refs})) or (get_settings().engine,)
 

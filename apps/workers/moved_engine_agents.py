@@ -1,16 +1,10 @@
 """Deleting the vendor agent an agent, line, campaign or test copy no longer uses.
 
 Owed through the outbox by every path that gives an engine agent back: a publish that recreated
-an agent, a campaign or draft line's test holder returned, an idle test copy, and an engine
-switch's agents left on the engine being left (`engine_switch.settle_left_engine_agents`,
-`left`), and an erased account (`account_erased`), whose rows still name its agents. The job runs
-only after the owing transaction committed, so a live agent is never stranded, and it waits while
-the old agent still has a call connected. The agent's calls are ours and stay.
-
-One left on another engine is also kept while it answers a number that engine holds, and its
-failures raise no alarm: `engine_switch.settle_left_engine_agents` asks again every hour and the
-switch screen counts what is still there, which matters because the usual reason to leave an
-engine is that it has stopped answering.
+an agent, a campaign or draft line's test holder returned, an idle test copy, and an erased
+account (`account_erased`), whose rows still name its agents. The job runs only after the owing
+transaction committed, so a live agent is never stranded, and it waits while the old agent still
+has a call connected. The agent's calls are ours and stay.
 
 An agent of a retired engine (`engine_scope.is_retired_handle`) is closed in our records only:
 nothing can be asked to delete it.
@@ -25,10 +19,8 @@ from uuid import UUID
 
 from arq import Retry
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import jittered_delay_s, ladder_delay_s
 
-from apps.api.agents.engine_moves import LEAVE_GRACE, answers_a_number
 from apps.api.agents.service import retire_in_call_actions
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -36,7 +28,6 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
-from apps.api.engine.dial_lines import ENGINE_LINE_HORIZON
 from apps.api.reliability.engine_actions import call_connected_on
 
 log = get_logger(__name__)
@@ -57,48 +48,11 @@ _HELD_AGAIN_SQL: Final = (
     "OR EXISTS (SELECT 1 FROM agent_test_copies WHERE engine_agent_ref = :ref)"
 )
 
-_LEFT_SQL: Final = text(
-    "SELECT r.agent_id, r.inbound_line_id, r.left_at IS NULL OR NOT r.active, "
-    "r.left_at > now() - make_interval(secs => :grace), "
-    "EXISTS (SELECT 1 FROM calls c WHERE c.engine_agent_ref = r.engine_agent_ref "
-    "AND c.status IN ('queued', 'ringing', 'in_progress') "
-    "AND c.created_at > now() - make_interval(secs => :horizon)) "
-    "FROM engine_agent_routes r WHERE r.engine = :engine AND r.engine_agent_ref = :ref"
-)
-
 
 def _retry_or_give_up(exc: Exception, attempt: int) -> None:
     permanent = isinstance(exc, ProblemError) and exc.kind in ("validation", "business_rule")
     if not permanent and attempt < WORKER_MAX_TRIES:
         raise Retry(defer=ladder_delay_s(_RETRY_AFTER_S, attempt)) from exc
-
-
-async def _left_stays(session: AsyncSession, engine: str, ref: str) -> str | None:
-    """Why an engine agent left on `engine` is not to be deleted now, or None when it is:
-    back in use, left a moment ago, answering a number held there, or with a call on it."""
-    row = (
-        await session.execute(
-            _LEFT_SQL,
-            {
-                "engine": engine,
-                "ref": ref,
-                "grace": LEAVE_GRACE.total_seconds(),
-                "horizon": ENGINE_LINE_HORIZON.total_seconds(),
-            },
-        )
-    ).first()
-    if row is None or row[2]:
-        return "not_left"
-    if row[3]:
-        return "too_soon"
-    if await answers_a_number(
-        session,
-        engine=engine,
-        agent_id=UUID(str(row[0])),
-        line_id=None if row[1] is None else UUID(str(row[1])),
-    ):
-        return "answers_a_number"
-    return "left_live" if row[4] else None
 
 
 async def _close_in_our_records(tenant_id: UUID, *, engine: str | None, old_ref: str) -> None:
@@ -123,7 +77,6 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
     tenant_id = UUID(str(payload["tenant_id"]))
     agent_id = UUID(str(payload["agent_id"]))
     old_ref = str(payload["old_ref"])
-    left = bool(payload.get("left"))
     account_erased = bool(payload.get("account_erased"))
     engine = engine_for(old_ref)
     attempt = job_try(ctx)
@@ -132,10 +85,6 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
             not account_erased
             and (await session.execute(text(_HELD_AGAIN_SQL), {"ref": old_ref})).scalar()
         )
-        if engine is None:
-            stays = None
-        else:
-            stays = await _left_stays(session, engine.name, old_ref) if left and not held else None
     if held:
         log.info("engine_agent_retire_skipped_held_again", extra={"agent_id": str(agent_id)})
         return "held_again"
@@ -143,16 +92,10 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
         await _close_in_our_records(tenant_id, engine=None, old_ref=old_ref)
         log.info("engine_agent_closed_on_retired_engine", extra={"agent_id": str(agent_id)})
         return "engine_retired"
-    if stays == "too_soon":
-        raise Retry(defer=LEAVE_GRACE.total_seconds())
-    if stays is not None:
-        return stays
     try:
         if await call_connected_on(engine=engine.name, engine_agent_ref=old_ref):
             if attempt < WORKER_MAX_TRIES:
                 raise Retry(defer=jittered_delay_s(_LIVE_CALL_RETRY_S, floor_s=_LIVE_CALL_RETRY_S))
-            if left:
-                return "left_live"
             alert(
                 "WORKER_TERMINAL",
                 "engine_agent_retire_failed",
@@ -169,16 +112,6 @@ async def retire_moved_engine_agent(ctx: dict[str, Any], payload: dict[str, Any]
     except Retry:
         raise
     except Exception as exc:
-        if left:
-            log.warning(
-                "left_engine_agent_not_retired",
-                extra={
-                    "agent_id": str(agent_id),
-                    "engine": engine.name,
-                    "reason": exc.code if isinstance(exc, ProblemError) else type(exc).__name__,
-                },
-            )
-            return "left_refused"
         _retry_or_give_up(exc, attempt)
         alert(
             "WORKER_TERMINAL",

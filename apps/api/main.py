@@ -340,7 +340,6 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.ops.engine_minute_routes import cost_router as ops_cost_attestations_router
     from apps.api.ops.engine_minute_routes import router as ops_engine_minute_prices_router
     from apps.api.ops.engine_setup_routes import router as ops_engine_setup_router
-    from apps.api.ops.engine_switch_routes import router as ops_engine_switch_router
     from apps.api.ops.fx_routes import router as ops_fx_router
     from apps.api.ops.hosted_voice_routes import router as ops_hosted_voice_router
     from apps.api.ops.in_call_data_use_routes import router as ops_in_call_data_use_router
@@ -793,7 +792,6 @@ def _mount_routers(application: FastAPI) -> None:
     # the "calls are paused" banner and the paused test-call button.
     application.include_router(ops_engine_health_router)
     application.include_router(ops_engine_drift_router)
-    application.include_router(ops_engine_switch_router)
     application.include_router(ops_engine_setup_router)
     application.include_router(ops_balance_router)
     application.include_router(ops_service_hook_router)

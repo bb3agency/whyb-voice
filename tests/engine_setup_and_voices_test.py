@@ -1,12 +1,13 @@
-"""Voices and typed rehearsals across engines, and the switch's own surface (D-1097).
+"""The voice an agent speaks when its own is one our loop never spoke, and what our loop needs
+before calls run on it.
 
-1. A Clear voice an engine cannot speak is replaced by the nearest one on offer there, the pair
-   is kept, and moving back gives the agent its own voice, unless somebody chose another. A
-   voice of the engine D-1124 removed is spoken nowhere, so an agent on one is always moved.
+1. A Clear voice an engine cannot speak is replaced by the nearest one on offer there, and the
+   pair is kept. A voice of the engine D-1124 removed is spoken nowhere, so an agent on one is
+   always given another.
 2. One engine's voice listing never withdraws another's, and only voices the engine in use can
    speak are offered.
 3. An agent on our own keys is tried by typing: its own prompt, our own model, no action run.
-4. The API refuses an engine that is not ready, and the settings screen sends the operator here.
+4. Each step of the set-up names what is missing.
 """
 
 from __future__ import annotations
@@ -33,8 +34,7 @@ from apps.api.db.session import admin_session, tenant_session, untenanted_sessio
 from apps.api.engine import on_engine
 from apps.api.engine.catalogue import HostedVoice, HostedVoiceListing
 from apps.api.engine.fake import FakeEngine
-from apps.api.ops import engine_switch
-from apps.api.ops.config_service import set_value
+from apps.api.ops import engine_setup
 from apps.workers.chat import ChatOutcome, ToolCall
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _tenant
@@ -87,8 +87,7 @@ def _sarvam(name: str) -> str:
 async def test_a_voice_of_the_agents_own_language_comes_before_a_matching_tone(
     voices: CatalogueRows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Every Sarvam voice speaks every language with its own accent, so a Hindi agent given a
-    Telugu voice is a change a person has to be shown."""
+    """Every Sarvam voice speaks every language, with its own accent."""
     tenant_id, agent_id, _ = await _tenant()
     own = await _add(
         voices, f"t{uuid.uuid4().hex[:8]}", gender="male", tones=("warm",), accent="hi"
@@ -102,25 +101,23 @@ async def test_a_voice_of_the_agents_own_language_comes_before_a_matching_tone(
 
     monkeypatch.setattr(engine_voices, "offered_hosted_voices", offered)
 
-    async def change() -> tuple[str | None, str | None, str | None]:
-        async with untenanted_session() as session:
-            names = {r.voice_id: r for r in await list_hosted_voices(session, scope="all")}
+    async def chosen() -> str:
         with on_engine("pipecat"):
             async with tenant_session(tenant_id) as session:
-                found = await engine_switch._voice_change(
+                return await engine_voices.choose_voice_here(
                     session,
-                    to="pipecat",
                     tenant_id=tenant_id,
                     agent_id=agent_id,
                     voice_id=own,
                     language="hi-IN",
-                    names=names,
                 )
-        return found.now, found.now_language, found.language
 
-    assert await change() == (await _operator_name(telugu), "Telugu", "Hindi")
+    assert await chosen() == telugu
     on_offer.add(hindi := await _add(voices, _sarvam("hi"), gender="male", accent="hi"))
-    assert await change() == (await _operator_name(hindi), None, None)
+    assert await chosen() == hindi
+    # Both names: an operator has to tell the voices apart (D-1241).
+    [row] = [r for r in await _catalogue_rows() if r.voice_id == hindi]
+    assert row.operator_name == f"{row.client_name} ({hindi[-12:]})"
 
 
 async def test_the_client_is_shown_the_voice_its_callers_hear_after_a_move(
@@ -161,33 +158,9 @@ async def test_the_client_is_shown_the_voice_its_callers_hear_after_a_move(
     assert names[stand_in] in headline
 
 
-async def _operator_name(voice_id: str) -> str:
-    """Both names: an operator reading the switch has to tell the voices apart (D-1241)."""
-    [row] = [r for r in await _catalogue_rows() if r.voice_id == voice_id]
-    assert row.operator_name == f"{row.client_name} ({voice_id[-12:]})"
-    return str(row.operator_name)
-
-
 async def _catalogue_rows() -> list[Any]:
     async with untenanted_session() as session:
         return list(await list_hosted_voices(session, scope="all"))
-
-
-async def test_the_preview_reads_the_engines_own_list_first(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from apps.api.agents import hosted_voices
-
-    read: list[str] = []
-
-    async def sync(_session: Any, _engine: Any, *, engine_name: str, **_kw: Any) -> None:
-        read.append(engine_name)
-        raise ProblemError.business_rule("down", "It did not answer.")
-
-    monkeypatch.setattr(hosted_voices, "sync_hosted_voices", sync)
-    # A list that cannot be read stops nothing.
-    assert (await engine_switch.preview("pipecat")).to == "pipecat"
-    assert read == ["pipecat"]
 
 
 async def test_voice_moves_are_invisible_across_tenants(voices: CatalogueRows) -> None:
@@ -324,7 +297,7 @@ def test_an_engine_with_no_sandbox_and_not_on_our_keys_cannot_be_tried() -> None
     assert own_stack_chat.chat_engine(FakeEngine()) is None
 
 
-# --- 4. the surface ------------------------------------------------------------------------
+# --- 4. the set-up ------------------------------------------------------------------------
 
 
 async def test_each_missing_thing_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -332,7 +305,7 @@ async def test_each_missing_thing_is_named(monkeypatch: pytest.MonkeyPatch) -> N
     for field in ("plivo_auth_id", "plivo_auth_token", "voice_worker_stream_url", "gemini_api_key"):
         monkeypatch.setattr(cfg, field, None)
     async with untenanted_session() as session:
-        ready = await engine_switch.readiness(session, "pipecat")
+        ready = await engine_setup.readiness(session, "pipecat")
     missing = {check.code: check.missing for check in ready.checks if not check.ok}
     assert not ready.ready
     assert missing["carrier"] == "Missing the Plivo account id and the Plivo token."
@@ -356,12 +329,12 @@ async def test_a_loop_on_pipecat_cloud_is_ready_without_its_private_key(
     monkeypatch.setattr(cfg, "voice_worker_service_host", "loop.whyb")
     monkeypatch.setattr(cfg, "pipecat_cloud_private_key", None)
     async with untenanted_session() as session:
-        ready = await engine_switch.readiness(session, "pipecat")
+        ready = await engine_setup.readiness(session, "pipecat")
     loop = next(check for check in ready.checks if check.code == "stream_address")
     assert loop.ok, loop.missing
     monkeypatch.setattr(cfg, "voice_worker_service_host", "")
     async with untenanted_session() as session:
-        ready = await engine_switch.readiness(session, "pipecat")
+        ready = await engine_setup.readiness(session, "pipecat")
     loop = next(check for check in ready.checks if check.code == "stream_address")
     assert loop.missing == "Missing the call loop's Pipecat Cloud name."
 
@@ -369,15 +342,15 @@ async def test_a_loop_on_pipecat_cloud_is_ready_without_its_private_key(
 async def test_the_model_calls_answer_with_is_a_step_of_its_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Publishing refuses an unpriced model, so an engine called ready without one would leave
-    every agent behind."""
+    """Publishing refuses an unpriced model, so an engine called ready without one would take no
+    agent."""
     said: list[str | None] = [NO_ATTESTED_PRICE_REASON]
-    monkeypatch.setattr(engine_switch, "unofferable_reason", lambda *_a, **_kw: said[0])
+    monkeypatch.setattr(engine_setup, "unofferable_reason", lambda *_a, **_kw: said[0])
     monkeypatch.setattr(get_settings(), "gemini_api_key", "key")
 
-    async def step() -> engine_switch.Check:
+    async def step() -> engine_setup.Check:
         async with untenanted_session() as session:
-            found = await engine_switch.readiness(session, "pipecat")
+            found = await engine_setup.readiness(session, "pipecat")
         return next(check for check in found.checks if check.code == "language_model")
 
     unpriced = await step()
@@ -392,20 +365,6 @@ async def test_the_model_calls_answer_with_is_a_step_of_its_own(
     assert (await step()).missing == "Gemini 3.1 Flash-Lite needs the Gemini key."
     said[0] = None
     assert (await step()).ok
-
-
-async def test_the_engine_is_not_saved_on_the_settings_screen() -> None:
-    with pytest.raises(ProblemError) as refused:
-        async with admin_session() as session:
-            await set_value(
-                session,
-                key="engine",
-                value="pipecat",
-                note="by hand",
-                actor_id=uuid.uuid4(),
-                expected_revision=0,
-            )
-    assert refused.value.code == "engine_changed_on_its_own_screen"
 
 
 async def test_only_voices_our_loop_speaks_are_offered(voices: CatalogueRows) -> None:

@@ -28,9 +28,9 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import create_org_with_receptionist
-from tests.engine_switch_test import Account, NamedEngine
-from tests.engine_switch_test import account as account
-from tests.engine_switch_test import engines as engines
+from tests.loop_account_test import Account, NamedEngine
+from tests.loop_account_test import account as account
+from tests.loop_account_test import engines as engines
 from whyb_shared.engine import AvailableNumber, ProvisionedNumber
 
 pytestmark = [pytest.mark.rls, pytest.mark.asyncio]

@@ -298,12 +298,6 @@ _API_KEY = BoundedByConstruction(
         "most MAX_CIDRS, each a CHECK on api_keys and a max_length on ApiKeyOut."
     )
 )
-_ENGINE_SWITCH = BoundedByConstruction(
-    by="the engines this build has, a fixed set of checks for each, and one short entry for each "
-    "published agent that one press could not move: all of them, since each is still on the "
-    "engine being left and is tried again from this list."
-)
-
 _SETUP_VOICES = BoundedByConstruction(
     by="the voices one provider publishes, held in `platform_voice_catalog`, and the languages "
     "in `whyb_shared.languages`."
@@ -359,21 +353,14 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/ops/healer/incidents/{incident_id}/retry": _HEALER_INCIDENT,
     "PUT /v1/ops/healer/incidents/{incident_id}/status": _HEALER_INCIDENT,
     "POST /v1/ops/healer/status-posts": _HEALER_INCIDENT,
-    "GET /v1/ops/engine-switch": _ENGINE_SWITCH,
-    "POST /v1/ops/engine-switch": _ENGINE_SWITCH,
-    "POST /v1/ops/engine-switch/pause": _ENGINE_SWITCH,
-    "POST /v1/ops/engine-switch/resume": _ENGINE_SWITCH,
-    "GET /v1/ops/engine-switch/preview": BoundedByConstruction(
-        by="one short row per published agent still to move, which an operator chooses from."
+    "GET /v1/ops/engine-setup/{engine}": BoundedByConstruction(
+        by="the fixed set of steps `ops/engine_setup.readiness` writes out."
     ),
     "GET /v1/ops/engine-setup/{engine}/voices": _SETUP_VOICES,
     "PUT /v1/ops/engine-setup/{engine}/voices": _SETUP_VOICES,
     "POST /v1/ops/engine-setup/{engine}/voices/refresh": _SETUP_VOICES,
     "POST /v1/ops/engine-setup/{engine}/check": BoundedByConstruction(
         by="one answer per account the engine runs on, written out in the route."
-    ),
-    "GET /v1/ops/engine-setup/{engine}/agents": BoundedByConstruction(
-        by="one short row per published agent on that engine, each with its Move back."
     ),
     "GET /v1/admin/numbers/accounts": BoundedByConstruction(
         by="one row per voice platform this deployment holds a key for (`number_accounts`)."

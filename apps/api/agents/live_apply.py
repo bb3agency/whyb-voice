@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final, Literal
@@ -38,7 +37,6 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.config import EngineName
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -618,21 +616,15 @@ class SettingsNotHeldError(Exception):
         self.drifted = drifted
 
 
-async def converge_agent(
-    *, tenant_id: UUID, agent_id: UUID, onto: EngineName | None = None
-) -> tuple[Outcome, str | None]:
+async def converge_agent(*, tenant_id: UUID, agent_id: UUID) -> tuple[Outcome, str | None]:
     """Republish one published agent, as it stands, from our rows and read its settings
     back. (outcome, name).
-
-    On the engine it is on: a saved setting reaches every live agent where it is, and an
-    engine switch in progress is not hurried by it. `onto` moves it instead
-    (`workers/engine_switch`).
 
     Raises the publish's or the read-back's `ProblemError`; the caller decides whether a
     retry can help. A ready agent stays ready (`take_calls=False`); a draft, archived or
     deleted agent is left alone, since its first publish sends everything anyway. So is every
     agent of a closed account, whose publishes are refused (`assert_account_open`): reopening
-    queues this account's own run. A switch asks anyway, so that its screen names the agent.
+    queues this account's own run.
     """
     from apps.api.agents.engine_settings import check_agent_settings
     from apps.api.agents.script_builder import recompile_own_script
@@ -643,18 +635,16 @@ async def converge_agent(
     )
     from apps.api.db.session import tenant_session
     from apps.api.engine import acting_for, engine_for
-    from apps.api.engine.acting import moving_to
     from apps.api.tenancy.members import account_is_open
 
     async with tenant_session(tenant_id) as session:
-        if onto is None and not await account_is_open(session, tenant_id):
+        if not await account_is_open(session, tenant_id):
             return "not_live", None
         name = (await session.execute(_PUBLISHED_AGENT, {"aid": agent_id})).scalar()
         if name is None:
             return "not_live", None
         await recompile_own_script(session, tenant_id=tenant_id, agent_id=agent_id)
-        with moving_to(onto) if onto is not None else nullcontext():
-            await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         refused: list[BaseException] = session.info.pop(HOLDER_REFUSALS_KEY, [])
         refs = (
             await session.execute(

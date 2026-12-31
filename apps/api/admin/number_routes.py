@@ -277,8 +277,7 @@ class TenantNumberCostOut(BaseModel):
     released: bool
     #: Who holds it, as an operator knows them; null for a client's own connection.
     held_by: str | None = None
-    #: The voice platform in use holds it, so new calls can answer and ring from it. False
-    #: after a switch to another platform, until the client is given a number there.
+    #: The voice platform in use holds it, so new calls can answer and ring from it.
     usable_now: bool = True
     #: The inbound line it is on, when it is on one (D-997).
     line_name: str | None = None
@@ -540,7 +539,6 @@ async def buy_number(
             line = await number_accounts.put_on_first_line(
                 tenant_id=tenant_id,
                 number_id=bought.number_id,
-                engine=payload.engine or get_settings().engine,
                 direction=payload.direction,
             )
         except Exception as exc:

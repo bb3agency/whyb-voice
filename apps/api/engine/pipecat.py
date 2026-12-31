@@ -1503,9 +1503,6 @@ class PipecatEngine:
     async def own_key_state(self) -> OwnVoiceKeyState:
         return own_key_state()
 
-    async def set_agent_own_voice_key(self, ref: str, *, on: bool) -> None:
-        """Which voice an agent speaks is decided by its voice alone on this engine."""
-
     async def list_hosted_voices(self) -> HostedVoiceListing:
         """Sarvam's, Gnani's and Koyal's. The last two also while they are switched off, so an
         operator can listen to them and choose before switching them on. Koyal's are left out while

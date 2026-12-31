@@ -577,12 +577,12 @@ def _own_service_action(note: str | None) -> Action:
     key = named[1].lower() if named else ""
     if is_secret_key(key):
         return Action("open_credential", "Open the keys", target=key)
-    return Action("open_engine", "Open the call service's set-up", target="pipecat")
+    return Action("open_engine", "Open Call loop")
 
 
 _PLATFORM_ACTIONS: Final[dict[str, Action]] = {
     "outbox_replay": Action("open_jobs", "Open failed jobs"),
-    "engine_outage": Action("open_engine", "Open the voice engine"),
+    "engine_outage": Action("open_engine", "Open Call loop"),
     "voice_domain_outage": Action("open_voices", "Open Voices"),
 }
 
@@ -845,14 +845,14 @@ async def _check(
     )
 
 
-#: The set-up steps whose missing part stops a check, of `engine_switch.readiness`'s.
+#: The set-up steps whose missing part stops a check, of `engine_setup.readiness`'s.
 _KEY_STEPS: Final = frozenset({"carrier", "engine_key", "own_keys", "stream_address"})
 
 
 async def _failure(session: AsyncSession, detail: str | None) -> tuple[str, Action | None]:
     """Why a check's last run failed. A key the engine or phone company needs and does not
     have is named from the settings as they are now, because it is what to press first."""
-    from apps.api.ops.engine_switch import readiness
+    from apps.api.ops.engine_setup import readiness
 
     if wording.may_be_missing_keys(detail):
         for step in (await readiness(session, get_settings().engine)).checks:
@@ -862,7 +862,7 @@ async def _failure(session: AsyncSession, detail: str | None) -> tuple[str, Acti
             return f"{step.label}: {step.missing}", (
                 Action("open_credential", "Open the keys", target=unset)
                 if unset
-                else Action("open_engine", "Open the engine set-up")
+                else Action("open_engine", "Open Call loop")
             )
     return wording.failure_words(detail), None
 

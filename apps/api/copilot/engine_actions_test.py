@@ -12,7 +12,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 from tests.conftest import declare_calling_numbers_for_tests, fund_wallet
-from tests.engine_switch_test import (
+from tests.loop_account_test import (
     Account,
     NamedEngine,
     _number_on,
