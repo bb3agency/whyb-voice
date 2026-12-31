@@ -163,15 +163,20 @@ ROUTE_BODY_PATTERN_LIMITS: tuple[tuple[str, re.Pattern[str], int], ...] = (
 )
 
 
-def body_limit_for(method: str, path: str, default: int = MAX_BODY_BYTES) -> int:
-    """The body limit for one request: its exact route's, its pattern's, or the default."""
+def _own_body_limit(method: str, path: str) -> int | None:
     exact = ROUTE_BODY_LIMITS.get((method, path))
     if exact is not None:
         return exact
     for pattern_method, pattern, limit in ROUTE_BODY_PATTERN_LIMITS:
         if method == pattern_method and pattern.fullmatch(path):
             return limit
-    return default
+    return None
+
+
+def body_limit_for(method: str, path: str, default: int = MAX_BODY_BYTES) -> int:
+    """The body limit for one request: its exact route's, its pattern's, or the default."""
+    own = _own_body_limit(method, path)
+    return default if own is None else own
 
 
 SECURITY_HEADERS = {
@@ -529,8 +534,13 @@ class NulCharacterMiddleware:
             await self._refuse(scope, receive, send, path, "url")
             return
         method = str(scope.get("method", ""))
-        if method not in CookieCsrfMiddleware.UNSAFE_METHODS or not _is_json_body(
-            _headers(scope).get("content-type")
+        # A route with a body limit of its own takes a file, whatever the caller names it. It asks
+        # who is sending before it reads (`core/upload_route`); reading here would come first, and
+        # up to 25 MB of anybody's would be held in memory to be told 401.
+        if (
+            method not in CookieCsrfMiddleware.UNSAFE_METHODS
+            or _own_body_limit(method, path) is not None
+            or not _is_json_body(_headers(scope).get("content-type"))
         ):
             await self.app(scope, receive, send)
             return
