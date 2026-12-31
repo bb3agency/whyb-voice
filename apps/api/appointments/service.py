@@ -24,6 +24,7 @@ from whyb_shared.calling_window import IST, ist_wall_clock
 from apps.api.appointments import messages as booking_messages
 from apps.api.appointments import rules
 from apps.api.appointments import settings as own
+from apps.api.appointments.messages import ABOUT_NOW
 from apps.api.appointments.models import By, CallKind, Source, State
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -143,11 +144,12 @@ def day_bounds(day: date) -> tuple[datetime, datetime]:
 DAY_LIMIT: Final = 500
 
 
-#: The bookings the owner has to do something about. Bind `:needs` to `rules.NEEDS_OWNER`.
-_NEEDS_OWNER_SQL: Final = (
-    "(state = ANY(:needs) OR coalesce(no_call_reason IN "
-    f"{tuple(sorted(rules.OWNER_REASONS))}, false))"
-)
+#: The bookings the owner has to do something about. Bind `**_NEEDS_OWNER`.
+_NEEDS_OWNER_SQL: Final = "(state = ANY(:needs) OR coalesce(no_call_reason = ANY(:reasons), false))"
+_NEEDS_OWNER: Final = {
+    "needs": sorted(rules.NEEDS_OWNER),
+    "reasons": sorted(rules.OWNER_REASONS),
+}
 
 
 async def of_day(session: AsyncSession, day: date) -> list[Row]:
@@ -164,7 +166,7 @@ async def of_day(session: AsyncSession, day: date) -> list[Row]:
             {
                 "start": start,
                 "end": end,
-                "needs": sorted(rules.NEEDS_OWNER),
+                **_NEEDS_OWNER,
                 "over": sorted(rules.OVER),
                 "n": DAY_LIMIT,
             },
@@ -182,7 +184,7 @@ async def counts_of(session: AsyncSession, day: date) -> tuple[dict[State, int],
             f"SELECT state, count(*), count(*) FILTER (WHERE {_NEEDS_OWNER_SQL}) "
             "FROM appointments WHERE starts_at >= :start AND starts_at < :end GROUP BY state"
         ),
-        {"start": start, "end": end, "needs": sorted(rules.NEEDS_OWNER)},
+        {"start": start, "end": end, **_NEEDS_OWNER},
     )
     found = rows.all()
     return {row[0]: int(row[1]) for row in found}, sum(int(row[2]) for row in found)
@@ -200,7 +202,7 @@ async def per_day(session: AsyncSession, first: date, days: int) -> dict[date, t
         {
             "start": start,
             "end": start + timedelta(days=days),
-            "needs": sorted(rules.NEEDS_OWNER),
+            **_NEEDS_OWNER,
         },
     )
     return {row[0]: (int(row[1]), int(row[2])) for row in rows}
@@ -300,7 +302,7 @@ async def _call_once(
                 # The call after a WhatsApp waits for its reply, not for the reminder's minute.
                 "AND NOT EXISTS (SELECT 1 FROM appointment_messages m "
                 "WHERE m.appointment_id = appointments.id AND m.kind = 'reminder' "
-                f"AND {booking_messages.ABOUT_NOW}) "
+                f"AND {ABOUT_NOW}) "
                 "ORDER BY starts_at, id FOR UPDATE SKIP LOCKED"
             ),
             {"phone": phone_e164, "now": now},
