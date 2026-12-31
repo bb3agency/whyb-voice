@@ -36,7 +36,6 @@ from apps.api.compliance import consent
 from apps.api.compliance.dnc_recall import DNC_RECALL_JOB, RECALL_CAUSE_CONSENT
 from apps.api.compliance.export import build_subject_export
 from apps.api.compliance.registration import (
-    PE_VERIFICATION_MAX_AGE,
     outbound_entity_blockers,
     pe_verification_is_stale,
 )
@@ -390,9 +389,21 @@ def test_a_verification_that_never_happened_is_stale() -> None:
 
 
 def test_a_fresh_verification_is_not_stale_and_an_old_one_is() -> None:
+    max_age = get_settings().pe_verification_max_age_days
+    assert max_age > 0, "the shipped default must exercise the comparison"
     now = datetime.now(UTC)
     assert pe_verification_is_stale(now - timedelta(days=1), now=now) is False
-    assert pe_verification_is_stale(now - PE_VERIFICATION_MAX_AGE, now=now) is True
+    assert pe_verification_is_stale(now - timedelta(days=max_age + 1), now=now) is True
+
+
+def test_zero_turns_the_staleness_check_off_without_touching_the_status_checks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`0` is an operator saying "we do not hold a re-verification cadence yet", which is
+    a real position and better held explicitly than by typing 36500."""
+    settings = get_settings()
+    monkeypatch.setattr(settings, "pe_verification_max_age_days", 0, raising=False)
+    assert pe_verification_is_stale(None) is False
 
 
 # ------------------------------------------------------ 6. a campaign's consent ages

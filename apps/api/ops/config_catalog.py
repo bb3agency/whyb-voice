@@ -398,6 +398,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "rate_floor_assumed_prompt_chars": ControlHint(unit="letters"),
     "call_cost_rise_pct": ControlHint(unit="percent"),
     "call_cost_rise_min_minutes": ControlHint(unit="minutes"),
+    "pe_verification_max_age_days": ControlHint(unit="days", help="0 turns the check off."),
     "ucc_proof_warn_hours": ControlHint(unit="hours", help="4 to 96."),
     "ucc_complainants_alarm": ControlHint(unit="people", help="1 to 5."),
     "a2p_declaration_enforced_from": ControlHint(

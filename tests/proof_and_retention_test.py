@@ -617,6 +617,7 @@ async def test_the_fleet_view_groups_every_client_by_language() -> None:
         )
     async with admin_session() as session:
         out = await proof.fleet_reply_speed(session, weeks=1)
+    assert out.public_page_enabled is False
     assert out.clients >= 1
     assert any(w.language == "en-IN" and w.calls >= 1 for w in out.weeks)
 

@@ -213,7 +213,7 @@ Two internal names reach people and must change regardless:
    `notifications_reply_to` default to `support@whybvoice.com`, the one mailbox, so the ops
    console only needs a saved older value cleared, and `sender_security`, `sender_billing`,
    `sender_alerts` and `sender_operator` stay unset (`docs/EMAILS.md` §2);
-   (c) **done in code**: `brand.PRODUCT`, `brand.TAGLINE`, `brand.LOGO_URL`,
+   (c) **done in code**: `brand.PRODUCT`, `brand.LOGO_URL`,
    `brand.LEGAL_ENTITY_NAME`/`REGISTERED_ADDRESS` (with `placeholders.ts`) and
    `console_links.DOMAIN`; (d) **done in code**: every email a person receives is on
    `email_render.product_email` with the wording in `docs/EMAILS.md` §3, and each purpose is

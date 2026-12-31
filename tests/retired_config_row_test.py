@@ -32,8 +32,6 @@ RETIREMENTS = (
     ("c2f7d9b4e618", "supermemory_base_url", "http://127.0.0.1:1234"),
     ("c2f7d9b4e618", "retrieval_shadow_arm", "off"),
     ("c2f7d9b4e618", "number_provider", "plivo"),
-    ("c2f7d9b4e618", "pe_verification_max_age_days", 365),
-    ("c2f7d9b4e618", "public_quality_page_enabled", False),
 )
 
 

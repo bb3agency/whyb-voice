@@ -39451,6 +39451,10 @@
             "title": "P90 Min Calls",
             "type": "integer"
           },
+          "public_page_enabled": {
+            "title": "Public Page Enabled",
+            "type": "boolean"
+          },
           "slow_target_ms": {
             "title": "Slow Target Ms",
             "type": "integer"
@@ -39474,7 +39478,8 @@
           "p90_min_calls",
           "current_week_partial",
           "clients",
-          "complete"
+          "complete",
+          "public_page_enabled"
         ],
         "title": "FleetReplySpeedOut",
         "type": "object"
@@ -147653,7 +147658,7 @@
     },
     "/v1/ops/reply-speed-by-language": {
       "get": {
-        "description": "The figures a public quality page would use; nothing public serves them. No audit row,\nfor `read_reply_times`' reason.",
+        "description": "The figures a public quality page would use, which nothing public serves while\n`public_quality_page_enabled` is off. No audit row, for `read_reply_times`' reason.",
         "operationId": "read_reply_speed_by_language_v1_ops_reply_speed_by_language_get",
         "parameters": [
           {

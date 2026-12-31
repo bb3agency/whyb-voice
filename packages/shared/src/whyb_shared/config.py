@@ -83,10 +83,8 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         "EXTRA_CALL_LINE_INR_PER_MONTH",
         # The developer-workspace test copy's idle limit (D-859): no reader since D-1124.
         "PAID_TEST_COPY_IDLE_DAYS",
-        # Settings that decided nothing (D-1406).
+        # Named the reason a number could not be bought, and decided nothing (D-1406).
         "NUMBER_PROVIDER",
-        "PE_VERIFICATION_MAX_AGE_DAYS",
-        "PUBLIC_QUALITY_PAGE_ENABLED",
         # The second knowledge store and the comparison with it (D-1406).
         "RETRIEVAL_SHADOW_ARM",
         "RETRIEVAL_SHADOW_TENANT_IDS",
@@ -1079,6 +1077,10 @@ class Settings(BaseSettings):
     #: The admin "Voice response time" screen judges against them (D-770).
     reply_time_typical_target_ms: int = Field(default=1600, ge=100, le=10_000)
     reply_time_slow_target_ms: int = Field(default=2200, ge=100, le=10_000)
+    #: A public page of the fleet's weekly reply speed by language (D-944). The founder has
+    #: not decided to publish one, so it is off and no public route serves the figures while
+    #: it is; the admin "Reply speed by language" screen shows the data such a page would use.
+    public_quality_page_enabled: bool = False
     #: Put the client's published knowledge in each agent's instructions, all of it when it fits
     #: and otherwise what callers ask about most (`apps/api/agents/hot_facts.py`, D-1142), so those
     #: answers need no search mid-call. Off, every fact is looked up. Saving it republishes every
@@ -2560,6 +2562,23 @@ class Settings(BaseSettings):
     campaign_retry_gap_max_minutes: int = Field(
         default=1440, ge=15, le=CAMPAIGN_RETRY_GAP_CEILING_MINUTES
     )
+
+    # HOW LONG A PE REGISTRATION VERIFICATION STAYS GOOD FOR, in days.
+    #
+    # `dlt_registrations.verified_at` records when an operator last checked the registrar
+    # against the client's entity. It was SELECTed, returned and never compared to
+    # anything, so a registration verified once was verified forever — while the national
+    # DND scrub beside it expires at midnight (`preference_scrub.scrub_expiry`) and
+    # `KYC_STATUSES` carries `expired`, both for the same reason: a stale compliance
+    # verdict is worse than none, because it is indistinguishable from a fresh one.
+    #
+    # OURS, AND SAID PLAINLY. No registrar publishes an expiry for a PE registration and
+    # this default does not claim one exists — it is the cadence at which WE re-look, and
+    # a registration can be suspended by the registrar on any day between two looks. 365
+    # days matches the annual re-verify rhythm OPERATIONS already keeps for vendor and
+    # regulatory facts. `0` disables the staleness blocker for an operator who wants the
+    # status alone to govern.
+    pe_verification_max_age_days: int = Field(default=365, ge=0, le=36_500)
 
     #: How long before a phone company's complaint must be answered the operator is paged and
     #: the business told, while no proof has been sent (`workers/carrier_complaints`).

@@ -32,8 +32,6 @@ depends_on: str | Sequence[str] | None = None
 
 RETIRED_KEYS = (
     "number_provider",
-    "pe_verification_max_age_days",
-    "public_quality_page_enabled",
     "retrieval_shadow_arm",
     "retrieval_shadow_tenant_ids",
     "supermemory_base_url",
@@ -63,7 +61,7 @@ def upgrade() -> None:
             .execute(
                 sa.text(
                     "DELETE FROM platform_settings WHERE key = :key "
-                    "RETURNING value::text, updated_by::text, updated_at::text"
+                    "RETURNING updated_at::text"
                 ),
                 {"key": key},
             )
@@ -71,8 +69,7 @@ def upgrade() -> None:
         )
         if removed is not None:
             print(
-                f"retired platform_settings row {key}: value={removed[0]} "
-                f"updated_by={removed[1]} updated_at={removed[2]}"
+                f"retired platform_settings row {key}, last saved {removed[0]}"
             )
 
 

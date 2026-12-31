@@ -31,13 +31,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Final
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.ops.service import TM_REGISTRATION_MISSING_REASON, read_tm_registration
 
 
@@ -81,10 +81,6 @@ TM_LINK_REASON = (
     "Your DLT Principal Entity has not authorised WHYB Voice as its telemarketer. "
     "Campaigns cannot start until that link is active."
 )
-#: How long our own look at the registrar's record stands. OURS: no registrar publishes an
-#: expiry for a PE registration, and 365 days is the yearly rhythm OPERATIONS keeps for
-#: regulatory facts.
-PE_VERIFICATION_MAX_AGE: Final = timedelta(days=365)
 PE_VERIFICATION_STALE_REASON = (
     "This business's DLT Principal Entity registration has not been re-checked against "
     "the registrar recently enough. Ask WHYB Voice to re-verify it before launching."
@@ -164,7 +160,9 @@ async def pe_registration_blocker(
     on the day it ran (`preference_scrub.scrub_expiry`, "a scrub is valid only to the end
     of the day it was produced") and `KYC_STATUSES` carries `expired`, both because a
     stale compliance verdict is worse than none — it is indistinguishable from a fresh
-    one at the moment somebody relies on it. The window is `PE_VERIFICATION_MAX_AGE`.
+    one at the moment somebody relies on it. The window is `pe_verification_max_age_days`
+    (config, default 365, OURS rather than a registrar's — see the field), and `0`
+    disables the check.
 
     LAST, deliberately. "We have not re-checked this recently" is the weakest of the four
     and the only one whose next action is WHYB Voice's rather than the client's, so it must
@@ -188,7 +186,7 @@ async def pe_registration_blocker(
 
 
 def pe_verification_is_stale(verified_at: datetime | None, *, now: datetime | None = None) -> bool:
-    """Has our own check of this registration aged out of `PE_VERIFICATION_MAX_AGE`?
+    """Has our own check of this registration aged out of `pe_verification_max_age_days`?
 
     NEVER VERIFIED COUNTS AS STALE, and that is the whole point rather than an edge case:
     an `active` row nobody ever checked against the registrar is precisely the state this
@@ -198,6 +196,9 @@ def pe_verification_is_stale(verified_at: datetime | None, *, now: datetime | No
     "re-verification due" from the same rule the gate refuses on, instead of the two
     disagreeing on the day it matters.
     """
+    max_age = get_settings().pe_verification_max_age_days
+    if max_age <= 0:
+        return False
     if verified_at is None:
         return True
     # `timestamptz` in, aware out — but a row written by a path that lost the tzinfo
@@ -205,7 +206,7 @@ def pe_verification_is_stale(verified_at: datetime | None, *, now: datetime | No
     # 500s is a launch gate that fails open on the operator's retry. UTC in the DB.
     if verified_at.tzinfo is None:
         verified_at = verified_at.replace(tzinfo=UTC)
-    return verified_at + PE_VERIFICATION_MAX_AGE <= (now or datetime.now(UTC))
+    return verified_at + timedelta(days=max_age) <= (now or datetime.now(UTC))
 
 
 async def outbound_entity_blockers(
@@ -267,7 +268,6 @@ async def refuse_promotional_without_registration(
 __all__ = [
     "NOT_RECORDED",
     "PE_MISSING_REASON",
-    "PE_VERIFICATION_MAX_AGE",
     "PE_VERIFICATION_STALE_REASON",
     "PROMOTIONAL_UNAVAILABLE_REASON",
     "PROMOTIONAL_UNAVAILABLE_RULE",

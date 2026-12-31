@@ -1574,6 +1574,14 @@
        "description": "A person who answered more often than this is never shown as Hung up early.",
        "details": "Hellos and the phone company's message are not counted. The call reads Answered, or Needs you when the business owes them something.",
        "was": "Most answers in a call that was hung up early"
+      },
+      {
+       "key": "public_quality_page_enabled",
+       "label": "Allow a public page of our reply speed",
+       "description": "It does nothing yet, because no such public page has been built.",
+       "details": "It only records that one may be shown. The admin Reply speed page shows the figures either way.",
+       "fine": true,
+       "was": "Public reply speed page"
       }
      ]
     }
@@ -3254,6 +3262,15 @@
        "description": "You get an urgent alarm and the client is told this long before.",
        "details": "Only while the proof has not been sent.",
        "was": "Warn this long before a complaint's proof is due"
+      },
+      {
+       "key": "pe_verification_max_age_days",
+       "label": "Days a DLT registration stays checked",
+       "description": "No effect now, because our calls do not need a DLT registration.",
+       "details": "DLT is the phone companies' register of businesses that send calls and messages. If that rule comes back, a registration checked longer ago than this must be checked again before campaigns may call. 0 turns the check off.",
+       "fine": true,
+       "was": "How long a DLT PE verification stays valid",
+       "risk": "Decides when a DLT registration must be checked again."
       }
      ]
     },
