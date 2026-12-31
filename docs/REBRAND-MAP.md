@@ -44,9 +44,8 @@ masters: site, browser tab, home screen, installed app and alerts.
 **Umesh's own steps are in one list: `docs/rebrand/MANUAL-TASKS.md`.** It replaces §3 as the list
 to work from.
 
-**Recounted 12 Dec 2026 at `274fb673c`** (release 0.12.0 work): 11,661 occurrences in 2,372 files;
-`inventory.tsv` and `INVENTORY.md` are from that commit. Added since October and not covered by
-the tables below:
+**Recounted 12 Dec 2026 at `274fb673c`** (release 0.12.0 work): 11,661 occurrences in 2,372 files. Added since October and
+not covered by the tables below:
 
 | Area | Where | What to do |
 |---|---|---|
@@ -69,15 +68,6 @@ splits into four kinds, each changed differently (§2).
 **Pre-launch (founder, 29 Oct 2026): nothing is live and nothing has been signed with anyone,**
 so everything is renamed, internal names included. Renaming them now is a one-off with test
 data only; after launch each one carries the production risks listed in §2C.
-
-**The detail lives beside this file, in `docs/rebrand/`:**
-
-| File | What it holds |
-|---|---|
-| `INVENTORY.md` + `inventory.tsv` | every occurrence, file and line, by kind and area; every distinct internal name; every image. Generated at `274fb673c` by `scripts/rebrand_inventory.sh` (deleted after the rename) |
-| `VISIBLE-TEXT-AND-LEGAL.md` | every string a person reads, every image with the name in it, every legal clause and field |
-| `DATA-AND-INTEGRATIONS.md` | names stored in the database, Redis and storage, and names sent to or created at outside services |
-| `INFRA-DEPLOY-ENV.md` | build, deploy, CI, the VPS and the local machine, with a cutover runbook |
 
 ---
 
@@ -141,7 +131,7 @@ the new domain can both be served during the switch. nginx already takes `ROOT_D
 | Browser storage keys `calevate.*` / `calevate:*` | 9 keys | users lose small remembered choices once |
 | Redis keys and job names `calevate:*` | many | in-flight jobs and locks keyed by name |
 | Names we put on Bolna: the call key `calevate_call_id` (`engine/bolna.py:1732`) and the placing version's name `calevate-placed` (`PLACED_VERSION`, `engine/bolna.py:180`) | — | `calevate_call_id` is read back to match a call (`engine/bolna.py:559`, `engine/bolna_actions.py:364`), so a call placed before the deploy and read after it would not match: drain live calls first. `PLACED_VERSION` is found by its name (`engine/bolna.py:1509-1523`), so a rename leaves the saves under the old name unfound until every agent is published again |
-| Cryptographic labels: password pepper, emailed-code key, OTP/email-token/session hash domains, caller-memory key (`authn/hashing.py:153`, `authn/codes.py:74`, `otp.py:76`, `tokens.py:79`, `sessions.py:151`, `compliance/caller_ref.py:102`) | — | **NEVER rename.** Every stored password, invite and session stops matching, and caller memory is orphaned beyond the reach of erasure. Details in `docs/rebrand/DATA-AND-INTEGRATIONS.md` |
+| Cryptographic labels: password pepper, emailed-code key, OTP/email-token/session hash domains, caller-memory key (`authn/hashing.py:153`, `authn/codes.py:74`, `otp.py:76`, `tokens.py:79`, `sessions.py:151`, `compliance/caller_ref.py:102`) | — | **NEVER rename.** Every stored password, invite and session stops matching, and caller memory is orphaned beyond the reach of erasure. |
 | R2 bucket names `calevate-call-recordings`, `calevate-db-backups` | settings + docs | a bucket cannot be renamed; it means a new bucket and copying every recording |
 | GitHub repository name | — | GitHub redirects the old URL; update the VPS `git remote` |
 
@@ -223,13 +213,12 @@ Two internal names reach people and must change regardless:
    `notifications_reply_to` default to `support@whybvoice.com`, the one mailbox, so the ops
    console only needs a saved older value cleared, and `sender_security`, `sender_billing`,
    `sender_alerts` and `sender_operator` stay unset (`docs/EMAILS.md` §2);
-   (c) **done in code**: `brand.PRODUCT`, `brand.TAGLINE`, `brand.LOGO_URL`,
+   (c) **done in code**: `brand.PRODUCT`, `brand.LOGO_URL`,
    `brand.LEGAL_ENTITY_NAME`/`REGISTERED_ADDRESS` (with `placeholders.ts`) and
    `console_links.DOMAIN`; (d) **done in code**: every email a person receives is on
    `email_render.product_email` with the wording in `docs/EMAILS.md` §3, and each purpose is
    sent under its own display name (`core/transport.SENDER_NAMES`); (e) after the deploy, send
    one of each purpose to a Gmail and an Outlook inbox and check From, Reply-To, logo and footer.
-7. The internal names (§2C, `docs/rebrand/INFRA-DEPLOY-ENV.md` and
-   `DATA-AND-INTEGRATIONS.md`) in one maintenance window, backups first.
+7. The internal names (§2C) in one maintenance window, backups first.
 8. Old domain redirects to the new one. Keep `calevate.tech` registered for at least 12 months
    (links, webhooks, OAuth registrations and anyone who saw the old name).

@@ -14,7 +14,6 @@ from apps.api.agents.trade_playbooks import (
     NEXT_STEP_TITLE,
     VALUE_STEP_TITLE,
     playbook_for,
-    playbook_guidance,
 )
 from apps.api.tenancy.business_copy import StarterWords
 from whyb_shared.call_script import native_steps
@@ -46,11 +45,16 @@ def test_objections_and_value_topics_come_from_the_business_not_its_type() -> No
     office's "prices are too high" and its "possession date" into the plan of any business
     filed under that type."""
     unjudged = {
-        guide
-        for trade in TRADES
-        for guide in (playbook_guidance(trade, "outbound"), playbook_guidance(trade, "both"))
+        " ".join(
+            [
+                *(f"{step.title} {step.instruction} {step.exit_when}" for step in plan.steps),
+                *(f"{said} {does}" for said, does in plan.objections),
+            ]
+        )
+        for trade in TRADES.values()
+        for plan in (playbook_for(job, trade) for job in JOB_SHAPES)
     }
-    for guide in unjudged:
+    for plan_words in unjudged:
         for trade_only in (
             "what medicine to take",
             "possession date",
@@ -61,7 +65,7 @@ def test_objections_and_value_topics_come_from_the_business_not_its_type() -> No
             "a particular person",
             "the repair cost",
         ):
-            assert trade_only not in guide, trade_only
+            assert trade_only not in plan_words, trade_only
     # A copy's own topics and objections are what the writer reads, whatever the type.
     own = BusinessFit(
         sells=True,
@@ -118,15 +122,3 @@ def test_a_business_line_fills_an_empty_step_but_never_a_persons() -> None:
     )
     kept = with_example_lines(edited, lines)
     assert kept.stages[0].sounds_like == "the owner's own line"
-
-
-def test_the_writer_reads_the_plan_for_its_trade_and_direction_with_no_words() -> None:
-    guide = playbook_guidance("real_estate", "outbound")
-    plan = playbook_for("call_leads", TRADES["real_estate"])
-    for step in plan.steps:
-        assert step.title in guide
-    assert "answer calls" not in guide
-    assert "Sounds like" not in guide and not has_indic_letters(guide)
-    assert "Write each stage's example line yourself, for THIS business" in guide
-    both = playbook_guidance("clinic", "both")
-    assert "(answer calls)" in both and "(call leads)" in both

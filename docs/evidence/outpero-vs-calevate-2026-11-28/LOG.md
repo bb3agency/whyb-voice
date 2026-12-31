@@ -5,7 +5,7 @@ Job: Rytu Khata guided app install (outbound, Telugu). Calevate side: a fresh tr
 "Sri Estates", 50 credits). Driven by Claude in the founder's Chrome; the founder takes the
 test calls. Same brief and same facts on both sides (brief.txt).
 
-Evidence class: first-hand observation in the product, 28 Nov 2026. Screenshots in shots/.
+Evidence class: first-hand observation in the product, 28 Nov 2026.
 
 Note: an Outpero "AI employee" and a Calevate "agent" are not the same object. An Outpero
 employee bundles the job type (Instant / Bulk / Inbound), script, training, voice and calling

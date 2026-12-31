@@ -1514,7 +1514,6 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # D-823: marking a test wrong and settling its suggestions, both resolved through the run.
     ("POST", "/v1/agents/{agent_id}/script/tests/{run_id}/results/{key}/wrong", {}, {}),
     ("POST", "/v1/agents/{agent_id}/script/tests/{run_id}/improvement/settle", {}, {}),
-    ("POST", "/v1/agents/{agent_id}/script/opening-line/put-back", {}, {}),
     ("PUT", "/v1/agents/{agent_id}/script/opening-line", {"opening_line": "Namaskaram"}, {}),
     # D-715: what a lead's calls captured.
     ("GET", "/v1/leads/{lead_id}/captured", {}, {}),

@@ -1664,8 +1664,8 @@ _SHARED_PAYLOAD_KEYS = frozenset(
         # `providers` on `DashboardDataUseOut` and in `fx_pull`'s own query string). So
         # none of them proves where a payload came from, which is the whole test this set
         # exists to keep honest. `source` is the same and stronger: Bolna's
-        # `platform | custom` enum shares a spelling with our lead source, our FX rate
-        # source and `voices.catalogue_source`, across 144 shipped places.
+        # `platform | custom` enum shares a spelling with our lead source and our FX
+        # rate source, across 144 shipped places.
         "items",
         "models",
         "providers",

@@ -33,10 +33,6 @@ from apps.api.crm.note_language import in_callers_words
 from apps.api.crm.schemas import CallLensIn, CapturedFieldFilterIn, LeadLensIn
 from apps.api.db.like import contains_pattern
 
-#: The two lens shapes, under the names the plan and Pip use.
-LeadLens = LeadLensIn
-CallLens = CallLensIn
-
 CallDirection = Literal["inbound", "outbound"]
 
 #: One faceted filter: an extraction-schema key -> the values selected under it. Values are
@@ -484,9 +480,7 @@ __all__ = [
     "CALL_AT",
     "LEAD_ROW_FILTER_FIELDS",
     "CallFilters",
-    "CallLens",
     "FieldFilters",
-    "LeadLens",
     "LeadRowFilters",
     "LeadScope",
     "call_filters",

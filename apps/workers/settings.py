@@ -384,7 +384,6 @@ from apps.workers.kb_digest import sweep_kb_digests, write_kb_digests
 from apps.workers.kb_embeddings import EMBED_MINUTES, embed_knowledge_chunks
 from apps.workers.kb_gloss import GLOSS_MINUTES, write_knowledge_glosses
 from apps.workers.kb_index import index_knowledge
-from apps.workers.kb_index_sync import INDEX_SYNC_MINUTES, sync_knowledge_index
 from apps.workers.kb_ingest import SWEEP_MINUTES as KB_UPLOAD_SWEEP_MINUTES
 from apps.workers.kb_ingest import (
     delete_kb_upload_objects,
@@ -2543,22 +2542,6 @@ CRON_JOBS = [
         minute=set(GLOSS_MINUTES),
         max_tries=WORKER_MAX_TRIES,
     ),
-    # THE EXTERNAL SEARCH INDEX SWEEP (box 3, TRD §6.3). The backstop
-    # for a publish path that deliberately CANNOT fail a publish: when box 3 refuses, the
-    # client's knowledge is live everywhere and their dashboard search is one store behind —
-    # or, on a withdrawal, one store ahead. Unregistered, that divergence is permanent for
-    # the two causes that raise no event at all: a gloss landing after the publish (which
-    # changes the text we sent) and retention DELETEing a source (whose vendor copy is not a
-    # row in this database and does not cascade).
-    #
-    # A NO-OP until an operator configures box 3 AND attests an embedding price — the tick
-    # asks `supermemory_indexer` once and returns, so registering it costs an idle
-    # deployment one tenant listing twice an hour.
-    #
-    # `minute` comes FROM the module for its neighbour's reason, and sits AFTER the gloss
-    # sweep so a chunk glossed on this hour's tick is re-sent once with its English rather
-    # than once without and once with. `max_tries` EXPLICIT: `cron()` defaults it to 1 and
-    # `WorkerSettings.max_tries` does not reach a function registered here.
     # Descriptions nobody has read, behind a draft written from one (D-1357).
     _cron(
         traced_job(sweep_first_runs_unread),
@@ -2571,15 +2554,6 @@ CRON_JOBS = [
         traced_job(sweep_kb_digests),
         walk=bounded("two reads of the uploads, one short look or queued job for 100 clients"),
         minute={DIGEST_SWEEP_MINUTE},
-        max_tries=WORKER_MAX_TRIES,
-    ),
-    _cron(
-        traced_job(sync_knowledge_index),
-        walk=fleet_wide(
-            "one tenant_session per tenant holding knowledge, plus one vendor round trip "
-            "per document whose digest actually moved"
-        ),
-        minute=set(INDEX_SYNC_MINUTES),
         max_tries=WORKER_MAX_TRIES,
     ),
     # THE UPLOAD SWEEP (D-534), and it is two jobs that are one job seen twice: re-drive an
@@ -2845,6 +2819,7 @@ RETIRED_JOBS: Final[frozenset[str]] = frozenset(
         "sweep_studio_workspaces",
         "sync_engine_call_lines",
         "sync_engine_retention",
+        "sync_knowledge_index",
     }
 )
 

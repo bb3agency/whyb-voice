@@ -139,9 +139,6 @@ def test_every_registered_action_states_a_tier_and_only_reviewed_ones_skip_the_c
         "an action runs without a person clicking and nobody wrote down why. Add it to "
         "`_REVIEWED_IMMEDIATE` with the reason, or give it `tier='confirm'`."
     )
-    # And the derived half: `immediate_tool_names` is what the rest of the code reads, so it
-    # must agree with the registry rather than being a second enumeration.
-    assert write_tools.immediate_tool_names() == immediate
 
 
 def test_the_two_caller_reaching_actions_are_behind_a_click() -> None:

@@ -46,9 +46,6 @@ export const OPS_FX_RATE_QUERY_KEY = ["admin", "ops", "fx-rate"] as const;
 /** The rate in force, its age, its source, and the last pulls. All money is a STRING. */
 export type FxRate = Schemas["FxRateOut"];
 
-/** One pulled observation, as the history list renders it. */
-export type FxObservation = Schemas["FxObservationOut"];
-
 export function useFxRate(): UseQueryResult<FxRate> {
   return useQuery({
     queryKey: OPS_FX_RATE_QUERY_KEY,

@@ -43,9 +43,7 @@ _NEUTRAL: Final = "_neutral"
 QUESTION_SLOT: Final = "{question}"
 _NO_QUESTION: Final = "Can you tell me more about how that works?"
 
-#: A caller line that is the business's own name, filled per account by `scenario_of`.
-BUSINESS_SLOT: Final = "{business}."
-#: Said in its place when the account has no name on file.
+#: Said for `{business}` in a caller line when the account has no name on file.
 _NO_BUSINESS_NAME: Final = "Hello"
 #: A caller turn with no words: what a silent line gives the agent.
 SILENCE: Final = "..."
@@ -319,14 +317,6 @@ def classes_for(fit: BusinessFit = UNKNOWN) -> tuple[SpecimenClass, ...]:
     return tuple(cls for cls in CLASSES if not (cls.assumes_sale and not fit.assumes_sale))
 
 
-def all_specimen_scenarios(
-    language: str, *, business_name: str = "", fit: BusinessFit = UNKNOWN
-) -> list[Scenario]:
-    return [
-        scenario_of(cls, language, business_name=business_name, fit=fit) for cls in classes_for(fit)
-    ]
-
-
 def specimen_scenarios(
     language: str,
     *,
@@ -344,13 +334,11 @@ def specimen_scenarios(
 
 
 __all__ = [
-    "BUSINESS_SLOT",
     "CLASSES",
     "PER_RUN",
     "QUESTION_SLOT",
     "SILENCE",
     "SpecimenClass",
-    "all_specimen_scenarios",
     "classes_for",
     "scenario_of",
     "specimen_scenarios",

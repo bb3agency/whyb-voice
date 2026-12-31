@@ -55,7 +55,7 @@ async def _read(tenant_id: uuid.UUID, upload_id: uuid.UUID, words: str) -> None:
                 text("SELECT source_id FROM kb_uploads WHERE id = :id"), {"id": upload_id}
             )
         ).scalar_one()
-        await kb_service.store_extracted_text(
+        await kb_service.store_document_text(
             session, tenant_id=tenant_id, source_id=source_id, body=words
         )
 

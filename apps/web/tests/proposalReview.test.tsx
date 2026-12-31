@@ -3,7 +3,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { LeftOutNotice } from "@/app/c/[slug]/agents/[agentId]/script/PipProposal";
 import { ProposalReview } from "@/app/c/[slug]/agents/[agentId]/script/ProposalReview";
-import { EMPTY_SCRIPT, rewrittenOpening, type CallScript } from "@/lib/api/script";
+import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 
 const CURRENT: CallScript = { ...EMPTY_SCRIPT, goal: "Take orders." };
 const PROPOSAL: CallScript = {
@@ -320,26 +320,6 @@ describe("a suggestion that takes something away (A-04)", () => {
     expect(kept.identity).toBe("A calm voice.");
     expect(kept.stages).toHaveLength(1);
     expect(kept.ending).toBe("Thank them.");
-  });
-});
-
-describe("the opening Pip rewrote to say the notices (A-05)", () => {
-  it("is shown with the owner's line only while the opening is still Pip's", () => {
-    const woven: CallScript = {
-      ...EMPTY_SCRIPT,
-      opening_line: "Hello, I am the AI assistant at Sri Stores. What do you need?",
-      opening_notices: {
-        line: "Hello, I am the AI assistant at Sri Stores. What do you need?",
-        ai: "I am the AI assistant",
-        before: "Hello, Sri Stores here. What do you need?",
-      },
-    };
-    expect(rewrittenOpening(woven, "answers")).toEqual({
-      before: "Hello, Sri Stores here. What do you need?",
-      after: woven.opening_line,
-    });
-    expect(rewrittenOpening({ ...woven, opening_line: "Edited." }, "answers")).toBeNull();
-    expect(rewrittenOpening(EMPTY_SCRIPT, "answers")).toBeNull();
   });
 });
 

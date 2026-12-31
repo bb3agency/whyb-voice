@@ -102,9 +102,6 @@ def shown_digest(raw: object) -> dict[str, Any] | None:
     return digest.stored() if digest else None
 
 
-#: The owner's answer to "Should agents use it on calls?", on `kb_uploads.calls_use`.
-CallsUse = Literal["asked", "yes", "no"]
-
 #: Live files and pages whose digest was not written from the words they hold now, and those the
 #: month's allowance ran out on, a day later; one that failed is tried again for three days.
 _OWED_UPLOADS: Final = """
@@ -281,7 +278,6 @@ __all__ = [
     "POINT_CHARS",
     "TOPICS",
     "WRITTEN_FOR",
-    "CallsUse",
     "Digest",
     "Point",
     "Said",

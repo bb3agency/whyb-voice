@@ -1,13 +1,10 @@
 # The WHYB Voice interface kit
 
 This is the reference the screen lanes build from. Every shared component, what it takes,
-when to use it and when not to, and the feedback standard every action follows. The living
-version is the admin page **`/admin/ops/kit`**: every component on this page is rendered
-there in every state with real props, and that page is what the browser checks run against
-(1440, 1024, 375 and 320 px).
+when to use it and when not to, and the feedback standard every action follows.
 
 Sources: the founder's answers for this wave (rememory `f7d9f716`), the Arc catalogue
-(`docs/design/UIARC-COMPONENTS.md`, source in `docs/design/uiarc/`), `docs/design/REDESIGN-2.md`
+(`docs/design/UIARC-COMPONENTS.md`), `docs/design/REDESIGN-2.md`
 and `docs/design/UI-COMPONENTS.md`. Where this file and the catalogue disagree about which
 component wins, this file records the decision that was built.
 
@@ -64,7 +61,7 @@ correct it stayed.
 
 | Package | Used? | Why |
 |---|---|---|
-| `react-popover` | Yes: `arc/popover.tsx` (and `InfoTip`, `NotificationCenter`, `HoverCard`, the multi-select and date pickers) | Collision-aware placement, focus in and back, dismiss that respects nested layers. Non-modal, so toasts stay announced. Replaced `interior/popover`. |
+| `react-popover` | Yes: `arc/popover.tsx` (and `InfoTip`, `NotificationCenter`, `HoverCard` and the date pickers) | Collision-aware placement, focus in and back, dismiss that respects nested layers. Non-modal, so toasts stay announced. Replaced `interior/popover`. |
 | `react-dropdown-menu` | Yes: `arc/menu.tsx` (`Menu`, `RowMenu`) | APG menu keyboard model, type-ahead, collision handling. Non-modal. A click with no pointer press (screen-reader virtual cursor, voice control) toggles it, which Radix alone does not. Replaced `console/rowMenu.tsx`. |
 | `react-tooltip` | Yes: `arc/tooltip.tsx` | Grouped delay (`TooltipProvider` in `app/providers.tsx`). |
 | `react-dialog` | No | `ModalDialog`/`ConfirmDialog`/`Drawer` keep `lib/focusTrap`: a Radix modal dialog hides the rest of the page from assistive tech, which would silence the toast stack while a dialog is open. |
@@ -215,16 +212,15 @@ Choosing the right control:
 
 | Need | Use |
 |---|---|
-| Filter a list by text | `SearchField` (`ExpandingSearch` in a phone toolbar) |
+| Filter a list by text | `SearchField` |
 | One value from many (find by typing) | `Combobox` |
-| Several values from a list | `MultiSelect` (≤5 options on screen: checkboxes or `ChipGroup`) |
+| Several values from a list | Checkboxes or `ChipGroup` |
 | Toggle filters over what is shown | `ChipGroup` (built on `ui.tsx` `FilterChip`) |
-| A short list of free-text values | `TagInput` |
 | Rename a heading in place | `InlineEdit` (leads table keeps `InlineName`) |
 | A small bounded count | `NumberField` — never money |
 | Rupees | `MoneyInput` — decimal string, lakh grouping |
 | One day / a span of days | `DatePicker` / `DateRangePicker` (`Calendar` inline) |
-| "About here" on a scale | `Slider` / `RangeSlider` (`SliderTrack` inside a composite) |
+| "About here" on a scale | `Slider` (`SliderTrack` inside a composite) |
 | One of a few short options, or a row of filters with counts | `SegmentedControl` (`interior/segmented-control.tsx`) |
 | ≤6 options with a line of help | `RadioGroup` |
 | Few weighty options with a sentence each | `ChoiceCard` (`console/choiceCards.tsx`) |
@@ -234,21 +230,15 @@ Choosing the right control:
 ### Field (`arc/field.tsx`)
 `Field({ label, hideLabel?, hint?, error?, id?, className?, children: (control) => ReactNode })` — spread `control` (`id`, `aria-describedby`, `aria-invalid`) onto the control. `FIELD_FLUSH` = `FIELD` without its top margin, for a control inside a positioned wrapper. `FIELD_PRESS` is the box that is pressed and opens a list or a calendar; `pressedBox(control)` makes what it shows its description, because its name is the label alone. `FIELD_NOTE` (`ui.tsx`) is the size of a field's small words, `FIELD_GROUP` a box with a "+91" or "₹" cell in it.
 
-### SearchField / ExpandingSearch (`arc/search-field.tsx`)
-`SearchField({ label, hideLabel?, value, onValueChange, onSearch?, debounceMs = 300, clearLabel = "Clear search", slashToFocus?, deferred?, maxLength = 100, ...input })`. `onValueChange` every keystroke; `deferred` for a box over a long table its own screen draws: the letter shows at once and the screen follows; `onSearch` once the typing settles, at once on Enter and on clear (never the same query twice). Escape empties the box (a second Escape is left to the page). Clear button 44px on touch. `ExpandingSearch` (same props + `openLabel`) is an icon button below `sm` that opens full width, closes on Escape or on blur when empty and returns focus to the button.
+### SearchField (`arc/search-field.tsx`)
+`SearchField({ label, hideLabel?, value, onValueChange, onSearch?, debounceMs = 300, clearLabel = "Clear search", slashToFocus?, deferred?, maxLength = 100, ...input })`. `onValueChange` every keystroke; `deferred` for a box over a long table its own screen draws: the letter shows at once and the screen follows; `onSearch` once the typing settles, at once on Enter and on clear (never the same query twice). Escape empties the box (a second Escape is left to the page). Clear button 44px on touch.
 Do: one `slashToFocus` per screen; send `onSearch` to the API. Don't: hand-roll `Search` icon + `FIELD_INLINE_ICON`.
 
 ### Combobox (`arc/combobox.tsx`) — replaces `console/searchSelect.tsx`
 `Combobox({ label, hideLabel?, hint?, error?, options: {value,label,hint?,disabled?}[], value: string|null, onChange, allLabel?, placeholder?, onQueryChange?, loading?, loadingText?, emptyText?, clearLabel?, disabled? })`. APG select-only combobox: typing filters, arrows skip disabled options, Enter picks, Escape restores the chosen label. `allLabel` adds a leading "every option" row and a clear button (`null` = all). `onQueryChange` switches to server search (no local filtering) with `loading`. The list opens inside the component on `z-dropdown` so it scrolls with its form.
 
-### MultiSelect (`arc/multi-select.tsx`)
-`MultiSelect({ label, hideLabel?, hint?, error?, options, value: string[], onChange, emptyLabel = "Any", countLabel?, filterFrom = 9, filterLabel?, selectAllLabel = "Choose all", clearLabel = "Clear", disabled? })`. A field-styled button summarising the choice ("Booked, Call back" / "3 chosen") opens a popover of native checkboxes; a filter box appears from `filterFrom` options. Emits in the caller's option order.
-
 ### ChipGroup (`arc/chip-group.tsx`)
-`ChipGroup({ mode: "single", value: string|null, onChange } | { mode: "multiple", value: string[], onChange }, label, chips: {value,label}[], allLabel?, className? })`. `role="group"` named by `label`; each chip is `FilterChip` (`aria-pressed`). Chips filter what is shown; to choose a form value use `RadioGroup` or `MultiSelect`.
-
-### TagInput (`arc/tag-input.tsx`)
-`TagInput({ label, hint?, error?, value: string[], onChange, suggestions?, placeholder?, maxTags = 30, maxLength = 40, validate?, duplicateMessage?, limitMessage?, removeLabel?, disabled? })`. Enter or comma adds; Backspace in an empty box removes the last; arrows pick a suggestion. Duplicates (case-insensitive), the limit and `validate` refusals are said under the field.
+`ChipGroup({ mode: "single", value: string|null, onChange } | { mode: "multiple", value: string[], onChange }, label, chips: {value,label}[], allLabel?, className? })`. `role="group"` named by `label`; each chip is `FilterChip` (`aria-pressed`). Chips filter what is shown; to choose a form value use `RadioGroup` or checkboxes.
 
 ### InlineEdit (`arc/inline-edit.tsx`)
 `InlineEdit({ value, onSave(next), status?, label, as?, textClassName = "text-heading", maxLength = 120, placeholder?, validate?, errorMessage?, editLabel?, saveLabel = "Save", cancelLabel = "Cancel", savedLabel = "Saved", disabled? })`. Pass `status` from `useActionFeedback(mutation, { errorDisplay: "inline" }).status` and call `feedback.run(next)` in `onSave`. Pending keeps the field open and busy; success closes it with a short "Saved"; failure keeps the typed text and shows the reason. Unchanged text sends nothing; Escape cancels; blur saves. Not for a table cell that is also a link.
@@ -266,8 +256,8 @@ Dates are IST calendar days `"YYYY-MM-DD"`; "today" is `todayIST()` (`istDateSta
 - `DateRangePicker({ label, …, value: {start,end}|null, onChange, min?, max?, presets = defaultRangePresets(), presetsLabel?, pickEndHint?, clearLabel? })` — presets Today, Yesterday, Last 7 days, Last 30 days, This month, Last month (all IST); two taps pick a span in either order.
 Helpers: `addDays`, `addMonths`, `monthGrid`, `weekdayIndex`, `startOfMonth`, `endOfMonth`, `daysBetween`, `isISODate`, `formatDateLong/Short/Range`, `formatMonth`.
 
-### Slider / RangeSlider / SliderTrack (`arc/slider.tsx`) — replaces `ui.tsx` `RANGE_INPUT`
-`Slider({ label, hideLabel?, hint?, value, onChange, min, max, step = 1, valueText?, spokenText?, scale?: ReactNode[], marks?: number[], labelAction?, disabled?, id? })` — native range input with the value as words beside the label (`spokenText` when the shown text is a symbol), a filled track, scale captions and preset marks; 24px thumb on touch. `RangeSlider({ …, value: [lo, hi], onChange, lowerLabel = "From", upperLabel = "To" })` — two thumbs that cannot cross. `SliderTrack` is the bare input for a composite that draws its own label (ROI calculator).
+### Slider / SliderTrack (`arc/slider.tsx`) — replaces `ui.tsx` `RANGE_INPUT`
+`Slider({ label, hideLabel?, hint?, value, onChange, min, max, step = 1, valueText?, spokenText?, scale?: ReactNode[], marks?: number[], labelAction?, disabled?, id? })` — native range input with the value as words beside the label (`spokenText` when the shown text is a symbol), a filled track, scale captions and preset marks; 24px thumb on touch. `SliderTrack` is the bare input for a composite that draws its own label (ROI calculator).
 
 ### RadioGroup (`arc/radio-group.tsx`)
 `RadioGroup({ label, hint?, error?, options: {value,label,hint?,disabled?}[], value: string|null, onChange, inline?, name?, disabled? })` — native radios in a `fieldset role="radiogroup"`, each with an optional line of help.
@@ -289,7 +279,7 @@ Helpers: `addDays`, `addMonths`, `monthGrid`, `weekdayIndex`, `startOfMonth`, `e
 
 ## Charts and figures
 
-Plain SVG on WHYB Voice tokens; no chart library. Kit page: `/admin/ops/kit#charts`. Tests: `apps/web/tests/kit/charts.test.tsx`.
+Plain SVG on WHYB Voice tokens; no chart library. Tests: `apps/web/tests/kit/charts.test.tsx`.
 
 ### Rules every chart follows
 - **Two renderings of one dataset.** The marks are `aria-hidden`; a real `<table>` (visually hidden, revealed by "Show as table") carries the numbers for screen readers and as relief when colours are hard to tell apart. Hover readouts are a pointer enhancement only.
@@ -325,8 +315,8 @@ Plain SVG on WHYB Voice tokens; no chart library. Kit page: `/admin/ops/kit#char
 ### Ridgeline (`arc/ridgeline.tsx`)
 `series: { label, values: number[], median?, p90?, count?, color? }[]` (raw durations), `formatValue?` (default m:ss), `maxValue?` (cut a long tail), `rowHeight?`, column labels (`medianColumn`, `middleColumn`, `p90Column` "9 in 10 under", `countColumn`), + states. Gaussian KDE with Silverman bandwidth; one colour (same measure), median tick; table gives median, middle half, count. When the server measured a row exactly (a binned read such as `/v1/analytics/durations`), pass its `median`, `p90` and `count`: the tick, readout and table then state those, and the table's third column becomes the 90th percentile. Use to compare call lengths across agents or weeks.
 
-### Gauge — agent readiness (`arc/gauge.tsx`)
-`value: number | null` (0–100), `label`, `bands?` (default `READINESS_BANDS`: <50 Needs work, <80 Nearly ready, ≥80 Ready), `pendingText?`, `fixes?: { id, label, detail?, points?, href?, action? }[]`, `fixesTitle?`, `fixesHeadingLevel?` (3 or 4), `allDoneText?`, `pointsLabel?`, `size?`. `role="meter"` with the band in `aria-valuetext`; the band is always written, never colour alone. `null` is "—" with its reason, never 0. Presentational: the score and fixes come from the server (Lane B). Use on each agent and on the dashboard.
+### Readiness bands (`arc/gauge.tsx`)
+`READINESS_BANDS: { from, label, tone }[]`: Needs work, Nearly there from 50, Well set up from 80. The score comes from the server; the band is always written, never colour alone.
 
 ### Metric / MetricRow (`console/metric.tsx`) — the one KPI unit
 uiarc `metric-card` was reviewed and lost; `Metric` gained `delta?: { text, direction: "up"|"down"|"flat", good?: boolean, context? }` (colour from `good`, not from the sign — fewer failed calls is good news) and `trend?: ReactNode` (a `Sparkline`), `status?: { tone, label }` (a chip over the figure). Unknown value is "—" with a hint.
@@ -339,9 +329,6 @@ uiarc `metric-card` was reviewed and lost; `Metric` gained `delta?: { text, dire
 
 ### Timeline (`arc/timeline.tsx`)
 `Timeline` (`label?`) wraps `TimelineItem` (`title`, `detail?`, `meta?`, `icon?` lucide, `markerClassName?`, `children?` for rich bodies). An `<ol>` with a CSS rail; no reveal animation. Use for lead, call and campaign history.
-
-### Countdown (`arc/countdown.tsx`)
-`target` (ISO instant), `serverNow?` (corrects a wrong device clock), `label?`, `doneText?`, `units?`, `showTarget?` (IST date after the count). `formatRemaining(seconds, units?)`. Built on `lib/authn/useCountdown` (one ticking engine). `role="timer"`, not live. Past two days show an IST date (`formatIST`) instead of a countdown.
 
 ### Do / don't
 - Do pass formatted `display` text for money; don't let a chart format rupees.
@@ -399,10 +386,9 @@ Every notice about the whole console (D-1228): one line at the head of the page,
 
 Announcements are fed through `announcementNotice(announcement)` (no headline → the tone's own word, a link with no label reads "Learn more", `critical` → `role="alert"`), which both the admin composer's preview at `/admin/announcements` and the client shell (`c/[slug]/ClientAnnouncements.tsx`) use, so the preview is what clients see. One announcement at a time, `onDismiss` → `useDismissAnnouncement` through `useActionFeedback`; while an operator views the account, close says only the account can dismiss and sends nothing (the server refuses that dismissal); a console path link ("/billing") stays inside the account through the realm's `href`.
 
-### `ButtonGroup`, `SplitButton` (`arc/button-group`)
+### `ButtonGroup` (`arc/button-group`)
 
 - `ButtonGroup` — a record's header actions in priority order; `phoneVisible` (default 1) and `desktopVisible` (default 3) shown as buttons, the rest in a ⋯ `Menu`. Props: `label`, `actions: { id, label, icon?, onSelect?, href?, status?, successLabel?, pendingLabel?, tone?: "danger", disabled?, hint? }[]`, `moreLabel`, `phoneVisible?`, `desktopVisible?`, `primaryFirst?` (default true). First action is primary, unless `primaryFirst={false}` because the page's one filled action lives elsewhere (a call's "call back now" in its verdict). Each button is an `ActionButton` carrying its own state.
-- `SplitButton` — one action and its variants behind a chevron. Props: `children`, `onClick`, `status?`, `pendingLabel?`, `successLabel?`, `disabled?`, `items: MenuItem[]`, `menuLabel`, `variant?: "primary" | "secondary"`.
 - Don't use a segmented/joined look for actions; that is for choosing a value (`SegmentedControl`).
 
 ### `PageHeader` (console)
@@ -456,26 +442,6 @@ rows loaded), `maxRows?` (the rest scroll under a head that stays), `announceArr
 
 ## Content
 
-### ScriptEditor — `components/arc/script-editor.tsx` (+ `arc/spoken-text.ts`)
-The structured script editor: named section blocks, `{{variable}}` fields, a character budget per section and overall, a "How it will sound" preview. **Its value is plain text only**: every keystroke and paste goes through `toSpokenPlainText` (removes markdown emphasis, headings, quotes, list markers, HTML tags, emoji; keeps line breaks, Indian scripts and `{{key}}` underscores) and a status line says when formatting was removed.
-
-| Prop | Type | Purpose |
-|---|---|---|
-| sections | `{id, title, hint?, value, maxChars?, placeholder?, rows?}[]` | controlled; one textarea each |
-| onChange | `(id, value) => void` | receives sanitised plain text |
-| variables | `{key, label, sample?}[]` | insert buttons; `label` shown under the box; `sample` fills the preview |
-| totalMaxChars | `number` | whole-script meter |
-| previewAction | `ReactNode` | the screen's voice-preview button, in the preview header |
-| showPreview | `boolean` (true) | hide when the screen shows its own preview |
-| onSave / status / saveBlockedReason | `() => void` / `FeedbackStatus` / `string \| null` | built-in save `ActionButton`; the reason holds it |
-| strings | `Partial<ScriptEditorStrings>` | every visible word |
-
-States: within budget, near (≥90%, amber), over (`aria-invalid`, "N characters over"), unknown field (red chip + sentence), formatting removed, empty preview. Counting is code points (Python `len`), same as `scriptModel.chars`. Helpers: `scriptOverBudget(sections, total?)`, `unknownVariables(sections, variables)` — hold the save on either.
-Use for any client-authored text the agent works from or speaks. Do not use for free notes (plain `FIELD` textarea). No contenteditable chips: they break Telugu IMEs and Android paste.
-
-### TierComparison — `components/arc/tier-comparison.tsx`
-Clear vs Studio. `tiers: {id, name, ratePerMinute: decimal string, rateNote?, summary?, includes[], bestFor, cta?}[]`, `currentId`, `onChoose(id)`, `chooseStatus` + `choosingId` (feedback on the chosen button), `title`, `strings`. Every pack has the same price, so each card prints one rate, to the paisa (`formatINRExact`); never pass a number or a constant; never name a provider (D-679). Cards stack on phones, two columns from `md`; current tier has a brand ring and the words "Your agents use this".
-
 ### Checklist — `components/console/checklist.tsx` (merged, not a second checklist)
 `ChecklistRows` is the same rows with no heading of its own. Props: `counted?` (default true: "3 of 5 done"), `emphasizeNext` (first actionable todo row tinted, labelled "Next", link as `PRIMARY_BUTTON_SM`), `foldDone` (done rows fold into an "N done" disclosure), `allDoneLabel`, `countLabel(done,total)`, `nextLabel`, `foldedLabel(n)`. When a row turns done while focus was in the list, focus moves to the next step's action. State still comes only from the server — no manual tick-off (Arc's model was refused for that reason).
 
@@ -494,9 +460,6 @@ Clamp to `lines` (default 4) with Show more/less only when it measurably overflo
 ### TextShimmer — `components/arc/text-shimmer.tsx`
 A standalone working line (`role="status"`) on the `text-shimmer` utility. `announce={false}` inside a control. Inside an `ActionButton`, use its pending face instead.
 
-### ChangelogFeed — `components/arc/changelog-feed.tsx`
-`entries: {id, date (ISO), title, body, tags?, href?, hrefLabel?}[]`, `label`, `emptyMessage`, `headingLevel`. Dates are the IST day with a `<time dateTime>`.
-
 ### CopyButton — `components/interior/copy-button.tsx` (kept)
 Already shows ✓ / ✕ on the button and announces politely; a failure now also raises an error toast with `errorHint` (the manual way round). The one clipboard path (`copyText`).
 
@@ -506,21 +469,16 @@ Already shows ✓ / ✕ on the button and announces politely; a failure now also
 - **Slot text** → `console/valueFlash.tsx` `FlashValue`: a changed polled value tints once; rolling digits decorate and were not built.
 - **Cookie consent** → no banner: everything stored is functional (see `/legal/cookies` §3, revision 6).
 
-
-`ScriptEditor`, `TagInput`, `SplitButton` and `Countdown` stand on the kit page only; a screen that needs one uses it, and one that is
-still alone when the kit is next cleaned goes.
-
 ## How the kit is verified
 
-- `/admin/ops/kit` renders every component in every state, and is in the axe sweep
-  (`tests/a11y.test.tsx`).
+- The pages that use them are in the axe sweep (`tests/a11y.test.tsx`).
 - `apps/web/tests/kit/*.test.tsx` cover each family's states, keyboard behaviour and value
-  contracts (money as strings, IST dates, plain-text scripts).
+  contracts (money as strings, IST dates).
 - Guards that bind kit code: `feedbackGuard`, `componentConsumers` (every kit module has a
   consumer), `zIndex`, `formatterGuard`, `responsive`, `emojiGuard`, `genericCopyGuard`,
   `lightOnly`, `contrast`.
 - In a real browser (headless Chromium against the schema mock, recipe in rememory
-  `2908e1f2`): the page at 1440, 1024, 375 and 320 px with no horizontal overflow, with reduced
+  `2908e1f2`): a screen that uses it at 1440, 1024, 375 and 320 px with no horizontal overflow, with reduced
   motion, a live save that succeeds and then fails, a menu opened inside a drawer painted
   above it, Escape closing only the menu and then the drawer, and the confirm dialog's
   pending and success states.

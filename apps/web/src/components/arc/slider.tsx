@@ -2,7 +2,7 @@
 
 /**
  * THE slider: a value picked along a scale (a voice's speed, a pause before the agent
- * answers, hours of calls in the ROI calculator), and `RangeSlider` for a span along one.
+ * answers, hours of calls in the ROI calculator).
  * Adapted from uiarc's `slider` (MIT, see ./LICENSE).
  *
  * Built on native `<input type="range">` rather than Arc's hand-rolled `role="slider"`:
@@ -166,96 +166,6 @@ export function Slider({
       {marks ? <Ticks marks={marks} min={min} max={max} /> : null}
       {scale ? (
         <div id={scaleId} className={clsx(FIELD_HINT, "flex justify-between gap-2")}>
-          {scale.map((caption, index) => (
-            <span key={index}>{caption}</span>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-export type RangeSliderProps = Omit<SliderProps, "value" | "onChange" | "labelAction" | "marks"> & {
-  value: [number, number];
-  onChange: (value: [number, number]) => void;
-  /** Names of the two thumbs, for a screen reader. */
-  lowerLabel?: string;
-  upperLabel?: string;
-};
-
-/**
- * Two native range inputs over one drawn track. Each input ignores the pointer except on
- * its own thumb, so either end can be grabbed; neither thumb can pass the other.
- */
-export function RangeSlider({
-  label,
-  hideLabel = false,
-  hint,
-  value,
-  onChange,
-  min,
-  max,
-  step = 1,
-  valueText = (v) => String(v),
-  scale,
-  lowerLabel = "From",
-  upperLabel = "To",
-  disabled = false,
-  id,
-  className,
-}: RangeSliderProps) {
-  const generated = useId();
-  const baseId = id ?? generated;
-  const [low, high] = value;
-  const lo = Math.max(min, Math.min(low, high));
-  const hi = Math.min(max, Math.max(low, high));
-  const thumbOnly =
-    "pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:bg-transparent [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-moz-range-thumb]:pointer-events-auto";
-  return (
-    <div role="group" aria-labelledby={`${baseId}-label`} className={clsx("min-w-0", className)}>
-      <div className="flex items-baseline justify-between gap-3">
-        <span id={`${baseId}-label`} className={hideLabel ? "sr-only" : FIELD_LABEL}>
-          {label}
-        </span>
-        <span aria-hidden className="text-meta tabular-nums text-ink">
-          {valueText(lo)} – {valueText(hi)}
-        </span>
-      </div>
-      {hint ? <span className={FIELD_HINT}>{hint}</span> : null}
-      <div className="relative mt-2 h-6 touch:h-11">
-        <div aria-hidden className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-line" />
-        <div
-          aria-hidden
-          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-brand-strong"
-          style={{ left: `${percent(lo, min, max)}%`, right: `${100 - percent(hi, min, max)}%` }}
-        />
-        <input
-          type="range"
-          aria-label={`${label}: ${lowerLabel}`}
-          min={min}
-          max={max}
-          step={step}
-          value={lo}
-          disabled={disabled}
-          aria-valuetext={valueText(lo)}
-          onChange={(event) => onChange([Math.min(Number(event.target.value), hi), hi])}
-          className={clsx(INPUT, thumbOnly, THUMB)}
-        />
-        <input
-          type="range"
-          aria-label={`${label}: ${upperLabel}`}
-          min={min}
-          max={max}
-          step={step}
-          value={hi}
-          disabled={disabled}
-          aria-valuetext={valueText(hi)}
-          onChange={(event) => onChange([lo, Math.max(Number(event.target.value), lo)])}
-          className={clsx(INPUT, thumbOnly, THUMB)}
-        />
-      </div>
-      {scale ? (
-        <div className={clsx(FIELD_HINT, "flex justify-between gap-2")}>
           {scale.map((caption, index) => (
             <span key={index}>{caption}</span>
           ))}

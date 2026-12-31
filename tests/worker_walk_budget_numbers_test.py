@@ -250,27 +250,6 @@ async def test_the_gloss_sweep_stops_its_tenant_walk_at_its_budget(
     assert "kb_gloss_sweep_incomplete" in alerts.codes, alerts.codes
 
 
-async def test_the_index_sync_stops_at_its_budget_and_says_so(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from apps.workers import kb_index_sync
-
-    alerts = _Alerts()
-
-    async def _never(tenant_id: uuid.UUID) -> None:
-        raise AssertionError("a spent budget must stop the walk before the first tenant")
-
-    monkeypatch.setattr(kb_index_sync, "alert", alerts)
-    monkeypatch.setattr(kb_index_sync, "WalkBudget", lambda *a, **k: _spent())
-    monkeypatch.setattr(kb_index_sync, "tenants_holding_knowledge", _two)
-    monkeypatch.setattr(kb_index_sync, "_sync_one_tenant", _never)
-
-    result = await kb_index_sync.sync_knowledge_index({})
-
-    assert "unreached=2" in result, result
-    assert "kb_index_sync_truncated" in alerts.codes, alerts.codes
-
-
 async def test_one_unreadable_account_does_not_stop_the_other_renewals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

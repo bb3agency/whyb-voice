@@ -21,7 +21,6 @@ import { knowsKey } from "./sharedKeys";
 
 type Schemas = components["schemas"];
 
-export type KbSource = Schemas["SourceOut"];
 export type KbChunk = Schemas["ChunkOut"];
 
 export function useKbChunks(session: Session, sourceId: string | null) {
@@ -211,8 +210,6 @@ export function useKbUpload(session: Session, upload: KbUpload): UseQueryResult<
     ),
   });
 }
-
-export type CallInstruction = Schemas["CallInstructionOut"];
 
 /**
  * Everything an upload invalidates: its own list, the websites whose pages are uploads, the

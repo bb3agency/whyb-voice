@@ -23,7 +23,6 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 
 export type Appointment = Schemas["AppointmentOut"];
-export type AppointmentState = Appointment["state"];
 export type AppointmentCallKind = NonNullable<Appointment["next_call"]>["kind"];
 /** `appointments/rules.NoCall`, worded by the page. */
 export type NoCall = NonNullable<Appointment["no_call_reason"]>;

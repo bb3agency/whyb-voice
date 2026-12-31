@@ -22,7 +22,6 @@ import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.integrations import service
-from apps.api.integrations.routes import CreateEndpointIn, assert_recording_ready_has_its_opt_in
 from apps.workers import storage
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
@@ -173,15 +172,11 @@ def test_the_dedupe_key_names_the_call_and_the_endpoint() -> None:
 # --- the registration gate (unit, no live request) -------------------------------------
 
 
-def _body(events: list[str], **kw: bool) -> CreateEndpointIn:
-    return CreateEndpointIn.model_validate(
-        {"url": "https://crm.example/hook", "events": events, **kw}
-    )
-
-
 def test_recording_ready_without_the_link_opt_in_is_refused() -> None:
     with pytest.raises(ProblemError) as exc:
-        assert_recording_ready_has_its_opt_in(_body(["call.recording_ready"]))
+        service.assert_recording_ready_opt_in(
+            events=["call.recording_ready"], include_recording_url=False
+        )
     assert exc.value.code == "recording_ready_requires_recording_url"
 
 
@@ -192,4 +187,4 @@ def test_recording_ready_without_the_link_opt_in_is_refused() -> None:
 def test_an_endpoint_that_needs_no_further_opt_in_is_accepted(
     events: list[str], opted_in: bool
 ) -> None:
-    assert_recording_ready_has_its_opt_in(_body(events, include_recording_url=opted_in))
+    service.assert_recording_ready_opt_in(events=events, include_recording_url=opted_in)

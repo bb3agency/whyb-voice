@@ -59170,7 +59170,7 @@
       },
       "OpeningNotices": {
         "additionalProperties": false,
-        "description": "What the notice writer did to one opening line (D-971), kept in the script beside it.\n\n`ai` and `recording` are the exact words of `line` that say each notice, as the writer\nreturned them; they count only while the opening is still `line` (`said_in`). `before` is\nthe line the writer replaced, shown with an Undo; `kept_own` is a line the owner put back\nover the writer's, which is not rewritten again.",
+        "description": "What the notice writer did to one opening line (D-971), kept in the script beside it.\n\n`ai` and `recording` are the exact words of `line` that say each notice, as the writer\nreturned them; they count only while the opening is still `line` (`said_in`). `before` is\nthe line the writer replaced; `kept_own` is a line the owner put back\nover the writer's, which is not rewritten again.",
         "properties": {
           "ai": {
             "default": "",
@@ -70205,22 +70205,6 @@
           "contact_ids"
         ],
         "title": "PutBackIn",
-        "type": "object"
-      },
-      "PutBackOpeningIn": {
-        "additionalProperties": false,
-        "properties": {
-          "when": {
-            "default": "answers",
-            "enum": [
-              "answers",
-              "calls"
-            ],
-            "title": "When",
-            "type": "string"
-          }
-        },
-        "title": "PutBackOpeningIn",
         "type": "object"
       },
       "QaQueueClient": {
@@ -114880,57 +114864,6 @@
         "x-whyb-permission": "org:manage"
       }
     },
-    "/v1/agents/{agent_id}/script/opening-line/put-back": {
-      "post": {
-        "description": "The Undo for the notice writer (D-971): the opening line it replaced goes live again and is not rewritten on the next publish; the stored notice sentences are said beside it. Refused when the line has changed since it was rewritten, or while other script changes are waiting to go live.",
-        "operationId": "put_back_opening_line_v1_agents__agent_id__script_opening_line_put_back_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PutBackOpeningIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpeningLineOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Put back the opening line Pip rewrote to say the notices, and put it live",
-        "tags": [
-          "agents"
-        ],
-        "x-whyb-permission": "org:manage"
-      }
-    },
     "/v1/agents/{agent_id}/script/tests": {
       "get": {
         "operationId": "get_test_conversations_v1_agents__agent_id__script_tests_get",
@@ -141146,7 +141079,7 @@
     },
     "/v1/leads/export.csv": {
       "post": {
-        "description": "The SAME filters `POST /v1/leads/search` takes, with the same meanings, so \"export what I\nam looking at\" is expressible. It accepted `agent_id` alone once, so a client who\nfiltered the table to `hot` and pressed Export downloaded every contact in the account\nwith full numbers \u2014 the widest possible read of the narrowest possible request.\nWidening the filters does NOT widen the gate: this stays `calls:read_raw` and stays\naudited, and a narrower request is not a cheaper permission.\n\nThe COLUMN CHOOSER and the FACETS mean exactly what they mean on the list \u2014 see\n`_COLUMNS_Q` for why an unknown column is dropped and an unknown facet is refused.\nThat mirroring is a correctness requirement here rather than a nicety: the screen and\nthe file must not disagree about which rows and which columns, because the file is the\none carrying the whole contact list out of the building in a single click.",
+        "description": "The SAME filters `POST /v1/leads/search` takes, with the same meanings, so \"export what I\nam looking at\" is expressible. It accepted `agent_id` alone once, so a client who\nfiltered the table to `hot` and pressed Export downloaded every contact in the account\nwith full numbers \u2014 the widest possible read of the narrowest possible request.\nWidening the filters does NOT widen the gate: this stays `calls:read_raw` and stays\naudited, and a narrower request is not a cheaper permission.\n\nThe COLUMN CHOOSER and the FACETS mean exactly what they mean on the list \u2014 see\n`_FIELD_FILTER_Q` for why an unknown column is dropped and an unknown facet is refused.\nThat mirroring is a correctness requirement here rather than a nicety: the screen and\nthe file must not disagree about which rows and which columns, because the file is the\none carrying the whole contact list out of the building in a single click.",
         "operationId": "export_leads_v1_leads_export_csv_post",
         "parameters": [
           {

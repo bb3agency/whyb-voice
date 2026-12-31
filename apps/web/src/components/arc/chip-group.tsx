@@ -9,7 +9,7 @@
  * check-mark morph and per-chip colour are not carried over.
  *
  * Chips toggle a filter over what is on screen. To CHOOSE a value in a form, use
- * `RadioGroup` (one) or `MultiSelect` / checkboxes (several).
+ * `RadioGroup` (one) or checkboxes (several).
  */
 
 import { FilterChip } from "@/components/ui";

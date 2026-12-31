@@ -263,30 +263,35 @@ def test_pip_owns_an_outcome_only_while_it_holds_exactly_pips_text() -> None:
 
     assert outcomes_api.pip_steps(script, record) == {3: 1}
     assert outcomes_api.by_owner(script, record)
-    assert outcomes_api.pip_outcomes_stale(script, record, 2)
-    assert not outcomes_api.pip_outcomes_stale(script, record, 1)
 
 
-def _stale_cases() -> list[tuple[CallScript, dict[str, Any] | None, int]]:
+def _stale_cases() -> list[tuple[CallScript, dict[str, Any] | None, int, bool]]:
     pip_text = "The person says the app is installed."
     script = _script([StepOutcome(step=2, outcome=pip_text)])
     entry = {"outcome": pip_text, "rules": 1}
     return [
-        (script, None, 2),
-        (script, {"rules": 1, "outcomes": {"2": entry}}, 2),
-        (script, {"rules": 1, "outcomes": {"2": entry}}, 1),
+        (script, None, 2, False),
+        (script, {"rules": 1, "outcomes": {"2": entry}}, 2, True),
+        (script, {"rules": 1, "outcomes": {"2": entry}}, 1, False),
         # The last pass ran under this version already: the sweep waits for the next.
-        (script, {"rules": 2, "outcomes": {"2": entry}}, 2),
-        (script, {"rules": 1, "outcomes": {"2": {"outcome": "Other words.", "rules": 1}}}, 2),
-        (script, {"rules": 1, "outcomes": {"2": {"outcome": pip_text, "rules": 2}}}, 2),
-        (script, {"rules": "x", "outcomes": []}, 2),
-        (_script(), {"rules": 0, "outcomes": {"2": entry}}, 2),
+        (script, {"rules": 2, "outcomes": {"2": entry}}, 2, False),
+        (
+            script,
+            {"rules": 1, "outcomes": {"2": {"outcome": "Other words.", "rules": 1}}},
+            2,
+            False,
+        ),
+        (script, {"rules": 1, "outcomes": {"2": {"outcome": pip_text, "rules": 2}}}, 2, False),
+        (script, {"rules": "x", "outcomes": []}, 2, False),
+        (_script(), {"rules": 0, "outcomes": {"2": entry}}, 2, False),
     ]
 
 
-async def test_the_sql_stale_rule_agrees_with_the_python_rule() -> None:
+async def test_the_sweep_asks_only_for_pips_outcomes_of_an_older_version() -> None:
+    """No pass has run under the current rules, and an outcome of Pip's written under an older
+    version is still on the script."""
     async with admin_session() as session:
-        for script, raw, rules in _stale_cases():
+        for script, raw, rules, stale in _stale_cases():
             sql = (
                 await session.execute(
                     text(
@@ -295,10 +300,7 @@ async def test_the_sql_stale_rule_agrees_with_the_python_rule() -> None:
                     {"s": script.model_dump_json(), "p": json.dumps(raw), "r": rules},
                 )
             ).scalar_one()
-            python = outcomes_api.pip_outcomes_stale(
-                script, outcomes_api.PipRecord.read(raw), rules
-            )
-            assert sql is python, (raw, rules)
+            assert sql is stale, (raw, rules)
 
 
 def _answer(words: str) -> dict[str, Any]:

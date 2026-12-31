@@ -25,6 +25,7 @@ Run: uv run pytest -q tests/call_moments_test.py
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -38,7 +39,8 @@ from apps.workers.extraction import ExtractionOutput
 from apps.workers.moments import (
     MAX_MOMENTS,
     MIN_ANCHOR_CHARS,
-    anchor_of,
+    Turn,
+    anchor_turn,
     derive_moments,
     merge_moments,
 )
@@ -46,6 +48,12 @@ from apps.workers.pipeline import _persist_extraction
 from sqlalchemy import text
 from tests.pipeline_audit_test import _completed_call
 from whyb_shared.extraction import MOMENT_KINDS
+
+
+def anchor_of(value: Any, turns: Sequence[Turn]) -> int | None:
+    turn = anchor_turn(value, turns)
+    return turn.start_ms if turn is not None else None
+
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 

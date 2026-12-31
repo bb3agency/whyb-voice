@@ -22,7 +22,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { OpenUnder, RowInfo, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
-import { ANY_LENGTH_LABEL, FIELD_LABEL, ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
+import { ANY_LENGTH_LABEL, ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
@@ -131,15 +131,6 @@ export function Tick({
         </p>
       ) : null}
     </div>
-  );
-}
-
-export function Group({ legend, children }: { legend: ReactNode; children: ReactNode }) {
-  return (
-    <fieldset className="min-w-0 [overflow-wrap:anywhere]">
-      <legend className={`${FIELD_LABEL} mb-1`}>{legend}</legend>
-      {children}
-    </fieldset>
   );
 }
 

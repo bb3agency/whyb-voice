@@ -176,8 +176,8 @@ function BlankAgentFlow({
    * THE BUILD-AN-AGENT FORM, DECLARED TO THE SCREEN ASSISTANT.
    *
    * `apply` goes through the setters every control on this form uses, and nothing here goes near the DOM (the
-   * direction picker is `sr-only` radios inside cards, which is precisely the shape
-   * `lib/copilot/dom.ts` exists to warn about).
+   * direction picker is `sr-only` radios inside cards, which a value written onto the node
+   * does not change).
    *
    * Both enums are narrowed by a LOOKUP rather than a cast, for the reason the language
    * `onChange` beside them already states: `hasKey` is this repo's one way of turning a

@@ -109,7 +109,7 @@ async def test_nothing_is_paid_for_twice_and_no_allowance_is_said(
             ),
             {"id": uuid.uuid4(), "t": tenant_id, "s": source_id},
         )
-        await kb_service.store_extracted_text(
+        await kb_service.store_document_text(
             session, tenant_id=tenant_id, source_id=source_id, body=SOURCE
         )
         await session.execute(

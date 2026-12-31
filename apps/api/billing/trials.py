@@ -81,7 +81,7 @@ dated at the call's end.
 --------------------------------------------------------------------------------
 The unbounded-liability argument was put to the founder and they chose days only. This
 module does not add a cap and must not grow one. What it does instead is the other half of
-the same sentence: `trial_cost_to_us_inr(...)` sums `usage_events.unit_cost_paid` over the
+the same sentence: `trial_cost_breakdown(...)` sums `usage_events.unit_cost_paid` over the
 trial's own window and the admin trial route publishes it, because "no ceiling" and "no
 visibility" together is how this becomes expensive silently. `MAX_TRIAL_DAYS` is enforced
 at the API boundary AND as a CHECK on the table, because days are the only bound the
@@ -149,7 +149,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final
 from uuid import UUID
 
@@ -507,28 +506,12 @@ async def counter_epoch(session: AsyncSession, *, tenant_id: UUID) -> datetime |
     return trial.started_at if trial.status == TRIAL_ACTIVE else trial.covered_until
 
 
-async def trial_cost_to_us_inr(
-    session: AsyncSession, *, tenant_id: UUID, trial: TrialState
-) -> Decimal:
-    """What this trial has cost WHYB VOICE, from `usage_events.unit_cost_paid`.
-
-    THE OTHER HALF OF "NO SPEND CEILING". The founder was shown the unbounded-liability
-    argument and chose days only; this is the visibility that makes that choice survivable,
-    and the admin trial route publishes it. It is OUR supplier cost and is never published
-    to a client — the client panel has never shown `unit_cost_paid` and must not start here
-    (`billing/service.py`: "our supplier pricing is commercially ours").
-
-    Summed in SQL over NUMERIC (hard rule 7), bounded by the trial's own instants rather
-    than by a billing month, because the question is about the arrangement and not about
-    January.
-    """
-    return (await trial_cost_breakdown(session, tenant_id=tenant_id, trial=trial)).total_inr
-
-
 async def trial_cost_breakdown(
     session: AsyncSession, *, tenant_id: UUID, trial: TrialState
 ) -> CostBreakdown:
-    """`trial_cost_to_us_inr`, split into calls, other rows, the assistant and knowledge.
+    """What this trial has cost WHYB VOICE, from `usage_events.unit_cost_paid`, split into
+    calls, other rows, the assistant and knowledge. OUR supplier cost: never published to a
+    client. Summed over the trial's own window, not a billing month.
 
     The same reader the Spend screen and the Overview use over the month
     (`billing/cost_breakdown.py`), so the three screens cannot disagree about one row.
@@ -1182,7 +1165,6 @@ __all__ = [
     "trial_billing_active",
     "trial_calls_since",
     "trial_cost_breakdown",
-    "trial_cost_to_us_inr",
     "trial_covers",
     "trial_overlaps",
     "trial_seconds_used",

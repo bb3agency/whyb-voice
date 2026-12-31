@@ -99,8 +99,6 @@ MIN_CALLS_PER_WINDOW: Final = 20
 #:   than from what the agent said.
 PatternKind = Literal["asked_about", "outcome", "sentiment", "not_captured"]
 
-PATTERN_KINDS: tuple[PatternKind, ...] = ("asked_about", "outcome", "sentiment", "not_captured")
-
 #: The kinds whose counts are read OUT OF `call_extractions.data`, and therefore the only
 #: ones a scrubbed extraction can no longer speak to. `outcome` and `sentiment` are columns
 #: on `calls` that no retention sweep touches, so they keep their full denominator; these
@@ -520,7 +518,6 @@ __all__ = [
     "EXTRACTION_KINDS",
     "MIN_CALLS_PER_PATTERN",
     "MIN_CALLS_PER_WINDOW",
-    "PATTERN_KINDS",
     "CallContentLeakError",
     "CallOutcome",
     "CallPattern",

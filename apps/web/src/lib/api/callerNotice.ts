@@ -46,8 +46,6 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 
 export type CallerNotice = Schemas["CallerNoticeOut"];
-export type CollectedItem = Schemas["CollectedItemOut"];
-export type RetentionLine = Schemas["RetentionLineOut"];
 
 export const callerNoticeKeys = {
   draft: (org: string) => ["caller-notice", org] as const,

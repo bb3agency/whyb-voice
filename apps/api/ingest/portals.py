@@ -144,9 +144,6 @@ SPECS: Final[dict[str, PortalSpec]] = {
     ),
 }
 
-#: Every source this module receives, in the order a client is offered them.
-PUSH_SOURCES: Final = tuple(SPECS)
-
 
 def is_push_source(source: str) -> bool:
     return source in SPECS
@@ -290,7 +287,6 @@ __all__ = [
     "ENQUIRY_WINDOW_RULE",
     "MAX_RECORDS_PER_PUSH",
     "NOT_AN_ENQUIRY_RULE",
-    "PUSH_SOURCES",
     "SPECS",
     "TOKEN_PARAM",
     "EnquiryGround",

@@ -19,7 +19,6 @@ export type AccountImprove = Schemas["AccountImproveOut"];
 export type NumberHealth = Schemas["NumberHealthOut"];
 export type HolderRow = Schemas["HolderRowOut"];
 export type Difference = Schemas["DifferenceOut"];
-export type MistakePattern = Schemas["MistakePatternOut"];
 export type PipFix = Schemas["PipFixOut"];
 export type WeeklySummary = Schemas["WeeklySummaryOut"];
 

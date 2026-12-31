@@ -133,7 +133,6 @@ def test_different_lines_pass() -> None:
 # --- 4. an opening with no name --------------------------------------------------------------
 
 
-#: Shared with the Script tab's preview (apps/web/tests/spokenName.test.ts).
 NAME_CASES = json.loads(
     (Path(__file__).parent / "fixtures" / "spoken_name_cases.json").read_text(encoding="utf-8")
 )["cases"]

@@ -19,7 +19,6 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 
 export type HealerOverview = Schemas["HealerOverviewOut"];
-export type HealerPlaybook = Schemas["PlaybookOut"];
 export type HealerIncident = Schemas["IncidentOut"];
 export type HealerAction = Schemas["ActionOut"];
 export type HealerActionTarget = Schemas["HealerActionOut"];

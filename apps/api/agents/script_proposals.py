@@ -48,13 +48,6 @@ FAILED_NOTE: Final = (
     "keeps happening, contact us."
 )
 
-#: When the answer was cut off at its token ceiling and nothing usable came back: the one
-#: failure the owner fixes by asking for less at a time.
-TOO_BIG_NOTE: Final = (
-    "This change was too big for Pip to write in one go. Ask for one part at a time, for "
-    "example the opening first, then the steps."
-)
-
 #: What a part of the script is called on the Script tab, for a field a left-out part names.
 _PART_LABELS: Final[dict[str, str]] = {
     "stages": "The list of steps",
@@ -378,7 +371,6 @@ def script_diff(before: CallScript | None, after: CallScript) -> list[LineChange
 
 __all__ = [
     "FAILED_NOTE",
-    "TOO_BIG_NOTE",
     "WORKING_PHASES",
     "DraftPhase",
     "LineChange",

@@ -83,8 +83,6 @@ from apps.api.first_run.reading import (
 )
 from apps.api.first_run.reading import SCHEMA as READING_SCHEMA
 from apps.api.first_run.service import (
-    HEAR_JOB,
-    QUESTIONS_JOB,
     answers_for_script,
     ensure_run,
     store_questions,
@@ -685,12 +683,8 @@ async def _meter(
     )
 
 
-#: The outbox job names, as `first_run/service.py` queues them.
-JOB_NAMES: Final = (HEAR_JOB, QUESTIONS_JOB)
-
 __all__ = [
     "ASSIST_FEATURE_FIRST_RUN_VOICE",
-    "JOB_NAMES",
     "cleaned_documents",
     "documents_block",
     "fenced_documents",

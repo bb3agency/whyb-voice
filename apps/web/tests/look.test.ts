@@ -65,8 +65,7 @@ describe("look.css", () => {
     };
     walk(APP, "");
     expect(pages.length).toBeGreaterThan(100);
-    // The kit's own page answers 404 outside development, and a page not found wears it too.
-    expect(pages.filter((path) => lookFor(path) !== "whyb" && path !== "/look-kit")).toEqual([]);
+    expect(pages.filter((path) => lookFor(path) !== "whyb")).toEqual([]);
   });
 
   it("is never found by asking the document, its body or <main> what they hold", () => {

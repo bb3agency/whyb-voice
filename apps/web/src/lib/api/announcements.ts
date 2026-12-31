@@ -27,7 +27,6 @@ import type { components } from "./schema";
 
 type Schemas = components["schemas"];
 
-export type Announcement = Schemas["AnnouncementOut"];
 export type AnnouncementList = Schemas["AnnouncementListOut"];
 export type AdminAnnouncement = Schemas["AnnouncementAdminOut"];
 export type AdminAnnouncementList = Schemas["AnnouncementAdminListOut"];

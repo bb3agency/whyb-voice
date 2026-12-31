@@ -158,7 +158,13 @@ async def _clean() -> AsyncIterator[None]:
     # counted by `rewrap_all` and by `resolve_secrets`, so three unrelated tests start
     # failing with a number one higher than they expect — a shared-state failure that
     # reads like a defect in the rewrap.
-    await _purge(KEY, SHADOWED_KEY, "razorpay_webhook_secret", "azure_openai_api_key")
+    await _purge(
+        KEY,
+        SHADOWED_KEY,
+        "razorpay_webhook_secret",
+        "azure_openai_api_key",
+        "supermemory_api_key",
+    )
     pc.reset_for_test()
     await pc.refresh(force=True)
 
@@ -527,6 +533,30 @@ async def test_one_unreadable_credential_does_not_blank_the_others() -> None:
     assert resolved.unreadable == ("razorpay_webhook_secret",), (
         "and the bad one is NAMED, not hidden"
     )
+
+
+async def test_a_stored_credential_no_setting_declares_is_skipped() -> None:
+    """A credential kept from an earlier release is never opened, never reported unreadable and
+    never listed, and the ones in use still resolve."""
+    admin = await _admin_id()
+    async with untenanted_session() as session:
+        await set_secret(session, key=KEY, value=SECRET, actor_id=admin)
+        await session.execute(
+            text(
+                "INSERT INTO platform_secrets (key, version, ciphertext, nonce, dek_wrapped, "
+                "dek_nonce, kek_version, last_four, created_by) VALUES "
+                "('supermemory_api_key', 1, '\\x00'::bytea, '\\x00'::bytea, '\\x00'::bytea, "
+                "'\\x00'::bytea, 1, 'zzzz', :by)"
+            ),
+            {"by": admin},
+        )
+        resolved = await resolve_secrets(session)
+        listed = {record.key for record in await read_secrets(session)}
+
+    assert resolved.values[KEY] == SECRET
+    assert "supermemory_api_key" not in resolved.values
+    assert resolved.unreadable == ()
+    assert "supermemory_api_key" not in listed
 
 
 # --- the routes -----------------------------------------------------------------

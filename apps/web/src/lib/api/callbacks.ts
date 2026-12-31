@@ -100,7 +100,6 @@ export function useCancelCallback(
   });
 }
 
-export type CallbackChangeResult = components["schemas"]["CallbackChangeOut"];
 export type CallbacksBulkResult = components["schemas"]["CallbacksBulkOut"];
 export type CallbacksBulkBody = components["schemas"]["CallbacksBulkIn"];
 

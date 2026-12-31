@@ -1,6 +1,6 @@
 # UI component catalogue: interior.dev and Pixel Perfect
 
-> **Part D lives in `docs/design/UIARC-COMPONENTS.md`.** It reviews the uiarc (Arc) components the founder chose (MIT, source in `docs/design/uiarc/`): verdicts in the same ADOPT / ADAPT / SKIP vocabulary, the token mapping from Arc to WHYB Voice, and an adoption plan for the founder's named screens. Where an Arc component and a component here cover the same problem, Part D says which one wins.
+> **Part D lives in `docs/design/UIARC-COMPONENTS.md`.** It reviews the uiarc (Arc) components the founder chose (MIT): verdicts in the same ADOPT / ADAPT / SKIP vocabulary, the token mapping from Arc to WHYB Voice, and an adoption plan for the founder's named screens. Where an Arc component and a component here cover the same problem, Part D says which one wins.
 
 This catalogue reviews two third-party component sources for the WHYB Voice consoles: the client panel (`app.whybvoice.com`) and the admin panel (`admin.whybvoice.com`). Each component gets a verdict:
 

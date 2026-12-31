@@ -25,7 +25,6 @@ import {
   firstWorkOf,
   jobFromBrief,
   jobsTitle,
-  languageGlyph,
   piecesOf,
   resumeStage,
   stepIndexOf,
@@ -496,10 +495,9 @@ describe("the pieces and where an owner resumes", () => {
     ]);
   });
 
-  it("names its works by their cards and a language by its own script", () => {
+  it("names its works by their cards", () => {
     expect(jobsTitle(["call_leads", "answer_calls"])).toBe("Answer my calls + 1 more");
     expect(jobsTitle(["call_leads"])).toBe("Call people");
-    expect(languageGlyph("te-IN")).toBe("తె");
   });
 
   it("shows the call as its row says, and a limit as a limit", () => {

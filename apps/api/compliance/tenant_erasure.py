@@ -785,10 +785,8 @@ _SCOPE_COUNTS: Final = (
     # reason: it is the copy a reader cannot check by eye.
     "caller_vectors_erased",
     "caller_memories_erased",
-    # The documents withdrawn from the external search index (box 3). On the certificate
-    # for the two counts above's
-    # reason and one more: it is the only copy of this account's data that is NOT in our
-    # Postgres, so it is the one a reader most needs told about explicitly.
+    # Documents withdrawn from an outside search index: only certificates written before D-1406
+    # carry it.
     "indexed_documents_purged",
 )
 

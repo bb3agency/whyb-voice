@@ -25,7 +25,6 @@ from apps.api.agents import call_mistakes, call_outcomes
 from apps.api.agents.call_rules import (
     OwnerRule,
     breaks,
-    broken_rule,
     owner_rules,
     owner_rules_judge,
 )
@@ -459,6 +458,6 @@ def test_a_real_call_counts_the_broken_rule_on_the_agents_line() -> None:
     rules = owner_rules(PINNED)
     assert call_mistakes.owner_rule_mistakes(turns, rules) == {"owner_rule_broken": 2}
     assert call_mistakes.owner_rule_mistakes(turns, ()) == {}
-    assert broken_rule("Hello.", rules) is None
+    assert not any(breaks("Hello.", rule) for rule in rules)
     assert "owner_rule_broken" in JOB_KINDS and "owner_rule_broken" in IN_CALL_KINDS
     assert call_mistakes.LESSONS["owner_rule_broken"].label

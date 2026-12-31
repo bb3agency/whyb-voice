@@ -28,11 +28,12 @@ from pathlib import Path
 from apps.api.legal.readiness import ROW_COPY
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-#: The retired Verification route. Since D-875 it is a server redirect into Verify your
+WEB = REPO_ROOT / "apps/web"
+#: The retired Verification address. Since D-875 it is a redirect into Verify your
 #: business, which DOES take input, so copy may send a client there to act; what it may not
 #: do is send them to "the Verification screen" to enter something, because no such
 #: screen exists to enter it on.
-VERIFICATION_ROUTE = REPO_ROOT / "apps/web/src/app/c/[slug]/verification"
+VERIFICATION_ROUTE = WEB / "src/app/c/[slug]/verification"
 
 #: Verbs that promise the reader can ENTER something where they are being sent. "Shows",
 #: "says" and "displays" are fine on a read-only screen; these are not.
@@ -51,14 +52,12 @@ def test_the_verification_route_is_only_a_redirect() -> None:
     If somebody puts a screen back at this route, this fails and the guard below should be
     re-aimed rather than deleted: the copy would then be free to point at it again.
     """
-    modules = sorted(VERIFICATION_ROUTE.glob("*.ts*"))
-    assert [module.name for module in modules] == ["page.tsx"], modules
-    source = modules[0].read_text(encoding="utf-8")
-    assert ("redirect(" in source or "redirectWithin(" in source) and "/verify-business" in source
-    assert not any(token in source for token in ("useMutation", "<form")), (
+    assert not list(VERIFICATION_ROUTE.glob("*.ts*")), (
         "the Verification route renders a screen again; re-check `readiness.ROW_COPY`, "
         "whose wording names Verify your business for every step a client takes"
     )
+    moved = (WEB / "next.config.ts").read_text(encoding="utf-8")
+    assert '  verification: "verify-business",\n' in moved
 
 
 def test_no_client_step_asks_for_input_on_a_screen_that_takes_none() -> None:

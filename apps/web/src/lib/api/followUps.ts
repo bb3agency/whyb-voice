@@ -52,16 +52,13 @@ export type FollowUpStartOut = Schemas["FollowUpStartOut"];
 export type FollowUpRunOut = Schemas["FollowUpRunOut"];
 export type FollowUpRunsOut = Schemas["FollowUpRunsOut"];
 export type FollowUpResultsOut = Schemas["FollowUpResultsOut"];
-export type FollowUpProblem = Schemas["ProblemOut"];
 export type FollowUpSettings = Schemas["Settings"];
 
 export type FollowUpStatus = FollowUpOut["status"];
-export type FollowUpTrigger = FollowUpOut["trigger"];
 /** One step as the server sends it back, with its plain-words `summary`. */
 export type FollowUpStep = FollowUpOut["steps"][number];
 export type FollowUpStepKind = FollowUpStep["kind"];
 export type FollowUpStarterNeed = FollowUpStarterOut["needs"][number];
-export type FollowUpRunStatus = FollowUpRunOut["status"];
 
 /** One request starts at most this many leads; for more, the server approves a
  *  `follow_up_start` plan (`plan_id`) and a worker starts them in batches. */

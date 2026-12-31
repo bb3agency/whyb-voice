@@ -7,7 +7,7 @@ import GoogleCallbackPage from "@/app/(auth)/auth/google/callback/page";
 import ClientSignInPage from "@/app/(auth)/auth/sign-in/page";
 import { ConsoleOpening } from "@/app/c/ConsoleOpening";
 import ClientConsoleJunction from "@/app/c/page";
-import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
+import { useSignOut } from "@/components/authn/sidebarSignOut";
 import { ToastProvider } from "@/components/arc/toast";
 import { Providers } from "@/app/providers";
 import { clientAuthn } from "@/lib/authn/clientAuthn";
@@ -184,6 +184,19 @@ describe("signing in with a password", () => {
 });
 
 describe("signing out", () => {
+  function SignOut() {
+    const { signOut } = useSignOut({
+      authn: { realm: "client", signOut: () => Promise.resolve(1) },
+      signInPath: "/auth/sign-in",
+      asToast: true,
+    });
+    return (
+      <button type="button" onClick={signOut}>
+        Sign out
+      </button>
+    );
+  }
+
   it("leaves no mark that this tab is signed in, so the next page does not wait on one", async () => {
     vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
     rememberSession("client");
@@ -191,13 +204,7 @@ describe("signing out", () => {
       render(
         <Providers>
           <ToastProvider>
-            <SidebarSignOut
-              authn={{ realm: "client", signOut: () => Promise.resolve(1) }}
-              signInPath="/auth/sign-in"
-              isCollapsed={false}
-            >
-              Lakshmi
-            </SidebarSignOut>
+            <SignOut />
           </ToastProvider>
         </Providers>,
       );

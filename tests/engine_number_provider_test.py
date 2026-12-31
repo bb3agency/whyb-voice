@@ -17,7 +17,7 @@ from apps.api.agents.service import (
     NUMBER_INBOUND_ONLY_RULE,
     NUMBER_NOT_ON_CARRIER_REASON,
     NUMBER_NOT_ON_CARRIER_RULE,
-    agent_outbound_numbers,
+    caller_lines,
     resolve_caller_id,
 )
 from apps.api.campaigns.service import LaunchBlocker, number_dial_refusal
@@ -107,7 +107,7 @@ async def test_on_bolna_a_number_not_recorded_there_is_refused(on_bolna: None) -
     await _number(tenant_id, agent_id, provider="plivo")
     await _number(tenant_id, agent_id, provider=None)
     async with tenant_session(tenant_id) as session:
-        assert await agent_outbound_numbers(session, agent_id=agent_id) == []
+        assert await caller_lines(session, agent_id=agent_id) == []
         assert await resolve_caller_id(session, agent_id=agent_id) is None
 
 
@@ -155,7 +155,7 @@ async def test_on_bolna_a_number_bought_for_incoming_calls_is_refused(
     tenant_id, agent_id = await _tenant_agent()
     await _number(tenant_id, agent_id, provider="bolna", direction="inbound")
     async with tenant_session(tenant_id) as session:
-        assert await agent_outbound_numbers(session, agent_id=agent_id) == []
+        assert await caller_lines(session, agent_id=agent_id) == []
         assert await resolve_caller_id(session, agent_id=agent_id) is None
 
 
@@ -207,7 +207,7 @@ async def test_another_tenants_bolna_number_is_zero_rows(on_bolna: None) -> None
                 text("SELECT count(*) FROM phone_numbers WHERE agent_id = :a"), {"a": a_agent}
             )
         ).scalar_one()
-        candidates = await agent_outbound_numbers(session, agent_id=a_agent)
+        candidates = await caller_lines(session, agent_id=a_agent)
     assert seen == 0
     assert candidates == []
 

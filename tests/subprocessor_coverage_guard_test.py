@@ -20,7 +20,6 @@ from scripts.check_subprocessor_coverage import (
     PUBLIC_ANCHORS,
     REGISTER_ANCHORS,
     SETTINGS_ANCHORS,
-    VENDOR_OF,
     CodeVendors,
     PublicPage,
     RegisterRow,
@@ -54,17 +53,17 @@ _NO_EXEMPTIONS: dict[str, dict[str, str]] = {"not_a_subprocessor": {}, "register
 
 class TestTheDirectionThatCostsAClientTheirDisclosure:
     def test_a_vendor_in_the_code_and_not_in_the_register_fails(self) -> None:
-        """SUPERMEMORY'S SHAPE, in miniature — and since D-679 the one that matters most,
+        """A search vendor whose key is a setting — and since D-679 the case that matters most,
         because the register is private and nothing else would notice."""
         failures = evaluate(
-            _found(supermemory="Settings.supermemory_api_key"),
+            _found(acme_search="Settings.acme_search_api_key"),
             [],
             _page(),
-            vendor_of={"supermemory": "Supermemory"},
+            vendor_of={"acme_search": "Acme Search"},
             **_NO_EXEMPTIONS,
         )
         assert any(
-            "Supermemory" in failure and "ABSENT from the" in failure for failure in failures
+            "Acme Search" in failure and "ABSENT from the" in failure for failure in failures
         )
 
     def test_a_credential_for_a_vendor_nobody_has_named_fails(self) -> None:
@@ -83,10 +82,10 @@ class TestTheDirectionThatCostsAClientTheirDisclosure:
     def test_a_registered_vendor_in_a_published_category_passes(self) -> None:
         assert (
             evaluate(
-                _found(supermemory="Settings.supermemory_api_key"),
-                [_row("Supermemory", "knowledge-search")],
+                _found(acme_search="Settings.acme_search_api_key"),
+                [_row("Acme Search", "knowledge-search")],
                 _page("knowledge-search"),
-                vendor_of={"supermemory": "Supermemory"},
+                vendor_of={"acme_search": "Acme Search"},
                 **_NO_EXEMPTIONS,
             )
             == []
@@ -253,7 +252,7 @@ class TestItCanStillSeeItsOwnSubject:
         from scripts.check_subprocessor_coverage import _token_of
 
         assert _token_of("razorpay_key_secret") == "razorpay"
-        assert _token_of("supermemory_api_key") == "supermemory"
+        assert _token_of("brave_search_api_key") == "brave_search"
         assert _token_of("release_version") is None
 
 
@@ -265,5 +264,3 @@ def test_the_white_label_vendors_are_registered_and_unnamed() -> None:
         mine = [row for row in rows if row.identity == vendor]
         assert mine, vendor
         assert not any(row.named_publicly for row in mine), vendor
-    assert VENDOR_OF["supermemory"] == "Supermemory"
-    assert (REPO_ROOT / "apps" / "api" / "retrieval" / "supermemory_index.py").exists()

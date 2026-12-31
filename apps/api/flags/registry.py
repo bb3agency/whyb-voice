@@ -13,7 +13,7 @@ and are not. A fifth is only justified if it replaces none of them.
 WHAT THESE FLAGS DO NOT REPLACE
 -------------------------------
 1. **`Settings.self_serve_signup_enabled` and its siblings** (`whatsapp_enabled`,
-   `payment_provider`, `google_sheets_provider`, `number_provider`). These are PLATFORM
+   `payment_provider`, `google_sheets_provider`). These are PLATFORM
    configuration: one value for the whole deployment, injected from the environment, read
    at boot. R-11's kill switch is the clearest case — its own comment says "closing it
    during an incident is an environment change, not a deploy", and moving it into a

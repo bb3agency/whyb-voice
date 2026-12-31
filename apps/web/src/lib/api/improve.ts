@@ -24,7 +24,6 @@ type Schemas = components["schemas"];
 export type Holder = { kind: "campaign" | "inbound_line"; id: string };
 export type HolderDiagnosis = Schemas["HolderDiagnosisOut"];
 export type DiagnosisStep = Schemas["DiagnosisStepOut"];
-export type HolderMistake = Schemas["HolderMistakeOut"];
 export type RefusalReason = Schemas["RefusalReasonOut"]["reason"];
 
 export const diagnosisKey = (org: string, holder: Holder) =>

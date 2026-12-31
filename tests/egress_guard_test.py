@@ -1305,7 +1305,6 @@ _FIXED_HOSTS = frozenset(
         "apps/api/ops/service_ask.py",
         "apps/api/ops/webhook_status.py",
         "apps/api/public_lookup/http.py",
-        "apps/api/retrieval/supermemory.py",
         "apps/workers/chat.py",
         "apps/workers/document_ocr.py",
         "apps/workers/fx_pull.py",

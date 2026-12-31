@@ -127,11 +127,28 @@ def test_every_starter_compiles_and_keeps_the_platform_floor(key: tuple[str, str
         assert body.index("{{") > body.index("[ENDING]")
 
 
+def _authored_text(starter: starters.Starter) -> str:
+    """Every English sentence this starter writes."""
+    return "\n".join(
+        [
+            starter.name_suggestion,
+            starter.opening_line,
+            starter.business_line,
+            starter.identity,
+            starter.goal,
+            starter.outbound_purpose,
+            starter.ending,
+            *(f"{step.title} {step.instruction} {step.exit_when}" for step in starter.steps),
+            *(f"{said} {does}" for said, does in starter.objections),
+        ]
+    )
+
+
 @pytest.mark.parametrize("key", sorted(starters.CATALOGUE))
 def test_starter_wording_rules(key: tuple[str, str]) -> None:
     vertical, job = key
     starter = starters.CATALOGUE[key]  # type: ignore[index]
-    authored = starter.authored_text()
+    authored = _authored_text(starter)
     if vertical != "clinic":
         assert not CLINIC_ONLY.search(authored), CLINIC_ONLY.search(authored)
     assert not VENDOR.search(authored), VENDOR.search(authored)

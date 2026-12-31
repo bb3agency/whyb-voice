@@ -920,7 +920,7 @@ def test_every_read_tool_schema_is_strict_shaped() -> None:
     """The same walk `prompt_test` runs over `set_fields_tool`: `additionalProperties:
     false` on every object and every property in `required`. Under `strict: true` a
     property left out of `required` is a request the API refuses outright."""
-    for schema in tools.read_tool_schemas():
+    for schema in map(copilot_service._read_schema, tools.READ_TOOLS):
         parameters = schema["function"]["parameters"]
 
         def walk(node: object) -> None:
@@ -938,7 +938,7 @@ def test_every_read_tool_schema_is_strict_shaped() -> None:
 
 
 def test_no_read_tool_schema_reaches_outside_the_strict_subset() -> None:
-    rendered = json.dumps(tools.read_tool_schemas())
+    rendered = json.dumps([copilot_service._read_schema(tool) for tool in tools.READ_TOOLS])
     for keyword in ("pattern", "format", "minLength", "minimum", "maximum", "minItems"):
         assert f'"{keyword}"' not in rendered
 

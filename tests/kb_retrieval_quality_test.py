@@ -26,7 +26,6 @@ from apps.api.kb import service as kb_service
 from apps.api.retrieval import service as retrieval_service
 from apps.api.retrieval.pgvector import PgVectorRetriever
 from apps.api.retrieval.routing import classify
-from apps.api.retrieval.shadow import SHADOW_OFF
 from sqlalchemy import text
 from tests.kb_workflow_test import _tenant_with_published_agent
 from whyb_shared.retrieval import Passage, Provenance, RetrievalRequest, RetrievalResult
@@ -233,7 +232,6 @@ def keyword_arm_only(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(PgVectorRetriever, "_question_vector", _no_question_vector)
     monkeypatch.setattr(get_settings(), "retrieval_provider", "pgvector")
     monkeypatch.setattr(get_settings(), "hot_facts_max_chars", KNOWN_BY_HEART)
-    monkeypatch.setattr(get_settings(), "retrieval_shadow_arm", SHADOW_OFF)
 
 
 async def _publish(tenant_id: uuid.UUID, name: str, body: str) -> uuid.UUID:

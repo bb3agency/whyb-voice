@@ -26,7 +26,6 @@ export const FOLLOW_UP = [
   { value: "not_done", get label() { return say("Not marked done"); } },
   { value: "done", get label() { return say("Marked done"); } },
 ] as const;
-export type FollowUpFilter = (typeof FOLLOW_UP)[number]["value"];
 
 export const DIRECTIONS = [
   { value: "inbound", get label() { return say("Incoming"); } },

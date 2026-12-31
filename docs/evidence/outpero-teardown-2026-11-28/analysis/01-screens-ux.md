@@ -17,8 +17,8 @@ rules and our owner words (PLAN.md §6), not from Outpero's layout.
 | `../screens/app-routes.md` | Outpero app, screen by screen, logged in, 28 Nov 2026 | First-hand observation |
 | `../ai-tests.md` | Rehearse, Swara edit, inbound clinic build, 28 Nov 2026 | First-hand observation |
 | `../public-site-and-docs.md` | Outpero marketing, docs, API, 28 Nov 2026 | VENDOR-PUBLISHED |
-| `../shots/*.jpg` | 31 Outpero screenshots, viewed for this analysis | First-hand |
-| `../../outpero-vs-calevate-2026-11-28/LOG.md` + `shots/` | Same agent built on both, 28 Nov 2026 | First-hand |
+| 31 Outpero screenshots, not kept in the repository | Viewed for this analysis | First-hand |
+| `../../outpero-vs-calevate-2026-11-28/LOG.md` | Same agent built on both, 28 Nov 2026 | First-hand |
 | `docs/design/redesign-2026-11-28/PLAN.md` | The four redesign lanes now running | Repo plan |
 | rememory 04ccf39c, 0425a8ae, a2fe78cd, 79070e65, 729dfe15 | Teardown and decision memories | Repo-internal claims |
 | `apps/web/src/app/c/[slug]/**`, `apps/web/src/lib/**`, `apps/api/**` at `rel-0.5.98` (HEAD c34a0434e) | Our side, read and grepped for every row | Code read |
@@ -30,10 +30,6 @@ run in a browser for this file; verdicts are from code, not from use.
 
 Caveats on the evidence itself:
 
-* **`../shots/01-home-1.jpg` is mislabelled.** It shows Calevate's "What your agents know"
-  screen (our sidebar, "Trial 7 days 15 min", "A new version of Calevate…" bar), not Outpero's
-  home. `01-home-2.jpg` is Outpero's AI employees list, not its home. The Outpero home card is
-  in `01-to-12-core-3.jpg`. Anyone citing "01-home" should use core-3.
 * Outpero's account was empty (1 draft employee, 0 calls), so Leads, Conversations,
   Performance and Instant analytics were seen as structure (filters, columns, KPIs) only. No
   claim here is about how Outpero's charts behave with data.

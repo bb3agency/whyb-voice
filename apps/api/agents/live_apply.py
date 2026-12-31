@@ -590,15 +590,6 @@ async def recent_runs(
     return [_view(row) for row in rows]
 
 
-async def read_run(session: AsyncSession, run_id: UUID) -> LiveApplyRunView | None:
-    row = (
-        await session.execute(
-            text(f"SELECT {_RUN_COLUMNS} FROM live_apply_runs WHERE id = :id"), {"id": run_id}
-        )
-    ).first()
-    return _view(row) if row is not None else None
-
-
 # ------------------------------------------------------------------ converging one agent
 
 #: Live, or ready and not taking calls (D-838): a ready one skipped here kept the old platform
@@ -858,7 +849,6 @@ __all__ = [
     "queue_agent_retry",
     "queue_live_apply",
     "queue_walk",
-    "read_run",
     "recent_runs",
     "resume_walk",
     "retry_refused_holders",

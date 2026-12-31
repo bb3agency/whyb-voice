@@ -15,9 +15,6 @@ export const SHELL =
 /** A band's vertical rhythm, the same on every public page. It steps down on a phone. */
 export const SECTION = "py-12 sm:py-16 lg:py-20 print:py-8";
 
-/** A card on the white ground: the tray's tone, no shadow. */
-export const CARD = "rounded-2xl border border-line bg-app p-5 sm:p-6";
-
 /**
  * ONE DOOR, ONE NAME FOR IT.
  *

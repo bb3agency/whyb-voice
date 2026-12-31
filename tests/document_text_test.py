@@ -22,7 +22,7 @@ from collections.abc import Callable
 import pytest
 from apps.api.campaigns.contact_sheet import sheet_as_csv
 from apps.workers import document_text
-from apps.workers.document_text import extract_document
+from apps.workers.document_text import ExtractedText, assemble, read_document
 from openpyxl import Workbook
 from whyb_shared.document_ingest import (
     MAX_EXTRACTED_CHARS,
@@ -35,9 +35,15 @@ from whyb_shared.document_ingest import (
     DocumentRefusedError,
     DocumentTooLargeError,
     DocumentUnreadableError,
+    IngestKind,
     UnsupportedKindError,
     serialise_row,
 )
+
+
+def extract_document(data: bytes, kind: IngestKind) -> ExtractedText:
+    return assemble(read_document(data, kind), {})
+
 
 # --- FIXTURE BUILDERS ----------------------------------------------------------------
 

@@ -42,10 +42,6 @@ class Block:
         last = self.end.hour if self.end.minute == 0 else self.end.hour + 1
         return range(self.start.hour, last)
 
-    def as_window(self) -> dict[str, str]:
-        """In `campaigns.calling_hours`'s stored shape."""
-        return {"start": self.start.strftime("%H:%M"), "end": self.end.strftime("%H:%M")}
-
 
 def _minutes(moment: time) -> int:
     return moment.hour * 60 + moment.minute

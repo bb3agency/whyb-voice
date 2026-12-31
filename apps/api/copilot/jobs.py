@@ -46,7 +46,6 @@ MAX_ACTIVE_JOBS_PER_USER: Final = 2
 #: The longest one progress entry's text may be.
 MAX_PROGRESS_TEXT: Final = 300
 
-JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 ProgressKind = Literal["step", "action", "approval", "text", "note"]
 
 #: Recent jobs a person may list.

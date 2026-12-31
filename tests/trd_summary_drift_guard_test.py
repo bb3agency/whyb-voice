@@ -174,7 +174,7 @@ def test_the_symbol_registry_is_real() -> None:
     assert {
         "TTS_INR_PER_10K_CHARS",
         "CARTESIA_MARGINAL_TTS_INR_PER_10K_CHARS",
-        "cartesia_tts_inr_per_call_minute",
+        "cartesia_cheapest_plan",
         "cartesia_cost_inr_per_call_minute",
     } <= names
     assert "cartesia_plan_inr_per_call_minute" not in names

@@ -54,8 +54,6 @@ export type LegalDocumentState = Schemas["LegalDocumentOut"];
 export type ReadinessBlocker = Schemas["ReadinessRowOut"];
 /** The five states a document can be in, as a union the screen switches on. */
 export type DocumentState = LegalDocumentState["state"];
-/** Whose move a blocker is. */
-export type BlockerActor = ReadinessBlocker["actor"];
 
 export const READINESS_PATH = "/v1/legal/readiness";
 export const ACCEPTANCES_PATH = "/v1/legal/acceptances";

@@ -2,12 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
-import CallLinesPage from "@/app/admin/ops/call-lines/page";
-import CallWordsPage from "@/app/admin/ops/call-words/page";
 import { heardOn, smallPrice, waitingSummary, wordsToHear } from "@/app/admin/ops/how-agents-speak/describe";
 import HowAgentsSpeakPage from "@/app/admin/ops/how-agents-speak/page";
 import { ReviewScreen } from "@/app/admin/ops/how-agents-speak/review/ReviewScreen";
-import SpokenStylePage from "@/app/admin/ops/spoken-style/page";
 import { CALL_WORDS_PATH } from "@/lib/api/callWords";
 import { speakingPath, type Review, type ReviewDecision } from "@/lib/api/speaking";
 import { SPOKEN_STYLE_PATH } from "@/lib/api/spokenStyle";
@@ -27,15 +24,8 @@ import { problem, renderAdminPage, type RouteAnswer, type Routes } from "./harne
  * 2. Undo takes back the last answer and nothing else; a skipped item comes back at the end.
  * 3. Publishing carries the server's confirmation and says what it will change.
  * 4. The paid helps run only when pressed, and are not there without their key.
- * 5. Every old address lands on its part of the page, and every old list is on it.
+ * 5. Every old list is on it (`movedAddresses.test.ts` holds where the old addresses land).
  */
-
-vi.mock("next/navigation", async (original) => ({
-  ...(await original<typeof import("next/navigation")>()),
-  redirect: (to: string) => {
-    throw new Error(`REDIRECT ${to}`);
-  },
-}));
 
 const SUPERADMIN: AdminMe = {
   user_id: "0192f0aa-7777-7000-8000-0000000000e1",
@@ -146,14 +136,6 @@ describe("How agents speak", () => {
     renderAdminPage(<HowAgentsSpeakPage />, routes({ [ADMIN_ME_PATH]: OPERATOR }));
     expect(await screen.findByText(/change how agents speak/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Review/ })).toBeNull();
-  });
-
-  it.each([
-    [SpokenStylePage, "words"],
-    [CallLinesPage, "lines"],
-    [CallWordsPage, "listening"],
-  ])("sends each old address to its part of the page", (Page, part) => {
-    expect(() => Page()).toThrow(`REDIRECT /admin/ops/how-agents-speak#${part}`);
   });
 });
 

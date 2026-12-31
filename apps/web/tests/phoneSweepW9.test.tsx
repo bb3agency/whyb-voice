@@ -9,7 +9,6 @@ import { RowMenu } from "@/components/arc/menu";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { Tabs } from "@/components/interior/tabs";
 import { Disclosure, PRIMARY_BUTTON_SM, SECONDARY_BUTTON_SM } from "@/components/ui";
-import { WizardSteps } from "@/components/interior/wizard-steps";
 
 /**
  * Client screens swept on a phone (375 and 320 px, touch). jsdom has no layout, so these pin
@@ -50,19 +49,6 @@ describe("client screens on a phone", () => {
       />,
     );
     for (const tab of screen.getAllByRole("tab")) expect(classes(tab)).toContain("touch:min-w-11");
-  });
-
-  it("a numbered wizard step is at least 44px wide to a finger", () => {
-    render(
-      <WizardSteps
-        steps={[
-          { id: "a", label: "Why", content: <p>one</p> },
-          { id: "b", label: "Who", content: <p>two</p> },
-        ]}
-      />,
-    );
-    const step = screen.getByRole("button", { name: /Step 1 of 2/ });
-    expect(classes(step)).toContain("touch:min-w-11");
   });
 
   /**

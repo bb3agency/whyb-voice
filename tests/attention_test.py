@@ -655,7 +655,7 @@ async def test_a_needs_you_call_appears_until_it_is_marked_handled() -> None:
 async def test_a_stored_third_person_step_reads_as_the_owners_instruction() -> None:
     """A step stored before `owner_step` existed ("The business needs to ...") reaches the
     bell and the leads list as the owner's own instruction."""
-    from apps.api.crm.service import list_leads
+    from apps.api.crm.service import list_leads_page
 
     tenant_id, agent_id = await _tenant()
     call_id, lead_id = uuid7(), uuid7()
@@ -678,7 +678,7 @@ async def test_a_stored_third_person_step_reads_as_the_owners_instruction() -> N
             {"l": lead_id, "t": tenant_id, "a": agent_id, "i": call_id},
         )
         queue = await attention_queue(session)
-        leads, _total = await list_leads(session)
+        leads = (await list_leads_page(session)).items
     item = next(i for i in queue["items"] if i["kind"] == "call_needs_you")
     assert item["detail"] == "Call back after Diwali."
     assert [lead.next_step for lead in leads] == ["Call back after Diwali."]

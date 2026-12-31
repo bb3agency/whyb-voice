@@ -7,7 +7,7 @@ permission the caller must hold, and the code that runs — and a design that ke
 three places is a design where a tool gains a parameter the executor ignores, or is
 described to the model without the permission check the route would have applied. `ReadTool`
 holds all three on one object and `READ_TOOLS` is the only enumeration of them, so
-`read_tool_schemas()` (what the model sees) and `run_read_tool()` (what actually runs)
+`service.tool_array` (what the model sees) and `run_read_tool()` (what actually runs)
 cannot disagree about what exists.
 
 THE FOUR PROPERTIES, each of which is a rule from CLAUDE.md rather than a preference:
@@ -66,7 +66,7 @@ from apps.api.analytics.schemas import CallGroupBy, SummaryBucket
 from apps.api.billing.plans import IST
 from apps.api.campaigns import service as campaigns_service
 from apps.api.copilot import id_kinds, lens_args, step_results
-from apps.api.copilot.prompt import defuse, function_tool
+from apps.api.copilot.prompt import defuse
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.copilot.step_results import ResultRow
 from apps.api.core.context import Principal
@@ -338,7 +338,7 @@ def _listing(
     """Rows as lines, with the truncation note when the cap bit.
 
     `total is None` means the underlying reader does not know how many exist — `list_calls`
-    and `list_campaigns` are `LIMIT`ed with no count beside them, where `list_leads` returns
+    and `list_campaigns` are `LIMIT`ed with no count beside them, where `list_leads_page` returns
     one. A FULL page from such a reader is therefore reported as "there may be more" rather
     than as a total: "25 calls" would be a number this code has not measured, which is hard
     rule 11 applied to our own data rather than to a vendor's.
@@ -711,8 +711,7 @@ async def _leads_search(
 ) -> str:
     """`crm/service.list_leads_page`, rendered — a COUNT LINE and then the rows.
 
-    `list_leads_page` RATHER THAN `list_leads`, and the reason is the whole point of this
-    tool now: the page reader hands back `status_counts` across all six statuses for the
+    The page reader hands back `status_counts` across all six statuses for the
     same two queries, so a total and a per-status breakdown cost nothing extra and this
     tool can answer "how many leads do I have?" — which it could not, because a total only
     ever surfaced through `_listing`'s truncation note.
@@ -775,8 +774,7 @@ async def _leads_search(
     # "how many leads do I have?" was answerable from this tool only for an account with
     # more than ten of them — and on an account with none, `_listing` returned "No rows"
     # and the total vanished entirely. A count question must be answered by a count, and
-    # `list_leads_page` produces the whole breakdown in the same two queries `list_leads`
-    # already paid for (its docstring: the `GROUP BY status` replaced the `count(*)`), so
+    # `list_leads_page` produces the whole breakdown in the same two queries a page costs, so
     # the total and every status are free relative to what this tool already spent.
     held = sum(page.status_counts.values())
     if held == 0:
@@ -1805,30 +1803,6 @@ _BY_NAME: Final[Mapping[str, ReadTool]] = {tool.name: tool for tool in READ_TOOL
 READ_TOOL_NAMES: Final[frozenset[str]] = frozenset(_BY_NAME)
 
 
-def read_tool_schemas() -> list[dict[str, Any]]:
-    """The read tools as OpenAI tool definitions. BYTE-IDENTICAL ON EVERY REQUEST.
-
-    That property is the reason this takes no arguments — not a screen, not a tenant, not
-    a permission set. Azure's prompt caching keys on a leading run of identical tokens
-    (`prompt.py`, point 1), and a tool array that dropped the tools a caller may not use
-    would differ per ROLE, which is a cache that hits only for callers who happen to share
-    one. A `staff` caller is refused INSIDE the tool by `run_read_tool` instead, which is
-    also the stronger place for it: a schema the model never sees is not an access control,
-    it is an obscurity, and the check has to exist in code either way.
-
-    `strict` is requested exactly as `set_fields_tool` requests it, and nothing depends on
-    it for the same reason stated there: every argument is re-read defensively in this
-    module (`_cap`, the `isinstance` guards in each executor).
-    """
-    return [
-        # ONE ENVELOPE COMPOSER for every tool this package offers (`prompt.function_tool`):
-        # its key ORDER is part of the cacheable prefix, and three copies of it are three
-        # chances for that order to drift with nothing to catch it.
-        function_tool(name=tool.name, description=tool.description, parameters=tool.parameters)
-        for tool in READ_TOOLS
-    ]
-
-
 async def _run_scoped(tool: ReadTool, context: ToolContext, parsed: Mapping[str, Any]) -> str:
     """One tool, under the session ITS scope calls for. See `ReadTool.scope`.
 
@@ -1950,6 +1924,5 @@ __all__ = [
     "ReadTool",
     "ToolContext",
     "Unmasked",
-    "read_tool_schemas",
     "run_read_tool",
 ]

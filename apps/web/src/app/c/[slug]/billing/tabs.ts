@@ -7,7 +7,7 @@
  * row of tabs' own (`lib/placeTabs.ts`), and Pip names the views by the labels here.
  *
  * The `?tab=` values are a link contract older than this layout: `/credits`, `/usage`,
- * `/spend` and `/invoice` redirect into them (`lib/billingRedirect.ts`), and the dashboard,
+ * `/spend` and `/invoice` redirect into them (`MOVED` in `next.config.ts`), and the dashboard,
  * the launch gate and the number purchase link to `?tab=credits` and `?tab=usage`. So the
  * retired values still resolve: `credits` opens the Add credit drawer over the default
  * view, and `overview` lands on `usage`, which is what the Overview tab is called in an address.

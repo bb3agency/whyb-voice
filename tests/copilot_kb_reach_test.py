@@ -12,7 +12,7 @@ decides reachability is whether a source has `kb_documents` rows, and the D-534 
 answers it differently by KIND:
 
 * a `.txt`/`.csv`/`.docx`/`.xlsx` upload and a photograph are read into TEXT by the
-  conversion lane (`workers/kb_ingest._extract` → `kb_service.store_extracted_text`), so
+  conversion lane (`workers/kb_ingest._extract` → `kb_service.store_document_text`), so
   they have chunks and are reachable;
 * a **PDF** and a **link** are read into a COPY of their words (D-893 L8,
   `workers/kb_read.py`); a PDF's words are what the agents get once read, and a link goes to

@@ -15,12 +15,12 @@ The founder said some of these may override components already in the repo, and 
 
 ## Source, licence and drift check
 
-- **Source.** The shadcn registry at `https://uiarc.dev/r/<name>.json`, fetched 24 Oct 2026. uiarc's own docs page for each item is saved beside it as `docs.md`. Upstream repository: `github.com/kuratlielia/arc-library`. The commit recorded at fetch time is `2f89ed7f38751cdbbb7052380abe36962c3cdf45` (2026-10-23). The registry payloads carry no commit id, so this pairing comes from the fetch record, not from the files.
-- **Licence.** MIT, "Copyright (c) 2026 Elia Kuratli" (`docs/design/uiarc/LICENSE`). Every component reviewed here has `meta.tier: "free"` in its `registry-item.json`. Any file copied into `apps/web` must keep the MIT notice, either as a header naming the upstream and its licence or through a `LICENSE` beside the copies, as `apps/web/src/components/interior/LICENSE` does for interior.dev.
+- **Source.** The shadcn registry at `https://uiarc.dev/r/<name>.json`, fetched 24 Oct 2026. Upstream repository: `github.com/kuratlielia/arc-library`. The commit recorded at fetch time is `2f89ed7f38751cdbbb7052380abe36962c3cdf45` (2026-10-23). The registry payloads carry no commit id, so this pairing comes from the fetch record, not from the files.
+- **Licence.** MIT, "Copyright (c) 2026 Elia Kuratli" (upstream `LICENSE`). Every component reviewed here has `meta.tier: "free"` in its `registry-item.json`. Any file copied into `apps/web` must keep the MIT notice, either as a header naming the upstream and its licence or through a `LICENSE` beside the copies, as `apps/web/src/components/interior/LICENSE` does for interior.dev.
 - **Pro items are excluded.** `login-immersive` and `login-split` (two of the founder's linked login blocks) are Arc Pro. Pro is uiarc's paid tier, outside the free registry items this review covers, so they were not fetched and are not reviewed.
-- **Where the code lives.** `docs/design/uiarc/registry/<name>/` holds `<name>.tsx`, `<name>.module.css`, any helper file the item ships (`use-today.ts`, `use-copy-feedback.ts`, `media.ts`, `arc-provider.tsx`, `*-data.ts`, `*-art.ts`, `stats-band-world.ts`), `docs.md` and `registry-item.json`. `docs/design/uiarc/FETCH-REPORT.txt` lists each item with its tier, file count and dependencies. It also records one failure: the `arc-motion-tokens` docs page returned HTTP 404, and that item has no docs page.
-- **Drift check.** Each `registry-item.json` lists every file with a `content_sha256`. A file whose SHA-256 no longer matches has drifted from what this review read. All files now match, for all 83 items. `arc-motion-tokens` ships two files that share the basename `motion-tokens.ts`: `registry/motion-tokens.ts` (the presets, `81235a2b…`) and `lib/motion-tokens.ts` (a one-line re-export, `bec65d2e…`). The first fetch saved only the second. The presets were restored from the same registry URL and match their hash. They are at `registry/arc-motion-tokens/motion-tokens.ts`, and the alias is at `registry/arc-motion-tokens/lib/motion-tokens.ts`.
-- **Imports assume the install layout.** Components import `../lib/motion-tokens`, `../lib/use-today`, `../lib/use-copy-feedback` and `../../lib/media`. Blocks import `../../button/button` and similar paths. These paths resolve under the registry install targets (`@components/arc/<name>/…`, `@components/arc/lib/…`), not inside `docs/design/uiarc/registry/` as it is laid out. That is expected for a snapshot, and no import names a file that is absent.
+- **Where the code lives.** Upstream, at the commit above. In this file `registry/<name>/` is what was fetched for that item: `<name>.tsx`, `<name>.module.css`, any helper file the item ships (`use-today.ts`, `use-copy-feedback.ts`, `media.ts`, `arc-provider.tsx`, `*-data.ts`, `*-art.ts`, `stats-band-world.ts`), `docs.md` and `registry-item.json`.
+- **Drift check.** Each `registry-item.json` upstream lists every file with a `content_sha256`: compare against it before copying a file.
+- **Imports assume the install layout.** Components import `../lib/motion-tokens`, `../lib/use-today`, `../lib/use-copy-feedback` and `../../lib/media`. Blocks import `../../button/button` and similar paths. These paths resolve under the registry install targets (`@components/arc/<name>/…`, `@components/arc/lib/…`), not inside `registry/` as it is laid out. That is expected for a snapshot, and no import names a file that is absent.
 - **Sample media is not shipped.** `sign-in/media.ts`, `changelog-feed/media.ts` and `page-header` point at same-origin `/media/people/*.jpg` and `/media/photos/*.jpg`. Those images are not part of the registry.
 
 ## How a component is adopted
@@ -37,7 +37,7 @@ The founder said some of these may override components already in the repo, and 
 
 ## Styling and architecture: Arc compared with WHYB Voice
 
-All of this is read from the code in `docs/design/uiarc/registry/`.
+All of this is read from the upstream code at the commit above.
 
 **How Arc components are built**
 
@@ -239,7 +239,7 @@ Two findings apply to almost every section and are not repeated as defects each 
 
 ## Part A: the components
 
-Sections follow the founder's order. `L123` refers to the component's `.tsx` in `docs/design/uiarc/registry/<name>/`, and `css L12` to its module CSS.
+Sections follow the founder's order. `L123` refers to the component's `.tsx` in `registry/<name>/`, and `css L12` to its module CSS.
 
 ### action-button
 **What it does:** A single async button that runs `onAction`, then morphs its label and trailing icon idle (arrow) → pending (spinner) → success (drawn tick), with the width springing to each label, and resets after `resetAfterMs`.
@@ -285,7 +285,7 @@ Other exports: type `ActionButtonProps`.
 
 **Verdict: SKIP** — duplicates `components/actionButton.tsx` with a worse accessible-name behaviour, no error state and a non-brand fill.
 
-**Source:** `docs/design/uiarc/registry/action-button/`
+**Source:** `registry/action-button/`
 
 ---
 
@@ -330,7 +330,7 @@ Other exports: types `SplitButtonAction`, `SplitButtonProps`.
 
 **Verdict: SKIP** — its value is the Radix menu, which duplicates `RowMenu` and adds a new dependency; a split button, if ever needed, is `PRIMARY_BUTTON` plus `RowMenu`.
 
-**Source:** `docs/design/uiarc/registry/split-button/`
+**Source:** `registry/split-button/`
 
 ---
 
@@ -382,7 +382,7 @@ Other exports: types `ButtonGroupVariant`, `ButtonGroupSize`, `ButtonGroupOrient
 
 **Verdict: ADAPT** — usable as a joined action strip only after replacing the Radix menu with `RowMenu`, swapping `<a>` for `next/link`, raising segment height to 44px on touch (`touch:min-h-11`) and mapping tokens; otherwise SKIP if no screen asks for it.
 
-**Source:** `docs/design/uiarc/registry/button-group/`
+**Source:** `registry/button-group/`
 
 ---
 
@@ -433,7 +433,7 @@ Other exports: types `FloatingButtonGroupVariant`, `FloatingButtonGroupSize`, `F
 
 **Verdict: SKIP** — needs a new Radix dependency, has sub-44px targets and a weak focus indicator, and WHYB Voice has no icon-toolbar use; the one selection toolbar it could serve holds selects it cannot render.
 
-**Source:** `docs/design/uiarc/registry/floating-button-group/`
+**Source:** `registry/floating-button-group/`
 
 ---
 
@@ -481,7 +481,7 @@ Other exports: types `ExpandingButtonGroupSize`, `ExpandingButtonGroupTone`, `Ex
 
 **Verdict: SKIP** — hover-revealed labels, sub-44px targets, swallowed errors and motion that moves layout under the user do not fit a phone-first SMB console.
 
-**Source:** `docs/design/uiarc/registry/expanding-button-group/`
+**Source:** `registry/expanding-button-group/`
 
 ---
 
@@ -526,7 +526,7 @@ Other exports: type `CopyButtonProps`; from `use-copy-feedback.ts`: `useCopyFeed
 
 **Verdict: SKIP** — a weaker duplicate of the vendored copy button (no clipboard fallback, hard-coded words, 36px target).
 
-**Source:** `docs/design/uiarc/registry/copy-button/`
+**Source:** `registry/copy-button/`
 
 ---
 
@@ -573,7 +573,7 @@ Other exports: types `ActionSwapTone`, `ActionSwapState`, `ActionSwapProps`.
 
 **Verdict: SKIP** — a toggle without `aria-pressed`, a name that changes, and the most decorative motion of the set; WHYB Voice already covers both of its jobs.
 
-**Source:** `docs/design/uiarc/registry/action-swap/`
+**Source:** `registry/action-swap/`
 
 ---
 
@@ -644,7 +644,7 @@ Other exports: types `ConfirmMorphState` (`"idle" \| "confirming" \| "pending" \
 
 **Verdict: SKIP** — self-cancelling timers, a removed focus ring, 28px answer buttons and a truncated consequence make it weaker than `ConfirmDialog` for the irreversible actions WHYB Voice confirms.
 
-**Source:** `docs/design/uiarc/registry/confirm-morph/`
+**Source:** `registry/confirm-morph/`
 
 ---
 
@@ -722,7 +722,7 @@ Other exports: types `SwipeAction`, `SwipeActionsProps`, `SwipeActionsRowProps`.
 
 **Verdict: ADAPT** — the gesture engine (axis lock, velocity projection, rubber band, tap-vs-swipe, focus hand-off) is sound and is what the founder asked for on phone lists; take it with `RowMenu` in place of Radix, `fullSwipe` off by default, async `onSelect` with a visible failure, `user-select` restored on row text, a 44px More button with the brand focus ring, localisable labels, and a phone-only list rendering for the calls and leads screens.
 
-**Source:** `docs/design/uiarc/registry/swipe-actions/`
+**Source:** `registry/swipe-actions/`
 
 ---
 
@@ -774,7 +774,7 @@ Other exports: `estimateStrength`, `createPasswordRules`, `defaultPasswordRules`
 
 **Verdict: SKIP** — a share-of-rules meter contradicts the length-only password policy and the reveal is weaker than `PasswordInput`; at most, the "N more characters" count for the length floor could be added to `setPasswordForm`'s hint without this component.
 
-**Source:** `docs/design/uiarc/registry/password-strength/`
+**Source:** `registry/password-strength/`
 
 ---
 
@@ -818,7 +818,7 @@ Other exports: type `SearchFieldProps`.
 
 **Verdict: ADAPT** — the right size of component for one-way search, but add `hideLabel`, a 44px touch clear target, 16px text on coarse pointers, an Escape-to-clear key and a translatable clear label, drop the blur, and map tokens to `FIELD_INLINE_ICON`'s look.
 
-**Source:** `docs/design/uiarc/registry/search-field/`
+**Source:** `registry/search-field/`
 
 ---
 
@@ -869,7 +869,7 @@ Other exports: types `ExpandingSearchItem`, `ExpandingSearchProps`.
 
 **Verdict: SKIP** — a client-side ranker behind a decorative morph; WHYB Voice's searches are server-side and desktop list pages want an always-open field (`search-field`).
 
-**Source:** `docs/design/uiarc/registry/expanding-search/`
+**Source:** `registry/expanding-search/`
 
 ---
 
@@ -918,7 +918,7 @@ Other exports: none (type `InlineEditProps` is exported).
 
 **Verdict: ADAPT** — the save/rollback/validate model is sound for a heading-style rename, but it needs a `maxLength` pass-through, 44px touch actions, translatable strings, no blur, and an option to defer failure display to the caller; do not replace `InlineName`.
 
-**Source:** `docs/design/uiarc/registry/inline-edit/`
+**Source:** `registry/inline-edit/`
 
 ---
 
@@ -976,7 +976,7 @@ Other exports: types `NumberFieldProps`, `NumberFieldAffix`, `NumberFieldSize`.
 
 **Verdict: ADAPT** — a correct spinbutton for small bounded counts; needs 44px touch steppers, translatable labels, `en-IN` default, the strain/blur motion removed, and must be fenced off from money.
 
-**Source:** `docs/design/uiarc/registry/number-field/`
+**Source:** `registry/number-field/`
 
 ---
 
@@ -1052,7 +1052,7 @@ Other exports: types `MoneyInputDetails`, `MoneyInputProps`.
 
 **Verdict: SKIP** — it holds and emits money as JS numbers with a float `major`, cannot group in lakhs, and shows a USD-first currency menu WHYB Voice never needs; the existing string-based `FIELD_GROUP` ₹ pattern is correct under hard rule 7. The caret-preserving grouping is the one idea worth re-implementing on a string value.
 
-**Source:** `docs/design/uiarc/registry/money-input/`
+**Source:** `registry/money-input/`
 
 ---
 
@@ -1099,7 +1099,7 @@ Other exports: type `TagInputProps`.
 
 **Verdict: ADAPT** — usable for short enum lists once it gains a `validate` returning a reason, paste splitting on commas and newlines, an IME guard, max-width with ellipsis on tags, 44px touch removal and translatable copy; it is not a bulk-entry control.
 
-**Source:** `docs/design/uiarc/registry/tag-input/`
+**Source:** `registry/tag-input/`
 
 ---
 
@@ -1157,7 +1157,7 @@ Other exports: `serializeMentions`, `mentionText`, types `MentionKind`, `Mention
 
 **Verdict: SKIP** — no WHYB Voice surface mentions people or channels, and it would bring a deprecated `execCommand` path for a feature nobody has asked for.
 
-**Source:** `docs/design/uiarc/registry/mention-input/`
+**Source:** `registry/mention-input/`
 
 ---
 
@@ -1209,7 +1209,7 @@ Other exports: `ShortcutKeys`, `ShortcutKbd`, `Kbd` (deprecated alias), `Shortcu
 
 **Verdict: SKIP** — WHYB Voice has no user-defined shortcuts and its clients rarely have a keyboard; the two existing `<kbd>` hints are not worth a 513-line module.
 
-**Source:** `docs/design/uiarc/registry/shortcut-recorder/`
+**Source:** `registry/shortcut-recorder/`
 
 ---
 
@@ -1261,7 +1261,7 @@ Other exports: types `ComboboxOption`, `ComboboxProps`.
 
 **Verdict: SKIP** — SearchSelect already covers this pattern and is closer to WHYB Voice on blur handling, ids, touch size and z-index; Arc's version would need those fixes plus the blur motion removed just to reach parity.
 
-**Source:** `docs/design/uiarc/registry/combobox/`
+**Source:** `registry/combobox/`
 
 ---
 
@@ -1313,7 +1313,7 @@ Other exports: types `MultiSelectOption`, `MultiSelectProps`.
 
 **Verdict: SKIP** — the keyboard model is broken for screen-reader users (no active-descendant, options in the tab order) and the menu cannot scroll; WHYB Voice's checkbox-in-Popover pattern already does the job natively.
 
-**Source:** `docs/design/uiarc/registry/multi-select/`
+**Source:** `registry/multi-select/`
 
 ---
 
@@ -1370,7 +1370,7 @@ Other exports: types `MorphSelectOption`, `MorphSelectGroup`, `MorphSelectItem`,
 
 **Verdict: SKIP** — its reason to exist is the morph and the flying label, which is the decorative motion WHYB Voice's calm aesthetic rules out; it also has listbox-content and clipping defects.
 
-**Source:** `docs/design/uiarc/registry/morph-select/`
+**Source:** `registry/morph-select/`
 
 ---
 
@@ -1417,7 +1417,7 @@ Other exports: type `ChipOption`, `ChipGroupProps`.
 
 **Verdict: SKIP** — FilterChip already serves 22 call sites at the right touch size; ChipGroup adds a 36px chip and decorative morphing that would have to be removed.
 
-**Source:** `docs/design/uiarc/registry/chip-group/`
+**Source:** `registry/chip-group/`
 
 ---
 
@@ -1471,7 +1471,7 @@ The two-way switch that does exist on pricing is the voice switch in `components
 
 **Verdict: SKIP** — WHYB Voice sells prepaid credit packs with a single optional monthly fee, so a monthly/yearly toggle has no state to represent; its price companion also takes float numbers and formats with `$` and en-US grouping, against hard rule 7.
 
-**Source:** `docs/design/uiarc/registry/billing-toggle/`
+**Source:** `registry/billing-toggle/`
 
 ---
 
@@ -1514,7 +1514,7 @@ Other exports: none.
 
 **Verdict: SKIP** — a sample-data block for per-seat monthly/yearly plans, priced in dollar floats, that pulls in a new Radix dependency through `switch`; WHYB Voice's prepaid pack model has nothing for it to show.
 
-**Source:** `docs/design/uiarc/registry/plan-comparison/`
+**Source:** `registry/plan-comparison/`
 
 ---
 
@@ -1570,7 +1570,7 @@ Other exports: `ComparisonTableBlock`, types `ComparisonColumn`, `ComparisonRow`
 
 **Verdict: SKIP** — no WHYB Voice screen needs a competitor matrix, and its focus, note and touch-size defects would all need fixing for a page that does not exist; revisit as ADAPT only if marketing asks for a comparison page.
 
-**Source:** `docs/design/uiarc/registry/comparison-table/`
+**Source:** `registry/comparison-table/`
 
 ---
 
@@ -1612,7 +1612,7 @@ Other exports: none.
 
 **Verdict: SKIP** — ChoiceCards is the same native pattern with visible keyboard focus, disabled state and description wiring; Arc's version lacks all three.
 
-**Source:** `docs/design/uiarc/registry/radio-group/`
+**Source:** `registry/radio-group/`
 
 ---
 
@@ -1651,7 +1651,7 @@ Other exports: type `SwitchProps`.
 
 **Verdict: SKIP** — it needs a new Radix dependency to do what the native `ToggleSwitch` already does at 27 call sites, with less room for the hint text WHYB Voice's settings rely on and no keyboard focus ring outside Arc's foundation CSS.
 
-**Source:** `docs/design/uiarc/registry/switch/`
+**Source:** `registry/switch/`
 
 ---
 
@@ -1714,7 +1714,7 @@ Other exports: types `SliderValue`, `SliderMark`, `SliderProps`; `default` expor
 
 **Verdict: ADAPT.** The interaction model and keyboard support are sound, and the 44px hit area beats `RANGE_INPUT`. It must first gain `id`, `aria-describedby`, a value-text function separate from `format`, a header action slot and an `en-IN`/Intl default. The rolling-digit blur should go. Adopt it only as the single replacement for `RANGE_INPUT`, with all 3 callers moved.
 
-**Source:** `docs/design/uiarc/registry/slider/`
+**Source:** `registry/slider/`
 
 ---
 
@@ -1766,7 +1766,7 @@ Other exports: types `ElasticSliderMark`, `ElasticSliderProps`; `default` export
 
 **Verdict: SKIP.** It duplicates `slider` with more decorative motion, haptics and no visible focus outside Arc's global CSS. Nothing in WHYB Voice needs a rubber-band slider.
 
-**Source:** `docs/design/uiarc/registry/elastic-slider/`
+**Source:** `registry/elastic-slider/`
 
 ---
 
@@ -1820,7 +1820,7 @@ Other exports: `useToday` (re-exported from `use-today.ts`), helpers `addDays`, 
 
 **Verdict: ADAPT.** The keyboard model and grid semantics are good. Before use it needs an IST "today" (a `useToday` keyed on `Asia/Kolkata`), a `YYYY-MM-DD` string API, Intl-safe weekday labels, translatable strings, a week-start option and 44px targets on touch.
 
-**Source:** `docs/design/uiarc/registry/calendar/`
+**Source:** `registry/calendar/`
 
 ---
 
@@ -1874,7 +1874,7 @@ Other exports: none.
 
 **Verdict: ADAPT.** Take it only if the founder wants one custom date control across all 11 files. It must first be fixed for IST today, a `YYYY-MM-DD` string value, translatable copy, a portal at `--z-dropdown`, a bottom sheet (or the native input) on phones, 44px targets and a no-Clear required mode. Otherwise the native input should stay, because it is already correct on the phones most clients use.
 
-**Source:** `docs/design/uiarc/registry/date-picker/`
+**Source:** `registry/date-picker/`
 
 ---
 
@@ -1929,7 +1929,7 @@ Other exports: `defaultDateRangePresets`, `useToday` (re-export), types `DateRan
 
 **Verdict: ADAPT.** It is useful for the calls filter, once rebuilt on IST days with `YYYY-MM-DD` strings, presets clamped to min/max, translatable labels, a visible label, 44px touch targets and the decorative morph and blur cut back. It does not fit campaign creation, which takes a start instant, not a range.
 
-**Source:** `docs/design/uiarc/registry/date-range-picker/`
+**Source:** `registry/date-range-picker/`
 
 ---
 
@@ -2000,7 +2000,7 @@ Other exports: the `RichTextEditorHandle` methods (`focus`, `getHTML`, `getMarkd
 
 **Verdict: SKIP.** A spoken script must be plain text, and this editor exists to produce markup. Its link field also emits unsanitised `javascript:` hrefs. Keep the textareas.
 
-**Source:** `docs/design/uiarc/registry/rich-text-editor/`
+**Source:** `registry/rich-text-editor/`
 
 ---
 
@@ -2070,7 +2070,7 @@ One way per problem: `FileDrop` wins. Arc's per-row list with Retry and an `aria
 
 **Verdict: SKIP.** `FileDrop` is the established control and is stricter on validation, disabled state, honest progress and server truth. Arc's version would need those added and its decorative motion removed, leaving a second file control. Borrow the multi-row Retry pattern into `FileDrop` only if a screen needs it.
 
-**Source:** `docs/design/uiarc/registry/file-dropzone/`
+**Source:** `registry/file-dropzone/`
 
 ---
 
@@ -2120,7 +2120,7 @@ Other exports: types `ScrollAreaEdges`, `ScrollAreaProps`; `default` export.
 
 **Verdict: SKIP.** `ScrollRegion` is simpler, keeps native scrollbars, and enforces an accessible name. Arc's overlay bars and edge mask are cosmetic and weaken forced-colours and keyboard clarity.
 
-**Source:** `docs/design/uiarc/registry/scroll-area/`
+**Source:** `registry/scroll-area/`
 
 ---
 
@@ -2162,7 +2162,7 @@ Other exports: types `AccordionItem`, `AccordionProps`; `default` export.
 
 **Verdict: SKIP.** It needs a new Radix dependency to do less than the native-`<details>` `Disclosure` already does across 31 files. The only gain is a spring height animation, which a calm product does not need.
 
-**Source:** `docs/design/uiarc/registry/accordion/`
+**Source:** `registry/accordion/`
 
 ---
 
@@ -2209,7 +2209,7 @@ Other exports: type `ExpandableCardProps`.
 
 **Verdict: SKIP** — duplicates `Disclosure` with weaker semantics (no heading, JS-only) and its distinguishing features (rolling words, width morph) are decorative motion.
 
-**Source:** `docs/design/uiarc/registry/expandable-card/`
+**Source:** `registry/expandable-card/`
 
 ---
 
@@ -2255,7 +2255,7 @@ Other exports: type `ExpandableTextProps`.
 
 **Verdict: ADAPT** — the best clamp in either kit (real overflow measurement, focus-opens, full text for screen readers); fix the 28px toggle, drop the label blur, shorten the duration, map tokens, and delete `interior/show-more.tsx` in the same change.
 
-**Source:** `docs/design/uiarc/registry/expandable-text/`
+**Source:** `registry/expandable-text/`
 
 ---
 
@@ -2310,7 +2310,7 @@ Other exports: `DialogTrigger` (= Radix `Trigger`, L22), `DialogClose` (= Radix 
 
 **Verdict: SKIP** — a duplicate of `ModalDialog` that adds a Radix dependency, centres on phones, has no actions slot, and adds blur.
 
-**Source:** `docs/design/uiarc/registry/dialog/`
+**Source:** `registry/dialog/`
 
 ---
 
@@ -2364,7 +2364,7 @@ Other exports: `BottomSheetClose` (= Radix `Close`, L385), type `BottomSheetProp
 
 **Verdict: ADAPT** — the gesture and detent work is good and WHYB Voice has none, but it must ship as `Drawer`'s phone mode on `useFocusTrap` rather than Radix, keep the dirty guard and footer, use `--z-drawer`, 44px controls and translatable labels.
 
-**Source:** `docs/design/uiarc/registry/bottom-sheet/`
+**Source:** `registry/bottom-sheet/`
 
 ---
 
@@ -2412,7 +2412,7 @@ Other exports: `HoverCardProfile` (props `name: string` required, `role?: string
 
 **Verdict: ADAPT** — usable only as a desktop enhancement with redundant content. It needs: a gate on `(hover: hover) and (pointer: fine)` with no tap toggle; no focusable content; Radix swapped for `usePopoverPlacement`; `--z-dropdown`; INR strings. Without those conditions, SKIP.
 
-**Source:** `docs/design/uiarc/registry/hover-card/`
+**Source:** `registry/hover-card/`
 
 ---
 
@@ -2455,7 +2455,7 @@ Other exports: types `AlertTone`, `AlertProps`.
 
 **Verdict: SKIP** — it is the tinted, iconed notice card that D-771 deleted and a test now forbids; `NoticeBox` / `ProblemNotice` already cover every case.
 
-**Source:** `docs/design/uiarc/registry/alert/`
+**Source:** `registry/alert/`
 
 ---
 
@@ -2497,7 +2497,7 @@ Other exports: type `ToastProps`.
 
 **Verdict: SKIP** — a single success-only surface with no queue, tones or hover pause; `toaster.tsx` (or `toast-stack` below) covers it.
 
-**Source:** `docs/design/uiarc/registry/toast/`
+**Source:** `registry/toast/`
 
 ---
 
@@ -2546,7 +2546,7 @@ Other exports: `ToastStackProvider` (`children`, `duration` default `5000`, `lim
 
 **Verdict: ADAPT** — a stronger version of what `toaster.tsx` does, and only 3 files to move. To replace ours it needs: a no-op default context; a portal; `--z-toast`; the safe-area inset; error toasts that do not auto-dismiss (or are announced assertively); 44px touch controls; translatable labels; no blur; and `tone` names kept so `MakeCallTest` reads the same.
 
-**Source:** `docs/design/uiarc/registry/toast-stack/`
+**Source:** `registry/toast-stack/`
 
 ---
 
@@ -2635,7 +2635,7 @@ Other exports: `clearAnnouncementDismissal(id)` (L61-63), types `Announcement`, 
 - countdown driven by an absolute instant shown in IST;
 - placed last in the strip stack, and render nothing when there is nothing to announce.
 
-**Source:** `docs/design/uiarc/registry/announcement-bar/`
+**Source:** `registry/announcement-bar/`
 
 ---
 
@@ -2687,7 +2687,7 @@ Other exports: `readCookieConsent(storageKey, version)`, `defaultCookieCategorie
 
 **Verdict: SKIP** — WHYB Voice sets only strictly-necessary first-party session cookies and its published notice explains why there is no banner; a consent bar would assert tracking that does not exist. Revisit only if analytics or a third-party script is ever added, and then with WHYB Voice's own switch and buttons in place of Arc's.
 
-**Source:** `docs/design/uiarc/registry/cookie-consent/`
+**Source:** `registry/cookie-consent/`
 
 ---
 
@@ -2729,7 +2729,7 @@ Other exports: `toEpoch(target, timeZone?)`, type `CountdownUnit`, `CountdownPro
 
 **Verdict: SKIP** — WHYB Voice's countdowns are one-line cooldowns served by `useCountdown`, and its deadlines are stated as IST dates by design; the wheel display is decorative and its strings are English-only.
 
-**Source:** `docs/design/uiarc/registry/countdown/`
+**Source:** `registry/countdown/`
 
 ---
 
@@ -2782,7 +2782,7 @@ Under one way per problem, an adapted UsageMeter should become THE allowance met
 
 **Verdict: ADAPT** — the segmented allowance with a limit marker and announced threshold changes is a real need on the billing Usage tab and the trial panel, but it must take server decimal strings for display (numbers for geometry only), format `en-IN`, gain a "no limit" state and a skeleton instead of a 0, let the caller choose whether going over is billed overage (warn) or an error, expose `role="meter"` with `aria-value*` like `RoomLeft`, move every string to props, drop the odometer and blur, and restyle to brand/chart tokens; then replace `RoomLeft` with it.
 
-**Source:** `docs/design/uiarc/registry/usage-meter/`
+**Source:** `registry/usage-meter/`
 
 ---
 
@@ -2828,7 +2828,7 @@ Other exports: type `OnboardingStep`, `OnboardingChecklistProps`; default export
 
 **Verdict: SKIP** (as a component; borrow three patterns into `console/checklist.tsx`) — Arc's checklist trusts the browser for completion and has only done/not-done, while WHYB Voice's checklist is server-driven with waiting/blocked/disabled rows and links, and already has 16 call sites.
 
-**Source:** `docs/design/uiarc/registry/onboarding-checklist/`
+**Source:** `registry/onboarding-checklist/`
 
 ---
 
@@ -2865,7 +2865,7 @@ Other exports: types `BadgeTone`, `BadgeSize`, `BadgeProps`; default export.
 
 **Verdict: SKIP** — a tinted capsule is the look the founder rejected in D-771, and `StatusPill` already covers state marks in 79 files with wrapping and a change mark.
 
-**Source:** `docs/design/uiarc/registry/badge/`
+**Source:** `registry/badge/`
 
 ---
 
@@ -2904,7 +2904,7 @@ Other exports: type `MetricCardProps`.
 
 **Verdict: SKIP** — `Metric` already serves 85 call sites with string values, tones and change marking; MetricCard's number-only value, en-US digits and sign-coloured chip would regress money display and colour meaning.
 
-**Source:** `docs/design/uiarc/registry/metric-card/`
+**Source:** `registry/metric-card/`
 
 ---
 
@@ -2958,7 +2958,7 @@ Other exports: types `LineChartSeries`, `LineChartDatum`, `LineChartProps`; defa
 
 **Verdict: SKIP** — no WHYB Voice screen has a series that needs a line, and adopting it without one would be a half-wired component; if a trend view is added later, it is a solid base once formatting, gaps, focus and strings are fixed.
 
-**Source:** `docs/design/uiarc/registry/line-chart/`
+**Source:** `registry/line-chart/`
 
 ---
 
@@ -3005,7 +3005,7 @@ Other exports: types `BarChartDatum`, `BarChartProps`; default export.
 
 **Verdict: ADAPT** — keyboard scrubbing, gridlines and the sr table are an improvement over the hand-built columns, but it needs a stacked mode for `DailyCalls`, an empty state, `en-IN` and string-to-prop English, the average hidden (or server-supplied) for money, a visible focus ring, brand/`--chart-*` colours and the grow/zoom/blur motion cut to a plain update; then all three vertical bar charts move to it in one change.
 
-**Source:** `docs/design/uiarc/registry/bar-chart/`
+**Source:** `registry/bar-chart/`
 
 ---
 
@@ -3060,7 +3060,7 @@ Other exports: types `DonutChartDatum`, `DonutChartProps`; default export.
 
 **Verdict: SKIP** — WHYB Voice's part-of-whole views are sorted bar lists and sentences by founder decision, and the money split forbids the browser-side totals and shares a donut computes.
 
-**Source:** `docs/design/uiarc/registry/donut-chart/`
+**Source:** `registry/donut-chart/`
 
 ---
 
@@ -3115,7 +3115,7 @@ Other exports: types `BrushChartDatum`, `BrushChartAnnotation`, `BrushChartProps
 
 **Verdict: SKIP**: no screen the founder named has a series for it to draw, and the UTC-only axis labels would mis-date IST buckets. It becomes worth taking only if a per-day leads or calls endpoint is built; that is a product decision first.
 
-**Source:** `docs/design/uiarc/registry/brush-chart/`
+**Source:** `registry/brush-chart/`
 
 ---
 
@@ -3162,7 +3162,7 @@ Other exports: type `SparklineProps`; default export.
 
 **Verdict: ADAPT**: the curve, the scrub slider and the token use are sound. Before use: drop the blur roll and the draw-in, map `tone` to WHYB Voice tokens (`--brand`, `--chart-*`), switch to `en-IN`, take the English strings as props, add an empty state, and add a focus ring.
 
-**Source:** `docs/design/uiarc/registry/sparkline/`
+**Source:** `registry/sparkline/`
 
 ---
 
@@ -3204,7 +3204,7 @@ Other exports: types `GaugeThreshold`, `GaugeProps`; default export.
 
 **Verdict: SKIP**: it cannot collect a rating, and for the scores that exist "8 of 10 tests right" in words is clearer than a percent ring with a count-up. A rating the user sets needs an input control (radio group or segmented control), not a meter.
 
-**Source:** `docs/design/uiarc/registry/gauge/`
+**Source:** `registry/gauge/`
 
 ---
 
@@ -3250,7 +3250,7 @@ Other exports: types `ActivityDay`, `ActivityHeatmapProps`; default export.
 
 **Verdict: SKIP**: no endpoint gives months of daily counts. Its targets are 9-15 px on a phone-first product, and its decoration (wave, rolls) is the kind REDESIGN-2 rules out.
 
-**Source:** `docs/design/uiarc/registry/activity-heatmap/`
+**Source:** `registry/activity-heatmap/`
 
 ---
 
@@ -3300,7 +3300,7 @@ Other exports: types `RidgelineSeries`, `RidgelineProps`; default export.
 
 **Verdict: SKIP**: there is no distribution data to feed it. It is also an expert chart for an SMB owner on a phone, and its labels collapse below 420 px.
 
-**Source:** `docs/design/uiarc/registry/ridgeline/`
+**Source:** `registry/ridgeline/`
 
 ---
 
@@ -3347,7 +3347,7 @@ Other exports: types `SortDirection`, `SortState`, `DataColumn`, `SortableDataTa
 
 **Verdict: SKIP**: `DataTable` already does this, sorts money correctly, and has 26 callers. Arc's version adds only selection and a card fold, and the card fold drops the column names.
 
-**Source:** `docs/design/uiarc/registry/sortable-data-table/`
+**Source:** `registry/sortable-data-table/`
 
 ---
 
@@ -3387,7 +3387,7 @@ Other exports: `FilterMenu` (props `fields`, `onSelect`, `active` default `[]`, 
 
 **Verdict: SKIP**: single-value-per-field and display-label values do not fit the multi-value, counted facets of the leads screen. Its menu is a decorative morph with 24-36 px targets.
 
-**Source:** `docs/design/uiarc/registry/filter-toolbar/`
+**Source:** `registry/filter-toolbar/`
 
 ---
 
@@ -3440,7 +3440,7 @@ Other exports: types `JsonValueType`, `JsonViewerCopyDetail`, `JsonViewerProps`;
 
 **Verdict: ADAPT**: a correct APG tree that beats a `<pre>` for nested tool and webhook payloads. Before use: default `copyable` to false on customer-data payloads, keep the server-side gate and audit as the only door to raw bodies, add the `<pre>` fallback, raise touch targets to 44 px, map the type colours to non-status tokens, take strings as props, and add a focus ring.
 
-**Source:** `docs/design/uiarc/registry/json-viewer/`
+**Source:** `registry/json-viewer/`
 
 ---
 
@@ -3484,7 +3484,7 @@ Other exports: types `TimelineEvent`, `TimelineProps`; default export.
 
 **Verdict: ADAPT**: day grouping, expandable rows and the arrival announcement improve the lead history, and the move is one caller. Pass `timeZone="Asia/Kolkata"` and `locale="en-IN"`, take every string as a prop (and stop comparing against "Today"), drop the pop, draw and blur reveal, make the scroller focusable, and keep `LeadTimeline`'s loading, error, empty and Load more around it.
 
-**Source:** `docs/design/uiarc/registry/timeline/`
+**Source:** `registry/timeline/`
 
 ---
 
@@ -3522,7 +3522,7 @@ Other exports: `TextShimmerProps`, default export `TextShimmer`.
 
 **Verdict: SKIP** — WHYB Voice's CSS utility does the same job with tested contrast and no runtime cost; Arc's version adds blur and width morphs that the redesign doctrine rejects.
 
-**Source:** `docs/design/uiarc/registry/text-shimmer/`
+**Source:** `registry/text-shimmer/`
 
 ---
 
@@ -3557,7 +3557,7 @@ Other exports: default export `PageHeader`. Internal, not exported: `OverflowMen
 
 **Verdict: SKIP** — a no-prop demo needing two new Radix packages; WHYB Voice's `PageHeader` (72 files) is the one header.
 
-**Source:** `docs/design/uiarc/registry/page-header/`
+**Source:** `registry/page-header/`
 
 ---
 
@@ -3617,7 +3617,7 @@ Other exports: types `NotificationItem`, `NotificationCenterProps`; default expo
 
 **Verdict: ADAPT** — the panel layout, view switch and focus hand-off are good, but it must become controlled (items from `useAttention`, L113 removed), rows must be links with WHYB Voice's urgency tones including danger, read/dismiss dropped or backed by a decided store, a loading and failed state added, Radix swapped for `interior/popover`, touch targets raised to 44px, `dvh`, WHYB Voice z scale, and the blur/rotate motion removed.
 
-**Source:** `docs/design/uiarc/registry/notification-center/`
+**Source:** `registry/notification-center/`
 
 ---
 
@@ -3651,7 +3651,7 @@ Other exports: default export `EmptyStates`. `empty-states-art.ts` exports types
 
 **Verdict: SKIP** — a fixed four-scene showcase with decorative physics; WHYB Voice's `EmptyState` + `EmptySketch` is the one empty state and is deliberately static.
 
-**Source:** `docs/design/uiarc/registry/empty-states/`
+**Source:** `registry/empty-states/`
 
 ---
 
@@ -3710,7 +3710,7 @@ Other exports: types `LoginMethod`, `LoginCenteredProps`; default export `LoginC
 
 **Verdict: SKIP** — both Free variants are simulated passwordless/passkey demos with Apple/GitHub buttons WHYB Voice does not support and a visible demo code; WHYB Voice's realm-split, server-driven sign-in is the one sign-in. login-split and login-immersive are Arc Pro and not available.
 
-**Source:** `docs/design/uiarc/registry/sign-in/`, `docs/design/uiarc/registry/login-centered/`
+**Source:** `registry/sign-in/`, `registry/login-centered/`
 
 ---
 
@@ -3755,7 +3755,7 @@ Other exports: types `Stat`, `StatVisual`, `StatsBandLayout`, `StatsBandProps`; 
 
 **Verdict: ADAPT** — for marketing and mockups only: map to WHYB Voice tokens, default `locale` to `en-IN` and route money through decimal strings (`formatINR`) rather than `value: number`, export `StatsBand` as the default, keep the dotted map (small, local, no fetch), and give each visual a text equivalent; console analytics stay on `Metric`.
 
-**Source:** `docs/design/uiarc/registry/stats-band/`
+**Source:** `registry/stats-band/`
 
 ---
 
@@ -3796,7 +3796,7 @@ Other exports: `SlotTextProps`; default export `SlotText`.
 
 **Verdict: SKIP** — decorative motion that cannot render Telugu correctly; `valueFlash` already covers "this number changed".
 
-**Source:** `docs/design/uiarc/registry/slot-text/`
+**Source:** `registry/slot-text/`
 
 ---
 
@@ -3841,7 +3841,7 @@ Other exports: types `ChangelogKind`, `ChangelogMedia`, `ChangelogEntry`, `Chang
 
 **Verdict: ADAPT** — a sound structure for release notes, once the fake Subscribe is wired or dropped, sample data and `lib/media.ts` removed, `CopyButton` swapped for `interior/copy-button`, chips for `FilterChip`, the nested scroller made optional, touch targets raised, strings localisable, and the blur motion removed.
 
-**Source:** `docs/design/uiarc/registry/changelog-feed/`
+**Source:** `registry/changelog-feed/`
 
 ---
 

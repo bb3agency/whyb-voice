@@ -19,6 +19,7 @@ from apps.api.db.session import tenant_session
 from apps.workers import campaign_dispatch
 from apps.workers.campaign_dispatch import dispatch_campaign_tick
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.campaign_controls_test import Account, _account, _campaign, _one
 from tests.campaigns_test import _daytime as _daytime
 from tests.campaigns_test import _quiesce, _ready_campaign
@@ -233,12 +234,18 @@ def test_the_grid_is_cut_to_the_campaigns_hours() -> None:
     ]
 
 
+async def _best_hours(session: AsyncSession, campaign_id: uuid.UUID) -> learning.BestHours:
+    row = await improve._row(session, campaign_id)
+    rates = await learning.answer_rate_by_hour(session, campaign_id)
+    return learning.best_block(rates, improve.calling_hours_now(row.hours_now))
+
+
 async def test_best_hours_apply_in_one_press_and_undo_puts_them_back() -> None:
     account = await _account()
     campaign_id = await _campaign(account, status="running")
     await _best_hours_data(account, campaign_id)
     async with tenant_session(account.tenant_id) as session:
-        verdict = await improve.read_best_hours(session, campaign_id)
+        verdict = await _best_hours(session, campaign_id)
         assert verdict.state == "actionable" and verdict.best is not None
         assert verdict.best.block == Block(time(18), time(21))
         await improve.apply_best_hours(session, campaign_id, by="owner")
@@ -277,7 +284,7 @@ async def test_best_hours_stay_inside_the_business_hours_a_campaign_follows() ->
     await _tried(account, campaign_id, hour=13, people=60, reached=10, first=1000)
     await _tried(account, campaign_id, hour=19, people=60, reached=30, first=2000)
     async with tenant_session(account.tenant_id) as session:
-        verdict = await improve.read_best_hours(session, campaign_id)
+        verdict = await _best_hours(session, campaign_id)
         assert all(time(10) <= b.block.start and b.block.end <= time(18) for b in verdict.blocks)
         assert verdict.best is not None and verdict.best.block == Block(time(10), time(12))
         applied = await improve.apply_best_hours(session, campaign_id, by="owner")
@@ -343,7 +350,7 @@ async def test_too_few_people_recommend_nothing_and_apply_is_refused() -> None:
     await _tried(account, campaign_id, hour=10, people=8, reached=1)
     await _tried(account, campaign_id, hour=19, people=8, reached=8, first=100)
     async with tenant_session(account.tenant_id) as session:
-        assert (await improve.read_best_hours(session, campaign_id)).state == "too_few"
+        assert (await _best_hours(session, campaign_id)).state == "too_few"
         with pytest.raises(ProblemError) as refused:
             await improve.apply_best_hours(session, campaign_id, by="owner")
     assert refused.value.code == "campaign_best_hours_not_ready"

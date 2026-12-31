@@ -623,10 +623,8 @@ export function CopilotPanel({
           place in the console for it. The transcript is a short scroller floating over a
           long form; without it, a wheel or a touch drag that reaches the end of the
           transcript keeps going into the PAGE BEHIND, so reading to the bottom of an answer
-          silently scrolls the form the answer is about out of view. Same spelling as the
-          three other scrollers in this tree (`interior/wizard-steps.tsx`,
-          `show-more.tsx`, `skeleton-swap.tsx`) rather than a `useEffect` on
-          `wheel`: one class, no listener, and it covers touch and trackpad alike. */}
+          silently scrolls the form the answer is about out of view. The class rather than a
+          `useEffect` on `wheel`: one class, no listener, and it covers touch and trackpad alike. */}
       {/* PIP IS NOT ON FOR THIS ACCOUNT (D-1363): why, and the owner's button. Nothing below is
           offered, because the server would refuse it. */}
       {lockedConsent !== null ? (

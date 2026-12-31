@@ -19,7 +19,7 @@ import type { Agent } from "@/lib/api/agents";
 import type { CallSummary } from "@/lib/api/client";
 import type { FirstRun, FirstRunDocument, FirstRunJob } from "@/lib/api/firstRun";
 import type { SiteOut } from "@/lib/api/knowledgeReading";
-import { endonym, languageLabel } from "@/lib/languageNames";
+import { languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
 import { say } from "@/lib/words/say";
 
@@ -240,17 +240,6 @@ export function jobsTitle(jobs: readonly FirstRunJob[]): string | null {
  *  because the test call plays the part of a caller ringing in. */
 export function callIntroFor(jobs: readonly FirstRunJob[], business: string): string {
   return jobCard(sortJobs(jobs)[0])?.callIntro(business) ?? "It rings you and talks to you as it would to a caller.";
-}
-
-/** Each language's mark: the first letter of its own name in its own script, so an owner
- *  finds theirs by sight. The names are the founder's data (`languageNames.endonym`);
- *  English, whose name is not in another script, reads "En". */
-export function languageGlyph(tag: string): string {
-  if (tag.startsWith("en")) return "En";
-  const name = endonym(tag);
-  if (!name) return tag.slice(0, 2);
-  const first = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(name)[Symbol.iterator]().next();
-  return first.done ? tag.slice(0, 2) : first.value.segment;
 }
 
 /** The language's name without the region the picker does not need ("English (India)"). */

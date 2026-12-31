@@ -21,7 +21,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.ingest.service import normalize_phone
 
-#: The most people one request may move or remove (`controls.MAX_CONTACTS_PER_REMOVE`).
+#: The most people one request may move or remove.
 MAX_PER_REQUEST: Final = 1000
 
 

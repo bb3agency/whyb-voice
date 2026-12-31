@@ -165,7 +165,7 @@ async def _source(
             "site": site_id,
         },
     )
-    await kb_service.store_extracted_text(
+    await kb_service.store_document_text(
         session, tenant_id=tenant_id, source_id=source_id, body=body
     )
     if live:

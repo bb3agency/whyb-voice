@@ -75,7 +75,7 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial, wraps
 from typing import (
@@ -4710,10 +4710,9 @@ async def _republish_holder(
 #: or a line put live may take its place. The publish commits
 #: before the dial writes its call row, so for these seconds no live call can be seen on it.
 _GRACE_SECONDS: Final = "120"
-TEST_HOLDER_GRACE: Final = timedelta(seconds=int(_GRACE_SECONDS))
 
 #: A campaign whose engine agent it no longer needs: archived; ended (completed or stopped)
-#: and not published for `TEST_HOLDER_GRACE`, the gap between a direct call's hold
+#: and not published for `_GRACE_SECONDS`, the gap between a direct call's hold
 #: (`campaigns/engine_agent.hold_for_direct_call`) and the call row its dial writes, in which
 #: no live call can be seen on it; or a test holder not published for `:idle` seconds while
 #: the campaign is neither dialling nor paused. Asked to pick candidates and again under the
@@ -5121,7 +5120,7 @@ async def publish_campaign_agent(
             text(
                 "UPDATE campaigns SET engine_agent_ref = :ref, "
                 # As a line's `published_at`: a script saved after it is not on calls yet. An
-                # ended campaign's is only when it was lent one (`TEST_HOLDER_GRACE`).
+                # ended campaign's is only when it was lent one (`_GRACE_SECONDS`).
                 "engine_agent_at = CASE WHEN :kept AND status = ANY(:holding) "
                 "THEN engine_agent_at ELSE clock_timestamp() END WHERE id = :cid"
             ),
@@ -5619,13 +5618,6 @@ async def _chosen_line(
         "This campaign's calling number is no longer one it can place calls from.",
         remediation=remediation,
     )
-
-
-async def agent_outbound_numbers(
-    session: AsyncSession, *, agent_id: UUID
-) -> list[tuple[UUID, str]]:
-    """`(id, e164)` of every number this agent can place calls from, its own first."""
-    return [(line.number_id, line.e164) for line in await caller_lines(session, agent_id=agent_id)]
 
 
 async def resolve_caller_id(
@@ -7664,7 +7656,6 @@ __all__ = [
     "HealerHold",
     "InboundCutover",
     "InboundRouting",
-    "agent_outbound_numbers",
     "apply_healer_silence",
     "attach_number_to_agent",
     "call_cap_default_s",

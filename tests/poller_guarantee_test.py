@@ -758,7 +758,7 @@ async def test_the_stall_alarm_ignores_a_call_that_was_never_owed_an_extraction(
     await _completed_call_row(tenant_id, with_turns=False)
 
     async with tenant_session(tenant_id) as session:
-        assert await dispatcher._count_stalled(session) == 0, (
+        assert (await dispatcher._stalled_calls(session))[0] == 0, (
             "a silent call on a schema-less agent owes no extraction, and counting it "
             "makes the alarm permanent"
         )
@@ -774,7 +774,7 @@ async def test_the_stall_alarm_still_counts_a_call_the_pipeline_really_dropped()
     await _completed_call_row(tenant_id, with_turns=True)
 
     async with tenant_session(tenant_id) as session:
-        assert await dispatcher._count_stalled(session) == 1
+        assert (await dispatcher._stalled_calls(session))[0] == 1
 
 
 async def test_the_stall_alarm_counts_a_schema_bearing_agents_silent_call() -> None:
@@ -811,7 +811,7 @@ async def test_the_stall_alarm_counts_a_schema_bearing_agents_silent_call() -> N
         )
 
     async with tenant_session(tenant_id) as session:
-        assert await dispatcher._count_stalled(session) == 1
+        assert (await dispatcher._stalled_calls(session))[0] == 1
 
 
 # ============================================== 7. the alarm survives one bad tenant

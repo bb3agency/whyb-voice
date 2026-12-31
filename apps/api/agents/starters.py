@@ -365,21 +365,6 @@ class Starter:
             )
         return out
 
-    def authored_text(self) -> str:
-        """Every English sentence this starter writes, for the wording tests."""
-        parts = [
-            self.name_suggestion,
-            self.opening_line,
-            self.business_line,
-            self.identity,
-            self.goal,
-            self.outbound_purpose,
-            self.ending,
-        ]
-        parts += [f"{step.title} {step.instruction} {step.exit_when}" for step in self.steps]
-        parts += [f"{o} {r}" for o, r in self.objections]
-        return "\n".join(p for p in parts if p)
-
 
 _ENDING: Final = (
     "Once the next step is agreed or they have what they need, thank them by name if you "

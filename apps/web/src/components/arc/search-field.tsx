@@ -11,9 +11,6 @@
  * `onValueChange` on every keystroke (to keep the box controlled) and `onSearch` after the
  * typing settles (`debounceMs`), which is what a screen sends to the server. Enter calls
  * `onSearch` at once, so nobody waits out the debounce after pressing it.
- *
- * `ExpandingSearch` is the same field behind an icon button below `sm`, for a phone
- * toolbar that has no room for an always-open box; from `sm` up it is the plain field.
  */
 
 import { forwardRef, startTransition, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from "react";
@@ -180,65 +177,3 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
     </div>
   );
 });
-
-export type ExpandingSearchProps = SearchFieldProps & {
-  /** The icon button's accessible name on a phone. Default: the field's label. */
-  openLabel?: string;
-};
-
-/**
- * A search field that is an icon button on a phone and opens to full width when pressed.
- * It closes again on Escape or when it loses focus while empty, and gives focus back to
- * the button. From `sm` up it is always open.
- */
-export function ExpandingSearch({ openLabel, className, ...field }: ExpandingSearchProps) {
-  const [expanded, setExpanded] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const open = expanded || field.value !== "";
-
-  const refocusButton = useRef(false);
-  useEffect(() => {
-    if (expanded) input.current?.focus();
-    else if (refocusButton.current) {
-      refocusButton.current = false;
-      button.current?.focus();
-    }
-  }, [expanded]);
-
-  return (
-    <div className={clsx("min-w-0", open ? "flex-1" : "", className)}>
-      <button
-        ref={button}
-        type="button"
-        aria-label={openLabel ?? field.label}
-        aria-expanded={open}
-        onClick={() => setExpanded(true)}
-        className={clsx(
-          "press h-9 w-9 place-items-center rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11 touch:w-11 sm:hidden",
-          open ? "hidden" : "grid",
-        )}
-      >
-        <Search aria-hidden className="h-4 w-4" />
-      </button>
-      <div className={clsx(open ? "block" : "hidden sm:block")}>
-        <SearchField
-          {...field}
-          ref={input}
-          hideLabel={field.hideLabel ?? true}
-          onKeyDown={(event) => {
-            field.onKeyDown?.(event);
-            if (event.key === "Escape" && field.value === "" && expanded) {
-              refocusButton.current = true;
-              setExpanded(false);
-            }
-          }}
-          onBlur={(event) => {
-            field.onBlur?.(event);
-            if (field.value === "") setExpanded(false);
-          }}
-        />
-      </div>
-    </div>
-  );
-}

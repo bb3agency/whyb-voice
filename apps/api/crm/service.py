@@ -196,7 +196,7 @@ async def export_row_limit(session: AsyncSession) -> int:
 #: any one query, because a filter rail is a single thing to the person waiting for it.
 FACET_RAIL_BUDGET_MS = 200
 
-#: What one facet costs at the volume `list_leads` names as the point where a lead table
+#: What one facet costs at the volume `list_leads_page` names as the point where a lead table
 #: stops being small: **~50 ms** for a `GROUP BY` over 50,001 tenant leads, measured with
 #: `EXPLAIN (ANALYZE, BUFFERS)` as the app role with RLS in the plan (PG 16.15). It is
 #: the whole cost — a facet count must read every row in scope by definition, so there is
@@ -1570,6 +1570,13 @@ async def list_leads_page(
     whole-account breakdown next to a searched page would need its own unfiltered scan.
     The response field is named `status_counts_matching_search` so a reader never has to
     come here to find out which it is.
+
+    On pagination: this stays LIMIT/OFFSET, and that is a decision rather than an
+    oversight. Keyset pagination is the right answer at a size this product does not
+    have — the page is capped at 200 rows, the largest tenant we plan for is tens of
+    thousands of leads, and `total` plus "jump to page N" are both in the shipped
+    contract and both incompatible with a cursor. Revisit when a single tenant's lead
+    table passes six figures or the UI grows infinite scroll.
     """
     params: dict[str, Any] = {"limit": min(limit, MAX_PAGE), "offset": offset}
     scope = _lead_scope(
@@ -1611,7 +1618,7 @@ async def list_leads_page(
                 # import share it to the microsecond, and Postgres is free to order ties
                 # differently per query — so a row lands on two pages while another
                 # lands on none, with `total` staying right throughout. Offset itself is
-                # kept deliberately (see the note in `list_leads`).
+                # kept deliberately (see `list_leads_page`).
                 # Qualified `l.`, like every other column here: `memberships` and `users`
                 # both carry an `id` and an `updated_at`, so the owner join turns a bare
                 # ORDER BY into an ambiguous-column error rather than a wrong sort.
@@ -1868,7 +1875,7 @@ async def lead_facets(
     remaining cost: a facet count reads every row in scope by definition. Four facets is
     ~200 ms at six figures and single-digit milliseconds at the couple of thousand leads
     a real client has; the six-figure case is the one this bound is sized for, because it
-    is the one `list_leads` already names as the threshold where a lead table stops being
+    is the one `list_leads_page` already names as the threshold where a lead table stops being
     small.
 
     Values are DECLARED-FIRST, in schema order, zero-filled — a value with no rows
@@ -1970,34 +1977,6 @@ async def lead_facets(
         facets.append(Facet(key=column.key, label=column.label, values=tuple(values)))
 
     return FacetSet(facets=tuple(facets), omitted_field_count=max(len(facetable) - most, 0))
-
-
-async def list_leads(
-    session: AsyncSession,
-    *,
-    limit: int = 50,
-    offset: int = 0,
-    status: str | None = None,
-    search: str | None = None,
-    agent_id: UUID | None = None,
-) -> tuple[list[LeadOut], int]:
-    """Rows and total only, for callers that do not want the status breakdown.
-
-    Kept as the plain two-value read on top of `list_leads_page`; it costs the same
-    queries, so there is no reason for a caller to reach past it for speed.
-
-    On pagination: this stays LIMIT/OFFSET, and that is a decision rather than an
-    oversight. Keyset pagination is the right answer at a size this product does not
-    have — the page is capped at 200 rows, the largest tenant we plan for is tens of
-    thousands of leads, and `total` plus "jump to page N" are both in the shipped
-    contract and both incompatible with a cursor. What actually broke at scale was the
-    ORDER BY, not the OFFSET, and that is fixed above. Revisit when a single tenant's
-    lead table passes six figures or the UI grows infinite scroll.
-    """
-    page = await list_leads_page(
-        session, limit=limit, offset=offset, status=status, search=search, agent_id=agent_id
-    )
-    return page.items, page.total
 
 
 def _lead_out(r: Any) -> LeadOut:
@@ -4132,7 +4111,6 @@ __all__ = [
     "lead_timeline",
     "leads_ranked_by_id",
     "list_calls",
-    "list_leads",
     "list_leads_page",
     "plan_callback",
     "recording_ref_for",

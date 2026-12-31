@@ -17,11 +17,8 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.config import SELECTABLE_ENGINES
 
 BOLNA: Final = "bolna"
-#: Engines whose agents are told who is calling before they answer.
-LOOKUP_ENGINES: Final = frozenset(SELECTABLE_ENGINES) - {"fake"}
 
 #: Under `/v1/worker/` for `engine_actions.ACTIONS_PATH`'s reason: a caller is waiting.
 LOOKUPS_PATH: Final = "/v1/worker/engine-lookups"
@@ -49,6 +46,5 @@ __all__ = [
     "AGENT_QUERY_PARAM",
     "BOLNA",
     "LOOKUPS_PATH",
-    "LOOKUP_ENGINES",
     "lookup_route",
 ]

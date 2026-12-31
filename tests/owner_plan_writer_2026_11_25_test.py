@@ -28,7 +28,6 @@ import pytest
 from apps.api.agents.owner_plan import (
     name_key,
     owner_plan,
-    plan_block,
     plan_problems,
     with_owner_plan,
 )
@@ -319,7 +318,7 @@ def test_a_side_step_is_a_scenario_of_the_step_after_the_one_that_reaches_it() -
     plan = owner_plan(RYTU.instruction)
     kept = _rytu_kept()
     assert plan is not None and plan_problems(kept, plan) == []
-    assert 'Side step "Not registered" (a scenario of step 2' in plan_block(plan)
+    assert [plan.side_home(step) for step in plan.steps if step.name == "Not registered"] == [2]
 
     side = kept.stages[2]
     at_end = kept.model_copy(
@@ -377,7 +376,7 @@ def test_a_plan_step_with_no_ways_out_gets_no_call_back_and_the_first_gets_the_p
 def test_a_call_back_for_someone_who_cannot_is_the_last_resort() -> None:
     """FAILS IF: an owner's "Cannot log in: offer a call back" reaches the script as a call
     back at the first difficulty rather than after the agent has guided them step by step."""
-    from apps.api.agents.owner_plan import last_resort_condition
+    from apps.api.agents.owner_plan import last_resort, last_resort_condition
 
     assert last_resort_condition("Cannot log in") == (
         "Still cannot log in after being guided step by step"
@@ -389,8 +388,9 @@ def test_a_call_back_for_someone_who_cannot_is_the_last_resort() -> None:
     assert last_resort_condition("Still cannot log in") == "Still cannot log in"
     plan = owner_plan(RYTU.instruction)
     assert plan is not None
-    assert '"Still cannot log in after being guided step by step"' in plan_block(plan)
-    assert "Busy now" in plan_block(plan)
+    ways_out = [last_resort(branch) for step in plan.steps for branch in step.branches]
+    assert "Still cannot log in after being guided step by step" in ways_out
+    assert "Busy now" in ways_out
 
     kept = _rytu_kept()
     stages = list(kept.stages)

@@ -110,12 +110,6 @@ def _hhmm(moment: time) -> str:
     return moment.strftime("%H:%M")
 
 
-async def read_best_hours(session: AsyncSession, campaign_id: UUID) -> learning.BestHours:
-    row = await _row(session, campaign_id)
-    rates = await learning.answer_rate_by_hour(session, campaign_id)
-    return learning.best_block(rates, calling_hours_now(row.hours_now))
-
-
 def applied_now(row: Any) -> dict[str, Any] | None:
     """The applied block while the calling hours still are it; a later edit of the hours
     ends it (nothing to undo any more)."""
@@ -561,7 +555,6 @@ __all__ = [
     "decide_opening",
     "practice_compare",
     "queue_improve",
-    "read_best_hours",
     "recent_notices",
     "run_improve",
     "set_best_hours_auto",

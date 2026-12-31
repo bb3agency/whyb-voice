@@ -34,9 +34,6 @@ from apps.api.db.base import Base, PKMixin, TimestampMixin
 FOLLOW_UP_STATUSES = ("draft", "live", "paused", "off")
 RUN_STATUSES = ("running", "waiting", "done", "stopped")
 LIVE_RUN_STATUSES = ("running", "waiting")
-#: Why a paused Follow-up is paused when no person paused it: it was live when the account
-#: closed (`tenancy/reopened`).
-PAUSE_REASONS = ("account_reopened",)
 #: The ready-made Follow-ups a client can start from (docs/FOLLOW-UPS.md, Starters), plus
 #: `win_back`, no longer offered (calling a picked list of leads is a campaign) and kept so
 #: the Follow-ups already made from it still read back.
@@ -101,7 +98,8 @@ class FollowUp(PKMixin, TimestampMixin, Base):
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String, nullable=False, server_default="draft")
-    #: One of `PAUSE_REASONS`; NULL for a person's pause. Read only while `status` is paused.
+    #: A `schemas.FollowUpPauseReason`; NULL for a person's pause. Read only while `status` is
+    #: paused.
     pause_reason: Mapped[str | None] = mapped_column(String)
     #: The campaign whose card made it (starter `campaign_whatsapp`), so the card finds it.
     #: Which calls start it is the trigger's `campaign_ids`, frozen on each version.

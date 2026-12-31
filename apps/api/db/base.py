@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 
 import uuid_utils
-from sqlalchemy import DateTime, ForeignKey, MetaData, func, text
+from sqlalchemy import DateTime, ForeignKey, MetaData, func
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, declared_attr, mapped_column
 
@@ -90,10 +90,3 @@ class TenantMixin:
             ForeignKey("organizations.id", ondelete="RESTRICT"),
             nullable=False,
         )
-
-
-# The RLS policy expression every tenant table gets (DATA-MODEL §1). Referenced by
-# migrations and by the coverage guardrail — single source of truth. NULLIF: a
-# pooled connection that once had the GUC returns '' (not NULL) when unset —
-# ''::uuid would ERROR instead of failing closed to zero rows.
-RLS_POLICY_SQL = text("tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid")

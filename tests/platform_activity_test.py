@@ -66,7 +66,7 @@ async def test_what_an_admin_changed_is_listed_with_who_and_on_what(http: AsyncC
         (
             "platform.config_set",
             "Asha",
-            "Times to ask a quiet caller if they are still there",
+            'Times to ask "are you still there?"',
         ),
     ], "neither a stranger's sign-in nor one client's entry is among them"
     assert page["total"] >= 2

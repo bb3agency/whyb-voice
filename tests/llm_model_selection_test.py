@@ -44,7 +44,6 @@ from apps.api.agents.llm_models import (
     CLIENT_UNAVAILABLE_REASON,
     LLM_MODEL_SOURCES,
     available_models,
-    every_selectable_model_is_priced,
     install_llm_credential_reader,
     offerable_models,
     resolve_llm_model,
@@ -466,7 +465,6 @@ def test_null_is_always_accepted_because_it_means_inherit(monkeypatch: pytest.Mo
 def test_the_allow_list_and_the_rate_card_are_the_same_set() -> None:
     """Both directions. A selectable model nobody priced is unmetered spend; a priced
     model nobody can select is a number that rots unnoticed."""
-    assert every_selectable_model_is_priced()
     assert PRICED_LLM_MODELS == SELECTABLE_LLM_MODELS
 
 
