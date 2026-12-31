@@ -15,7 +15,7 @@ calls them. What only a real account can prove is OPERATIONS §2's E-series.
 
 | | Our call loop (`pipecat`) |
 |---|---|
-| Runs the call | `apps/voice-worker`, on Plivo (`Settings.carrier`, Exotel where Plivo cannot serve a client): a paying client's numbers in its own sub-account, trial test calls from our shared number; on Pipecat Cloud in Mumbai (D-1133), or our server |
+| Runs the call | `apps/voice-worker`, on Plivo, the one carrier (D-1409): a paying client's numbers in its own sub-account, trial test calls from our shared number; on Pipecat Cloud in Mumbai (D-1133), or our server |
 | **Clear** | Sarvam hears and speaks, our Gemini answers |
 | **Studio** | Sarvam hears, our Gemini answers, our Cartesia speaks |
 | Knowledge in a call | Our own store, by a lookup tool |

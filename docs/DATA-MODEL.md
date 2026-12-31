@@ -522,7 +522,7 @@ call_capacity(id = 1, carrier_working, carrier_working_until, carrier_refused_at
   finish_widening, finishes_scored, finishes_inside, …)
   -- one row for the platform: what was measured of the shared lines (D-1210). No tenant_id.
 voice_calls(id = calls.id, tenant_id → organizations RESTRICT, engine_agent_ref, direction,
-  carrier ENUM[plivo,exotel], carrier_call_id, status, cause, time_limit_s, opened_at,
+  carrier ENUM[plivo,exotel] (exotel: removed by D-1409, never written), carrier_call_id, status, cause, time_limit_s, opened_at,
   answered_at, ended_at, duration_s, prompt_sha256, recorded, handed_over_at,
   hand_over_status, hand_over_s, carrier_s, reported_at, carrier_over_at, settled_at,
   dial_sealed JSONB NULL, report_sealed JSONB NULL, created_at, updated_at,
@@ -613,7 +613,7 @@ phone_number_holds(id, tenant_id, number_id FK phone_numbers, agent_id NULL,
   -- `*_notice_at` stamps are when each email was queued. FORCEd tenant_isolation
   -- (zero-rows proof `tests/number_holds_test.py`). Ids, instants and our codes only, so a
   -- tenant erasure leaves the rows, as it leaves `phone_numbers`.
-number_applications(id, tenant_id → organizations RESTRICT, account ENUM[plivo,bolna,exotel,other],
+number_applications(id, tenant_id → organizations RESTRICT, account ENUM[plivo,bolna,exotel,other] (plivo alone is written),
   status ENUM[sending,submitted,accepted,rejected,suspended,expired,unknown], vendor_ref NULL,
   filed_by ENUM[request,itself,hand], attempt INT DEFAULT 1, note NULL (≤1000), sent_at, checked_at NULL,
   created_at, updated_at, UNIQUE(tenant_id, account))

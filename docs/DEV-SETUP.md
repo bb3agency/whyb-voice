@@ -5,7 +5,7 @@ Version 1.0. From zero to a running local stack. Target machine: Linux/macOS/WSL
 ## 1. Prerequisites
 
 Docker + Compose v2 · Python 3.12 + `uv` · Node 20 + `pnpm` · `terraform` (infra work
-only) · accounts/keys (none is needed for `ENGINE=fake`, the default): Plivo or Exotel for our
+only) · accounts/keys (none is needed for `ENGINE=fake`, the default): Plivo for our
 own loop (`ENGINE=pipecat`), a Sarvam voice key
 (`sarvam_voice_api_key`: hearing and the Clear voice), Cartesia for the
 Studio rung, Sarvam for the first post-call extraction pass, a Google key for Gemini

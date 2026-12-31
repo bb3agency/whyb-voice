@@ -66,7 +66,7 @@ Done when the founder has signed them off.
 
 In the ops console: **Call loop**, from top to bottom (`voice-worker.md`, "Keys, voices and prices"):
 
-- **Plivo account ID** and `plivo_auth_token` (`carriers.md`, Plivo, step 3); **Phone company for new numbers** stays Plivo.
+- **Plivo account ID** and `plivo_auth_token` (`carriers.md`, Plivo, step 3).
 - `sarvam_voice_api_key`, `gemini_api_key` and `cartesia_api_key`.
 - The loop's shared secret: **Make one**, then the same value in the loop's settings (`voice-worker.md`,
   step 2, or the Pipecat Cloud secret).

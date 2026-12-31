@@ -17,7 +17,7 @@ calls them. What only a real account can prove is OPERATIONS §2's E-series.
 
 | | Our call loop (`pipecat`) |
 |---|---|
-| Runs the call | `apps/voice-worker`, on Plivo (`Settings.carrier`, Exotel where Plivo cannot serve a client): a paying client's numbers in its own sub-account, trial test calls from our shared number; on Pipecat Cloud in Mumbai (D-1133), or our server |
+| Runs the call | `apps/voice-worker`, on Plivo, the one carrier (D-1409): a paying client's numbers in its own sub-account, trial test calls from our shared number; on Pipecat Cloud in Mumbai (D-1133), or our server |
 | **Clear** | Sarvam hears and speaks, our Gemini answers |
 | **Studio** | Sarvam hears, our Gemini answers, our Cartesia speaks |
 | Knowledge in a call | Our own store, by a lookup tool |
@@ -174,12 +174,11 @@ uv run python -m scripts.seed    # reserved slugs, vertical templates, retention
    `packages/shared/tests/engine_conformance/`; the guarded set is `pyproject.toml`'s
    `forbidden_modules` under `[tool.importlinter]` (named, not copied, so prose cannot drift
    from it).
-3. **voice-runtime discipline**: it receives the engine's webhooks and the phone carriers'
+3. **voice-runtime discipline**: it receives the engine's webhooks and the phone carrier's
    callbacks. Plivo signs every request it sends us (`X-Plivo-Signature-V3`, verified by
    `carrier_routes._signed_by_plivo` with the account token the workers keep for it,
-   `reliability/carrier_signing`) and must carry our address secret as well; Exotel
-   signs nothing, so `carrier_routes._admit` checks the secret in
-   the address we gave it, and the call is read back before it is believed. An engine's own webhook is
+   `reliability/carrier_signing`) and must carry our address secret as well
+   (`carrier_routes._admit`). An engine's own webhook is
    refused unless `engine_intake.verify_source` knows how that engine proves itself. Our own
    loop reports to the api with its one secret (`worker/voice_routes.py`), and each call it takes
    carries a claim we signed (`reliability/call_claims`). Handlers verify authenticity per engine (HMAC where the engine signs;

@@ -204,8 +204,7 @@ Models:
   and **Studio** on Cartesia (`own_stack_studio_tts_model`), both on our own keys, with
   Sarvam hearing (or Plivo's Mayna once switched on, D-1173) and our Gemini answering.
   Prices: §10.0a and BRD §6.
-- Telephony: Plivo, or Exotel where Plivo cannot serve a client
-  (`runbooks/carriers.md`). Numbers are rented in the client's own name.
+- Telephony: Plivo (`runbooks/carriers.md`). Numbers are rented in the client's own name.
   Outbound needs a verified KYC record and an accepted
   no-cold-calls pledge, not DLT (D-692); inbound is never gated. Dispatch is held to the
   console-managed `pipecat_max_concurrent_calls`
@@ -262,12 +261,12 @@ it, ThinnestAI (D-1124) and Bolna (D-1408), are out of the code.
   leads are read from our own records as before. `scripts/check_engine_retired.py` refuses a deploy
   while the database has anything of a removed engine still working.
 
-**A call, end to end.** Carrier → `voice-runtime /hooks/v1/carrier/{plivo|exotel}/…` answers
+**A call, end to end.** Carrier → `voice-runtime /hooks/v1/carrier/plivo/…` answers
 with the loop's address and a signed ticket → the loop opens `POST /v1/worker/voice/open` and is
 given everything one call needs, keys included (`VoiceSession`) → the call → one report to
 `POST /v1/worker/voice/{ref}/end`. The loop holds one standing secret, decides nothing about money
 or tenants, and is deployed apart from the rest (`docs/VOICE-WORKER.md`). Our secret in the address
-and Plivo's own signature prove a request is the carrier's (Exotel signs nothing), and the signed
+and Plivo's own signature prove a request is the carrier's, and the signed
 ticket proves the audio is that call's. The report is the record of the call; when none came, the
 carrier's facts are.
 
@@ -870,7 +869,7 @@ live in `billing/own_stack_costs.py`, feed the cost floors and are listed on the
 | Studio on our loop, before Cartesia | `byok_llm_voice` | 1.82 | 30 s |
 
 On our own server the hosting part is that server's monthly bill over the month's minutes; the floor
-keeps Pipecat Cloud's figure, the dearer one. Exotel publishes no price: its line is read off a quote.
+keeps Pipecat Cloud's figure, the dearer one.
 
 ### 10.1 Stack cost, computed from published rates (Aug 2026)
 

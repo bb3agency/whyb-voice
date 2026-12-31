@@ -484,7 +484,7 @@ python scripts/walk_own_loop.py     # about 25 minutes, longer the first time
 ```
 
 It starts Postgres, Redis, the object store, the API, voice-runtime, both workers and two loop
-processes in containers of their own (`whyb-walk-*`), with stand-ins for Plivo, Exotel, Sarvam,
+processes in containers of their own (`whyb-walk-*`), with stand-ins for Plivo, Sarvam,
 Gemini and Cartesia at those companies' own host names. The network they are on has no way out, so it
 can ring nobody and cost nothing, and it does not touch the development database. Everything is
 removed at the end.
@@ -493,9 +493,9 @@ It publishes an agent and checks, from the client's own screens and the ledger: 
 out, a campaign, somebody who cuts in, a question looked up, a call-back booked, "do not call me
 again", silence, the time limit, each provider failing, a person put through, a caller who comes back when
 nobody picks up, a free trial running
-out, both phone companies, a loop stopped during a call and the API away at each end of one. It kills the
-loop in the middle of a call in, a call out and a call on Exotel, and stops one for longer than it lets a call
-finish (`--only lost-caller,lost-exotel,lost-person,long-drain`). The cost
+out, a loop stopped during a call and the API away at each end of one. It kills the
+loop in the middle of a call in and a call out, and stops one for longer than it lets a call
+finish (`--only lost-caller,lost-person,long-drain`). The cost
 and the charge of each call are worked out again from its length and compared.
 
 | To | Run |

@@ -1186,8 +1186,7 @@ sends nothing to Pipecat Cloud; `pipecat_cloud` uses everything below. Steps:
   `scripts/vps-deploy.sh` does not deploy it.
 - **Calls**: Plivo streams to the generic endpoint
   `wss://ap-south.api.pipecat.daily.co/ws/generic/<agent>.<organization>?body=<base64 JSON>` with our
-  signed claim in `body`; the loop reads Plivo's messages itself. Exotel uses
-  `/ws/exotel?serviceHost=` as Pipecat Cloud's guide gives it.
+  signed claim in `body`; the loop reads Plivo's messages itself.
 - **What our API does there** (`apps/api/engine/pipecat_cloud.py`, private API key
   `PIPECAT_CLOUD_PRIVATE_KEY`, held in Secrets like every vendor key): reads the agent and its active
   sessions for the dial gate every ten seconds; the ops page (Ops > Pipecat Cloud) shows the agent,
@@ -2068,7 +2067,6 @@ one engine (D-1125, D-1408), and `fake` is for tests. It is set up by `runbooks/
 | Variable | Read by | Where it comes from | What it is for |
 |---|---|---|---|
 | `ENGINE` | api, workers, voice-runtime | the VPS `.env`; an engine saved in the console wins (D-1121) | `pipecat`, our own loop. `thinnest` and `bolna` are no longer engines: the deploy refuses a `.env` that names one (`engine_retired`, §12a). |
-| `CARRIER` | api, workers | ops console (**Phone company for new numbers**), default `plivo` | The carrier our own loop searches and rents NEW numbers on: `plivo` (production, D-1125) or `exotel`. A number held stays on the carrier its handle names (`pipecat:plivo:…`, D-1112). |
 | `PLIVO_AUTH_ID` / `PLIVO_AUTH_TOKEN` | api, workers | Plivo's console home page; the ID in Platform configuration, the token in Credentials and keys after **Test with the vendor** (`runbooks/carriers.md`, Plivo) | Our loop's numbers, dials and hand-overs on Plivo. |
 | `VOICE_WORKER_STREAM_URL` / `VOICE_WORKER_SERVICE_HOST` | api, workers | ops console (**Address of our call service**, **Pipecat Cloud name**) | Where a call's audio is streamed: `wss://voice.<ROOT_DOMAIN>` on our own server (§4e), or Pipecat Cloud's `wss://ap-south.api.pipecat.daily.co` with our deployment's name. Read when a call is answered, so a change moves the next call. |
 | `VOICE_WORKER_RUNS_ON` / `PIPECAT_CLOUD_ENV_SET` | api, workers | ops console (**Where our call service runs**, **Name of our secrets at Pipecat Cloud**) | `own_server` or `pipecat_cloud` (§4f); the secret set the loop on Pipecat Cloud reads. |

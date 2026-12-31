@@ -6,8 +6,8 @@ carrier's audio stream, hears through Sarvam, answers with our Gemini, speaks th
 (Clear) or Cartesia (Studio), and tells our API what happened. Running it, deploying it and what its
 log lines mean: `runbooks/voice-worker.md`.
 
-**Evidence.** Everything below was run against local doubles of Sarvam, Gemini, Cartesia, both
-carriers and our API, which follow the pages under `own-loop-findings/2026-12-02/`. No real
+**Evidence.** Everything below was run against local doubles of Sarvam, Gemini, Cartesia,
+Plivo and our API, which follow the pages under `own-loop-findings/2026-12-02/`. No real
 provider, carrier or phone has been used. What only a real account can show is the last section.
 
 ## One call
@@ -24,7 +24,7 @@ carrier --wss--> serve.py or bot.py
 The process holds one standing secret, `WORKER_API_TOKEN`. The prompt, the voice, the provider keys,
 the tools and the manners of a call arrive in `VoiceSession` when it connects
 (`whyb_shared/voice_session.py`) and leave with it, so a change in the console reaches the next
-call. It holds no carrier credential: closing the stream ends the call on both carriers.
+call. It holds no carrier credential: closing the stream ends the call.
 
 ```
 carrier in -> hearing -> Ear -> caller's turns -> Turns -> model -> SpokenGuard -> voice
@@ -381,8 +381,8 @@ has 30 characters: a first sentence shorter than that waits for the next one.
 | Our API is down or busy during a hand-over | Asked again for up to 9 seconds after the first try; then the agent says nobody could be reached |
 | Our API is down when it ends | The report is tried for about five minutes |
 | The disk is full | Nothing: the call goes on without its recording, and an alarm says so |
-| The process is stopped | Calls finish, for `DRAIN_SECONDS`. Then Plivo's are left to the next process between two sentences, as if it had died; Exotel's get a goodbye. Their reports are waited for as long as each is tried, so one still being tried while our API restarts is not lost |
-| The process dies, or the line to it breaks | On Plivo, about five seconds of quiet, then the agent says sorry and goes on (below). On Exotel, and when that cannot work, the business's own phone rings if it gave one; otherwise one sentence, or the end |
+| The process is stopped | Calls finish, for `DRAIN_SECONDS`. Then they are left to the next process between two sentences, as if it had died. Their reports are waited for as long as each is tried, so one still being tried while our API restarts is not lost |
+| The process dies, or the line to it breaks | About five seconds of quiet, then the agent says sorry and goes on (below). When that cannot work, the business's own phone rings if it gave one; otherwise one sentence, or the end |
 | The process is down, or has no room, when somebody rings | Their own business's phone rings, if it gave one for callers its agent cannot take. Otherwise a busy line; or, when only the stream failed, one sentence and the end. The call is kept as missed, and nothing is charged |
 | The business already has its share of the places | The same, for that caller |
 | The process is down when we would place a call | Nobody is rung; the person is tried again once it answers |
@@ -490,8 +490,7 @@ A person a caller is put through to may not pick up. The caller then comes back 
 stream and perhaps on another process: no process keeps anything of a call that has left it.
 
 1. The loop's part ends with `handed_over` and is reported like any other, its recording first.
-2. The carrier asks us what the call does next (Plivo: the `action` address of `<Dial>`; Exotel: the
-   second Voicebot step of the flow) and is given a stream address again. Busy, failed, timed out and
+2. The carrier asks us what the call does next (the `action` address of `<Dial>`) and is given a stream address again. Busy, failed, timed out and
    not answered come back. A conversation that is over, or a caller who hung up on the ringing, ends.
 3. `open` finds the same call and gives out its next part: `part` is 1, `first_words` is empty, and
    `came_back` holds what was said so far and what the model is told. The agent says in its own words
@@ -549,10 +548,6 @@ joined to the audio before it without it.
 
 The loop cannot tell a caller who hung up from a line that broke. Its report says the stream was `cut_off`,
 and such a call is settled when the carrier says it is over, or two minutes later by the sweep.
-
-Exotel's flow can ring a phone after our step and cannot open a stream, so there the business's phone is
-rung at once; if nobody answers, the flow's second Voicebot step brings the caller back to the agent.
-Time talked on the business's phone is not charged.
 
 A loop from before this says nothing (`OpenSession.announces`), and its calls end with their stream, as
 they always did.
@@ -764,8 +759,7 @@ Gates L-1 to L-5.
 
 ## What other code must match
 
-- `POST .../hand-over` has no body. 200 means the carrier is moving the call, or with `close` that it
-  will once the loop has closed its stream (Exotel); 409 means nobody can
+- `POST .../hand-over` has no body. 200 means the carrier is moving the call; 409 means nobody can
   take it, and its `say` is what the model is told. It is asked twice if the answer is lost. A stream
   that closes while it is being asked waits for the answer before the report names the end.
 - The recording is put at its address before the report is sent, so `recorded` is true only when the
@@ -779,9 +773,7 @@ Gates L-1 to L-5.
   meets it.
 - `POST .../open` is tried up to five times in 8 seconds, so opening the same call again must return the same session. A 4xx
   is taken as "no such call".
-- The claim of a call is `body` on a Plivo address and one short parameter, `c`, on an Exotel one,
-  whose parameters may hold 256 characters in all. Exotel gives them back in its first message, and
-  the loop reads them there before it looks at the address (`apps/api/reliability/call_claims.py`).
+- The claim of a call is `body` on the stream address (`apps/api/reliability/call_claims.py`).
 - Each side ignores fields it does not know in what it receives and is strict about what it sends, so
   the loop and the API can be deployed in either order.
 - A tool is a POST of the model's values as one JSON object, with the session's headers. Its answer
@@ -795,8 +787,7 @@ Gates L-1 to L-5.
   voice-runtime makes no request of its own. A reading older than 30 seconds is not believed and the
   loop is tried. What follows `<Stream>` in our answer to Plivo is our own address: its page says the
   rest of the document runs "only after stream disconnects", so a stream our loop did not take ends
-  there too, and not in silence. On Exotel the step after the stream is the flow's Connect step
-  (`runbooks/carriers.md`); without it, or without a phone to ring, the call ends.
+  there too, and not in silence.
 - One business's callers have at most `own_loop_places_per_business_pct` of the places (70% unless
   changed), and so have its calls out; neither uses up the other's, and together they never pass
   `client_lines_most` (10), or the business's own number when that is higher. The last places of the
@@ -811,20 +802,14 @@ Gates L-1 to L-5.
   bot a socket of its own, so there only our claim is checked.
 - A stream whose address carries no claim of ours is looked up at the phone company, for at most 30
   of them a minute.
-- Both carriers are told apart by their first message, so `/ws/plivo` and `/ws/exotel` are the same
-  door.
 - The speaking rules (`spoken_style.json`, `call_words.json`) are the ones in the image. A word the
   founder edits in the console reaches calls through the prompt at once and through this guard at
   the next build.
 
 ## What only a real account can show
 
-1. That Plivo and Exotel reach the address, stream as their pages say and end the call when the
-   stream closes. Exotel's page gives 60 minutes as the longest stream.
-   After a transfer nobody answers: that Plivo does what its `action` address says, and that Exotel
-   goes on to the second Voicebot step and sends `DialCallStatus` to `dial_passthru_event_url`. Its
-   page names that address and not what it sends, so a call whose word never comes is settled by the
-   sweep within about ten minutes instead.
+1. That Plivo reaches the address, streams as its pages say and ends the call when the stream closes.
+   After a transfer nobody answers: that it does what its `action` address says.
 2. Delay. The doubles answer in milliseconds; the target is the caller's last word to the agent's
    first sound, on a Mumbai host, over a phone.
 3. How well `saaras:v4` hears Telugu at 8 kHz, and what `silence_ms`, `interrupt_words` and the
