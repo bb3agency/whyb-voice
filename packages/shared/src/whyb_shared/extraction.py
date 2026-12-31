@@ -1925,7 +1925,8 @@ def _cited_line(raw: object) -> int | None:
     return int(raw) if _finite(raw) and raw == int(raw) else None
 
 
-_LINE_NUMBER_RE: Final = re.compile(r"\s*\[?\s*(\d{1,6})\s*\]?\s*", re.ASCII)
+#: Each gap is taken whole ("*+"): a model can answer with nothing but a very long one.
+_LINE_NUMBER_RE: Final = re.compile(r"\s*+\[?\s*+(\d{1,6})\s*+\]?\s*+", re.ASCII)
 
 
 def line_speakers(transcript: str) -> dict[int, str]:

@@ -38,7 +38,7 @@ def _alarm(code: str) -> None:
         "bolna_trial_line_failed",
         detail=(
             f"WHYB Voice's test numbers on Bolna could not be set as the console says ({code}). "
-            "With Answer callers who ring our test numbers back on, a caller ringing one back "
+            "With Answer people who ring our test numbers on, a caller ringing one back "
             "may hear nothing; with it off, our agent may still be answering them at our cost. "
             "Check the numbers and the agent named WHYB Voice test number in Bolna's console. "
             "The hourly check tries again."

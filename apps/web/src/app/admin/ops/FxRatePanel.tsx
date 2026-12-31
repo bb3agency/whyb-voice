@@ -90,7 +90,7 @@ export function FxRatePanel() {
   if (isForbidden(query.error)) {
     return (
       <WithheldPanel
-        title="Exchange rate"
+        title="Published dollar rate"
         reason={forbiddenReason(query.error) ?? CONFIG_ROLE}
         subject="The US dollar to rupee rate vendor costs are converted at, and how fresh it is."
       />
@@ -99,7 +99,7 @@ export function FxRatePanel() {
 
   return (
     <Section
-      title="Exchange rate"
+      title="Published dollar rate"
       description="The US dollar to rupee rate for vendor costs, checked every five minutes."
       info={
         <p>

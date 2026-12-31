@@ -229,7 +229,7 @@ async def measure_session(request: MeasureRequest) -> VoiceSession:
             code=MEASURE_OFF,
             title="The delay measure is switched off",
             detail="Our provider keys are not given to the delay measure right now.",
-            remediation="Switch on 'Let the delay measure use our provider keys' in Platform "
+            remediation="Switch on 'Let our speed test use our keys' in Platform "
             "configuration, run the measure, then switch it off again.",
         )
     language = request.language or platform_default_language()

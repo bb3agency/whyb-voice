@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { FoldGroup, FoldSection, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
 import { DataTable } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
@@ -67,7 +67,7 @@ import {
   type SplitView,
 } from "./columns";
 
-const CONFIG_HREF = configHref("voice-engine", { setting: "reply_time_typical_target_ms" });
+const CONFIG_HREF = configHref({ setting: "reply_time_typical_target_ms" });
 
 /** A breakdown with calls behind it but no answer time on any of them. */
 const NONE_TIMED = "No timed calls in this window.";

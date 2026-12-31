@@ -552,6 +552,25 @@ describe("who may do what", () => {
     expect(sent(calls, "PUT", `${ROOT}/settings`)).toEqual([{ shown: true }]);
   });
 
+  it("offers nobody a page we have off for everybody", async () => {
+    const off = { ...NO_BOOKINGS_PAGE, offered: { ...NO_BOOKINGS_PAGE.offered, page: false } };
+    const { unmount } = await show(dayOf([]), { [`GET ${ROOT}/settings`]: off });
+    expect(await screen.findByText("This page is off")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Turn it on" })).toBeNull();
+    expect(screen.queryByText(/Turn it on to keep/)).toBeNull();
+    unmount();
+    allowUnansweredRoutes();
+    const { calls } = await renderClientPage(
+      <ToastProvider>
+        <SettingsScreen />
+      </ToastProvider>,
+      { "/v1/me": OWNER, "/v1/own-words": VISITS, [`GET ${ROOT}/settings`]: off },
+    );
+    await waitFor(() => expect(calls.some((call) => call.path === `${ROOT}/settings`)).toBe(true));
+    await screen.findAllByRole("link");
+    expect(screen.queryByRole("button", { name: /Site visits page/ })).toBeNull();
+  });
+
   it("is turned off in Settings", async () => {
     // Settings reads what its other rows say; none of it is this test's.
     allowUnansweredRoutes();

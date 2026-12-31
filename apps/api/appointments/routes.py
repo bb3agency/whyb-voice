@@ -8,6 +8,7 @@ transaction. Literal paths are declared before `/{appointment_id}`.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
@@ -401,7 +402,15 @@ async def _settings(session: AsyncSession, tenant_id: UUID) -> s.AppointmentSett
         or None
         for kind in SPOKEN_KINDS
     }
+    parts = resolved.offered
     return s.AppointmentSettingsOut(
+        offered=s.OfferedPartsOut(
+            page=parts.page,
+            booked=parts.booked,
+            reminder=parts.reminder,
+            late=parts.late,
+            after=parts.after,
+        ),
         shown=resolved.shown,
         reminder_on=figures.reminder_on,
         reminder_minutes=figures.reminder_minutes,
@@ -666,7 +675,8 @@ async def read_list(
         )
     async with tenant_session(_tenant(principal)) as session:
         person = (await words_for(session, _tenant(principal))).person
-    found = lists.read(
+    found = await asyncio.to_thread(
+        lists.read,
         table,
         now=datetime.now(UTC),
         day=day,
@@ -703,7 +713,8 @@ async def _table(file: UploadFile | None, pasted: str | None) -> Any:
                 title="There is nothing to read",
                 detail="Choose a file, or paste the list.",
             )
-        return from_text(pasted or "")
+        # Off the loop, as a campaign's pasted list is: everybody else's requests would wait.
+        return await asyncio.to_thread(from_text, pasted or "")
     from apps.workers.read_apart import NoPlaceError, ReadStoppedError, read_apart
 
     ending = (file.filename or "").rpartition(".")[2].lower()

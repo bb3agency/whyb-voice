@@ -82,17 +82,16 @@ close together.
 In the ops console: **Switch engine**, then **Set up** beside our own call loop, from top to bottom
 (`engine-switch.md`, section 1):
 
-- **Plivo Auth ID** and `plivo_auth_token` (`carriers.md`, Plivo, step 3); **Phone carrier for new
-  numbers** stays Plivo.
+- **Plivo account ID** and `plivo_auth_token` (`carriers.md`, Plivo, step 3); **Phone company for new numbers** stays Plivo.
 - `sarvam_voice_api_key`, `gemini_api_key` and `cartesia_api_key`.
 - The loop's shared secret: **Make one**, then the same value in the loop's settings (`voice-worker.md`,
   step 2, or the Pipecat Cloud secret).
-- **Address of our call loop**: `wss://voice.whybvoice.com` on our own server,
+- **Address of our call service**: `wss://voice.whybvoice.com` on our own server,
   `wss://ap-south.api.pipecat.daily.co` and its **Pipecat Cloud name** on Pipecat Cloud.
 - The prices, from what your own invoices or quotes say: `Clear minute`, `Studio minute` and
   **`Phone line only`**. The last is what a call that ends before the agent speaks costs, and what the
   line costs after a person takes a call over; the step is not ready without it. The number rent is on
-  Platform configuration, Per-minute rates. No price for our loop is established yet: each is attested
+  Platform configuration, What a minute costs us. No price for our loop is established yet: each is attested
   from the first invoices (gate E-9).
 
 - **Agents find answers by meaning** (optional, never holds the switch back): the price of Gemini

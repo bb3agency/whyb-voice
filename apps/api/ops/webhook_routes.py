@@ -178,7 +178,7 @@ async def connect_resend(
         raise ProblemError.business_rule(
             "webhook_address_unset",
             "The platform does not know its own public address.",
-            remediation="Fill in 'In-call actions base URL' in Platform configuration.",
+            remediation="Fill in 'Address for what agents do on a call'.",
         )
     key = payload.full_access_key or get_settings().resend_api_key
     if not key:

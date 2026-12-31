@@ -1271,3 +1271,80 @@ async def test_a_transient_delivery_failure_is_still_retried(
     assert outcome.startswith("retry 2 at"), outcome
     async with tenant_session(tenant_id) as session:
         assert await service.delivery_status(session, delivery_id) == service.RETRYING
+
+
+# --- who may fetch without the guard --------------------------------------------
+
+#: Every module that makes an HTTP client of its own. Each asks one vendor's fixed host, a push
+#: service on `notifications/push`'s list, or an address of ours. An address that a client, a
+#: caller, a page or a vendor's answer names goes through `egress_client` instead.
+_FIXED_HOSTS = frozenset(
+    {
+        "apps/api/billing/payments.py",
+        "apps/api/billing/razorpay_api.py",
+        "apps/api/compliance/kyc_providers/cashfree.py",
+        "apps/api/compliance/kyc_providers/digilocker.py",
+        "apps/api/core/transport.py",
+        "apps/api/engine/bolna.py",
+        "apps/api/engine/bolna_actions.py",
+        "apps/api/engine/carriers.py",
+        "apps/api/engine/cartesia_voices.py",
+        "apps/api/engine/gnani_voices.py",
+        "apps/api/engine/koyal_voices.py",
+        "apps/api/engine/loop_health.py",
+        "apps/api/engine/mayna_recordings.py",
+        "apps/api/engine/pipecat_actions.py",
+        "apps/api/engine/pipecat_cloud.py",
+        "apps/api/engine/plivo_reads.py",
+        "apps/api/engine/sarvam_voices.py",
+        "apps/api/engine/voice_provider_status.py",
+        "apps/api/notifications/push.py",
+        "apps/api/notifications/resend_webhooks.py",
+        "apps/api/ops/balance_reading.py",
+        "apps/api/ops/secret_probes.py",
+        "apps/api/ops/service_ask.py",
+        "apps/api/ops/webhook_status.py",
+        "apps/api/public_lookup/http.py",
+        "apps/api/retrieval/supermemory.py",
+        "apps/workers/chat.py",
+        "apps/workers/document_ocr.py",
+        "apps/workers/fx_pull.py",
+        "apps/workers/site_watch.py",
+        "apps/workers/speech_to_text.py",
+    }
+)
+_FETCHES = frozenset(
+    {"AsyncClient", "Client", "get", "post", "put", "patch", "delete", "request", "stream"}
+)
+
+
+def _makes_its_own_client(source: str) -> bool:
+    import ast
+
+    return any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "httpx"
+        and node.func.attr in _FETCHES
+        for node in ast.walk(ast.parse(source))
+    )
+
+
+def test_a_new_fetch_outside_the_guard_is_noticed() -> None:
+    import pathlib
+
+    assert _makes_its_own_client("import httpx\nhttpx.AsyncClient()")
+    found = {
+        path.as_posix()
+        for root in ("apps/api", "apps/workers", "apps/voice-runtime")
+        for path in pathlib.Path(root).rglob("*.py")
+        if not path.name.endswith("_test.py")
+        and path.name != "egress_guard.py"
+        and _makes_its_own_client(path.read_text("utf-8"))
+    }
+    assert found <= _FIXED_HOSTS, (
+        "these fetch without the address check. Use `egress_client`, or list the module here "
+        f"when its host is fixed: {sorted(found - _FIXED_HOSTS)}"
+    )
+    assert found >= _FIXED_HOSTS, f"no longer needed here: {sorted(_FIXED_HOSTS - found)}"

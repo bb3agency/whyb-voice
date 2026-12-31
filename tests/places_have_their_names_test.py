@@ -14,10 +14,10 @@ from pathlib import Path
 import pytest
 from apps.api.copilot.admin_screens import ADMIN_SCREENS
 from apps.api.copilot.screens import CLIENT_SCREENS
+from apps.api.ops.config_catalog import FIELD_META, GROUPS
 
 ROOT = Path(__file__).resolve().parent.parent
 TREES = ("apps/api", "apps/workers", "packages/shared/src")
-SECTIONS = ROOT / "apps/web/src/app/admin/ops/config/configSections.ts"
 
 #: Names a part of a screen no longer has, or never had, and the one it has.
 _RETIRED_PARTS = {
@@ -77,6 +77,25 @@ def test_no_sentence_names_a_place_by_a_name_it_lost() -> None:
     assert not found, "\n".join(found)
 
 
+def test_no_sentence_quotes_a_setting_by_a_name_it_lost() -> None:
+    """Only names long enough to be nobody's ordinary words: "Razorpay mode" is also English."""
+    former = {
+        meta.was: meta.label
+        for meta in FIELD_META.values()
+        if meta.was is not None and len(meta.was.split()) >= 5
+    }
+    found = [
+        f"{path.relative_to(ROOT).as_posix()}:{line} says {old!r}, which is {new!r} now"
+        for tree in TREES
+        for path in sorted((ROOT / tree).rglob("*.py"))
+        if not path.name.endswith("_test.py")
+        for line, text in _sentences(path.read_text(encoding="utf-8"))
+        for old, new in former.items()
+        if old in text
+    ]
+    assert not found, "\n".join(found)
+
+
 @pytest.mark.parametrize(
     ("text", "old", "sent"),
     [
@@ -90,4 +109,4 @@ def test_the_scan_tells_a_direction_from_a_mention(text: str, old: str, sent: bo
 
 
 def test_the_keys_section_is_still_called_keys() -> None:
-    assert 'label: "Keys"' in SECTIONS.read_text(encoding="utf-8")
+    assert "Keys" in {topic.label for group in GROUPS for topic in group.topics}

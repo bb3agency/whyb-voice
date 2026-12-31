@@ -25,6 +25,7 @@ from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import plan_tier_of
 from apps.api.compliance.call_notices import read_account_notices
 from apps.api.compliance.call_purpose import ScriptPart, lint
+from apps.api.core.client_features import refuse_switched_off
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -224,6 +225,8 @@ async def set_plays(session: AsyncSession, *, campaign_id: UUID, plays_message: 
     """Changes what the next dial does, in any state of the campaign. Calls already placed are
     not touched, and neither is anything the choice hides."""
     await _open(session, campaign_id, lock=True)
+    if plays_message and not offered():
+        raise refuse_switched_off()
     await session.execute(
         text("UPDATE campaigns SET plays_message = :plays, updated_at = now() WHERE id = :cid"),
         {"plays": plays_message, "cid": campaign_id},
@@ -284,6 +287,8 @@ async def make_typed(
     voice_id: str,
     by: UUID | None,
 ) -> UUID:
+    if not offered():
+        raise refuse_switched_off()
     said = " ".join(words.split())
     most = get_settings().played_message_max_chars
     if not said:
@@ -391,7 +396,8 @@ async def to_play(session: AsyncSession, campaign_id: UUID) -> tuple[bool, Playe
     ).first()
     if row is None or not row[0]:
         return False, None
-    if row[1] is None:
+    # Off for every client: nothing to play, and still never its agent in the message's place.
+    if row[1] is None or not offered():
         return True, None
     settings = get_settings()
     return True, PlayedMessage(
@@ -403,7 +409,14 @@ async def to_play(session: AsyncSession, campaign_id: UUID) -> tuple[bool, Playe
     )
 
 
+def offered() -> bool:
+    """The console's master switch of this feature (D-1403)."""
+    return get_settings().client_played_message_on
+
+
 def can_play() -> bool:
+    if not offered():
+        return False
     engine = get_engine()
     return isinstance(engine, PlaysMessages) and engine.plays_messages()
 
@@ -416,6 +429,9 @@ async def blockers(
     plays, _ = await _open(session, campaign_id)
     if not plays:
         return None
+    if not offered():
+        # Nothing the client could do to its message would let it play.
+        return [(MESSAGE_CANNOT_PLAY, _REASONS[MESSAGE_CANNOT_PLAY])]
     rules: list[str] = []
     if not can_play():
         rules.append(MESSAGE_CANNOT_PLAY)
@@ -663,6 +679,7 @@ __all__ = [
     "most_a_call_costs",
     "most_upload_bytes",
     "notice_for",
+    "offered",
     "plays_again",
     "read_view",
     "refuse_unplayable",

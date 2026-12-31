@@ -211,9 +211,11 @@ _ITS_PLACE: Final = re.compile(
     r"(?:\s*#?\d{1,4}\s*[.)\]:-]*\s+(?=\D)|\s*\d{1,4}[.)](?!\d)\s*)",
     re.IGNORECASE,
 )
-#: A word that only says a number follows, and the marks round it.
+#: A word that only says a number follows, and the marks round it. A gap is taken whole ("*+"):
+#: shared out between the three places for one, a long gap would hold every request for minutes.
 _LABEL: Final = re.compile(
-    r"\b(?:ph(?:one)?|mob(?:ile)?|cell|tel|contact|whats\s?app|wa|no|num(?:ber)?)\b\.?\s*(?:no\.?)?\s*[:=-]*\s*$",
+    r"\b(?:ph(?:one)?|mob(?:ile)?|cell|tel|contact|whats\s?app|wa|no|num(?:ber)?)\b\.?"
+    r"\s*+(?:no\.?)?\s*+[:=-]*+\s*+$",
     re.IGNORECASE,
 )
 _EDGES: Final = " \t,;:|/-–—.()[]*•"  # noqa: RUF001 -- the dashes a list is typed with

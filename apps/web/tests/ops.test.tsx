@@ -11,7 +11,7 @@ import OpsPage from "@/app/admin/ops/page";
 import { BALANCES_PATH } from "@/lib/api/balances";
 import { ENGINE_MINUTE_PRICES_PATH } from "@/lib/api/engineMinutePricing";
 import {
-  OPS_CONFIG_SECTIONS,
+  OPS_CONFIG_GROUPS,
   SELF_SERVE_PRICE_META,
   control,
   option as labelled,
@@ -102,20 +102,18 @@ async function openFold(title: string): Promise<void> {
 }
 
 /*
- * The configuration screen is a settings layout (D-661): one section is mounted at a time,
- * chosen by `?section=`. Each test opens the section that owns its subject; the default is
- * Calling, which is also what a real visit opens first.
+ * The configuration page is cards of topics (D-1405), and a topic opens beside it. Each test opens
+ * the topic that owns its subject through a link, as another screen would.
  */
-const nav = vi.hoisted(() => ({ params: new URLSearchParams() }));
+const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replaced: "" }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => nav.params,
   usePathname: () => "/admin/ops/config",
   useRouter: () => ({
-    // A push moves the section the way the URL would, so a search jump opens it.
-    push: (url: string) => {
-      nav.params = new URLSearchParams(url.split("?")[1] ?? "");
+    push: vi.fn(),
+    replace: (url: string) => {
+      nav.replaced = url;
     },
-    replace: vi.fn(),
     refresh: vi.fn(),
     back: vi.fn(),
     forward: vi.fn(),
@@ -123,7 +121,16 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 function openSection(id: string) {
-  nav.params = new URLSearchParams(`section=${id}`);
+  nav.params = new URLSearchParams(`topic=${id}`);
+}
+/** The drawer on top: a form or a question stands over the topic it was opened from. */
+const topmost = () => screen.getAllByRole("dialog").at(-1)!;
+/** Only the topic is left: what stood over it is closed. */
+const backToTopic = () => waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+
+/** The page with what its open topic holds, which stands beside the page and not in its root. */
+function renderConfig(answers: Parameters<typeof renderAdminPage>[1]) {
+  return { ...renderAdminPage(<OpsConfigPage />, answers), container: document.body };
 }
 beforeEach(() => {
   // A fold remembers how it was left.
@@ -473,6 +480,7 @@ function configField(over: Partial<ConfigField> = {}): ConfigField {
     source: "default",
     default: "6.00",
     has_default: true,
+    feature: null,
     kind: "decimal",
     options: [],
     editable: true,
@@ -510,10 +518,10 @@ function configList(over: Partial<ConfigList> = {}): ConfigList {
         control: control("text"),
         default: null,
         has_default: false,
-        ...placed("infrastructure", "storage", "Storage bucket"),
+        ...placed("files", "Storage bucket"),
       }),
     ],
-    sections: OPS_CONFIG_SECTIONS,
+    groups: OPS_CONFIG_GROUPS,
     config_version: 42,
     stale: false,
     never_loaded: false,
@@ -2387,11 +2395,9 @@ describe("our own telemarketer registration", () => {
  *    by it. That is a sentence, not a silence.
  */
 describe("the platform configuration panel", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("prices"));
   it("refuses to show values it did not receive", async () => {
-    renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    renderConfig(configRoutes(SUPERADMIN, {
         [OPS_CONFIG_PATH]: problem(503, {
           title: "Service unavailable",
           detail: "The database is not reachable.",
@@ -2405,8 +2411,8 @@ describe("the platform configuration panel", () => {
   });
 
   it("renders an env-pinned key read-only, with the variable that pins it", async () => {
-    openSection("infrastructure");
-    const { container } = renderAdminPage(<OpsConfigPage />, configRoutes());
+    openSection("files");
+    const { container } = renderConfig(configRoutes());
 
     await screen.findByText("object_store_bucket");
     // The value is SHOWN — hiding it would leave an operator hunting for a setting they
@@ -2418,9 +2424,7 @@ describe("the platform configuration panel", () => {
   });
 
   it("sends the confirmation bound to the key it is changing", async () => {
-    const { calls } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { calls } = renderConfig(configRoutes(SUPERADMIN, {
         [`PUT ${OPS_CONFIG_PATH}/self_serve_inr_per_min`]: {
           key: "self_serve_inr_per_min",
           previous: null,
@@ -2473,9 +2477,7 @@ describe("the platform configuration panel", () => {
   });
 
   it("uses a DIFFERENT confirmation string to revert", async () => {
-    const { calls } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { calls } = renderConfig(configRoutes(SUPERADMIN, {
         [OPS_CONFIG_PATH]: configList({
           fields: [
             configField({ value: "7.25", source: "db", updated_by: "Ops" }),
@@ -2518,9 +2520,7 @@ describe("the platform configuration panel", () => {
   });
 
   it("says so when the serving process has never read the store", async () => {
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [OPS_CONFIG_PATH]: configList({
           never_loaded: true,
           config_version: 0,
@@ -2537,9 +2537,7 @@ describe("the platform configuration panel", () => {
   });
 
   it("distinguishes a stale refresh from a process that never loaded", async () => {
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [OPS_CONFIG_PATH]: configList({ stale: true }),
       }),
     );
@@ -2554,15 +2552,13 @@ describe("the platform configuration panel", () => {
   });
 
   it("warns on a setting that will not take effect until a restart", async () => {
-    openSection("infrastructure");
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    openSection("database");
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [OPS_CONFIG_PATH]: configList({
           fields: [
             configField({
               key: "db_pool_size",
-              ...placed("infrastructure", "database", "Database connection pool size"),
+              ...placed("database", "Database connection pool size"),
               env_var: "DB_POOL_SIZE",
               value: 16,
               default: 16,
@@ -2600,9 +2596,7 @@ describe("the platform configuration panel", () => {
    * reason once `/v1/admin/me` has answered, and nothing is fetched.
    */
   it("withholds the configuration panel from a session without platform:config", async () => {
-    const { container, calls } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(OPERATOR),
+    const { container, calls } = renderConfig(configRoutes(OPERATOR),
     );
 
     // Awaited on the REFUSAL, not on the card title: the title is in both branches, so
@@ -2627,10 +2621,10 @@ describe("the platform configuration panel", () => {
    *
    * Sections and subsections used to be guessed from key prefixes here, which is how
    * `azure_openai_model` and `first_party_auth_enabled` once landed under "Other". The
-   * grouping now arrives with the settings (`ops/config_catalog.py`), so this pins that a
+   * grouping now arrives with the settings (`ops/config_page.json`), so this pins that a
    * field renders exactly where the server put it, under its served label.
    */
-  it("renders each setting under the section and subsection the server filed it in", async () => {
+  it("renders each setting in the topic the server filed it in, under its heading", async () => {
     const routes = configRoutes(SUPERADMIN, {
       [OPS_CONFIG_PATH]: configList({
         fields: [
@@ -2645,7 +2639,8 @@ describe("the platform configuration panel", () => {
               labelled("gpt-4.1-mini", "GPT-4.1 mini", { provider: "azure_openai" }),
             ],
             control: control("select"),
-            ...placed("language-models", "azure", "Model behind the Azure deployment"),
+            heading: "The AI itself",
+            ...placed("azure", "Azure: which AI model it is"),
           }),
           configField({
             key: "first_party_auth_enabled",
@@ -2654,46 +2649,44 @@ describe("the platform configuration panel", () => {
             default: true,
             kind: "boolean",
             control: control("switch"),
-            ...placed("security", "access", "Sign-in enabled"),
+            ...placed("sign-in", "Sign-in enabled"),
           }),
         ],
       }),
     });
 
-    openSection("language-models");
-    const first = renderAdminPage(<OpsConfigPage />, routes);
+    openSection("azure");
+    const first = renderConfig(routes);
     await screen.findByText("azure_openai_model");
-    expect(screen.getByRole("heading", { name: "AI models" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Azure OpenAI" })).toBeTruthy();
-    expect(screen.getByText("Model behind the Azure deployment")).toBeTruthy();
-    // Nothing fell through, so there is no "Other" row.
-    expect(screen.queryByRole("button", { name: "Other" })).toBeNull();
+    const azure = within(screen.getByRole("dialog", { name: "Azure, the AI backup" }));
+    expect(azure.getByRole("group", { name: "The AI itself" })).toBeTruthy();
+    expect(azure.getByText("Azure: which AI model it is")).toBeTruthy();
+    // Nothing fell through, so there is no "Other" card.
+    expect(screen.queryByRole("heading", { name: "Other" })).toBeNull();
     first.unmount();
 
-    openSection("security");
-    renderAdminPage(<OpsConfigPage />, routes);
+    openSection("sign-in");
+    renderConfig(routes);
     await screen.findByText("first_party_auth_enabled");
-    expect(screen.getByRole("heading", { name: "Security" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Sign-in and sign-up" })).toBeTruthy();
   });
 
-  it("keeps a setting filed under a section it was not sent, under Other", async () => {
-    openSection("unfiled");
-    renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+  it("keeps a setting of a topic it was not sent, under Other", async () => {
+    openSection("unplaced");
+    renderConfig(configRoutes(SUPERADMIN, {
         [OPS_CONFIG_PATH]: configList({
           fields: [
             configField({
               key: "brand_new_setting",
               env_var: "BRAND_NEW_SETTING",
-              ...placed("a-section-this-build-never-saw", "x", "Brand new setting"),
+              ...placed("a-topic-this-build-never-saw", "Brand new setting"),
             }),
           ],
         }),
       }),
     );
     await screen.findByText("brand_new_setting");
-    expect(screen.getByRole("button", { name: "Other" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Other" })).toBeTruthy();
   });
 
   /**
@@ -2713,10 +2706,8 @@ describe("the platform configuration panel", () => {
     };
     const option = (value: string, provider: string, unavailable: string | null = null) =>
       labelled(value, MODEL_LABELS[value], { provider, unavailable_reason: unavailable });
-    openSection("language-models");
-    renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    openSection("ai-models");
+    renderConfig(configRoutes(SUPERADMIN, {
         [OPS_CONFIG_PATH]: configList({
           fields: [
             configField({
@@ -2734,7 +2725,7 @@ describe("the platform configuration panel", () => {
                 option("gemini-3.8-flash", "google", "cannot switch thinking off"),
               ],
               control: control("select"),
-              ...placed("language-models", "tiers", "Standard tier model"),
+              ...placed("ai-models", "Standard tier model"),
             }),
           ],
         }),
@@ -2764,101 +2755,102 @@ describe("the platform configuration panel", () => {
     expect(screen.getByText("this platform holds no API key")).toBeTruthy();
   });
 
-  it("sets aside the settings the current engine does not read", async () => {
-    openSection("voice-engine");
-    renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
-        [OPS_CONFIG_PATH]: configList({
-          fields: [
-            configField({
-              key: "engine",
-              env_var: "ENGINE",
-              value: "fake",
-              default: "fake",
-              kind: "enum",
-              options: [
-                labelled("bolna", "Bolna"),
-                labelled("fake", "Test engine"),
-              ],
-              control: control("select", { risk: "high", risk_reason: "Every call moves." }),
-              ...placed("voice-engine", "engine", "Active voice engine"),
-            }),
-            configField({
-              key: "bolna_trial_line_answers",
-              env_var: "BOLNA_TRIAL_LINE_ANSWERS",
-              value: false,
-              default: false,
-              kind: "boolean",
-              engine_scope: "Used only when the voice engine is Bolna.",
-              control: control("switch"),
-              used_by_current_engine: false,
-              ...placed("voice-engine", "bolna", "Answer callers who ring our test numbers back"),
-            }),
-          ],
-        }),
+  const TWO_SERVICES = configList({
+    fields: [
+      configField({
+        key: "engine",
+        env_var: "ENGINE",
+        value: "fake",
+        default: "fake",
+        kind: "enum",
+        options: [labelled("bolna", "Bolna"), labelled("fake", "Practice service")],
+        control: control("select", { risk: "high", risk_reason: "Every call moves." }),
+        ...placed("call-service", "Call service in use"),
       }),
-    );
-
-    await screen.findByText("Active voice engine");
-    const heading = screen.getByRole("heading", { name: "Not used by the current engine" });
-    const disclosure = heading.closest("section");
-    expect(within(heading).getByRole("button").getAttribute("aria-expanded")).toBe("false");
-    // The closed state carries the fact: how many, and which engine is in force.
-    expect(disclosure?.textContent).toContain("1 setting only another engine reads");
-    expect(disclosure?.textContent).toContain("The engine in force is Test engine");
-    // Still there, still editable: an operator prepares an engine switch here.
-    expect(within(disclosure as HTMLElement).getByText("bolna_trial_line_answers")).toBeTruthy();
+      ...["bolna_trial_line_answers", "bolna_backup_llm_model"].map((key) =>
+        configField({
+          key,
+          env_var: key.toUpperCase(),
+          value: false,
+          default: false,
+          kind: "boolean",
+          engine_scope: "Works only while Bolna carries the calls.",
+          control: control("switch"),
+          used_by_current_engine: false,
+          fine: key === "bolna_backup_llm_model",
+          ...placed("bolna", key === "bolna_backup_llm_model" ? "If thinking fails" : "Answer our test numbers"),
+        }),
+      ),
+    ],
   });
 
-  it("opens the fold for a link straight to a setting only another engine reads", async () => {
-    openSection("voice-engine&setting=bolna_trial_line_answers");
-    renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
-        [OPS_CONFIG_PATH]: configList({
-          fields: [
-            configField({
-              key: "engine",
-              env_var: "ENGINE",
-              value: "fake",
-              default: "fake",
-              kind: "enum",
-              options: [
-                labelled("bolna", "Bolna"),
-                labelled("fake", "Test engine"),
-              ],
-              control: control("select", { risk: "high", risk_reason: "Every call moves." }),
-              ...placed("voice-engine", "engine", "Active voice engine"),
-            }),
-            configField({
-              key: "bolna_trial_line_answers",
-              env_var: "BOLNA_TRIAL_LINE_ANSWERS",
-              value: false,
-              default: false,
-              kind: "boolean",
-              engine_scope: "Used only when the voice engine is Bolna.",
-              control: control("switch"),
-              used_by_current_engine: false,
-              ...placed("voice-engine", "bolna", "Answer callers who ring our test numbers back"),
-            }),
-          ],
-        }),
-      }),
-    );
+  it("says which settings do nothing on the call service in use, and still lets them be set", async () => {
+    openSection("bolna");
+    renderConfig(configRoutes(SUPERADMIN, { [OPS_CONFIG_PATH]: TWO_SERVICES }));
+    const bolna = within(await screen.findByRole("dialog", { name: "Bolna, the backup" }));
+    expect(bolna.getByText("These settings do nothing now. Call service in use: Practice service.")).toBeTruthy();
+    expect(bolna.getAllByText("Works only while Bolna carries the calls.").length).toBeGreaterThan(0);
+    // Still editable: a switch is prepared here.
+    expect(bolna.getByRole("button", { name: "Change Answer our test numbers" })).toBeTruthy();
+    // And none of them is counted as missing.
+    expect(screen.getByRole("button", { name: "Open Bolna, the backup", hidden: true }).closest("li")?.textContent).not.toContain("not set");
+  });
 
+  it("opens the fine tuning for a link straight to a setting folded in it", async () => {
+    nav.params = new URLSearchParams("section=voice-engine&setting=bolna_backup_llm_model");
+    renderConfig(configRoutes(SUPERADMIN, { [OPS_CONFIG_PATH]: TWO_SERVICES }));
     await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: "Not used by the current engine" }).getAttribute("aria-expanded"),
-      ).toBe("true"),
+      expect(document.getElementById("config-setting-bolna_backup_llm_model")?.dataset.searchHit).toBe("true"),
     );
+    expect(screen.getByRole("button", { name: "Fine tuning" }).getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("searches across every section and narrows to settings that differ from default", async () => {
-    openSection("billing");
-    renderAdminPage(
-      <OpsConfigPage />,
+  it("sends a link to a setting of the Client features page on to that page", async () => {
+    nav.params = new URLSearchParams("setting=appointment_tries");
+    renderConfig(
       configRoutes(SUPERADMIN, {
+        [OPS_CONFIG_PATH]: configList({ fields: [configField({ key: "appointment_tries", feature: "bookings", topic: null })] }),
+      }),
+    );
+    await waitFor(() => expect(nav.replaced).toBe("/admin/ops/features?setting=appointment_tries"));
+  });
+
+  it("moves a topic that is one switch from its row, with a reason", async () => {
+    const fee = configField({
+      key: "platform_fee_enabled",
+      env_var: "PLATFORM_FEE_ENABLED",
+      value: false,
+      default: false,
+      kind: "boolean",
+      control: control("switch"),
+      ...placed("monthly-fee", "Charge clients a monthly fee"),
+    });
+    const { calls } = renderConfig(
+      configRoutes(SUPERADMIN, {
+        [OPS_CONFIG_PATH]: configList({ fields: [fee] }),
+        [`PUT ${OPS_CONFIG_PATH}/platform_fee_enabled`]: {
+          key: "platform_fee_enabled",
+          previous: false,
+          field: { ...fee, value: true, source: "db", etag: '"8"' },
+          config_version: 43,
+          recorded: true,
+          etag: '"8"',
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("switch", { name: "Charge clients a monthly fee" }));
+    const drawer = within(screen.getByRole("dialog", { name: "Switch on: Charge clients a monthly fee" }));
+    fireEvent.click(drawer.getByRole("button", { name: "Planned change" }));
+    fireEvent.click(drawer.getByRole("button", { name: "Save change" }));
+    await waitFor(() => expect(calls.some((call) => call.method === "PUT")).toBe(true));
+    const write = calls.find((call) => call.method === "PUT")!;
+    expect(JSON.parse(write.body!)).toEqual({ value: true, reason: "Planned change" });
+    expect(write.headers["X-Confirm-Action"]).toBe("set_config:platform_fee_enabled");
+  });
+
+  it("searches across every topic and narrows to settings that differ from default", async () => {
+    nav.params = new URLSearchParams();
+    renderConfig(configRoutes(SUPERADMIN, {
         [OPS_CONFIG_PATH]: configList({
           fields: [
             configField({ value: "7.25", source: "db" }),
@@ -2869,7 +2861,7 @@ describe("the platform configuration panel", () => {
               default: "whyb-prod",
               kind: "string",
               control: control("text"),
-              ...placed("infrastructure", "storage", "Storage bucket"),
+              ...placed("files", "Main storage folder"),
             }),
           ],
         }),
@@ -2877,13 +2869,13 @@ describe("the platform configuration panel", () => {
     );
 
     const search = await screen.findByRole("searchbox", {
-      name: "Search settings, panels and credentials",
+      name: "Search settings and keys",
     });
     fireEvent.change(search, { target: { value: "bucket" } });
     expect(screen.getByRole("heading", { name: "Search results" })).toBeTruthy();
-    // The row that holds the match, opened on it; the rows without one are not drawn.
-    expect(screen.getByRole("button", { name: "Server" }).getAttribute("aria-expanded")).toBe("true");
-    expect(screen.queryByRole("button", { name: "Prices and costs" })).toBeNull();
+    // The topic that holds the match, with the setting in it; the others are not drawn.
+    expect(screen.getByRole("heading", { name: /^File storage/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open Prices" })).toBeNull();
     expect(screen.getByText("object_store_bucket")).toBeTruthy();
     expect(screen.queryByText("self_serve_inr_per_min")).toBeNull();
     expect(screen.getByRole("status").textContent).toContain("1 setting");
@@ -2898,30 +2890,29 @@ describe("the platform configuration panel", () => {
     expect(screen.getByRole("heading", { name: "Edited from default" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edited from default" }));
     expect(screen.queryByRole("heading", { name: "Edited from default" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Prices and costs" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Money" })).toBeTruthy();
   });
 
-  it("finds panels and credential names, jumps to the one picked and highlights it", async () => {
-    renderAdminPage(<OpsConfigPage />, configRoutes());
-    const search = await screen.findByRole("searchbox", {
-      name: "Search settings, panels and credentials",
-    });
+  it("finds a topic by what its panels list, and a key by its name with a way to it", async () => {
+    nav.params = new URLSearchParams();
+    renderConfig(configRoutes());
+    const search = await screen.findByRole("searchbox", { name: "Search settings and keys" });
 
     fireEvent.change(search, { target: { value: "sarvam" } });
-    const keys = await screen.findByRole("list", { name: "Places in Keys" });
-    expect(within(keys).getByText("sarvam_api_key")).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: "Places in AI models" })).getByText("Model prices")).toBeTruthy();
-
-    fireEvent.change(search, { target: { value: "cartesia" } });
-    await waitFor(() => expect(screen.getByText("cartesia_api_key")).toBeTruthy());
+    const keys = await screen.findByRole("list", { name: "Keys" });
+    expect(within(keys).getByRole("link", { name: "sarvam_api_key" }).getAttribute("href")).toBe(
+      "/admin/ops/config?credential=sarvam_api_key",
+    );
+    expect(await screen.findByRole("button", { name: "Open AI prices" })).toBeTruthy();
 
     fireEvent.change(search, { target: { value: "usd" } });
-    expect(await screen.findByText("Exchange rate (USD to INR)")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Open Published dollar rate" }));
+    expect(screen.getByRole("dialog", { name: "Published dollar rate" })).toBeTruthy();
+  });
 
-    fireEvent.change(search, { target: { value: "sarvam" } });
-    fireEvent.click(await screen.findByRole("button", { name: /sarvam_api_key/ }));
-    expect(nav.params.get("section")).toBe("credentials");
-    expect(screen.queryByRole("heading", { name: "Search results" })).toBeNull();
+  it("lands a link to a key on its row", async () => {
+    nav.params = new URLSearchParams("section=credentials&credential=sarvam_api_key");
+    renderConfig(configRoutes());
     await waitFor(() =>
       expect(document.getElementById("credential-sarvam_api_key")?.dataset.searchHit).toBe("true"),
     );
@@ -2929,16 +2920,14 @@ describe("the platform configuration panel", () => {
 
   it("lands a deep link from another screen on the panel it names (D-839)", async () => {
     nav.params = new URLSearchParams("section=language-models&panel=model_pricing");
-    renderAdminPage(<OpsConfigPage />, configRoutes());
+    renderConfig(configRoutes());
     await waitFor(() =>
       expect(document.getElementById("config-panel-model_pricing")?.dataset.searchHit).toBe("true"),
     );
   });
 
-  it("says on each folded row what it holds and what is dead or missing in it, and mounts nothing", async () => {
-    const { calls } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+  it("says on each row what is dead or missing in it, and mounts nothing", async () => {
+    const { calls } = renderConfig(configRoutes(SUPERADMIN, {
         [OPS_CONFIG_PATH]: configList({
           fields: [
             // Stored, and no longer accepted: the default runs in its place.
@@ -2951,31 +2940,31 @@ describe("the platform configuration panel", () => {
               default: null,
               kind: "string",
               control: control("text"),
-              ...placed("infrastructure", "storage", "Object storage URL"),
+              ...placed("files", "Address of our file storage"),
             }),
           ],
         }),
       }),
     );
     const said = async (name: string) =>
-      (await screen.findByRole("button", { name })).closest("[data-fold-row] > div")?.textContent;
-    expect(await said("Prices and costs")).toContain("1 to reset");
-    expect(await said("Server")).toContain("1 not set");
+      (await screen.findByRole("button", { name: `Open ${name}` })).closest("li")?.textContent;
+    expect(await said("Prices")).toContain("1 setting, 1 to reset");
+    expect(await said("File storage")).toContain("1 setting, 1 not set");
     await waitFor(async () => expect(await said("Keys")).toMatch(/\d of \d saved/));
     expect(screen.queryByText("object_store_endpoint")).toBeNull();
-    // A folded row asks for nothing that is only inside it.
+    // A row asks for nothing that is only inside it.
     expect(calls.some((call) => call.path === `${OPS_SECRETS_PATH}/kek`)).toBe(false);
   });
 
-  it("says plainly when nothing matches and suggests a section", async () => {
-    renderAdminPage(<OpsConfigPage />, configRoutes());
+  it("says plainly when nothing matches, and what to do", async () => {
+    renderConfig(configRoutes());
     const search = await screen.findByRole("searchbox", {
-      name: "Search settings, panels and credentials",
+      name: "Search settings and keys",
     });
     fireEvent.change(search, { target: { value: "zzzz" } });
-    expect(screen.getByRole("status").textContent).toContain('Nothing on this screen matches "zzzz"');
-    expect(screen.getByText(/Clear the search to see every section/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Open / })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain('Nothing here matches "zzzz"');
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear search" }).at(-1)!);
+    expect(screen.getByRole("heading", { name: "Money" })).toBeTruthy();
   });
 });
 
@@ -3013,11 +3002,9 @@ function secretInput(): HTMLInputElement {
 }
 
 describe("the credentials panel", () => {
-  beforeEach(() => openSection("credentials"));
+  beforeEach(() => openSection("keys"));
   it("never puts a credential on screen, including after a test", async () => {
-    const { container, calls } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container, calls } = renderConfig(configRoutes(SUPERADMIN, {
         [`POST ${OPS_SECRETS_PATH}/cartesia_api_key/test`]: {
           key: "cartesia_api_key",
           outcome: "accepted",
@@ -3053,9 +3040,7 @@ describe("the credentials panel", () => {
   });
 
   it("marks an unverified probe as indicative rather than authoritative", async () => {
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [`POST ${OPS_SECRETS_PATH}/cartesia_api_key/test`]: {
           key: "cartesia_api_key",
           outcome: "rejected",
@@ -3083,9 +3068,7 @@ describe("the credentials panel", () => {
   });
 
   it("refuses to report 'not installed' from a read that failed", async () => {
-    renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    renderConfig(configRoutes(SUPERADMIN, {
         [OPS_SECRETS_PATH]: problem(503, { title: "Service unavailable" }),
       }),
     );
@@ -3097,7 +3080,7 @@ describe("the credentials panel", () => {
 
   it("keeps a key being typed when a later read of the list fails, and says the read failed", async () => {
     const routes = configRoutes(SUPERADMIN);
-    renderAdminPage(<OpsConfigPage />, routes);
+    renderConfig(routes);
     fireEvent.click((await screen.findAllByRole("button", { name: /^(Save|Replace) / }))[0]!);
     fireEvent.change(screen.getByLabelText("Why"), { target: { value: "typed by hand" } });
     routes[OPS_SECRETS_PATH] = problem(503, { title: "Service unavailable" });
@@ -3109,7 +3092,7 @@ describe("the credentials panel", () => {
   });
 
   it("says when a stored credential is inert because the environment sets it", async () => {
-    const { container } = renderAdminPage(<OpsConfigPage />, configRoutes());
+    const { container } = renderConfig(configRoutes());
     await screen.findByText("sarvam_api_key");
     expect(container.textContent).toContain("SARVAM_API_KEY");
     expect(container.textContent).toContain(
@@ -3118,9 +3101,7 @@ describe("the credentials panel", () => {
   });
 
   it("sends the key-bound confirmation when installing", async () => {
-    const { calls } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { calls } = renderConfig(configRoutes(SUPERADMIN, {
         [`PUT ${OPS_SECRETS_PATH}/cartesia_api_key`]: {
           ...SECRETS_FIXTURE.secrets[0],
           version: 3,
@@ -3160,11 +3141,9 @@ describe("the credentials panel", () => {
 });
 
 describe("the key-management panel", () => {
-  beforeEach(() => openSection("credentials"));
+  beforeEach(() => openSection("keys"));
   it("tells the operator NOT to remove the retired key while any DEK is pending", async () => {
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [`${OPS_SECRETS_PATH}/kek`]: kekState({
           has_retired_kek: true,
           versions: 5,
@@ -3184,9 +3163,7 @@ describe("the key-management panel", () => {
 
   it("says who loses their password when the previous master key goes", async () => {
     // A password is hashed under the master key and moves to the new one only at a sign-in.
-    renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, { [`${OPS_SECRETS_PATH}/kek`]: kekState({ has_retired_kek: true }) }),
+    renderConfig(configRoutes(SUPERADMIN, { [`${OPS_SECRETS_PATH}/kek`]: kekState({ has_retired_kek: true }) }),
     );
     await screen.findByText("Every stored key is locked with the current master key");
     expect(
@@ -3198,9 +3175,7 @@ describe("the key-management panel", () => {
     // The platform store is fully moved; one client's integration credential is not.
     // Showing "every stored key is locked with the current master key" here is the
     // sentence that gets PLATFORM_KEK_RETIRED removed and that credential lost.
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [`${OPS_SECRETS_PATH}/kek`]: kekState({
           has_retired_kek: true,
           versions: 2,
@@ -3221,9 +3196,7 @@ describe("the key-management panel", () => {
   });
 
   it("refuses to call a rotation finished when the client walk did not complete", async () => {
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [`${OPS_SECRETS_PATH}/kek`]: kekState({
           has_retired_kek: true,
           tenant_credentials_complete: false,
@@ -3240,9 +3213,7 @@ describe("the key-management panel", () => {
   });
 
   it("names a client credential a rewrap could not open beside the platform's", async () => {
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [`POST ${OPS_SECRETS_PATH}/kek/rewrap`]: {
           examined: 2,
           rewrapped: 2,
@@ -3259,7 +3230,7 @@ describe("the key-management panel", () => {
       "Every stored key is locked with the current master key",
     );
     fireEvent.click(screen.getByRole("button", { name: /Re-lock every key/ }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = topmost();
     fireEvent.change(typed(), { target: { value: "REWRAP" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /Re-lock every key/ }));
 
@@ -3268,9 +3239,7 @@ describe("the key-management panel", () => {
   });
 
   it("names the versions a rewrap could not open rather than counting them away", async () => {
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [`POST ${OPS_SECRETS_PATH}/kek/rewrap`]: {
           examined: 4,
           rewrapped: 3,
@@ -3283,7 +3252,7 @@ describe("the key-management panel", () => {
       "Every stored key is locked with the current master key",
     );
     fireEvent.click(screen.getByRole("button", { name: /Re-lock every key/ }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = topmost();
     fireEvent.change(typed(), { target: { value: "REWRAP" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /Re-lock every key/ }));
 
@@ -3309,14 +3278,12 @@ describe("the key-management panel", () => {
    * nothing whatever about what is installed. No count, no key name, no "none found".
    */
   it("withholds both credential panels from a session without platform:secrets", async () => {
-    const { container, calls } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(OPERATOR),
+    const { container, calls } = renderConfig(configRoutes(OPERATOR),
     );
 
-    // Folded, the row says only that this account is not shown it.
-    const keys = await screen.findByRole("button", { name: "Keys" });
-    expect(keys.closest("[data-fold-row]")?.textContent).toBe("KeysNot shown to your account");
+    // The row says only that this account is not shown it.
+    const keys = await screen.findByRole("button", { name: "Open Keys" });
+    expect(keys.closest("li")?.textContent).toContain("Not shown to your account");
     fireEvent.click(keys);
     await screen.findAllByText(/does not have permission to/);
     expect(await screen.findByText("Vendor credentials.")).toBeTruthy();
@@ -3347,9 +3314,7 @@ describe("the key-management panel", () => {
    * outage sentence comes with a Retry that can only produce the 403 again.
    */
   it("renders a 403 on the credential read as a refusal, not as an outage", async () => {
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(problem(503, { title: "identity unavailable" }), {
+    const { container } = renderConfig(configRoutes(problem(503, { title: "identity unavailable" }), {
         [OPS_SECRETS_PATH]: problem(403, {
           title: "Forbidden",
           detail: "This account does not have the platform:secrets permission.",
@@ -3376,7 +3341,7 @@ describe("the key-management panel", () => {
 });
 
 describe("a model withheld on merit says so, instead of asking for a price", () => {
-  beforeEach(() => openSection("language-models"));
+  beforeEach(() => openSection("ai-prices"));
   /**
    * THE SCREEN TOLD THE FOUNDER TO DO SOMETHING THAT COULD NOT WORK.
    *
@@ -3418,9 +3383,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
   }
 
   it("does not promise that confirming a price makes it available", async () => {
-    const view = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, { [OPS_MODEL_PRICES_PATH]: withheldPrices() }),
+    const view = renderConfig(configRoutes(SUPERADMIN, { [OPS_MODEL_PRICES_PATH]: withheldPrices() }),
     );
     await screen.findByText("gpt-5.6-luna");
     expect(view.container.textContent).not.toContain(
@@ -3429,9 +3392,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
   });
 
   it("gives the ground in one plain sentence", async () => {
-    const view = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, { [OPS_MODEL_PRICES_PATH]: withheldPrices() }),
+    const view = renderConfig(configRoutes(SUPERADMIN, { [OPS_MODEL_PRICES_PATH]: withheldPrices() }),
     );
     await screen.findByText("gpt-5.6-luna");
     expect(view.container.textContent).toContain(`${WITHHELD} A price will not change that.`);
@@ -3440,9 +3401,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
   it("does not print a to-do list for a decision that was already taken", async () => {
     // "Needs a vendor key and a price" reads as two steps from available. This model is
     // not reachable at all, and saying otherwise is the same error one line up.
-    const view = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, { [OPS_MODEL_PRICES_PATH]: withheldPrices() }),
+    const view = renderConfig(configRoutes(SUPERADMIN, { [OPS_MODEL_PRICES_PATH]: withheldPrices() }),
     );
     await screen.findByText("gpt-5.6-luna");
     expect(view.container.textContent).not.toContain("Needs a vendor key");
@@ -3468,9 +3427,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
         },
       ],
     };
-    const view = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, { [OPS_MODEL_PRICES_PATH]: prices }),
+    const view = renderConfig(configRoutes(SUPERADMIN, { [OPS_MODEL_PRICES_PATH]: prices }),
     );
     await screen.findByText("gemini-3.5-flash-lite");
     expect(view.container.textContent).toContain("Not for calls: needs a price");
@@ -3501,9 +3458,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
         row("gemini-3.5-flash-lite", { price_attested: false, used_by: ["pip"] }),
       ],
     };
-    const view = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, { [OPS_MODEL_PRICES_PATH]: prices }),
+    const view = renderConfig(configRoutes(SUPERADMIN, { [OPS_MODEL_PRICES_PATH]: prices }),
     );
     await screen.findByText("gemini-3.5-flash-lite");
     const order = ["gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
@@ -3519,9 +3474,7 @@ describe("a model withheld on merit says so, instead of asking for a price", () 
     // The fix must not be "nothing ever asks for a price". A selectable model with an
     // unverified catalogue figure is exactly what the attestation flow is for.
     const base = modelPrices();
-    const view = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const view = renderConfig(configRoutes(SUPERADMIN, {
         [OPS_MODEL_PRICES_PATH]: {
           ...base,
           prices: [
@@ -3588,7 +3541,7 @@ describe("the in-call data-use record", () => {
 });
 
 describe("a first key", () => {
-  beforeEach(() => openSection("credentials"));
+  beforeEach(() => openSection("keys"));
   const fresh = (over: Partial<SecretsList["secrets"][number]>) => ({
     [OPS_SECRETS_PATH]: secretsList({
       secrets: [
@@ -3598,13 +3551,13 @@ describe("a first key", () => {
   });
 
   it("is stored without typing its name, since it replaces nothing", async () => {
-    const { calls } = renderAdminPage(<OpsConfigPage />, {
+    const { calls } = renderConfig({
       ...configRoutes(SUPERADMIN, fresh({})),
       [`PUT ${OPS_SECRETS_PATH}/gemini_api_key`]: { ...GEMINI_ROW },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Save Gemini API Key" }));
-    fireEvent.change(screen.getByLabelText(/^Key/), { target: { value: "AIza-first-key" } });
-    const form = screen.getByLabelText(/^Key/).closest("form");
+    fireEvent.change(within(topmost()).getByLabelText(/^Key/), { target: { value: "AIza-first-key" } });
+    const form = within(topmost()).getByLabelText(/^Key/).closest("form");
     if (!form) throw new Error("the form did not open");
     expect(within(form).queryByText(/to confirm/)).toBeNull();
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
@@ -3616,7 +3569,7 @@ describe("a first key", () => {
 
   it("pasted with a space at its end is known as stored once its answer was lost", async () => {
     let stored = false;
-    const { client } = renderAdminPage(<OpsConfigPage />, {
+    const { client } = renderConfig({
       ...configRoutes(SUPERADMIN, {}),
       [OPS_SECRETS_PATH]: () =>
         stored
@@ -3628,8 +3581,8 @@ describe("a first key", () => {
       },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Save Gemini API Key" }));
-    fireEvent.change(screen.getByLabelText(/^Key/), { target: { value: "AIza-first-key " } });
-    fireEvent.click(within(screen.getByLabelText(/^Key/).closest("form")!).getByRole("button", { name: "Save" }));
+    fireEvent.change(within(topmost()).getByLabelText(/^Key/), { target: { value: "AIza-first-key " } });
+    fireEvent.click(within(within(topmost()).getByLabelText(/^Key/).closest("form")!).getByRole("button", { name: "Save" }));
     await screen.findByText("We could not confirm that went through.");
     await act(async () => {
       await client.refetchQueries();
@@ -3638,26 +3591,22 @@ describe("a first key", () => {
   });
 
   it("of our own making is made here, and says where else it goes", async () => {
-    renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, fresh({ testable: false, ours_also_goes: "Put the same value on the server." })),
+    renderConfig(configRoutes(SUPERADMIN, fresh({ testable: false, ours_also_goes: "Put the same value on the server." })),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Save Gemini API Key" }));
     expect(screen.queryByRole("button", { name: /Test with the vendor/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Make one" }));
-    expect((screen.getByLabelText(/^Key/) as HTMLInputElement).value).toMatch(/^[0-9a-f]{64}$/);
+    expect((within(topmost()).getByLabelText(/^Key/) as HTMLInputElement).value).toMatch(/^[0-9a-f]{64}$/);
     expect(screen.getByRole("button", { name: /Copy new value/ })).toBeTruthy();
     expect(screen.getByText(/Put the same value on the server/)).toBeTruthy();
   });
 });
 
 describe("removing a credential", () => {
-  beforeEach(() => openSection("credentials"));
+  beforeEach(() => openSection("keys"));
 
   it("offers a quiet Remove that confirms the consequence, the typed key and the bound header", async () => {
-    const { calls, container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { calls, container } = renderConfig(configRoutes(SUPERADMIN, {
         [OPS_SECRETS_PATH]: secretsList({ secrets: [GEMINI_ROW] }),
         [`DELETE ${OPS_SECRETS_PATH}/gemini_api_key`]: {
           ...GEMINI_ROW,
@@ -3674,7 +3623,8 @@ describe("removing a credential", () => {
     expect(remove.className).not.toMatch(/(^|\s)bg-danger/);
     fireEvent.click(remove);
 
-    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(screen.getAllByRole("dialog").length).toBeGreaterThan(1));
+    const dialog = topmost();
     expect(dialog.textContent).toContain(
       "Pip, calls our own model answers and anything else on Google stop using it until a new key is added.",
     );
@@ -3690,7 +3640,7 @@ describe("removing a credential", () => {
     const write = calls.find((c) => c.method === "DELETE");
     // The literal the API owns (`secret_removal_confirmation`), not the install word.
     expect(write?.headers["X-Confirm-Action"]).toBe("remove_secret:gemini_api_key");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await backToTopic();
     // The row says it, and offers to install a new key.
     expect(await screen.findByText("Removed")).toBeTruthy();
     expect(container.textContent).toContain("3 (3 kept)");
@@ -3698,22 +3648,19 @@ describe("removing a credential", () => {
   });
 
   it("closes on Cancel without sending anything", async () => {
-    const { calls } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, { [OPS_SECRETS_PATH]: secretsList({ secrets: [GEMINI_ROW] }) }),
+    const { calls } = renderConfig(configRoutes(SUPERADMIN, { [OPS_SECRETS_PATH]: secretsList({ secrets: [GEMINI_ROW] }) }),
     );
     await screen.findByText("gemini_api_key");
     fireEvent.click(screen.getByRole("button", { name: "Remove Gemini API Key" }));
-    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(screen.getAllByRole("dialog").length).toBeGreaterThan(1));
+    const dialog = topmost();
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await backToTopic();
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 
   it("offers no Remove on a key the server environment sets, and says where to remove it", async () => {
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [OPS_SECRETS_PATH]: secretsList({
           secrets: [{ ...GEMINI_ROW, shadowed_by_env: true }],
         }),
@@ -3725,9 +3672,7 @@ describe("removing a credential", () => {
   });
 
   it("says a removed key was removed, by whom and at which version, rather than never installed", async () => {
-    const { container } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { container } = renderConfig(configRoutes(SUPERADMIN, {
         [OPS_SECRETS_PATH]: secretsList({
           secrets: [
             { ...GEMINI_ROW, installed: false, version: 3, versions: 3, last_four: "" },
@@ -3745,11 +3690,9 @@ describe("removing a credential", () => {
 });
 
 describe("resetting a setting from its row", () => {
-  beforeEach(() => openSection("billing"));
+  beforeEach(() => openSection("prices"));
   it("is offered only for a stored value, and sends the revert header against the row's tag", async () => {
-    const { calls } = renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, {
+    const { calls } = renderConfig(configRoutes(SUPERADMIN, {
         [OPS_CONFIG_PATH]: configList({
           fields: [configField({ value: "7.25", source: "db", updated_by: "Ops" })],
         }),
@@ -3765,7 +3708,8 @@ describe("resetting a setting from its row", () => {
     );
     await screen.findByText("self_serve_inr_per_min");
     fireEvent.click(screen.getByRole("button", { name: /^Reset to default:/ }));
-    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(screen.getAllByRole("dialog").length).toBeGreaterThan(1));
+    const dialog = topmost();
     // High risk: the value going back is typed, as in the form.
     const confirm = within(dialog).getByRole("button", { name: "Reset to default" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
@@ -3779,9 +3723,7 @@ describe("resetting a setting from its row", () => {
   });
 
   it("is not offered for a value that is already the default", async () => {
-    renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, { [OPS_CONFIG_PATH]: configList({ fields: [configField({ etag: '"0"' })] }) }),
+    renderConfig(configRoutes(SUPERADMIN, { [OPS_CONFIG_PATH]: configList({ fields: [configField({ etag: '"0"' })] }) }),
     );
     await screen.findByText("self_serve_inr_per_min");
     expect(screen.queryByRole("button", { name: /^Reset to default:/ })).toBeNull();
@@ -3789,13 +3731,12 @@ describe("resetting a setting from its row", () => {
   });
 
   it("is offered for a stored value the release ignores, and says the default is in use", async () => {
-    renderAdminPage(
-      <OpsConfigPage />,
-      configRoutes(SUPERADMIN, { [OPS_CONFIG_PATH]: configList({ fields: [configField({ etag: '"3"' })] }) }),
+    renderConfig(configRoutes(SUPERADMIN, { [OPS_CONFIG_PATH]: configList({ fields: [configField({ etag: '"3"' })] }) }),
     );
     await screen.findByText(/The saved choice no longer works, so the default is used/);
     fireEvent.click(screen.getByRole("button", { name: /^Reset to default:/ }));
-    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(screen.getAllByRole("dialog").length).toBeGreaterThan(1));
+    const dialog = topmost();
     expect(within(dialog).getByText(/The saved choice is taken away/)).toBeTruthy();
   });
 });

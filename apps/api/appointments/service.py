@@ -613,6 +613,29 @@ async def replan_all(session: AsyncSession, *, tenant_id: UUID, now: datetime) -
     return len(found)
 
 
+async def follow_switches(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> int:
+    """After one of the console's master switches of bookings changed (D-1403): every plan is worked
+    out again, as when the client changes its own settings, and so is the word after a visit for
+    those who came and have not had theirs. How many were looked at."""
+    looked = await replan_all(session, tenant_id=tenant_id, now=now)
+    resolved = await own.resolve(session, tenant_id=tenant_id)
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT {_COLUMNS} FROM appointments WHERE state = 'arrived' "
+                "AND arrived_at > :since AND NOT call_by_person AND call_booked_at IS NULL "
+                "AND (call_kind = 'after' OR no_call_reason IN ('over', 'off')) "
+                "ORDER BY id FOR UPDATE"
+            ),
+            {"since": now - timedelta(days=resolved.figures.after_days + 1)},
+        )
+    ).mappings()
+    came = [_row(each) for each in rows]
+    for row in came:
+        await replan(session, row, resolved, now=now)
+    return looked + len(came)
+
+
 #: At most this many of one account's bookings are planned at once; the next pass takes the rest.
 _STOPPED_AT_ONCE: Final = 500
 
@@ -1480,6 +1503,7 @@ __all__ = [
     "day_bounds",
     "edit",
     "follow_closed_days",
+    "follow_switches",
     "get",
     "keep",
     "mark_arrived",

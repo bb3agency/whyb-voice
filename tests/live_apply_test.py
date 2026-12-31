@@ -745,13 +745,13 @@ async def test_a_pending_platform_run_covers_a_clients_later_change() -> None:
 def test_the_sarvam_key_and_the_sarvam_105b_price_are_both_on_the_ops_console() -> None:
     """The founder could not find either; both are served (checked 10 Oct 2026)."""
     from apps.api.billing import rates
-    from apps.api.ops.config_catalog import PANEL_MODEL_PRICING, SECTIONS
+    from apps.api.ops.config_catalog import GROUPS
     from apps.api.ops.secret_service import manageable_secret_keys
 
     assert "sarvam_api_key" in manageable_secret_keys()
     assert "sarvam-105b" in rates.INR_PRICED_LLMS
-    # The rupee prices render inside the Model prices panel, which a served section mounts.
-    assert [s.id for s in SECTIONS if PANEL_MODEL_PRICING in s.panels_after] == ["language-models"]
+    # The rupee prices render inside the AI prices panel, which a served topic mounts.
+    assert [t.id for g in GROUPS for t in g.topics if "model_pricing" in t.panels] == ["ai-prices"]
 
 
 # ------------------------------------------------------------------ a deploy's prompt text

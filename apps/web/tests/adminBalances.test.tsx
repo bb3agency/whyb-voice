@@ -324,7 +324,7 @@ describe("how I am warned", () => {
     );
     const row = await openRow(AT_META);
     expect(row.textContent).toContain("1 setting missing");
-    const link = await screen.findByRole("link", { name: "Fill in WhatsApp business account ID" });
+    const link = await screen.findByRole("link", { name: "Fill in ID of our WhatsApp account" });
     expect(link.getAttribute("href")).toContain("setting=whatsapp_cloud_account_id");
   });
 

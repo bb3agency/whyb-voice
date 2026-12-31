@@ -126,6 +126,11 @@ NGINX_SNIPPET_DIR=${NGINX_SNIPPET_DIR:-/etc/nginx/snippets}
 # 1.25.1, and an older binary refuses the whole configuration rather than that one line.
 # Read by `preflight_plan`; the argument is at the check.
 NGINX_MIN_VERSION=${NGINX_MIN_VERSION:-1.25.1}
+# The releases that hold every fix nginx has published, on its two lines
+# (nginx.org/en/security_advisories.html, 31 Dec 2026). Raise both when that page grows. A warning
+# and not a refusal: an old nginx must not stop a fix of our own from going out.
+NGINX_PATCHED_STABLE=1.30.9
+NGINX_PATCHED_MAINLINE=1.31.11
 
 # Cloudflare publishes its edge ranges and changes them. `whyb-origin.conf` carries
 # the date it was last refreshed; past this age the deploy stops, because a stale list
@@ -516,6 +521,8 @@ preflight_plan() {
      vhost. Ubuntu 22.04 ships 1.18 and 24.04 ships 1.24, so a stock VPS needs the
      nginx.org mainline/stable repository. Do not 'fix' this by reverting the template to
      'listen 443 ssl http2' — that spelling is deprecated and warns on every reload."
+      else
+        warn_of_unpatched_nginx "$nginx_version"
       fi
     fi
 
@@ -1747,6 +1754,15 @@ web_build_matches() {
 
 # --- 8. nginx -------------------------------------------------------------------------
 
+warn_of_unpatched_nginx() {
+  local running="$1" patched="$NGINX_PATCHED_STABLE"
+  [[ "$running" == 1.31.* ]] && patched="$NGINX_PATCHED_MAINLINE"
+  [[ "$(printf '%s\n%s\n' "$patched" "$running" | sort -V | head -1)" == "$patched" ]] && return 0
+  warn "nginx is $running and its published security fixes are in $patched. No automatic update
+     brings it. When no call is on: sudo apt-get update && sudo apt-get install --only-upgrade nginx
+     && sudo nginx -t && sudo systemctl restart nginx"
+}
+
 # The origin-pull switch the installed site was rendered with, `off` where there is none. A
 # deploy that was not told it keeps it: the hand commands and the auto-deploy timer name no
 # CF_ORIGIN_PULL, and rendering `off` over `on` takes the client-certificate check off the edge.
@@ -1803,7 +1819,10 @@ render_nginx() {
   elif command -v openssl >/dev/null && ! openssl x509 -checkend 86400 -noout -in "$leaf" >/dev/null; then
     die "the certificate at $leaf has expired or expires within a day; point TLS_LIVE_DIR at a current one (DEPLOYMENT §5)"
   fi
-  export ROOT_DOMAIN TLS_LIVE_DIR ACME_WEBROOT ORIGIN_CERT_PATH ORIGIN_KEY_PATH CF_ORIGIN_PULL
+  # What this configuration is called, from its files and not the commit, so that a render of the
+  # same files is the same bytes. `check_nginx_runs` asks the running nginx for it.
+  NGINX_CONFIG_ID=$(cat "$ROOT"/infra/nginx/*.template "$ROOT"/infra/nginx/snippets/*.conf | sha256sum | cut -c1-16)
+  export ROOT_DOMAIN TLS_LIVE_DIR ACME_WEBROOT ORIGIN_CERT_PATH ORIGIN_KEY_PATH CF_ORIGIN_PULL NGINX_CONFIG_ID
 
   # Rendered under the state directory, not /tmp. With NGINX_AUTO_RELOAD unset the step
   # fails by printing `sudo install <rendered file> …` for a human, and when the deploy runs
@@ -1820,7 +1839,7 @@ render_nginx() {
   # passes `nginx -t` and rate-limits every request into the same bucket. Naming the five
   # (and the origin-pull switch) is what makes this safe.
   # shellcheck disable=SC2016  # envsubst wants the LITERAL `${NAME}` list, unexpanded
-  local subst='${ROOT_DOMAIN} ${TLS_LIVE_DIR} ${ACME_WEBROOT} ${ORIGIN_CERT_PATH} ${ORIGIN_KEY_PATH} ${CF_ORIGIN_PULL}'
+  local subst='${ROOT_DOMAIN} ${TLS_LIVE_DIR} ${ACME_WEBROOT} ${ORIGIN_CERT_PATH} ${ORIGIN_KEY_PATH} ${CF_ORIGIN_PULL} ${NGINX_CONFIG_ID}'
 
   # FIRST, and the `00-` prefix is load-bearing: `nginx.conf` includes `conf.d/*.conf` in
   # ALPHABETICAL order and `log_format` must be defined before the `access_log` that names
@@ -1952,6 +1971,29 @@ $command_list       sudo nginx -t && sudo systemctl reload nginx
   # the ERR trap with the script's own message already printed — it restores the previous
   # config before it exits, so a red banner at this step means the edge is unchanged.
   sudo -n "$NGINX_APPLY"
+  check_nginx_runs
+}
+
+# nginx takes a reload as a signal and may refuse it afterwards, for a reason `nginx -t` cannot see:
+# a rate zone given another key (31 Dec 2026). It goes on with the old configuration, and so refuses
+# the next reload too, a renewed certificate's among them. A warning and not a refusal: the site is
+# up, and stopping here would leave the rest of the release undone.
+check_nginx_runs() {
+  local running="" _
+  for _ in 1 2 3 4 5; do
+    running=$(curl -fsS --noproxy '*' --max-time 2 http://127.0.0.1/_whyb_config 2>/dev/null) || running=""
+    if [[ "$running" == "$NGINX_CONFIG_ID" ]]; then
+      log "nginx runs the configuration just installed ($running)"
+      return 0
+    fi
+    sleep 1
+  done
+  warn "NGINX STILL RUNS ITS OLD CONFIGURATION. The new one is installed and tests clean, and the
+     running nginx did not take it. Its reason:
+       sudo grep emerg /var/log/nginx/error.log | tail -3
+     A restart takes the new files. When no call is on:
+       sudo nginx -t && sudo systemctl restart nginx"
+  [[ -z "${GITHUB_ACTIONS:-}" ]] || echo "::warning title=nginx::nginx still runs its old configuration; see the deploy log."
 }
 
 # --- 9. finish ------------------------------------------------------------------------

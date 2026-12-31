@@ -148,6 +148,29 @@ async def test_an_event_typed_there_is_a_booking_only_with_a_number(google: Cale
     assert (await calendar_sync.pull(tenant_id, channel)).added == 0
 
 
+async def test_only_an_event_of_this_calendar_is_a_booking(google: Calendar) -> None:
+    """FAILS IF: anybody who sends the business an invitation has its agent ring a number."""
+    tenant_id, _, _ = await clinic(calendar=True)
+    channel = await _channel(tenant_id)
+    for said in ("needsAction", "tentative", "accepted"):
+        google.by_hand(
+            "asked",
+            summary="Ravi 98480 01212",
+            organizer={"email": "sender@example.com"},
+            attendees=[{"email": "desk@example.com", "self": True, "responseStatus": said}],
+            **times(soon()),
+        )
+        assert (await calendar_sync.pull(tenant_id, channel)).added == 0, said
+    google.by_hand(
+        "ours",
+        summary="Sita 98480 01213",
+        organizer={"email": "desk@example.com", "self": True},
+        attendees=[{"email": "guest@example.com", "responseStatus": "needsAction"}],
+        **times(soon()),
+    )
+    assert (await calendar_sync.pull(tenant_id, channel)).added == 1
+
+
 async def test_a_copy_made_there_is_another_booking(google: Calendar) -> None:
     """FAILS IF: a copied event, which carries our mark, moves the booking it was copied from."""
     tenant_id, _, _ = await clinic(calendar=True)

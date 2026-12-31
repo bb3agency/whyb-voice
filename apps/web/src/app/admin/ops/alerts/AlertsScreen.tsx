@@ -6,7 +6,7 @@ import { MailWarning } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { lastCallWords } from "@/app/admin/lastCall";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { sentenceCase } from "@/components/admin/kit";
@@ -233,7 +233,7 @@ function NotEmailed({ count }: { count: number }) {
           alert mailbox is right and that mail is going out.
         </InfoTip>
       </p>
-      <Link href={configHref("notifications", { setting: "alerts_email" })} className={SECONDARY_BUTTON_SM}>
+      <Link href={configHref({ setting: "alerts_email" })} className={SECONDARY_BUTTON_SM}>
         Check the mailbox
       </Link>
     </section>

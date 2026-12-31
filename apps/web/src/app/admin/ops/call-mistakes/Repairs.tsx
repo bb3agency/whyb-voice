@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { ClipboardCheck, ScrollText } from "lucide-react";
 
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -112,7 +112,7 @@ export function RepairsPanel({ data }: { data: Repairs }) {
         {data.on ? null : (
           <p className="mt-1 text-body text-ink">
             Automatic repairs are off, so nothing new is tried.{" "}
-            <Link href={configHref("healer")} className="font-emphasis underline underline-offset-2">
+            <Link href={configHref({ topic: "repairs" })} className="font-emphasis underline underline-offset-2">
               Open the healer&apos;s settings
             </Link>
           </p>

@@ -312,7 +312,7 @@ async def _secret_set(cloud: PipecatCloud, name: str) -> PipecatCloudSecretSetOu
     "",
     response_model=PipecatCloudOverviewOut,
     openapi_extra=permission_meta("ops:manage"),
-    summary="Where the call loop runs; on Pipecat Cloud its agent, calls, secret set and cost",
+    summary="Where our call service runs; on Pipecat Cloud its agent, calls, secret set and cost",
 )
 async def pipecat_cloud_overview(session: GlobalSession, _: Operator) -> PipecatCloudOverviewOut:
     cfg = get_settings()

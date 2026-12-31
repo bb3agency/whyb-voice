@@ -1549,9 +1549,12 @@ async def _dispatch_for_campaign(
                 plays, message = await played_message.to_play(session, campaign_id)
                 if plays and message is None:
                     # Taken away since this batch was claimed; the next tick says why.
-                    await _refuse_contact(
-                        session, contact_id, rule=played_message.MESSAGE_MISSING, prior=prior
+                    gone = (
+                        played_message.MESSAGE_MISSING
+                        if played_message.offered()
+                        else played_message.MESSAGE_CANNOT_PLAY
                     )
+                    await _refuse_contact(session, contact_id, rule=gone, prior=prior)
                     blocked += 1
                     continue
                 if (plays, message) != passed:

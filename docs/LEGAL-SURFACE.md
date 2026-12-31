@@ -944,8 +944,7 @@ claim, and this repository contradicts it in two places of its own:
   resource in the wrong region is **a residency change no code here can detect**"*. It is
   not env-only and not name-sealed as a secret, so `managed_fields()` offers it, and
   the ops console's platform configuration screen (`apps/web/src/app/admin/ops/config/`)
-  renders it in the *Voices and models* section, where `configSections.ts` places every
-  `azure_openai_` key. It is a text box.
+  renders it in the topic *Azure, the AI backup*. It is a text box.
 
 **Why the guard is not the answer and never was.** `scripts/check_model_residency.py`
 proves four things about the SOURCE — one spelling of `AZURE_LOCATION`, no `Settings`

@@ -196,7 +196,7 @@ class OwnModelReadiness:
         if not self.data_use_attested:
             steps.append(
                 "Attest that our Google project is on the paid tier with log sharing off "
-                "for caller speech (Language models, In-call data use: google; OPERATIONS "
+                "for caller speech (What AI companies do with calls: google; OPERATIONS "
                 "gate 41)."
             )
         return steps

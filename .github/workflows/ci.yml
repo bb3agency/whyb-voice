@@ -734,6 +734,10 @@ jobs:
       #
       # `apps/voice-worker` is a project with a lock of its own. Its list is read apart, because
       # pip-audit refuses one package in two lists, and both are read before the step fails.
+      #
+      # CVE-2026-137940 has no fixed Pillow (13.0.0 is the latest, 31 Dec 2026). It is a crash in
+      # `ImageMath`, which nothing here calls (`tests/ci_workflow_hardening_test.py`). Drop it the
+      # day a fixed release is out.
       - name: "pip-audit (Python deps)"
         run: |
           set -euo pipefail
@@ -744,7 +748,8 @@ jobs:
           found=0
           for list in server calls; do
             uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/$list.txt" \
-              --disable-pip --require-hashes --progress-spinner off || found=1
+              --disable-pip --require-hashes --progress-spinner off \
+              --ignore-vuln CVE-2026-137940 || found=1
           done
           exit "$found"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

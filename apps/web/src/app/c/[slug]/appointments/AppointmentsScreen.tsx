@@ -95,7 +95,7 @@ export function AppointmentsScreen({ opens = null }: { opens?: ISODate | null })
     apply: noFill,
   });
 
-  if (off) return <BookingsTurnedOff bookings={words.bookings} />;
+  if (off) return <BookingsTurnedOff bookings={words.bookings} offered={settings.data?.offered.page !== false} />;
 
   // Read live, so an open drawer follows its row; one that moved to another day keeps what it had.
   const person = open?.what === "person" ? (data?.items.find((item) => item.id === open.item.id) ?? open.item) : null;

@@ -119,8 +119,8 @@ def _unit_question(
         return None
     looks = f" Beside the attested rates they look like {CURRENCY_WORDS[likely]}." if likely else ""
     return (
-        f"{asked}{looks} Compare them with the prices in Plivo's console and set Currency of "
-        "Plivo's price list for our account in Platform configuration."
+        f"{asked}{looks} Compare them with the prices in Plivo's console and set Plivo price "
+        "list: rupees or dollars? in Platform configuration."
     )
 
 
@@ -269,7 +269,7 @@ async def _stand_down(campaign_id: UUID, *, reason: str) -> None:
             detail=(
                 f"Plivo's Lookup refused a number ({reason}), so checking campaign numbers for "
                 "landlines has stopped. Try one Indian number in Plivo's console; switch "
-                "'Check which campaign numbers are landlines' off and on to start again."
+                "'Check campaign numbers for landlines' off and on to start again."
             ),
         )
 

@@ -315,6 +315,7 @@ async def test_the_operator_panel_names_only_this_engines_hold_page(
             )
 
 
+@pytest.mark.usefixtures("tick_alone")
 async def test_a_test_call_while_held_is_refused_before_anything_is_published(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

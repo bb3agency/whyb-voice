@@ -33,7 +33,13 @@ from apps.api.agents.languages import (
 )
 from apps.api.core.platform_config import ConfigField
 from apps.api.healer.playbooks import PLAYBOOKS
-from apps.api.ops.config_catalog import CONTROL_HINTS, HIGH_RISK, ControlHint, OptionLabel
+from apps.api.ops.config_catalog import (
+    CONTROL_HINTS,
+    HIGH_RISK,
+    ControlHint,
+    OptionLabel,
+    meta_for,
+)
 
 #: Every kind the console knows how to draw. A kind outside this set is a server defect the
 #: test suite catches, never something the console has to guess about.
@@ -54,6 +60,8 @@ CONTROL_KINDS: Final[frozenset[str]] = frozenset(
         "email",
         "text",
         "date",
+        # An hour of the day in India, chosen from a list and read as "4 pm", never as 16.
+        "hour",
     }
 )
 
@@ -228,7 +236,7 @@ def control_for(field: ConfigField) -> Control:
     hint = CONTROL_HINTS.get(field.key, ControlHint())
     bounds = _constraints(field.key)
     kind = hint.kind or _derived_kind(field, bounds)
-    numeric = kind in {"number", "money_inr", "duration", "percent"}
+    numeric = kind in {"number", "money_inr", "duration", "percent", "hour"}
     minimum = bounds.get("ge", bounds.get("gt"))
     return Control(
         kind=kind,
@@ -240,7 +248,7 @@ def control_for(field: ConfigField) -> Control:
         min_length=None if numeric else bounds.get("min_length"),
         max_length=None if numeric else bounds.get("max_length"),
         pattern=None if numeric else bounds.get("pattern"),
-        placeholder=hint.placeholder,
+        placeholder=hint.placeholder or meta_for(field.key).example,
         help=hint.help,
         source=hint.source,
         multiple=hint.multiple,

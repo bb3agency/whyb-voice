@@ -32,7 +32,7 @@ import { plainWords } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { Answer } from "./Answer";
-import { configFindHref } from "./config/configSections";
+import { configFindHref } from "./config/configTopics";
 import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
 import { ToolFold, Wrong } from "./ToolFold";

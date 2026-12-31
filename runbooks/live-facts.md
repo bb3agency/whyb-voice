@@ -11,7 +11,7 @@ changes before that. You type every key yourself. Your own calls can be tested a
 3. Make an API key.
 4. Admin console, **Platform configuration**, **Keys**, **Live information on calls**: paste it into
    `brave_search_api_key`, then **Test**. The test is one real search, about half a rupee.
-5. **Platform configuration**, **Live information on calls**, **Cost of one web lookup**: the price in rupees. At $5 for
+5. **Platform configuration**, **Facts from the web**, **What one web search costs us**: the price in rupees. At $5 for
    1,000 and ₹95 a dollar that is 0.4750. Use the rate your card is charged.
 
 ### Ask Brave these two questions in writing
@@ -35,14 +35,14 @@ Testing on your own account can go on meanwhile. Wait for the answers before swi
    $29 a month. Check it at checkout before paying.
 2. The key comes from them after payment. Paste it into `open_meteo_api_key`, beside the Brave key. There is no
    Test button for this one: their key travels in the address. A test call proves it.
-3. **Weather plan, a month**: what they charge, in rupees.
+3. **What the weather costs us a month**: what they charge, in rupees.
 
 Either company works without the other. With only one set up, the agent says it cannot check the rest.
 
 ## 3. Try it on your own phone
 
 1. Calls must run on our own call loop, and the call loop must be on the same release as the API or a newer one.
-2. **Live information on calls**, **Test lookups on chosen accounts**: choose an account you own.
+2. **Live information on calls**, **Try it with these clients first**: choose an account you own.
 3. In that account: the agent, **Actions**, **Live information**: switch it on.
 4. Ring it. Ask for tomorrow's weather in a village, the gold rate today, and the date of the next festival. Then ask
    the price of something the business sells: that must come from the business, never the web.
@@ -56,17 +56,17 @@ Either company works without the other. With only one set up, the agent says it 
    to approve. Clients then get the 30 days' notice the data agreement promises.
 3. The weather data's licence (CC BY 4.0) asks for a credit. A call cannot show one, so a public page must say:
    "Weather data by Open-Meteo.com (CC BY 4.0)". It names a company, so it is yours to approve as well.
-4. Switch on **Clients have been told about lookups**, then **Look public facts up on calls**. Each owner still
+4. Switch on **Clients have been told about it**, then **Look facts up on calls**. Each owner still
    switches it on for each agent.
 
 ## Limits, all on the same page
 
 | Setting | Starts at |
 |---|---|
-| Lookups on one call | 2 |
-| Lookups for one client in a month | 300 |
-| Longest a lookup may take | 1,500 milliseconds |
-| Most to spend on web lookups in a month | ₹1,000, over every client |
+| Look-ups on one call | 2 |
+| Look-ups a month for one client | 300 |
+| Longest a look-up may take | 1,500 milliseconds |
+| Most to spend on web searches a month | ₹1,000, over every client |
 
 The cost is ours and never reaches a client's bill or allowance. At the monthly limit every lookup stops, one
 alarm is raised, and agents say they cannot check.
@@ -75,5 +75,5 @@ alarm is raised, and agents say they cannot check.
 
 - **Agents say they cannot check.** Read the panel on top of the page: the limit, a missing key or price, or the
   engine. `public_lookup_source_refused` names the company that refused us: test its key, then its credit.
-- **Stop it at once:** switch **Look public facts up on calls** off and empty the test accounts. The next call is
+- **Stop it at once:** switch **Look facts up on calls** off and empty the test accounts. The next call is
   not offered it.

@@ -1144,6 +1144,17 @@ class Settings(BaseSettings):
     #: in the ready-made Follow-ups (D-1401); each client can change its own.
     new_lead_retries: int = Field(default=2, ge=0, le=3)
     new_lead_retry_minutes: int = Field(default=60, ge=10, le=1440)
+    #: CLIENT FEATURES (D-1403): one master switch each, on the console's Client features page
+    #: (`ops/client_features`). Off stops the feature for every client at once and takes it out of
+    #: their console, with their own choices kept for when it is on again. On, each client chooses.
+    client_bookings_on: bool = True
+    client_booking_message_on: bool = True
+    client_booking_reminder_on: bool = True
+    client_booking_late_on: bool = True
+    client_booking_after_on: bool = True
+    client_new_lead_retry_on: bool = True
+    client_campaign_whatsapp_on: bool = True
+    client_played_message_on: bool = True
     #: A call-back asked for "in ten minutes" is booked at the next this many minutes of the clock
     #: (`calling_window.slot_after`, D-1163).
     callback_wait_round_minutes: int = Field(default=5, ge=1, le=30)

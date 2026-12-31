@@ -22,7 +22,7 @@
 # the alphabetical include order, which is not required by nginx (default_server is
 # explicit) but makes the intent visible in a directory listing.
 #
-# Substituted variables: ROOT_DOMAIN  ORIGIN_CERT_PATH  ORIGIN_KEY_PATH  ACME_WEBROOT
+# Substituted variables: ROOT_DOMAIN  ORIGIN_CERT_PATH  ORIGIN_KEY_PATH  ACME_WEBROOT  NGINX_CONFIG_ID
 
 server {
     listen 80 default_server;
@@ -60,6 +60,16 @@ server {
     location ^~ /.well-known/acme-challenge/ {
         root ${ACME_WEBROOT};
         default_type "text/plain";
+    }
+
+    # Which configuration this nginx RUNS, for the deploy that just installed one
+    # (`vps-deploy.sh`, `check_nginx_runs`): a refused reload leaves the old one running and tells
+    # nobody. Only this machine is answered. `if` and not `allow`, because `return` is reached
+    # before the access rules are read.
+    location = /_whyb_config {
+        if ($remote_addr !~ "^(127\.0\.0\.1|::1)$") { return 444; }
+        default_type text/plain;
+        return 200 "${NGINX_CONFIG_ID}\n";
     }
 
     # No origin allowlist include here on purpose. This block's job is to complete a TLS

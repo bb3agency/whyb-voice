@@ -202,7 +202,7 @@ interface CallsMemory {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The filters a link may name; a link that names any opens on what it names alone. */
-const LINK_FILTERS = ["status", "agent_id", "campaign_id", "inbound_line_id", "day", "test_calls"];
+const LINK_FILTERS = ["status", "agent_id", "campaign_id", "inbound_line_id", "outcome", "day", "test_calls"];
 
 /** The "From" control's value: one campaign or one Inbound line, never both. */
 type SourceChoice = { campaignId?: string; inboundLineId?: string };
@@ -280,7 +280,9 @@ export function CallsScreen({ slug }: { slug: string }) {
     setCampaignId(choice.campaignId);
     setInboundLineId(choice.inboundLineId);
   };
-  const [outcome, setOutcome] = useState<CallOutcome | undefined>(kept.outcome as CallOutcome | undefined);
+  const [outcome, setOutcome] = useState<CallOutcome | undefined>(
+    () => OUTCOMES.find(({ value }) => value === params.get("outcome"))?.value ?? (kept.outcome as CallOutcome | undefined),
+  );
   const [direction, setDirection] = useState<CallDirection | undefined>(kept.direction as CallDirection | undefined);
   const [dates, setDates] = useState<DateRange | null>(() => linkedDay(params.get("day")) ?? kept.dates ?? null);
   // On by default: a trial account has only test calls, and a log that hid every one of

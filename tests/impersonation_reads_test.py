@@ -449,6 +449,10 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "session has no business seeing: it is OUR deployment's settings, not the "
         "client's. Nothing on a client screen depends on it"
     ),
+    "/v1/ops/client-features": (
+        "the operators' own page of what clients may use, counted over every client (D-1403). A "
+        "client screen reads what is on for it from its own routes (`offered`)"
+    ),
     "/v1/ops/model-prices": (
         "the founder's attested per-model prices (D-459) — superadmin ops surface, "
         "gated on platform:config for the same reason /v1/ops/config is. A view-as "

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
@@ -170,7 +170,7 @@ export function CostPerMinuteScreen() {
       {data ? (
         <LinkRows>
           <LinkRow
-            href={configHref("billing", { setting: "call_cost_rise_pct" })}
+            href={configHref({ setting: "call_cost_rise_pct" })}
             icon={Bell}
             place="festival"
             title="Warn me when it rises"

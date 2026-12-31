@@ -588,7 +588,7 @@ The loop measures the caller's sound where the carrier's stream comes in (`carri
   nothing Pipecat passes on (`pipecat/services/sarvam/stt.py`, 1.18.0). "A voice and no words" is
   therefore counted (`wordless_sounds`) and is no state: a television is a voice.
 - It costs 0.12% of one core a call (`voice_worker/measure_line.py` measures it).
-- The thresholds are console settings (`own_loop_line_*`). Until **Let the agent say the line is bad**
+- The thresholds are console settings (`own_loop_line_*`). Until **Agents say when the line is bad**
   is on, `may_say` is false and the agent says nothing about the line. An operator sees the figures on
   the call's page, "How the call went".
 

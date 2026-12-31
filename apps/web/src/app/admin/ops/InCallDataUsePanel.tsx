@@ -27,7 +27,7 @@ export function InCallDataUsePanel({
   if (isForbidden(query.error)) {
     return (
       <WithheldPanel
-        title="In-call data use"
+        title="What AI companies do with calls"
         reason={forbiddenReason(query.error) ?? "Your admin role cannot manage platform configuration."}
         subject="Whether callers' speech may go through our own model's key, and the latest record for it."
       />
@@ -36,7 +36,7 @@ export function InCallDataUsePanel({
 
   return (
     <PanelFrame
-      title={titled ? "In-call data use" : null}
+      title={titled ? "What AI companies do with calls" : null}
       description="Our own model stays off until its company's terms are recorded here."
       info={
         <p>

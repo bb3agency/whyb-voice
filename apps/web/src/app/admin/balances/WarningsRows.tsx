@@ -9,7 +9,7 @@ import { BellRing, MessageCircle } from "lucide-react";
 import { useAdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { lookup } from "@/lib/lookup";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { FoldGroup, FoldSection, NOT_LOADED } from "@/app/c/[slug]/campaigns/FoldSection";
 import { FormEnd } from "@/components/admin/writeEnd";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -356,20 +356,20 @@ const MESSAGE_STATE: Record<WarningMessage["status"], { tone: NoticeTone; word: 
 /** Each console setting our WhatsApp needs, by the name its own screen gives it. */
 const SETTING_NAME: Record<string, { name: string; href: string }> = {
   whatsapp_provider: {
-    name: "WhatsApp provider",
-    href: configHref("notifications", { setting: "whatsapp_provider" }),
+    name: "How our WhatsApp messages are sent",
+    href: configHref({ setting: "whatsapp_provider" }),
   },
   whatsapp_cloud_access_token: {
     name: "WhatsApp access token",
-    href: configHref("credentials", { credential: "whatsapp_cloud_access_token" }),
+    href: configHref({ credential: "whatsapp_cloud_access_token" }),
   },
   whatsapp_cloud_phone_number_id: {
-    name: "WhatsApp sending number ID",
-    href: configHref("notifications", { setting: "whatsapp_cloud_phone_number_id" }),
+    name: "ID of our sending number",
+    href: configHref({ setting: "whatsapp_cloud_phone_number_id" }),
   },
   whatsapp_cloud_account_id: {
-    name: "WhatsApp business account ID",
-    href: configHref("notifications", { setting: "whatsapp_cloud_account_id" }),
+    name: "ID of our WhatsApp account",
+    href: configHref({ setting: "whatsapp_cloud_account_id" }),
   },
 };
 

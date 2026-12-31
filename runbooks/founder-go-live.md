@@ -37,10 +37,9 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
       engine > Phone carrier, **Tax Plivo adds to its prices** = 18; then on the prices screen number rent
       `carrier_number_month` ₹236 and line minute `carrier` ₹0.4437. The next morning may raise one
       `carrier_charge_variance` for calls made before the change. Clients pay and see nothing of this.
-- [ ] **7a. Right after the deploy: what Plivo counts in.** Platform configuration > Voice engine > Phone carrier:
-      **What Plivo's balance is counted in** = US dollars, and **Plivo's rupees for one dollar** = 80. Reason for both:
-      "Plivo's API said 12.5 where its console showed ₹1,000 on 19 Dec 2026". Then **What Plivo's number rents are
-      counted in** = US dollars; reason: "2.50 from the API for a number Plivo's console rents at ₹200, 19 Dec 2026".
+- [ ] **7a. Right after the deploy: what Plivo counts in.** Platform configuration > Phone carrier:
+      **Plivo balance: rupees or dollars?** = US dollars, and **Plivo's rupees for one dollar** = 80. Reason for both:
+      "Plivo's API said 12.5 where its console showed ₹1,000 on 19 Dec 2026". Then **Plivo number rent: rupees or dollars?** = US dollars; reason: "2.50 from the API for a number Plivo's console rents at ₹200, 19 Dec 2026".
       Until then the balance shows with no currency, no low-balance alarm can ring, and our number's rent reads
       "2.50 (currency not known)". Leave what call charges are counted in unset: no call has proved it yet.
 - [ ] **8. Send the loop its secret.** Ops > Pipecat Cloud: **Check the account**, then **Sync secret**.
@@ -63,8 +62,7 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
       Its web address goes last, if it was ever installed:
       `sudo rm -f /etc/nginx/conf.d/whyb-voice.conf && sudo nginx -t && sudo systemctl reload nginx`
 - [ ] **11. Plivo account.** KYC is approved. Read which kind (Phone Numbers > KYC) and the calls at once (Organization
-      settings > Account limits): business KYC allows 50, individual only 5. Below 10, set **Simultaneous calls on our call
-      loop** to it; Plivo's API does not say. Left: upgrade to Professional; add credit and balance alerts; buy one
+      settings > Account limits): business KYC allows 50, individual only 5. Below 10, set **Most calls at once on our call service** to it; Plivo's API does not say. Left: upgrade to Professional; add credit and balance alerts; buy one
       number; Organization settings > Voice settings > basic auth for recording URLs.
 - [ ] **12. Ask Plivo in writing** whether India calls are billed per 30 or per 60 seconds. On 19 Dec 2026 its plan page
       said "₹0.19 / 30 sec" and its Pricing tab "Billing interval: 60 seconds". We charge clients in 30-second steps.

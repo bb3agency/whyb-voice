@@ -203,7 +203,7 @@ def _headers(token: str, key: str, etag: str = '"0"') -> dict[str, str]:
     }
 
 
-async def test_the_setting_is_listed_in_its_section_with_a_voice_picker() -> None:
+async def test_the_setting_is_listed_in_its_topic_with_a_voice_picker() -> None:
     token = await _make_admin()
     async with _client() as http:
         body = (
@@ -211,10 +211,7 @@ async def test_the_setting_is_listed_in_its_section_with_a_voice_picker() -> Non
         ).json()
     fields = {f["key"]: f for f in body["fields"]}
     assert fields[NAME_KEY]["value"] == "Anjali"
-    assert (fields[NAME_KEY]["section"], fields[NAME_KEY]["subsection"]) == (
-        "speech",
-        "default-agent",
-    )
+    assert fields[NAME_KEY]["topic"] == "first-agent"
     voice = fields[VOICE_KEY]
     assert voice["control"]["kind"] == "entity_picker"
     assert voice["control"]["source"] == "client_voices"

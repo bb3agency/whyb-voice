@@ -16752,6 +16752,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/client-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What clients can use: each feature's switch, starting values and how many use it */
+        get: operations["read_client_features_v1_ops_client_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ops/config": {
         parameters: {
             query?: never;
@@ -17827,7 +17844,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Where the call loop runs; on Pipecat Cloud its agent, calls, secret set and cost */
+        /** Where our call service runs; on Pipecat Cloud its agent, calls, secret set and cost */
         get: operations["pipecat_cloud_overview_v1_ops_pipecat_cloud_get"];
         put?: never;
         post?: never;
@@ -23159,6 +23176,7 @@ export interface components {
             least_notice_percent: number;
             /** Messages */
             messages: components["schemas"]["BookingMessageOut"][];
+            offered: components["schemas"]["OfferedPartsOut"];
             /** Own */
             own: string[];
             /**
@@ -26421,6 +26439,8 @@ export interface components {
             /** Max Upload Bytes */
             max_upload_bytes: number;
             message: components["schemas"]["PlayedMessageOut"] | null;
+            /** Offered */
+            offered: boolean;
             /** Plays Message */
             plays_message: boolean;
             /** Step Inr */
@@ -26784,6 +26804,8 @@ export interface components {
             /** Failure */
             failure: string | null;
             made: components["schemas"]["CampaignWhatsAppMadeOut"] | null;
+            /** Offered */
+            offered: boolean;
             /**
              * Phase
              * @enum {string}
@@ -27654,6 +27676,39 @@ export interface components {
             state: "none" | "offered" | "active";
             /** Words */
             words: string[];
+        };
+        /** ClientFeatureGroupOut */
+        ClientFeatureGroupOut: {
+            /** Features */
+            features: components["schemas"]["ClientFeatureOut"][];
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** ClientFeatureOut */
+        ClientFeatureOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Line */
+            line: string;
+            /** Master */
+            master: string;
+            /** Starting */
+            starting: components["schemas"]["StartingValueOut"][];
+            /** Used By */
+            used_by: number | null;
+            /** Waits For */
+            waits_for: string | null;
+        };
+        /** ClientFeaturesOut */
+        ClientFeaturesOut: {
+            /** Days */
+            days: number;
+            /** Groups */
+            groups: components["schemas"]["ClientFeatureGroupOut"][];
         };
         /**
          * ClientFilingOut
@@ -28586,8 +28641,14 @@ export interface components {
             env_var: string;
             /** Etag */
             etag: string;
+            /** Feature */
+            feature: string | null;
+            /** Fine */
+            fine: boolean;
             /** Has Default */
             has_default: boolean;
+            /** Heading */
+            heading: string | null;
             /** Key */
             key: string;
             /** Kind */
@@ -28600,12 +28661,10 @@ export interface components {
             nullable: boolean;
             /** Options */
             options: components["schemas"]["ConfigOptionOut"][];
-            /** Section */
-            section: string;
             /** Source */
             source: string;
-            /** Subsection */
-            subsection: string;
+            /** Topic */
+            topic: string | null;
             /** Updated At */
             updated_at: string | null;
             /** Updated By */
@@ -28614,6 +28673,22 @@ export interface components {
             used_by_current_engine: boolean;
             /** Value */
             value: string | boolean | number | null;
+            /** Was */
+            was: string | null;
+        };
+        /**
+         * ConfigGroupOut
+         * @description One card of the page, in display order.
+         */
+        ConfigGroupOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Note */
+            note: string | null;
+            /** Topics */
+            topics: components["schemas"]["ConfigTopicOut"][];
         };
         /**
          * ConfigOptionOut
@@ -28654,30 +28729,12 @@ export interface components {
             config_version: number;
             /** Fields */
             fields: components["schemas"]["ConfigFieldOut"][];
+            /** Groups */
+            groups: components["schemas"]["ConfigGroupOut"][];
             /** Never Loaded */
             never_loaded: boolean;
-            /** Sections */
-            sections: components["schemas"]["ConfigSectionOut"][];
             /** Stale */
             stale: boolean;
-        };
-        /**
-         * ConfigSectionOut
-         * @description One section of the configuration screen, in display order.
-         */
-        ConfigSectionOut: {
-            /** Hint */
-            hint: string;
-            /** Id */
-            id: string;
-            /** Label */
-            label: string;
-            /** Panels After */
-            panels_after: string[];
-            /** Panels Before */
-            panels_before: string[];
-            /** Subsections */
-            subsections: components["schemas"]["ConfigSubsectionOut"][];
         };
         /** ConfigSetIn */
         ConfigSetIn: {
@@ -28686,12 +28743,40 @@ export interface components {
             /** Value */
             value: string | boolean | number | null;
         };
-        /** ConfigSubsectionOut */
-        ConfigSubsectionOut: {
+        /**
+         * ConfigTopicOut
+         * @description One row of the Configuration page: a few settings of one subject, and its panels.
+         */
+        ConfigTopicOut: {
+            /** Found By */
+            found_by: string[];
             /** Id */
             id: string;
             /** Label */
             label: string;
+            /** Line */
+            line: string;
+            /** Panels */
+            panels: string[];
+            /** Shows */
+            shows: string | null;
+            /** Switch */
+            switch: string | null;
+            warning: components["schemas"]["ConfigTopicWarningOut"] | null;
+            /** Was */
+            was: string[];
+        };
+        /**
+         * ConfigTopicWarningOut
+         * @description What a topic's row says in red while a switch in it stands on its dangerous side.
+         */
+        ConfigTopicWarningOut: {
+            /** Key */
+            key: string;
+            /** Says */
+            says: string;
+            /** When */
+            when: boolean;
         };
         /**
          * ConfigWriteOut
@@ -40244,6 +40329,23 @@ export interface components {
             studio_inr_per_min: number | string;
         };
         /**
+         * OfferedPartsOut
+         * @description The parts WHYB Voice has on. One it has off is not shown and cannot be switched on; what this
+         *     business chose for it is kept.
+         */
+        OfferedPartsOut: {
+            /** After */
+            after: boolean;
+            /** Booked */
+            booked: boolean;
+            /** Late */
+            late: boolean;
+            /** Page */
+            page: boolean;
+            /** Reminder */
+            reminder: boolean;
+        };
+        /**
          * OneCallIn
          * @description Who to call, with which agent, why, and when. Exactly one of `phone`, `lead_id` or
          *     `call_id` names the person.
@@ -48259,6 +48361,32 @@ export interface components {
             redirect_url: string;
             /** Returns Code */
             returns_code: boolean;
+        };
+        /** StartingOnlyWithOut */
+        StartingOnlyWithOut: {
+            /** Key */
+            key: string;
+            /** Values */
+            values: (boolean | number | string)[];
+        };
+        /** StartingOptionOut */
+        StartingOptionOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: boolean | number | string;
+        };
+        /** StartingValueOut */
+        StartingValueOut: {
+            /** Beside */
+            beside: boolean;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            only_with: components["schemas"]["StartingOnlyWithOut"] | null;
+            /** Options */
+            options: components["schemas"]["StartingOptionOut"][];
         };
         /** StatementListOut */
         StatementListOut: {
@@ -85720,6 +85848,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CarrierRecordingOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    read_client_features_v1_ops_client_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientFeaturesOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

@@ -73,7 +73,7 @@ Only the founder can do this: it signs him in with his own Aadhaar, and he accep
    | App ID, if it asks us to choose: letters only (Manual, step 4) | `whybvoice` |
    | Contact email | the address on our own domain |
 
-   Copy the redirect address from the console (Settings, Platform configuration, Compliance,
+   Copy the redirect address from the console (Settings, Platform configuration,
    DigiLocker) rather than from here.
 6. Do not ask for test access: "No requests of temporary access for any testing purpose" (SOP
    s.5(vi)). They may ask for a demo of the flow and test data before going live (s.5(viii)): send
@@ -88,14 +88,14 @@ are seen in public is blocked without notice (SOP s.5(xiv)).
 
 1. **The privacy notice first** (gate K-1). It must say that the owner signs in at DigiLocker, what
    DigiLocker sends us and what we keep.
-2. Settings, Platform configuration, **Compliance**: save **DigiLocker client ID**.
+2. Settings, Platform configuration, **Compliance**: save **DigiLocker: our ID**.
 3. **Keys**: save **DigiLocker client secret**.
 4. Back in Compliance, DigiLocker, press **Check now**. It asks DigiLocker for its public list of
    issuers, signed with our secret, and sends nothing about any person.
-5. Set **Owners verify through** to **DigiLocker**. It is on for every client from that moment,
+5. Set **Owners prove who they are through** to **DigiLocker**. It is on for every client from that moment,
    including those on a free trial, who could not verify until now.
 
-Off again: clear **Owners verify through**. Clients go back to the PAN card review, and an owner who
+Off again: clear **Owners prove who they are through**. Clients go back to the PAN card review, and an owner who
 is at DigiLocker at that moment is told it is not available when they return.
 
 ## First real check

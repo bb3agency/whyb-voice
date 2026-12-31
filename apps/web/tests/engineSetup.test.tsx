@@ -36,7 +36,7 @@ const AROUND = {
     permissions: ["platform:config", "platform:secrets"],
     mfa_verified: true,
   },
-  "/v1/ops/config": { fields: [], sections: [], version: 1, stale: false },
+  "/v1/ops/config": { fields: [], groups: [], version: 1, stale: false },
   "/v1/ops/secrets": { secrets: [] },
   [`${BASE}/left`]: { working: 0, routes: 0, numbers: 0 },
   [`${BASE}/carrier-balance`]: CARRIER_BALANCE,
@@ -200,8 +200,7 @@ describe("the engine set-up page", () => {
       control: { kind: "text", minimum_exclusive: false, multiple: false, risk: "low", placeholder: null },
       description: `${label}.`,
       details: null,
-      section: "voice-engine",
-      subsection: "where-it-runs",
+      topic: "our-call-service",
       engine_scope: null,
       used_by_current_engine: true,
       editable: true,
@@ -245,7 +244,7 @@ describe("the engine set-up page", () => {
       [`${BASE}/agents`]: { agents: [] },
       "/v1/ops/secrets": { secrets: [{ ...SHARED_SECRET, key: "pipecat_cloud_private_key" }] },
       "/v1/ops/config": {
-        sections: [],
+        groups: [],
         version: 1,
         stale: false,
         fields: [
@@ -636,8 +635,8 @@ describe("a step worth doing that holds nothing back", () => {
     expect(await within(step).findByText(/Calls work without this/)).toBeTruthy();
     expect(await within(step).findByText("Knowledge indexing prices")).toBeTruthy();
     // The rest of it is on the settings page, one press away.
-    expect(within(step).getByRole("link", { name: "Dashboard AI data use" }).getAttribute("href")).toContain(
-      "section=language-models",
+    expect(within(step).getByRole("link", { name: "What AI companies do with our data" }).getAttribute("href")).toBe(
+      "/admin/ops/config?panel=dashboard_data_use",
     );
   });
 });

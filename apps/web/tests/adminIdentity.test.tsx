@@ -249,7 +249,7 @@ describe("the admin nav, once the console knows who it is", () => {
       expect(navEntry(container, "Configuration")?.tagName).toBe("A"),
     );
     // The first screen of Settings, so the menu opens it too.
-    expect(navEntry(container, "Settings")?.getAttribute("href")).toBe("/admin/ops/config");
+    expect(navEntry(container, "Settings")?.getAttribute("href")).toBe("/admin/ops/features");
     expect(
       navEntry(container, "Configuration")?.getAttribute("href"),
     ).toBe("/admin/ops/config");

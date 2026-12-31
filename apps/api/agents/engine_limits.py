@@ -112,8 +112,8 @@ async def refuse_unpriced_engine(session: AsyncSession, engine: VoiceEngine) -> 
         PUBLISH_REFUSED_UNPRICED_ALARM,
         detail=(
             "A publish was refused because the voice platform's base per-minute rate is not "
-            "recorded. Record it in the ops console (Platform configuration, Voice engine, "
-            "Per-minute rates), then ask the client to publish again."
+            "recorded. Record it in the ops console (Platform configuration, "
+            "What a minute costs us), then ask the client to publish again."
         ),
         engine=engine.name,
     )

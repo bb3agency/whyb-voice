@@ -11,7 +11,7 @@ import Link from "next/link";
 import { PowerOff } from "lucide-react";
 
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { BALANCES_READ } from "@/components/admin/balances";
 import { KeepRoom, WaitingTable } from "@/components/arc/waiting";
@@ -118,7 +118,7 @@ export function BalancesScreen() {
                   <EmptyState
                     message="Services appear here once their keys are saved."
                     action={
-                      <Link href={configHref("credentials")} className={SECONDARY_BUTTON_SM}>
+                      <Link href={configHref({ topic: "keys" })} className={SECONDARY_BUTTON_SM}>
                         Save a key
                       </Link>
                     }

@@ -237,7 +237,10 @@ below**, jq, `systemd-timesyncd`
 > plus a stock `apt install nginx` produced a host that could never serve the site. A
 > stock VPS therefore needs the nginx.org mainline/stable repository, and that is now the
 > first thing §9 step 5 checks. `scripts/vps-deploy.sh::preflight_plan` refuses below
-> `NGINX_MIN_VERSION` before anything is built, migrated or swapped. **The template is
+> `NGINX_MIN_VERSION` before anything is built, migrated or swapped, and warns below
+> `NGINX_PATCHED_STABLE` / `NGINX_PATCHED_MAINLINE`, the releases that carry nginx's published
+> security fixes: nginx comes from its makers' archive, which unattended-upgrades leaves alone, so
+> a person updates it. **The template is
 > right and must not be "fixed" backwards** to `listen 443 ssl http2` — that spelling is
 > deprecated and warns on every reload, including the ones logrotate and certbot trigger.
 
@@ -1182,7 +1185,7 @@ is not to run it. Steps for all three: `runbooks/voice-worker.md`.
 ### 4f. The call loop on Pipecat Cloud
 
 The same loop, one call per instance, in Pipecat Cloud's Mumbai region (`ap-south`, arm64). Chosen
-by the console setting "Where the call loop runs" (`VOICE_WORKER_RUNS_ON`): `own_server` (default)
+by the console setting "Where our call service runs" (`VOICE_WORKER_RUNS_ON`): `own_server` (default)
 sends nothing to Pipecat Cloud; `pipecat_cloud` uses everything below. Steps:
 `runbooks/voice-worker.md`, "Start it on Pipecat Cloud"; gates P-1..P-11 in `docs/OPERATIONS.md`.
 
@@ -1230,6 +1233,8 @@ templated config), `000-default.conf` with Cloudflare Origin CA cert on
 WHYB Voice adaptations:
 1. **Four server names**: admin./app. → :3000; api. → :8000; hooks. → :8100. A server that runs our
    own call loop has a fifth, `voice.` → :8200 and :8201, in a file of its own (§4e).
+   The web hosts take reads only: nginx answers anything but a GET or HEAD itself, and no `Upgrade`
+   header reaches Next. A form sent before its page has loaded opens the page again.
 2. **hooks.whybvoice.com policy**: never maintenance-gated, never behind auth_request,
    generous webhook rate zone, `client_max_body_size` sized for transcript payloads.
    Same doctrine as their payments-webhook location: provider callbacks must land
@@ -1238,11 +1243,15 @@ WHYB Voice adaptations:
    Cloudflare ranges + `real_ip_header CF-Connecting-IP`, so rate zones and audit
    logs see real caller IPs, not CF edge IPs. (Their config lacks this; the survey
    flagged it.)
-4. **Rate zones** (ours): `auth` 20r/m · `admin_api` 900r/m · `client_api` 3000r/m (burst 240 each, above the app's own limits so the app, which answers with CORS and Retry-After, is the one that refuses) ·
-   `webhooks` 600r/m (engine events burst on campaign completion) · `worker` 1200r/m (the api
+4. **Rate zones** (ours): `auth_by_net` 20r/m · `admin_api_by_net` 900r/m · `client_api_by_net` 3000r/m (burst 240 each, above the app's own limits so the app, which answers with CORS and Retry-After, is the one that refuses) ·
+   `webhooks_by_net` 600r/m (engine events burst on campaign completion) · `worker_by_net` 1200r/m (the api
    vhost's `/v1/worker/` location: Bolna's in-call actions and caller lookups, which
-   arrive from a handful of published sending addresses) · `health` 60r/m · `browser`
-   600r/m. App-layer limits stay authoritative; nginx is edge defense.
+   arrive from a handful of published sending addresses) · `health_by_net` 60r/m · `browser_by_net`
+   600r/m. App-layer limits stay authoritative; nginx is edge defense. An IPv6 address is
+   counted as its /64, as the app counts it. The end of a name says what the zone counts by
+   (`_by_net`), and a new key takes new names: a running nginx refuses a reload that changes
+   the key of a zone it holds, though `nginx -t` passes, and goes on with its old configuration.
+   The deploy asks the running nginx which configuration it has and says so when it is another.
 
    `browser` was `default` at 90r/m, and it was refusing honest traffic: the origin's
    error log shows one operator loading one console screen filling the burst and queueing
@@ -1273,8 +1282,8 @@ WHYB Voice adaptations:
 
 7. **The live change streams need no nginx change (D-774).** `GET /v1/live` and
    `GET /v1/admin/live` are long-lived `text/event-stream` responses through the api
-   vhost's existing locations (`location /` on `client_api`, `^~ /v1/admin/` on
-   `admin_api`), exactly as the copilot stream is. They fit the config as it is because
+   vhost's existing locations (`location /` on `client_api_by_net`, `^~ /v1/admin/` on
+   `admin_api_by_net`), exactly as the copilot stream is. They fit the config as it is because
    (a) FastAPI's SSE response sets `X-Accel-Buffering: no`, which nginx honours, so nothing
    is buffered; (b) it writes a keep-alive comment on every 15 s of silence and the stream
    re-checks its caller every 20 s, both well inside the vhost's `proxy_read_timeout 60s`
@@ -1612,7 +1621,7 @@ external is marked **[edge]** and is a Cloudflare dashboard change, not a code c
   rather than a header a stranger typed), the spend cap checked pre-dispatch
   (`spend_state`, fail-closed) and the concurrency cap. Edge limits protect the box; only
   app-level caps protect *client #1 from tenant #47*, and the edge structurally cannot do
-  per-tenant at all because it keys on `$binary_remote_addr` and one SMB behind one NAT
+  per-tenant at all because it keys on the caller's address and one SMB behind one NAT
   is the ordinary case.
 - **A noisy-neighbour budget**: workers already run in Compose, so cap the ARQ worker
   concurrency rather than letting a bulk campaign saturate the host and starve the
@@ -2073,10 +2082,10 @@ facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
 | Variable | Read by | Where it comes from | What it is for |
 |---|---|---|---|
 | `ENGINE` | api, workers, voice-runtime | the VPS `.env` for where a server starts, then Switch engine in the console, whose choice wins (D-1121) | `bolna` selects `apps/api/engine/bolna.py`, `pipecat` our own loop. `thinnest` is no longer an engine: the deploy refuses a `.env` that names it (`engine_retired`, §12a). |
-| `CARRIER` | api, workers | ops console (**Phone carrier for new numbers**), default `plivo` | The carrier our own loop searches and rents NEW numbers on: `plivo` (production, D-1125) or `exotel`. A number held stays on the carrier its handle names (`pipecat:plivo:…`, D-1112). |
+| `CARRIER` | api, workers | ops console (**Phone company for new numbers**), default `plivo` | The carrier our own loop searches and rents NEW numbers on: `plivo` (production, D-1125) or `exotel`. A number held stays on the carrier its handle names (`pipecat:plivo:…`, D-1112). |
 | `PLIVO_AUTH_ID` / `PLIVO_AUTH_TOKEN` | api, workers | Plivo's console home page; the ID in Platform configuration, the token in Credentials and keys after **Test with the vendor** (`runbooks/carriers.md`, Plivo) | Our loop's numbers, dials and hand-overs on Plivo; with Bolna connected to the same account, also what ends a connected Bolna call and forwards a held line. |
-| `VOICE_WORKER_STREAM_URL` / `VOICE_WORKER_SERVICE_HOST` | api, workers | ops console (**Address of our call loop**, **Pipecat Cloud name**) | Where a call's audio is streamed: `wss://voice.<ROOT_DOMAIN>` on our own server (§4e), or Pipecat Cloud's `wss://ap-south.api.pipecat.daily.co` with our deployment's name. Read when a call is answered, so a change moves the next call. |
-| `VOICE_WORKER_RUNS_ON` / `PIPECAT_CLOUD_ENV_SET` | api, workers | ops console (**Where the call loop runs**, **Pipecat Cloud secret set of the call loop**) | `own_server` or `pipecat_cloud` (§4f); the secret set the loop on Pipecat Cloud reads. |
+| `VOICE_WORKER_STREAM_URL` / `VOICE_WORKER_SERVICE_HOST` | api, workers | ops console (**Address of our call service**, **Pipecat Cloud name**) | Where a call's audio is streamed: `wss://voice.<ROOT_DOMAIN>` on our own server (§4e), or Pipecat Cloud's `wss://ap-south.api.pipecat.daily.co` with our deployment's name. Read when a call is answered, so a change moves the next call. |
+| `VOICE_WORKER_RUNS_ON` / `PIPECAT_CLOUD_ENV_SET` | api, workers | ops console (**Where our call service runs**, **Name of our secrets at Pipecat Cloud**) | `own_server` or `pipecat_cloud` (§4f); the secret set the loop on Pipecat Cloud reads. |
 | `PIPECAT_CLOUD_PRIVATE_KEY` | api, workers | ops console Secrets | Pipecat Cloud's private API key, for the routes in §4f. Unset: the loop still takes calls, but its capacity is unread and the ops page is empty. |
 | `VOICE_WORKER_API_TOKEN` | api, workers | ops console (**Make one**), and the same value as the loop's `WORKER_API_TOKEN` (`runbooks/voice-worker.md`) | The secret the loop presents to our API, and our API to the loop (its health check and the knock that wakes it). Each call's own claim is signed with `ENGINE_INTAKE_KEK`. |
 | `BOLNA_API_KEY` | api, workers | Bolna's console, Settings → Developers, saved in our ops console after **Test with the vendor** | Absent, the Bolna engine reports itself unconfigured and cannot be switched to. The speech, model and voice keys Bolna holds for us (`SARVAM_VOICE_API_KEY`, `GEMINI_API_KEY`, `CARTESIA_API_KEY`) are saved in our console too; we put them into Bolna and an hourly check puts back any that are missing (`apps/workers/bolna_keys.py`). |
@@ -2094,7 +2103,7 @@ facts cite `bolna-findings/snapshots/2026-12-02/` (VERIFIED-VENDOR-DOCS).
 | `CALL_OPENING_WAIT_MS` | api, workers | ops console (applies to live agents), default unset | How long an opening that waits for the person's hello waits through silence before it plays (Bolna `welcome_message_delay`). Unset, the engine's own wait applies. |
 | `CALL_EARLY_ANSWERS` / `CALL_ACKNOWLEDGEMENTS` / `CALL_INTERRUPT_WORDS` | api, workers | ops console (applies to live agents); defaults on / off / 2 (1-6) | Whether replies start before the caller has finished, whether the agent says a short acknowledgement while a caller explains, and how many words a caller must say over the agent to stop it (Bolna `number_of_words_for_interruption`, one fewer). The settings a call on Bolna ignores are listed in `docs/ENGINE-PARITY.md`. |
 | `REPLY_TIME_TYPICAL_TARGET_MS` / `REPLY_TIME_SLOW_TARGET_MS` | api | ops console (applies live), added by D-896, defaults 1600 / 2200 | How long a caller should wait from the end of their speech to the first word of the actual answer (D-902; a filler line does not end it): the typical wait (median) and the slow one (p90). The admin Voice response time screen judges calls against them. |
-| `TRIAL_CALLER_NUMBER` | api | ops console (applies live), added by D-697 (9 Oct 2026), optional | The shared +91 number every free-trial test call rings from, held in our own engine account and recorded against no client. Unset, trial calling is shown as not available yet. On Bolna, while **Answer callers who ring our test numbers back** (`BOLNA_TRIAL_LINE_ANSWERS`, default off) is on, someone ringing it back hears that it only places test calls (`apps/api/campaigns/platform_line_answer.py`). |
+| `TRIAL_CALLER_NUMBER` | api | ops console (applies live), added by D-697 (9 Oct 2026), optional | The shared +91 number every free-trial test call rings from, held in our own engine account and recorded against no client. Unset, trial calling is shown as not available yet. On Bolna, while **Answer people who ring our test numbers** (`BOLNA_TRIAL_LINE_ANSWERS`, default off) is on, someone ringing it back hears that it only places test calls (`apps/api/campaigns/platform_line_answer.py`). |
 | `TRIAL_DAILY_CALL_CAP` | api | ops console (applies live), added by D-697, default 10 | Test calls one trial account may place per IST day. |
 | `TRIAL_STUDIO_MINUTES` | api | ops console (applies live), added by D-727, default 15 | Studio minutes one trial account may use on test calls before a Studio test call is refused (`trial_studio_minutes_used`); Clear test calls are unaffected. |
 | `TRIAL_CALL_MAX_SECONDS` | api | ops console (applies live), added by D-697, default 180 (60..1200) | The longest a trial test call may run. |

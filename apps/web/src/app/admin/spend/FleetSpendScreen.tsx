@@ -8,7 +8,7 @@ import { Bot, CircleAlert } from "lucide-react";
 import { StatusPill } from "@/components/admin/kit";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { PageStack, Panel } from "@/components/console/panel";
 import { EVEN_ROWS, OPEN_ALL_UNDER, RowBody } from "@/components/console/rowValue";
 import {
@@ -499,7 +499,7 @@ export function UnpricedNotice({ count }: { count: number }) {
       <p>
         Costs shown are too low until fixed.{" "}
         <Link
-          href={configHref("voice-engine", { panel: "engine_minute_price" })}
+          href={configHref({ panel: "engine_minute_price" })}
           className="font-semibold text-ink underline underline-offset-2"
         >
           Add the missing rate
@@ -508,7 +508,7 @@ export function UnpricedNotice({ count }: { count: number }) {
       <Why className="mt-1">
         <p>
           A rate or fee was not recorded, so the real costs are higher and the real margins
-          lower. The rate goes under Per-minute rates in Platform configuration.
+          lower. The rate goes under What a minute costs us in Platform configuration.
         </p>
       </Why>
     </NoticeBox>

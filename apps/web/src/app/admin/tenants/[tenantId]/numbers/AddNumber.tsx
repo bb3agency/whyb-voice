@@ -46,7 +46,7 @@ import {
 } from "@/lib/api/numbers";
 import { searchDigits } from "@/lib/api/ownNumbers";
 import { carrierRent } from "@/lib/numberDisplay";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { useLanded } from "@/app/admin/useLanded";
 
@@ -147,7 +147,7 @@ export function AddNumberDrawer({
           {places.length === 0 && (
             <NoticeBox tone="warn" title="No phone-number account is set up">
               Save the voice platform&apos;s key in{" "}
-              <Link href={configHref("credentials")} className="underline underline-offset-4">
+              <Link href={configHref({ topic: "keys" })} className="underline underline-offset-4">
                 Platform configuration
               </Link>{" "}
               first.
@@ -214,8 +214,8 @@ function FromAccount({
       {account.answering_blocked && (
         <NoticeBox tone="warn" title="Incoming calls are not ready">
           {account.answering_blocked}{" "}
-          <Link href={configHref("voice-engine")} className="underline underline-offset-4">
-            Open the engine settings
+          <Link href={configHref({ setting: "exotel_flow_id" })} className="underline underline-offset-4">
+            Open Exotel&apos;s settings
           </Link>
         </NoticeBox>
       )}

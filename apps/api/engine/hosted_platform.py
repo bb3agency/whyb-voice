@@ -231,7 +231,7 @@ def incoming_calls_blocked(engine: str) -> str | None:
     if engine == "pipecat" and cfg.carrier == "exotel" and not (cfg.exotel_flow_id or "").strip():
         return (
             "Incoming calls need one answering flow made by hand in Exotel. Make it, then save "
-            "its id under Voice engine in Platform configuration. Outgoing calls work without it."
+            "its id under Exotel in Platform configuration. Outgoing calls work without it."
         )
     return None
 

@@ -132,8 +132,10 @@ class TestWiring:
 
     def test_it_reads_the_real_rate_zone_table(self) -> None:
         zones = guard.doc_rate_zones()
-        assert zones["auth"] == "20r/m"
-        assert {"admin_api", "client_api", "webhooks", "health", "browser"} <= set(zones)
+        assert zones["auth_by_net"] == "20r/m"
+        assert {
+            f"{name}_by_net" for name in ("admin_api", "client_api", "webhooks", "health")
+        } <= set(zones)
 
 
 # ============================================================================
@@ -523,18 +525,24 @@ class TestRateZones:
         """The drift that reads as fine in review, because every name lines up."""
         self._template(
             tmp_path,
-            self._faithful().replace("zone=auth:10m rate=20r/m", "zone=auth:10m rate=200r/m"),
+            self._faithful().replace(
+                "zone=auth_by_net:10m rate=20r/m", "zone=auth_by_net:10m rate=200r/m"
+            ),
         )
         failures = guard.rate_zone_drift(root=tmp_path)
-        assert any("`auth`" in f and "20r/m" in f and "200r/m" in f for f in failures), failures
+        assert any("`auth_by_net`" in f and "20r/m" in f and "200r/m" in f for f in failures), (
+            failures
+        )
 
     def test_catches_a_zone_the_edge_does_not_define(self, tmp_path: Path) -> None:
         body = "\n".join(
-            line for line in self._faithful().splitlines() if "zone=webhooks" not in line
+            line for line in self._faithful().splitlines() if "zone=webhooks_by_net" not in line
         )
         self._template(tmp_path, body)
         failures = guard.rate_zone_drift(root=tmp_path)
-        assert any("`webhooks`" in f and "does not define it" in f for f in failures), failures
+        assert any("`webhooks_by_net`" in f and "does not define it" in f for f in failures), (
+            failures
+        )
 
     def test_a_stale_copy_in_a_hidden_directory_does_not_shadow_the_real_template(
         self, tmp_path: Path
@@ -555,7 +563,9 @@ class TestRateZones:
         stale = tmp_path / ".claude" / "worktrees" / "agent-old" / "infra" / "nginx"
         stale.mkdir(parents=True)
         (stale / guard.RATE_ZONE_TEMPLATE_NAME).write_text(
-            self._faithful().replace("zone=auth:10m rate=20r/m", "zone=auth:10m rate=1r/m"),
+            self._faithful().replace(
+                "zone=auth_by_net:10m rate=20r/m", "zone=auth_by_net:10m rate=1r/m"
+            ),
             encoding="utf-8",
         )
 

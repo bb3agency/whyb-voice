@@ -24,8 +24,9 @@ Mechanically, the expression handed to `text(...)` must be *literal-derived*:
 * a `str` constant (including implicit concatenation and triple-quoted blocks);
 * an f-string, `%`, `+`, `.format()`, `.join()`, `.strip()`-family, a conditional
   expression or a comprehension, **all of whose parts are themselves literal-derived**;
-* a name that resolves — in the enclosing function, then the module, then across a
-  `from x import Y` — to literal-derived expressions only;
+* a name that resolves — in the enclosing functions, then the module, then across a
+  `from x import Y` — to literal-derived expressions only, counting everything appended to it
+  or stored in it, and what callers pass while it may still hold a parameter;
 * a call to a function in this repo, **every `return` of which is literal-derived**;
 * a call to a declared identifier validator (`SAFE_IDENTIFIER_CALLS`), which is the one
   way a genuinely dynamic identifier may reach SQL.
@@ -57,6 +58,8 @@ WHAT THIS DELIBERATELY DOES NOT DO
   would be the same sentence, and an allowlist people skim is an allowlist people extend.
   `alembic/` is out for the same reason plus a stronger one: migrations are reviewed by
   hand as a matter of hard rule 8.
+* **`scripts/` is out of scope.** An operator or CI runs them; no request reaches them. What
+  they splice is a name read from the database's own catalogue or from the connection address.
 * **No taint tracking from request models.** That would be the stronger analysis and it is
   not the one this repo needs: the rule above is *stricter* than "no request data in SQL",
   because it refuses ALL runtime values, including ones that happen to be safe today. A
@@ -77,6 +80,7 @@ from __future__ import annotations
 import ast
 import gc
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -98,15 +102,25 @@ SQL_SINK = "text"
 #: reporting on. SQLAlchemy's own `execute` refuses a bare string, so a STRING-shaped first
 #: argument to any `.execute`/`.executemany` is a driver statement; a construct
 #: (`session.execute(select(...))`, `session.execute(text(...))`) is not, and `text()` is
-#: judged on its own. A statement whose name is a bare function PARAMETER is not
-#: recognised here — that shape does not exist in the tree, and `text()`'s call-site walk
-#: is what would have to be built for it.
+#: judged on its own. A parameter annotated `str` counts as string-shaped.
 DRIVER_EXECUTE: frozenset[str] = frozenset({"execute", "executemany"})
 
 #: Other ways SQLAlchemy will execute a string. None of these is used here and none may
 #: be: they would each be a second door this check does not watch, and "one way per
 #: problem" (CLAUDE.md) applies to doors most of all.
-FORBIDDEN_SINKS: frozenset[str] = frozenset({"exec_driver_sql", "literal_column"})
+FORBIDDEN_SINKS: frozenset[str] = frozenset({"exec_driver_sql", "literal_column", "TextClause"})
+
+#: Methods of SQLAlchemy constructs that write a string argument into the statement as it
+#: stands, so each argument is held to the rule `text()` is.
+SPLICING_METHODS: frozenset[str] = frozenset(
+    {"op", "bool_op", "prefix_with", "suffix_with", "with_hint", "with_statement_hint"}
+)
+
+#: Drivers whose statements are plain strings. In a module that imports one, whatever reaches
+#: `execute` is a statement, whether or not it looks like a string from here.
+DRIVER_MODULES: frozenset[str] = frozenset({"psycopg", "asyncpg", "psycopg2"})
+#: What such a driver also executes. Judged only beside a driver import: `httpx` has a `stream`.
+DRIVER_ONLY_EXECUTE: frozenset[str] = frozenset({"copy", "stream", "SQL"})
 
 #: Functions that turn an untrusted string into a SQL identifier or refuse. A call to one
 #: of these is literal-derived BY CONSTRUCTION, which is the only sanctioned way a runtime
@@ -132,9 +146,10 @@ _TEXT_METHODS: frozenset[str] = frozenset(
 # benefit rather than the reader's.
 _CONTAINER_BUILTINS: frozenset[str] = frozenset({"list", "tuple", "set", "sorted", "reversed"})
 
-# Mutations that append text to a list later `join`ed into SQL. Without these,
+# Mutations that add text to a container later spliced into SQL. Without these,
 # `clauses = ["a"]` followed by `clauses.append(user_input)` reads as safe.
-_LIST_GROWERS: frozenset[str] = frozenset({"append", "extend", "insert"})
+_ONE_ELEMENT_GROWERS: frozenset[str] = frozenset({"append", "appendleft", "add", "insert"})
+_MANY_ELEMENT_GROWERS: frozenset[str] = frozenset({"extend", "extendleft", "update"})
 
 
 class RawSqlError(RuntimeError):
@@ -158,6 +173,10 @@ class Finding:
         return f"{self.site}: {self.because}\n      text({self.expression})"
 
 
+type Function = ast.FunctionDef | ast.AsyncFunctionDef
+type Scope = Function | ast.Lambda | ast.ClassDef
+
+
 @dataclass(slots=True)
 class Module:
     """One parsed source file, indexed for name resolution."""
@@ -166,18 +185,78 @@ class Module:
     rel: str
     tree: ast.Module
     assignments: dict[str, list[ast.expr]] = field(default_factory=dict)
-    functions: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = field(default_factory=dict)
+    #: The definition a bare name reaches: the module-level one where there is one.
+    functions: dict[str, Function] = field(default_factory=dict)
+    #: Every definition of a name, methods and nested functions included.
+    definitions: dict[str, list[Function]] = field(default_factory=dict)
     #: local name -> dotted module path it was imported from (`from a.b import c as d`).
     imported_from: dict[str, str] = field(default_factory=dict)
     #: local name -> original name in that module.
     imported_as: dict[str, str] = field(default_factory=dict)
-    #: every function/lambda body node -> the function that owns it.
-    owner: dict[int, ast.FunctionDef | ast.AsyncFunctionDef] = field(default_factory=dict)
+    #: every node inside a function, lambda or class body -> the innermost one that owns it.
+    #: A function's defaults and decorators run outside it, so its surroundings own them.
+    owner: dict[int, Scope] = field(default_factory=dict)
     #: every node of `tree`, breadth first.
     nodes: list[ast.AST] = field(init=False)
+    #: scope id -> the nodes it owns directly.
+    owned: dict[int, list[ast.AST]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.nodes = syntax_nodes(self.tree)
+        self._index_scopes()
+        self._index_names()
+
+    def _index_scopes(self) -> None:
+        pending: list[tuple[ast.AST, Scope | None]] = [(self.tree, None)]
+        while pending:
+            node, scope = pending.pop()
+            if scope is not None:
+                self.owner[id(node)] = scope
+            self.owned.setdefault(id(scope), []).append(node)
+            inside: set[int] = set()
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                inside = {id(child) for child in node.body}
+            elif isinstance(node, ast.Lambda):
+                inside = {id(node.body)}
+            for child in ast.iter_child_nodes(node):
+                if id(child) in inside:
+                    assert isinstance(
+                        node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+                    )
+                    pending.append((child, node))
+                else:
+                    pending.append((child, scope))
+
+    def _index_names(self) -> None:
+        for node in self.nodes:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                self.definitions.setdefault(node.name, []).append(node)
+                known = self.functions.get(node.name)
+                if known is None or (id(known) in self.owner and id(node) not in self.owner):
+                    self.functions[node.name] = node
+            elif isinstance(node, ast.ImportFrom):
+                origin = _absolute_import(self.rel, node)
+                if origin is None:
+                    continue
+                for alias in node.names:
+                    local = alias.asname or alias.name
+                    self.imported_from[local] = origin
+                    self.imported_as[local] = alias.name
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    self.imported_from[alias.asname or alias.name] = alias.name
+                    self.imported_as[alias.asname or alias.name] = ""
+        _collect_bindings(self.owned.get(id(None), []), self.assignments)
+        # `global NAME` in a function writes the module's name from inside it.
+        for node in self.nodes:
+            if isinstance(node, ast.Global):
+                inner: dict[str, list[ast.expr]] = {}
+                _collect_bindings(self.owned[id(self.owner[id(node)])], inner)
+                for name in node.names:
+                    self.assignments.setdefault(name, []).extend(inner.get(name, []))
+
+    def imports_driver(self) -> bool:
+        return any(m.split(".")[0] in DRIVER_MODULES for m in self.imported_from.values())
 
 
 def _module_name(rel: str) -> str:
@@ -234,6 +313,34 @@ class _Elements(ast.expr):
         self.value = value
 
 
+class _Items(ast.expr):
+    """Synthetic node meaning "one thing `value[...]` yields": a dict's values, not its keys."""
+
+    _fields = ("value",)
+
+    def __init__(self, value: ast.expr) -> None:
+        super().__init__()
+        self.value = value
+
+
+class _Element(ast.expr):
+    """Synthetic node for one place of an unpacked value: the `where` of
+    `where, params = call_where(filters)`, whose `params` holds the caller's values."""
+
+    _fields = ("value",)
+
+    def __init__(self, value: ast.expr, index: int) -> None:
+        super().__init__()
+        self.value = value
+        self.index = index
+
+
+class _Unknown(ast.expr):
+    """Synthetic node for a binding whose value cannot be read here. Never safe."""
+
+    _fields = ()
+
+
 def _destructure(target: ast.expr, value: ast.expr) -> list[tuple[str, ast.expr]]:
     """Bind names on the left of `=` to the expressions that reach them.
 
@@ -258,8 +365,18 @@ def _destructure(target: ast.expr, value: ast.expr) -> list[tuple[str, ast.expr]
         for sub_target, sub_value in zip(target.elts, value.elts, strict=True):
             pairs.extend(_destructure(sub_target, sub_value))
         return pairs
+    if not any(isinstance(element, ast.Starred) for element in target.elts):
+        return [
+            pair
+            for index, element in enumerate(target.elts)
+            for pair in _destructure(element, _Element(value, index))
+        ]
     # Shape we cannot follow: every name takes the whole value, which `safe` will judge.
-    return [(name.id, value) for name in target.elts if isinstance(name, ast.Name)]
+    return [
+        (node.id, value)
+        for node in ast.walk(target)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+    ]
 
 
 def _destructure_iteration(target: ast.expr, iterable: ast.expr) -> list[tuple[str, ast.expr]]:
@@ -284,9 +401,7 @@ def _destructure_iteration(target: ast.expr, iterable: ast.expr) -> list[tuple[s
             # `for key, value in mapping.items()` — the two names see opposite halves.
             return [
                 *_destructure(target.elts[0], _Elements(callee.value)),
-                *_destructure(
-                    target.elts[1], ast.Subscript(value=callee.value, slice=_SAFE_LITERAL)
-                ),
+                *_destructure(target.elts[1], _Items(callee.value)),
             ]
     if isinstance(target, (ast.Tuple, ast.List)):
         return [
@@ -295,16 +410,72 @@ def _destructure_iteration(target: ast.expr, iterable: ast.expr) -> list[tuple[s
     return []
 
 
-def _collect_assignments(node: ast.stmt, into: dict[str, list[ast.expr]]) -> None:
+def _stored_in(target: ast.Subscript, value: ast.expr) -> ast.expr:
+    """What `target[...] = value` adds to its container, as a container of one."""
+    if isinstance(target.slice, ast.Slice):
+        return value
+    if isinstance(target.slice, ast.Constant) and isinstance(target.slice.value, int):
+        return ast.List(elts=[value])
+    return ast.Dict(keys=[target.slice], values=[value])
+
+
+def _collect_assignments(node: ast.AST, into: dict[str, list[ast.expr]]) -> None:
     if isinstance(node, ast.Assign):
         for target in node.targets:
+            if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
+                into.setdefault(target.value.id, []).append(_stored_in(target, node.value))
             for name, value in _destructure(target, node.value):
                 into.setdefault(name, []).append(value)
     elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
         if node.value is not None:
             into.setdefault(node.target.id, []).append(node.value)
-    elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
+    elif (isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name)) or isinstance(
+        node, ast.NamedExpr
+    ):
         into.setdefault(node.target.id, []).append(node.value)
+
+
+def _grown_by(call: ast.Call) -> tuple[str, list[ast.expr]] | None:
+    """`clauses.append(fragment)` contributes `fragment` to `clauses`."""
+    if not isinstance(call.func, ast.Attribute) or not isinstance(call.func.value, ast.Name):
+        return None
+    method, receiver = call.func.attr, call.func.value.id
+    if method in _ONE_ELEMENT_GROWERS and call.args:
+        return receiver, [ast.List(elts=[call.args[-1]])]
+    if method == "setdefault" and len(call.args) == 2:
+        return receiver, [ast.Dict(keys=[call.args[0]], values=[call.args[1]])]
+    if method in _MANY_ELEMENT_GROWERS:
+        named: list[ast.expr] = [
+            keyword.value
+            if keyword.arg is None
+            else ast.Dict(keys=[ast.Constant(value=keyword.arg)], values=[keyword.value])
+            for keyword in call.keywords
+        ]
+        return receiver, [*call.args, *named]
+    return None
+
+
+def _collect_bindings(nodes: list[ast.AST], into: dict[str, list[ast.expr]]) -> None:
+    """Every value a scope's own nodes give each name. ALL of them, not the last: a variable
+    assigned a literal on one branch and a parameter on another is unsafe, and taking the last
+    assignment would report whichever branch was written second."""
+    for node in nodes:
+        _collect_assignments(node, into)
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+            # `for k in from_binds` — an element of a safe iterable is safe.
+            for bound, value in _destructure_iteration(node.target, node.iter):
+                into.setdefault(bound, []).append(value)
+        elif isinstance(node, ast.withitem) and node.optional_vars is not None:
+            for name, value in _destructure(node.optional_vars, node.context_expr):
+                into.setdefault(name, []).append(value)
+        elif isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name:
+            into.setdefault(node.name, []).append(_Unknown())
+        elif isinstance(node, ast.MatchMapping) and node.rest:
+            into.setdefault(node.rest, []).append(_Unknown())
+        elif isinstance(node, ast.Call):
+            grown = _grown_by(node)
+            if grown is not None:
+                into.setdefault(grown[0], []).extend(grown[1])
 
 
 def load_modules(root: Path = REPO_ROOT, scan_roots: tuple[str, ...] = SCAN_ROOTS) -> list[Module]:
@@ -323,36 +494,7 @@ def load_modules(root: Path = REPO_ROOT, scan_roots: tuple[str, ...] = SCAN_ROOT
                 tree = ast.parse(source, filename=rel)
             except SyntaxError as exc:  # pragma: no cover - a broken tree fails CI anyway
                 raise RawSqlError(f"{rel}: {exc}") from exc
-            module = Module(path=path, rel=rel, tree=tree)
-            for stmt in tree.body:
-                _collect_assignments(stmt, module.assignments)
-            for node in module.nodes:
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    module.functions.setdefault(node.name, node)
-                    if id(node) in module.owner:
-                        continue  # inside a function met before, which owns all of this one
-                    for child in ast.walk(node):
-                        module.owner.setdefault(id(child), node)
-                elif isinstance(node, ast.ImportFrom):
-                    origin = _absolute_import(rel, node)
-                    if origin is None:
-                        continue
-                    for alias in node.names:
-                        local = alias.asname or alias.name
-                        module.imported_from[local] = origin
-                        module.imported_as[local] = alias.name
-                elif isinstance(node, ast.Import):
-                    for alias in node.names:
-                        module.imported_from[alias.asname or alias.name] = alias.name
-                        module.imported_as[alias.asname or alias.name] = ""
-            # Second pass: comprehension targets OUTSIDE any function are module-scope
-            # names. `_NOT_AI_UNITS = "…" + ", ".join(f"'{u}'" for u in AI_UNITS)` binds `u`
-            # here and nowhere else, and without this the constant reads as unsafe.
-            for node in module.nodes:
-                if isinstance(node, ast.comprehension) and id(node) not in module.owner:
-                    for name, value in _destructure_iteration(node.target, node.iter):
-                        module.assignments.setdefault(name, []).append(value)
-            modules.append(module)
+            modules.append(Module(path=path, rel=rel, tree=tree))
     if not modules:
         raise RawSqlError("no source files found — the scan roots are wrong")
     return modules
@@ -364,59 +506,58 @@ class Resolver:
     def __init__(self, modules: list[Module]) -> None:
         self.modules = modules
         self.by_name = {_module_name(m.rel): m for m in modules}
-        self._in_progress: set[tuple[str, str, str]] = set()
-        # Two indexes built once. Without them a single parameter query re-walked every
-        # module in the tree, and the check took 23s; the rule is unchanged, the cost is
-        # 0.8s, and a guardrail nobody waits for is a guardrail that stays in the loop.
+        self._in_progress: set[tuple[str, int, str]] = set()
+        # Indexes built once: without them a single parameter query re-walks every module.
+        # A callee imported under another name is filed under the name it was defined with.
         self._calls_by_name: dict[str, list[tuple[Module, ast.Call]]] = {}
+        self._values_by_name: dict[str, list[tuple[Module, ast.Name | ast.Attribute]]] = {}
         for module in modules:
+            callees = {id(n.func) for n in module.nodes if isinstance(n, ast.Call)}
             for node in module.nodes:
                 if isinstance(node, ast.Call):
-                    callee = node.func
-                    name = (
-                        callee.id if isinstance(callee, ast.Name) else getattr(callee, "attr", None)
-                    )
-                    if isinstance(name, str):
+                    name = self._defined_name(module, node.func)
+                    if name is not None:
                         self._calls_by_name.setdefault(name, []).append((module, node))
+                elif (
+                    isinstance(node, (ast.Name, ast.Attribute))
+                    and isinstance(node.ctx, ast.Load)
+                    and id(node) not in callees
+                ):
+                    name = self._defined_name(module, node)
+                    if name is not None:
+                        self._values_by_name.setdefault(name, []).append((module, node))
         self._locals: dict[int, dict[str, list[ast.expr]]] = {}
 
     # --- name resolution -------------------------------------------------------
 
-    def _function_of(
-        self, module: Module, node: ast.AST
-    ) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
-        return module.owner.get(id(node))
+    @staticmethod
+    def _defined_name(module: Module, callee: ast.expr) -> str | None:
+        if isinstance(callee, ast.Name):
+            return module.imported_as.get(callee.id) or callee.id
+        return callee.attr if isinstance(callee, ast.Attribute) else None
 
-    def _local_values(
-        self, func: ast.FunctionDef | ast.AsyncFunctionDef, name: str
-    ) -> list[ast.expr]:
-        """Every value assigned to `name` anywhere in `func`. ALL of them, not the last:
-        a variable assigned a literal on one branch and a parameter on another is unsafe,
-        and taking the last assignment would report whichever branch was written second."""
-        cached = self._locals.get(id(func))
-        if cached is not None:
-            return cached.get(name, [])
-        found: dict[str, list[ast.expr]] = {}
-        for node in ast.walk(func):
-            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-                _collect_assignments(node, found)
-            elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
-                # `for k in from_binds` — an element of a safe iterable is safe.
-                for bound, value in _destructure_iteration(node.target, node.iter):
-                    found.setdefault(bound, []).append(value)
-            elif isinstance(node, ast.withitem) and isinstance(node.optional_vars, ast.Name):
-                found.setdefault(node.optional_vars.id, []).append(node.context_expr)
-            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-                # `clauses.append(fragment)` contributes `fragment` to `clauses`.
-                receiver = node.func.value
-                if node.func.attr in _LIST_GROWERS and isinstance(receiver, ast.Name):
-                    for argument in node.args:
-                        found.setdefault(receiver.id, []).append(argument)
-        self._locals[id(func)] = found
-        return found.get(name, [])
+    def _local_values(self, module: Module, scope: Scope, name: str) -> list[ast.expr]:
+        cached = self._locals.get(id(scope))
+        if cached is None:
+            cached = {}
+            _collect_bindings(module.owned.get(id(scope), []), cached)
+            for node in module.nodes:
+                # `nonlocal x` in a nested function writes this scope's `x`.
+                if isinstance(node, ast.Nonlocal):
+                    inner = module.owner[id(node)]
+                    if module.owner.get(id(inner)) is scope:
+                        written: dict[str, list[ast.expr]] = {}
+                        _collect_bindings(module.owned[id(inner)], written)
+                        for changed in node.names:
+                            cached.setdefault(changed, []).extend(written.get(changed, []))
+            self._locals[id(scope)] = cached
+        return cached.get(name, [])
 
-    def _is_parameter(self, func: ast.FunctionDef | ast.AsyncFunctionDef, name: str) -> bool:
-        args = func.args
+    @staticmethod
+    def _is_parameter(scope: Scope, name: str) -> bool:
+        if isinstance(scope, ast.ClassDef):
+            return False
+        args = scope.args
         every = [*args.posonlyargs, *args.args, *args.kwonlyargs]
         if args.vararg is not None:
             every.append(args.vararg)
@@ -424,14 +565,87 @@ class Resolver:
             every.append(args.kwarg)
         return any(a.arg == name for a in every)
 
+    @staticmethod
+    def _parameter_replaced(scope: Scope, node: ast.Name) -> bool:
+        """Has a statement every path runs replaced this parameter before `node` reads it?
+
+        `table = _identifier(table)` at the top of a function does. `if not order: order =
+        "created_at"` does not: the caller's value still arrives on the other branch."""
+        if not isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return False
+        for statement in scope.body:
+            if (statement.end_lineno or 0) >= node.lineno:
+                return False
+            if isinstance(statement, (ast.Assign, ast.AnnAssign)):
+                bound: dict[str, list[ast.expr]] = {}
+                _collect_assignments(statement, bound)
+                stored = {
+                    n.id
+                    for n in ast.walk(statement)
+                    if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+                }
+                if node.id in bound and node.id in stored:
+                    return True
+        return False
+
+    def _bindings(
+        self, node: ast.Name, module: Module
+    ) -> tuple[Function | None, list[ast.expr], Module, str] | None:
+        """Where `node`'s name is bound: the function it is still a PARAMETER of (its callers
+        decide that half), every value assigned to it, the module those values are read in, and
+        the name there. None when the name does not resolve or is a lambda's parameter."""
+        scope = module.owner.get(id(node))
+        innermost = True
+        while scope is not None:
+            # A class body's names are not visible from the functions inside it.
+            if innermost or not isinstance(scope, ast.ClassDef):
+                values = self._local_values(module, scope, node.id)
+                if self._is_parameter(scope, node.id):
+                    if isinstance(scope, ast.Lambda):
+                        return None
+                    assert not isinstance(scope, ast.ClassDef)
+                    if not self._parameter_replaced(scope, node):
+                        return scope, values, module, node.id
+                if values:
+                    return None, values, module, node.id
+            innermost = False
+            scope = module.owner.get(id(scope))
+        module_values = module.assignments.get(node.id)
+        if module_values:
+            return None, module_values, module, node.id
+        imported = self._resolve_import(module, node.id)
+        if imported is not None:
+            origin, original = imported
+            values = origin.assignments.get(original, [])
+            if values:
+                return None, values, origin, original
+        return None
+
     def _resolve_import(self, module: Module, name: str) -> tuple[Module, str] | None:
-        target = module.imported_from.get(name)
+        """The module that DEFINES an imported name, through any package that re-exports it."""
+        seen: set[tuple[str, str]] = set()
+        while (module.rel, name) not in seen:
+            seen.add((module.rel, name))
+            target = module.imported_from.get(name)
+            origin = self.by_name.get(target) if target is not None else None
+            if origin is None:
+                return None
+            original = module.imported_as.get(name) or name
+            if original in origin.functions or original in origin.assignments:
+                return origin, original
+            module, name = origin, original
+        return None
+
+    def _module_alias(self, module: Module, node: ast.expr) -> Module | None:
+        """The module `plans` names after `from apps.api.billing import plans`."""
+        if not isinstance(node, (ast.Name, ast.Attribute)):
+            return None
+        dotted = ast.unparse(node)
+        target = module.imported_from.get(dotted)
         if target is None:
             return None
-        origin = self.by_name.get(target)
-        if origin is None:
-            return None
-        return origin, module.imported_as.get(name) or name
+        original = module.imported_as.get(dotted)
+        return self.by_name.get(f"{target}.{original}" if original else target)
 
     # --- the rule ---------------------------------------------------------------
 
@@ -444,6 +658,7 @@ class Resolver:
         if isinstance(node, ast.JoinedStr):
             return all(
                 self.safe(part.value, module)
+                and (part.format_spec is None or self.safe(part.format_spec, module))
                 for part in node.values
                 if isinstance(part, ast.FormattedValue)
             )
@@ -454,21 +669,26 @@ class Resolver:
         if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
             return all(self.safe(elt, module) for elt in node.elts)
         if isinstance(node, ast.Dict):
-            # The VALUES: `safe(d)` is asked when something indexes `d`. Iteration asks
-            # `_safe_elements`, which reads the keys instead.
-            return all(self.safe(value, module) for value in node.values)
+            # Both halves: asked bare, nobody has said which of them reaches the text.
+            return self._safe_elements(node, module) and self._safe_items(node, module)
         if isinstance(node, (ast.GeneratorExp, ast.ListComp, ast.SetComp)):
             return self.safe(node.elt, module)
         if isinstance(node, ast.DictComp):
+            return self.safe(node.key, module) and self.safe(node.value, module)
+        if isinstance(node, ast.NamedExpr):
             return self.safe(node.value, module)
         if isinstance(node, _Elements):
             return self._safe_elements(node.value, module)
+        if isinstance(node, _Items):
+            return self._safe_items(node.value, module)
+        if isinstance(node, _Element):
+            return self._safe_element(node.value, node.index, module)
         if isinstance(node, ast.Starred):
             return self.safe(node.value, module)
         if isinstance(node, ast.Subscript):
             # Indexing a container of literals yields a literal. The INDEX is irrelevant:
             # whatever it selects, every element was written here.
-            return self.safe(node.value, module)
+            return self._safe_items(node.value, module)
         if isinstance(node, ast.Call):
             return self._safe_call(node, module)
         if isinstance(node, ast.Name):
@@ -479,25 +699,19 @@ class Resolver:
     def _safe_elements(self, node: ast.expr, module: Module) -> bool:
         """True when everything ITERATING `node` yields was typed in this repository."""
         if isinstance(node, ast.Dict):
-            return all(key is not None and self.safe(key, module) for key in node.keys)
+            return all(
+                self.safe(key, module) if key is not None else self._safe_elements(value, module)
+                for key, value in zip(node.keys, node.values, strict=True)
+            )
         if isinstance(node, ast.DictComp):
             return self.safe(node.key, module)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             if node.func.attr == "keys":
                 return self._safe_elements(node.func.value, module)
             if node.func.attr == "values":
-                return self.safe(node.func.value, module)
+                return self._safe_items(node.func.value, module)
         if isinstance(node, ast.Name):
-            values = self._values_of(node, module)
-            if values is not None:
-                key = (module.rel, "<elements>", node.id)
-                if key in self._in_progress:
-                    return True
-                self._in_progress.add(key)
-                try:
-                    return all(self._safe_elements(value, module) for value in values)
-                finally:
-                    self._in_progress.discard(key)
+            return self._safe_bound(node, module, "elements")
         if isinstance(node, _Elements):
             # Iterating an iterable of iterables. Both levels hold our own text or neither.
             return self._safe_elements(node.value, module)
@@ -505,30 +719,56 @@ class Resolver:
         # "every element is ours" for those shapes.
         return self.safe(node, module)
 
+    def _safe_items(self, node: ast.expr, module: Module) -> bool:
+        """True when everything INDEXING `node` yields was typed in this repository."""
+        if isinstance(node, ast.Dict):
+            return all(
+                self.safe(value, module) if key is not None else self._safe_items(value, module)
+                for key, value in zip(node.keys, node.values, strict=True)
+            )
+        if isinstance(node, ast.DictComp):
+            return self.safe(node.value, module)
+        if isinstance(node, ast.IfExp):
+            return self._safe_items(node.body, module) and self._safe_items(node.orelse, module)
+        if isinstance(node, ast.Name):
+            return self._safe_bound(node, module, "items")
+        return self.safe(node, module)
+
+    def _safe_element(self, node: ast.expr, index: int, module: Module) -> bool:
+        """True when place `index` of the sequence `node` was typed in this repository."""
+        if isinstance(node, (ast.Tuple, ast.List)) and not any(
+            isinstance(element, ast.Starred) for element in node.elts
+        ):
+            return index < len(node.elts) and self.safe(node.elts[index], module)
+        if isinstance(node, ast.IfExp):
+            return self._safe_element(node.body, index, module) and self._safe_element(
+                node.orelse, index, module
+            )
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and self._bindings(node.func, module) is None
+        ):
+            targets = self._lookup_functions(module, node.func.id)
+            if targets:
+                return all(
+                    self._returns_safe(origin, definition, index) for origin, definition in targets
+                )
+        # Iterated rather than indexed: unpacking a dict yields its keys.
+        return self._safe_elements(node, module)
+
     def _values_of(self, node: ast.Name, module: Module) -> list[ast.expr] | None:
         """Every expression `node` could hold, or None when the name does not resolve."""
-        func = self._function_of(module, node)
-        if func is not None:
-            local = self._local_values(func, node.id)
-            if local:
-                return local
-        module_values = module.assignments.get(node.id)
-        if module_values:
-            return module_values
-        imported = self._resolve_import(module, node.id)
-        if imported is not None:
-            origin, original = imported
-            values = origin.assignments.get(original)
-            if values:
-                return values
-        return None
+        found = self._bindings(node, module)
+        return None if found is None else found[1]
 
     def _safe_call(self, node: ast.Call, module: Module) -> bool:
         func = node.func
         if isinstance(func, ast.Attribute) and func.attr in _TEXT_METHODS:
+            judge = self._safe_elements if func.attr == "join" else self.safe
             return (
                 self.safe(func.value, module)
-                and all(self.safe(a, module) for a in node.args)
+                and all(judge(a, module) for a in node.args)
                 and all(self.safe(k.value, module) for k in node.keywords)
             )
         # PLAIN NAMES ONLY from here. `obj.plan_in_effect_sql(...)` and
@@ -544,28 +784,34 @@ class Resolver:
         if name in SAFE_IDENTIFIER_CALLS:
             return True
         if name in _CONTAINER_BUILTINS:
-            return all(self.safe(a, module) for a in node.args)
-        target = self._lookup_function(module, name)
-        if target is None:
-            return False
-        origin, definition = target
-        return self._returns_safe(origin, definition)
+            return all(self._safe_elements(a, module) for a in node.args)
+        if self._bindings(func, module) is not None:
+            return False  # a variable or parameter holding a function we cannot see
+        targets = self._lookup_functions(module, name)
+        return bool(targets) and all(self._returns_safe(m, d) for m, d in targets)
 
-    def _lookup_function(
-        self, module: Module, name: str
-    ) -> tuple[Module, ast.FunctionDef | ast.AsyncFunctionDef] | None:
-        local = module.functions.get(name)
-        if local is not None:
-            return module, local
-        imported = self._resolve_import(module, name)
-        if imported is None:
-            return None
-        origin, original = imported
-        definition = origin.functions.get(original)
-        return None if definition is None else (origin, definition)
+    def _lookup_functions(self, module: Module, name: str) -> list[tuple[Module, Function]]:
+        """Every definition a bare `name` can reach from `module`; methods cannot be reached
+        that way."""
+        origin, original = module, name
+        if name not in module.functions:
+            imported = self._resolve_import(module, name)
+            if imported is None:
+                return []
+            origin, original = imported
+        return [
+            (origin, definition)
+            for definition in origin.definitions.get(original, [])
+            if not self._is_method(origin, definition)
+        ]
 
-    def _returns_safe(self, module: Module, func: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-        key = (module.rel, func.name, "<return>")
+    @staticmethod
+    def _is_method(module: Module, func: Function) -> bool:
+        return isinstance(module.owner.get(id(func)), ast.ClassDef)
+
+    def _returns_safe(self, module: Module, func: Function, place: int | None = None) -> bool:
+        """Every value `func` returns, or that value's `place` when the call is unpacked."""
+        key = (module.rel, id(func), f"<return {place}>")
         if key in self._in_progress:
             # Recursion: assume safe on the back-edge; the base case decides.
             return True
@@ -574,95 +820,105 @@ class Resolver:
             returns = [
                 node.value
                 for node in ast.walk(func)
-                if isinstance(node, ast.Return) and node.value is not None
+                if isinstance(node, (ast.Return, ast.Yield, ast.YieldFrom))
+                and node.value is not None
             ]
             if not returns:
                 return False
-            return all(self.safe(value, module) for value in returns)
+            if place is None:
+                return all(self.safe(value, module) for value in returns)
+            return all(self._safe_element(value, place, module) for value in returns)
         finally:
             self._in_progress.discard(key)
 
     def _safe_name(self, node: ast.Name, module: Module) -> bool:
-        func = self._function_of(module, node)
-        if func is not None:
-            locals_ = self._local_values(func, node.id)
-            if locals_:
-                key = (module.rel, func.name, node.id)
-                if key in self._in_progress:
-                    return True
-                self._in_progress.add(key)
-                try:
-                    if not all(self.safe(value, module) for value in locals_):
-                        return False
-                finally:
-                    self._in_progress.discard(key)
-                # A name may be BOTH assigned and a parameter (`table = _identifier(table)`).
-                # The assignments decided it; the parameter is shadowed from here on.
-                return True
-            if self._is_parameter(func, node.id):
-                return self._callers_pass_safe_values(module, func, node.id)
-        module_values = module.assignments.get(node.id)
-        if module_values:
-            key = (module.rel, "<module>", node.id)
-            if key in self._in_progress:
-                return True
-            self._in_progress.add(key)
-            try:
-                return all(self.safe(value, module) for value in module_values)
-            finally:
-                self._in_progress.discard(key)
-        imported = self._resolve_import(module, node.id)
-        if imported is not None:
-            origin, original = imported
-            values = origin.assignments.get(original)
-            if values:
-                key = (origin.rel, "<module>", original)
-                if key in self._in_progress:
-                    return True
-                self._in_progress.add(key)
-                try:
-                    return all(self.safe(value, origin) for value in values)
-                finally:
-                    self._in_progress.discard(key)
-            definition = origin.functions.get(original)
-            if definition is not None:
-                return self._returns_safe(origin, definition)
-        return False
+        if self._bindings(node, module) is None:
+            targets = self._lookup_functions(module, node.id)
+            return bool(targets) and all(self._returns_safe(m, d) for m, d in targets)
+        return self._safe_bound(node, module, "text")
+
+    def _safe_bound(self, node: ast.Name, module: Module, asked: str) -> bool:
+        """Is everything `node`'s name can hold ours: what its function's callers pass, and
+        what is assigned to it? `asked` says which half of a dict matters."""
+        found = self._bindings(node, module)
+        if found is None:
+            return False
+        parameter_of, values, origin, name = found
+        if parameter_of is not None and not self._callers_pass_safe_values(
+            origin, parameter_of, name, asked
+        ):
+            return False
+        judge = self._judge(asked)
+        # Keyed on the list of bindings itself, so two scopes that share a name stay apart.
+        key = (origin.rel, id(values), f"{asked}:{name}")
+        if key in self._in_progress:
+            return True
+        self._in_progress.add(key)
+        try:
+            return all(judge(value, origin) for value in values)
+        finally:
+            self._in_progress.discard(key)
+
+    def _judge(self, asked: str) -> Callable[[ast.expr, Module], bool]:
+        return {"text": self.safe, "elements": self._safe_elements, "items": self._safe_items}[
+            asked
+        ]
 
     # --- the interprocedural half ------------------------------------------------
 
     def _callers_pass_safe_values(
-        self, module: Module, func: ast.FunctionDef | ast.AsyncFunctionDef, param: str
+        self, module: Module, func: Function, param: str, asked: str = "text"
     ) -> bool:
         """`param` is spliced into SQL. Its safety lives at the call sites, so go there.
 
         A function nobody calls answers False: an unreachable splice is not proof of
-        anything, and the day somebody calls it the argument goes unchecked.
+        anything, and the day somebody calls it the argument goes unchecked. So does one that
+        is handed about as a value, because whoever calls it then is not to be found by name.
         """
-        key = (module.rel, func.name, param)
+        key = (module.rel, id(func), f"{asked}:{param}")
         if key in self._in_progress:
             return True
         self._in_progress.add(key)
         try:
             index = self._parameter_index(func, param)
-            has_default = self._default_for(func, param)
-            calls = list(self.call_sites(module, func))
-            if not calls:
+            default = self._default_for(func, param)
+            calls = self.call_sites(module, func)
+            if not calls or self._handed_about(module, func):
                 return False
+            bound = self._is_method(module, func) and not any(
+                isinstance(d, ast.Name) and d.id == "staticmethod" for d in func.decorator_list
+            )
+            if bound and index is not None:
+                index -= 1  # `self` or `cls`, which the call does not write
+            judge = self._judge(asked)
             for caller, call in calls:
+                if self._splats_into(call, index, param):
+                    return False
                 argument = self._argument_for(call, index, param)
                 if argument is None:
-                    if has_default is None:
-                        # Bound by **kwargs or a star-args splat we cannot follow.
+                    if default is None or not judge(default, module):
                         return False
-                    if not self.safe(has_default, module):
-                        return False
-                    continue
-                if not self.safe(argument, caller):
+                elif not judge(argument, caller):
                     return False
             return True
         finally:
             self._in_progress.discard(key)
+
+    def _handed_about(self, module: Module, func: Function) -> bool:
+        return any(
+            self._reaches(candidate, node, module, func)
+            for candidate, node in self._values_by_name.get(func.name, ())
+            if not (isinstance(node, ast.Name) and self._bindings(node, candidate) is not None)
+        )
+
+    @staticmethod
+    def _splats_into(call: ast.Call, index: int | None, param: str) -> bool:
+        """Could a `*args` or `**kwargs` we cannot read carry `param`?"""
+        if any(keyword.arg == param for keyword in call.keywords):
+            return False
+        if any(keyword.arg is None for keyword in call.keywords):
+            return True
+        return index is not None and any(isinstance(a, ast.Starred) for a in call.args[: index + 1])
 
     @staticmethod
     def _parameter_index(func: ast.FunctionDef | ast.AsyncFunctionDef, param: str) -> int | None:
@@ -689,48 +945,75 @@ class Resolver:
         for keyword in call.keywords:
             if keyword.arg == param:
                 return keyword.value
-            if keyword.arg is None:
-                return None  # `**kwargs` — we cannot see what it carries.
-        if index is not None and index < len(call.args):
-            argument = call.args[index]
-            return None if isinstance(argument, ast.Starred) else argument
+        if index is not None and 0 <= index < len(call.args):
+            return call.args[index]
         return None
 
-    def call_sites(
-        self, module: Module, func: ast.FunctionDef | ast.AsyncFunctionDef
-    ) -> list[tuple[Module, ast.Call]]:
-        """Every call of `func` in the scanned tree, resolved through imports rather than
-        matched on the bare name: two helpers may share a name and only one is this one.
+    def _reaches(self, candidate: Module, node: ast.expr, module: Module, func: Function) -> bool:
+        """Can `node`, a callee or a value, be `func`?"""
+        if isinstance(node, ast.Name):
+            return any(d is func for _, d in self._lookup_functions(candidate, node.id))
+        assert isinstance(node, ast.Attribute)
+        if self._is_method(module, func):
+            return True  # any object may be the one: one more argument is read, none is missed
+        origin = self._module_alias(candidate, node.value)
+        if origin is None:
+            return False
+        if node.attr in origin.functions:
+            return origin is module
+        reexported = self._resolve_import(origin, node.attr)
+        return reexported is not None and reexported[0] is module
 
-        The name index includes ATTRIBUTE calls, which `_safe_call` deliberately refuses to
-        resolve. The asymmetry is intentional and points the safe way: over-including a call
-        site means checking one more argument, while over-resolving a callee means trusting
-        one more function.
-        """
-        found: list[tuple[Module, ast.Call]] = []
-        for candidate, node in self._calls_by_name.get(func.name, ()):
-            resolved = self._lookup_function(candidate, func.name)
-            if resolved is not None and resolved[1] is func:
-                found.append((candidate, node))
-        return found
+    def call_sites(self, module: Module, func: Function) -> list[tuple[Module, ast.Call]]:
+        """Every call of `func` in the scanned tree, resolved through imports, aliases and
+        module attributes rather than matched on the bare name: two helpers may share a name
+        and only one is this one."""
+        return [
+            (candidate, node)
+            for candidate, node in self._calls_by_name.get(func.name, ())
+            if self._reaches(candidate, node.func, module, func)
+        ]
 
 
 def sql_sites(module: Module) -> list[ast.Call]:
     """Every `text(...)` call, and every driver `.execute` handed a string, with its
     statement as the first argument."""
     resolver: Resolver | None = None
+    driver = module.imports_driver()
     sites: list[ast.Call] = []
     for node in module.nodes:
         if isinstance(node, ast.Call) and node.args:
             callee = node.func
             name = callee.id if isinstance(callee, ast.Name) else getattr(callee, "attr", None)
-            if name == SQL_SINK:
+            if name == SQL_SINK or (driver and name in DRIVER_ONLY_EXECUTE):
                 sites.append(node)
+            elif isinstance(callee, ast.Attribute) and name in SPLICING_METHODS:
+                sites.extend(ast.copy_location(ast.Call(callee, [a], []), node) for a in node.args)
             elif isinstance(callee, ast.Attribute) and name in DRIVER_EXECUTE:
                 resolver = resolver or Resolver([module])
-                if _string_shaped(node.args[0], module, resolver):
+                if _string_shaped(node.args[0], module, resolver) or (
+                    driver and not _is_construct(node.args[0], module)
+                ):
                     sites.append(node)
     return sites
+
+
+def _annotation(node: ast.expr, module: Module) -> str | None:
+    """How the parameter `node` names is annotated, when it names one."""
+    scope = module.owner.get(id(node))
+    if not isinstance(node, ast.Name) or not isinstance(
+        scope, (ast.FunctionDef, ast.AsyncFunctionDef)
+    ):
+        return None
+    for arg in [*scope.args.posonlyargs, *scope.args.args, *scope.args.kwonlyargs]:
+        if arg.arg == node.id and arg.annotation is not None:
+            return ast.unparse(arg.annotation)
+    return None
+
+
+def _is_construct(node: ast.expr, module: Module) -> bool:
+    """A statement built by a call is judged where its text is; so is a `TextClause` handed on."""
+    return isinstance(node, ast.Call) or _annotation(node, module) == "TextClause"
 
 
 def _string_shaped(node: ast.expr, module: Module, resolver: Resolver, depth: int = 0) -> bool:
@@ -755,6 +1038,8 @@ def _string_shaped(node: ast.expr, module: Module, resolver: Resolver, depth: in
             node.func.value, module, resolver, depth + 1
         )
     if isinstance(node, ast.Name):
+        if _annotation(node, module) == "str":
+            return True
         values = resolver._values_of(node, module) or []
         return any(_string_shaped(value, module, resolver, depth + 1) for value in values)
     return False
@@ -784,8 +1069,15 @@ def disguised_sink_uses(modules: list[Module]) -> list[str]:
     """Spellings of a sink that `sql_sites` cannot see."""
     offenders: list[str] = []
     for module in modules:
+        callees = {id(node.func) for node in module.nodes if isinstance(node, ast.Call)}
         for node in module.nodes:
-            if isinstance(node, (ast.ImportFrom, ast.Import)):
+            if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in callees:
+                if _is_the_sink(node, module):
+                    offenders.append(
+                        f"{module.rel}:{node.lineno}: `{SQL_SINK}` handed about as a value, "
+                        "which this check cannot follow; call it where the statement is written"
+                    )
+            elif isinstance(node, (ast.ImportFrom, ast.Import)):
                 for alias in node.names:
                     original = alias.name.rsplit(".", 1)[-1]
                     if original in _SINK_NAMES and alias.asname not in (None, original):
@@ -802,6 +1094,22 @@ def disguised_sink_uses(modules: list[Module]) -> list[str]:
                         "from this check; pass it positionally"
                     )
     return offenders
+
+
+def _is_the_sink(node: ast.Name | ast.Attribute, module: Module) -> bool:
+    """Is this SQLAlchemy's `text` itself, rather than something else of that name?"""
+    if not isinstance(node.ctx, ast.Load):
+        return False
+    if isinstance(node, ast.Attribute):
+        return (
+            node.attr == SQL_SINK
+            and isinstance(node.value, ast.Name)
+            and module.imported_from.get(node.value.id) == "sqlalchemy"
+            and not module.imported_as.get(node.value.id)
+        )
+    if node.id != SQL_SINK or module.imported_from.get(SQL_SINK) != "sqlalchemy":
+        return False
+    return Resolver([module])._bindings(node, module) is None
 
 
 def audit(modules: list[Module] | None = None) -> list[Finding]:

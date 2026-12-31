@@ -115,7 +115,7 @@ async def test_an_unpriced_minute_tells_the_client_plainly_and_the_operator_by_a
     assert [(stage, code) for stage, code, _ in raised] == [
         ("CORE_LOGIC", engine_limits.PUBLISH_REFUSED_UNPRICED_ALARM)
     ]
-    assert "Voice engine, Per-minute rates" in (raised[0][2] or "")
+    assert "What a minute costs us" in (raised[0][2] or "")
 
 
 # --- the read-back ------------------------------------------------------------------------

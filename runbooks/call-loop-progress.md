@@ -41,7 +41,7 @@ server steps that stood here (start the loop, open `voice.whybvoice.com`) are no
 - [ ] **9. Switch everyone**, then the rest of `engine-switch.md` section 9.
 
 **Already done at the rename:** `engine-switch.md` section 9 steps 5 and 6 (ThinnestAI named in
-**Engines that are gone**, and `ENGINE` and `THINNEST_API_KEY` in the server's `.env`; run
+**Call services that have closed down**, and `ENGINE` and `THINNEST_API_KEY` in the server's `.env`; run
 step 6's `grep` to see the other three lines are gone). Section 9 step 7, the release that drops
 ThinnestAI's tables (migration `b09d73b61bbc`), is still to ship (`whyb-cutover.md`, "Still open").
 

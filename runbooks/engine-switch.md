@@ -27,7 +27,7 @@ secret is ours: **Make one** on its row, copy it, and put it on the loop's serve
    up what **your** invoices or quotes say and record it. `Clear minute` is needed before any agent can be
    published, `Studio minute` before a Studio one, `Phone line only` before a call that ends before the agent
    speaks can be costed. On Bolna and our own loop the step is not ready without `Phone line only`: it is
-   also what the line costs after a person takes a call over, and such a call has no cost without it. The number rent is on Platform configuration, Per-minute rates.
+   also what the line costs after a person takes a call over, and such a call has no cost without it. The number rent is on Platform configuration, What a minute costs us.
 7. **Clear voices switched on.** Get its voices, then switch on at least one in every language an agent
    speaks: without one the agent speaks it with another language's accent, and the switch preview says so. Studio voices are the same Cartesia voices on every engine.
 
@@ -105,7 +105,7 @@ clients stop paying for those numbers. The vendor is not told: give up any numbe
 own console first.
 Recordings we have not copied yet go with it, and are no longer asked for: clear any missing-copy alarm first.
 
-Our checks stop asking it from then on, whatever key is still saved: its name is on **Engines that are gone**
+Our checks stop asking it from then on, whatever key is still saved: its name is on **Call services that have closed down**
 (`closed_engines`, Platform configuration). Trying it with an agent or switching to it takes it off again. Its
 key can go when convenient (Platform configuration). Removing a key alone also stops the number charges, but
 leaves the records.
@@ -147,7 +147,7 @@ In this order. A push to `production` deploys at once, so each push is the found
    on ThinnestAI.
 2. **Get our own call loop ready and prove it** (sections 1 and 2) on 0.11.0. What only the release after
    it has is marked in `plivo-founder-checklist.md`; none of it is needed for the switch. Run the loop
-   on our own server: 0.11.0 has no **Where the call loop runs** and no Pipecat Cloud page.
+   on our own server: 0.11.0 has no **Where our call service runs** and no Pipecat Cloud page.
 3. **Switch** (sections 4 and 5), with every client on a number of ours that answers on the loop. Do this
    and the steps below close together: the public pages that name the new companies come with step 7,
    and after the switch ThinnestAI is only somewhere to go back to until step 5.
@@ -155,7 +155,7 @@ In this order. A push to `production` deploys at once, so each push is the found
    and clear every missing-copy alarm: step 5 stops asking ThinnestAI for them.
 5. **Press This engine is gone for ThinnestAI** (section 7). If its page has no such button, its last
    agents and numbers are already closed and there is nothing to press. The next deploy still wants it
-   said: Platform configuration, **Engines that are gone**, type `thinnest`, save.
+   said: Platform configuration, **Call services that have closed down**, type `thinnest`, save.
 6. **Then edit the server's `.env`**: set `ENGINE=pipecat`, and delete `THINNEST_API_KEY`,
    `THINNEST_API_BASE_URL`, `THINNEST_DEVELOPER_WORKSPACE_ID` and `THINNEST_ACTION_SOURCE_IPS`. The new
    release refuses to boot with any of the four. The running containers read `.env` only when a deploy

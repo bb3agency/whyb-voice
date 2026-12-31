@@ -32,6 +32,9 @@ export function OnTheCall({
 }) {
   const name = useId();
   const held = !canWrite || view.data?.can_change !== true;
+  // Off for everybody, there is no choice to make. A campaign that plays one already is held, and is
+  // given back to its agent here.
+  if (view.data?.offered === false && !plays) return null;
   return (
     <section data-fold-row aria-labelledby={`${name}-title`} className="scroll-mt-24 border-line bg-surface">
       <div data-place="festival" className="flex min-h-14.5 gap-x-3 px-(--panel-x) py-2.5 max-sm:flex-col max-sm:gap-y-2.5 max-sm:pb-3 sm:items-center">

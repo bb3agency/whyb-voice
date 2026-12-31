@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { ActionButton } from "@/components/arc/feedback";
 import { StatusPill } from "@/components/admin/kit";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
@@ -29,7 +29,7 @@ import { agentVoiceHref } from "./HostedVoiceList";
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
 const TITLE = "Mayna hearing";
-const PRICES_HREF = configHref("voice-engine", { panel: "engine_minute_price" });
+const PRICES_HREF = configHref({ panel: "engine_minute_price" });
 
 type Step = { id: string; label: string; done: boolean; detail: string; go: { href: string; label: string } };
 
@@ -41,7 +41,7 @@ export function maynaSteps(data: MaynaHearing): Step[] {
       label: "Save our Plivo speech account",
       done: data.key_saved,
       detail: "A sub-account only for speech: its id here, then its token in the platform keys.",
-      go: { href: configHref("voice-engine", { setting: "plivo_speech_auth_id" }), label: "Open the id" },
+      go: { href: configHref({ setting: "plivo_speech_auth_id" }), label: "Open the id" },
     },
     {
       id: "price",
@@ -62,7 +62,7 @@ export function maynaSteps(data: MaynaHearing): Step[] {
       label: "Tell clients that Mayna hears calls",
       done: data.disclosed,
       detail: "Plivo carries the calls already. Hearing the words is a new use of it.",
-      go: { href: configHref("voice-engine", { setting: "mayna_hearing_disclosed" }), label: "Record it" },
+      go: { href: configHref({ setting: "mayna_hearing_disclosed" }), label: "Record it" },
     },
   ];
 }
@@ -80,7 +80,7 @@ type Move = "test" | "on" | "off";
 const MOVES: Record<Move, { key: string; start?: boolean; title: string; description: string }> = {
   test: {
     key: "mayna_hearing_test_tenant_ids",
-    title: "Test Mayna on chosen accounts",
+    title: "Try Mayna with chosen clients",
     description: "Mayna hears their next calls. Everyone else stays with Sarvam.",
   },
   on: {

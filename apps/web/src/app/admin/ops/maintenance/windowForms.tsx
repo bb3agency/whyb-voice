@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { IstDateTimeField } from "@/components/admin/istDateTimeField";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
@@ -255,7 +255,7 @@ export function ScheduleWindowDrawer({
           />
           <p className="-mt-2 text-meta text-ink-muted touch:mb-0 touch:-mt-4">
             <Link
-              href={configHref("notifications", { setting: "maintenance_notice_lead_hours" })}
+              href={configHref({ setting: "maintenance_notice_lead_hours" })}
               className={TEXT_ACTION}
             >
               Change how far ahead

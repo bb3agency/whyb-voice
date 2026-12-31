@@ -94,7 +94,7 @@ describe("the alert board's words", () => {
     expect(screen.getByText(/^1 urgent alarm was not emailed/)).toBeTruthy();
     // The notice leads to the mailbox it talks about.
     expect(screen.getByRole("link", { name: "Check the mailbox" }).getAttribute("href")).toBe(
-      "/admin/ops/config?section=notifications&setting=alerts_email",
+      "/admin/ops/config?setting=alerts_email",
     );
   });
 

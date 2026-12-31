@@ -26,9 +26,9 @@ import {
 
 import { AppliesLine } from "./AppliesLine";
 import { ConfigForm } from "./ConfigForm";
-import { appliesCopy, confirmPhrase, engineOnlyLabel, lockedReason, settingState } from "./configControl";
+import { appliesCopy, confirmPhrase, lockedReason, settingState } from "./configControl";
 import { canReset, etagOf, resetLabel, storedIsIgnored } from "./configField";
-import { settingAnchor } from "./configSections";
+import { settingAnchor } from "./configTopics";
 import { useDisplayValue } from "./useDisplayValue";
 
 type Access = { allowed: boolean; reason: string | null };
@@ -201,11 +201,11 @@ export function ConfigRow({
 }
 
 /**
- * Who last changed it, what locks it, or which engine it is for, as one line of plain text.
+ * Who last changed it, what locks it, or which call service it is for, as one line of plain text.
  * Nothing for a setting on its default: that is most of them, and Details says it.
  */
 function MetaLine({ field, recessive }: { field: ConfigField; recessive: boolean }) {
-  const only = recessive ? engineOnlyLabel(field.engine_scope) : null;
+  const only = recessive ? field.engine_scope : null;
   const locked = !field.editable;
   const state = field.source === "default" && !locked ? null : settingState(field).label;
   if (only === null && state === null) return null;
@@ -416,7 +416,7 @@ const LATE_AFTER_MS = 12_000;
  * the list itself polls once a minute. It is read again every two seconds until the new value is
  * in force, for at most half a minute; a wait longer than every save has is `late`.
  */
-function useSettling(write: ConfigWrite | undefined, field: ConfigField): "settled" | "waiting" | "late" {
+export function useSettling(write: ConfigWrite | undefined, field: ConfigField): "settled" | "waiting" | "late" {
   const client = useQueryClient();
   const waiting =
     write !== undefined &&
@@ -443,7 +443,7 @@ function useSettling(write: ConfigWrite | undefined, field: ConfigField): "settl
  * short "Saved", and for most settings that is all there is to say, so this draws nothing.
  * Every value is the server's own (`ConfigWriteOut`), never the draft.
  */
-function WriteReceipt({
+export function WriteReceipt({
   write,
   field,
   late,

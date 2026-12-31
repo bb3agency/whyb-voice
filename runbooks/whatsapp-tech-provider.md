@@ -186,7 +186,7 @@ App Dashboard > **Basics > Verifications > Access verification**
   verification, "your limit is automatically increased to 200"
   (`embedded-signup/overview.md`). WhatsApp Manager > Partner overview shows Meta's own count.
 
-When it is approved, set **New WhatsApp clients per 7 days** to `200` in our console
+When it is approved, set **New WhatsApp clients in 7 days** to `200` in our console
 (step 7). Clients' WhatsApp (`/admin/ops/whatsapp`) shows our count against it, and an alarm
 (`whatsapp_onboarding_limit_near`) fires at 80%.
 
@@ -220,16 +220,16 @@ our console does not match Meta's, every delivery is refused and
 
 ## 7. Paste the values into our console
 
-Admin console (`admin.whybvoice.com`) > **Platform configuration > Integrations > Clients' WhatsApp
+Admin console (`admin.whybvoice.com`) > **Platform configuration > Clients' WhatsApp
 (Meta Embedded Signup)**:
 
 | Setting | Value |
 |---|---|
-| Meta app ID | from step 1.4 |
-| Embedded Signup configuration ID | from step 3.4 |
-| New WhatsApp clients per 7 days | `10` until step 5 is approved, then `200` |
-| Offer WhatsApp Business app users coexistence | **off** (gate W-6) |
-| Days of warning before a WhatsApp key expires | `14` (the default) |
+| ID of our Meta app | from step 1.4 |
+| ID of the connecting steps | from step 3.4 |
+| New WhatsApp clients in 7 days | `10` until step 5 is approved, then `200` |
+| Keep the WhatsApp Business app (Client features) | **off** (gate W-6) |
+| Warn before a client's WhatsApp stops | `14` (the default) |
 
 Admin console > **Platform configuration > Keys** (sealed; only the last four characters are ever shown):
 

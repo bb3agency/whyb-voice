@@ -503,6 +503,12 @@ Containers are already swapped and healthy; this is the tail of the deploy.
   `pm2 logs whyb-web --lines 200 --nostream`, fix it, and deploy again. The build that failed is in
   `apps/web/.next-build` until then. `neither ... answers` means the site is down: the same log says
   why, and the way back is `scripts/vps-deploy.sh --checkout <previous-sha> --all` (§4).
+- **`NGINX STILL RUNS ITS OLD CONFIGURATION`** (a warning; the deploy went on): the new files are
+  installed and test clean, and the running nginx refused them. Its reason is in
+  `/var/log/nginx/error.log`, marked `emerg`; so far only a rate zone given another key, which
+  needs a new name (`infra/nginx/rate-zones.conf.template`). Until it is settled every reload is
+  refused, a renewed certificate's too. `sudo nginx -t && sudo systemctl restart nginx`, when no
+  call is on, takes the new files.
 - **`nginx -t` failed**: nothing was reloaded — nginx keeps the previous config until a
   successful reload — **and the previous files have been put back on disk.** That second
   half is not cosmetic. `nginx -t` reads `/etc/nginx`, so a candidate config has to be

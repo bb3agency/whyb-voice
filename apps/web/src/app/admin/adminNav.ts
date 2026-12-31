@@ -372,6 +372,15 @@ export const ADMIN_NAV: NavGroup[] = [
     divider: true,
     items: [
       {
+        // D-1403: what clients can use, one switch each, and what each starts with. Its read and its
+        // switches carry `platform:config`, so it is hidden from whom the configuration is.
+        href: "/admin/ops/features",
+        label: "Client features",
+        permission: "platform:config",
+        action: "switch client features on or off",
+        hideUnlessAllowed: true,
+      },
+      {
         // Platform settings, vendor credentials and key management (D-457): apart from Operations,
         // which is the screen for when calls have stopped.
         //

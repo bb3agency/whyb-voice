@@ -193,6 +193,19 @@ def test_it_reads_out_with_no_mark_left_in_it(article: Article) -> None:
     assert "[[" not in said and "{" not in said and "None" not in said
 
 
+def test_an_article_about_what_is_off_for_everyone_gives_no_steps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gated = [article for article in articles() if article.switch is not None]
+    assert gated
+    for article in gated:
+        assert article.switch in Settings.model_fields
+        assert article.switch is not None
+        monkeypatch.setattr(get_settings(), article.switch, False)
+        said = help_library.passage(article)
+        assert "switched off" in said and not re.search(r"^\d\. ", said, re.M)
+
+
 def test_a_console_figure_is_the_live_one_and_an_unset_one_takes_its_line_with_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

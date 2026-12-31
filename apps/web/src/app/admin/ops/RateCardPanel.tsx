@@ -6,7 +6,7 @@ import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { RUPEES_PER_MIN } from "@/app/admin/ops/EngineMinutePricePanel";
 import { FormFoot } from "@/app/admin/ops/FormFoot";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { LockedReason, fxSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { useInlineForm } from "@/app/admin/ops/useInlineForm";
 import { useLanded } from "@/app/admin/useLanded";
@@ -99,7 +99,7 @@ export function RateCardPanel({ access }: { access: Access }) {
 
   return (
     <Section
-      title="Rate card"
+      title="Price list"
       description="What a minute sells for on each voice. Every pack has the same price."
       info={
         <p>
@@ -267,8 +267,8 @@ function RateCardTable({ card }: { card: RateCard }) {
           title={`Not recorded, so left out of every floor: ${unrecorded.map((subject) => lookup(UNATTESTED_LABELS, subject) ?? subject).join(", ")}`}
         >
           The margins read better than they are by that much. Record it under{" "}
-          <Link href={configHref("voice-engine", { panel: "engine_minute_price" })} className={PLACE}>
-            Per-minute rates
+          <Link href={configHref({ panel: "engine_minute_price" })} className={PLACE}>
+            What a minute costs us
           </Link>
           .
         </Finding>
@@ -276,7 +276,7 @@ function RateCardTable({ card }: { card: RateCard }) {
       {!volume.plan_bill_attested && (
         <Finding tone="warn" title="The Studio plan fee is the list price, not this month's invoice">
           Record the invoice under{" "}
-          <Link href={configHref("billing", { panel: "tts_plan_fee" })} className={PLACE}>
+          <Link href={configHref({ panel: "tts_plan_fee" })} className={PLACE}>
             Voice plan fee
           </Link>
           .

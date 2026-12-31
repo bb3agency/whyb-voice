@@ -15,7 +15,7 @@ import {
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { KeepRoom } from "@/components/arc/waiting";
@@ -239,19 +239,19 @@ function whatsappMissing(paging: Paging): { says: string; label: string; href: s
         return {
           says: "WhatsApp's access token is not saved.",
           label: "Save the token",
-          href: configHref("credentials", { credential: "whatsapp_cloud_access_token" }),
+          href: configHref({ credential: "whatsapp_cloud_access_token" }),
         };
       case "cloud_api_phone_number_id_missing":
         return {
           says: "The WhatsApp number we send from is not set.",
           label: "Set the number",
-          href: configHref("notifications", { setting: "whatsapp_cloud_phone_number_id" }),
+          href: configHref({ setting: "whatsapp_cloud_phone_number_id" }),
         };
       default:
         return {
           says: "WhatsApp is not set up yet.",
           label: "Set up WhatsApp",
-          href: configHref("notifications", { setting: "whatsapp_provider" }),
+          href: configHref({ setting: "whatsapp_provider" }),
         };
     }
   }
@@ -259,7 +259,7 @@ function whatsappMissing(paging: Paging): { says: string; label: string; href: s
     return {
       says: "WhatsApp sending is switched off.",
       label: "Switch it on",
-      href: configHref("notifications", { setting: "whatsapp_enabled" }),
+      href: configHref({ setting: "whatsapp_enabled" }),
     };
   }
   return {
@@ -267,7 +267,7 @@ function whatsappMissing(paging: Paging): { says: string; label: string; href: s
       ? "Your WhatsApp number is set only on the server. Save it here too."
       : "Your WhatsApp number is not set.",
     label: "Set your number",
-    href: configHref("healer", { setting: "healer_founder_whatsapp" }),
+    href: configHref({ setting: "healer_founder_whatsapp" }),
   };
 }
 
@@ -277,7 +277,7 @@ function SwitchedOff() {
       tone="stop"
       title="The auto-healer is switched off"
       action={
-        <Link href={configHref("healer", { setting: "healer_enabled" })} className={SECONDARY_BUTTON_SM}>
+        <Link href={configHref({ setting: "healer_enabled" })} className={SECONDARY_BUTTON_SM}>
           Switch it on
         </Link>
       }
@@ -289,7 +289,7 @@ function SwitchedOff() {
   );
 }
 
-const PAUSED_HREF = configHref("healer", { setting: "healer_paused_playbooks" });
+const PAUSED_HREF = configHref({ setting: "healer_paused_playbooks" });
 
 /** Where an alarm goes when it cannot wait for somebody to open this page. */
 function AlarmsReachYou({ paging }: { paging: Paging }) {
@@ -322,10 +322,7 @@ function AlarmsReachYou({ paging }: { paging: Paging }) {
             Alarm pages go to your WhatsApp{paging.email_set ? " and to the alert email" : ". No alert email is set"}.
           </p>
           <Link
-            href={configHref(
-              paging.email_set ? "healer" : "notifications",
-              { setting: paging.email_set ? "healer_founder_whatsapp" : "alerts_email" },
-            )}
+            href={configHref({ setting: paging.email_set ? "healer_founder_whatsapp" : "alerts_email" })}
             className={SECONDARY_BUTTON_SM}
           >
             {paging.email_set ? "Change your number" : "Set the email"}
@@ -339,7 +336,7 @@ function AlarmsReachYou({ paging }: { paging: Paging }) {
             <>
               <Link href={missing.href} className={SECONDARY_BUTTON_SM}>{missing.label}</Link>
               {!paging.email_set && (
-                <Link href={configHref("notifications", { setting: "alerts_email" })} className={SECONDARY_BUTTON_SM}>
+                <Link href={configHref({ setting: "alerts_email" })} className={SECONDARY_BUTTON_SM}>
                   Set the email
                 </Link>
               )}
@@ -396,7 +393,7 @@ function RepairLimits({ data }: { data: HealerOverview }) {
           tone="warn"
           title="Some repairs only record"
           action={
-            <Link href={configHref("healer", { setting: "healer_shadow_playbooks" })} className={SECONDARY_BUTTON_SM}>
+            <Link href={configHref({ setting: "healer_shadow_playbooks" })} className={SECONDARY_BUTTON_SM}>
               Change
             </Link>
           }

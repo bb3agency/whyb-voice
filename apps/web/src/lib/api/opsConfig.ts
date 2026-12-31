@@ -69,8 +69,9 @@ export type ConfigOption = Schemas["ConfigOptionOut"];
  */
 export type ConfigControl = Schemas["ConfigControlOut"];
 
-/** One section of the screen, in the order the server serves them (`ops/config_catalog`). */
-export type ConfigSection = Schemas["ConfigSectionOut"];
+/** One card of the page and its rows, in the order the server serves them (`ops/config_page.json`). */
+export type ConfigGroup = Schemas["ConfigGroupOut"];
+export type ConfigTopic = Schemas["ConfigTopicOut"];
 
 /**
  * Every managed setting, plus the snapshot's own health.
@@ -160,15 +161,38 @@ export interface ConfigSetInput {
   sure?: boolean;
 }
 
+function putSetting({ key, value, reason, ifMatch, sure = false }: ConfigSetInput): Promise<ConfigWrite> {
+  return confirmedAdminRequest<ConfigWrite>(
+    `${OPS_CONFIG_PATH}/${key}`,
+    { method: "PUT", body: { value, reason }, confirmAction: (sure ? farRateConfirmation : configConfirmation)(key), ifMatch },
+    "Changing a platform setting.",
+  );
+}
+
+/**
+ * Several settings saved by one press, one after another: each is a write of its own on the server,
+ * so a refusal stops at the setting it is about and the ones before it are saved (`onSaved`).
+ */
+export function useSetConfigs() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ settings, onSaved }: { settings: readonly ConfigSetInput[]; onSaved: (key: string) => void }) => {
+      for (const setting of settings) {
+        await putSetting(setting);
+        onSaved(setting.key);
+      }
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: OPS_CONFIG_QUERY_KEY });
+      void client.invalidateQueries({ queryKey: ["ops"] });
+    },
+  });
+}
+
 export function useSetConfig() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ key, value, reason, ifMatch, sure = false }: ConfigSetInput) =>
-      confirmedAdminRequest<ConfigWrite>(
-        `${OPS_CONFIG_PATH}/${key}`,
-        { method: "PUT", body: { value, reason }, confirmAction: (sure ? farRateConfirmation : configConfirmation)(key), ifMatch },
-        "Changing a platform setting.",
-      ),
+    mutationFn: putSetting,
     // Re-read rather than patching the cache with the response. The write changes what
     // the SERVING PROCESS reports for other keys too — the config version moves, and
     // `stale` can flip — and a console that spliced one field into a list it already

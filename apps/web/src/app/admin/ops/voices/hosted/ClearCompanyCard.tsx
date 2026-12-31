@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref } from "@/app/admin/ops/config/configTopics";
 import { StatusPill } from "@/components/admin/kit";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { Drawer } from "@/components/console/drawer";
@@ -29,7 +29,7 @@ import { agentVoiceHref } from "./HostedVoiceList";
 import { SettingForm, SETTLES_IN_MS } from "./SettingForm";
 
 // Each step lands on the panel, key or setting it names (`configHref`).
-const PRICES_HREF = configHref("voice-engine", { panel: "engine_minute_price" });
+const PRICES_HREF = configHref({ panel: "engine_minute_price" });
 
 type Facts = {
   name: string;
@@ -51,7 +51,7 @@ const FACTS: Record<ClearCompanyKey, Facts> = {
     account: {
       label: "Save our Gnani key",
       detail: "In the platform keys, then test it there.",
-      href: configHref("credentials", { credential: "gnani_api_key" }),
+      href: configHref({ credential: "gnani_api_key" }),
       go: "Open keys",
     },
     gst: "Add the GST on their bill",
@@ -66,7 +66,7 @@ const FACTS: Record<ClearCompanyKey, Facts> = {
     account: {
       label: "Save our Plivo speech account",
       detail: "A sub-account only for speech: its id here, then its token in the platform keys.",
-      href: configHref("voice-engine", { setting: "plivo_speech_auth_id" }),
+      href: configHref({ setting: "plivo_speech_auth_id" }),
       go: "Open the id",
     },
     gst: "Add the 18% GST Plivo charges on it",
@@ -124,7 +124,7 @@ export function companySteps(company: ClearCompanyKey, data: ClearCompany): Step
       label: `Tell clients about ${facts.name}`,
       done: data.disclosed,
       detail: facts.toldDetail,
-      go: { href: configHref("voice-engine", { setting: facts.toldKey }), label: "Record it" },
+      go: { href: configHref({ setting: facts.toldKey }), label: "Record it" },
     },
   ];
 }
@@ -290,7 +290,7 @@ export function ClearCompanyCard({ company, onAdd }: { company: ClearCompanyKey;
           </p>
         ) : null}
         {data.ready || data.enabled ? (
-          <Link href={configHref("voice-engine", { setting: facts.switchKey })} className={`${SECONDARY_BUTTON_SM} sm:ml-auto`}>
+          <Link href={configHref({ setting: facts.switchKey })} className={`${SECONDARY_BUTTON_SM} sm:ml-auto`}>
             {data.enabled ? "Open the switch" : "Switch on"}
           </Link>
         ) : null}

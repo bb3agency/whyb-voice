@@ -122,15 +122,18 @@ SAID: list[tuple[str, str]] = [
         f"one send every {_word(_minutes(RESEND_MIN_INTERVAL))} minutes and "
         f"{_word(RESEND_MAX_SENDS)} sends in all",
     ),
-    ("ops/config_catalog.py", f"Different people within {_word(COMPLAINANT_WINDOW_DAYS)} days."),
+    ("ops/config_page.json", f"different people within {_word(COMPLAINANT_WINDOW_DAYS)} days"),
     ("compliance/tenant_erasure.py", f"the {_KEPT['recording']}-day floor"),
 ]
 
 
 @cache
 def _sentences(file: str) -> str:
-    """Every string of the module, an f-string's holes left empty."""
-    tree = ast.parse((ROOT / "apps" / "api" / file).read_text(encoding="utf-8"))
+    """Every string of the module, an f-string's holes left empty; a data file as it is."""
+    source = (ROOT / "apps" / "api" / file).read_text(encoding="utf-8")
+    if file.endswith(".json"):
+        return source
+    tree = ast.parse(source)
     said: list[str] = []
     for node in ast.walk(tree):
         parts = node.values if isinstance(node, ast.JoinedStr) else [node]

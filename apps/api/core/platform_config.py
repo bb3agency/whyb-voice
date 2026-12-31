@@ -258,15 +258,15 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # the environment only, so a value stored here has no path into it at all.
     "db_pool_size": AppliesRule(
         ENV_ONLY,
-        "the database pool is sized from DB_POOL_SIZE in the environment before console "
-        "settings are read.",
+        "change DB_POOL_SIZE in the server's own settings file, then restart our system. It is "
+        "read before this page's settings are.",
     ),
     # Read once when `apps.workers.settings` is imported, before the store is loaded, for
     # `db_pool_size`'s reason: arq builds its worker from the class attribute.
     "worker_max_jobs": AppliesRule(
         ENV_ONLY,
-        "the worker's job concurrency is read from WORKER_MAX_JOBS in the environment when "
-        "the worker starts, before console settings are read.",
+        "change WORKER_MAX_JOBS in the server's own settings file, then restart our system. It is "
+        "read before this page's settings are.",
     ),
     # ---- on_restart: consumed once, at process start -------------------------------
     # Tracing is initialised once at boot (`init_tracing` returns early when a provider
@@ -274,19 +274,19 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # once and held for the life of each process.
     "otel_exporter_otlp_endpoint": AppliesRule(
         ON_RESTART,
-        "the tracing exporter is built at startup and held by each server process.",
+        "read once, when our system starts.",
     ),
     # The trace sampler is fixed when the tracer provider is built at boot, for the same
     # reason as the endpoint above.
     "otel_traces_sample_ratio": AppliesRule(
         ON_RESTART,
-        "the trace sampler is built at startup and held by each server process.",
+        "read once, when our system starts.",
     ),
     # Stamped into the OTel resource, handed to `sentry_sdk.init`, and written to the
     # `service_start` log line at boot; nothing reads it again afterwards.
     "release_version": AppliesRule(
         ON_RESTART,
-        "stamped at startup into traces, error reports and the startup log line.",
+        "written on error reports and call records from when our system starts.",
     ),
     # The typed USD/INR rate and its override switch. Vendor cost is normally converted at
     # the PUBLISHED rate `apps/workers/fx_pull.py` pulls into `fx_rate_observations`; these
@@ -300,7 +300,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # ---- live_agents: carried by each live agent, so saving it updates them all ----
     "webhook_base_url": AppliesRule(
         LIVE_AGENTS,
-        "each live agent carries this URL in its engine-side config, so saving it "
+        "each live agent carries this address at the call service, so saving it "
         f"updates every live agent{_NOW}",
     ),
     # `get_engine()` sends NEW work to the new engine at once. An agent made on the old one
@@ -311,8 +311,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # somebody runs and watches, not a side effect of a save (runbooks/engine-switch.md).
     "engine": AppliesRule(
         OPERATOR_STEP,
-        "each live agent stays on the engine that made it. Move them, and their numbers, from "
-        "the Switch engine screen.",
+        "each live agent stays on the call service that made it. Move them, and their numbers, on "
+        "the Switch engine page.",
     ),
     # Asked wherever an engine other than the selected one would be reached (`engine.in_reach`).
     "closed_engines": AppliesRule(LIVE),
@@ -323,7 +323,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # --- Bolna and our own call loop (D-1097) ---
     # Written into each agent's telephony block at publish.
     "bolna_telephony_provider": AppliesRule(
-        LIVE_AGENTS, f"saving it moves every live agent on Bolna onto that carrier{_NOW}"
+        LIVE_AGENTS, f"saving it moves every live agent on Bolna onto that company{_NOW}"
     ),
     # Read inside each dial's intent transaction and per dispatch tick (`engine/dial_lines`).
     "bolna_max_concurrent_calls": AppliesRule(LIVE),
@@ -398,7 +398,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "public_lookup_month_cap_inr": AppliesRule(LIVE),
     # Stamped on every agent of our own loop at publish.
     "own_loop_turn_detection": AppliesRule(
-        LIVE_AGENTS, f"saving it moves every live agent on our own call loop onto it{_NOW}"
+        LIVE_AGENTS, f"saving it moves every live agent on our own call service onto it{_NOW}"
     ),
     # Read when a call's audio arrives (`engine/voice_sessions.build_session`).
     "own_loop_unfinished_wait_ms": AppliesRule(LIVE),
@@ -530,10 +530,10 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # On Bolna these are written into each agent at publish; our own loop is handed them when a
     # call opens, so there the next call has them.
     "own_stack_stt_model": AppliesRule(
-        LIVE_AGENTS, f"saving it moves every live agent on our own keys onto it{_NOW}"
+        LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
     ),
     "own_stack_studio_tts_model": AppliesRule(
-        LIVE_AGENTS, f"saving it moves every live Studio agent on our own keys onto it{_NOW}"
+        LIVE_AGENTS, f"saving it moves every live Studio agent onto it{_NOW}"
     ),
     # Read as each call starts.
     "caller_memory_calls_recalled": AppliesRule(LIVE),
@@ -691,6 +691,17 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # D-1163: the same, and on each after-call reading.
     "new_lead_retries": AppliesRule(LIVE),
     "new_lead_retry_minutes": AppliesRule(LIVE),
+    # D-1403: each read through `get_settings()` where its feature acts and is shown. Planned calls
+    # of bookings are worked out again within ten minutes (`workers/appointments`), and none is
+    # placed meanwhile.
+    "client_bookings_on": AppliesRule(LIVE),
+    "client_booking_message_on": AppliesRule(LIVE),
+    "client_booking_reminder_on": AppliesRule(LIVE),
+    "client_booking_late_on": AppliesRule(LIVE),
+    "client_booking_after_on": AppliesRule(LIVE),
+    "client_new_lead_retry_on": AppliesRule(LIVE),
+    "client_campaign_whatsapp_on": AppliesRule(LIVE),
+    "client_played_message_on": AppliesRule(LIVE),
     "callback_wait_round_minutes": AppliesRule(LIVE),
     # D-1244: read through `get_settings()` on each after-call reading.
     "hung_up_early_max_answers": AppliesRule(LIVE),
@@ -1008,12 +1019,12 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # list at once.
     "hot_facts_enabled": AppliesRule(
         LIVE_AGENTS,
-        "saving it republishes every live agent with the business's facts in its instructions "
+        "saving it updates every live agent, with the business's facts in its instructions "
         f"(on) or every fact looked up during the call (off){_NOW}",
     ),
     "hot_facts_max_chars": AppliesRule(
         LIVE_AGENTS,
-        "saving it republishes every live agent; a lower ceiling drops its least asked facts at "
+        "saving it updates every live agent; a lower limit drops its least asked facts at "
         f"once, a higher one is filled when its facts are next chosen{_NOW}",
     ),
     # Read at each tick of the hourly adoption sweep (D-1019).

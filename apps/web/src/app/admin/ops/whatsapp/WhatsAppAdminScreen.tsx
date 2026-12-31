@@ -37,7 +37,7 @@ import { lastCallWords } from "@/app/admin/lastCall";
 import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
-import { configHref } from "@/app/admin/ops/config/configSections";
+import { configHref, featureHref } from "@/app/admin/ops/config/configTopics";
 import { limitLabel, qualityLabel, useAdminWhatsApp, type AdminWhatsApp } from "@/lib/api/whatsapp";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { API_BASE } from "@/lib/api/client";
@@ -67,8 +67,8 @@ function versionState(expires: string): Pick<ChecklistRow, "status" | "statusTex
   return { status: "done", statusText: `Served until ${on}` };
 }
 
-const APP_SETTINGS = configHref("integrations", { setting: "meta_app_id" });
-const KEYS = (credential: string) => configHref("credentials", { credential });
+const APP_SETTINGS = configHref({ setting: "meta_app_id" });
+const KEYS = (credential: string) => configHref({ credential });
 
 function setupRows(data: AdminWhatsApp): ChecklistRow[] {
   const saved = (done: boolean): Pick<ChecklistRow, "status" | "statusText"> =>
@@ -107,7 +107,7 @@ function setupRows(data: AdminWhatsApp): ChecklistRow[] {
       status: data.coexistence ? "done" : "waiting",
       statusText: data.coexistence ? "On" : "Off until Meta confirms India",
       info: "Lets a client keep the WhatsApp Business app beside us. Off until Meta confirms it for Indian numbers and messages sent from the app can be shown.",
-      link: { href: configHref("integrations", { setting: "whatsapp_coexistence_enabled" }), label: "Open" },
+      link: { href: featureHref("whatsapp_coexistence_enabled"), label: "Open" },
     },
   ];
 }
