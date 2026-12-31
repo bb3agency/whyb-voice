@@ -303,19 +303,12 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
         "each live agent carries this address at the call service, so saving it "
         f"updates every live agent{_NOW}",
     ),
-    # `get_engine()` sends NEW work to the new engine at once. An agent made on the old one
-    # keeps answering there (`engine.engine_for` reads the engine off its handle) until it is
-    # made again on the new one.
-    # OPERATOR_STEP rather than LIVE_AGENTS: republishing the fleet onto another vendor creates
-    # every agent there afresh while each number still answers at the old one, so it is a move
-    # somebody runs and watches, not a side effect of a save (runbooks/engine-switch.md).
+    # `get_engine()` sends NEW work to it at once. An agent another one made is made again here by
+    # its next publish (`agents.service._on_another_engine`), which a save does not press for it.
     "engine": AppliesRule(
         OPERATOR_STEP,
-        "each live agent stays on the call service that made it. Move them, and their numbers, on "
-        "the Switch engine page.",
+        "each agent the other call service made has to be put live again before it takes calls.",
     ),
-    # Asked wherever an engine other than the selected one would be reached (`engine.in_reach`).
-    "closed_engines": AppliesRule(LIVE),
     "engine_recording_keep_days": AppliesRule(LIVE),
     "rate_floor_assumed_prompt_chars": AppliesRule(LIVE),
     "call_cost_rise_pct": AppliesRule(LIVE),  # workers/call_costs, per check

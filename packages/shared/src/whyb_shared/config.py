@@ -118,6 +118,9 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         "BOLNA_WEBHOOK_SOURCE_IPS",
         # A spoken "haan ji" while the caller explains, which our loop never says (D-1408).
         "CALL_ACKNOWLEDGEMENTS",
+        # The engines an operator had said were gone. Every one of them is out of this release, so
+        # its handles say it (`engine_scope.is_retired_handle`, D-1408).
+        "CLOSED_ENGINES",
         # The hand-over the person took with a key, never switched on (D-1380).
         "WARM_HAND_OVER_ACCEPT_KEY",
         "WARM_HAND_OVER_ACCEPT_SECONDS",
@@ -536,12 +539,8 @@ class Settings(BaseSettings):
 
     # The code default is the test double so local work and the test suite run offline
     # (DEV-SETUP.md §3). A deployed server names its engine (`ENGINE=pipecat`, or the one saved
-    # on Switch engine); left to this default it stops calls (`engine_not_chosen`).
+    # in the console); left to this default it stops calls (`engine_not_chosen`).
     engine: EngineName = "fake"
-    #: Engines that will never answer again, by name, separated by commas. Written when an operator
-    #: confirms that an engine is gone, and cleared of one that is used again. Nothing of ours
-    #: asks an engine named here, key or no key, unless it is the one selected.
-    closed_engines: str = Field(default="", max_length=128, pattern=r"^([a-z]+(,[a-z]+)*)?$")
     #: Our Cartesia key: the Studio rung speaks on it (`engine/own_stack.py`).
     cartesia_api_key: str | None = None
     #: A Sarvam key for hearing and its voices (Bulbul), on which calls on our own keys run
@@ -2874,11 +2873,6 @@ def email_sender(settings: Settings, purpose: EmailPurpose) -> str:
     return own or (settings.notifications_from or "").strip()
 
 
-def engine_is_closed(settings: Settings, engine: str) -> bool:
-    """Has an operator said this engine is gone? Never true of the one selected."""
-    return engine != settings.engine and engine in settings.closed_engines.split(",")
-
-
 __all__ = [
     "EMAIL_PROVIDER_NOT_IMPLEMENTED_REASON",
     "EMAIL_PROVIDER_RESEND",
@@ -2899,7 +2893,6 @@ __all__ = [
     "Settings",
     "email_sender",
     "email_transport_reason",
-    "engine_is_closed",
     "retired_env_key_message",
     "retired_env_keys_in",
     "setting_default",
