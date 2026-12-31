@@ -185,3 +185,33 @@ can reach any more marks the appointments `problem`; the page and the calls go o
 
 Erasing a person empties their appointments (name, number, words) and deletes the calendar events we
 made. Retention follows the lead's clock. Closing an account stops its channels.
+
+## 8. WhatsApp (D-1400)
+
+A booking also speaks on WhatsApp, from the client's own connected number. Meta charges the client
+for each message, so all of it starts off. Every business that takes bookings has the same four:
+
+| kind | when | buttons |
+| - | - | - |
+| `booked` | at once when somebody books on a call or the desk adds or moves them one at a time; not for a list or a calendar brought in | none |
+| `reminder` | at the reminder's own minute (§3), so never to somebody who has just booked | coming, another time, cancel |
+| `late` | `late_minutes` after the time, under the late call's own rules | another time, no |
+| `after` | `after_days` later at `after_at`, only for somebody marked arrived | call me, no |
+
+**How each reaches them** is the client's: `reminder_by` is `call`, `whatsapp` or `both`; `late_by`
+and `after_by` are `call` or `whatsapp`. With `both`, the call follows the WhatsApp after
+`reply_wait_minutes` unless they answered, and at once when no WhatsApp could go.
+
+**Consent.** Nobody is messaged who has not agreed to it themselves (`compliance/consent`): a yes on
+a call, a form, or a message of theirs. While a booking would send one, the booking action asks for
+that yes on the call. The desk cannot say it for somebody. Without it a reminder is a call where
+`both` is chosen, and none (`no_whatsapp`) where only WhatsApp is.
+
+**Once.** `appointment_messages` is unique on the booking, the kind and the step that gave the time;
+a moved booking is a new time. The worker (`workers/booking_messages`) claims a row before it sends,
+because Meta takes no idempotency key; one that never came back is closed as unanswered and is
+taken to be on their phone.
+
+**A tap** names the message by Meta's `context.id` and carries our own payload. Coming and cancel are
+the same as on a call. Another time leaves the booking waiting for the owner and has the agent call
+them to choose one (`call_kind = new_time`). Call me has the agent call them now.

@@ -1158,6 +1158,19 @@ class Settings(BaseSettings):
     appointment_one_call_minutes: int = Field(default=60, ge=0, le=720)
     appointment_late_on: bool = False
     appointment_late_minutes: int = Field(default=10, ge=5, le=120)
+    #: A booking's WhatsApp messages (D-1400), sent from the client's own number and paid to Meta by
+    #: the client, so each starts off: what is sent when they book, how a reminder and a missed time
+    #: reach them, how long a WhatsApp waits for its reply before the call, and the word after a
+    #: visit (so many days later, at this hour of the 24-hour clock).
+    appointment_booked_message_on: bool = False
+    appointment_booked_message_address: bool = True
+    appointment_reminder_by: Literal["call", "whatsapp", "both"] = "call"
+    appointment_reply_wait_minutes: int = Field(default=30, ge=10, le=240)
+    appointment_late_by: Literal["call", "whatsapp"] = "call"
+    appointment_after_on: bool = False
+    appointment_after_by: Literal["call", "whatsapp"] = "whatsapp"
+    appointment_after_days: int = Field(default=1, ge=0, le=7)
+    appointment_after_hour: int = Field(default=11, ge=9, le=20)
     #: How long a booking lasts when nobody says.
     appointment_duration_minutes: int = Field(default=30, ge=5, le=480)
     #: How far ahead a client's Google Calendar is read for its bookings, and how often it is read

@@ -86,6 +86,7 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "appointments": "appointments",
     "appointment_steps": "appointments",
     "appointment_settings": "appointments",
+    "appointment_messages": "appointments",
     "calendar_channels": "appointments",
     "follow_up_run_events": "leads",
     "lead_field_drafts": "leads",

@@ -9,9 +9,19 @@ from uuid import UUID
 from pydantic import AwareDatetime, Field, StringConstraints
 
 from apps.api.appointments.lists import LeftOut
-from apps.api.appointments.models import By, CallKind, Source, State
+from apps.api.appointments.models import (
+    By,
+    CallKind,
+    MessageAnswer,
+    MessageKind,
+    ReachBy,
+    ReminderBy,
+    Source,
+    State,
+)
 from apps.api.appointments.rules import NoCall
 from apps.api.core.schemas import Strict
+from apps.api.whatsapp import caller_messages
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Phone = Annotated[str, StringConstraints(strip_whitespace=True, min_length=6, max_length=32)]
@@ -21,6 +31,19 @@ Minutes = Annotated[int, Field(ge=5, le=1440)]
 class NextCallOut(Strict):
     kind: CallKind
     at: datetime
+    #: A reminder may go as a WhatsApp first.
+    by: ReachBy
+
+
+class BookingMessageSentOut(Strict):
+    """The latest WhatsApp about the time they hold."""
+
+    kind: MessageKind
+    at: datetime
+    sent: bool
+    #: Our code for why it did not go.
+    reason: str | None
+    answer: MessageAnswer | None
 
 
 class LastCallOut(Strict):
@@ -48,6 +71,7 @@ class AppointmentOut(Strict):
     #: Why no call is planned, when none is.
     no_call_reason: NoCall | None
     last_call: LastCallOut | None
+    last_message: BookingMessageSentOut | None
     calls_made: int
     #: When they last told the agent something about it.
     answered_at: datetime | None
@@ -112,6 +136,8 @@ class AppointmentIn(Strict):
     starts_at: AwareDatetime
     duration_minutes: Minutes | None = None
     with_whom: Name | None = None
+    #: They were given this time just now, so a reminder soon after is not wanted.
+    just_booked: bool = False
 
 
 class AppointmentEditIn(Strict):
@@ -134,6 +160,7 @@ class ArrivedIn(Strict):
 class NextCallPreviewOut(Strict):
     kind: CallKind | None
     at: datetime | None
+    by: ReachBy | None
     agent_name: str | None
     reason: NoCall | None
 
@@ -226,6 +253,28 @@ class ChoicesOut(Strict):
     retry_minutes: list[int]
     late_minutes: list[int]
     duration_minutes: list[int]
+    reply_wait_minutes: list[int]
+    after_days: list[int]
+    after_at: list[time]
+
+
+class BookingMessageOut(Strict):
+    """One WhatsApp as its reader sees it, with this business's own name, number and address in it
+    and a time of the coming days. A word between asterisks is bold there, a line is a line."""
+
+    kind: MessageKind
+    title: str
+    body: str
+    buttons: list[str]
+    #: Whether anybody gets it now, and what stops it when nobody does.
+    state: caller_messages.State
+
+
+class BookingWhatsAppOut(Strict):
+    """The WhatsApp these go out from: the client's own."""
+
+    state: caller_messages.State
+    number: str | None
 
 
 class AppointmentSettingsOut(Strict):
@@ -238,6 +287,21 @@ class AppointmentSettingsOut(Strict):
     late_on: bool
     late_minutes: int
     duration_minutes: int
+    booked_message_on: bool
+    booked_message_address: bool
+    #: The address that message gives; null when the business has none on its details.
+    address: str | None
+    reminder_by: ReminderBy
+    reply_wait_minutes: int
+    late_by: ReachBy
+    after_on: bool
+    after_by: ReachBy
+    after_days: int
+    after_at: time
+    #: How long after booking on a call nobody is reminded of it.
+    after_talk_minutes: int
+    whatsapp: BookingWhatsAppOut
+    messages: list[BookingMessageOut]
     #: The agent that calls: the one chosen, else the account's own. Null when none can.
     agent_id: UUID | None
     agent_name: str | None
@@ -268,5 +332,14 @@ class AppointmentSettingsIn(Strict):
     late_on: bool | None = None
     late_minutes: Annotated[int, Field(ge=5, le=120)] | None = None
     duration_minutes: Minutes | None = None
+    booked_message_on: bool | None = None
+    booked_message_address: bool | None = None
+    reminder_by: ReminderBy | None = None
+    reply_wait_minutes: Annotated[int, Field(ge=10, le=240)] | None = None
+    late_by: ReachBy | None = None
+    after_on: bool | None = None
+    after_by: ReachBy | None = None
+    after_days: Annotated[int, Field(ge=0, le=7)] | None = None
+    after_at: time | None = None
     calendar: CalendarIn | None = None
     take_new_events: bool | None = None

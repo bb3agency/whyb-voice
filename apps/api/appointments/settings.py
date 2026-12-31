@@ -40,6 +40,15 @@ COLUMNS: Final = (
     "credential_id",
     "calendar_id",
     "take_new_events",
+    "booked_message_on",
+    "booked_message_address",
+    "reminder_by",
+    "reply_wait_minutes",
+    "late_by",
+    "after_on",
+    "after_by",
+    "after_days",
+    "after_at",
 )
 
 
@@ -67,6 +76,9 @@ class Resolved:
     #: The days the business is closed besides its weekly hours, as callers are told.
     closed: frozenset[date]
     own: frozenset[str]
+    #: A WhatsApp with the time goes to somebody who books, and says where to come (D-1400).
+    booked_message_on: bool
+    booked_message_address: bool
 
 
 @cache
@@ -113,6 +125,13 @@ async def resolve(session: AsyncSession, *, tenant_id: UUID) -> Resolved:
             late_on=of("late_on", platform.appointment_late_on),
             late_minutes=of("late_minutes", platform.appointment_late_minutes),
             after_talk_minutes=platform.appointment_after_talk_minutes,
+            reminder_by=of("reminder_by", platform.appointment_reminder_by),
+            reply_wait_minutes=of("reply_wait_minutes", platform.appointment_reply_wait_minutes),
+            late_by=of("late_by", platform.appointment_late_by),
+            after_on=of("after_on", platform.appointment_after_on),
+            after_by=of("after_by", platform.appointment_after_by),
+            after_days=of("after_days", platform.appointment_after_days),
+            after_at=of("after_at", time(platform.appointment_after_hour)),
         ),
         duration_minutes=of("duration_minutes", platform.appointment_duration_minutes),
         shown=bool(shown),
@@ -123,6 +142,10 @@ async def resolve(session: AsyncSession, *, tenant_id: UUID) -> Resolved:
         one_call=timedelta(minutes=platform.appointment_one_call_minutes),
         closed=await closed_on(session) if shown else frozenset(),
         own=frozenset(column for column in COLUMNS if row[column] is not None),
+        booked_message_on=of("booked_message_on", platform.appointment_booked_message_on),
+        booked_message_address=of(
+            "booked_message_address", platform.appointment_booked_message_address
+        ),
     )
 
 

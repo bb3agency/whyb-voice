@@ -20,10 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import ist_wall_clock
 
 from apps.api.actions.execution import agent_language
-from apps.api.appointments import calendar_sync, calls, lists, rules, service
+from apps.api.appointments import calendar_sync, calls, lists, messages, rules, service
 from apps.api.appointments import schemas as s
 from apps.api.appointments import settings as own
-from apps.api.appointments.models import CALL_KINDS, State
+from apps.api.appointments.models import CallKind, ReachBy, State
 from apps.api.compliance import dnc
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import may_ring, next_ring_opening
@@ -36,7 +36,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.upload_route import UploadRoute
 from apps.api.crm.lead_dial import calling_hours_reason
 from apps.api.crm.one_call import normalised_phone
-from apps.api.db.session import tenant_session
+from apps.api.db.session import session_tenant, tenant_session
 from apps.api.ingest.service import PUBLISHED_AGENT
 from apps.api.reliability.engine_actions import sync_client_actions_now
 from apps.api.teach.routes import read_bounded_upload
@@ -111,11 +111,29 @@ async def _shaped(
     found = await session.execute(_LAST_CALLS, {"ids": [row.id for row in rows]})
     last = {UUID(str(r[0])): (str(r[1]), r[2]) for r in found}
     never = await service.never_rung(session, rows)
-    return [_out(row, last.get(row.id), now, never=row.id in never) for row in rows]
+    sent = await messages.latest(session, [row.id for row in rows])
+    figures = (await own.resolve(session, tenant_id=await session_tenant(session))).figures
+    return [
+        _out(
+            row,
+            last.get(row.id),
+            now,
+            never=row.id in never,
+            by=messages.goes_by(row.call_kind, figures, sent.get(row.id)),
+            message=sent.get(row.id),
+        )
+        for row in rows
+    ]
 
 
 def _out(
-    row: service.Row, last: tuple[str, datetime] | None, now: datetime, *, never: bool
+    row: service.Row,
+    last: tuple[str, datetime] | None,
+    now: datetime,
+    *,
+    never: bool,
+    by: ReachBy | None,
+    message: messages.Sent | None,
 ) -> s.AppointmentOut:
     called = None
     if last is not None:
@@ -140,11 +158,20 @@ def _out(
         late=rules.is_late(row.state, row.starts_at, now=now),
         wanted_at=row.wanted_at,
         wanted_words=row.wanted_words,
-        next_call=s.NextCallOut(kind=row.call_kind, at=row.next_call_at)
+        next_call=s.NextCallOut(kind=row.call_kind, at=row.next_call_at, by=by or "call")
         if row.call_kind is not None and row.next_call_at is not None and not never
         else None,
         no_call_reason="refused" if never else cast(Any, row.no_call_reason),
         last_call=called,
+        last_message=None
+        if message is None
+        else s.BookingMessageSentOut(
+            kind=message.kind,
+            at=message.at,
+            sent=message.sent,
+            reason=message.reason,
+            answer=message.answer,
+        ),
         calls_made=row.calls_made,
         answered_at=row.answered_at,
         arrived_at=row.arrived_at,
@@ -254,7 +281,10 @@ async def read_people(session: Session, _: Reader) -> s.PeopleOut:
     summary="When a booking at this time would be called, before it is saved",
 )
 async def preview_next_call(
-    session: Session, principal: Reader, starts_at: Annotated[datetime, Query()]
+    session: Session,
+    principal: Reader,
+    starts_at: Annotated[datetime, Query()],
+    just_booked: Annotated[bool, Query()] = False,
 ) -> s.NextCallPreviewOut:
     if starts_at.tzinfo is None:
         raise ProblemError(
@@ -276,6 +306,7 @@ async def preview_next_call(
         called_late=False,
         # A time gone by is answered as such; the first day a date can hold has no day in India.
         closed=starts_at > now and ist_wall_clock(starts_at).date() in resolved.closed,
+        talked_at=now if just_booked else None,
     )
     if isinstance(planned, rules.Planned) and resolved.agent_id is None:
         planned = "no_agent"
@@ -283,6 +314,7 @@ async def preview_next_call(
     return s.NextCallPreviewOut(
         kind=going.kind if going else None,
         at=going.at if going else None,
+        by=messages.goes_by(going.kind, resolved.figures, None) if going else None,
         agent_name=await _agent_name(session, resolved.agent_id),
         reason=None if isinstance(planned, rules.Planned) else planned,
     )
@@ -306,6 +338,11 @@ async def _agent_name(session: AsyncSession, agent_id: UUID | None) -> str | Non
 )
 async def read_settings(session: Session, principal: Reader) -> s.AppointmentSettingsOut:
     return await _settings(session, _tenant(principal))
+
+
+#: The calls whose words are approved lines, which the screen shows; the other two are said in the
+#: agent's own.
+SPOKEN_KINDS: Final[tuple[CallKind, ...]] = ("reminder", "late")
 
 
 async def _settings(session: AsyncSession, tenant_id: UUID) -> s.AppointmentSettingsOut:
@@ -337,7 +374,7 @@ async def _settings(session: AsyncSession, tenant_id: UUID) -> s.AppointmentSett
             now=now,
         )
         or None
-        for kind in CALL_KINDS
+        for kind in SPOKEN_KINDS
     }
     return s.AppointmentSettingsOut(
         shown=resolved.shown,
@@ -359,7 +396,28 @@ async def _settings(session: AsyncSession, tenant_id: UUID) -> s.AppointmentSett
             retry_minutes=with_own("retry_minutes", figures.retry_minutes),
             late_minutes=with_own("late_minutes", figures.late_minutes),
             duration_minutes=with_own("duration_minutes", resolved.duration_minutes),
+            reply_wait_minutes=with_own("reply_wait_minutes", figures.reply_wait_minutes),
+            after_days=with_own("after_days", figures.after_days),
+            after_at=with_own("after_at", figures.after_at.isoformat("minutes")),
         ),
+        booked_message_on=resolved.booked_message_on,
+        booked_message_address=resolved.booked_message_address,
+        address=await messages.address(session, tenant_id=tenant_id),
+        reminder_by=figures.reminder_by,
+        reply_wait_minutes=figures.reply_wait_minutes,
+        late_by=figures.late_by,
+        after_on=figures.after_on,
+        after_by=figures.after_by,
+        after_days=figures.after_days,
+        after_at=figures.after_at,
+        after_talk_minutes=figures.after_talk_minutes,
+        whatsapp=s.BookingWhatsAppOut(**await messages.connection(session)),
+        messages=[
+            s.BookingMessageOut(**one)
+            for one in await messages.shown(
+                session, resolved, tenant_id=tenant_id, language=language, now=now
+            )
+        ],
         agents=[s.AgentChoiceOut(id=row[0], name=row[1]) for row in agents],
         calendars=await _calendars(session, tenant_id),
         calendar=await _calendar_state(session, resolved),
@@ -697,6 +755,7 @@ async def add_one(
             ends_at=body.starts_at + lasts,
             source="typed",
             with_whom=body.with_whom,
+            just_booked=body.just_booked,
         ),
         tenant_id=tenant_id,
         by=_actor(principal),

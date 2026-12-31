@@ -22911,6 +22911,7 @@ export interface components {
              */
             id: string;
             last_call: components["schemas"]["LastCallOut"] | null;
+            last_message: components["schemas"]["BookingMessageSentOut"] | null;
             /** Late */
             late: boolean;
             /** Lead Id */
@@ -22921,7 +22922,7 @@ export interface components {
             needs_you: boolean;
             next_call: components["schemas"]["NextCallOut"] | null;
             /** No Call Reason */
-            no_call_reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
+            no_call_reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day" | "no_whatsapp") | null;
             /** Phone E164 */
             phone_e164: string | null;
             /**
@@ -22978,6 +22979,11 @@ export interface components {
         AppointmentIn: {
             /** Duration Minutes */
             duration_minutes?: number | null;
+            /**
+             * Just Booked
+             * @default false
+             */
+            just_booked: boolean;
             /** Name */
             name?: string | null;
             /** Phone */
@@ -23011,6 +23017,7 @@ export interface components {
              */
             id: string;
             last_call: components["schemas"]["LastCallOut"] | null;
+            last_message: components["schemas"]["BookingMessageSentOut"] | null;
             /** Late */
             late: boolean;
             /** Lead Id */
@@ -23021,7 +23028,7 @@ export interface components {
             needs_you: boolean;
             next_call: components["schemas"]["NextCallOut"] | null;
             /** No Call Reason */
-            no_call_reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
+            no_call_reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day" | "no_whatsapp") | null;
             /** Phone E164 */
             phone_e164: string | null;
             /**
@@ -23056,21 +23063,39 @@ export interface components {
          * @description Only what is sent changes; null follows WHYB Voice's own value again.
          */
         AppointmentSettingsIn: {
+            /** After At */
+            after_at?: string | null;
+            /** After By */
+            after_by?: ("call" | "whatsapp") | null;
+            /** After Days */
+            after_days?: number | null;
+            /** After On */
+            after_on?: boolean | null;
             /** Agent Id */
             agent_id?: string | null;
+            /** Booked Message Address */
+            booked_message_address?: boolean | null;
+            /** Booked Message On */
+            booked_message_on?: boolean | null;
             calendar?: components["schemas"]["CalendarIn"] | null;
             /** Duration Minutes */
             duration_minutes?: number | null;
             /** Evening At */
             evening_at?: string | null;
+            /** Late By */
+            late_by?: ("call" | "whatsapp") | null;
             /** Late Minutes */
             late_minutes?: number | null;
             /** Late On */
             late_on?: boolean | null;
+            /** Reminder By */
+            reminder_by?: ("call" | "whatsapp" | "both") | null;
             /** Reminder Minutes */
             reminder_minutes?: number | null;
             /** Reminder On */
             reminder_on?: boolean | null;
+            /** Reply Wait Minutes */
+            reply_wait_minutes?: number | null;
             /** Retry Minutes */
             retry_minutes?: number | null;
             /** Shown */
@@ -23082,12 +23107,34 @@ export interface components {
         };
         /** AppointmentSettingsOut */
         AppointmentSettingsOut: {
+            /** Address */
+            address: string | null;
+            /**
+             * After At
+             * Format: time
+             */
+            after_at: string;
+            /**
+             * After By
+             * @enum {string}
+             */
+            after_by: "call" | "whatsapp";
+            /** After Days */
+            after_days: number;
+            /** After On */
+            after_on: boolean;
+            /** After Talk Minutes */
+            after_talk_minutes: number;
             /** Agent Id */
             agent_id: string | null;
             /** Agent Name */
             agent_name: string | null;
             /** Agents */
             agents: components["schemas"]["AgentChoiceOut"][];
+            /** Booked Message Address */
+            booked_message_address: boolean;
+            /** Booked Message On */
+            booked_message_on: boolean;
             calendar: components["schemas"]["CalendarStateOut"];
             /** Calendars */
             calendars: components["schemas"]["CalendarChoiceOut"][];
@@ -23099,16 +23146,30 @@ export interface components {
              * Format: time
              */
             evening_at: string;
+            /**
+             * Late By
+             * @enum {string}
+             */
+            late_by: "call" | "whatsapp";
             /** Late Minutes */
             late_minutes: number;
             /** Late On */
             late_on: boolean;
+            /** Messages */
+            messages: components["schemas"]["BookingMessageOut"][];
             /** Own */
             own: string[];
+            /**
+             * Reminder By
+             * @enum {string}
+             */
+            reminder_by: "call" | "whatsapp" | "both";
             /** Reminder Minutes */
             reminder_minutes: number;
             /** Reminder On */
             reminder_on: boolean;
+            /** Reply Wait Minutes */
+            reply_wait_minutes: number;
             /** Retry Minutes */
             retry_minutes: number;
             says: components["schemas"]["SaysOut"];
@@ -23116,6 +23177,7 @@ export interface components {
             shown: boolean;
             /** Tries */
             tries: number;
+            whatsapp: components["schemas"]["BookingWhatsAppOut"];
         };
         /** ApproveIn */
         ApproveIn: {
@@ -23754,6 +23816,64 @@ export interface components {
             already_there: number;
             /** Left Out */
             left_out: number;
+        };
+        /**
+         * BookingMessageOut
+         * @description One WhatsApp as its reader sees it, with this business's own name, number and address in it
+         *     and a time of the coming days. A word between asterisks is bold there, a line is a line.
+         */
+        BookingMessageOut: {
+            /** Body */
+            body: string;
+            /** Buttons */
+            buttons: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "booked" | "reminder" | "late" | "after";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "payment" | "waiting" | "unsent" | "refused" | "paused" | "removed" | "account_problem" | "reconnect" | "provider_setup" | "not_connected";
+            /** Title */
+            title: string;
+        };
+        /**
+         * BookingMessageSentOut
+         * @description The latest WhatsApp about the time they hold.
+         */
+        BookingMessageSentOut: {
+            /** Answer */
+            answer: ("coming" | "new_time" | "cancel" | "no" | "call_me") | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "booked" | "reminder" | "late" | "after";
+            /** Reason */
+            reason: string | null;
+            /** Sent */
+            sent: boolean;
+        };
+        /**
+         * BookingWhatsAppOut
+         * @description The WhatsApp these go out from: the client's own.
+         */
+        BookingWhatsAppOut: {
+            /** Number */
+            number: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "payment" | "waiting" | "unsent" | "refused" | "paused" | "removed" | "account_problem" | "reconnect" | "provider_setup" | "not_connected";
         };
         /** BootstrapConfirmIn */
         BootstrapConfirmIn: {
@@ -27384,6 +27504,10 @@ export interface components {
         };
         /** ChoicesOut */
         ChoicesOut: {
+            /** After At */
+            after_at: string[];
+            /** After Days */
+            after_days: number[];
             /** Duration Minutes */
             duration_minutes: number[];
             /** Evening At */
@@ -27392,6 +27516,8 @@ export interface components {
             late_minutes: number[];
             /** Reminder Minutes */
             reminder_minutes: number[];
+            /** Reply Wait Minutes */
+            reply_wait_minutes: number[];
             /** Retry Minutes */
             retry_minutes: number[];
             /** Tries */
@@ -36822,7 +36948,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "reminder" | "late";
+            kind: "reminder" | "late" | "after" | "new_time";
             /** Reached */
             reached: boolean;
         };
@@ -39656,10 +39782,15 @@ export interface components {
              */
             at: string;
             /**
+             * By
+             * @enum {string}
+             */
+            by: "call" | "whatsapp";
+            /**
              * Kind
              * @enum {string}
              */
-            kind: "reminder" | "late";
+            kind: "reminder" | "late" | "after" | "new_time";
         };
         /** NextCallPreviewOut */
         NextCallPreviewOut: {
@@ -39667,10 +39798,12 @@ export interface components {
             agent_name: string | null;
             /** At */
             at: string | null;
+            /** By */
+            by: ("call" | "whatsapp") | null;
             /** Kind */
-            kind: ("reminder" | "late") | null;
+            kind: ("reminder" | "late" | "after" | "new_time") | null;
             /** Reason */
-            reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day") | null;
+            reason: ("off" | "too_late" | "just_told" | "no_number" | "answered" | "over" | "no_agent" | "refused" | "account" | "closed_day" | "no_whatsapp") | null;
         };
         /** NextOut */
         NextOut: {
@@ -65967,6 +66100,7 @@ export interface operations {
         parameters: {
             query: {
                 starts_at: string;
+                just_booked?: boolean;
             };
             header?: never;
             path?: never;

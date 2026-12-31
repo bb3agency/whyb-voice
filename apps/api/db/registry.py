@@ -181,6 +181,7 @@ TENANT_TABLES = [
     "appointments",
     "appointment_steps",
     "appointment_settings",
+    "appointment_messages",
     "calendar_channels",
     # What a campaign plays instead of its agent talking (D-1335).
     "campaign_messages",

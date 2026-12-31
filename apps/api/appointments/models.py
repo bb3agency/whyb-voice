@@ -16,13 +16,25 @@ from apps.api.db.base import Base, PKMixin, TimestampMixin
 
 State = Literal["booked", "coming", "wants_time", "no_answer", "arrived", "cancelled"]
 Source = Literal["call", "typed", "list", "calendar"]
-CallKind = Literal["reminder", "late"]
+CallKind = Literal["reminder", "late", "after", "new_time"]
+#: How a reminder, a missed time and the word after a visit reach somebody (D-1400).
+ReminderBy = Literal["call", "whatsapp", "both"]
+ReachBy = Literal["call", "whatsapp"]
+#: A WhatsApp about a booking, how it went, and what they tapped on it.
+MessageKind = Literal["booked", "reminder", "late", "after"]
+MessageStatus = Literal["queued", "sending", "sent", "refused", "failed", "not_delivered"]
+MessageAnswer = Literal["coming", "new_time", "cancel", "no", "call_me"]
 By = Literal["person", "agent", "caller", "calendar", "system"]
 
 STATES: Final[tuple[str, ...]] = get_args(State)
 SOURCES: Final[tuple[str, ...]] = get_args(Source)
 CALL_KINDS: Final[tuple[CallKind, ...]] = get_args(CallKind)
 BY_KINDS: Final[tuple[str, ...]] = get_args(By)
+REMINDER_BY: Final[tuple[str, ...]] = get_args(ReminderBy)
+REACH_BY: Final[tuple[str, ...]] = get_args(ReachBy)
+MESSAGE_KINDS: Final[tuple[MessageKind, ...]] = get_args(MessageKind)
+MESSAGE_STATUSES: Final[tuple[str, ...]] = get_args(MessageStatus)
+MESSAGE_ANSWERS: Final[tuple[str, ...]] = get_args(MessageAnswer)
 
 
 def _tenant() -> Mapped[UUID]:
@@ -153,7 +165,45 @@ class AppointmentStep(PKMixin, Base):
     call_id: Mapped[UUID | None] = mapped_column()
     from_at: Mapped[datetime | None] = mapped_column()
     to_at: Mapped[datetime | None] = mapped_column()
+    #: The desk says they were given this time just now (D-1400), as a call's own booking was.
+    talked: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
     at: Mapped[datetime] = mapped_column(nullable=False, server_default=text("now()"))
+
+
+class AppointmentMessage(PKMixin, TimestampMixin, Base):
+    """One WhatsApp of one kind about one time they were given: ids, codes and times only. The
+    unique index is what keeps it to one, whatever runs twice."""
+
+    __tablename__ = "appointment_messages"
+    __table_args__ = (
+        CheckConstraint(f"kind IN {MESSAGE_KINDS}", name="kind_enum"),
+        CheckConstraint(f"status IN {MESSAGE_STATUSES}", name="status_enum"),
+        CheckConstraint(f"answer IS NULL OR answer IN {MESSAGE_ANSWERS}", name="answer_enum"),
+        Index("uq_appointment_messages_once", "appointment_id", "kind", "step_id", unique=True),
+        Index(
+            "ix_appointment_messages_ref",
+            "tenant_id",
+            "message_ref",
+            postgresql_where=text("message_ref IS NOT NULL"),
+        ),
+    )
+
+    tenant_id: Mapped[UUID] = _tenant()
+    appointment_id: Mapped[UUID] = mapped_column(
+        ForeignKey("appointments.id", ondelete="RESTRICT"), nullable=False
+    )
+    #: The step that gave them the time it speaks of (booked, moved or a new number).
+    step_id: Mapped[UUID] = mapped_column(nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
+    refusal_code: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str | None] = mapped_column(Text)
+    account_id: Mapped[UUID | None] = mapped_column()
+    #: `webhooks.message_ref` of Meta's id, which a tap and a failed delivery name.
+    message_ref: Mapped[str | None] = mapped_column(Text)
+    sent_at: Mapped[datetime | None] = mapped_column()
+    answer: Mapped[str | None] = mapped_column(Text)
+    answered_at: Mapped[datetime | None] = mapped_column()
 
 
 class AppointmentSettings(TimestampMixin, Base):
@@ -162,6 +212,11 @@ class AppointmentSettings(TimestampMixin, Base):
     __tablename__ = "appointment_settings"
     __table_args__ = (
         CheckConstraint("(credential_id IS NULL) = (calendar_id IS NULL)", name="calendar_whole"),
+        CheckConstraint(
+            f"reminder_by IS NULL OR reminder_by IN {REMINDER_BY}", name="reminder_by_enum"
+        ),
+        CheckConstraint(f"late_by IS NULL OR late_by IN {REACH_BY}", name="late_by_enum"),
+        CheckConstraint(f"after_by IS NULL OR after_by IN {REACH_BY}", name="after_by_enum"),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(
@@ -177,6 +232,15 @@ class AppointmentSettings(TimestampMixin, Base):
     late_on: Mapped[bool | None] = mapped_column()
     late_minutes: Mapped[int | None] = mapped_column(Integer)
     duration_minutes: Mapped[int | None] = mapped_column(Integer)
+    booked_message_on: Mapped[bool | None] = mapped_column()
+    booked_message_address: Mapped[bool | None] = mapped_column()
+    reminder_by: Mapped[str | None] = mapped_column(Text)
+    reply_wait_minutes: Mapped[int | None] = mapped_column(Integer)
+    late_by: Mapped[str | None] = mapped_column(Text)
+    after_on: Mapped[bool | None] = mapped_column()
+    after_by: Mapped[str | None] = mapped_column(Text)
+    after_days: Mapped[int | None] = mapped_column(Integer)
+    after_at: Mapped[time | None] = mapped_column()
     credential_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("integration_credentials.id", ondelete="CASCADE")
     )

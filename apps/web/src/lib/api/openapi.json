@@ -8259,6 +8259,16 @@
               }
             ]
           },
+          "last_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingMessageSentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "late": {
             "title": "Late",
             "type": "boolean"
@@ -8313,7 +8323,8 @@
                   "no_agent",
                   "refused",
                   "account",
-                  "closed_day"
+                  "closed_day",
+                  "no_whatsapp"
                 ],
                 "type": "string"
               },
@@ -8424,6 +8435,7 @@
           "next_call",
           "no_call_reason",
           "last_call",
+          "last_message",
           "calls_made",
           "answered_at",
           "arrived_at",
@@ -8528,6 +8540,11 @@
               }
             ],
             "title": "Duration Minutes"
+          },
+          "just_booked": {
+            "default": false,
+            "title": "Just Booked",
+            "type": "boolean"
           },
           "name": {
             "anyOf": [
@@ -8641,6 +8658,16 @@
               }
             ]
           },
+          "last_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingMessageSentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "late": {
             "title": "Late",
             "type": "boolean"
@@ -8695,7 +8722,8 @@
                   "no_agent",
                   "refused",
                   "account",
-                  "closed_day"
+                  "closed_day",
+                  "no_whatsapp"
                 ],
                 "type": "string"
               },
@@ -8799,6 +8827,7 @@
           "next_call",
           "no_call_reason",
           "last_call",
+          "last_message",
           "calls_made",
           "answered_at",
           "arrived_at",
@@ -8813,6 +8842,57 @@
         "additionalProperties": false,
         "description": "Only what is sent changes; null follows WHYB Voice's own value again.",
         "properties": {
+          "after_at": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After At"
+          },
+          "after_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "call",
+                  "whatsapp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After By"
+          },
+          "after_days": {
+            "anyOf": [
+              {
+                "maximum": 7.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Days"
+          },
+          "after_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After On"
+          },
           "agent_id": {
             "anyOf": [
               {
@@ -8824,6 +8904,28 @@
               }
             ],
             "title": "Agent Id"
+          },
+          "booked_message_address": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booked Message Address"
+          },
+          "booked_message_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booked Message On"
           },
           "calendar": {
             "anyOf": [
@@ -8860,6 +8962,21 @@
             ],
             "title": "Evening At"
           },
+          "late_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "call",
+                  "whatsapp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late By"
+          },
           "late_minutes": {
             "anyOf": [
               {
@@ -8884,6 +9001,22 @@
             ],
             "title": "Late On"
           },
+          "reminder_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "call",
+                  "whatsapp",
+                  "both"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder By"
+          },
           "reminder_minutes": {
             "anyOf": [
               {
@@ -8907,6 +9040,19 @@
               }
             ],
             "title": "Reminder On"
+          },
+          "reply_wait_minutes": {
+            "anyOf": [
+              {
+                "maximum": 240.0,
+                "minimum": 10.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Wait Minutes"
           },
           "retry_minutes": {
             "anyOf": [
@@ -8963,6 +9109,42 @@
       "AppointmentSettingsOut": {
         "additionalProperties": false,
         "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "after_at": {
+            "format": "time",
+            "title": "After At",
+            "type": "string"
+          },
+          "after_by": {
+            "enum": [
+              "call",
+              "whatsapp"
+            ],
+            "title": "After By",
+            "type": "string"
+          },
+          "after_days": {
+            "title": "After Days",
+            "type": "integer"
+          },
+          "after_on": {
+            "title": "After On",
+            "type": "boolean"
+          },
+          "after_talk_minutes": {
+            "title": "After Talk Minutes",
+            "type": "integer"
+          },
           "agent_id": {
             "anyOf": [
               {
@@ -8993,6 +9175,14 @@
             "title": "Agents",
             "type": "array"
           },
+          "booked_message_address": {
+            "title": "Booked Message Address",
+            "type": "boolean"
+          },
+          "booked_message_on": {
+            "title": "Booked Message On",
+            "type": "boolean"
+          },
           "calendar": {
             "$ref": "#/components/schemas/CalendarStateOut"
           },
@@ -9015,6 +9205,14 @@
             "title": "Evening At",
             "type": "string"
           },
+          "late_by": {
+            "enum": [
+              "call",
+              "whatsapp"
+            ],
+            "title": "Late By",
+            "type": "string"
+          },
           "late_minutes": {
             "title": "Late Minutes",
             "type": "integer"
@@ -9023,12 +9221,28 @@
             "title": "Late On",
             "type": "boolean"
           },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/BookingMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
           "own": {
             "items": {
               "type": "string"
             },
             "title": "Own",
             "type": "array"
+          },
+          "reminder_by": {
+            "enum": [
+              "call",
+              "whatsapp",
+              "both"
+            ],
+            "title": "Reminder By",
+            "type": "string"
           },
           "reminder_minutes": {
             "title": "Reminder Minutes",
@@ -9037,6 +9251,10 @@
           "reminder_on": {
             "title": "Reminder On",
             "type": "boolean"
+          },
+          "reply_wait_minutes": {
+            "title": "Reply Wait Minutes",
+            "type": "integer"
           },
           "retry_minutes": {
             "title": "Retry Minutes",
@@ -9052,6 +9270,9 @@
           "tries": {
             "title": "Tries",
             "type": "integer"
+          },
+          "whatsapp": {
+            "$ref": "#/components/schemas/BookingWhatsAppOut"
           }
         },
         "required": [
@@ -9064,6 +9285,19 @@
           "late_on",
           "late_minutes",
           "duration_minutes",
+          "booked_message_on",
+          "booked_message_address",
+          "address",
+          "reminder_by",
+          "reply_wait_minutes",
+          "late_by",
+          "after_on",
+          "after_by",
+          "after_days",
+          "after_at",
+          "after_talk_minutes",
+          "whatsapp",
+          "messages",
           "agent_id",
           "agent_name",
           "own",
@@ -11033,6 +11267,166 @@
           "left_out"
         ],
         "title": "BookingListAddedOut",
+        "type": "object"
+      },
+      "BookingMessageOut": {
+        "additionalProperties": false,
+        "description": "One WhatsApp as its reader sees it, with this business's own name, number and address in it\nand a time of the coming days. A word between asterisks is bold there, a line is a line.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "buttons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Buttons",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "booked",
+              "reminder",
+              "late",
+              "after"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "payment",
+              "waiting",
+              "unsent",
+              "refused",
+              "paused",
+              "removed",
+              "account_problem",
+              "reconnect",
+              "provider_setup",
+              "not_connected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "body",
+          "buttons",
+          "state"
+        ],
+        "title": "BookingMessageOut",
+        "type": "object"
+      },
+      "BookingMessageSentOut": {
+        "additionalProperties": false,
+        "description": "The latest WhatsApp about the time they hold.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "enum": [
+                  "coming",
+                  "new_time",
+                  "cancel",
+                  "no",
+                  "call_me"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "booked",
+              "reminder",
+              "late",
+              "after"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "sent",
+          "reason",
+          "answer"
+        ],
+        "title": "BookingMessageSentOut",
+        "type": "object"
+      },
+      "BookingWhatsAppOut": {
+        "additionalProperties": false,
+        "description": "The WhatsApp these go out from: the client's own.",
+        "properties": {
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "payment",
+              "waiting",
+              "unsent",
+              "refused",
+              "paused",
+              "removed",
+              "account_problem",
+              "reconnect",
+              "provider_setup",
+              "not_connected"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "number"
+        ],
+        "title": "BookingWhatsAppOut",
         "type": "object"
       },
       "BootstrapConfirmIn": {
@@ -21892,6 +22286,21 @@
       "ChoicesOut": {
         "additionalProperties": false,
         "properties": {
+          "after_at": {
+            "items": {
+              "format": "time",
+              "type": "string"
+            },
+            "title": "After At",
+            "type": "array"
+          },
+          "after_days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "After Days",
+            "type": "array"
+          },
           "duration_minutes": {
             "items": {
               "type": "integer"
@@ -21921,6 +22330,13 @@
             "title": "Reminder Minutes",
             "type": "array"
           },
+          "reply_wait_minutes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Reply Wait Minutes",
+            "type": "array"
+          },
           "retry_minutes": {
             "items": {
               "type": "integer"
@@ -21942,7 +22358,10 @@
           "tries",
           "retry_minutes",
           "late_minutes",
-          "duration_minutes"
+          "duration_minutes",
+          "reply_wait_minutes",
+          "after_days",
+          "after_at"
         ],
         "title": "ChoicesOut",
         "type": "object"
@@ -48437,7 +48856,9 @@
           "kind": {
             "enum": [
               "reminder",
-              "late"
+              "late",
+              "after",
+              "new_time"
             ],
             "title": "Kind",
             "type": "string"
@@ -56386,10 +56807,20 @@
             "title": "At",
             "type": "string"
           },
+          "by": {
+            "enum": [
+              "call",
+              "whatsapp"
+            ],
+            "title": "By",
+            "type": "string"
+          },
           "kind": {
             "enum": [
               "reminder",
-              "late"
+              "late",
+              "after",
+              "new_time"
             ],
             "title": "Kind",
             "type": "string"
@@ -56397,7 +56828,8 @@
         },
         "required": [
           "kind",
-          "at"
+          "at",
+          "by"
         ],
         "title": "NextCallOut",
         "type": "object"
@@ -56428,12 +56860,29 @@
             ],
             "title": "At"
           },
+          "by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "call",
+                  "whatsapp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
           "kind": {
             "anyOf": [
               {
                 "enum": [
                   "reminder",
-                  "late"
+                  "late",
+                  "after",
+                  "new_time"
                 ],
                 "type": "string"
               },
@@ -56456,7 +56905,8 @@
                   "no_agent",
                   "refused",
                   "account",
-                  "closed_day"
+                  "closed_day",
+                  "no_whatsapp"
                 ],
                 "type": "string"
               },
@@ -56470,6 +56920,7 @@
         "required": [
           "kind",
           "at",
+          "by",
           "agent_name",
           "reason"
         ],
@@ -116563,6 +117014,16 @@
               "format": "date-time",
               "title": "Starts At",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "just_booked",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Just Booked",
+              "type": "boolean"
             }
           }
         ],

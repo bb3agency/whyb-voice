@@ -12,7 +12,7 @@ from typing import Final, Literal
 
 from whyb_shared.calling_window import DEFAULT_WINDOW, IST, ist_wall_clock, within_window
 
-from apps.api.appointments.models import CallKind, Source, State
+from apps.api.appointments.models import CallKind, ReachBy, ReminderBy, Source, State
 
 #: States in which a reminder still has a question to ask, and a late call somebody to ask about.
 _ASKABLE: Final[frozenset[State]] = frozenset({"booked"})
@@ -40,6 +40,7 @@ NoCall = Literal[
     "refused",
     "account",
     "closed_day",
+    "no_whatsapp",
 ]
 #: The business is closed that day, so nobody is asked to come until the owner says what becomes of
 #: the booking (D-1370).
@@ -73,6 +74,14 @@ class Figures:
     late_minutes: int
     #: How long after they took a time on a call a reminder of it is still too soon.
     after_talk_minutes: int
+    #: How each of these reaches them, and how long a WhatsApp waits for its reply (D-1400).
+    reminder_by: ReminderBy = "call"
+    reply_wait_minutes: int = 30
+    late_by: ReachBy = "call"
+    after_on: bool = False
+    after_by: ReachBy = "whatsapp"
+    after_days: int = 1
+    after_at: time = time(11)
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +96,7 @@ def _evening_before(starts_at: datetime, evening_at: time) -> datetime:
     return datetime.combine(day, evening_at, IST)
 
 
-def _next_open(at: datetime) -> datetime:
+def next_open(at: datetime) -> datetime:
     """`at`, or the next minute calls may be placed."""
     local = ist_wall_clock(at)
     if within_window(local):
@@ -121,7 +130,7 @@ def reminder_at(
     wanted = own_minute(starts_at, figures)
     if wanted >= max(now, clear):
         return wanted
-    soonest = _next_open(max(now, clear))
+    soonest = next_open(max(now, clear))
     if clear > now and (day := ist_wall_clock(starts_at).date()) > ist_wall_clock(soonest).date():
         soonest = datetime.combine(day, DEFAULT_WINDOW[0], IST)
     left = starts_at - soonest
@@ -139,6 +148,20 @@ def late_at(starts_at: datetime, figures: Figures, *, now: datetime) -> datetime
     return now if now - wanted <= grace and within_window(ist_wall_clock(now)) else None
 
 
+def after_at(done_at: datetime, figures: Figures, *, now: datetime) -> datetime | None:
+    """When somebody who came is reached afterwards; None once that hour of that day has gone by."""
+    day = ist_wall_clock(done_at).date() + timedelta(days=figures.after_days)
+    wanted = datetime.combine(day, figures.after_at, IST)
+    return wanted if wanted >= max(now, done_at) else None
+
+
+def called_after(sent_at: datetime, starts_at: datetime, figures: Figures) -> datetime | None:
+    """When somebody who has not answered a reminder's WhatsApp is called about it, or None when
+    that would no longer come before their time."""
+    at = next_open(sent_at + timedelta(minutes=figures.reply_wait_minutes))
+    return at if at < starts_at else None
+
+
 def plan(
     *,
     state: State,
@@ -150,12 +173,18 @@ def plan(
     called_late: bool,
     closed: bool = False,
     talked_at: datetime | None = None,
+    arrived_at: datetime | None = None,
+    after_done: bool = False,
 ) -> Planned | NoCall:
     """The next call of an appointment as it stands now, or why there is none.
 
     `reminded`: this version's reminder has been made, however it ended; `called_late` the same
     of the late call; `closed`: its day is one the business is closed on, and the owner has not said
     that it stands; `talked_at`: when they took this time themselves on a call."""
+    if state == "arrived" and figures.after_on and arrived_at and not after_done and has_number:
+        at = after_at(arrived_at, figures, now=now)
+        if at is not None:
+            return Planned("after", at)
     if state in OVER:
         return "over"
     if closed and state in AWAITED:
@@ -211,9 +240,12 @@ __all__ = [
     "Figures",
     "NoCall",
     "Planned",
+    "after_at",
+    "called_after",
     "is_late",
     "late_at",
     "needs_owner",
+    "next_open",
     "next_try",
     "plan",
     "reminder_at",

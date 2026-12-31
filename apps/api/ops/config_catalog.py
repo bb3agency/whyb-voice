@@ -1968,6 +1968,63 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Late call, after the time",
         "How many minutes after the booked time the late call goes out.",
     ),
+    "appointment_booked_message_on": _m(
+        "calling-limits",
+        "appointments",
+        "WhatsApp when they book",
+        "Send the time in writing once somebody books.",
+        details="Off, because Meta charges the client. Each client can switch it.",
+    ),
+    "appointment_booked_message_address": _m(
+        "calling-limits",
+        "appointments",
+        "Address in that WhatsApp",
+        "Add where to come, if the client has given an address.",
+    ),
+    "appointment_reminder_by": _m(
+        "calling-limits",
+        "appointments",
+        "Remind them by",
+        "A call, a WhatsApp, or a WhatsApp and then a call if they do not reply.",
+        details="Nobody gets a WhatsApp who has not agreed to one. Each client can choose.",
+    ),
+    "appointment_reply_wait_minutes": _m(
+        "calling-limits",
+        "appointments",
+        "Wait for a WhatsApp reply",
+        "How long before they are called instead, where both are used.",
+    ),
+    "appointment_late_by": _m(
+        "calling-limits",
+        "appointments",
+        "People who have not come, by",
+        "A call or a WhatsApp.",
+    ),
+    "appointment_after_on": _m(
+        "calling-limits",
+        "appointments",
+        "A word after the visit",
+        "Reach people marked as arrived, some days later.",
+        details="Each client can switch it.",
+    ),
+    "appointment_after_by": _m(
+        "calling-limits",
+        "appointments",
+        "After the visit, by",
+        "A call or a WhatsApp.",
+    ),
+    "appointment_after_days": _m(
+        "calling-limits",
+        "appointments",
+        "After the visit, days later",
+        "At 0, on the same day.",
+    ),
+    "appointment_after_hour": _m(
+        "calling-limits",
+        "appointments",
+        "After the visit, at",
+        "The hour it goes out.",
+    ),
     "appointment_duration_minutes": _m(
         "calling-limits",
         "appointments",
@@ -3752,6 +3809,11 @@ _THINKING: Final = ControlHint(
     )
 )
 
+_CALL_OR_WHATSAPP: Final = (
+    OptionLabel("call", "A call"),
+    OptionLabel("whatsapp", "A WhatsApp"),
+)
+
 CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     # ---- choices among things that exist elsewhere ----------------------------------
     "trial_caller_number": ControlHint(kind="entity_picker", source="trial_numbers"),
@@ -3982,6 +4044,19 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "appointment_tries": ControlHint(unit="calls", help="0 to 3."),
     "appointment_retry_minutes": ControlHint(unit="minutes", help="10 to 240."),
     "appointment_late_minutes": ControlHint(unit="minutes", help="5 to 120."),
+    "appointment_reminder_by": ControlHint(
+        kind="select",
+        options=(
+            OptionLabel("call", "A call"),
+            OptionLabel("whatsapp", "A WhatsApp"),
+            OptionLabel("both", "WhatsApp, then a call"),
+        ),
+    ),
+    "appointment_reply_wait_minutes": ControlHint(unit="minutes", help="10 to 240."),
+    "appointment_late_by": ControlHint(kind="select", options=_CALL_OR_WHATSAPP),
+    "appointment_after_by": ControlHint(kind="select", options=_CALL_OR_WHATSAPP),
+    "appointment_after_days": ControlHint(unit="days", help="0 to 7."),
+    "appointment_after_hour": ControlHint(unit="o'clock, 24-hour", help="9 (9 am) to 20 (8 pm)."),
     "appointment_duration_minutes": ControlHint(unit="minutes", help="5 to 480."),
     "appointment_calendar_days": ControlHint(unit="days", help="7 to 365."),
     "appointment_calendar_poll_minutes": ControlHint(unit="minutes", help="5 to 1440."),

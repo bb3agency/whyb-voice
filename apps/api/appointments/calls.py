@@ -24,9 +24,9 @@ from whyb_shared.spoken_numbers import said_at, said_when
 from whyb_shared.spoken_style import booking_line_in
 
 from apps.api.actions.execution import agent_language
-from apps.api.appointments import rules, service
+from apps.api.appointments import messages, rules, service
 from apps.api.appointments import settings as own
-from apps.api.appointments.models import CALL_KINDS, CallKind
+from apps.api.appointments.models import CALL_KINDS, MESSAGE_KINDS, CallKind
 from apps.api.callbacks import service as callbacks
 from apps.api.compliance.models import CALLBACK_SUPPRESSED_REASON
 from apps.api.compliance.service import PERSON_LEVEL_REFUSALS
@@ -130,6 +130,10 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         if not (row.call_by_person or _switched_on(resolved, kind)):
             await _no_call(session, appointment_id, "off")
             continue
+        if not row.call_by_person and await _goes_in_writing(
+            session, row, resolved, tenant_id=tenant_id, now=now
+        ):
+            continue
         if resolved.agent_id is None:
             await _no_call(session, appointment_id, "no_agent")
             continue
@@ -138,7 +142,11 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
         ):
             row = await service.next_version(session, row)
             await _booked(session, row, tenant_id=tenant_id, agent_id=resolved.agent_id, now=now)
-        others = await service.also_in_the_call(session, row, within=resolved.one_call, now=now)
+        others = (
+            await service.also_in_the_call(session, row, within=resolved.one_call, now=now)
+            if kind in ("reminder", "late")
+            else []
+        )
         await session.execute(
             text(
                 "UPDATE appointments SET next_call_at = NULL, call_booked_at = :now, "
@@ -155,9 +163,37 @@ async def book_due(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> 
     return booked
 
 
+async def _goes_in_writing(
+    session: AsyncSession,
+    row: service.Row,
+    resolved: own.Resolved,
+    *,
+    tenant_id: UUID,
+    now: datetime,
+) -> bool:
+    """Send this one as a WhatsApp where the business has it so. What follows it is planned at once,
+    and again when it is known what became of it."""
+    kind = row.call_kind
+    if kind not in MESSAGE_KINDS:
+        return False
+    sent = (await messages.about_now(session, row.id)).get(kind)
+    if messages.goes_by(kind, resolved.figures, sent) != "whatsapp":
+        return False
+    await messages.queue(session, row.id, kind, tenant_id=tenant_id)
+    await service.replan(session, row, resolved, now=now)
+    return True
+
+
 def _switched_on(resolved: own.Resolved, kind: CallKind) -> bool:
     figures = resolved.figures
-    return resolved.shown and (figures.reminder_on if kind == "reminder" else figures.late_on)
+    on = {
+        "reminder": figures.reminder_on,
+        "late": figures.late_on,
+        "after": figures.after_on,
+        # Placed because they asked, whatever is switched on.
+        "new_time": True,
+    }
+    return resolved.shown and on[kind]
 
 
 async def _booked(
@@ -202,7 +238,9 @@ async def still_wanted(session: AsyncSession, ref: CallRef, *, now: datetime | N
     not been switched off nor its day closed since."""
     moment = now or datetime.now(UTC)
     row = await service.get(session, ref.appointment_id)
-    if row.version != ref.version or row.state in rules.OVER or row.call_booked_at is None:
+    if row.version != ref.version or row.call_booked_at is None:
+        return False
+    if row.state in rules.OVER and not (ref.kind == "after" and row.state == "arrived"):
         return False
     if not row.call_by_person:
         resolved = await own.resolve(session, tenant_id=await session_tenant(session))
@@ -212,6 +250,10 @@ async def still_wanted(session: AsyncSession, ref: CallRef, *, now: datetime | N
             return False
     if ref.kind == "reminder":
         return row.state == "booked" and moment < row.starts_at
+    if ref.kind == "new_time":
+        return row.state == "wants_time"
+    if ref.kind == "after":
+        return True
     return row.state != "wants_time" and moment - row.call_booked_at <= LATE_CALL_LASTS
 
 
@@ -250,11 +292,15 @@ async def what_for(
     row = rows[0]
     language = await agent_language(session, agent_id)
     now, tenant_id = datetime.now(UTC), await session_tenant(session)
-    line = await line_for(
-        session, ref.kind, row.starts_at, tenant_id=tenant_id, language=language, now=now
+    line = (
+        await line_for(
+            session, ref.kind, row.starts_at, tenant_id=tenant_id, language=language, now=now
+        )
+        if ref.kind in ("reminder", "late")
+        else ""
     )
     words = await words_for(session, tenant_id)
-    if len(rows) == 1:
+    if len(rows) == 1 or ref.kind in ("after", "new_time"):
         name = await name_to_say(session, row)
         return brief(row, ref.kind, booking=words.booking, line=line, now=now), name
     each = [
@@ -321,6 +367,21 @@ def _when(at: datetime, now: datetime) -> str:
 def brief(row: service.Row, kind: CallKind, *, booking: str, line: str, now: datetime) -> str:
     when = _when(row.starts_at, now)
     whom = f" It is with {row.with_whom}." if row.with_whom else ""
+    if kind == "after":
+        return (
+            f"First make sure it is them. They came {when} for their {booking}.{whom} Ask how it "
+            "went and what they thought, answer their questions from what you know, and note what "
+            "they want next. To anyone else say only that you will call again, and never what the "
+            f"{booking} was for."
+        )
+    if kind == "new_time":
+        was = "is" if row.starts_at > now else "was"
+        return (
+            f"First make sure it is them. They answered our WhatsApp that they want another time "
+            f"for their {booking}, which {was} {when}.{whom} Ask which day and time suits them and "
+            "give both to answer_booking with new_time. To anyone else say only that you will call "
+            f"again, and never what the {booking} is for. Nothing else from your script."
+        )
     asks = (
         f"Their {booking} is {when}.{whom} Remind them and ask only if they are coming."
         if kind == "reminder"
