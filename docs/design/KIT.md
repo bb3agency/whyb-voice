@@ -7,7 +7,7 @@ there in every state with real props, and that page is what the browser checks r
 (1440, 1024, 375 and 320 px).
 
 Sources: the founder's answers for this wave (rememory `f7d9f716`), the Arc catalogue
-(`docs/design/UIARC-COMPONENTS.md`, source in `docs/design/uiarc/`), `docs/design/REDESIGN-2.md`
+(`docs/design/UIARC-COMPONENTS.md`), `docs/design/REDESIGN-2.md`
 and `docs/design/UI-COMPONENTS.md`. Where this file and the catalogue disagree about which
 component wins, this file records the decision that was built.
 

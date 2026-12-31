@@ -2,7 +2,7 @@
 
 Status: **DECIDED — A, "Khata ledger"**. Decided by Claude on 28 Nov 2026 under the founder's
 rule of the same day ("be creative, never copy Outpero, don't ask — decide"; rememory 729dfe15).
-Built in `apps/web/src/app/globals.css`; screenshots in `shots/colour-*`.
+Built in `apps/web/src/app/globals.css`.
 
 ## Why the colours changed
 Founder, 28 Nov 2026, after building the same agent on Outpero and WHYB Voice side by side
@@ -112,5 +112,5 @@ Elevation (overlays only): the same three layered steps, shadow tinted warm sepi
 - Real-device viewing (low-end Android at outdoor brightness) of the cream ground.
 - Screens were seen against a schema-synthesised mock API, not real data (the mock invents
   contradictory states, e.g. an archived campaign with both Start and Restore showing).
-- The sign-in page itself: local dev auth signs straight in, so `shots/` has the public home
-  page instead (`colour-home-*`); sign-in uses the same tokens and kit buttons.
+- The sign-in page itself: local dev auth signs straight in, so the public home page was
+  looked at instead; sign-in uses the same tokens and kit buttons.
