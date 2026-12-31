@@ -117,7 +117,8 @@ def test_the_deploy_workflow_hands_the_render_the_switch() -> None:
     subst = re.search(r"local subst='([^']+)'", DEPLOY)
     assert subst is not None
     for name in re.findall(r"\$\{(\w+)\}", subst.group(1)):
-        if name != "ACME_WEBROOT":  # a path with one value everywhere
+        # A path with one value everywhere, and what the render works out from its own files.
+        if name not in ("ACME_WEBROOT", "NGINX_CONFIG_ID"):
             assert f"{name}: ${{{{ vars.{name} }}}}" in workflow
 
 

@@ -1243,12 +1243,15 @@ WHYB Voice adaptations:
    Cloudflare ranges + `real_ip_header CF-Connecting-IP`, so rate zones and audit
    logs see real caller IPs, not CF edge IPs. (Their config lacks this; the survey
    flagged it.)
-4. **Rate zones** (ours): `auth` 20r/m · `admin_api` 900r/m · `client_api` 3000r/m (burst 240 each, above the app's own limits so the app, which answers with CORS and Retry-After, is the one that refuses) ·
-   `webhooks` 600r/m (engine events burst on campaign completion) · `worker` 1200r/m (the api
+4. **Rate zones** (ours): `auth_by_net` 20r/m · `admin_api_by_net` 900r/m · `client_api_by_net` 3000r/m (burst 240 each, above the app's own limits so the app, which answers with CORS and Retry-After, is the one that refuses) ·
+   `webhooks_by_net` 600r/m (engine events burst on campaign completion) · `worker_by_net` 1200r/m (the api
    vhost's `/v1/worker/` location: Bolna's in-call actions and caller lookups, which
-   arrive from a handful of published sending addresses) · `health` 60r/m · `browser`
+   arrive from a handful of published sending addresses) · `health_by_net` 60r/m · `browser_by_net`
    600r/m. App-layer limits stay authoritative; nginx is edge defense. An IPv6 address is
-   counted as its /64, as the app counts it.
+   counted as its /64, as the app counts it. The end of a name says what the zone counts by
+   (`_by_net`), and a new key takes new names: a running nginx refuses a reload that changes
+   the key of a zone it holds, though `nginx -t` passes, and goes on with its old configuration.
+   The deploy asks the running nginx which configuration it has and says so when it is another.
 
    `browser` was `default` at 90r/m, and it was refusing honest traffic: the origin's
    error log shows one operator loading one console screen filling the burst and queueing
@@ -1279,8 +1282,8 @@ WHYB Voice adaptations:
 
 7. **The live change streams need no nginx change (D-774).** `GET /v1/live` and
    `GET /v1/admin/live` are long-lived `text/event-stream` responses through the api
-   vhost's existing locations (`location /` on `client_api`, `^~ /v1/admin/` on
-   `admin_api`), exactly as the copilot stream is. They fit the config as it is because
+   vhost's existing locations (`location /` on `client_api_by_net`, `^~ /v1/admin/` on
+   `admin_api_by_net`), exactly as the copilot stream is. They fit the config as it is because
    (a) FastAPI's SSE response sets `X-Accel-Buffering: no`, which nginx honours, so nothing
    is buffered; (b) it writes a keep-alive comment on every 15 s of silence and the stream
    re-checks its caller every 20 s, both well inside the vhost's `proxy_read_timeout 60s`

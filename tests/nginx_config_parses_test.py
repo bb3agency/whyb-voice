@@ -74,6 +74,7 @@ SUBSTITUTIONS = {
     "ACME_WEBROOT": "/var/www/certbot",
     # The default render_nginx applies; nginx_origin_pull_test covers the other states.
     "CF_ORIGIN_PULL": "off",
+    "NGINX_CONFIG_ID": "0123456789abcdef",
 }
 
 

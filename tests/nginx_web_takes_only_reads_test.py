@@ -74,7 +74,7 @@ def test_the_page_for_a_wrong_address_is_counted_like_any_page(host: str) -> Non
     block = _strip_comments(_block_for(host))
     found = re.search(r"location = /_whyb_not_found \{(.*?)\}", block, re.S)
     assert found is not None
-    assert "limit_req zone=browser burst=120 nodelay;" in found.group(1)
+    assert "limit_req zone=browser_by_net burst=120 nodelay;" in found.group(1)
 
 
 def test_the_redirect_from_http_logs_no_secret_either() -> None:
@@ -106,6 +106,18 @@ def test_every_zone_counts_the_caller() -> None:
     keys = re.findall(r"limit_req_zone (\S+) zone=", ZONES)
     assert len(keys) >= 7
     assert set(keys) == {"$whyb_caller"}
+
+
+#: What the end of a zone's name says it counts by. Another key is another ending here, never
+#: another key beside an old one: the running nginx would refuse the reload and say so nowhere.
+_COUNTS_BY = {"$whyb_caller": "_by_net"}
+
+
+def test_a_zone_that_counts_by_something_else_has_another_name() -> None:
+    zones = re.findall(r"^limit_req_zone (\S+) zone=(\w+):", ZONES, re.M)
+    assert len(zones) >= 7
+    for key, name in zones:
+        assert name.endswith(_COUNTS_BY[key]), f"{name} counts by {key}"
 
 
 @pytest.mark.parametrize(
@@ -159,3 +171,51 @@ def test_a_deploy_says_when_nginx_is_behind_on_its_fixes(running: str, told: boo
         ["bash", "-c", script.replace("\r", "")], capture_output=True, text=True, check=True
     )
     assert bool(done.stdout) is told, done.stdout
+
+
+# --- what the running nginx says it runs ------------------------------------------------------
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@pytest.mark.parametrize(
+    ("answers", "told"),
+    [("new", False), ("old", True), ("", True)],
+    ids=["took it", "refused the reload", "does not answer"],
+)
+def test_a_deploy_says_when_the_running_nginx_did_not_take_its_files(
+    answers: str, told: bool
+) -> None:
+    """`nginx -t` and the reload both succeed on a configuration the running nginx refuses. It is a
+    warning and never a stop: the deploy goes on."""
+    function = re.search(r"^check_nginx_runs\(\) \{.*?^\}", DEPLOY, re.M | re.S)
+    assert function is not None
+    script = "\n".join(
+        [
+            "set -euo pipefail",
+            "NGINX_CONFIG_ID=new",
+            'log() { echo "log $*"; }',
+            'warn() { echo "warn $*"; }',
+            "sleep() { :; }",
+            f'curl() {{ [[ -n "{answers}" ]] && echo "{answers}"; }}',
+            function.group(0),
+            "check_nginx_runs",
+            "echo went on",
+        ]
+    )
+    done = subprocess.run(
+        ["bash", "-c", script.replace("\r", "")], capture_output=True, text=True, check=True
+    )
+    assert done.stdout.endswith("went on\n")
+    assert ("warn NGINX STILL RUNS ITS OLD" in done.stdout) is told, done.stdout
+
+
+def test_the_deploy_asks_after_every_install_and_only_this_machine_is_answered() -> None:
+    install = DEPLOY[DEPLOY.index("install_nginx() {") : DEPLOY.index("check_nginx_runs() {")]
+    assert re.search(r'sudo -n "\$NGINX_APPLY"\n\s*check_nginx_runs\n', install)
+    assert re.search(r"local subst='[^']*\$\{NGINX_CONFIG_ID\}", DEPLOY)
+    default = (INFRA / "000-default.conf.template").read_text(encoding="utf-8")
+    found = re.search(r"location = /_whyb_config \{(.*?)\n    \}", default, re.S)
+    assert found is not None
+    refused, said = found.group(1).split("return 200", 1)
+    assert 'if ($remote_addr !~ "^(127\\.0\\.0\\.1|::1)$") { return 444; }' in refused
+    assert "${NGINX_CONFIG_ID}" in said
