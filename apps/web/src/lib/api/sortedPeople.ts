@@ -1,85 +1,124 @@
-import { useQuery } from "@tanstack/react-query";
+/**
+ * A campaign's people after its calls (D-1413): sorted by what each said, and what is done with them.
+ *
+ *   GET  /v1/campaigns/{id}/sorted                         `leads:read`
+ *   GET  /v1/campaigns/{id}/sorted/{group}?reason=         `leads:read`, a page at a time
+ *   GET  /v1/campaigns/{id}/my-calls                       `leads:read`, the reader's own people
+ *   POST /v1/campaigns/{id}/sorted/aim                     `leads:dispatch`, one suggested aim
+ *   POST /v1/campaigns/{id}/sorted/again                   `leads:dispatch`, the agent calls them
+ *   POST /v1/campaigns/{id}/sorted/share                   `leads:dispatch`, evenly among members
+ *   POST /v1/campaigns/{id}/sorted/people/{person}/move    `leads:dispatch`
+ *   POST /v1/campaigns/{id}/sorted/people/{person}/result  `leads:write`
+ *   POST /v1/campaigns/{id}/sorted/marks/{mark}/undo       `leads:write`
+ *   PUT  /v1/leads/{lead}/with                             `leads:write`, one person to somebody else
+ */
+
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
+import type { components } from "./schema";
 
-/** What a campaign's calls came to, person by person, in the four groups somebody acts on. */
+type Schemas = components["schemas"];
+
+export type SortedPeople = Schemas["SortedOut"];
+export type SortedGroup = Schemas["GroupOut"];
+export type SortedPerson = Schemas["SortedPersonOut"];
+export type SortedReason = Schemas["ReasonOut"];
 export type PeopleGroup = "interested" | "undecided" | "not_interested" | "not_reached";
-export const PEOPLE_GROUPS: readonly PeopleGroup[] = ["interested", "undecided", "not_interested", "not_reached"];
+export type OwnResult = Schemas["ResultOut"];
+export type MyPerson = Schemas["MyPersonOut"];
+export type AgainIn = Schemas["AgainIn"];
 
-export interface SortedGroup {
-  count: number;
-  /** Why, in the campaign's own subjects, read from its calls. */
-  reasons: { key: string; label: string; count: number }[];
-  /** Of those not reached, how many have a number that works. */
-  can_try?: number;
-  /** Of the interested, those who already did what the campaign is for, in the business's own word. */
-  left_out?: { label: string; count: number };
-  /** With somebody of the team. */
-  given: number;
-}
-/** Somebody on the reader's own list, in the order to call them, and why they stand there. */
-export interface MyPerson {
-  name: string;
-  phone_e164: string;
-  due: string;
-  soon: boolean;
-  doubt: string | null;
-  points: string[];
-  last: string;
-}
-export interface SortedPeople {
-  called: number;
-  groups: Record<PeopleGroup, SortedGroup>;
-  /** Answered calls nobody could be sorted from: in no group and in no count of one. */
-  unclear: number;
-  /** How many named a day to be called on. */
-  named_a_day: number;
-  agent: { id: string; name: string };
-  /** What the agent would open with, for a few of them. */
-  examples: { name: string; said: string; said_on: string; call_on: string; opens: string }[];
-  /** What the next call could do, written from this campaign's own calls; the owner may change it. */
-  suggested: string;
-  /** Who is on the account, the reader among them; one person means there is nobody to share with. */
-  team: { id: string; name: string; doing: number; you: boolean }[];
-  /** The reader's own people to call, and how many of them are done. */
-  mine: { done: number; people: MyPerson[] };
-  /** What a call by the team can come to, in the business's own names. */
-  results: { key: string; label: string; does: "done" | "again" | "no_reply" | "stop" }[];
-  /** The first and the last day calls are made on, when each is made on the day asked for. */
-  days: { first: string; last: string };
-}
-export interface SortedPerson {
-  id: string;
-  name: string;
-  phone_e164: string;
-  why: string;
-  reason: string;
-  /** "After Sankranti", and the day it was read as. */
-  asked_for: string | null;
-  call_on: string | null;
-  with_name: string | null;
-  result: string | null;
-  call_id: string;
-  /** The person's own words this was decided on, and where in the recording they are. */
-  said: { words: string; at: string }[];
-}
+export const PEOPLE_GROUPS: readonly PeopleGroup[] = ["interested", "undecided", "not_interested", "not_reached"];
+/** The last reason under Undecided: the calls nobody could be sorted from (`sorted_people.NOT_CLEAR`). */
+export const NOT_CLEAR = "not_clear";
+
+/** Whom an action takes: people ticked by hand, or what is left to call of a group or a reason. */
+export type Chosen = { contact_ids: string[] } | { group: PeopleGroup; reason?: string };
+
+const PAGE = 50;
+const base = (campaignId: string) => `/v1/campaigns/${campaignId}`;
+const key = (session: Session, campaignId: string) => ["campaign", session.orgSlug, campaignId, "sorted"] as const;
+const post = (body: object = {}) => ({ method: "POST" as const, body });
 
 export function useSortedPeople(session: Session, campaignId: string) {
   return useQuery({
-    queryKey: ["campaign", session.orgSlug, campaignId, "sorted"],
-    queryFn: () => apiRequest<SortedPeople>(session, `/v1/campaigns/${campaignId}/sorted`),
+    queryKey: key(session, campaignId),
+    queryFn: () => apiRequest<SortedPeople>(session, `${base(campaignId)}/sorted`),
   });
 }
 
 export function useSortedGroup(session: Session, campaignId: string, group: PeopleGroup, reason: string | null, enabled: boolean) {
-  return useQuery({
-    queryKey: ["campaign", session.orgSlug, campaignId, "sorted", group, reason],
-    queryFn: () =>
-      apiRequest<{ items: SortedPerson[]; total: number }>(
-        session,
-        `/v1/campaigns/${campaignId}/sorted/${group}${reason ? `?reason=${reason}` : ""}`,
-      ),
+  return useInfiniteQuery({
+    queryKey: [...key(session, campaignId), group, reason],
+    queryFn: ({ pageParam }) => {
+      const asked = new URLSearchParams({ limit: String(PAGE), offset: String(pageParam) });
+      if (reason) asked.set("reason", reason);
+      return apiRequest<Schemas["SortedGroupOut"]>(session, `${base(campaignId)}/sorted/${group}?${asked}`);
+    },
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const held = pages.reduce((sum, page) => sum + page.items.length, 0);
+      return last.items.length && held < last.total ? held : undefined;
+    },
     enabled,
-    placeholderData: (previous) => previous,
   });
 }
+
+export function useMyCalls(session: Session, campaignId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...key(session, campaignId), "mine"],
+    queryFn: () => apiRequest<Schemas["MyCallsOut"]>(session, `${base(campaignId)}/my-calls`),
+    enabled,
+    // The order is by the clock and by who was booked or rung since.
+    staleTime: 0,
+  });
+}
+
+/** What the agent might do this time; asked again while it is being written. */
+export function useSuggestedAim(session: Session, campaignId: string, group: PeopleGroup, enabled: boolean) {
+  return useQuery({
+    queryKey: [...key(session, campaignId), "aim", group],
+    queryFn: () => apiRequest<Schemas["AimOut"]>(session, `${base(campaignId)}/sorted/aim`, post({ group })),
+    enabled,
+    refetchInterval: (query) => (query.state.data?.state === "making" ? 3000 : false),
+  });
+}
+
+/** Everything done to these people changes their group, the counts and their page under People. */
+function useChange<TVars, TData>(session: Session, campaignId: string, send: (vars: TVars) => Promise<TData>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: key(session, campaignId) });
+      for (const moved of ["leads", "lead-facets", "callbacks"]) void client.invalidateQueries({ queryKey: [moved, session.orgSlug] });
+    },
+  });
+}
+
+export const useCallAgainSorted = (session: Session, campaignId: string) =>
+  useChange(session, campaignId, (asked: AgainIn) => apiRequest<Schemas["AgainOut"]>(session, `${base(campaignId)}/sorted/again`, post(asked)));
+
+export const useSharePeople = (session: Session, campaignId: string) =>
+  useChange(session, campaignId, (asked: Chosen & { user_ids: string[] }) =>
+    apiRequest<Schemas["ShareOut"]>(session, `${base(campaignId)}/sorted/share`, post(asked)),
+  );
+
+export const useMovePerson = (session: Session, campaignId: string) =>
+  useChange(session, campaignId, ({ person, to }: { person: string; to: Schemas["MoveIn"]["to"] }) =>
+    apiRequest<Schemas["MarkOut"]>(session, `${base(campaignId)}/sorted/people/${person}/move`, post({ to })),
+  );
+
+export const useWriteResult = (session: Session, campaignId: string) =>
+  useChange(session, campaignId, ({ person, ...result }: { person: string } & Schemas["ResultIn"]) =>
+    apiRequest<Schemas["WrittenOut"]>(session, `${base(campaignId)}/sorted/people/${person}/result`, post(result)),
+  );
+
+export const useUndoMark = (session: Session, campaignId: string) =>
+  useChange(session, campaignId, (mark: string) => apiRequest<void>(session, `${base(campaignId)}/sorted/marks/${mark}/undo`, post()));
+
+export const useReassign = (session: Session, campaignId: string) =>
+  useChange(session, campaignId, ({ lead, to }: { lead: string; to: string | null }) =>
+    apiRequest<Schemas["WithOut"]>(session, `/v1/leads/${lead}/with`, { method: "PUT", body: { user_id: to } }),
+  );

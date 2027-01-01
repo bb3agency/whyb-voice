@@ -521,14 +521,8 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       </div>
     ) : (
       <FoldGroup rows>
-        <AfterTheCalls
-          slug={slug}
-          campaignId={campaignId}
-          onOpen={(next) => {
-            if (next === "interested") selectTab("leads");
-            else if (next === "undecided") selectTab("undecided");
-          }}
-        />
+        {/* While it still calls, most people are only not reached yet. */}
+        {data.status === "completed" ? <AfterTheCalls slug={slug} campaignId={campaignId} onOpen={(next) => selectTab(next === "interested" ? "leads" : "undecided")} /> : null}
         <AfterCutShort slug={slug} campaignId={campaignId}>
           {/* How far it has got and what came of it stand open; what explains them is folded. */}
           <CampaignRun progress={data} campaignId={campaignId} />
@@ -598,7 +592,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   const counts: Partial<Record<CampaignTab, number | null>> = {
     checks: launched ? null : checksLeft,
     leads: results.data?.interested_leads,
-    undecided: sorted.data?.groups.undecided.count,
+    undecided: sorted.data?.groups.undecided?.count,
     improve: questions.data?.length,
   };
   const items: TabItem[] = shownTabs.map((tab) => ({
