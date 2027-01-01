@@ -198,7 +198,7 @@ MIRRORS: list[tuple[str, str, Any]] = [
         lead_fields.CORE_LABEL_MAX_CHARS,
     ),
     (
-        "app/c/[slug]/settings/your-words/StageRow.tsx",
+        "app/c/[slug]/settings/your-words/StageStep.tsx",
         "STAGE_LABEL_MAX",
         lead_definition.STAGE_LABEL_MAX_CHARS,
     ),
