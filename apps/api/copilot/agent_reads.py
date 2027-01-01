@@ -171,7 +171,7 @@ async def _settings_part(session: AsyncSession, agent_id: UUID) -> list[str]:
         f"purpose: {row[3]} ("
         + (
             "selling"
-            if row[4] == "sales"
+            if row[3] == "sales"
             else "helping customers; a pleased caller is not marked interested"
         )
         + ").",

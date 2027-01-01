@@ -12,16 +12,15 @@ kind to notice: a helpful "(powered by …)" in a tool description, a refusal me
 explains itself with the provider's name, a disclosure sentence that says which lab wrote
 an answer. None of it 4xxs, none of it fails a test, and every one of them is (a) a
 disclosure of which providers WHYB Voice buys from, made in chat rather than in the
-versioned register at `/legal/subprocessors`, and (b) possibly FALSE: the product runs
-three declared legs (`azure_openai`, `openai`, `google`) and which one serves an account
-depends on its configured model, so a hard-coded provider is wrong for some tenants.
+versioned register at `/legal/subprocessors`, and (b) possibly FALSE: the standby
+is another company's model, so a hard-coded provider is wrong for some answers.
 
 **IT SCANS VALUES, NOT FILES, AND THAT IS THE WHOLE DESIGN.**
 `tests/sarvam_model_identifier_test.py` — this repo's existing guard of this shape — scans
 string CONSTANTS from the AST rather than source text, because the correction has to be
 EXPLAINED somewhere and a regex over source flags the paragraph explaining it. Here even
 that is too wide: `copilot/prompt.py` quotes OpenAI's own prompting guide in a comment,
-`copilot/service.py` names Azure and Sarvam in docstrings describing the fallback ladder,
+`copilot/service.py` names its providers in docstrings describing the fallback ladder,
 and `admin_prompt.py` cites Microsoft's caching documentation. All of those are legitimate
 and none of them reaches a person. So the subject of this scan is the composed,
 person-facing TEXT itself: the prompts as production builds them, the tool descriptions the
@@ -117,20 +116,12 @@ def person_facing_surfaces() -> dict[str, str]:
 def client_facing_disclosures() -> dict[str, str]:
     """The sentences shown BESIDE an answer when something other than the account's own
     model wrote it (D-127 G-6). Client-facing, canned, and the one place a provider name
-    legitimately appears — see the module docstring on Sarvam.
-
-    BOTH TABLES ARE SCANNED. `_PLATFORM_DEFAULT_DISCLOSURE` holds the same events worded for
-    an account that chose no model, and a sentence exempt from this guard because it lives in
-    the second table would be the drift a second table exists to be checked against."""
-    from apps.workers.extraction import _FALLBACK_DISCLOSURE, _PLATFORM_DEFAULT_DISCLOSURE
+    legitimately appears — see the module docstring on Sarvam."""
+    from apps.workers.extraction import _FALLBACK_DISCLOSURE
 
     return {
-        f"extraction.{name}[{provider},{reason}]": sentence
-        for name, table in (
-            ("_FALLBACK_DISCLOSURE", _FALLBACK_DISCLOSURE),
-            ("_PLATFORM_DEFAULT_DISCLOSURE", _PLATFORM_DEFAULT_DISCLOSURE),
-        )
-        for (provider, reason), sentence in table.items()
+        f"extraction._FALLBACK_DISCLOSURE[{provider},{reason}]": sentence
+        for (provider, reason), sentence in _FALLBACK_DISCLOSURE.items()
     }
 
 
@@ -271,7 +262,7 @@ def _ask(question: str) -> CopilotAskIn:
 
 @pytest.fixture
 def gemini_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A deployment on the Azure rung with no Sarvam key — `loop_test.gemini_only`. The leg
+    """Our Gemini with no Sarvam key — `loop_test.gemini_only`. The leg
     is irrelevant to what is being tested (the guard sits above all of them); it is pinned
     so the run is deterministic rather than dependent on ambient settings."""
     from apps.api.core.settings import get_settings

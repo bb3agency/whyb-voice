@@ -31,7 +31,7 @@ from apps.workers import agent_test_conversations as worker
 from apps.workers.script_assist import UnusableAnswerError, ask_json
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
-from tests.gemini_serving import gemini_serves
+from tests.gemini_serving import GEMINI_LEG, gemini_serves
 from whyb_shared.call_script import CallScript, ConversationStage
 
 STEP = (
@@ -228,7 +228,7 @@ async def test_the_ladder_answers_none_offered_not_unusable(
             first[0] = False
             raise
 
-    found = await ask_json("d", "i", task="business_copy", parse=parse)
+    found = await ask_json("d", "i", task="business_copy", parse=parse, tenant_leg=GEMINI_LEG)
     assert found.value is not None and found.value["withheld"] == 1
     assert len(asked) == 2 and "could not be used" in asked[1]
 

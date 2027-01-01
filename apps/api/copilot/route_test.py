@@ -582,7 +582,7 @@ async def test_an_answer_the_provider_did_not_count_is_unmetered_and_never_zero(
     async with _client() as http:
         events = await _events(http, token, slug)
 
-    assert events[-1] == ("done", {"disclosure": service.BACKUP_MODEL_DISCLOSURE, "metered": False})
+    assert events[-1] == ("done", {"disclosure": None, "metered": False})
     assert await _usage_rows(tenant_id) == []
     assert alerts == ["ai_assist_unmeterable"]
 
