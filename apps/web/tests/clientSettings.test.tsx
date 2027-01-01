@@ -197,7 +197,7 @@ describe("the cards", () => {
       },
     });
     await waitFor(() => expect(card("Team")?.textContent).toContain("2 people1 invited"));
-    await waitFor(() => expect(card("Alerts")?.textContent).toContain("You and 1 otherFrom your team"));
+    await waitFor(() => expect(card("Alerts")?.textContent).toContain("You and your team1 email address"));
     expect(card("Call notices")?.textContent).toBe("Call noticesAI noticeOnRecording noticeOff");
     expect(card("Do not call")?.textContent).toContain("No numbers");
     expect(card("Your words")?.textContent).toBe("Your wordsStudentsa studenttrial classes");

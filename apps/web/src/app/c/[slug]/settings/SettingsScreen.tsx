@@ -245,11 +245,16 @@ function useWhoHears() {
 function AlertsNow() {
   const { read, team, you } = useWhoHears();
   if (!team) return <CardWaits read={read} />;
-  const others = formatCountOf(team.length, "other");
+  // Addresses are counted and not people: one person may hear by email and on WhatsApp.
+  const emails = team.filter((contact) => contact.channel === "email").length;
+  const where = [
+    ...(emails > 0 ? [formatCountOf(emails, "email address", "email addresses")] : []),
+    ...(team.length > emails ? [formatCountOf(team.length - emails, "WhatsApp number")] : []),
+  ].join(", ");
   return (
     <>
-      <CardFigure under={team.length > 0 ? "From your team" : null}>
-        {team.length === 0 ? (you ? "Only you hear" : "Only the owner hears") : you ? `You and ${others}` : `The owner and ${others}`}
+      <CardFigure under={where || null}>
+        {team.length === 0 ? (you ? "Only you hear" : "Only the owner hears") : you ? "You and your team" : "The owner and your team"}
       </CardFigure>
       <CardFoot>
         <span aria-hidden className="flex gap-1.25">
